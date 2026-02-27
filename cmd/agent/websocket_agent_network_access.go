@@ -93,31 +93,30 @@ func (w *WebSocketAgent) handleNetworkAccessSync(msg GatewayMessage) {
 }
 
 // applyNetworkAccessRules atomically rebuilds the PRIVYCS-ACCESS iptables chain
+// using iptables-restore for bulk loading (single subprocess call instead of one per rule).
 func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent) error {
-	// Step 1: Ensure chain exists
+	// Step 1: Ensure chain exists and is in FORWARD
 	w.ensureAccessChain()
 
-	// Step 2: Flush the chain (atomic rebuild)
-	flushCmd := execCommand("iptables", "-F", privycsAccessChain)
-	if out, err := flushCmd.CombinedOutput(); err != nil {
-		logger.Error("Failed to flush %s chain: %v (%s)", privycsAccessChain, err, strings.TrimSpace(string(out)))
-		return fmt.Errorf("flush chain failed: %w", err)
-	}
+	// Step 2: Build all rules as iptables-restore format lines
+	var ruleLines []string
 
-	// Step 3: Add ESTABLISHED,RELATED accept (return traffic always works)
-	w.addAccessRule("-m", "state", "--state", "ESTABLISHED,RELATED", "-j", "ACCEPT")
+	// ESTABLISHED,RELATED accept (return traffic always works)
+	ruleLines = append(ruleLines, "-A "+privycsAccessChain+" -m state --state ESTABLISHED,RELATED -j ACCEPT")
 
-	// Step 4: Allow DNS to management IPs from all VPN subnets
+	// Allow DNS to management IPs from all VPN subnets
 	vpnSubnets := w.detectVPNSubnets()
 	mgmtIPs := w.detectManagementIPs()
 	for _, subnet := range vpnSubnets {
 		for _, mgmtIP := range mgmtIPs {
-			w.addAccessRule("-s", subnet, "-d", mgmtIP, "-p", "udp", "--dport", "53", "-j", "ACCEPT")
-			w.addAccessRule("-s", subnet, "-d", mgmtIP, "-p", "tcp", "--dport", "53", "-j", "ACCEPT")
+			ruleLines = append(ruleLines,
+				fmt.Sprintf("-A %s -s %s -d %s -p udp --dport 53 -j ACCEPT", privycsAccessChain, subnet, mgmtIP),
+				fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 53 -j ACCEPT", privycsAccessChain, subnet, mgmtIP),
+			)
 		}
 	}
 
-	// Step 5: Per-client rules
+	// Per-client rules
 	for _, rule := range rules {
 		sourceIP := rule.SourceIP
 		if sourceIP == "" {
@@ -129,20 +128,28 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 			sourceIP = sourceIP + "/32"
 		}
 
-		// Allow traffic to the VPN subnet itself (for inter-client and management)
-		for _, subnet := range vpnSubnets {
-			w.addAccessRule("-s", sourceIP, "-d", subnet, "-j", "ACCEPT")
-		}
-
-		// Add explicit DENY rules first (iptables is first-match, deny must precede accept)
+		// Explicit DENY rules FIRST (highest priority -- must precede VPN subnet accepts)
+		deniedCIDRs := make(map[string]bool)
 		for _, network := range rule.AllowedNetworks {
 			if network.NetworkCIDR == "" || network.AccessType != "deny" {
 				continue
 			}
-			w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR, "-j", "DROP")
+			ruleLines = append(ruleLines,
+				fmt.Sprintf("-A %s -s %s -d %s -j DROP", privycsAccessChain, sourceIP, network.NetworkCIDR))
+			deniedCIDRs[network.NetworkCIDR] = true
 		}
 
-		// Add ACCEPT rules for each allowed network
+		// Allow traffic to the VPN subnet itself (for inter-client and management)
+		// but skip subnets that are explicitly denied
+		for _, subnet := range vpnSubnets {
+			if deniedCIDRs[subnet] {
+				continue
+			}
+			ruleLines = append(ruleLines,
+				fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, subnet))
+		}
+
+		// ACCEPT rules for each allowed network
 		for _, network := range rule.AllowedNetworks {
 			if network.NetworkCIDR == "" || network.AccessType == "deny" {
 				continue
@@ -150,70 +157,144 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 
 			switch network.AccessType {
 			case "full":
-				// Full access - allow all traffic to this network
-				w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR, "-j", "ACCEPT")
+				ruleLines = append(ruleLines,
+					fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
 
 			case "ssh_only":
-				// SSH only - TCP port 22
-				w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR, "-p", "tcp", "--dport", "22", "-j", "ACCEPT")
+				ruleLines = append(ruleLines,
+					fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 22 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
 
 			case "web_only":
-				// Web only - TCP ports 80 and 443
-				w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR, "-p", "tcp", "--dport", "80", "-j", "ACCEPT")
-				w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR, "-p", "tcp", "--dport", "443", "-j", "ACCEPT")
+				ruleLines = append(ruleLines,
+					fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 80 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR),
+					fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 443 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
 
 			case "rdp_only":
-				// RDP only - TCP port 3389
-				w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR, "-p", "tcp", "--dport", "3389", "-j", "ACCEPT")
+				ruleLines = append(ruleLines,
+					fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 3389 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
 
 			case "custom":
-				// Custom access with specific protocols/ports
 				if len(network.AllowedPorts) > 0 {
 					for _, port := range network.AllowedPorts {
-						portStr := fmt.Sprintf("%d", port)
 						if len(network.AllowedProtocols) > 0 {
 							for _, proto := range network.AllowedProtocols {
-								w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR,
-									"-p", proto, "--dport", portStr, "-j", "ACCEPT")
+								ruleLines = append(ruleLines,
+									fmt.Sprintf("-A %s -s %s -d %s -p %s --dport %d -j ACCEPT",
+										privycsAccessChain, sourceIP, network.NetworkCIDR, proto, port))
 							}
 						} else {
-							// Default to TCP if no protocol specified
-							w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR,
-								"-p", "tcp", "--dport", portStr, "-j", "ACCEPT")
+							ruleLines = append(ruleLines,
+								fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport %d -j ACCEPT",
+									privycsAccessChain, sourceIP, network.NetworkCIDR, port))
 						}
 					}
 				} else if len(network.AllowedProtocols) > 0 {
-					// Protocol-level access without port restriction
 					for _, proto := range network.AllowedProtocols {
-						w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR,
-							"-p", proto, "-j", "ACCEPT")
+						ruleLines = append(ruleLines,
+							fmt.Sprintf("-A %s -s %s -d %s -p %s -j ACCEPT",
+								privycsAccessChain, sourceIP, network.NetworkCIDR, proto))
 					}
 				} else {
-					// Custom with no restrictions = full access
-					w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR, "-j", "ACCEPT")
+					ruleLines = append(ruleLines,
+						fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
 				}
 
 			default:
-				// Unknown access type - treat as full
-				w.addAccessRule("-s", sourceIP, "-d", network.NetworkCIDR, "-j", "ACCEPT")
+				ruleLines = append(ruleLines,
+					fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
 			}
 		}
 
-		// Default DROP for private/internal networks only (not internet)
-		// VPN access control restricts which internal networks a user can reach.
-		// Public internet traffic (cloud services, IoT apps, etc.) must always pass.
-		w.addAccessRule("-s", sourceIP, "-d", "10.0.0.0/8", "-j", "DROP")
-		w.addAccessRule("-s", sourceIP, "-d", "172.16.0.0/12", "-j", "DROP")
-		w.addAccessRule("-s", sourceIP, "-d", "192.168.0.0/16", "-j", "DROP")
-
-		logger.Info("Access rules applied for %s (%s): %d allowed networks",
-			rule.UserName, sourceIP, len(rule.AllowedNetworks))
+		// No hardcoded catch-all DROP here. The explicit deny/accept rules from
+		// the access_control_matrix are the sole source of truth. If a network
+		// is not in the deny list, traffic to it is allowed to pass through.
 	}
 
-	// Step 6: Default RETURN (unassigned peers pass through unrestricted)
-	w.addAccessRule("-j", "RETURN")
+	// Default RETURN (unassigned peers pass through unrestricted)
+	ruleLines = append(ruleLines, fmt.Sprintf("-A %s -j RETURN", privycsAccessChain))
 
-	logger.Info("PRIVYCS-ACCESS chain rebuilt: %d client rules, %d VPN subnets", len(rules), len(vpnSubnets))
+	// Step 3: Apply all rules atomically via iptables-restore
+	// Format: flush chain first, then add all rules in one call
+	var restoreInput strings.Builder
+	restoreInput.WriteString("*filter\n")
+	restoreInput.WriteString(fmt.Sprintf(":%s - [0:0]\n", privycsAccessChain))
+	for _, line := range ruleLines {
+		restoreInput.WriteString(line + "\n")
+	}
+	restoreInput.WriteString("COMMIT\n")
+
+	cmd := execCommand("iptables-restore", "--noflush")
+	cmd.Stdin = strings.NewReader(restoreInput.String())
+	if out, err := cmd.CombinedOutput(); err != nil {
+		logger.Error("iptables-restore failed: %v (%s)", err, strings.TrimSpace(string(out)))
+		// Fallback: apply rules one by one
+		logger.Info("Falling back to per-rule iptables application")
+		return w.applyNetworkAccessRulesFallback(ruleLines)
+	}
+
+	logger.Info("PRIVYCS-ACCESS chain rebuilt via iptables-restore: %d rules, %d client rules, %d VPN subnets",
+		len(ruleLines), len(rules), len(vpnSubnets))
+
+	// Flush conntrack entries for all clients with deny rules so that
+	// ESTABLISHED connections don't bypass the new DROP rules.
+	go w.flushConntrackForDeniedClients(rules)
+
+	return nil
+}
+
+// flushConntrackForDeniedClients removes conntrack entries for VPN clients
+// that have deny rules, ensuring existing connections are immediately terminated.
+func (w *WebSocketAgent) flushConntrackForDeniedClients(rules []NetworkAccessRuleAgent) {
+	for _, rule := range rules {
+		hasDeny := false
+		for _, network := range rule.AllowedNetworks {
+			if network.AccessType == "deny" {
+				hasDeny = true
+				break
+			}
+		}
+		if !hasDeny {
+			continue
+		}
+
+		sourceIP := rule.SourceIP
+		if strings.Contains(sourceIP, "/") {
+			sourceIP = strings.Split(sourceIP, "/")[0]
+		}
+		if sourceIP == "" {
+			continue
+		}
+
+		cmd := execCommand("conntrack", "-D", "-s", sourceIP)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			// conntrack -D returns error if no entries found -- that's fine
+			logger.Debug("conntrack flush for %s: %v (%s)", sourceIP, err, strings.TrimSpace(string(out)))
+		} else {
+			logger.Info("Flushed conntrack entries for denied client %s (user: %s)", sourceIP, rule.UserName)
+		}
+	}
+}
+
+// applyNetworkAccessRulesFallback applies rules one by one when iptables-restore fails
+func (w *WebSocketAgent) applyNetworkAccessRulesFallback(ruleLines []string) error {
+	// Flush chain first
+	flushCmd := execCommand("iptables", "-F", privycsAccessChain)
+	if out, err := flushCmd.CombinedOutput(); err != nil {
+		logger.Error("Failed to flush %s chain: %v (%s)", privycsAccessChain, err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("flush chain failed: %w", err)
+	}
+
+	for _, line := range ruleLines {
+		// Convert "-A PRIVYCS-ACCESS ..." to iptables args
+		args := strings.Fields(line)
+		cmd := execCommand("iptables", args...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			logger.Debug("Failed to add access rule: iptables %s: %v (%s)",
+				line, err, strings.TrimSpace(string(out)))
+		}
+	}
+
+	logger.Info("PRIVYCS-ACCESS chain rebuilt via fallback: %d rules", len(ruleLines))
 	return nil
 }
 
@@ -234,16 +315,6 @@ func (w *WebSocketAgent) ensureAccessChain() {
 		} else {
 			logger.Info("Inserted %s chain into FORWARD", privycsAccessChain)
 		}
-	}
-}
-
-// addAccessRule adds a single rule to the PRIVYCS-ACCESS chain
-func (w *WebSocketAgent) addAccessRule(args ...string) {
-	fullArgs := append([]string{"-A", privycsAccessChain}, args...)
-	cmd := execCommand("iptables", fullArgs...)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		logger.Debug("Failed to add access rule: iptables %s: %v (%s)",
-			strings.Join(fullArgs, " "), err, strings.TrimSpace(string(out)))
 	}
 }
 

@@ -70,6 +70,19 @@
               <UserGroupIcon class="h-4 w-4" />
               <span>User Groups</span>
             </button>
+            <button
+              @click="activeTab = 'devices'; fetchDevices()"
+              :class="[
+                activeTab === 'devices'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
+                  : 'text-text-secondary hover:text-text',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'devices' && 'bg-primary-50 dark:bg-primary-900/20'
+              ]"
+            >
+              <DevicePhoneMobileIcon class="h-4 w-4" />
+              <span>Devices</span>
+            </button>
           </nav>
         </div>
       </div>
@@ -898,6 +911,180 @@
         </div>
       </div>
       <!-- End Groups Tab -->
+
+      <!-- Devices Tab -->
+      <div v-show="activeTab === 'devices'">
+        <div class="mt-8">
+          <div class="bg-surface rounded-xl shadow-sm border border-border">
+            <div class="p-6 border-b border-border">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-semibold text-text">Devices</h3>
+                  <p class="mt-1 text-sm text-text-secondary">{{ devices.length }} device(s)</p>
+                </div>
+              </div>
+            </div>
+
+          <!-- Loading -->
+          <div v-if="devicesLoading" class="flex items-center justify-center py-16">
+            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+            <span class="ml-3 text-text-secondary">Loading devices...</span>
+          </div>
+
+          <div v-else class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-border">
+              <thead class="bg-surface-secondary">
+                <tr>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider w-48">
+                    <button @click="sortDevicesBy('name')" class="group inline-flex">
+                      Device
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="devicesSortColumn === 'name' && devicesSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="devicesSortColumn === 'name' && devicesSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider w-16">
+                    <button @click="sortDevicesBy('protocol')" class="group inline-flex" title="Sort by Protocol">
+                      <DevicePhoneMobileIcon class="h-4 w-4" />
+                      <span class="ml-1 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="devicesSortColumn === 'protocol' && devicesSortOrder === 'desc'" class="h-4 w-4" />
+                        <ChevronUpIcon v-else-if="devicesSortColumn === 'protocol' && devicesSortOrder === 'asc'" class="h-4 w-4" />
+                        <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortDevicesBy('interface')" class="group inline-flex">
+                      Interface
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="devicesSortColumn === 'interface' && devicesSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="devicesSortColumn === 'interface' && devicesSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider w-1/3">
+                    <button @click="sortDevicesBy('user')" class="group inline-flex">
+                      Assigned User
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="devicesSortColumn === 'user' && devicesSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="devicesSortColumn === 'user' && devicesSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    <button @click="sortDevicesBy('status')" class="group inline-flex">
+                      Status
+                      <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                        <ChevronDownIcon v-if="devicesSortColumn === 'status' && devicesSortOrder === 'desc'" class="h-5 w-5" />
+                        <ChevronUpIcon v-else-if="devicesSortColumn === 'status' && devicesSortOrder === 'asc'" class="h-5 w-5" />
+                        <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                      </span>
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="bg-surface divide-y divide-border">
+                <tr v-for="device in sortedDevices" :key="`${device.protocol}-${device.id}`" class="hover:bg-surface-hover transition-colors">
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <div class="flex items-center">
+                      <div class="ml-0">
+                        <div class="text-sm font-medium text-text">{{ device.connection_name || device.identifier || '-' }}</div>
+                        <div class="text-xs text-text-tertiary">{{ device.assigned_networks || '-' }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-3 py-4 whitespace-nowrap w-16">
+                    <div class="flex items-center justify-center">
+                      <!-- WireGuard -->
+                      <div v-if="device.protocol === 'wireguard'" class="p-1.5 bg-error-100 dark:bg-error-900/30 rounded-lg" title="WireGuard">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="#88171A">
+                          <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272z"/>
+                        </svg>
+                      </div>
+                      <!-- OpenVPN -->
+                      <div v-else-if="device.protocol === 'openvpn'" class="p-1.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg" title="OpenVPN">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="#EA7E20">
+                          <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                        </svg>
+                      </div>
+                      <!-- IPSec -->
+                      <div v-else-if="device.protocol === 'ipsec'" class="p-1.5 bg-info-100 dark:bg-info-900/30 rounded-lg" title="IPSec">
+                        <svg class="h-5 w-5" viewBox="0 0 80 50" fill="#2563eb">
+                          <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
+                        </svg>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span class="text-sm text-text-secondary">{{ device.interface_name || '-' }}</span>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <Menu as="div" class="relative inline-block text-left">
+                      <MenuButton class="inline-flex w-full items-center gap-x-2 rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary min-w-[220px]">
+                        <UserIcon v-if="device.user_id && deviceUserName(device.user_id)" class="size-4 text-primary-500 flex-shrink-0" />
+                        <span v-if="device.user_id && deviceUserName(device.user_id)" class="truncate max-w-[200px] font-medium">{{ deviceUserName(device.user_id) }}</span>
+                        <span v-else class="text-text-tertiary italic">No user assigned</span>
+                        <ChevronDownIcon class="ml-auto size-4 text-text-tertiary flex-shrink-0" aria-hidden="true" />
+                      </MenuButton>
+                      <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                        <MenuItems class="absolute left-0 z-10 mt-1 w-80 origin-top-left rounded-lg bg-surface border border-border shadow-xl ring-1 ring-black/5 max-h-96 overflow-hidden">
+                          <div class="px-3 py-2 border-b border-border">
+                            <p class="text-xs font-semibold text-text-tertiary uppercase tracking-wider">Assign User</p>
+                          </div>
+                          <div class="max-h-80 overflow-y-auto py-1">
+                            <MenuItem v-slot="{ active }">
+                              <button @click="reassignDevice(device, '')" :class="[active ? 'bg-red-50 dark:bg-red-900/10' : '', 'flex items-center gap-3 px-3 py-2.5 text-sm w-full text-left']">
+                                <span class="flex items-center justify-center size-8 rounded-full bg-red-100 dark:bg-red-900/30">
+                                  <XCircleIcon class="size-4 text-red-500" aria-hidden="true" />
+                                </span>
+                                <span class="font-medium text-red-600 dark:text-red-400">Remove assignment</span>
+                              </button>
+                            </MenuItem>
+                            <div class="mx-3 my-1 border-t border-border"></div>
+                            <MenuItem v-for="u in users" :key="u.id" v-slot="{ active }">
+                              <button @click="reassignDevice(device, u.id)" :class="[active ? 'bg-surface-tertiary' : '', device.user_id === u.id ? 'bg-primary-50 dark:bg-primary-900/20' : '', 'flex items-center gap-3 px-3 py-2.5 text-sm w-full text-left']">
+                                <span :class="[device.user_id === u.id ? 'bg-primary-100 dark:bg-primary-900/40 ring-1 ring-primary-300 dark:ring-primary-700' : 'bg-surface-secondary', 'flex items-center justify-center size-8 rounded-full flex-shrink-0']">
+                                  <span class="text-xs font-semibold" :class="device.user_id === u.id ? 'text-primary-700 dark:text-primary-300' : 'text-text-secondary'">{{ (u.first_name?.[0] || '').toUpperCase() }}{{ (u.last_name?.[0] || '').toUpperCase() }}</span>
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                  <div class="truncate font-medium text-text">{{ u.first_name }} {{ u.last_name }}</div>
+                                  <div class="truncate text-xs text-text-tertiary">{{ u.email }}</div>
+                                </div>
+                                <CheckIcon v-if="device.user_id === u.id" class="size-4 text-primary-600 flex-shrink-0" />
+                              </button>
+                            </MenuItem>
+                          </div>
+                        </MenuItems>
+                      </transition>
+                    </Menu>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <span :class="[
+                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+                      device.is_connected
+                        ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
+                        : 'bg-surface-secondary text-text-secondary'
+                    ]">
+                      {{ device.is_connected ? 'Connected' : 'Offline' }}
+                    </span>
+                  </td>
+                </tr>
+                <tr v-if="devices.length === 0 && !devicesLoading">
+                  <td colspan="5" class="px-6 py-12 text-center">
+                    <div class="text-sm text-text-secondary">No devices found</div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      </div>
+      <!-- End Devices Tab -->
     </div>
 
     <!-- Add User Modal -->
@@ -1395,6 +1582,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { apiRequest, buildApiUrl } from '@/config/api'
+import { listConnections, updateConnection } from '@/services/unifiedVpnApi'
 import { useAuthStore } from '@/stores/auth'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
@@ -1423,7 +1611,8 @@ import {
   UserIcon,
   PlusCircleIcon,
   MinusCircleIcon,
-  Square3Stack3DIcon
+  Square3Stack3DIcon,
+  DevicePhoneMobileIcon
 } from '@heroicons/vue/24/outline'
 
 interface User {
@@ -1733,6 +1922,15 @@ const openManageMembersModal = async (group: any) => {
   }
 }
 
+const triggerNetworkAccessSync = async () => {
+  try {
+    const syncUrl = buildApiUrl('/api/v1/network-access/sync')
+    await apiRequest(syncUrl, { method: 'POST' })
+  } catch {
+    // Sync is best-effort; periodic sync will catch up
+  }
+}
+
 const addUserToGroup = async (user: User) => {
   try {
     const url = buildApiUrl(`/api/v1/user-groups/${selectedGroupForMembers.value.id}/members`)
@@ -1742,18 +1940,21 @@ const addUserToGroup = async (user: User) => {
     })
     assignedGroupUsers.value.push(user)
     await fetchUserGroups()
+    await triggerNetworkAccessSync()
   } catch (error) {
     console.error('Failed to add user to group:', error)
     showToast('Failed to add user to group', 'error')
   }
 }
 
-const removeUserFromGroup = async (user: User) => {
+const removeUserFromGroup = async (user: any) => {
   try {
-    const url = buildApiUrl(`/api/v1/user-groups/${selectedGroupForMembers.value.id}/members/${user.id}`)
+    const userId = user.user_id || user.id
+    const url = buildApiUrl(`/api/v1/user-groups/${selectedGroupForMembers.value.id}/members/${userId}`)
     await apiRequest(url, { method: 'DELETE' })
     assignedGroupUsers.value = assignedGroupUsers.value.filter(u => u.id !== user.id)
     await fetchUserGroups()
+    await triggerNetworkAccessSync()
   } catch (error) {
     console.error('Failed to remove user from group:', error)
     showToast('Failed to remove user from group', 'error')
@@ -2109,6 +2310,131 @@ const fetchUserGroups = async () => {
     console.error('[ERROR] Failed to fetch user groups:', error)
     availableUserGroups.value = []
   }
+}
+
+// ============================================================================
+// Devices Tab
+// ============================================================================
+
+interface Device {
+  id: number
+  protocol: string
+  interface_id: number
+  interface_name: string
+  agent_id: string
+  connection_name: string
+  identifier: string
+  endpoint: string
+  assigned_networks: string
+  peer_type: string
+  client_type: string
+  is_connected: boolean
+  last_handshake: string | null
+  transfer_rx: number
+  transfer_tx: number
+  created_at: string
+  updated_at: string
+  interface_role: string
+  user_id: string | null
+}
+
+const devices = ref<Device[]>([])
+const devicesLoading = ref(false)
+const devicesSortColumn = ref<string | null>(null)
+const devicesSortOrder = ref<'asc' | 'desc' | null>(null)
+
+const sortDevicesBy = (column: string) => {
+  if (devicesSortColumn.value === column) {
+    if (devicesSortOrder.value === 'asc') {
+      devicesSortOrder.value = 'desc'
+    } else if (devicesSortOrder.value === 'desc') {
+      devicesSortColumn.value = null
+      devicesSortOrder.value = null
+    } else {
+      devicesSortOrder.value = 'asc'
+    }
+  } else {
+    devicesSortColumn.value = column
+    devicesSortOrder.value = 'asc'
+  }
+}
+
+const sortedDevices = computed(() => {
+  const list = [...devices.value]
+  if (!devicesSortColumn.value || !devicesSortOrder.value) {
+    return list
+  }
+  return list.sort((a: Device, b: Device) => {
+    let aVal: any, bVal: any
+    switch (devicesSortColumn.value) {
+      case 'name':
+        aVal = (a.connection_name || a.identifier || '').toLowerCase()
+        bVal = (b.connection_name || b.identifier || '').toLowerCase()
+        break
+      case 'protocol':
+        aVal = (a.protocol || '').toLowerCase()
+        bVal = (b.protocol || '').toLowerCase()
+        break
+      case 'interface':
+        aVal = (a.interface_name || '').toLowerCase()
+        bVal = (b.interface_name || '').toLowerCase()
+        break
+      case 'user': {
+        const aUser = users.value.find(u => u.id === a.user_id)
+        const bUser = users.value.find(u => u.id === b.user_id)
+        aVal = aUser ? `${aUser.first_name} ${aUser.last_name}`.toLowerCase() : 'zzz'
+        bVal = bUser ? `${bUser.first_name} ${bUser.last_name}`.toLowerCase() : 'zzz'
+        break
+      }
+      case 'status':
+        aVal = a.is_connected ? 0 : 1
+        bVal = b.is_connected ? 0 : 1
+        break
+      default:
+        return 0
+    }
+    const result = aVal < bVal ? -1 : aVal > bVal ? 1 : 0
+    return devicesSortOrder.value === 'asc' ? result : -result
+  })
+})
+
+const fetchDevices = async () => {
+  devicesLoading.value = true
+  try {
+    const data = await listConnections()
+    devices.value = data?.connections || data?.data || []
+  } catch (error) {
+    devices.value = []
+  } finally {
+    devicesLoading.value = false
+  }
+}
+
+const reassignDevice = async (device: Device, newUserId: string) => {
+  try {
+    await updateConnection(device.protocol, device.id, {
+      user_id: newUserId || null
+    })
+    // Update local state
+    device.user_id = newUserId || null
+    const userName = newUserId
+      ? users.value.find(u => u.id === newUserId)?.email || newUserId
+      : 'unassigned'
+    showToast(`Device "${device.connection_name}" reassigned to ${userName}`, 'success')
+
+    // Trigger network access policy sync
+    await triggerNetworkAccessSync()
+  } catch (error) {
+    showToast('Failed to reassign device', 'error')
+    // Revert by re-fetching
+    await fetchDevices()
+  }
+}
+
+const deviceUserName = (userId: string): string => {
+  const user = users.value.find(u => u.id === userId)
+  if (!user) return ''
+  return `${user.first_name} ${user.last_name}`.trim() || user.email
 }
 
 // Helper functions for OAuth provider badges

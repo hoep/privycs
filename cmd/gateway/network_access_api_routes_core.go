@@ -58,6 +58,9 @@ func (h *NetworkAccessAPIHandler) RegisterNetworkAccessRoutes(router *mux.Router
 	// List all network access grants (for Network Access Matrix view)
 	router.HandleFunc("/api/v1/network-access", h.ListAllNetworkAccess).Methods("GET")
 
+	// Manual sync trigger
+	router.HandleFunc("/api/v1/network-access/sync", h.TriggerSyncAll).Methods("POST")
+
 	// Register other route modules
 	h.RegisterUserGroupsRoutes(router)
 	h.RegisterVPNPeersRoutes(router)
@@ -377,6 +380,16 @@ func respondWithError(w http.ResponseWriter, code int, message string, err error
 }
 
 // ListAllNetworkAccess lists all network access grants across all users
+// TriggerSyncAll manually triggers a network access sync to all connected agents
+func (h *NetworkAccessAPIHandler) TriggerSyncAll(w http.ResponseWriter, r *http.Request) {
+	h.triggerAccessSync()
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Network access sync triggered",
+	})
+}
+
 func (h *NetworkAccessAPIHandler) ListAllNetworkAccess(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 

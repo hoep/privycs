@@ -331,73 +331,119 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// Dispatch to protocol-specific update
-	switch protocol {
-	case "wireguard":
-		cmdData := map[string]interface{}{
-			"interface_name": conn.InterfaceName,
-			"peer_id":        id,
+	// Handle user_id assignment (DB-only, no agent command needed)
+	if req.UserID != nil {
+		tableName := ""
+		idColumn := ""
+		switch protocol {
+		case "wireguard":
+			tableName = "wireguard_peers"
+			idColumn = "id"
+		case "openvpn":
+			tableName = "openvpn_clients"
+			idColumn = "id"
+		case "ipsec":
+			tableName = "ipsec_connections"
+			idColumn = "id"
 		}
-		if req.ConnectionName != nil {
-			cmdData["peer_name"] = *req.ConnectionName
-		}
-		if req.AllowedIPs != nil {
-			cmdData["allowed_ips"] = *req.AllowedIPs
-		}
-		if req.Endpoint != nil {
-			cmdData["endpoint"] = *req.Endpoint
-		}
-		if req.PersistentKeepalive != nil {
-			cmdData["persistent_keepalive"] = *req.PersistentKeepalive
-		}
-		if req.RoutingProviderPeerID != nil {
-			cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
-		}
-		if req.RoutingPolicy != nil {
-			cmdData["routing_policy"] = *req.RoutingPolicy
-		}
-		if req.ProtocolConfig != nil {
-			for k, v := range req.ProtocolConfig {
-				cmdData[k] = v
+		if tableName != "" {
+			userID := *req.UserID
+			var dbErr error
+			if userID == "" {
+				dbErr = g.dbManager.GetDB().QueryRowContext(ctx,
+					"UPDATE "+tableName+" SET user_id = NULL WHERE "+idColumn+" = $1 RETURNING "+idColumn, id).Err()
+			} else {
+				dbErr = g.dbManager.GetDB().QueryRowContext(ctx,
+					"UPDATE "+tableName+" SET user_id = $1 WHERE "+idColumn+" = $2 RETURNING "+idColumn, userID, id).Err()
 			}
+			if dbErr != nil {
+				log.Printf("[ERROR] HandleUpdateUnifiedConnection user_id update: %v", dbErr)
+				http.Error(w, "failed to update user assignment", http.StatusInternalServerError)
+				return
+			}
+			log.Printf("[INFO] Updated %s connection %d user_id to %q", protocol, id, userID)
 		}
+	}
 
-		if err := g.sendUnifiedVPNCommand(conn.AgentID, "peer.update", cmdData); err != nil {
-			log.Printf("[ERROR] HandleUpdateUnifiedConnection sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+	// Check if there are protocol-specific fields to update (beyond user_id)
+	hasProtocolFields := req.ConnectionName != nil || req.AllowedIPs != nil ||
+		req.Endpoint != nil || req.PersistentKeepalive != nil ||
+		req.RoutingProviderPeerID != nil || req.RoutingPolicy != nil ||
+		req.ProtocolConfig != nil
+
+	// Dispatch to protocol-specific update (skip if only user_id was changed)
+	if hasProtocolFields {
+		switch protocol {
+		case "wireguard":
+			cmdData := map[string]interface{}{
+				"interface_name": conn.InterfaceName,
+				"peer_id":        id,
+			}
+			if req.ConnectionName != nil {
+				cmdData["peer_name"] = *req.ConnectionName
+			}
+			if req.AllowedIPs != nil {
+				cmdData["allowed_ips"] = *req.AllowedIPs
+			}
+			if req.Endpoint != nil {
+				cmdData["endpoint"] = *req.Endpoint
+			}
+			if req.PersistentKeepalive != nil {
+				cmdData["persistent_keepalive"] = *req.PersistentKeepalive
+			}
+			if req.RoutingProviderPeerID != nil {
+				cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
+			}
+			if req.RoutingPolicy != nil {
+				cmdData["routing_policy"] = *req.RoutingPolicy
+			}
+			if req.ProtocolConfig != nil {
+				for k, v := range req.ProtocolConfig {
+					cmdData[k] = v
+				}
+			}
+
+			if err := g.sendUnifiedVPNCommand(conn.AgentID, "peer.update", cmdData); err != nil {
+				log.Printf("[ERROR] HandleUpdateUnifiedConnection sendCommand: %v", err)
+				http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+				return
+			}
+
+		case "openvpn":
+			cmdData := map[string]interface{}{
+				"interface_id":   conn.InterfaceID,
+				"interface_name": conn.InterfaceName,
+				"client_id":      id,
+			}
+			if req.ConnectionName != nil {
+				cmdData["client_name"] = *req.ConnectionName
+			}
+			if req.RoutingProviderPeerID != nil {
+				cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
+			}
+			if req.RoutingPolicy != nil {
+				cmdData["routing_policy"] = *req.RoutingPolicy
+			}
+			if req.ProtocolConfig != nil {
+				for k, v := range req.ProtocolConfig {
+					cmdData[k] = v
+				}
+			}
+
+			if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_update_client_ccd", cmdData); err != nil {
+				log.Printf("[ERROR] HandleUpdateUnifiedConnection sendCommand: %v", err)
+				http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+				return
+			}
+
+		case "ipsec":
+			// IPSec connections are managed via swanctl; user_id is DB-only
+			log.Printf("[INFO] IPSec connection %d updated (DB fields only)", id)
+
+		default:
+			http.Error(w, "unsupported protocol", http.StatusBadRequest)
 			return
 		}
-
-	case "openvpn":
-		cmdData := map[string]interface{}{
-			"interface_id":   conn.InterfaceID,
-			"interface_name": conn.InterfaceName,
-			"client_id":      id,
-		}
-		if req.ConnectionName != nil {
-			cmdData["client_name"] = *req.ConnectionName
-		}
-		if req.RoutingProviderPeerID != nil {
-			cmdData["routing_provider_peer_id"] = *req.RoutingProviderPeerID
-		}
-		if req.RoutingPolicy != nil {
-			cmdData["routing_policy"] = *req.RoutingPolicy
-		}
-		if req.ProtocolConfig != nil {
-			for k, v := range req.ProtocolConfig {
-				cmdData[k] = v
-			}
-		}
-
-		if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_update_client_ccd", cmdData); err != nil {
-			log.Printf("[ERROR] HandleUpdateUnifiedConnection sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
-			return
-		}
-
-	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
-		return
 	}
 
 	w.WriteHeader(http.StatusAccepted)

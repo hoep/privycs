@@ -229,6 +229,14 @@
 
               <!-- Groups Table -->
               <div v-else class="bg-surface rounded-xl shadow-sm border border-border overflow-hidden">
+                <div class="p-6 border-b border-border">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <h3 class="text-lg font-semibold text-text">Routing Rules</h3>
+                      <p class="mt-1 text-sm text-text-secondary">{{ groups.length }} routing rule(s)</p>
+                    </div>
+                  </div>
+                </div>
                 <table class="w-full table-fixed divide-y divide-border">
                   <colgroup>
                     <col class="w-[18%]" />
@@ -361,20 +369,20 @@
                         </td>
                         <td class="px-6 py-4 text-right">
                           <div class="flex items-center justify-end space-x-1">
-                            <button @click="openEditRuleModal(group)" class="p-1.5 rounded-md hover:bg-surface-secondary text-text-tertiary hover:text-text" title="Edit">
+                            <button @click="openEditRuleModal(group)" class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors" title="Edit">
                               <PencilIcon class="w-4 h-4" />
                             </button>
-                            <button @click="syncGroupToAgent(group.id)" class="p-1.5 rounded-md hover:bg-surface-secondary text-text-tertiary hover:text-text" title="Sync">
+                            <button @click="syncGroupToAgent(group.id)" class="p-1.5 rounded-md text-info-600 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors" title="Sync">
                               <ArrowPathIcon class="w-4 h-4" />
                             </button>
                             <button @click="runTestGroup(group)"
                               :disabled="testingGroupId === group.id"
-                              class="p-1.5 rounded-md hover:bg-surface-secondary text-text-tertiary hover:text-text"
+                              class="p-1.5 rounded-md text-warning-600 hover:bg-warning-50 dark:text-warning-400 dark:hover:bg-warning-900/20 transition-colors"
                               title="Test routing rules">
                               <BeakerIcon v-if="testingGroupId !== group.id" class="w-4 h-4" />
                               <ArrowPathIcon v-else class="w-4 h-4 animate-spin" />
                             </button>
-                            <button @click="confirmDeleteGroup(group)" class="p-1.5 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20 text-text-tertiary hover:text-red-600" title="Delete">
+                            <button @click="confirmDeleteGroup(group)" class="p-1.5 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors" title="Delete">
                               <TrashIcon class="w-4 h-4" />
                             </button>
                           </div>
@@ -436,6 +444,14 @@
 
               <!-- Templates Table -->
               <div v-else class="bg-surface rounded-xl shadow-sm border border-border overflow-hidden">
+                <div class="p-6 border-b border-border">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <h3 class="text-lg font-semibold text-text">Service Templates</h3>
+                      <p class="mt-1 text-sm text-text-secondary">{{ templates.length }} template(s)</p>
+                    </div>
+                  </div>
+                </div>
                 <table class="w-full table-fixed divide-y divide-border">
                   <colgroup>
                     <col class="w-[30%]" />
@@ -526,10 +542,10 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-right">
                           <div class="flex items-center justify-end space-x-1">
-                            <button @click="openEditTemplateModal(tmpl)" class="p-1.5 rounded-md hover:bg-surface-secondary text-text-tertiary hover:text-text" title="Edit">
+                            <button @click="openEditTemplateModal(tmpl)" class="p-1.5 rounded-md text-primary-600 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors" title="Edit">
                               <PencilIcon class="w-4 h-4" />
                             </button>
-                            <button v-if="!tmpl.is_builtin" @click="confirmDeleteTemplate(tmpl)" class="p-1.5 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20 text-text-tertiary hover:text-red-600" title="Delete">
+                            <button v-if="!tmpl.is_builtin" @click="confirmDeleteTemplate(tmpl)" class="p-1.5 rounded-md text-error-600 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors" title="Delete">
                               <TrashIcon class="w-4 h-4" />
                             </button>
                           </div>

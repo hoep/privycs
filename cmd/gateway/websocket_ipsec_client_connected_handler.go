@@ -199,6 +199,11 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 
 	logger.Info("IPSec connection %d updated: vip=%s, addr=%s, is_connected=true", connectionID, clientVirtualIP, remoteAddress)
 
+	// Step 3b: Re-sync network access rules when VIP changes or client connects.
+	// IPSec VIPs are dynamic (pool-assigned) and iptables rules reference specific IPs.
+	// Without re-sync, rules target the old VIP while traffic arrives from the new one.
+	go g.syncNetworkAccessToAgent(agent.ID)
+
 	// Step 4: Broadcast to frontend WebSocket for Live Activity
 	g.broadcastIPSecClientConnected(connectionID, connectionName, remoteID, clientVirtualIP, agent.ID)
 

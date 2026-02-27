@@ -412,14 +412,14 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 	`
 
 	var conn UnifiedVPNConnection
-	var identifier, certCN, endpoint, assignedNetworks, routingPolicy, userID sql.NullString
+	var identifier, certCN, endpoint, assignedNetworks, peerNetworks, serverNetworks, routingPolicy, userID sql.NullString
 	var keepalive, routingProviderPeerID sql.NullInt64
 	var lastHandshake sql.NullTime
 
 	err := r.db.QueryRowContext(ctx, query, protocol, id).Scan(
 		&conn.Protocol, &conn.ID, &conn.InterfaceID, &conn.InterfaceName,
 		&conn.AgentID, &conn.ConnectionName, &identifier, &certCN,
-		&endpoint, &assignedNetworks, &keepalive, &conn.IsConnected,
+		&endpoint, &assignedNetworks, &peerNetworks, &serverNetworks, &keepalive, &conn.IsConnected,
 		&lastHandshake, &conn.TransferRX, &conn.TransferTX,
 		&routingProviderPeerID, &routingPolicy, &conn.CreatedAt, &conn.UpdatedAt,
 		&conn.PeerType, &conn.ClientType, &conn.InterfaceRole, &userID,
@@ -444,6 +444,12 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 	}
 	if assignedNetworks.Valid {
 		conn.AssignedNetworks = &assignedNetworks.String
+	}
+	if peerNetworks.Valid {
+		conn.PeerNetworks = &peerNetworks.String
+	}
+	if serverNetworks.Valid {
+		conn.ServerNetworks = &serverNetworks.String
 	}
 	if keepalive.Valid {
 		ka := int(keepalive.Int64)

@@ -118,6 +118,7 @@ type UpdateUnifiedConnectionRequest struct {
 	PersistentKeepalive   *int                   `json:"persistent_keepalive,omitempty"`
 	RoutingProviderPeerID *int                   `json:"routing_provider_peer_id,omitempty"`
 	RoutingPolicy         *string                `json:"routing_policy,omitempty"`
+	UserID                *string                `json:"user_id"`
 	ProtocolConfig        map[string]interface{} `json:"protocol_config,omitempty"`
 }
 

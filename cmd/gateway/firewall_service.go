@@ -377,21 +377,23 @@ func NewFirewallRulesCacheRepository(db *sql.DB) *FirewallRulesCacheRepository {
 
 // FirewallRuleCacheEntry represents a cached firewall rule
 type FirewallRuleCacheEntry struct {
-	ID              string
-	UserID          string
-	AgentID         string
-	RuleChain       string
-	RuleType        string
-	RuleContent     string
-	SourceIP        string
-	DestinationCIDR string
-	Protocol        string
-	DestinationPort int
-	Action          string
-	IsApplied       bool
-	AppliedAt       time.Time
-	GeneratedAt     time.Time
-	ExpiresAt       *time.Time
+	ID              string     `json:"id"`
+	UserID          string     `json:"user_id"`
+	AgentID         string     `json:"agent_id"`
+	RuleChain       string     `json:"rule_chain"`
+	RuleType        string     `json:"rule_type"`
+	RuleContent     string     `json:"rule_content"`
+	SourceIP        string     `json:"source_ip"`
+	DestinationCIDR string     `json:"destination_cidr"`
+	Protocol        string     `json:"protocol"`
+	DestinationPort int        `json:"destination_port"`
+	Action          string     `json:"action"`
+	IsApplied       bool       `json:"is_applied"`
+	AppliedAt       time.Time  `json:"applied_at"`
+	GeneratedAt     time.Time  `json:"generated_at"`
+	ExpiresAt       *time.Time `json:"expires_at,omitempty"`
+	PeerName        string     `json:"peer_name,omitempty"`
+	VPNProtocol     string     `json:"vpn_protocol,omitempty"`
 }
 
 // InsertRule inserts a firewall rule into the cache
@@ -515,7 +517,8 @@ func (r *FirewallRulesCacheRepository) ListAllRules(ctx context.Context) ([]Fire
 		SELECT
 			id, user_id, agent_id, rule_chain, rule_type, rule_content,
 			source_ip, destination_cidr, protocol, destination_port, action,
-			is_applied, applied_at, generated_at, expires_at
+			is_applied, applied_at, generated_at, expires_at,
+			COALESCE(peer_name, ''), COALESCE(vpn_protocol, '')
 		FROM firewall_rules_cache
 		WHERE is_applied = TRUE
 		ORDER BY user_id, generated_at DESC
@@ -539,6 +542,7 @@ func (r *FirewallRulesCacheRepository) ListAllRules(ctx context.Context) ([]Fire
 			&rule.ID, &rule.UserID, &agentID, &rule.RuleChain, &rule.RuleType, &rule.RuleContent,
 			&rule.SourceIP, &rule.DestinationCIDR, &rule.Protocol, &rule.DestinationPort, &rule.Action,
 			&rule.IsApplied, &rule.AppliedAt, &rule.GeneratedAt, &rule.ExpiresAt,
+			&rule.PeerName, &rule.VPNProtocol,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan rule: %w", err)

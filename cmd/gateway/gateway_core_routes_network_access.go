@@ -47,6 +47,13 @@ func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(networkAccessHandler.ListAllNetworkAccess))))).Methods("GET", "OPTIONS")
 
+	// Manual sync trigger for network access policies
+	router.HandleFunc("/api/v1/network-access/sync",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.TriggerSyncAll))))).Methods("POST", "OPTIONS")
+
 	// List all networks (VPN networks/peers)
 	router.HandleFunc("/api/v1/networks",
 		authMiddleware.CORSMiddleware(

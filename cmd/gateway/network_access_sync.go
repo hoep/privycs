@@ -33,6 +33,7 @@ type NetworkAccessSyncRule struct {
 	Protocol        string                    `json:"protocol"`
 	UserID          string                    `json:"user_id"`
 	UserName        string                    `json:"user_name"`
+	PeerName        string                    `json:"peer_name"`
 	AllowedNetworks []NetworkAccessSyncEntry  `json:"allowed_networks"`
 }
 
@@ -81,7 +82,51 @@ func (g *Gateway) syncNetworkAccessToAgent(agentID string) {
 		return
 	}
 
+	// Cache resolved rules in firewall_rules_cache for the Firewall Rules UI tab
+	go g.cacheAccessRulesForAgent(agentID, rules)
+
 	log.Printf("INFO: Sent network access sync to agent %s (%d client rules)", agentID, len(rules))
+}
+
+// cacheAccessRulesForAgent persists the resolved rules in firewall_rules_cache
+// for auditing and the Firewall Rules UI tab. Best-effort, non-blocking.
+func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccessSyncRule) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+	now := time.Now()
+
+	// Clear existing rules for all users on this agent
+	_, _ = db.ExecContext(ctx, `DELETE FROM firewall_rules_cache WHERE agent_id = $1`, agentID)
+
+	for _, rule := range rules {
+		for _, network := range rule.AllowedNetworks {
+			action := "ACCEPT"
+			if network.AccessType == "deny" {
+				action = "DROP"
+			}
+
+			ruleContent := fmt.Sprintf("iptables -A PRIVYCS-ACCESS -s %s -d %s -j %s",
+				rule.SourceIP, network.NetworkCIDR, action)
+
+			_, err := db.ExecContext(ctx, `
+				INSERT INTO firewall_rules_cache (
+					user_id, agent_id, rule_chain, rule_type, rule_content,
+					source_ip, destination_cidr, protocol, destination_port, action,
+					is_applied, applied_at, generated_at, peer_name, vpn_protocol
+				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+				rule.UserID, agentID, "FORWARD", "iptables", ruleContent,
+				rule.SourceIP, network.NetworkCIDR, "all", 0, action,
+				true, now, now, rule.PeerName, rule.Protocol,
+			)
+			if err != nil {
+				log.Printf("WARNING: Failed to cache firewall rule for user %s: %v", rule.UserID, err)
+			}
+		}
+	}
+
+	log.Printf("INFO: Cached %d firewall rules for agent %s", len(rules), agentID)
 }
 
 // syncNetworkAccessToAllAgents pushes access rules to all connected agents
@@ -146,6 +191,7 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 			Protocol:        cm.Protocol,
 			UserID:          cm.UserID,
 			UserName:        userNameCache[cm.UserID],
+			PeerName:        cm.PeerName,
 			AllowedNetworks: allowedNetworks,
 		})
 	}
@@ -158,6 +204,7 @@ type vpnClientMapping struct {
 	UserID   string
 	VPNIP    string
 	Protocol string // "wireguard", "openvpn", "ipsec"
+	PeerName string
 }
 
 // getVPNClientUserMappings returns all VPN client IPs with user assignments on this agent.
@@ -167,7 +214,8 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 	query := `
 		SELECT wp.user_id,
 		       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
-		       'wireguard' AS protocol
+		       'wireguard' AS protocol,
+		       COALESCE(wp.peer_name, '') AS peer_name
 		FROM wireguard_peers wp
 		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 		WHERE wi.agent_id = $1
@@ -179,7 +227,8 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 
 		SELECT oc.user_id,
 		       split_part(COALESCE(oc.static_ip::text, oc.assigned_ip::text, ''), '/', 1) AS vpn_ip,
-		       'openvpn' AS protocol
+		       'openvpn' AS protocol,
+		       COALESCE(oc.client_name, '') AS peer_name
 		FROM openvpn_clients oc
 		JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
 		WHERE oi.agent_id = $1
@@ -188,7 +237,8 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 
 		UNION ALL
 
-		SELECT ic.user_id, ic.virtual_ip, 'ipsec' AS protocol
+		SELECT ic.user_id, ic.virtual_ip, 'ipsec' AS protocol,
+		       COALESCE(ic.connection_name, '') AS peer_name
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ii.agent_id = $1
@@ -209,7 +259,7 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 	var mappings []vpnClientMapping
 	for rows.Next() {
 		var m vpnClientMapping
-		if err := rows.Scan(&m.UserID, &m.VPNIP, &m.Protocol); err != nil {
+		if err := rows.Scan(&m.UserID, &m.VPNIP, &m.Protocol, &m.PeerName); err != nil {
 			return nil, fmt.Errorf("failed to scan VPN client mapping: %w", err)
 		}
 		mappings = append(mappings, m)
