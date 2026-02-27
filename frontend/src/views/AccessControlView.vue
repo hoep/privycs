@@ -70,6 +70,11 @@
         <div v-show="activeTab === 'firewall-rules'">
           <FirewallRulesView />
         </div>
+
+        <!-- Access Topology Tab -->
+        <div v-show="activeTab === 'access-topology'">
+          <AccessTopologyView />
+        </div>
       </template>
     </div>
   </div>
@@ -81,10 +86,12 @@ import {
   ShieldCheckIcon,
   ArrowPathIcon,
   GlobeAltIcon,
-  FireIcon
+  FireIcon,
+  MapIcon
 } from '@heroicons/vue/24/outline'
 import NetworkAccessMatrix from '@/components/access/NetworkAccessMatrix.vue'
 import FirewallRulesView from '@/components/access/FirewallRulesView.vue'
+import AccessTopologyView from '@/components/access/AccessTopologyView.vue'
 
 // Active tab state
 const activeTab = ref('network-access')
@@ -94,7 +101,8 @@ const isRefreshing = ref(false)
 // Tab configuration
 const accessTabs = computed(() => [
   { id: 'network-access', name: 'Network Access', icon: GlobeAltIcon },
-  { id: 'firewall-rules', name: 'Firewall Rules', icon: FireIcon }
+  { id: 'firewall-rules', name: 'Firewall Rules', icon: FireIcon },
+  { id: 'access-topology', name: 'Access Topology', icon: MapIcon }
 ])
 
 // Refresh all data

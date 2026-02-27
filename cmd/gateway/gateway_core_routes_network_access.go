@@ -194,6 +194,43 @@ func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAuthentication(networkAccessHandler.RemoveNetworkFromGroup))))).Methods("DELETE", "OPTIONS")
 
+	// VPN Peers routes
+	router.HandleFunc("/api/v1/vpn/peers",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.CreateVPNPeer))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/peers/{peer_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.GetVPNPeer))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/peers/{peer_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.UpdateVPNPeer))))).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/peers/{peer_id}",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.DeleteVPNPeer))))).Methods("DELETE", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/users/{user_id}/peers",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.ListUserVPNPeers))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/vpn/interfaces/{interface_id}/peers",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAuthentication(networkAccessHandler.ListInterfaceVPNPeers))))).Methods("GET", "OPTIONS")
+
 	// Unified Access Control Matrix endpoints
 	router.HandleFunc("/api/v1/access-control",
 		authMiddleware.CORSMiddleware(
