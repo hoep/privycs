@@ -34,9 +34,13 @@ func (g *Gateway) checkTierStatus(ctx context.Context, db *sql.DB, tierName, sou
 	tier.TimeSinceLastRun = formatDuration(timeSince)
 
 	// Calculate expected interval with buffer
+	// Aggregation functions use a safety window (they don't aggregate the most recent data).
+	// For example, 5min→hourly only aggregates data from NOW()-3h to NOW()-1h.
+	// So MAX(time) in the target table is always at least 1-2 intervals behind NOW().
+	// We account for this by using 4x and 8x multipliers instead of 2x and 4x.
 	expectedDuration := time.Duration(intervalMinutes) * time.Minute
-	warningThreshold := expectedDuration * 2
-	criticalThreshold := expectedDuration * 4
+	warningThreshold := expectedDuration * 4
+	criticalThreshold := expectedDuration * 8
 
 	// Determine status based on time since last run
 	if timeSince <= warningThreshold {

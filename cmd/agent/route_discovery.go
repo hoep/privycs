@@ -233,7 +233,10 @@ func (w *WebSocketAgent) detectNetworkType(cidr string, interfaceName string) st
 			return "vpn_subnet" // WireGuard VPN
 		}
 		if strings.HasPrefix(interfaceName, "tun") || strings.HasPrefix(interfaceName, "tap") {
-			return "vpn_subnet" // Generic VPN
+			return "vpn_subnet" // OpenVPN
+		}
+		if strings.HasPrefix(interfaceName, "ips") || strings.HasPrefix(interfaceName, "xfrm") {
+			return "vpn_subnet" // IPSec VPN
 		}
 		if strings.HasPrefix(interfaceName, "docker") || strings.HasPrefix(interfaceName, "br-") {
 			return "datacenter" // Container networks

@@ -103,26 +103,6 @@
 
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
-      <div class="flex items-center justify-between mb-6">
-        <div class="flex items-center space-x-4">
-          <button
-            @click="loadNetworkGroups"
-            :disabled="loading"
-            class="inline-flex items-center px-4 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
-          >
-            <ArrowPathIcon :class="['h-5 w-5 mr-2', loading && 'animate-spin']" />
-            Refresh
-          </button>
-        </div>
-        <button
-          @click="openCreateModal"
-          class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
-        >
-          <PlusIcon class="h-5 w-5 mr-2" />
-          Create Network Group
-        </button>
-      </div>
-
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
         <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
@@ -148,6 +128,43 @@
 
       <!-- Network Groups Table -->
       <div v-else class="bg-surface rounded-xl shadow-sm border border-border">
+        <div class="p-6 border-b border-border">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-semibold text-text">Network Groups</h3>
+              <p class="mt-1 text-sm text-text-secondary">{{ sortedGroups.length }} group(s)</p>
+            </div>
+            <div class="flex items-center space-x-4">
+              <div v-if="totalPages > 1" class="flex items-center space-x-2">
+                <button
+                  @click="currentPage = Math.max(1, currentPage - 1)"
+                  :disabled="currentPage === 1"
+                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ChevronLeftIcon class="h-5 w-5" />
+                </button>
+                <span class="text-sm text-text-secondary">
+                  Page {{ currentPage }} of {{ totalPages }}
+                </span>
+                <button
+                  @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                  :disabled="currentPage === totalPages"
+                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <ChevronRightIcon class="h-5 w-5" />
+                </button>
+              </div>
+              <button
+                @click="openCreateModal"
+                class="inline-flex items-center px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium rounded-lg transition-colors"
+              >
+                <PlusIcon class="h-3.5 w-3.5 mr-1.5" />
+                Create Group
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
@@ -190,13 +207,12 @@
               <tr v-for="group in paginatedGroups" :key="group.id" class="hover:bg-surface-hover">
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
-                    <div
-                      :style="{ backgroundColor: group.color || '#3B82F6' }"
-                      class="flex-shrink-0 h-10 w-10 rounded-lg flex items-center justify-center text-white"
-                    >
-                      <component :is="getIcon(group.icon)" class="h-6 w-6" />
-                    </div>
-                    <div class="ml-4">
+                    <component
+                      :is="getIcon(group.icon)"
+                      :style="{ color: group.color || '#3B82F6' }"
+                      class="flex-shrink-0 h-6 w-6"
+                    />
+                    <div class="ml-3">
                       <div class="text-sm font-medium text-text">{{ group.group_name }}</div>
                     </div>
                   </div>
@@ -251,7 +267,7 @@
           </table>
         </div>
 
-        <div v-if="sortedGroups.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border">
+        <div v-if="sortedGroups.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border rounded-b-xl">
           <div class="flex items-center justify-between">
             <span class="text-sm text-text-secondary">
               Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedGroups.length) }} of {{ sortedGroups.length }} group(s)
@@ -488,8 +504,13 @@
                           <div class="flex items-center space-x-3">
                             <GlobeAltIcon class="h-5 w-5 text-text-secondary" />
                             <div>
-                              <p class="text-sm font-medium text-text">{{ network.network_name }}</p>
-                              <p class="text-xs text-text-secondary">{{ network.network_cidr }}</p>
+                              <div class="flex items-center space-x-2">
+                                <p class="text-sm font-medium text-text">{{ network.network_name || network.name }}</p>
+                                <span v-if="network.description && network.description.startsWith('Auto-discovered')" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400">
+                                  discovered
+                                </span>
+                              </div>
+                              <p class="text-xs text-text-secondary">{{ network.network_cidr || network.cidr }}</p>
                             </div>
                           </div>
                           <button
@@ -520,8 +541,13 @@
                           <div class="flex items-center space-x-3">
                             <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
                             <div>
-                              <p class="text-sm font-medium text-text">{{ network.network_name }}</p>
-                              <p class="text-xs text-text-secondary">{{ network.network_cidr }}</p>
+                              <div class="flex items-center space-x-2">
+                                <p class="text-sm font-medium text-text">{{ network.network_name || network.name }}</p>
+                                <span v-if="network.description && network.description.startsWith('Auto-discovered')" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-info-100 dark:bg-info-900/30 text-info-700 dark:text-info-400">
+                                  discovered
+                                </span>
+                              </div>
+                              <p class="text-xs text-text-secondary">{{ network.network_cidr || network.cidr }}</p>
                             </div>
                           </div>
                           <button
@@ -599,7 +625,7 @@ const currentEditId = ref(null)
 
 // Pagination
 const currentPage = ref(1)
-const itemsPerPage = 10
+const itemsPerPage = 20
 
 // Sorting
 const sortColumn = ref('group_name')

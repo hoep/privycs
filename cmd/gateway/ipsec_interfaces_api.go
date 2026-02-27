@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -1183,6 +1184,17 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		return nil, err
 	}
 
+	// Ensure VPN network entry exists for this IPSec interface
+	vpnSubnet := ""
+	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
+		vpnSubnet = *req.VirtualIPPool
+	} else if req.Address != nil && *req.Address != "" {
+		vpnSubnet = cidrToSubnet(*req.Address)
+	}
+	if vpnSubnet != "" {
+		go g.ensureVPNNetwork(context.Background(), "IPSec", req.InterfaceName, vpnSubnet, req.AgentID)
+	}
+
 	return g.getIPSecInterfaceByID(ctx, id)
 }
 
@@ -1233,7 +1245,74 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 		return nil, err
 	}
 
+	// Ensure VPN network entry exists when VIP pool or address is set/updated
+	vpnSubnet := ""
+	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
+		vpnSubnet = *req.VirtualIPPool
+	} else if req.Address != nil && *req.Address != "" {
+		vpnSubnet = cidrToSubnet(*req.Address)
+	}
+	if vpnSubnet != "" {
+		iface, _ := g.getIPSecInterfaceByID(ctx, id)
+		if iface != nil {
+			go g.ensureVPNNetwork(context.Background(), "IPSec", iface.InterfaceName, vpnSubnet, iface.AgentID)
+		}
+	}
+
 	return g.getIPSecInterfaceByID(ctx, id)
+}
+
+// cidrToSubnet converts a host CIDR like "10.100.130.254/24" to the network CIDR "10.100.130.0/24"
+func cidrToSubnet(addr string) string {
+	ip, ipNet, err := net.ParseCIDR(addr)
+	if err != nil {
+		return ""
+	}
+	_ = ip
+	return ipNet.String()
+}
+
+// ensureVPNNetwork creates or updates a networks table entry for a VPN interface's subnet.
+// This ensures VPN subnets appear in /connectivity/networks and in the network group management modal.
+// vpnType should be "IPSec", "OpenVPN", or "WireGuard" for log messages and descriptions.
+func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, subnetCIDR, agentID string) {
+	if subnetCIDR == "" {
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	networkName := interfaceName + " VPN Net"
+	description := fmt.Sprintf("Auto-discovered from %s interface %s", vpnType, interfaceName)
+
+	// Check if network already exists for this CIDR
+	var existingID string
+	err := db.QueryRowContext(ctx,
+		"SELECT id FROM networks WHERE network_cidr = $1 LIMIT 1", subnetCIDR,
+	).Scan(&existingID)
+
+	if err == nil {
+		// Network exists - update it
+		_, err = db.ExecContext(ctx, `
+			UPDATE networks SET network_name = $1, description = $2, is_active = true, updated_at = NOW()
+			WHERE id = $3
+		`, networkName, description, existingID)
+		if err != nil {
+			log.Printf("[%s] Failed to update VPN network for %s: %v", vpnType, interfaceName, err)
+		} else {
+			log.Printf("[%s] Updated VPN network entry for %s: %s", vpnType, interfaceName, subnetCIDR)
+		}
+	} else {
+		// Network doesn't exist - create it
+		_, err = db.ExecContext(ctx, `
+			INSERT INTO networks (network_name, network_cidr, network_type, description, is_active, discovered_by_agent)
+			VALUES ($1, $2, 'vpn_subnet', $3, true, $4)
+		`, networkName, subnetCIDR, description, agentID)
+		if err != nil {
+			log.Printf("[%s] Failed to create VPN network for %s: %v", vpnType, interfaceName, err)
+		} else {
+			log.Printf("[%s] Created VPN network entry for %s: %s", vpnType, interfaceName, subnetCIDR)
+		}
+	}
 }
 
 func (g *Gateway) deleteIPSecInterface(ctx context.Context, id int) error {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -157,6 +158,11 @@ func (g *Gateway) storeOpenVPNInterface(agentID string, payload *OpenVPNInterfac
 
 	if err != nil {
 		return fmt.Errorf("failed to upsert OpenVPN interface: %w", err)
+	}
+
+	// Ensure VPN network entry exists for this interface's server_network
+	if payload.ServerNetwork != "" {
+		go g.ensureVPNNetwork(context.Background(), "OpenVPN", payload.Name, payload.ServerNetwork, agentID)
 	}
 
 	return nil

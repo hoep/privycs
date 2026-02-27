@@ -443,6 +443,11 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Ensure VPN network entry exists in networks table for this interface's server_network
+	if req.ServerNetwork != "" {
+		go g.ensureVPNNetwork(context.Background(), "OpenVPN", req.InterfaceName, req.ServerNetwork, req.AgentID)
+	}
+
 	// Auto-create Shield-Provider Link for overlay_clients with provider selection
 	if req.InterfaceRole == "overlay_clients" && req.OverlayProviderInterfaceID != nil && *req.OverlayProviderInterfaceID > 0 {
 		go func(interfaceID int, agentID, interfaceName string, serverNetwork *string, providerID int, vpnType, routingPolicy string) {
@@ -654,6 +659,12 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		log.Printf("ERROR: Failed to update interface: %v", err)
 		http.Error(w, "Failed to update interface", http.StatusInternalServerError)
 		return
+	}
+
+	// Ensure VPN network entry exists for the (possibly updated) server_network
+	effectiveNetwork := coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork))
+	if effectiveNetwork != "" {
+		go g.ensureVPNNetwork(context.Background(), "OpenVPN", existing.InterfaceName, effectiveNetwork, existing.AgentID)
 	}
 
 	g.logOpenVPNControlEvent(existing.AgentID, existing.InterfaceName, "update", r, true, "")

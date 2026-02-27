@@ -87,9 +87,9 @@
                       </div>
                       <div class="flex-shrink-0 ml-4">
                         <div class="p-2.5 rounded-lg" :class="getHealthBadgeClass(workerStatus?.overall_health)">
-                          <CheckCircleIcon v-if="workerStatus?.overall_health === 'healthy'" class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                          <ExclamationTriangleIcon v-else-if="workerStatus?.overall_health === 'degraded'" class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                          <XCircleIcon v-else class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                          <CheckCircleIcon v-if="workerStatus?.overall_health === 'healthy'" class="h-7 w-7 text-success-600 dark:text-success-400" />
+                          <ExclamationTriangleIcon v-else-if="workerStatus?.overall_health === 'degraded'" class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+                          <XCircleIcon v-else class="h-7 w-7 text-error-600 dark:text-error-400" />
                         </div>
                       </div>
                     </div>
@@ -97,7 +97,7 @@
                       <p class="text-xs text-text-tertiary truncate">
                         {{ workerStatus?.enabled ? 'Worker running' : 'Worker disabled' }}
                       </p>
-                      <p v-if="tierWarningsCount > 0" class="text-xs text-primary-600 dark:text-primary-400 font-medium">
+                      <p v-if="tierWarningsCount > 0" class="text-xs text-warning-600 dark:text-warning-400 font-medium">
                         {{ tierWarningsCount }} tier warning{{ tierWarningsCount > 1 ? 's' : '' }}
                       </p>
                     </div>
@@ -142,10 +142,12 @@
                           </div>
                           <div class="flex-shrink-0 ml-3">
                             <span
-                              class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-400"
+                              class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                              :class="getTierBadgeClasses(tier.status).badge"
                             >
                               <span
-                                class="w-1.5 h-1.5 rounded-full mr-1.5 bg-primary-500"
+                                class="w-1.5 h-1.5 rounded-full mr-1.5"
+                                :class="getTierBadgeClasses(tier.status).dot"
                               ></span>
                               {{ tier.status }}
                             </span>
@@ -159,7 +161,8 @@
                           </div>
                           <div class="h-1.5 bg-surface-tertiary rounded-full overflow-hidden">
                             <div
-                              class="h-full rounded-full transition-all duration-300 bg-primary-500"
+                              class="h-full rounded-full transition-all duration-300"
+                              :class="getTierProgressColor(tier.data_completeness_percent)"
                               :style="{ width: Math.min(tier.data_completeness_percent, 100) + '%' }"
                             ></div>
                           </div>
@@ -213,14 +216,14 @@
                     </p>
                   </div>
                   <div class="flex-shrink-0 ml-4">
-                    <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                      <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                    <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                      <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
                     </div>
                   </div>
                 </div>
                 <p class="text-xs text-text-tertiary truncate">No gaps found</p>
               </div>
-              <div class="h-1 bg-primary-500"></div>
+              <div class="h-1 bg-success-500"></div>
             </div>
 
             <!-- Gaps Found -->
@@ -234,73 +237,100 @@
                     </p>
                   </div>
                   <div class="flex-shrink-0 ml-4">
-                    <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                      <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                    <div class="p-2.5 rounded-lg" :class="totalGapsCount === 0 ? 'bg-success-100 dark:bg-success-900/30' : 'bg-warning-100 dark:bg-warning-900/30'">
+                      <CheckCircleIcon v-if="totalGapsCount === 0" class="h-7 w-7 text-success-600 dark:text-success-400" />
+                      <ExclamationTriangleIcon v-else class="h-7 w-7 text-warning-600 dark:text-warning-400" />
                     </div>
                   </div>
                 </div>
                 <p class="text-xs text-text-tertiary truncate">Across all tables</p>
               </div>
-              <div class="h-1 bg-primary-500"></div>
+              <div class="h-1" :class="totalGapsCount === 0 ? 'bg-success-500' : 'bg-warning-500'"></div>
             </div>
           </div>
 
           <!-- Aggregation Completeness Table -->
-          <div class="bg-surface shadow-sm border border-border rounded-lg overflow-hidden">
-            <div class="px-6 py-4 border-b border-border">
-              <h3 class="text-sm font-semibold text-text uppercase tracking-wider">
-                Aggregation Completeness
-              </h3>
+          <div class="bg-surface rounded-xl shadow-sm border border-border">
+            <div class="p-6 border-b border-border">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-lg font-semibold text-text">Aggregation Completeness</h3>
+                  <p class="mt-1 text-sm text-text-secondary">{{ totalTablesCount }} table(s)</p>
+                </div>
+                <div v-if="totalPages > 1" class="flex items-center space-x-2">
+                  <button
+                    @click="currentPage = Math.max(1, currentPage - 1)"
+                    :disabled="currentPage === 1"
+                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeftIcon class="h-5 w-5" />
+                  </button>
+                  <span class="text-sm text-text-secondary">
+                    Page {{ currentPage }} of {{ totalPages }}
+                  </span>
+                  <button
+                    @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                    :disabled="currentPage === totalPages"
+                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ChevronRightIcon class="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div class="overflow-x-auto">
               <table class="min-w-full divide-y divide-border">
                 <thead class="bg-surface-secondary">
                   <tr>
-                    <th
-                      scope="col"
-                      class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider cursor-pointer hover:bg-surface-hover transition-colors"
-                      @click="sortBy('table_name')"
-                    >
-                      <div class="flex items-center space-x-1">
-                        <span>Table</span>
-                        <ChevronUpIcon v-if="sortColumn === 'table_name' && sortDirection === 'asc'" class="h-4 w-4" />
-                        <ChevronDownIcon v-else-if="sortColumn === 'table_name' && sortDirection === 'desc'" class="h-4 w-4" />
-                      </div>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortBy('table_name')" class="group inline-flex">
+                        Table
+                        <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                          <ChevronDownIcon v-if="sortColumn === 'table_name' && sortDirection === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="sortColumn === 'table_name' && sortDirection === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
                     </th>
-                    <th
-                      scope="col"
-                      class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider cursor-pointer hover:bg-surface-hover transition-colors"
-                      @click="sortBy('completeness_percent')"
-                    >
-                      <div class="flex items-center space-x-1">
-                        <span>Completeness</span>
-                        <ChevronUpIcon v-if="sortColumn === 'completeness_percent' && sortDirection === 'asc'" class="h-4 w-4" />
-                        <ChevronDownIcon v-else-if="sortColumn === 'completeness_percent' && sortDirection === 'desc'" class="h-4 w-4" />
-                      </div>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortBy('completeness_percent')" class="group inline-flex">
+                        Completeness
+                        <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                          <ChevronDownIcon v-if="sortColumn === 'completeness_percent' && sortDirection === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="sortColumn === 'completeness_percent' && sortDirection === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
                     </th>
-                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
-                      Time Range
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortBy('first_data_point')" class="group inline-flex">
+                        Time Range
+                        <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                          <ChevronDownIcon v-if="sortColumn === 'first_data_point' && sortDirection === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="sortColumn === 'first_data_point' && sortDirection === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
                     </th>
-                    <th
-                      scope="col"
-                      class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider cursor-pointer hover:bg-surface-hover transition-colors"
-                      @click="sortBy('gap_count')"
-                    >
-                      <div class="flex items-center space-x-1">
-                        <span>Gaps</span>
-                        <ChevronUpIcon v-if="sortColumn === 'gap_count' && sortDirection === 'asc'" class="h-4 w-4" />
-                        <ChevronDownIcon v-else-if="sortColumn === 'gap_count' && sortDirection === 'desc'" class="h-4 w-4" />
-                      </div>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                      <button @click="sortBy('gap_count')" class="group inline-flex">
+                        Gaps
+                        <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                          <ChevronDownIcon v-if="sortColumn === 'gap_count' && sortDirection === 'desc'" class="h-5 w-5" />
+                          <ChevronUpIcon v-else-if="sortColumn === 'gap_count' && sortDirection === 'asc'" class="h-5 w-5" />
+                          <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                        </span>
+                      </button>
                     </th>
-                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-tertiary uppercase tracking-wider">
+                    <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                       Actions
                     </th>
                   </tr>
                 </thead>
                 <tbody class="bg-surface divide-y divide-border">
                   <tr
-                    v-for="table in sortedTables"
+                    v-for="table in paginatedTables"
                     :key="table.table_name"
                     class="hover:bg-surface-hover transition-colors"
                   >
@@ -327,13 +357,13 @@
                     <td class="px-6 py-4 whitespace-nowrap">
                       <span
                         v-if="table.gap_count > 0"
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200"
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-400"
                       >
                         {{ table.gap_count }} {{ table.gap_count === 1 ? 'gap' : 'gaps' }}
                       </span>
                       <span
                         v-else
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200"
+                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-400"
                       >
                         Complete
                       </span>
@@ -356,6 +386,34 @@
                   </tr>
                 </tbody>
               </table>
+            </div>
+
+            <!-- Pagination Footer -->
+            <div v-if="sortedTables.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border rounded-b-xl">
+              <div class="flex items-center justify-between">
+                <span class="text-sm text-text-secondary">
+                  Showing {{ paginationStart + 1 }} to {{ paginationEnd }} of {{ sortedTables.length }} table(s)
+                </span>
+                <div v-if="totalPages > 1" class="flex items-center space-x-2">
+                  <button
+                    @click="currentPage = Math.max(1, currentPage - 1)"
+                    :disabled="currentPage === 1"
+                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ChevronLeftIcon class="h-5 w-5" />
+                  </button>
+                  <span class="text-sm text-text-secondary">
+                    Page {{ currentPage }} of {{ totalPages }}
+                  </span>
+                  <button
+                    @click="currentPage = Math.min(totalPages, currentPage + 1)"
+                    :disabled="currentPage === totalPages"
+                    class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ChevronRightIcon class="h-5 w-5" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -449,9 +507,9 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-primary-100 dark:bg-primary-900/30'">
-                        <ExclamationTriangleIcon v-if="dbHealth?.total_dead_tuples > 100000" class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                        <CheckCircleIcon v-else class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 rounded-lg" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-warning-100 dark:bg-warning-900/30' : 'bg-success-100 dark:bg-success-900/30'">
+                        <ExclamationTriangleIcon v-if="dbHealth?.total_dead_tuples > 100000" class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+                        <CheckCircleIcon v-else class="h-7 w-7 text-success-600 dark:text-success-400" />
                       </div>
                     </div>
                   </div>
@@ -459,7 +517,7 @@
                     {{ dbTablesNeedingAttention }} tables need attention
                   </p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1" :class="dbHealth?.total_dead_tuples > 100000 ? 'bg-warning-500' : 'bg-success-500'"></div>
               </div>
 
               <!-- Estimated Bloat -->
@@ -473,9 +531,9 @@
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-primary-100 dark:bg-primary-900/30'">
-                        <XCircleIcon v-if="dbHealth?.avg_bloat_percent > 15" class="h-7 w-7 text-primary-600 dark:text-primary-400" />
-                        <CheckCircleIcon v-else class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 rounded-lg" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-error-100 dark:bg-error-900/30' : 'bg-success-100 dark:bg-success-900/30'">
+                        <XCircleIcon v-if="dbHealth?.avg_bloat_percent > 15" class="h-7 w-7 text-error-600 dark:text-error-400" />
+                        <CheckCircleIcon v-else class="h-7 w-7 text-success-600 dark:text-success-400" />
                       </div>
                     </div>
                   </div>
@@ -483,7 +541,7 @@
                     Avg {{ (dbHealth?.avg_bloat_percent || 0).toFixed(1) }}% bloat
                   </p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1" :class="dbHealth?.avg_bloat_percent > 15 ? 'bg-error-500' : 'bg-success-500'"></div>
               </div>
             </div>
 
@@ -596,8 +654,8 @@
                   <span :class="[
                     'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                     pgRepackStatus?.extension_created
-                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200'
-                      : 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200'
+                      ? 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-400'
+                      : 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-400'
                   ]">
                     {{ pgRepackStatus?.extension_created ? 'Active' : 'Not Installed' }}
                   </span>
@@ -681,8 +739,8 @@
                 <span v-if="autovacuumConfig" :class="[
                   'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                   autovacuumConfig.enabled
-                    ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200'
-                    : 'bg-primary-100 dark:bg-primary-900/30 text-error-800 dark:text-error-200'
+                    ? 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-400'
+                    : 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-400'
                 ]">
                   {{ autovacuumConfig.enabled ? 'Enabled' : 'Disabled' }}
                 </span>
@@ -725,30 +783,51 @@
               </div>
             </div>
 
-            <!-- Table Statistics - UsersView Style -->
+            <!-- Table Statistics -->
             <div class="bg-surface rounded-xl shadow-sm border border-border">
               <div class="p-6 border-b border-border">
                 <div class="flex items-center justify-between">
                   <div>
                     <h3 class="text-lg font-semibold text-text">Table Statistics</h3>
-                    <p class="mt-1 text-sm text-text-tertiary">{{ dbHealth?.tables?.length || 0 }} table(s) in database</p>
+                    <p class="mt-1 text-sm text-text-secondary">{{ dbHealth?.tables?.length || 0 }} table(s)</p>
                   </div>
-                  <button
-                    @click="refreshDBMaintenance"
-                    :disabled="dbLoading"
-                    class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-hover transition-colors disabled:opacity-50"
-                  >
-                    <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', dbLoading && 'animate-spin']" />
-                    Refresh
-                  </button>
+                  <div class="flex items-center space-x-4">
+                    <div v-if="dbTotalPages > 1" class="flex items-center space-x-2">
+                      <button
+                        @click="dbCurrentPage = Math.max(1, dbCurrentPage - 1)"
+                        :disabled="dbCurrentPage === 1"
+                        class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <ChevronLeftIcon class="h-5 w-5" />
+                      </button>
+                      <span class="text-sm text-text-secondary">
+                        Page {{ dbCurrentPage }} of {{ dbTotalPages }}
+                      </span>
+                      <button
+                        @click="dbCurrentPage = Math.min(dbTotalPages, dbCurrentPage + 1)"
+                        :disabled="dbCurrentPage === dbTotalPages"
+                        class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <ChevronRightIcon class="h-5 w-5" />
+                      </button>
+                    </div>
+                    <button
+                      @click="refreshDBMaintenance"
+                      :disabled="dbLoading"
+                      class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-hover transition-colors disabled:opacity-50"
+                    >
+                      <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', dbLoading && 'animate-spin']" />
+                      Refresh
+                    </button>
+                  </div>
                 </div>
               </div>
 
               <div class="overflow-x-auto overflow-y-visible">
                 <table class="min-w-full divide-y divide-border">
-                  <thead class="bg-surface-secondary/50">
+                  <thead class="bg-surface-secondary">
                     <tr>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('table_name')" class="group inline-flex">
                           Table
                           <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -758,7 +837,7 @@
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('total_size_bytes')" class="group inline-flex">
                           Size
                           <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -768,7 +847,7 @@
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('dead_tuples')" class="group inline-flex">
                           Live / Dead
                           <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -778,7 +857,7 @@
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('bloat_percent')" class="group inline-flex">
                           Bloat
                           <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -788,7 +867,7 @@
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                         <button @click="sortDbTablesBy('last_vacuum')" class="group inline-flex">
                           Last Vacuum
                           <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
@@ -798,16 +877,16 @@
                           </span>
                         </button>
                       </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-tertiary uppercase tracking-wider">
+                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                         Actions
                       </th>
                     </tr>
                   </thead>
                   <tbody class="bg-surface divide-y divide-border">
                     <tr
-                      v-for="table in sortedDbTables"
+                      v-for="table in paginatedDbTables"
                       :key="table.full_table_name"
-                      class="hover:bg-surface-hover/50 transition-colors"
+                      class="hover:bg-surface-hover transition-colors"
                     >
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div class="text-sm font-medium text-text">{{ table.table_name }}</div>
@@ -876,13 +955,41 @@
                         </div>
                       </td>
                     </tr>
-                    <tr v-if="!sortedDbTables || sortedDbTables.length === 0">
+                    <tr v-if="!paginatedDbTables || paginatedDbTables.length === 0">
                       <td colspan="6" class="px-6 py-12 text-center text-sm text-text-tertiary">
                         No table data available
                       </td>
                     </tr>
                   </tbody>
                 </table>
+              </div>
+
+              <!-- Pagination Footer -->
+              <div v-if="sortedDbTables.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border rounded-b-xl">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-text-secondary">
+                    Showing {{ dbPaginationStart + 1 }} to {{ dbPaginationEnd }} of {{ sortedDbTables.length }} table(s)
+                  </span>
+                  <div v-if="dbTotalPages > 1" class="flex items-center space-x-2">
+                    <button
+                      @click="dbCurrentPage = Math.max(1, dbCurrentPage - 1)"
+                      :disabled="dbCurrentPage === 1"
+                      class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeftIcon class="h-5 w-5" />
+                    </button>
+                    <span class="text-sm text-text-secondary">
+                      Page {{ dbCurrentPage }} of {{ dbTotalPages }}
+                    </span>
+                    <button
+                      @click="dbCurrentPage = Math.min(dbTotalPages, dbCurrentPage + 1)"
+                      :disabled="dbCurrentPage === dbTotalPages"
+                      class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <ChevronRightIcon class="h-5 w-5" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </template>
@@ -1185,6 +1292,8 @@ import {
   CommandLineIcon,
   ArrowDownTrayIcon,
   InformationCircleIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
 } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Popover, PopoverButton, PopoverPanel } from '@headlessui/vue'
 import {
@@ -1255,14 +1364,20 @@ const confirmOperationModal = ref({
 // DB Table Sorting state
 const dbSortColumn = ref('total_size_bytes')
 const dbSortOrder = ref('desc')
+const dbCurrentPage = ref(1)
+const dbPageSize = 20
 
 // Running operations state (for async operations like pg_repack)
 const runningOperations = ref({})
 let operationsPollingInterval = null
 
-// Sorting
+// Sorting (3-state cycle: asc -> desc -> null)
 const sortColumn = ref('table_name')
 const sortDirection = ref('asc')
+
+// Pagination
+const currentPage = ref(1)
+const pageSize = 20
 
 // Computed properties
 const totalTablesCount = computed(() => {
@@ -1292,7 +1407,6 @@ const sortedTables = computed(() => {
 
   const tables = completeness.value.tables.map(t => {
     const gap_count = t.gaps ? t.gaps.length : 0
-    // If table has no gaps, ensure completeness is 100%
     const completeness_percent = gap_count === 0 ? 100 : (t.completeness_percent || 0)
 
     return {
@@ -1302,23 +1416,54 @@ const sortedTables = computed(() => {
     }
   })
 
-  tables.sort((a, b) => {
+  if (!sortColumn.value || !sortDirection.value) return tables
+
+  return [...tables].sort((a, b) => {
     let aVal = a[sortColumn.value]
     let bVal = b[sortColumn.value]
 
-    if (sortColumn.value === 'gap_count') {
-      aVal = a.gap_count
-      bVal = b.gap_count
-    }
+    // Handle null/undefined
+    if (aVal === null || aVal === undefined) return 1
+    if (bVal === null || bVal === undefined) return -1
 
-    if (sortDirection.value === 'asc') {
-      return aVal > bVal ? 1 : -1
+    let result = 0
+    if (typeof aVal === 'string' && typeof bVal === 'string') {
+      result = aVal.localeCompare(bVal)
+    } else if (typeof aVal === 'number' && typeof bVal === 'number') {
+      result = aVal - bVal
     } else {
-      return aVal < bVal ? 1 : -1
+      result = aVal > bVal ? 1 : aVal < bVal ? -1 : 0
     }
-  })
 
-  return tables
+    return sortDirection.value === 'asc' ? result : -result
+  })
+})
+
+// Pagination computeds
+const totalPages = computed(() => Math.ceil(sortedTables.value.length / pageSize))
+
+const paginationStart = computed(() => (currentPage.value - 1) * pageSize)
+
+const paginationEnd = computed(() => Math.min(paginationStart.value + pageSize, sortedTables.value.length))
+
+const paginatedTables = computed(() => {
+  return sortedTables.value.slice(paginationStart.value, paginationEnd.value)
+})
+
+const visiblePages = computed(() => {
+  const total = totalPages.value
+  const current = currentPage.value
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
+
+  const pages = []
+  pages.push(1)
+  if (current > 3) pages.push('...')
+  for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) {
+    pages.push(i)
+  }
+  if (current < total - 2) pages.push('...')
+  pages.push(total)
+  return pages
 })
 
 // DB Maintenance computed properties
@@ -1370,52 +1515,117 @@ const sortedDbTables = computed(() => {
   })
 })
 
+// DB Pagination computeds
+const dbTotalPages = computed(() => Math.ceil(sortedDbTables.value.length / dbPageSize))
+const dbPaginationStart = computed(() => (dbCurrentPage.value - 1) * dbPageSize)
+const dbPaginationEnd = computed(() => Math.min(dbPaginationStart.value + dbPageSize, sortedDbTables.value.length))
+const paginatedDbTables = computed(() => sortedDbTables.value.slice(dbPaginationStart.value, dbPaginationEnd.value))
+
 // Methods
 const sortDbTablesBy = (column) => {
   if (dbSortColumn.value === column) {
-    // Same column clicked: cycle through states
     if (dbSortOrder.value === 'asc') {
       dbSortOrder.value = 'desc'
     } else if (dbSortOrder.value === 'desc') {
-      // Third click: reset to default (size desc)
       dbSortColumn.value = 'total_size_bytes'
       dbSortOrder.value = 'desc'
     }
   } else {
-    // Different column clicked: start with ascending (or desc for size/numeric)
     dbSortColumn.value = column
     dbSortOrder.value = column === 'total_size_bytes' || column === 'dead_tuples' || column === 'bloat_percent' ? 'desc' : 'asc'
   }
+  dbCurrentPage.value = 1
 }
 
 const sortBy = (column) => {
   if (sortColumn.value === column) {
-    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+    if (sortDirection.value === 'asc') {
+      sortDirection.value = 'desc'
+    } else if (sortDirection.value === 'desc') {
+      sortColumn.value = null
+      sortDirection.value = null
+    }
   } else {
     sortColumn.value = column
     sortDirection.value = 'asc'
   }
+  currentPage.value = 1
 }
 
 const getHealthBadgeClass = (health) => {
   switch (health) {
     case 'healthy':
-      return 'bg-primary-100 dark:bg-primary-900/30'
+      return 'bg-success-100 dark:bg-success-900/30'
     case 'degraded':
-      return 'bg-primary-100 dark:bg-primary-900/30'
+      return 'bg-warning-100 dark:bg-warning-900/30'
     case 'critical':
-      return 'bg-primary-100 dark:bg-primary-900/30'
+      return 'bg-error-100 dark:bg-error-900/30'
     default:
       return 'bg-surface-secondary'
   }
 }
 
 const getHealthGradientClass = (health) => {
-  return 'bg-primary-500'
+  switch (health) {
+    case 'healthy':
+      return 'bg-success-500'
+    case 'degraded':
+      return 'bg-warning-500'
+    case 'critical':
+      return 'bg-error-500'
+    default:
+      return 'bg-surface-tertiary'
+  }
 }
 
 const getCompletenessColor = (percent) => {
-  return 'bg-primary-500'
+  if (percent >= 95) return 'bg-success-500'
+  if (percent >= 70) return 'bg-warning-500'
+  return 'bg-error-500'
+}
+
+const getHealthIconClass = (health) => {
+  switch (health) {
+    case 'healthy':
+      return 'text-success-600 dark:text-success-400'
+    case 'degraded':
+      return 'text-warning-600 dark:text-warning-400'
+    case 'critical':
+      return 'text-error-600 dark:text-error-400'
+    default:
+      return 'text-text-tertiary'
+  }
+}
+
+const getTierBadgeClasses = (status) => {
+  switch (status) {
+    case 'healthy':
+      return {
+        badge: 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400',
+        dot: 'bg-success-500'
+      }
+    case 'warning':
+      return {
+        badge: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400',
+        dot: 'bg-warning-500'
+      }
+    case 'critical':
+      return {
+        badge: 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400',
+        dot: 'bg-error-500'
+      }
+    default:
+      return {
+        badge: 'bg-surface-secondary text-text-secondary',
+        dot: 'bg-text-tertiary'
+      }
+  }
+}
+
+const getTierProgressColor = (percent) => {
+  if (percent >= 95) return 'bg-success-500'
+  if (percent >= 70) return 'bg-warning-500'
+  return 'bg-error-500'
 }
 
 const formatTimestamp = (timestamp) => {
@@ -1757,11 +1967,15 @@ const refreshDBMaintenance = async (isInitialLoad = false) => {
 }
 
 const getBloatColor = (percent) => {
-  return 'bg-primary-500'
+  if (percent < 10) return 'bg-success-500'
+  if (percent < 30) return 'bg-warning-500'
+  return 'bg-error-500'
 }
 
 const getBloatBadgeClass = (percent) => {
-  return 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200'
+  if (percent < 10) return 'bg-success-100 dark:bg-success-900/30 text-success-800 dark:text-success-400'
+  if (percent < 30) return 'bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-400'
+  return 'bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-400'
 }
 
 const formatRelativeTime = (timestamp) => {
