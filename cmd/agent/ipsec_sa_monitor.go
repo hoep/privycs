@@ -63,8 +63,16 @@ type ipsecSAMonitor struct {
 	running            bool
 }
 
-// startIPSecSAMonitor launches the SA polling goroutine
+// startIPSecSAMonitor launches the SA polling goroutine.
+// Stops any previous monitor first to prevent goroutine leaks on WebSocket reconnect.
 func (w *WebSocketAgent) startIPSecSAMonitor() {
+	// Stop previous monitor if one is running (prevents goroutine leak on reconnect)
+	w.ipsecSAMonMutex.Lock()
+	if w.ipsecSAMon != nil && w.ipsecSAMon.running {
+		logger.Info("Stopping previous IPSec SA monitor before starting new one")
+		close(w.ipsecSAMon.stopCh)
+		w.ipsecSAMon.running = false
+	}
 	monitor := &ipsecSAMonitor{
 		agent:              w,
 		known:              make(map[string]*ipsecSAState),
@@ -72,6 +80,8 @@ func (w *WebSocketAgent) startIPSecSAMonitor() {
 		stopCh:             make(chan struct{}),
 	}
 	monitor.running = true
+	w.ipsecSAMon = monitor
+	w.ipsecSAMonMutex.Unlock()
 
 	logger.Info("Starting IPSec SA monitor (interval: %v)", saMonitorInterval)
 

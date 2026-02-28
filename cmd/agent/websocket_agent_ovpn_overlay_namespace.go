@@ -323,34 +323,57 @@ func (w *WebSocketAgent) ovpnOverlayStartCommand(args map[string]interface{}) *C
 
 // startOpenVPNInNamespace starts OpenVPN daemon inside the namespace
 func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath, pidPath, logPath string, useDCO bool) error {
-	// Check if already running via current PID file
-	if _, err := os.Stat(pidPath); err == nil {
-		pidBytes, _ := os.ReadFile(pidPath)
-		if len(pidBytes) > 0 {
-			pid := strings.TrimSpace(string(pidBytes))
-			checkCmd := execCommand("kill", "-0", pid) // #nosec G204
-			if checkCmd.Run() == nil {
-				logger.Info("OpenVPN %s already running in namespace %s (PID: %s)", exitName, namespace, pid)
-				return nil
+	// Check if exactly ONE OpenVPN process is already running correctly
+	// Count ALL openvpn processes in this namespace to detect duplicates
+	// #nosec G204 -- configPath is derived from validated exit name
+	pgrepCmd := execCommand("pgrep", "-f", configPath)
+	pgrepOutput, pgrepErr := pgrepCmd.Output()
+	existingPIDs := []string{}
+	if pgrepErr == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(pgrepOutput)), "\n") {
+			pid := strings.TrimSpace(line)
+			if pid != "" {
+				existingPIDs = append(existingPIDs, pid)
 			}
-			_ = os.Remove(pidPath)
 		}
 	}
 
-	// Kill any stale openvpn processes referencing this config (from old code versions)
-	// #nosec G204 -- configPath is derived from validated exit name
-	pgrepCmd := execCommand("pgrep", "-f", configPath)
-	if output, err := pgrepCmd.Output(); err == nil {
-		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
-			pid := strings.TrimSpace(line)
-			if pid != "" {
-				logger.Info("Killing stale OpenVPN process PID %s for %s before restart", pid, exitName)
-				_ = execCommand("kill", pid).Run() // #nosec G204
+	if len(existingPIDs) == 1 {
+		// Exactly one process - check if it matches our PID file
+		if _, err := os.Stat(pidPath); err == nil {
+			pidBytes, _ := os.ReadFile(pidPath)
+			if strings.TrimSpace(string(pidBytes)) == existingPIDs[0] {
+				logger.Info("OpenVPN %s already running in namespace %s (PID: %s)", exitName, namespace, existingPIDs[0])
+				return nil
 			}
 		}
-		time.Sleep(time.Second)
 	}
-	// Clean up legacy PID file from older code versions
+
+	// Kill ALL existing OpenVPN processes for this config (handles duplicates)
+	if len(existingPIDs) > 0 {
+		logger.Info("Cleaning up %d existing OpenVPN process(es) for %s before fresh start", len(existingPIDs), exitName)
+		for _, pid := range existingPIDs {
+			logger.Info("Killing OpenVPN PID %s for %s", pid, exitName)
+			_ = execCommand("kill", pid).Run() // #nosec G204
+		}
+		time.Sleep(time.Second)
+
+		// Remove all stale tun devices in the namespace
+		tunListCmd := execCommand("ip", "netns", "exec", namespace, "ip", "-br", "link") // #nosec G204
+		if tunOutput, err := tunListCmd.Output(); err == nil {
+			for _, line := range strings.Split(string(tunOutput), "\n") {
+				fields := strings.Fields(line)
+				if len(fields) > 0 && strings.HasPrefix(fields[0], "tun") {
+					tunName := fields[0]
+					logger.Info("Removing stale tun device %s in namespace %s", tunName, namespace)
+					_ = execCommand("ip", "netns", "exec", namespace, "ip", "link", "delete", tunName).Run() // #nosec G204
+				}
+			}
+		}
+	}
+
+	// Clean up PID files
+	_ = os.Remove(pidPath)
 	legacyPidPath := fmt.Sprintf("/var/run/openvpn-overlay-%s.pid", exitName)
 	_ = os.Remove(legacyPidPath)
 
@@ -388,9 +411,14 @@ func (w *WebSocketAgent) startOpenVPNInNamespace(namespace, exitName, configPath
 	logger.Info("Started OpenVPN %s in namespace %s (DCO: %v)", exitName, namespace, useDCO)
 
 	// Add NAT MASQUERADE for OpenVPN traffic inside namespace
-	// #nosec G204 -- namespace and tun interface are derived from validated exit name
-	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE")
-	_ = natCmd.Run() // Ignore error if rule already exists
+	// Use wildcard tun+ to match any tun device (tun0, tun1, etc.)
+	// #nosec G204 -- namespace is derived from validated exit name
+	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-C", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE")
+	if natCmd.Run() != nil {
+		// Rule doesn't exist, add it
+		natCmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE")
+		_ = natCmd.Run() // #nosec G204
+	}
 
 	return nil
 }
@@ -925,6 +953,11 @@ func (w *WebSocketAgent) ovpnOverlayConfigSyncCommand(args map[string]interface{
 		// Check if namespace is already running
 		if IsOvpnOverlayNamespaceRunning(exitName) && IsOpenVPNRunningInNamespace(exitName) {
 			entry.Status = "active"
+			// Set LastStart so the health recovery grace period applies.
+			// Exits from a previous session may have stale tunnels that need
+			// time to re-establish; without this, the first health check would
+			// immediately mark them unhealthy and trigger a recovery loop.
+			entry.LastStart = time.Now()
 		} else if IsOvpnOverlayNamespaceRunning(exitName) {
 			entry.Status = "partial"
 		} else {
@@ -943,49 +976,25 @@ func (w *WebSocketAgent) ovpnOverlayConfigSyncCommand(args map[string]interface{
 
 	logger.Info("OpenVPN overlay config sync completed: %d exits synced to state", syncedCount)
 
-	// Phase 2: Activate inactive/partial exits with autostart=true
-	// This triggers autostart after config sync from Gateway
-	// "inactive" = namespace doesn't exist, "partial" = namespace exists but OpenVPN not running
-	var activatedCount, failedCount int
-	for _, entry := range w.ovpnOverlayState.GetAllExits() {
-		if entry.Autostart && (entry.Status == "inactive" || entry.Status == "partial") {
-			// Check if config file exists on disk
-			configPath := GetOvpnConfigPath(entry.ExitName)
-			if _, err := os.Stat(configPath); os.IsNotExist(err) {
-				logger.Warning("OpenVPN overlay autostart: config file not found for %s, skipping", entry.ExitName)
-				continue
-			}
+	// Signal that config sync is done (unblocks the startup sequence's WaitForConfigSync)
+	w.ovpnOverlayState.MarkConfigSyncDone()
 
-			logger.Info("OpenVPN overlay autostart: activating exit %s (autostart=true)", entry.ExitName)
-
-			// Start exit using startup manager
-			ctx := context.Background()
-			if err := w.ovpnOverlayStartup.startExitWithRetry(ctx, entry); err != nil {
-				logger.Error("OpenVPN overlay autostart: failed to activate %s: %v", entry.ExitName, err)
-				entry.Status = "error"
-				entry.LastError = err.Error()
-				failedCount++
-			} else {
-				logger.Info("OpenVPN overlay autostart: successfully activated %s", entry.ExitName)
-				activatedCount++
-			}
+	// Trigger the startup sequence to activate autostart exits.
+	// Uses sync.Once internally so it only runs once even if triggered
+	// from both the config sync handler and the boot goroutine.
+	go func() {
+		logger.Info("Triggering OpenVPN overlay startup sequence from config sync...")
+		if err := w.ovpnOverlayStartup.RunStartupSequence(w.ctx); err != nil {
+			logger.Error("OpenVPN overlay startup sequence failed after config sync: %v", err)
+		} else {
+			logger.Info("OpenVPN overlay startup sequence completed after config sync")
 		}
-	}
-
-	// Save state after activations
-	if activatedCount > 0 || failedCount > 0 {
-		if err := w.ovpnOverlayState.Save(); err != nil {
-			logger.Warning("Failed to save OpenVPN overlay state after activations: %v", err)
-		}
-		logger.Info("OpenVPN overlay autostart completed: %d activated, %d failed", activatedCount, failedCount)
-	}
+	}()
 
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"synced_count":    syncedCount,
-			"activated_count": activatedCount,
-			"failed_count":    failedCount,
+			"synced_count": syncedCount,
 		},
 	}
 }

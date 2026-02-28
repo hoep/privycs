@@ -192,46 +192,80 @@ func (w *WebSocketAgent) getClientWireGuardIP(interfaceName string, peerID int) 
 	return "", fmt.Errorf("could not determine client WG IP for peer %d on %s", peerID, interfaceName)
 }
 
-// getVethGatewayIP returns the namespace-side veth IP to use as gateway for routing
-// The host side is .1, the namespace side is .2 - we need .2 as the gateway
-// IMPORTANT: Uses Gateway-allocated VethSubnet from state (NOT calculated!)
+// getVethGatewayIP returns the namespace-side veth IP to use as gateway for routing.
+// Priority order:
+//  1. Read live namespace-side veth IP (ground truth from running system)
+//  2. Read host-side veth IP and convert (+1 to get namespace side)
+//  3. Use Gateway-allocated VethSubnet from overlay state (may be stale after restart)
+//  4. Last resort: calculate from peer ID (may be wrong)
 func (w *WebSocketAgent) getVethGatewayIP(exitPeerID int) (string, error) {
-	// Step 1: Try to get from state (Gateway-allocated subnet) - most reliable source
-	if entry, ok := w.overlayState.GetNamespaceByPeerID(exitPeerID); ok && entry.VethSubnet != "" {
-		_, nsIPWithMask, _, _ := parseSubnetToVethIPs(entry.VethSubnet)
-		nsIP := strings.Split(nsIPWithMask, "/")[0]
-		logger.Debug("getVethGatewayIP: Using Gateway-allocated subnet %s for peer %d (ns IP: %s)", entry.VethSubnet, exitPeerID, nsIP)
-		return nsIP, nil
+	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
+	veth1 := fmt.Sprintf("v1-%d", exitPeerID)
+
+	// Step 1: Read the actual namespace-side veth IP directly from the namespace.
+	// This is the most reliable source because it reflects the running system state,
+	// regardless of what the DB or overlay state says.
+	linkCmd := execCommand("ip", "link", "show", veth0) // #nosec G204
+	linkOut, linkErr := linkCmd.Output()
+	if linkErr == nil {
+		for _, line := range strings.Split(string(linkOut), "\n") {
+			if idx := strings.Index(line, "link-netns "); idx != -1 {
+				nsName := strings.TrimSpace(line[idx+len("link-netns "):])
+				nsCmd := execCommand("ip", "netns", "exec", nsName, "ip", "-4", "addr", "show", veth1) // #nosec G204
+				nsOut, nsErr := nsCmd.Output()
+				if nsErr == nil {
+					for _, nsLine := range strings.Split(string(nsOut), "\n") {
+						nsLine = strings.TrimSpace(nsLine)
+						if strings.HasPrefix(nsLine, "inet ") {
+							parts := strings.Fields(nsLine)
+							if len(parts) >= 2 {
+								nsIP := parts[1]
+								if idx := strings.Index(nsIP, "/"); idx != -1 {
+									nsIP = nsIP[:idx]
+								}
+								logger.Debug("getVethGatewayIP: Read namespace-side IP %s from %s in %s for peer %d", nsIP, veth1, nsName, exitPeerID)
+								return nsIP, nil
+							}
+						}
+					}
+				}
+				break
+			}
+		}
 	}
 
-	// Step 2: Try to get IP from actual veth interface (fallback if state missing)
-	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
+	// Step 2: Fallback - read host-side veth IP and convert to namespace-side (+1)
 	cmd := execCommand("ip", "addr", "show", veth0) // #nosec G204
 	output, err := cmd.Output()
 	if err == nil {
-		// Parse output to find inet address
-		// Format: "inet 10.200.X.1/30 ..."
 		for _, line := range strings.Split(string(output), "\n") {
 			line = strings.TrimSpace(line)
 			if strings.HasPrefix(line, "inet ") {
 				parts := strings.Fields(line)
 				if len(parts) >= 2 {
 					ip := parts[1]
-					// Remove /30 suffix
 					if idx := strings.Index(ip, "/"); idx != -1 {
 						ip = ip[:idx]
 					}
-					// Convert host-side .1 to namespace-side .2 for gateway
-					// Host side: 10.200.X.1, Namespace side: 10.200.X.2
-					logger.Debug("getVethGatewayIP: Using system veth IP for peer %d", exitPeerID)
+					logger.Debug("getVethGatewayIP: Using host-side veth IP conversion for peer %d", exitPeerID)
 					return w.hostToNamespaceIP(ip), nil
 				}
 			}
 		}
 	}
 
-	// Step 3: Last resort - calculate (may be wrong!)
-	logger.Warning("getVethGatewayIP: No VethSubnet in state and no veth interface for peer %d, using calculation (may be incorrect!)", exitPeerID)
+	// Step 3: Try overlay state (Gateway-allocated subnet). This is less reliable than
+	// reading from the running namespace because the DB value may be stale after a
+	// namespace rebuild with a different subnet allocation.
+	if entry, ok := w.overlayState.GetNamespaceByPeerID(exitPeerID); ok && entry.VethSubnet != "" {
+		_, nsIPWithMask, _, _ := parseSubnetToVethIPs(entry.VethSubnet)
+		nsIP := strings.Split(nsIPWithMask, "/")[0]
+		logger.Warning("getVethGatewayIP: Veth not found for peer %d, using state subnet %s (ns IP: %s) - may be stale", exitPeerID, entry.VethSubnet, nsIP)
+		return nsIP, nil
+	}
+
+	// Step 4: Last resort - calculate (may be wrong!)
+	logger.Warning("getVethGatewayIP: No veth interface and no state for peer %d, using calculation (may be incorrect!)", exitPeerID)
 	_, nsIPWithMask, _, _ := CalculateVethSubnet(exitPeerID)
 	nsIP := strings.Split(nsIPWithMask, "/")[0]
 	return nsIP, nil

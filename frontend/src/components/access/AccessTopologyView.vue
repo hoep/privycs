@@ -75,25 +75,6 @@
       </div>
     </div>
 
-    <!-- Legend -->
-    <div class="card rounded-xl shadow-sm p-4 mb-8">
-      <div class="flex items-center space-x-8">
-        <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Legend</span>
-        <div class="flex items-center space-x-2">
-          <svg width="32" height="8"><line x1="0" y1="4" x2="32" y2="4" stroke="rgb(var(--color-success-500))" stroke-width="2.5" /></svg>
-          <span class="text-sm text-text-secondary">Allowed</span>
-        </div>
-        <div class="flex items-center space-x-2">
-          <svg width="32" height="8"><line x1="0" y1="4" x2="32" y2="4" stroke="rgb(var(--color-error-500))" stroke-width="2.5" /></svg>
-          <span class="text-sm text-text-secondary">Denied</span>
-        </div>
-        <div class="flex items-center space-x-2">
-          <svg width="32" height="8"><line x1="0" y1="4" x2="32" y2="4" stroke="rgb(var(--color-warning-500))" stroke-width="2.5" stroke-dasharray="6 3" /></svg>
-          <span class="text-sm text-text-secondary">Restricted / Expiring</span>
-        </div>
-      </div>
-    </div>
-
     <!-- Loading State -->
     <div v-if="loading" class="flex items-center justify-center py-24">
       <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-success-600"></div>
@@ -116,458 +97,65 @@
       <p class="text-sm text-text-secondary">Create access grants in the Network Access tab to see the topology visualization.</p>
     </div>
 
-    <!-- Topology Visualization -->
-    <div v-else ref="topologyContainerRef" class="card rounded-xl shadow-sm overflow-hidden relative" style="min-height: 400px;" @click="pinnedNode = null">
-      <!-- SVG Overlay for connection lines -->
-      <svg
-        ref="svgOverlayRef"
-        class="absolute inset-0 w-full h-full"
-        style="z-index: 10; pointer-events: none;"
-      >
-        <defs>
-          <filter id="topo-glow-green" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="4" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <filter id="topo-glow-red" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="4" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-          <filter id="topo-glow-amber" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="4" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-        <!-- Connection paths -->
-        <g v-for="conn in visibleConnections" :key="conn.id">
-          <!-- Invisible wide hit area for hover -->
-          <path
-            :d="conn.path"
-            fill="none"
-            stroke="transparent"
-            stroke-width="16"
-            style="pointer-events: all; cursor: pointer;"
-            @mouseenter="onConnectionHover(conn, $event)"
-            @mouseleave="onConnectionLeave"
-          />
-          <!-- Visible path -->
-          <path
-            :d="conn.path"
-            fill="none"
-            :stroke="conn.color"
-            :stroke-width="hoveredConnection?.id === conn.id ? 3 : (conn._inherited ? 1.2 : 2.5)"
-            :stroke-dasharray="conn.dashed ? '8 4' : 'none'"
-            :opacity="connectionOpacity(conn)"
-            :filter="hoveredConnection?.id === conn.id ? conn.glowFilter : 'none'"
-            class="transition-opacity duration-200"
-            style="pointer-events: none;"
-          />
-        </g>
-      </svg>
-
-      <!-- Two-column topology grid -->
-      <div ref="topologyGridRef" class="grid grid-cols-2 gap-0 p-6 relative" style="z-index: 5;">
-        <!-- ═══════════════════════════════════════ -->
-        <!-- Left Column: User Groups & Users       -->
-        <!-- ═══════════════════════════════════════ -->
-        <div class="pr-8 border-r border-border/30">
-          <div class="flex items-center space-x-2 mb-6">
-            <UsersIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-            <h3 class="text-sm font-semibold text-text uppercase tracking-wider">User Groups</h3>
-          </div>
-
-          <div class="space-y-1">
-            <!-- ── User Group Nodes ── -->
-            <template v-for="group in leftNodes" :key="group.id">
-              <!-- Group header row -->
-              <div
-                class="flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer transition-all duration-150"
-                :class="[
-                  activeHighlight && !isNodeRelated(group.nodeId) ? 'opacity-30' : 'opacity-100',
-                  pinnedNode === group.nodeId && 'ring-2 ring-primary-500/50',
-                  'hover:bg-surface-tertiary'
-                ]"
-                @click="toggleGroupExpand(group)"
-                @mouseenter="onNodeEnter(group.nodeId)"
-                @mouseleave="onNodeLeave()"
-              >
-                <div class="flex items-center space-x-3 min-w-0">
-                  <ChevronRightIcon
-                    class="h-4 w-4 text-text-tertiary flex-shrink-0 transition-transform duration-200"
-                    :class="group.expanded && 'rotate-90'"
-                  />
-                  <div class="w-8 h-8 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <UserGroupIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
-                  </div>
-                  <div class="min-w-0">
-                    <p class="text-sm font-medium text-text truncate">{{ group.name }}</p>
-                    <p class="text-xs text-text-tertiary">{{ group.memberCount ?? '...' }} members</p>
-                  </div>
-                </div>
-                <!-- Right-side anchor dot -->
-                <div
-                  :ref="el => setAnchorRef(group.nodeId, el)"
-                  class="w-3 h-3 rounded-full border-2 flex-shrink-0 ml-2 transition-colors"
-                  :class="getAnchorColorClass(group.nodeId)"
-                ></div>
-              </div>
-
-              <!-- Expanded group members -->
-              <div v-if="group.expanded" class="ml-7 pl-4 border-l-2 border-border/40 space-y-0.5 mb-2">
-                <!-- Loading indicator -->
-                <div v-if="group.loadingMembers" class="flex items-center space-x-2 px-3 py-2">
-                  <div class="animate-spin rounded-full h-3 w-3 border-b-2 border-primary-500"></div>
-                  <span class="text-xs text-text-tertiary">Loading members...</span>
-                </div>
-
-                <!-- Member (user) nodes -->
-                <template v-for="member in (group.members || [])" :key="getUserId(member)">
-                  <!-- User row (clickable to expand devices) -->
-                  <div
-                    class="flex items-center justify-between px-3 py-2 rounded-lg transition-all duration-150 cursor-pointer"
-                    :class="[
-                      activeHighlight && !isNodeRelated(`user-${getUserId(member)}`) ? 'opacity-30' : 'opacity-100',
-                      pinnedNode === `user-${getUserId(member)}` && 'ring-2 ring-primary-500/50',
-                      'hover:bg-surface-tertiary'
-                    ]"
-                    @click.stop="togglePin(`user-${getUserId(member)}`); toggleUserExpand(getUserId(member))"
-                    @mouseenter="onNodeEnter(`user-${getUserId(member)}`)"
-                    @mouseleave="onNodeLeave()"
-                  >
-                    <div class="flex items-center space-x-3 min-w-0">
-                      <ChevronRightIcon
-                        class="h-3.5 w-3.5 text-text-tertiary flex-shrink-0 transition-transform duration-200"
-                        :class="expandedUsers[getUserId(member)] && 'rotate-90'"
-                      />
-                      <div class="w-7 h-7 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <UserIcon class="h-3.5 w-3.5 text-secondary-600 dark:text-secondary-400" />
-                      </div>
-                      <div class="min-w-0">
-                        <p class="text-sm text-text truncate">{{ member.email || member.name || 'Unknown' }}</p>
-                        <p v-if="member.first_name" class="text-xs text-text-tertiary truncate">{{ member.first_name }} {{ member.last_name }}</p>
-                      </div>
-                    </div>
-                    <div
-                      :ref="el => setAnchorRef(`user-${getUserId(member)}`, el)"
-                      class="w-2.5 h-2.5 rounded-full border-2 flex-shrink-0 ml-2 transition-colors"
-                      :class="getAnchorColorClass(`user-${getUserId(member)}`)"
-                    ></div>
-                  </div>
-
-                  <!-- Expanded devices/peers for this user -->
-                  <div v-if="expandedUsers[getUserId(member)]" class="ml-6 pl-3 border-l-2 border-border/30 space-y-0.5 mb-1">
-                    <template v-for="peer in getPeersForUser(getUserId(member))" :key="peer.id">
-                      <div
-                        class="flex items-center justify-between px-3 py-1.5 rounded-lg transition-all duration-150 cursor-pointer"
-                        :class="[
-                          activeHighlight && !isNodeRelated(`user-${getUserId(member)}`) ? 'opacity-30' : 'opacity-100',
-                          pinnedNode === `user-${getUserId(member)}` && 'ring-2 ring-primary-500/50',
-                          'hover:bg-surface-tertiary'
-                        ]"
-                        @click.stop="togglePin(`user-${getUserId(member)}`)"
-                        @mouseenter="onNodeEnter(`user-${getUserId(member)}`)"
-                        @mouseleave="onNodeLeave()"
-                      >
-                        <div class="flex items-center space-x-2.5 min-w-0">
-                          <div class="w-6 h-6 bg-surface-tertiary rounded-md flex items-center justify-center flex-shrink-0">
-                            <DevicePhoneMobileIcon class="h-3 w-3 text-text-tertiary" />
-                          </div>
-                          <div class="min-w-0">
-                            <p class="text-xs text-text truncate">{{ peer.peer_name || 'Unnamed Device' }}</p>
-                            <p class="text-xs text-text-tertiary truncate">{{ peer.wg_interface_ip || '' }} {{ peer.interface_name ? '(' + peer.interface_name + ')' : '' }}</p>
-                          </div>
-                        </div>
-                        <div
-                          class="w-2 h-2 rounded-full flex-shrink-0 ml-2"
-                          :class="peer.is_connected ? 'bg-success-500' : 'bg-border'"
-                        ></div>
-                      </div>
-                    </template>
-                    <div v-if="getPeersForUser(getUserId(member)).length === 0" class="px-3 py-1.5">
-                      <p class="text-xs text-text-tertiary italic">No devices</p>
-                    </div>
-                  </div>
-                </template>
-
-                <!-- No members -->
-                <div v-if="!group.loadingMembers && (!group.members || group.members.length === 0)" class="px-3 py-2">
-                  <p class="text-xs text-text-tertiary italic">No members in this group</p>
-                </div>
-              </div>
-            </template>
-
-            <!-- ── Ungrouped users with direct grants ── -->
-            <template v-for="user in ungroupedUsers" :key="`direct-${user.id}`">
-              <div
-                class="flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-150 cursor-pointer"
-                :class="[
-                  activeHighlight && !isNodeRelated(`user-${user.id}`) ? 'opacity-30' : 'opacity-100',
-                  pinnedNode === `user-${user.id}` && 'ring-2 ring-primary-500/50',
-                  'hover:bg-surface-tertiary'
-                ]"
-                @click.stop="togglePin(`user-${user.id}`); toggleUserExpand(user.id)"
-                @mouseenter="onNodeEnter(`user-${user.id}`)"
-                @mouseleave="onNodeLeave()"
-              >
-                <div class="flex items-center space-x-3 min-w-0">
-                  <ChevronRightIcon
-                    class="h-4 w-4 text-text-tertiary flex-shrink-0 transition-transform duration-200"
-                    :class="expandedUsers[user.id] && 'rotate-90'"
-                  />
-                  <div class="w-8 h-8 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <UserIcon class="h-4 w-4 text-secondary-600 dark:text-secondary-400" />
-                  </div>
-                  <div class="min-w-0">
-                    <p class="text-sm font-medium text-text truncate">{{ user.email }}</p>
-                    <p class="text-xs text-text-tertiary">Direct grant</p>
-                  </div>
-                </div>
-                <div
-                  :ref="el => setAnchorRef(`user-${user.id}`, el)"
-                  class="w-3 h-3 rounded-full border-2 flex-shrink-0 ml-2 transition-colors"
-                  :class="getAnchorColorClass(`user-${user.id}`)"
-                ></div>
-              </div>
-
-              <!-- Expanded devices for ungrouped user -->
-              <div v-if="expandedUsers[user.id]" class="ml-11 pl-3 border-l-2 border-border/30 space-y-0.5 mb-1">
-                <template v-for="peer in getPeersForUser(user.id)" :key="peer.id">
-                  <div
-                    class="flex items-center justify-between px-3 py-1.5 rounded-lg transition-all duration-150 hover:bg-surface-tertiary cursor-pointer"
-                    :class="[
-                      activeHighlight && !isNodeRelated(`user-${user.id}`) ? 'opacity-30' : 'opacity-100',
-                      pinnedNode === `user-${user.id}` && 'ring-2 ring-primary-500/50'
-                    ]"
-                    @click.stop="togglePin(`user-${user.id}`)"
-                    @mouseenter="onNodeEnter(`user-${user.id}`)"
-                    @mouseleave="onNodeLeave()"
-                  >
-                    <div class="flex items-center space-x-2.5 min-w-0">
-                      <div class="w-6 h-6 bg-surface-tertiary rounded-md flex items-center justify-center flex-shrink-0">
-                        <DevicePhoneMobileIcon class="h-3 w-3 text-text-tertiary" />
-                      </div>
-                      <div class="min-w-0">
-                        <p class="text-xs text-text truncate">{{ peer.peer_name || 'Unnamed Device' }}</p>
-                        <p class="text-xs text-text-tertiary truncate">{{ peer.wg_interface_ip || '' }} {{ peer.interface_name ? '(' + peer.interface_name + ')' : '' }}</p>
-                      </div>
-                    </div>
-                    <div
-                      class="w-2 h-2 rounded-full flex-shrink-0 ml-2"
-                      :class="peer.is_connected ? 'bg-success-500' : 'bg-border'"
-                    ></div>
-                  </div>
-                </template>
-                <div v-if="getPeersForUser(user.id).length === 0" class="px-3 py-1.5">
-                  <p class="text-xs text-text-tertiary italic">No devices</p>
-                </div>
-              </div>
-            </template>
-          </div>
+    <!-- Access Matrix Heatmap -->
+    <div v-else class="card rounded-xl shadow-sm overflow-hidden">
+      <div class="px-6 pt-5 pb-3 border-b border-border/30 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-text">Access Matrix</h3>
+          <p class="text-xs text-text-tertiary mt-0.5">{{ matrixUsers.length }} Users &times; {{ matrixNetworks.length }} Networks</p>
         </div>
-
-        <!-- ═══════════════════════════════════════ -->
-        <!-- Right Column: Network Groups & Networks -->
-        <!-- ═══════════════════════════════════════ -->
-        <div class="pl-8">
-          <div class="flex items-center space-x-2 mb-6">
-            <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-            <h3 class="text-sm font-semibold text-text uppercase tracking-wider">Network Groups</h3>
-          </div>
-
-          <div class="space-y-1">
-            <!-- ── Network Group Nodes ── -->
-            <template v-for="group in rightNodes" :key="group.id">
-              <!-- Network group header row -->
-              <div
-                class="flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer transition-all duration-150"
-                :class="[
-                  activeHighlight && !isNodeRelated(group.nodeId) ? 'opacity-30' : 'opacity-100',
-                  pinnedNode === group.nodeId && 'ring-2 ring-primary-500/50',
-                  'hover:bg-surface-tertiary'
-                ]"
-                @click="toggleGroupExpand(group)"
-                @mouseenter="onNodeEnter(group.nodeId)"
-                @mouseleave="onNodeLeave()"
-              >
-                <!-- Left-side anchor dot -->
-                <div
-                  :ref="el => setAnchorRef(group.nodeId, el)"
-                  class="w-3 h-3 rounded-full border-2 flex-shrink-0 mr-2 transition-colors"
-                  :class="getAnchorColorClass(group.nodeId)"
-                ></div>
-                <div class="flex items-center space-x-3 min-w-0 flex-1">
-                  <div class="w-8 h-8 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <Square3Stack3DIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
-                  </div>
-                  <div class="min-w-0">
-                    <p class="text-sm font-medium text-text truncate">{{ group.name }}</p>
-                    <p class="text-xs text-text-tertiary">{{ group.memberCount ?? '...' }} networks</p>
-                  </div>
-                </div>
-                <ChevronRightIcon
-                  class="h-4 w-4 text-text-tertiary flex-shrink-0 transition-transform duration-200"
-                  :class="group.expanded && 'rotate-90'"
-                />
-              </div>
-
-              <!-- Expanded network children -->
-              <div v-if="group.expanded" class="ml-8 pl-4 border-l-2 border-border/40 space-y-0.5 mb-2">
-                <div v-if="group.loadingMembers" class="flex items-center space-x-2 px-3 py-2">
-                  <div class="animate-spin rounded-full h-3 w-3 border-b-2 border-primary-500"></div>
-                  <span class="text-xs text-text-tertiary">Loading networks...</span>
-                </div>
-
-                <template v-for="network in (group.members || [])" :key="network.id">
-                  <div
-                    class="flex items-center justify-between px-3 py-2 rounded-lg transition-all duration-150 cursor-pointer"
-                    :class="[
-                      activeHighlight && !isNodeRelated(`network-${network.id}`) ? 'opacity-30' : 'opacity-100',
-                      pinnedNode === `network-${network.id}` && 'ring-2 ring-primary-500/50',
-                      'hover:bg-surface-tertiary'
-                    ]"
-                    @click.stop="togglePin(`network-${network.id}`)"
-                    @mouseenter="onNodeEnter(`network-${network.id}`)"
-                    @mouseleave="onNodeLeave()"
-                  >
-                    <div
-                      :ref="el => setAnchorRef(`network-${network.id}`, el)"
-                      class="w-2.5 h-2.5 rounded-full border-2 flex-shrink-0 mr-2 transition-colors"
-                      :class="getAnchorColorClass(`network-${network.id}`)"
-                    ></div>
-                    <div class="flex items-center space-x-3 min-w-0 flex-1">
-                      <div class="w-7 h-7 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <GlobeAltIcon class="h-3.5 w-3.5 text-info-600 dark:text-info-400" />
-                      </div>
-                      <div class="min-w-0">
-                        <p class="text-sm text-text truncate">{{ network.network_name || network.name || 'Unnamed' }}</p>
-                        <p class="text-xs text-text-tertiary truncate">{{ network.network_cidr || network.cidr || '' }}</p>
-                      </div>
-                    </div>
-                  </div>
-                </template>
-
-                <div v-if="!group.loadingMembers && (!group.members || group.members.length === 0)" class="px-3 py-2">
-                  <p class="text-xs text-text-tertiary italic">No networks in this group</p>
-                </div>
-              </div>
-            </template>
-
-            <!-- ── Ungrouped networks with direct grants ── -->
-            <template v-for="network in ungroupedNetworks" :key="`direct-net-${network.id}`">
-              <div
-                class="flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-150"
-                :class="[
-                  activeHighlight && !isNodeRelated(`network-${network.id}`) ? 'opacity-30' : 'opacity-100',
-                  pinnedNode === `network-${network.id}` && 'ring-2 ring-primary-500/50',
-                  'hover:bg-surface-tertiary cursor-pointer'
-                ]"
-                @click.stop="togglePin(`network-${network.id}`)"
-                @mouseenter="onNodeEnter(`network-${network.id}`)"
-                @mouseleave="onNodeLeave()"
-              >
-                <div
-                  :ref="el => setAnchorRef(`network-${network.id}`, el)"
-                  class="w-3 h-3 rounded-full border-2 flex-shrink-0 mr-2 transition-colors"
-                  :class="getAnchorColorClass(`network-${network.id}`)"
-                ></div>
-                <div class="flex items-center space-x-3 min-w-0 flex-1">
-                  <div class="w-8 h-8 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <GlobeAltIcon class="h-4 w-4 text-info-600 dark:text-info-400" />
-                  </div>
-                  <div class="min-w-0">
-                    <p class="text-sm font-medium text-text truncate">{{ network.name || network.network_name }}</p>
-                    <p class="text-xs text-text-tertiary">{{ network.cidr || network.network_cidr || 'Direct grant' }}</p>
-                  </div>
-                </div>
-              </div>
-            </template>
-          </div>
+        <div class="flex items-center space-x-4">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" v-model="showGroupHeaders" class="rounded border-border text-primary-600 focus:ring-primary-500" />
+            <span class="text-xs text-text-secondary">Group headers</span>
+          </label>
         </div>
       </div>
 
-      <!-- Connection Tooltip -->
-      <transition
-        enter-active-class="transition-opacity duration-150 ease-out"
-        enter-from-class="opacity-0"
-        enter-to-class="opacity-100"
-        leave-active-class="transition-opacity duration-100 ease-in"
-        leave-from-class="opacity-100"
-        leave-to-class="opacity-0"
-      >
-        <div
-          v-if="hoveredConnection && tooltipPos"
-          class="absolute card rounded-lg shadow-lg border border-border px-4 py-3 text-sm pointer-events-none"
-          :style="{ left: tooltipPos.x + 'px', top: tooltipPos.y + 'px', zIndex: 50 }"
-        >
-          <div class="flex items-center space-x-2 mb-1.5">
-            <div class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: hoveredConnection.color }"></div>
-            <span class="font-semibold text-text">{{ formatAccessType(hoveredConnection.accessType) }}</span>
-          </div>
-          <div class="text-xs text-text-secondary space-y-0.5">
-            <p><span class="text-text-tertiary">From:</span> {{ hoveredConnection.sourceName }}</p>
-            <p><span class="text-text-tertiary">To:</span> {{ hoveredConnection.targetName }}</p>
-            <p v-if="hoveredConnection.expiresAt">
-              <span class="text-text-tertiary">Expires:</span> {{ formatDate(hoveredConnection.expiresAt) }}
-            </p>
-          </div>
-        </div>
-      </transition>
+      <v-chart
+        ref="chartRef"
+        class="w-full"
+        :style="{ height: chartHeight + 'px' }"
+        :option="chartOption"
+        :theme="currentTheme"
+        autoresize
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   ShieldCheckIcon,
   CheckCircleIcon,
   XCircleIcon,
   ExclamationTriangleIcon,
-  ChevronRightIcon,
-  UsersIcon,
-  UserIcon,
-  UserGroupIcon,
-  GlobeAltIcon,
-  MapIcon,
-  Square3Stack3DIcon,
-  DevicePhoneMobileIcon
+  MapIcon
 } from '@heroicons/vue/24/outline'
 
-// ── Types ──
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import { HeatmapChart } from 'echarts/charts'
+import {
+  GridComponent,
+  TooltipComponent,
+  VisualMapPiecewiseComponent
+} from 'echarts/components'
+import VChart from 'vue-echarts'
+import { useChartTheme } from '@/composables/useChartTheme'
 
-interface TopoGroup {
-  id: string
-  nodeId: string
-  name: string
-  memberCount: number | null
-  expanded: boolean
-  loadingMembers: boolean
-  members: any[]
-  side: 'left' | 'right'
-}
+use([
+  CanvasRenderer,
+  HeatmapChart,
+  GridComponent,
+  TooltipComponent,
+  VisualMapPiecewiseComponent
+])
 
-interface TopoConnection {
-  id: string
-  sourceNodeId: string
-  targetNodeId: string
-  sourceName: string
-  targetName: string
-  accessType: string
-  expiresAt: string | null
-  color: string
-  dashed: boolean
-  glowFilter: string
-  path: string
-}
+// ── Theme ──
+
+const { currentTheme, tooltipColors, isDarkMode } = useChartTheme()
 
 // ── State ──
 
@@ -580,37 +168,13 @@ const allPeers = ref<any[]>([])
 const rawUserGroups = ref<any[]>([])
 const rawNetworkGroups = ref<any[]>([])
 
-const leftNodes = ref<TopoGroup[]>([])
-const rightNodes = ref<TopoGroup[]>([])
-
-// User device expansion state
-const expandedUsers = reactive<Record<string, boolean>>({})
-
-const highlightedNode = ref<string | null>(null)
-const pinnedNode = ref<string | null>(null)
-const hoveredConnection = ref<TopoConnection | null>(null)
-const tooltipPos = ref<{ x: number; y: number } | null>(null)
-
-const topologyContainerRef = ref<HTMLElement | null>(null)
-const svgOverlayRef = ref<SVGSVGElement | null>(null)
-const topologyGridRef = ref<HTMLElement | null>(null)
-
-const anchorRefs = new Map<string, HTMLElement>()
-const pathVersion = ref(0)
-
-let resizeObserver: ResizeObserver | null = null
-let intersectionObserver: IntersectionObserver | null = null
+const chartRef = ref<InstanceType<typeof VChart> | null>(null)
+const showGroupHeaders = ref(true)
 
 // ── Helpers ──
 
-/** Extract actual user_id from a group member record (membership has its own id) */
 function getUserId(member: any): string {
   return member.user_id || member.id
-}
-
-/** Get peers for a given user_id from the pre-fetched allPeers list */
-function getPeersForUser(userId: string): any[] {
-  return allPeers.value.filter(p => p.user_id === userId)
 }
 
 // ── Stats ──
@@ -629,372 +193,40 @@ const stats = computed(() => {
   return { total, allowed, denied, restricted: expiringOrRestricted }
 })
 
-// ── Connection color logic ──
+// ── Access type encoding ──
+// Numeric values for heatmap cells, mapped to colors via visualMap
 
-function getConnectionColor(grant: any): { color: string; dashed: boolean; glowFilter: string } {
-  if (grant.access_type === 'deny') {
-    return { color: 'rgb(var(--color-error-500))', dashed: false, glowFilter: 'url(#topo-glow-red)' }
-  }
-  if (grant.access_type === 'restricted') {
-    return { color: 'rgb(var(--color-warning-500))', dashed: true, glowFilter: 'url(#topo-glow-amber)' }
-  }
-  if (grant.expires_at && new Date(grant.expires_at).getTime() < Date.now() + SEVEN_DAYS_MS) {
-    return { color: 'rgb(var(--color-warning-500))', dashed: true, glowFilter: 'url(#topo-glow-amber)' }
-  }
-  return { color: 'rgb(var(--color-success-500))', dashed: false, glowFilter: 'url(#topo-glow-green)' }
+const ACCESS_VALUES: Record<string, number> = {
+  full: 5,
+  ssh_only: 4,
+  web_only: 3,
+  rdp_only: 2,
+  custom: 1,
+  deny: -1,
+  restricted: -2
 }
 
-// ── Node anchor color (matches strongest connection) ──
-
-function getAnchorColorClass(nodeId: string): string {
-  const conns = connections.value.filter(c => c.sourceNodeId === nodeId || c.targetNodeId === nodeId)
-  if (conns.length === 0) return 'border-border bg-surface'
-  const hasDeny = conns.some(c => c.accessType === 'deny')
-  if (hasDeny) return 'border-error-500 bg-error-100 dark:bg-error-900/30'
-  const hasRestricted = conns.some(c => c.dashed)
-  if (hasRestricted) return 'border-warning-500 bg-warning-100 dark:bg-warning-900/30'
-  return 'border-success-500 bg-success-100 dark:bg-success-900/30'
+const ACCESS_LABELS: Record<number, string> = {
+  5: 'Full Access',
+  4: 'SSH Only',
+  3: 'Web Only',
+  2: 'RDP Only',
+  1: 'Custom',
+  [-1]: 'Denied',
+  [-2]: 'Restricted'
 }
 
-// ── Build connections from grants (with inherited connections for expanded groups) ──
-
-const connections = computed<TopoConnection[]>(() => {
-  const result: TopoConnection[] = []
-  const seen = new Set<string>()
-
-  for (let idx = 0; idx < grants.value.length; idx++) {
-    const grant = grants.value[idx]
-    const { color, dashed, glowFilter } = getConnectionColor(grant)
-    const accessType = grant.access_type || 'full'
-    const expiresAt = grant.expires_at || null
-
-    // Determine primary source
-    let primarySourceId: string
-    let primarySourceName: string
-    let sourceGroupNode: TopoGroup | undefined
-    if (grant.grant_source === 'user_group' && grant.user_group_id) {
-      primarySourceId = `ugroup-${grant.user_group_id}`
-      primarySourceName = grant.group_name || 'User Group'
-      sourceGroupNode = leftNodes.value.find(g => g.id === grant.user_group_id)
-    } else if (grant.grant_source === 'all_users') {
-      primarySourceId = 'all-users'
-      primarySourceName = 'All Users'
-    } else {
-      primarySourceId = `user-${grant.user_id}`
-      primarySourceName = grant.user_email || 'User'
-    }
-
-    // Determine primary target
-    let primaryTargetId: string
-    let primaryTargetName: string
-    let targetGroupNode: TopoGroup | undefined
-    if (grant.grant_target === 'network_group' && grant.network_group_id) {
-      primaryTargetId = `ngroup-${grant.network_group_id}`
-      primaryTargetName = grant.network_group || 'Network Group'
-      targetGroupNode = rightNodes.value.find(g => g.id === grant.network_group_id)
-    } else if (grant.grant_target === 'all_networks') {
-      primaryTargetId = 'all-networks'
-      primaryTargetName = 'All Networks'
-    } else {
-      primaryTargetId = `network-${grant.network_id}`
-      primaryTargetName = grant.network_name || 'Network'
-    }
-
-    // Collect all source node IDs (primary group + expanded members)
-    const sources: Array<{ id: string; name: string; isPrimary: boolean }> = [
-      { id: primarySourceId, name: primarySourceName, isPrimary: true }
-    ]
-    if (sourceGroupNode?.expanded && sourceGroupNode.members?.length) {
-      for (const member of sourceGroupNode.members) {
-        sources.push({
-          id: `user-${getUserId(member)}`,
-          name: member.email || member.name || 'User',
-          isPrimary: false
-        })
-      }
-    }
-
-    // Collect all target node IDs (primary group + expanded members)
-    const targets: Array<{ id: string; name: string; isPrimary: boolean }> = [
-      { id: primaryTargetId, name: primaryTargetName, isPrimary: true }
-    ]
-    if (targetGroupNode?.expanded && targetGroupNode.members?.length) {
-      for (const network of targetGroupNode.members) {
-        targets.push({
-          id: `network-${network.id}`,
-          name: network.network_name || network.name || 'Network',
-          isPrimary: false
-        })
-      }
-    }
-
-    // Generate connections for all source-target combinations
-    for (const src of sources) {
-      for (const tgt of targets) {
-        const key = `${src.id}->${tgt.id}`
-        if (seen.has(key)) continue
-        seen.add(key)
-
-        const isPrimary = src.isPrimary && tgt.isPrimary
-
-        result.push({
-          id: `conn-${grant.id || idx}-${src.id}-${tgt.id}`,
-          sourceNodeId: src.id,
-          targetNodeId: tgt.id,
-          sourceName: src.name,
-          targetName: tgt.name,
-          accessType,
-          expiresAt,
-          color,
-          dashed,
-          glowFilter,
-          path: '',
-          // Inherited connections are thinner -- used by visibleConnections
-          _inherited: !isPrimary
-        } as TopoConnection & { _inherited: boolean })
-      }
-    }
-  }
-
-  return result
-})
-
-// ── Visible connections = connections with computed SVG paths ──
-
-const visibleConnections = computed(() => {
-  // Force dependency on pathVersion so paths recompute
-  void pathVersion.value
-  return connections.value.map(conn => ({
-    ...conn,
-    path: computeBezierPath(conn.sourceNodeId, conn.targetNodeId)
-  })).filter(conn => conn.path !== '')
-})
-
-// ── Ungrouped users/networks (those with direct grants not via groups) ──
-
-const ungroupedUsers = computed(() => {
-  return users.value.filter(u => {
-    // Must have at least one direct (non-group) grant
-    const hasDirectGrant = grants.value.some(g => g.grant_source !== 'user_group' && g.grant_source !== 'all_users' && g.user_id === u.id)
-    if (!hasDirectGrant) return false
-    // Hide if user is already visible inside an expanded group (use user_id not membership id)
-    for (const group of leftNodes.value) {
-      if (group.expanded && group.members?.some(m => getUserId(m) === u.id)) return false
-    }
-    return true
-  })
-})
-
-const ungroupedNetworks = computed(() => {
-  return networks.value.filter(n => {
-    const hasDirectGrant = grants.value.some(g => g.grant_target !== 'network_group' && g.grant_target !== 'all_networks' && g.network_id === n.id)
-    if (!hasDirectGrant) return false
-    for (const group of rightNodes.value) {
-      if (group.expanded && group.members?.some(m => m.id === n.id)) return false
-    }
-    return true
-  })
-})
-
-// ── SVG path computation ──
-
-function computeBezierPath(sourceId: string, targetId: string): string {
-  const sourceEl = anchorRefs.get(sourceId)
-  const targetEl = anchorRefs.get(targetId)
-  const container = topologyContainerRef.value
-  if (!sourceEl || !targetEl || !container) return ''
-
-  const containerRect = container.getBoundingClientRect()
-  // If the container is hidden (v-show), all rects are zero -- skip
-  if (containerRect.width === 0 && containerRect.height === 0) return ''
-
-  const sourceRect = sourceEl.getBoundingClientRect()
-  const targetRect = targetEl.getBoundingClientRect()
-
-  const x1 = sourceRect.left + sourceRect.width / 2 - containerRect.left
-  const y1 = sourceRect.top + sourceRect.height / 2 - containerRect.top
-  const x2 = targetRect.left + targetRect.width / 2 - containerRect.left
-  const y2 = targetRect.top + targetRect.height / 2 - containerRect.top
-
-  // Control point offset: 40% of horizontal distance for smooth S-curves
-  const dx = Math.abs(x2 - x1) * 0.4
-  const cx1 = x1 + dx
-  const cx2 = x2 - dx
-
-  return `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`
-}
-
-// ── Interaction helpers ──
-
-/** The active highlight: pinned takes priority, then hover */
-const activeHighlight = computed(() => pinnedNode.value || highlightedNode.value)
-
-/** Pin/unpin a node on click */
-function togglePin(nodeId: string) {
-  pinnedNode.value = pinnedNode.value === nodeId ? null : nodeId
-}
-
-/** Hover handlers -- only apply when nothing is pinned */
-function onNodeEnter(nodeId: string) {
-  if (!pinnedNode.value) highlightedNode.value = nodeId
-}
-function onNodeLeave() {
-  if (!pinnedNode.value) highlightedNode.value = null
-}
-
-/** Check if nodeId is related to the active highlight via any connection */
-function isNodeRelated(nodeId: string): boolean {
-  const hl = activeHighlight.value
-  if (!hl) return true
-  if (hl === nodeId) return true
-
-  // Direct connection partner
-  const isConnected = connections.value.some(c =>
-    (c.sourceNodeId === hl && c.targetNodeId === nodeId) ||
-    (c.targetNodeId === hl && c.sourceNodeId === nodeId)
-  )
-  if (isConnected) return true
-
-  // Parent-child: if highlighting a group, also highlight its member nodes
-  if (hl.startsWith('ugroup-')) {
-    const groupId = hl.replace('ugroup-', '')
-    const group = leftNodes.value.find(g => g.id === groupId)
-    if (group?.members?.some(m => `user-${getUserId(m)}` === nodeId)) return true
-  }
-  if (hl.startsWith('ngroup-')) {
-    const groupId = hl.replace('ngroup-', '')
-    const group = rightNodes.value.find(g => g.id === groupId)
-    if (group?.members?.some(m => `network-${m.id}` === nodeId)) return true
-  }
-
-  // Child-parent: if highlighting a user, also highlight its parent group
-  if (hl.startsWith('user-')) {
-    const userId = hl.replace('user-', '')
-    for (const group of leftNodes.value) {
-      if (group.members?.some(m => getUserId(m) === userId) && nodeId === group.nodeId) return true
-    }
-  }
-  if (hl.startsWith('network-')) {
-    const netId = hl.replace('network-', '')
-    for (const group of rightNodes.value) {
-      if (group.members?.some(m => m.id === netId) && nodeId === group.nodeId) return true
-    }
-  }
-
-  return false
-}
-
-function connectionOpacity(conn: any): number {
-  const inherited = conn._inherited
-  const hl = activeHighlight.value
-  if (!hl) return inherited ? 0.4 : 0.7
-
-  // Direct match: this connection involves the highlighted node
-  if (conn.sourceNodeId === hl || conn.targetNodeId === hl) return 1
-
-  // If highlighting a child user, highlight connections from its parent group too
-  if (hl.startsWith('user-')) {
-    const userId = hl.replace('user-', '')
-    for (const group of leftNodes.value) {
-      if (group.members?.some(m => getUserId(m) === userId) && conn.sourceNodeId === group.nodeId) return 0.8
-    }
-  }
-  if (hl.startsWith('network-')) {
-    const netId = hl.replace('network-', '')
-    for (const group of rightNodes.value) {
-      if (group.members?.some(m => m.id === netId) && conn.targetNodeId === group.nodeId) return 0.8
-    }
-  }
-  return 0.08
-}
-
-function onConnectionHover(conn: TopoConnection, event: MouseEvent) {
-  hoveredConnection.value = conn
-  const container = topologyContainerRef.value
-  if (!container) return
-  const rect = container.getBoundingClientRect()
-  tooltipPos.value = {
-    x: event.clientX - rect.left + 12,
-    y: event.clientY - rect.top - 10
-  }
-}
-
-function onConnectionLeave() {
-  hoveredConnection.value = null
-  tooltipPos.value = null
-}
-
-function setAnchorRef(nodeId: string, el: any) {
-  if (el) {
-    anchorRefs.set(nodeId, el as HTMLElement)
-  }
-}
-
-// ── Schedule a path recomputation (debounced via rAF + nextTick) ──
-
-function schedulePathUpdate() {
-  nextTick(() => {
-    requestAnimationFrame(() => {
-      pathVersion.value++
-    })
-  })
-}
-
-// ── Expand/collapse groups ──
-
-async function toggleGroupExpand(group: TopoGroup) {
-  group.expanded = !group.expanded
-
-  if (group.expanded && !group.members?.length && !group.loadingMembers) {
-    group.loadingMembers = true
-    try {
-      const { apiRequest, buildApiUrl } = await import('@/config/api')
-
-      if (group.side === 'left') {
-        const data = await apiRequest(buildApiUrl(`/api/v1/user-groups/${group.id}/members`))
-        group.members = data.members || data.data || []
-        group.memberCount = group.members.length
-      } else {
-        const data = await apiRequest(buildApiUrl(`/api/v1/network-groups/${group.id}/members`))
-        group.members = data.members || data.networks || data.data || []
-        group.memberCount = group.members.length
-      }
-    } catch (err) {
-      console.error(`Failed to load members for group ${group.id}:`, err)
-      group.members = []
-    } finally {
-      group.loadingMembers = false
-    }
-  }
-
-  // Recompute paths after DOM updates from expand/collapse
-  schedulePathUpdate()
-  // Also after CSS transition settles
-  setTimeout(() => { pathVersion.value++ }, 350)
-}
-
-// ── Expand/collapse user devices ──
-
-function toggleUserExpand(userId: string) {
-  expandedUsers[userId] = !expandedUsers[userId]
-  schedulePathUpdate()
-  setTimeout(() => { pathVersion.value++ }, 350)
+const ACCESS_COLORS: Record<number, string> = {
+  5: '#22c55e',  // green - full
+  4: '#3b82f6',  // blue - ssh
+  3: '#f97316',  // orange - web
+  2: '#a855f7',  // purple - rdp
+  1: '#eab308',  // yellow - custom
+  [-1]: '#ef4444', // red - deny
+  [-2]: '#f59e0b'  // amber - restricted
 }
 
 // ── Format helpers ──
-
-function formatAccessType(type: string): string {
-  const map: Record<string, string> = {
-    full: 'Full Access',
-    deny: 'Deny',
-    ssh_only: 'SSH Only',
-    web_only: 'Web Only',
-    rdp_only: 'RDP Only',
-    custom: 'Custom',
-    restricted: 'Restricted'
-  }
-  return map[type] || type
-}
 
 function formatDate(dateStr: string): string {
   try {
@@ -1005,6 +237,492 @@ function formatDate(dateStr: string): string {
     return dateStr
   }
 }
+
+// ── Build effective access matrix ──
+// "Explode" group-level grants to individual user-network pairs
+
+interface MatrixUser {
+  id: string
+  label: string
+  groupName: string | null
+}
+
+interface MatrixNetwork {
+  id: string
+  label: string
+  groupName: string | null
+}
+
+interface MatrixCell {
+  userId: string
+  networkId: string
+  value: number
+  accessType: string
+  grantSource: string // 'direct' | 'user_group' | 'network_group' | 'both_groups' | 'all_users' | 'all_networks'
+  expiresAt: string | null
+}
+
+// Build user list sorted by group
+const matrixUsers = computed<MatrixUser[]>(() => {
+  const result: MatrixUser[] = []
+  const seenIds = new Set<string>()
+
+  // Users in groups (sorted by group)
+  for (const group of rawUserGroups.value) {
+    const groupName = group.group_name || group.name || 'Unnamed Group'
+    if (group.members && Array.isArray(group.members)) {
+      for (const member of group.members) {
+        const uid = getUserId(member)
+        if (seenIds.has(uid)) continue
+        seenIds.add(uid)
+        // Find full user data from users list for better labels
+        const fullUser = users.value.find(u => u.id === uid)
+        result.push({
+          id: uid,
+          label: fullUser?.email || member.email || member.name || uid,
+          groupName
+        })
+      }
+    }
+  }
+
+  // Ungrouped users that have grants
+  const grantUserIds = new Set(grants.value.filter(g => g.user_id).map(g => g.user_id))
+  for (const user of users.value) {
+    if (seenIds.has(user.id)) continue
+    if (!grantUserIds.has(user.id) && !grants.value.some(g => g.grant_source === 'all_users')) continue
+    seenIds.add(user.id)
+    result.push({
+      id: user.id,
+      label: user.email || user.name || user.id,
+      groupName: null
+    })
+  }
+
+  return result
+})
+
+// Build network list sorted by group
+const matrixNetworks = computed<MatrixNetwork[]>(() => {
+  const result: MatrixNetwork[] = []
+  const seenIds = new Set<string>()
+
+  // Networks in groups
+  for (const group of rawNetworkGroups.value) {
+    const groupName = group.group_name || group.name || 'Unnamed Group'
+    if (group.members && Array.isArray(group.members)) {
+      for (const network of group.members) {
+        if (seenIds.has(network.id)) continue
+        seenIds.add(network.id)
+        result.push({
+          id: network.id,
+          label: network.network_name || network.name || network.id,
+          groupName
+        })
+      }
+    }
+  }
+
+  // Ungrouped networks that have grants
+  const grantNetworkIds = new Set(grants.value.filter(g => g.network_id).map(g => g.network_id))
+  for (const network of networks.value) {
+    if (seenIds.has(network.id)) continue
+    if (!grantNetworkIds.has(network.id) && !grants.value.some(g => g.grant_target === 'all_networks')) continue
+    seenIds.add(network.id)
+    result.push({
+      id: network.id,
+      label: network.network_name || network.name || network.id,
+      groupName: null
+    })
+  }
+
+  return result
+})
+
+// Build the flattened matrix: explode group grants to individual user-network cells
+const matrixCells = computed<MatrixCell[]>(() => {
+  const cells: MatrixCell[] = []
+  // Map for deduplication: "userId|networkId" -> cell (deny takes priority)
+  const cellMap = new Map<string, MatrixCell>()
+
+  // Build lookup: user group id -> member user ids
+  const userGroupMembers = new Map<string, string[]>()
+  for (const group of rawUserGroups.value) {
+    if (group.members && Array.isArray(group.members)) {
+      userGroupMembers.set(group.id, group.members.map((m: any) => getUserId(m)))
+    }
+  }
+
+  // Build lookup: network group id -> member network ids
+  const networkGroupMembers = new Map<string, string[]>()
+  for (const group of rawNetworkGroups.value) {
+    if (group.members && Array.isArray(group.members)) {
+      networkGroupMembers.set(group.id, group.members.map((m: any) => m.id))
+    }
+  }
+
+  const allUserIds = matrixUsers.value.map(u => u.id)
+  const allNetworkIds = matrixNetworks.value.map(n => n.id)
+
+  for (const grant of grants.value) {
+    let accessType = grant.access_type || 'full'
+    // Check if expiring soon -> treat as restricted
+    if (accessType !== 'deny' && accessType !== 'restricted' && grant.expires_at) {
+      if (new Date(grant.expires_at).getTime() < Date.now() + SEVEN_DAYS_MS) {
+        accessType = 'restricted'
+      }
+    }
+    const value = ACCESS_VALUES[accessType] ?? ACCESS_VALUES.custom
+
+    // Resolve source user ids
+    let sourceUserIds: string[]
+    let grantSourceLabel: string
+    if (grant.grant_source === 'user_group' && grant.user_group_id) {
+      sourceUserIds = userGroupMembers.get(grant.user_group_id) || []
+      grantSourceLabel = `via group: ${grant.group_name || 'User Group'}`
+    } else if (grant.grant_source === 'all_users') {
+      sourceUserIds = allUserIds
+      grantSourceLabel = 'via: All Users'
+    } else {
+      sourceUserIds = grant.user_id ? [grant.user_id] : []
+      grantSourceLabel = 'direct grant'
+    }
+
+    // Resolve target network ids
+    let targetNetworkIds: string[]
+    let grantTargetLabel: string
+    if (grant.grant_target === 'network_group' && grant.network_group_id) {
+      targetNetworkIds = networkGroupMembers.get(grant.network_group_id) || []
+      grantTargetLabel = `via group: ${grant.network_group || 'Network Group'}`
+    } else if (grant.grant_target === 'all_networks') {
+      targetNetworkIds = allNetworkIds
+      grantTargetLabel = 'via: All Networks'
+    } else {
+      targetNetworkIds = grant.network_id ? [grant.network_id] : []
+      grantTargetLabel = 'direct grant'
+    }
+
+    // Cross-product: create a cell for every user-network pair
+    for (const uid of sourceUserIds) {
+      for (const nid of targetNetworkIds) {
+        const key = `${uid}|${nid}`
+        const existing = cellMap.get(key)
+        // Deny always wins; otherwise keep highest privilege (highest value)
+        if (existing) {
+          if (value === ACCESS_VALUES.deny) {
+            existing.value = value
+            existing.accessType = accessType
+            existing.grantSource = `${grantSourceLabel} / ${grantTargetLabel}`
+            existing.expiresAt = grant.expires_at || null
+          } else if (existing.value !== ACCESS_VALUES.deny && value > existing.value) {
+            existing.value = value
+            existing.accessType = accessType
+            existing.grantSource = `${grantSourceLabel} / ${grantTargetLabel}`
+            existing.expiresAt = grant.expires_at || null
+          }
+        } else {
+          cellMap.set(key, {
+            userId: uid,
+            networkId: nid,
+            value,
+            accessType,
+            grantSource: `${grantSourceLabel} / ${grantTargetLabel}`,
+            expiresAt: grant.expires_at || null
+          })
+        }
+      }
+    }
+  }
+
+  for (const cell of cellMap.values()) {
+    cells.push(cell)
+  }
+  return cells
+})
+
+// ── Y-axis labels (users) with optional group separators ──
+
+const yAxisLabels = computed(() => {
+  if (!showGroupHeaders.value) {
+    return matrixUsers.value.map(u => u.label)
+  }
+  // Insert group headers as special labels
+  const labels: string[] = []
+  let currentGroup: string | null | undefined = undefined
+  for (const user of matrixUsers.value) {
+    if (user.groupName !== currentGroup) {
+      currentGroup = user.groupName
+      // Group header prefix for styling
+      if (currentGroup) {
+        labels.push(`\u25B8 ${currentGroup}`)
+      } else if (labels.length > 0) {
+        labels.push('\u25B8 Ungrouped')
+      }
+    }
+    labels.push(user.label)
+  }
+  return labels
+})
+
+// Map from y-axis index -> user index (skipping group headers)
+const yAxisToUserIndex = computed(() => {
+  if (!showGroupHeaders.value) {
+    return matrixUsers.value.map((_u, i) => i)
+  }
+  const mapping: (number | null)[] = []
+  let currentGroup: string | null | undefined = undefined
+  let userIdx = 0
+  for (const user of matrixUsers.value) {
+    if (user.groupName !== currentGroup) {
+      currentGroup = user.groupName
+      if (currentGroup || mapping.length > 0) {
+        mapping.push(null) // group header row
+      }
+    }
+    mapping.push(userIdx)
+    userIdx++
+  }
+  return mapping
+})
+
+// ── X-axis labels (networks) with optional group separators ──
+
+const xAxisLabels = computed(() => {
+  if (!showGroupHeaders.value) {
+    return matrixNetworks.value.map(n => n.label)
+  }
+  const labels: string[] = []
+  let currentGroup: string | null | undefined = undefined
+  for (const net of matrixNetworks.value) {
+    if (net.groupName !== currentGroup) {
+      currentGroup = net.groupName
+      if (currentGroup) {
+        labels.push(`\u25B8 ${currentGroup}`)
+      } else if (labels.length > 0) {
+        labels.push('\u25B8 Ungrouped')
+      }
+    }
+    labels.push(net.label)
+  }
+  return labels
+})
+
+const xAxisToNetIndex = computed(() => {
+  if (!showGroupHeaders.value) {
+    return matrixNetworks.value.map((_n, i) => i)
+  }
+  const mapping: (number | null)[] = []
+  let currentGroup: string | null | undefined = undefined
+  let netIdx = 0
+  for (const net of matrixNetworks.value) {
+    if (net.groupName !== currentGroup) {
+      currentGroup = net.groupName
+      if (currentGroup || mapping.length > 0) {
+        mapping.push(null) // group header column
+      }
+    }
+    mapping.push(netIdx)
+    netIdx++
+  }
+  return mapping
+})
+
+// ── Heatmap data: [xIndex, yIndex, value] ──
+
+const heatmapData = computed(() => {
+  const data: [number, number, number | null][] = []
+  const yLabels = yAxisLabels.value
+  const xLabels = xAxisLabels.value
+  const yMapping = yAxisToUserIndex.value
+  const xMapping = xAxisToNetIndex.value
+
+  // Build a quick lookup: "userId|networkId" -> cell
+  const cellLookup = new Map<string, MatrixCell>()
+  for (const cell of matrixCells.value) {
+    cellLookup.set(`${cell.userId}|${cell.networkId}`, cell)
+  }
+
+  // Fill matrix
+  for (let yi = 0; yi < yLabels.length; yi++) {
+    const userIdx = yMapping[yi]
+    if (userIdx === null) continue // group header row: skip data
+
+    const user = matrixUsers.value[userIdx]
+    if (!user) continue
+
+    for (let xi = 0; xi < xLabels.length; xi++) {
+      const netIdx = xMapping[xi]
+      if (netIdx === null) continue // group header column: skip
+
+      const network = matrixNetworks.value[netIdx]
+      if (!network) continue
+
+      const cell = cellLookup.get(`${user.id}|${network.id}`)
+      data.push([xi, yi, cell ? cell.value : null])
+    }
+  }
+
+  return data
+})
+
+// ── Dynamic chart height ──
+
+const chartHeight = computed(() => {
+  const rows = yAxisLabels.value.length
+  // Estimate bottom space needed for 90-degree rotated x-axis labels
+  const xLabels = xAxisLabels.value
+  const maxXLabelLen = xLabels.length > 0 ? Math.max(...xLabels.map(l => l.length)) : 10
+  const bottomSpace = maxXLabelLen * 6 + 60 // ~6px per char at 90deg + legend
+  // 28px per row, min 400
+  return Math.max(400, rows * 28 + bottomSpace + 40)
+})
+
+// ── Left margin: longest user label ──
+
+const leftMargin = computed(() => {
+  const labels = yAxisLabels.value
+  if (labels.length === 0) return 120
+  const maxLen = Math.max(...labels.map(l => l.length))
+  // Rough: 6.5px per character, min 120, max 280
+  return Math.min(280, Math.max(120, maxLen * 6.5 + 20))
+})
+
+// ── ECharts option ──
+
+const chartOption = computed(() => {
+  const tt = tooltipColors.value
+  const dark = isDarkMode.value
+  const yLabels = yAxisLabels.value
+  const xLabels = xAxisLabels.value
+  const yMapping = yAxisToUserIndex.value
+
+  // Build cell lookup for tooltip
+  const cellLookup = new Map<string, MatrixCell>()
+  for (const cell of matrixCells.value) {
+    cellLookup.set(`${cell.userId}|${cell.networkId}`, cell)
+  }
+
+  return {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: tt.backgroundColor,
+      borderColor: tt.borderColor,
+      textStyle: { color: tt.textColor, fontSize: 12 },
+      formatter: (params: any) => {
+        if (!params.data || params.data[2] === null || params.data[2] === undefined) return ''
+        const xi = params.data[0]
+        const yi = params.data[1]
+        const val = params.data[2]
+
+        const userIdx = yAxisToUserIndex.value[yi]
+        const netIdx = xAxisToNetIndex.value[xi]
+        if (userIdx === null || netIdx === null) return ''
+
+        const user = matrixUsers.value[userIdx]
+        const network = matrixNetworks.value[netIdx]
+        if (!user || !network) return ''
+
+        const cell = cellLookup.get(`${user.id}|${network.id}`)
+        const label = ACCESS_LABELS[val] || 'Unknown'
+        const color = ACCESS_COLORS[val] || '#6b7280'
+        const dot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px;"></span>`
+
+        let html = `<div style="margin-bottom:6px;">${dot}<strong>${label}</strong></div>`
+        html += `<div style="font-size:11px;opacity:0.85;margin-bottom:2px;">User: ${user.label}</div>`
+        html += `<div style="font-size:11px;opacity:0.85;margin-bottom:2px;">Network: ${network.label}</div>`
+        if (cell?.grantSource) html += `<div style="font-size:10px;opacity:0.6;margin-top:4px;">Source: ${cell.grantSource}</div>`
+        if (cell?.expiresAt) html += `<div style="font-size:10px;opacity:0.6;">Expires: ${formatDate(cell.expiresAt)}</div>`
+        return html
+      }
+    },
+    grid: {
+      left: leftMargin.value,
+      right: 30,
+      top: 10,
+      bottom: (() => {
+        // Calculate bottom margin for 90-degree labels + visualMap legend
+        const maxLen = xLabels.length > 0 ? Math.max(...xLabels.map(l => l.length)) : 10
+        return maxLen * 6 + 50
+      })()
+    },
+    xAxis: {
+      type: 'category',
+      data: xLabels,
+      position: 'bottom',
+      axisLabel: {
+        rotate: 90,
+        fontSize: 11,
+        color: (value: string) => {
+          if (value.startsWith('\u25B8')) return dark ? '#9ca3af' : '#6b7280'
+          return tt.textColor
+        },
+        fontWeight: ((value: string) => value.startsWith('\u25B8') ? 'bold' : 'normal') as any,
+        interval: 0
+      },
+      axisLine: { lineStyle: { color: tt.axisLineColor } },
+      axisTick: { show: false },
+      splitLine: { show: false }
+    },
+    yAxis: {
+      type: 'category',
+      data: yLabels,
+      inverse: true,
+      axisLabel: {
+        fontSize: 11,
+        color: (value: string) => {
+          if (value.startsWith('\u25B8')) return dark ? '#9ca3af' : '#6b7280'
+          return tt.textColor
+        },
+        fontWeight: ((value: string) => value.startsWith('\u25B8') ? 'bold' : 'normal') as any,
+        interval: 0
+      },
+      axisLine: { lineStyle: { color: tt.axisLineColor } },
+      axisTick: { show: false },
+      splitLine: { show: false }
+    },
+    visualMap: {
+      type: 'piecewise',
+      pieces: [
+        { value: 5, label: 'Full Access', color: '#22c55e' },
+        { value: 4, label: 'SSH Only', color: '#3b82f6' },
+        { value: 3, label: 'Web Only', color: '#f97316' },
+        { value: 2, label: 'RDP Only', color: '#a855f7' },
+        { value: 1, label: 'Custom', color: '#eab308' },
+        { value: -1, label: 'Denied', color: '#ef4444' },
+        { value: -2, label: 'Restricted', color: '#f59e0b' }
+      ],
+      orient: 'horizontal',
+      left: 'center',
+      bottom: 0,
+      textStyle: { color: tt.axisLabelColor, fontSize: 11 },
+      itemWidth: 14,
+      itemHeight: 14,
+      itemGap: 8
+    },
+    series: [{
+      type: 'heatmap',
+      data: heatmapData.value,
+      label: {
+        show: false
+      },
+      emphasis: {
+        itemStyle: {
+          borderColor: dark ? '#f3f4f6' : '#111827',
+          borderWidth: 2
+        }
+      },
+      itemStyle: {
+        borderColor: dark ? '#1f2937' : '#f9fafb',
+        borderWidth: 1,
+        borderRadius: 2
+      },
+      progressive: 1000,
+      animation: true,
+      animationDuration: 600
+    }],
+  }
+})
 
 // ── Data fetching ──
 
@@ -1025,37 +743,35 @@ async function fetchData() {
     grants.value = grantsData.data || []
     users.value = usersData.users || []
     networks.value = networksData.networks || []
-    // /api/v1/peers returns a flat array (not wrapped in {data:...})
     allPeers.value = Array.isArray(peersData) ? peersData : (peersData.data || peersData.peers || [])
-    rawUserGroups.value = groupsData.data || []
-    rawNetworkGroups.value = networkGroupsData.data || []
+    const userGroupsList = groupsData.data || []
+    const networkGroupsList = networkGroupsData.data || []
 
-    // Build left nodes (user groups)
-    leftNodes.value = rawUserGroups.value.map(g => ({
-      id: g.id,
-      nodeId: `ugroup-${g.id}`,
-      name: g.group_name || g.name || 'Unnamed Group',
-      memberCount: g.member_count ?? null,
-      expanded: false,
-      loadingMembers: false,
-      members: [],
-      side: 'left' as const
-    }))
+    // Eagerly load all group members in parallel
+    const memberFetches = [
+      ...userGroupsList.map(async (group: any) => {
+        try {
+          const data = await apiRequest(buildApiUrl(`/api/v1/user-groups/${group.id}/members`))
+          group.members = data.members || data.data || []
+          group.member_count = group.members.length
+        } catch {
+          group.members = []
+        }
+      }),
+      ...networkGroupsList.map(async (group: any) => {
+        try {
+          const data = await apiRequest(buildApiUrl(`/api/v1/network-groups/${group.id}/members`))
+          group.members = data.members || data.networks || data.data || []
+          group.member_count = group.members.length
+        } catch {
+          group.members = []
+        }
+      })
+    ]
+    await Promise.allSettled(memberFetches)
 
-    // Build right nodes (network groups)
-    rightNodes.value = rawNetworkGroups.value.map(g => ({
-      id: g.id,
-      nodeId: `ngroup-${g.id}`,
-      name: g.group_name || g.name || 'Unnamed Group',
-      memberCount: g.member_count ?? null,
-      expanded: false,
-      loadingMembers: false,
-      members: [],
-      side: 'right' as const
-    }))
-
-    // Recompute paths after initial render
-    schedulePathUpdate()
+    rawUserGroups.value = userGroupsList
+    rawNetworkGroups.value = networkGroupsList
   } catch (err: any) {
     error.value = err.message || 'Failed to load topology data'
   } finally {
@@ -1065,44 +781,7 @@ async function fetchData() {
 
 // ── Lifecycle ──
 
-onMounted(async () => {
-  await fetchData()
-
-  await nextTick()
-  const container = topologyContainerRef.value
-  if (container) {
-    // ResizeObserver: recompute on layout changes (expand/collapse, window resize)
-    resizeObserver = new ResizeObserver(() => {
-      pathVersion.value++
-    })
-    resizeObserver.observe(container)
-
-    // IntersectionObserver: recompute when the tab becomes visible (v-show toggle).
-    // ResizeObserver alone is unreliable for display:none -> visible transitions in some browsers.
-    intersectionObserver = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting) {
-        // Small delay to let the browser finish layout after visibility change
-        requestAnimationFrame(() => { pathVersion.value++ })
-      }
-    }, { threshold: 0.01 })
-    intersectionObserver.observe(container)
-  }
-})
-
-onUnmounted(() => {
-  if (resizeObserver) {
-    resizeObserver.disconnect()
-    resizeObserver = null
-  }
-  if (intersectionObserver) {
-    intersectionObserver.disconnect()
-    intersectionObserver = null
-  }
-  anchorRefs.clear()
-})
-
-// Recompute paths when highlight changes (anchor color classes change)
-watch(highlightedNode, () => {
-  pathVersion.value++
+onMounted(() => {
+  fetchData()
 })
 </script>

@@ -39,16 +39,27 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 		}
 
 		// Update or create entry in overlay state
-		entry := &OverlayNamespaceEntry{
-			PeerName:    peerName,
-			PeerID:      int(peerID),
-			InterfaceID: int(interfaceID),
-			Autostart:   autostart,
-			Status:      "inactive", // Will be updated by startup sequence
-			VethSubnet:  vethSubnet, // Use Gateway-allocated subnet to avoid collisions
+		// CRITICAL: Preserve existing runtime state (Status, LastStart, etc.) if entry already exists
+		// Otherwise config sync would overwrite "active" status with "inactive", losing runtime state
+		if existing, ok := w.overlayState.GetNamespace(peerName); ok {
+			// Update Gateway-controlled fields but preserve runtime state
+			existing.PeerID = int(peerID)
+			existing.InterfaceID = int(interfaceID)
+			existing.Autostart = autostart
+			existing.VethSubnet = vethSubnet
+			// Do NOT overwrite Status, LastStart, LastError, RetryCount, ConfigHash
+		} else {
+			// New entry - create with inactive status
+			entry := &OverlayNamespaceEntry{
+				PeerName:    peerName,
+				PeerID:      int(peerID),
+				InterfaceID: int(interfaceID),
+				Autostart:   autostart,
+				Status:      "inactive", // Will be updated by startup sequence
+				VethSubnet:  vethSubnet, // Use Gateway-allocated subnet to avoid collisions
+			}
+			w.overlayState.SetNamespace(entry)
 		}
-
-		w.overlayState.SetNamespace(entry)
 		updatedCount++
 
 		logger.Debug("Updated overlay state for peer %s (ID: %d, autostart: %t, subnet: %s)",
@@ -65,6 +76,9 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 	}
 
 	logger.Info("Overlay config sync completed: updated %d peers, saved to state", updatedCount)
+
+	// Signal that config sync state is now populated (unblocks syncOverlayClientRouting)
+	w.overlayState.MarkConfigSyncDone()
 
 	// Trigger startup sequence to start autostart namespaces
 	go func() {

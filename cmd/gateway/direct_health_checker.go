@@ -213,35 +213,65 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 		wgConnected, wgHealthy, wgTotal, ovpnConnected, ovpnHealthy, ovpnTotal, ipsecConnected, ipsecHealthy, ipsecTotal)
 }
 
-// pingThroughNamespace performs actual ping test through the namespace
+// pingThroughNamespace performs connectivity test through the namespace
+// Tries ICMP ping first, falls back to TCP connectivity if ICMP is blocked
+// (many VPN providers block ICMP forwarding through their tunnels)
 // Returns success and latency in milliseconds
 func (dhc *DirectHealthChecker) pingThroughNamespace(namespace string) (bool, float64) {
 	if namespace == "" {
 		return false, 0
 	}
 
-	// Execute: sudo ip netns exec <namespace> ping -c 1 -W 2 8.8.8.8
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	// Step 1: Try ICMP ping first (preferred - gives accurate RTT)
+	pingCtx, pingCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer pingCancel()
 
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
+	cmd := exec.CommandContext(pingCtx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
 	output, err := cmd.Output()
 	elapsed := time.Since(start)
 
-	if err != nil {
-		return false, 0
+	if err == nil {
+		// ICMP succeeded - parse RTT from ping output
+		latencyMs := float64(elapsed.Milliseconds())
+		outputStr := string(output)
+		latencyMs = dhc.parsePingLatency(outputStr, latencyMs)
+		return true, latencyMs
 	}
 
-	// Try to parse RTT from ping output (e.g., "time=12.3 ms")
-	latencyMs := float64(elapsed.Milliseconds())
-	outputStr := string(output)
+	// Step 2: ICMP blocked - try TCP connect via openssl (TLS handshake to 1.1.1.1:443)
+	tcpCtx, tcpCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer tcpCancel()
+
+	tcpStart := time.Now()
+	tcpCmd := exec.CommandContext(tcpCtx, "sudo", "ip", "netns", "exec", namespace,
+		"bash", "-c", "echo -n | timeout 3 openssl s_client -connect 1.1.1.1:443 2>/dev/null | grep -q CONNECTED")
+	if tcpErr := tcpCmd.Run(); tcpErr == nil {
+		tcpLatency := float64(time.Since(tcpStart).Milliseconds())
+		return true, tcpLatency
+	}
+
+	// Step 3: Final fallback - raw TCP connect to port 80
+	rawCtx, rawCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer rawCancel()
+
+	rawStart := time.Now()
+	rawCmd := exec.CommandContext(rawCtx, "sudo", "ip", "netns", "exec", namespace,
+		"bash", "-c", "timeout 2 bash -c 'echo > /dev/tcp/1.1.1.1/80' 2>/dev/null")
+	if rawErr := rawCmd.Run(); rawErr == nil {
+		rawLatency := float64(time.Since(rawStart).Milliseconds())
+		return true, rawLatency
+	}
+
+	return false, 0
+}
+
+// parsePingLatency extracts RTT from ping output (e.g., "time=12.3 ms")
+func (dhc *DirectHealthChecker) parsePingLatency(outputStr string, fallback float64) float64 {
 	for _, line := range splitLines(outputStr) {
 		if containsString(line, "time=") {
-			// Extract time value
 			for i := 0; i < len(line)-5; i++ {
 				if line[i:i+5] == "time=" {
-					// Parse the number after "time="
 					numStr := ""
 					for j := i + 5; j < len(line); j++ {
 						c := line[j]
@@ -252,7 +282,6 @@ func (dhc *DirectHealthChecker) pingThroughNamespace(namespace string) (bool, fl
 						}
 					}
 					if numStr != "" {
-						// Parse manually to avoid importing strconv
 						var parsed float64
 						var decimal float64 = 0
 						var inDecimal bool = false
@@ -270,15 +299,14 @@ func (dhc *DirectHealthChecker) pingThroughNamespace(namespace string) (bool, fl
 								parsed = parsed*10 + digit
 							}
 						}
-						latencyMs = parsed + decimal
+						return parsed + decimal
 					}
 					break
 				}
 			}
 		}
 	}
-
-	return true, latencyMs
+	return fallback
 }
 
 // checkHandshakeInNamespace checks if WireGuard has a recent handshake in the namespace

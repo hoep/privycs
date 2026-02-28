@@ -56,6 +56,9 @@ type WebSocketAgent struct {
 	dnsMetricsMutex   sync.Mutex      // Protects dnsMetricsRunning
 	agentID           string          // Agent ID for metrics reporting
 	stopChan          chan struct{}   // Stop channel for goroutines
+	// IPSec SA monitor lifecycle
+	ipsecSAMon      *ipsecSAMonitor // Current SA monitor instance (for cleanup on reconnect)
+	ipsecSAMonMutex sync.Mutex      // Protects ipsecSAMon
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime

@@ -275,7 +275,7 @@ func (r *OvpnOverlayHealthRecovery) syncHealthStatusToGateway() {
 // Implements exponential backoff: after 3 failed attempts, skip for increasing intervals
 func (r *OvpnOverlayHealthRecovery) identifyUnhealthyExits(exits []*OvpnOverlayExitEntry) []ovpnUnhealthyEntry {
 	var unhealthyList []ovpnUnhealthyEntry
-	var skippedBackoff int
+	var skippedBackoff, skippedGrace int
 
 	for _, entry := range exits {
 		if !entry.Autostart {
@@ -305,6 +305,15 @@ func (r *OvpnOverlayHealthRecovery) identifyUnhealthyExits(exits []*OvpnOverlayE
 			}
 		}
 
+		// Grace period: skip exits that were recently started/recovered.
+		// OpenVPN TLS handshake can take 15+ seconds, and providers need time to set up NAT.
+		// Without this, health check would immediately declare a newly started exit as unhealthy
+		// and trigger another recovery cycle, creating a cascading failure loop.
+		if !entry.LastStart.IsZero() && time.Since(entry.LastStart) < 45*time.Second {
+			skippedGrace++
+			continue
+		}
+
 		namespaceExists := IsOvpnOverlayNamespaceRunning(entry.ExitName)
 		openvpnUp := IsOpenVPNRunningInNamespace(entry.ExitName)
 
@@ -313,12 +322,15 @@ func (r *OvpnOverlayHealthRecovery) identifyUnhealthyExits(exits []*OvpnOverlayE
 		} else if !openvpnUp {
 			unhealthyList = append(unhealthyList, ovpnUnhealthyEntry{entry, "openvpn not running"})
 		} else if !r.checkConnectivity(entry.ExitName) {
-			unhealthyList = append(unhealthyList, ovpnUnhealthyEntry{entry, "ping failed - no connectivity"})
+			unhealthyList = append(unhealthyList, ovpnUnhealthyEntry{entry, "connectivity failed (ICMP+TCP)"})
 		}
 	}
 
 	if skippedBackoff > 0 {
 		logger.Debug("Skipped %d OpenVPN exits due to backoff (multiple failed recovery attempts)", skippedBackoff)
+	}
+	if skippedGrace > 0 {
+		logger.Debug("Skipped %d OpenVPN exits in startup grace period (< 45s since last start)", skippedGrace)
 	}
 
 	return unhealthyList
@@ -359,7 +371,10 @@ func (r *OvpnOverlayHealthRecovery) recoverUnhealthyExits(unhealthyList []ovpnUn
 	return recoveredCount
 }
 
-// checkConnectivity tests actual end-to-end connectivity by verifying tun0 exists and pinging through VPN tunnel
+// checkConnectivity tests actual end-to-end connectivity through the VPN tunnel.
+// Uses a multi-strategy approach: tun0 verification, then ICMP ping, then TCP connect fallback.
+// Many VPN providers (e.g. ProtonVPN) block ICMP forwarding through their tunnels,
+// so relying on ping alone causes false-negative health and infinite recovery loops.
 func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 	namespace := GetOvpnNamespaceName(exitName)
 
@@ -376,60 +391,111 @@ func (r *OvpnOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 		return false
 	}
 
-	// Use 2 second timeout - OpenVPN can have higher latency than WireGuard
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
+	// Strategy 1: Try ICMP ping (fast, preferred when provider allows it)
+	pingCtx, pingCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer pingCancel()
 
-	// Ping 8.8.8.8 (Google DNS) through the VPN tunnel inside the namespace
 	// #nosec G204 -- namespace is validated internal identifier derived from exitName
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
-	err := cmd.Run()
-
-	if err != nil {
-		logger.Debug("OpenVPN health check ping failed for %s: %v", exitName, err)
-		return false
+	pingCmd := exec.CommandContext(pingCtx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
+	if err := pingCmd.Run(); err == nil {
+		logger.Debug("OpenVPN health check: ping succeeded for %s (tun0 verified)", exitName)
+		return true
 	}
 
-	logger.Debug("OpenVPN health check ping succeeded for %s (tun0 verified)", exitName)
-	return true
+	// Strategy 2: TCP connect fallback - many VPN providers block ICMP forwarding
+	// but TCP traffic works fine through their tunnels
+	logger.Debug("OpenVPN health check: ping failed for %s, trying TCP connect fallback", exitName)
+	return r.checkTCPConnectivity(exitName, namespace)
 }
 
-// measureLatency pings 1.1.1.1 through the VPN tunnel and returns latency in milliseconds
-// Returns 0 if ping fails or cannot be parsed
+// checkTCPConnectivity tests tunnel connectivity via TCP connect to 1.1.1.1:443.
+// This works even when the VPN provider blocks ICMP forwarding.
+// Uses nsenter to perform the TCP dial inside the network namespace.
+func (r *OvpnOverlayHealthRecovery) checkTCPConnectivity(exitName, namespace string) bool {
+	// Use nsenter with TCP connect test via bash timeout + /dev/tcp
+	// This is more reliable than exec-ing a full curl binary
+	tcpCtx, tcpCancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer tcpCancel()
+
+	// #nosec G204 -- namespace is validated internal identifier derived from exitName
+	tcpCmd := exec.CommandContext(tcpCtx, "sudo", "ip", "netns", "exec", namespace,
+		"bash", "-c", "echo -n | timeout 2 openssl s_client -connect 1.1.1.1:443 2>/dev/null | grep -q CONNECTED")
+	if err := tcpCmd.Run(); err == nil {
+		logger.Debug("OpenVPN health check: TCP connect succeeded for %s (tun0 verified, ICMP blocked by provider)", exitName)
+		return true
+	}
+
+	// Final fallback: try raw TCP connect to port 80
+	// #nosec G204 -- namespace is validated internal identifier
+	tcpRawCtx, tcpRawCancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer tcpRawCancel()
+
+	// #nosec G204
+	tcpRawCmd := exec.CommandContext(tcpRawCtx, "sudo", "ip", "netns", "exec", namespace,
+		"bash", "-c", "timeout 2 bash -c 'echo > /dev/tcp/1.1.1.1/80' 2>/dev/null")
+	if err := tcpRawCmd.Run(); err == nil {
+		logger.Debug("OpenVPN health check: raw TCP connect succeeded for %s (tun0 verified, ICMP+TLS blocked)", exitName)
+		return true
+	}
+
+	logger.Debug("OpenVPN health check: all connectivity tests failed for %s", exitName)
+	return false
+}
+
+// measureLatency measures tunnel latency using ICMP ping with TCP fallback.
+// Returns latency in milliseconds, or 0 if measurement fails.
 func (r *OvpnOverlayHealthRecovery) measureLatency(exitName string) int {
 	namespace := GetOvpnNamespaceName(exitName)
 
-	// Use 1 second timeout for latency measurement
+	// Strategy 1: Try ICMP ping for accurate RTT measurement
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 
-	// Ping 1.1.1.1 (Cloudflare DNS) through the VPN tunnel inside the namespace
 	// #nosec G204 -- namespace is validated internal identifier derived from exitName
 	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
 	output, err := cmd.Output()
 
-	if err != nil {
-		logger.Debug("OpenVPN latency measurement failed for %s: %v", exitName, err)
-		return 0
-	}
-
-	// Parse ping output for latency (format: "time=X.X ms")
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
-		if strings.Contains(line, "time=") {
-			parts := strings.Split(line, "time=")
-			if len(parts) > 1 {
-				timeStr := strings.Split(parts[1], " ")[0]
-				timeStr = strings.TrimSuffix(timeStr, "ms")
-				if latency, parseErr := parseFloat(timeStr); parseErr == nil {
-					latencyMs := int(latency)
-					logger.Debug("OpenVPN latency for %s: %d ms", exitName, latencyMs)
-					return latencyMs
+	if err == nil {
+		// Parse ping output for latency (format: "time=X.X ms")
+		lines := strings.Split(string(output), "\n")
+		for _, line := range lines {
+			if strings.Contains(line, "time=") {
+				parts := strings.Split(line, "time=")
+				if len(parts) > 1 {
+					timeStr := strings.Split(parts[1], " ")[0]
+					timeStr = strings.TrimSuffix(timeStr, "ms")
+					if latency, parseErr := parseFloat(timeStr); parseErr == nil {
+						latencyMs := int(latency)
+						logger.Debug("OpenVPN latency for %s: %d ms (ICMP)", exitName, latencyMs)
+						return latencyMs
+					}
 				}
 			}
 		}
 	}
 
+	// Strategy 2: TCP connect latency (for providers that block ICMP)
+	return r.measureTCPLatency(exitName, namespace)
+}
+
+// measureTCPLatency measures round-trip time via TCP connect to 1.1.1.1:443.
+// Less accurate than ICMP ping but works when providers block ICMP forwarding.
+func (r *OvpnOverlayHealthRecovery) measureTCPLatency(exitName, namespace string) int {
+	start := time.Now()
+
+	tcpCtx, tcpCancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer tcpCancel()
+
+	// #nosec G204 -- namespace is validated internal identifier
+	tcpCmd := exec.CommandContext(tcpCtx, "sudo", "ip", "netns", "exec", namespace,
+		"bash", "-c", "echo -n | timeout 2 openssl s_client -connect 1.1.1.1:443 2>/dev/null | grep -q CONNECTED")
+	if err := tcpCmd.Run(); err == nil {
+		latencyMs := int(time.Since(start).Milliseconds())
+		logger.Debug("OpenVPN latency for %s: %d ms (TCP)", exitName, latencyMs)
+		return latencyMs
+	}
+
+	logger.Debug("OpenVPN latency measurement failed for %s (both ICMP and TCP)", exitName)
 	return 0
 }
 
@@ -713,8 +779,12 @@ func cleanupStaleTunInterfaces(exitName, namespace string) {
 	// #nosec G204
 	_ = execCommand("ip", "netns", "exec", namespace, "ip", "route", "del", "128.0.0.0/1").Run()
 
-	// Flush namespace iptables NAT to remove duplicate MASQUERADE rules
-	// The recovery code will re-add the correct rule after OpenVPN connects
+	// Remove tun-specific MASQUERADE rules instead of flushing the entire POSTROUTING chain
+	// Flushing would destroy non-tun NAT rules (e.g., veth MASQUERADE for client routing)
+	// The recovery code will re-add the correct tun+ rule after OpenVPN reconnects
 	// #nosec G204
-	_ = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-F", "POSTROUTING").Run()
+	_ = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-D", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE").Run()
+	// Also try specific tun0 rule in case it was added with explicit device name
+	// #nosec G204
+	_ = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-D", "POSTROUTING", "-o", "tun0", "-j", "MASQUERADE").Run()
 }

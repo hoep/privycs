@@ -29,11 +29,15 @@ type OverlayNamespaceEntry struct {
 
 // OverlayState manages the local state of overlay namespaces
 type OverlayState struct {
-	Namespaces map[string]*OverlayNamespaceEntry `json:"namespaces"` // key = peer_name
-	UpdatedAt  time.Time                         `json:"updated_at"`
-	AgentID    string                            `json:"agent_id"`
-	mu         sync.RWMutex
-	filePath   string
+	Namespaces     map[string]*OverlayNamespaceEntry `json:"namespaces"` // key = peer_name
+	UpdatedAt      time.Time                         `json:"updated_at"`
+	AgentID        string                            `json:"agent_id"`
+	mu             sync.RWMutex
+	filePath       string
+	configSyncDone chan struct{} // Closed when overlay_config_sync has populated state
+	syncOnce       sync.Once    // Ensures configSyncDone is closed exactly once
+	startupDone    chan struct{} // Closed when startup sequence has completed (veths are ready)
+	startupOnce    sync.Once    // Ensures startupDone is closed exactly once
 }
 
 const (
@@ -49,9 +53,51 @@ const (
 // NewOverlayState creates a new overlay state manager
 func NewOverlayState(agentID string) *OverlayState {
 	return &OverlayState{
-		Namespaces: make(map[string]*OverlayNamespaceEntry),
-		AgentID:    agentID,
-		filePath:   defaultStatePath,
+		Namespaces:     make(map[string]*OverlayNamespaceEntry),
+		AgentID:        agentID,
+		filePath:       defaultStatePath,
+		configSyncDone: make(chan struct{}),
+		startupDone:    make(chan struct{}),
+	}
+}
+
+// MarkConfigSyncDone signals that overlay_config_sync has populated the state.
+// Safe to call multiple times; only the first call has effect.
+func (s *OverlayState) MarkConfigSyncDone() {
+	s.syncOnce.Do(func() {
+		close(s.configSyncDone)
+		logger.Info("Overlay state config sync marked as done")
+	})
+}
+
+// WaitForConfigSync blocks until overlay_config_sync has completed or timeout expires.
+// Returns true if sync completed, false on timeout.
+func (s *OverlayState) WaitForConfigSync(timeout time.Duration) bool {
+	select {
+	case <-s.configSyncDone:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
+}
+
+// MarkStartupDone signals that the startup sequence has completed and veths are ready.
+// Safe to call multiple times; only the first call has effect.
+func (s *OverlayState) MarkStartupDone() {
+	s.startupOnce.Do(func() {
+		close(s.startupDone)
+		logger.Info("Overlay startup sequence marked as done (veths ready)")
+	})
+}
+
+// WaitForStartup blocks until the startup sequence has completed or timeout expires.
+// Returns true if startup completed, false on timeout.
+func (s *OverlayState) WaitForStartup(timeout time.Duration) bool {
+	select {
+	case <-s.startupDone:
+		return true
+	case <-time.After(timeout):
+		return false
 	}
 }
 

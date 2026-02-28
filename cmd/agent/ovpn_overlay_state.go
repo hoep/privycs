@@ -45,10 +45,12 @@ type OvpnOverlayExitEntry struct {
 
 // OvpnOverlayState manages the local state of OpenVPN overlay exits
 type OvpnOverlayState struct {
-	Exits     map[string]*OvpnOverlayExitEntry `json:"exits"` // key = exit_name
-	UpdatedAt time.Time                        `json:"updated_at"`
-	AgentID   string                           `json:"agent_id"`
-	mu        sync.RWMutex
+	Exits          map[string]*OvpnOverlayExitEntry `json:"exits"` // key = exit_name
+	UpdatedAt      time.Time                        `json:"updated_at"`
+	AgentID        string                           `json:"agent_id"`
+	mu             sync.RWMutex
+	configSyncDone chan struct{} // Closed when ovpn_overlay_config_sync has populated state
+	syncOnce       sync.Once    // Ensures configSyncDone is closed exactly once
 }
 
 const (
@@ -59,8 +61,29 @@ const (
 // NewOvpnOverlayState creates a new OpenVPN overlay state manager
 func NewOvpnOverlayState(agentID string) *OvpnOverlayState {
 	return &OvpnOverlayState{
-		Exits:   make(map[string]*OvpnOverlayExitEntry),
-		AgentID: agentID,
+		Exits:          make(map[string]*OvpnOverlayExitEntry),
+		AgentID:        agentID,
+		configSyncDone: make(chan struct{}),
+	}
+}
+
+// MarkConfigSyncDone signals that ovpn_overlay_config_sync has populated the state.
+// Safe to call multiple times; only the first call has effect.
+func (s *OvpnOverlayState) MarkConfigSyncDone() {
+	s.syncOnce.Do(func() {
+		close(s.configSyncDone)
+		logger.Info("OpenVPN overlay config sync marked as done")
+	})
+}
+
+// WaitForConfigSync blocks until ovpn_overlay_config_sync has completed or timeout expires.
+// Returns true if sync completed, false on timeout.
+func (s *OvpnOverlayState) WaitForConfigSync(timeout time.Duration) bool {
+	select {
+	case <-s.configSyncDone:
+		return true
+	case <-time.After(timeout):
+		return false
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -18,6 +19,7 @@ type OverlayStartupManager struct {
 	agent      *WebSocketAgent
 	maxRetries int
 	retryDelay time.Duration
+	startOnce  sync.Once // Prevents concurrent/duplicate startup sequences
 }
 
 // NewOverlayStartupManager creates a new startup manager
@@ -30,20 +32,41 @@ func NewOverlayStartupManager(state *OverlayState, agent *WebSocketAgent) *Overl
 	}
 }
 
-// RunStartupSequence executes the full startup sequence for overlay namespaces
+// RunStartupSequence executes the full startup sequence for overlay namespaces.
+// Protected by sync.Once to prevent concurrent/duplicate execution from multiple callers
+// (boot goroutine, config sync handler, autostart handler).
 func (m *OverlayStartupManager) RunStartupSequence(ctx context.Context) error {
+	var startupErr error
+	m.startOnce.Do(func() {
+		startupErr = m.runStartupSequenceInternal(ctx)
+	})
+	if startupErr == nil {
+		logger.Debug("WireGuard overlay startup sequence already completed (sync.Once)")
+	}
+	return startupErr
+}
+
+// runStartupSequenceInternal is the actual startup logic, called once via sync.Once
+func (m *OverlayStartupManager) runStartupSequenceInternal(ctx context.Context) error {
 	logger.Info("Starting overlay namespace startup sequence")
 
-	// Step 1: Check if state was already populated by config sync from Gateway
-	// DO NOT call Load() if state already has data - it would wipe the synced config!
+	// Step 1: Wait for config sync from Gateway to populate state
+	// The boot goroutine may fire before the Gateway sends overlay_config_sync.
+	// Without this wait, sync.Once would complete with an empty state and never run again.
+	if ok := m.state.WaitForConfigSync(60 * time.Second); !ok {
+		logger.Warning("WireGuard overlay config sync did not arrive within 60s, proceeding with local state")
+	} else {
+		logger.Info("WireGuard overlay config sync received, proceeding with startup")
+	}
+
 	existingNamespaces := m.state.GetAllNamespaces()
 	if len(existingNamespaces) == 0 {
-		// State is empty - initialize fresh (this happens on initial agent startup before Gateway connects)
+		// State is still empty after waiting - initialize fresh
 		if err := m.state.Load(); err != nil {
 			logger.Warning("Failed to load overlay state: %v", err)
 		}
 	} else {
-		logger.Info("State already populated with %d namespaces from Gateway config sync", len(existingNamespaces))
+		logger.Info("State populated with %d namespaces from Gateway config sync", len(existingNamespaces))
 	}
 
 	// Step 2: Sync with system to find what's running vs expected
@@ -105,6 +128,10 @@ func (m *OverlayStartupManager) RunStartupSequence(ctx context.Context) error {
 
 	// Note: Orphan cleanup happens after Gateway connection is established
 	// (see SyncWithGatewayAndCleanup)
+
+	// Signal that startup is done (veths are created, namespaces are running)
+	// This unblocks syncOverlayClientRouting which needs veths to exist
+	m.state.MarkStartupDone()
 
 	logger.Info("Overlay startup sequence completed")
 	return nil
@@ -334,9 +361,15 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	// Step 9.5: Add NAT MASQUERADE for WireGuard traffic inside namespace
 	// This enables internet connectivity for traffic routed through this overlay exit point
 	// CRITICAL: Must be added even if WireGuard was already running (iptables rules don't persist across reboots)
+	// Use -C (check) before -A (append) to prevent duplicate rules accumulating across restarts
 	// #nosec G204 -- namespace and interface name are derived from validated peer name
-	cmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
-	_ = cmd.Run() // Ignore error if rule already exists
+	checkMasq := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-C", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	if checkMasq.Run() != nil {
+		// Rule doesn't exist, add it
+		// #nosec G204 -- namespace and interface name are derived from validated peer name
+		cmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+		_ = cmd.Run()
+	}
 
 	// Step 9.6: Verify handshake and implement failover if multiple IPs available
 	if len(resolvedIPs) > 1 {
