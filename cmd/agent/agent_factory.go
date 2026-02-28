@@ -24,11 +24,38 @@ func initWebSocketAgent(serverID, location string) *WebSocketAgent {
 		os.Exit(1)
 	}
 
+	// Enrollment mode: if ServerID is empty but EnrollmentToken is set, enroll first
+	if serverID == "" && config.Agent.EnrollmentToken != "" {
+		logger.Info("Enrollment mode detected - enrolling with gateway before connecting")
+		if err := enrollWithGateway(config); err != nil {
+			logger.Error("Enrollment failed: %v", err)
+			os.Exit(1)
+		}
+		// Reload config after enrollment (enrollment writes updated config to disk)
+		config, err = loadPrivycsConfig()
+		if err != nil {
+			logger.Error("Failed to reload config after enrollment: %v", err)
+			os.Exit(1)
+		}
+		serverID = config.Agent.ServerID
+		location = config.Agent.Location
+		logger.Info("Enrollment complete: server_id=%s location=%s", serverID, location)
+	}
+
+	// Determine authentication token: prefer JWT from enrollment, fall back to legacy prefix
+	authToken := config.Agent.JWTToken
+	if authToken == "" {
+		authToken = "agent-token-" + serverID // Legacy fallback
+		logger.Warning("Using legacy token-prefix authentication. Consider re-enrolling this agent.")
+	} else {
+		logger.Info("Using JWT authentication for agent %s", serverID)
+	}
+
 	wsConfig := &GatewayClientConfig{
 		GatewayURL:        gatewayURL,
 		AgentID:           serverID,
 		Location:          location,
-		Token:             "agent-token-" + serverID, // TODO: Implement proper JWT
+		Token:             authToken,
 		SkipTLSVerify:     true,                      // For self-signed certificates
 		ReconnectInterval: 10 * time.Second,          // Quick reconnect when metrics flow shows disconnected
 		HeartbeatInterval: 30 * time.Second,

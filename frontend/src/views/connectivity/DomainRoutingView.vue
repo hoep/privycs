@@ -92,6 +92,18 @@
               <GlobeAltIcon class="h-4 w-4" />
               <span>Domain Routing</span>
             </router-link>
+            <router-link
+              to="/connectivity/services"
+              :class="[
+                $route.path === '/connectivity/services'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-900/20'
+                  : 'text-text-secondary hover:text-text',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors'
+              ]"
+            >
+              <CircleStackIcon class="h-4 w-4" />
+              <span>Services</span>
+            </router-link>
           </nav>
         </div>
       </div>
@@ -983,7 +995,8 @@ import {
   BeakerIcon,
   XCircleIcon,
   ChevronUpIcon,
-  ChevronUpDownIcon
+  ChevronUpDownIcon,
+  CircleStackIcon
 } from '@heroicons/vue/24/outline'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'

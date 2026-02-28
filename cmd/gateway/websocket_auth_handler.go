@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -487,8 +490,123 @@ func (g *Gateway) sendOpenVPNOverlayExitsToAgent(agent *AgentConnection) {
 	}
 }
 
-// validateJWTToken validates JWT token
+// validateJWTToken validates JWT token with per-agent secret or legacy fallback
 func (g *Gateway) validateJWTToken(token string) bool {
-	// TODO: Implement proper JWT validation
-	return token != "" // For now, accept any non-empty token
+	if token == "" {
+		return false
+	}
+
+	// Strategy 1: Try real per-agent JWT validation
+	if g.dbManager != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		svc := NewEnrollmentService(g.dbManager.GetDB())
+		agentID, err := svc.ValidateAgentJWT(ctx, token)
+		if err == nil && agentID != "" {
+			logger.Debug("Agent %s authenticated via per-agent JWT", agentID)
+			return true
+		}
+	}
+
+	// Strategy 2: Legacy fallback -- accept "agent-token-" prefix tokens (backward compat)
+	if strings.HasPrefix(token, "agent-token-") {
+		logger.Warning("Agent using deprecated token-prefix authentication. Migrate to enrollment-based JWT.")
+		return true
+	}
+
+	return false
+}
+
+// handleAgentEnrollment handles the enroll_auth message from agents using enrollment tokens
+func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessage) {
+	enrollmentToken, _ := msg.Data["enrollment_token"].(string)
+	hostname, _ := msg.Data["hostname"].(string)
+	osInfo, _ := msg.Data["os"].(string)
+	arch, _ := msg.Data["arch"].(string)
+	wgPubKey, _ := msg.Data["wireguard_public_key"].(string)
+	version, _ := msg.Data["agent_version"].(string)
+
+	if enrollmentToken == "" {
+		log.Printf("ERROR: Enrollment attempt without token from %s", agent.RemoteAddr)
+		g.sendEnrollmentResponse(agent, false, "", "", nil, "Missing enrollment token")
+		return
+	}
+	if hostname == "" {
+		hostname = "unknown"
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	svc := NewEnrollmentService(g.dbManager.GetDB())
+	result, err := svc.ValidateAndConsume(ctx, enrollmentToken, "", hostname, agent.RemoteAddr, osInfo, arch, version, wgPubKey)
+	if err != nil {
+		log.Printf("ERROR: Enrollment failed for %s from %s: %v", hostname, agent.RemoteAddr, err)
+		g.sendEnrollmentResponse(agent, false, "", "", nil, fmt.Sprintf("Enrollment failed: %v", err))
+		return
+	}
+
+	// Set agent identity from enrollment result
+	agent.ID = result.AgentID
+	agent.Location = result.Location
+	agent.Hostname = hostname
+	agent.Version = version
+	agent.Authenticated = true
+
+	// Register agent
+	g.RegisterAgent(agent)
+
+	log.Printf("INFO: Agent enrolled and authenticated: %s (hostname=%s) from %s", result.AgentID, hostname, agent.RemoteAddr)
+
+	// Send enrollment result
+	g.sendEnrollmentResponse(agent, true, result.AgentID, result.JWTToken, map[string]interface{}{
+		"server_id": result.ServerID,
+		"location":  result.Location,
+	}, "Enrollment successful")
+
+	// Trigger post-enrollment configuration cascade (same as post-auth)
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		g.sendLogLevelConfig(agent)
+		g.sendSystemConfig(agent)
+		time.Sleep(50 * time.Millisecond)
+		g.sendRoutingSyncToAgent(agent)
+		time.Sleep(50 * time.Millisecond)
+		if err := g.syncWireGuardAllowedIPsForAgent(agent.ID); err != nil {
+			logger.Warning("Failed to sync WireGuard AllowedIPs for enrolled agent %s: %v", agent.ID, err)
+		}
+		time.Sleep(50 * time.Millisecond)
+		g.SyncDNSConfigOnAgentConnect(agent.ID)
+		time.Sleep(50 * time.Millisecond)
+		g.SyncLogRotationOnAgentConnect(agent.ID)
+		time.Sleep(50 * time.Millisecond)
+		g.syncDomainRoutingToAgent(agent.ID)
+		time.Sleep(50 * time.Millisecond)
+		g.syncNetworkAccessToAgent(agent.ID)
+	}()
+}
+
+// sendEnrollmentResponse sends the enrollment result back to the agent
+func (g *Gateway) sendEnrollmentResponse(agent *AgentConnection, success bool, agentID, jwtToken string, config map[string]interface{}, message string) {
+	data := map[string]interface{}{
+		"success": success,
+		"message": message,
+	}
+	if success {
+		data["agent_id"] = agentID
+		data["jwt_token"] = jwtToken
+		if config != nil {
+			data["config"] = config
+		}
+	}
+
+	response := GatewayMessage{
+		Type:      "enroll_result",
+		Timestamp: time.Now(),
+		Data:      data,
+	}
+	if err := agent.SendMessage(response); err != nil {
+		log.Printf("Warning: Failed to send enrollment response: %v", err)
+	}
 }

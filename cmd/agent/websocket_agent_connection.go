@@ -321,6 +321,11 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleDomainRoutingTest(msg)
 		case "network_access_sync":
 			w.handleNetworkAccessSync(msg)
+		// Service Discovery Messages (split-DNS and health checks)
+		case "service_dns_sync":
+			w.handleServiceDNSSync(msg)
+		case "service_health_check":
+			w.handleServiceHealthCheck(msg)
 		case "killswitch.enable":
 			w.handleKillSwitchEnable(msg.Data)
 		case "killswitch.disable":

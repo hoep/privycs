@@ -600,6 +600,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Site Health'
     }
   },
+  // Agent Enrollment (Zero-Config Setup)
+  {
+    path: '/sites/enrollment',
+    name: 'AgentEnrollment',
+    component: () => import('@/views/servers/AgentEnrollment.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Agent Enrollment'
+    }
+  },
   // Connectivity (Routing Architecture)
   {
     path: '/connectivity',
@@ -660,6 +670,15 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       title: 'Domain Routing'
+    }
+  },
+  {
+    path: '/connectivity/services',
+    name: 'ServiceDiscovery',
+    component: () => import('@/views/connectivity/ServiceDiscoveryView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Service Discovery'
     }
   },
   // Access Control

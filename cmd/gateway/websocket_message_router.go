@@ -37,6 +37,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case MessageTypeAuth:
 		logger.Debug("Processing auth message from agent %s", agent.ID)
 		g.handleAgentAuth(agent, msg)
+	case "enroll_auth":
+		logger.Info("Processing enrollment auth from %s", agent.RemoteAddr)
+		g.handleAgentEnrollment(agent, msg)
 	case MessageTypeMetrics:
 		logger.Debug("Processing metrics message from agent %s with data keys: %v", agent.ID, getMapKeys(msg.Data))
 		g.handleAgentMetrics(agent, msg)
@@ -262,6 +265,19 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		} else {
 			errMsg, _ := msg.Data["error"].(string)
 			log.Printf("WARNING: Network access sync failed on agent %s: %s", agent.ID, errMsg)
+		}
+
+	// Service Discovery Messages
+	case "service_health_result":
+		logger.Debug("Received service_health_result from agent %s", agent.ID)
+		g.handleServiceHealthResult(agent, msg)
+	case "service_dns_sync_ack":
+		success, _ := msg.Data["success"].(bool)
+		if success {
+			logger.Debug("Service DNS sync acknowledged by agent %s", agent.ID)
+		} else {
+			errMsg, _ := msg.Data["error"].(string)
+			log.Printf("WARNING: Service DNS sync failed on agent %s: %s", agent.ID, errMsg)
 		}
 
 	// Agent Config Backup Responses

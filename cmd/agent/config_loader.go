@@ -50,6 +50,8 @@ type AgentConfig struct {
 	LatencyMonitorInterval     string `json:"latency_monitor_interval"`
 	OverlayHealthCheckInterval string `json:"overlay_health_check_interval"` // Initial fallback, runtime value from Gateway
 	GatewayURL                 string `json:"gateway_url"`
+	EnrollmentToken            string `json:"enrollment_token,omitempty"` // One-time enrollment token (cleared after enrollment)
+	JWTToken                   string `json:"jwt_token,omitempty"`       // Permanent JWT token (set after enrollment)
 	// NOTE: Runtime intervals (CrowdSec, Firewall, OverlayHealth) are sent by Gateway via WebSocket
 }
 
