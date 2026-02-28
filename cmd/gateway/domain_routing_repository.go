@@ -437,23 +437,40 @@ func GetPresetServiceGroups() []DomainRoutingPreset {
 				"lync.com",
 			},
 			CIDRs: []string{
-				// Microsoft AS8075 core ranges
-				"13.64.0.0/11",
-				"20.0.0.0/11",
-				"20.33.0.0/16",
-				"20.34.0.0/15",
-				"20.36.0.0/14",
-				"20.40.0.0/13",
-				"20.48.0.0/12",
-				"40.64.0.0/10",
-				"51.104.0.0/15",
-				"52.96.0.0/12",
-				"104.40.0.0/13",
-				"131.253.0.0/16",
-				"134.170.0.0/16",
-				"150.171.0.0/16",
-				"157.55.0.0/16",
-				"204.79.197.0/24",
+				// Microsoft 365 dedicated ranges (from endpoints.office.com)
+				// Exchange Online (Optimize)
+				"13.107.6.152/31",
+				"13.107.18.10/31",
+				"13.107.128.0/22",
+				"23.103.160.0/20",
+				"40.96.0.0/13",
+				"40.104.0.0/15",
+				"52.96.0.0/14",
+				"131.253.33.215/32",
+				"132.245.0.0/16",
+				"150.171.32.0/22",
+				// Exchange Online Protection / Mail Flow
+				"40.92.0.0/15",
+				"40.107.0.0/16",
+				"52.100.0.0/14",
+				"104.47.0.0/17",
+				// SharePoint Online + OneDrive (Optimize)
+				"13.107.136.0/22",
+				"40.108.128.0/17",
+				"52.104.0.0/14",
+				"104.146.128.0/17",
+				"150.171.40.0/22",
+				// Microsoft Teams Media (Optimize)
+				"52.112.0.0/14",
+				"52.122.0.0/15",
+				// Office Online + Azure AD + Microsoft Graph
+				"52.108.0.0/14",
+				"20.20.32.0/19",
+				"20.190.128.0/18",
+				"20.231.128.0/19",
+				"40.126.0.0/18",
+				"13.107.6.192/32",
+				"13.107.9.192/32",
 			},
 		},
 		{
@@ -528,43 +545,24 @@ func GetPresetServiceGroups() []DomainRoutingPreset {
 				"zoomcrc.com",
 			},
 			CIDRs: []string{
-				// Zoom AS30103 + AS209059 dedicated media infrastructure
+				// Zoom official ranges from assets.zoom.us/docs/ipranges/Zoom.txt
+				// AWS-hosted but Zoom-listed
 				"3.7.35.0/25",
-				"3.21.137.128/25",
-				"3.22.11.0/24",
-				"3.23.93.0/24",
-				"3.25.41.128/25",
-				"3.25.42.0/25",
-				"3.25.49.0/24",
-				"3.80.20.128/25",
-				"3.101.32.128/25",
-				"3.104.34.128/25",
-				"3.120.121.0/25",
-				"3.127.194.128/25",
-				"3.208.72.0/25",
-				"3.211.241.0/25",
-				"3.235.69.0/25",
 				"3.235.82.0/23",
 				"3.235.96.0/23",
 				"4.34.125.128/25",
 				"4.35.64.128/25",
+				"52.61.100.128/25",
+				// Zoom-dedicated infrastructure (AS30103)
 				"8.5.128.0/23",
-				"13.52.6.128/25",
-				"13.52.146.0/25",
-				"18.157.88.0/24",
-				"18.205.93.128/25",
 				"50.239.202.0/23",
 				"50.239.204.0/24",
-				"52.61.100.128/25",
-				"52.202.62.192/26",
-				"52.215.168.0/25",
 				"64.125.62.0/24",
 				"64.211.144.0/24",
 				"64.224.32.0/19",
 				"65.39.152.0/24",
 				"69.174.57.0/24",
 				"69.174.108.0/22",
-				"99.79.20.0/25",
 				"101.36.167.0/24",
 				"103.122.166.0/23",
 				"111.33.115.0/25",
@@ -572,22 +570,16 @@ func GetPresetServiceGroups() []DomainRoutingPreset {
 				"115.110.154.192/26",
 				"115.114.56.192/26",
 				"120.29.148.0/24",
-				"129.151.0.0/16",
-				"140.238.0.0/16",
 				"147.124.96.0/19",
 				"149.137.0.0/17",
-				"152.67.0.0/16",
-				"158.101.0.0/16",
 				"160.1.56.128/25",
 				"161.199.136.0/22",
 				"162.12.232.0/22",
 				"162.255.36.0/22",
 				"165.254.88.0/23",
-				"168.138.0.0/16",
 				"170.114.0.0/16",
 				"173.231.80.0/20",
 				"192.204.12.0/22",
-				"193.122.0.0/15",
 				"198.251.128.0/17",
 				"202.177.207.128/27",
 				"204.80.104.0/21",
@@ -830,14 +822,13 @@ func GetPresetServiceGroups() []DomainRoutingPreset {
 				"store.playstation.com",
 				"transact.playstation.com",
 			},
-			CIDRs: []string{
-				// Sony Interactive AS54113 + AS58069 ranges
-				"35.158.0.0/16",
-				"52.29.0.0/16",
-				"54.93.0.0/16",
-				"103.1.168.0/22",
-				"110.173.48.0/24",
-			},
+			// No CIDRs: Previous blocks were incorrectly attributed to Sony.
+			// 35.158/52.29/54.93 are shared AWS Frankfurt (AS16509).
+			// 103.1.168.0 belongs to Hebei Broadcasting (AS63590).
+			// 110.173.48.0 belongs to Netsec Ltd Hong Kong (AS45753).
+			// PSN traffic is best captured by DNS-based routing.
+			// Actual Sony AS33353/AS25562 blocks could be added but PSN
+			// heavily uses Akamai CDN, making IP-based routing unreliable.
 		},
 		{
 			Name:        "xbox_live",
@@ -890,7 +881,10 @@ func GetPresetServiceGroups() []DomainRoutingPreset {
 				"hls-svod.itunes.apple.com",
 			},
 			CIDRs: []string{
-				// Apple AS714 + AS6185 (content delivery / media)
+				// Apple AS714 + AS6185 - entire /8 is 100% Apple-owned (ARIN direct allocation since 1990)
+				// Safe: no non-Apple IPs exist in this block. Broad but correct.
+				// Note: Apple TV+ also uses Akamai/AWS CDNs outside 17.0.0.0/8,
+				// so domain-based routing via dnsmasq handles those paths.
 				"17.0.0.0/8",
 			},
 		},

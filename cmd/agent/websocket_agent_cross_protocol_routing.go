@@ -151,6 +151,18 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		// Non-fatal - might already be set up
 	}
 
+	// Step 4b: Ensure MASQUERADE for client subnet on ALL interfaces.
+	// Domain routing (ip rules at priority 750) can route client traffic through
+	// overlay exit namespaces (e.g., domain_route_1 for streaming services).
+	// Without a catch-all MASQUERADE, the overlay namespace receives packets with
+	// the original client source IP (e.g., 10.100.120.x) but has no return route
+	// for that subnet — responses get lost. MASQUERADE in the main namespace
+	// rewrites the source to the veth IP before the packet enters the namespace,
+	// ensuring the return path works correctly.
+	if err := w.ensureVIPSubnetMasquerade(clientSubnet); err != nil {
+		logger.Warning("Failed to setup client subnet MASQUERADE: %v", err)
+	}
+
 	// Step 5: For OpenVPN clients, ensure the client's traffic can reach the namespace
 	if clientProtocol == "openvpn" {
 		if err := w.ensureOpenVPNClientRouting(clientIP, clientNetwork); err != nil {

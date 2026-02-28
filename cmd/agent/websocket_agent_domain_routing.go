@@ -228,6 +228,11 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 		return result
 	}
 
+	// Step 2b: Remove all existing ip rules for this table before applying new ones.
+	// This ensures stale CIDRs (e.g., removed CloudFront blocks) are cleaned up
+	// on each sync. The rules are re-created below from the current sync payload.
+	w.removeAllDomainRoutingIPRules(tableName)
+
 	// Step 3: Add destination-based ip rules for each CIDR range
 	cidrCount := 0
 	if len(group.CIDRs) > 0 {
