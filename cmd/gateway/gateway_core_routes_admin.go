@@ -416,6 +416,25 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(systemUpdatesHandler.HandleUpgrade))))).Methods("POST", "OPTIONS")
 
+	// Agent Binary Self-Update API endpoints (admin triggers binary replacement on remote agents)
+	router.HandleFunc("/api/v1/admin/agents/{agentId}/binary-update",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleTriggerAgentBinaryUpdate))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/admin/agents/binary-update",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleTriggerBulkAgentBinaryUpdate))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/admin/agents/binary-update/status",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleAllAgentsBinaryUpdateStatus))))).Methods("GET", "OPTIONS")
+
 	// Agent Updates API endpoints (remote agent updates via WebSocket - admin only)
 	g.InitAgentUpdatesHandler()
 	agentUpdatesHandler := g.GetAgentUpdatesHandler()

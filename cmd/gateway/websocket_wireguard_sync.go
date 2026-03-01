@@ -105,8 +105,8 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 			agent_id, interface_name, interface_type, interface_role, interface_mode,
 			listen_port, private_key_encrypted, public_key, address, dns, mtu,
 			pre_up, post_up, pre_down, post_down, config_file_path,
-			config_file_mtime, status, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+			config_file_mtime, status, updated_at, autostart
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, true)
 		ON CONFLICT (agent_id, interface_name) DO UPDATE SET
 			interface_type = EXCLUDED.interface_type,
 			-- Preserve overlay roles (overlay_clients, overlay_providers, overlay) - don't overwrite with sync data

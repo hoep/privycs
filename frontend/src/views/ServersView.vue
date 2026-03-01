@@ -20,6 +20,15 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <!-- Bulk Binary Update -->
+            <button
+              v-if="hasOutdatedAgents"
+              @click="triggerBulkUpdate"
+              class="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors"
+            >
+              <ArrowPathIcon class="w-3.5 h-3.5" />
+              <span>Update All Agents</span>
+            </button>
             <!-- Mass Delete Indicator -->
             <MassDeleteIndicator />
             <div class="flex items-center space-x-2 text-sm text-text-tertiary">
@@ -82,7 +91,7 @@
             </div>
           </div>
           <!-- Health Status Breakdown -->
-          <div v-if="servers.length > 0" class="grid grid-cols-2 gap-1 mt-1">
+          <div v-if="servers.length > 0" class="grid grid-cols-3 gap-1 mt-1">
             <!-- Healthy -->
             <div class="flex items-center space-x-2 p-2 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
               <div class="w-2 h-2 bg-success-500 rounded-full"></div>
@@ -97,6 +106,14 @@
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-medium text-warning-700 dark:text-warning-300">Degraded</p>
                 <p class="text-sm font-bold text-warning-900 dark:text-warning-100">{{ degradedServers }}</p>
+              </div>
+            </div>
+            <!-- Connected -->
+            <div class="flex items-center space-x-2 p-2 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
+              <div class="w-2 h-2 bg-info-500 rounded-full"></div>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-medium text-info-700 dark:text-info-300">Connected</p>
+                <p class="text-sm font-bold text-info-900 dark:text-info-100">{{ connectedServers }}</p>
               </div>
             </div>
           </div>
@@ -309,7 +326,7 @@
             </div>
             <div class="text-right">
               <p class="text-2xl font-bold text-text">
-                {{ combinedBandwidth }}
+                {{ totalBandwidth }}
               </p>
             </div>
           </div>
@@ -525,38 +542,65 @@
                         </template>
                       </span>
                     </div>
+                    <!-- Agent Binary Update Controls (outside health block so always visible) -->
+                    <div v-if="isAgentOutdated(server) || updatingAgents[server.id]" class="flex items-center space-x-2 mt-2">
+                      <!-- Update Available Badge -->
+                      <span
+                        v-if="isAgentOutdated(server)"
+                        class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-300"
+                      >
+                        Update Available
+                      </span>
+                      <!-- Update In Progress -->
+                      <span
+                        v-if="updatingAgents[server.id]"
+                        class="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300"
+                      >
+                        <ArrowPathIcon class="w-3 h-3 animate-spin" />
+                        <span>{{ updatingAgents[server.id] }}</span>
+                      </span>
+                      <!-- Update Button -->
+                      <button
+                        v-if="isAgentOutdated(server) && !updatingAgents[server.id]"
+                        @click.stop="triggerAgentUpdate(server.id)"
+                        class="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary-600 text-white hover:bg-primary-700 transition-colors"
+                      >
+                        <ArrowPathIcon class="w-3 h-3" />
+                        <span>Update</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
 
                 <!-- Agent Metrics -->
                 <div class="flex items-center space-x-6">
-                  <!-- Connected Clients -->
+                  <!-- Connected Clients (per-agent) -->
                   <div class="text-center">
                     <div class="text-2xl font-bold text-text">
-                      {{ connectedClients }}
+                      {{ server.clients }}
                     </div>
                     <div class="text-xs text-text-tertiary">
                       Clients
                     </div>
                   </div>
 
-                  <!-- VPN Interfaces -->
+                  <!-- VPN Interfaces (per-agent) -->
                   <div class="text-center">
                     <div class="text-2xl font-bold text-text">
-                      {{ vpnEndpoints }}
+                      {{ server.interfaces }}
                     </div>
                     <div class="text-xs text-text-tertiary">
                       Interfaces
                     </div>
                   </div>
 
-                  <!-- Bandwidth -->
+                  <!-- Traffic (per-agent) -->
                   <div class="text-center">
                     <div class="text-lg font-bold text-text">
-                      {{ totalBandwidth }}
+                      {{ server.traffic_formatted }}
                     </div>
                     <div class="text-xs text-text-tertiary">
-                      Bandwidth
+                      Traffic
                     </div>
                   </div>
 
@@ -575,6 +619,16 @@
                   </div>
                 </div>
               </div>
+
+              <!-- Per-Agent Bandwidth Chart -->
+              <div v-if="server.status === 'online'" class="mt-3 pt-3 border-t border-border">
+                <BandwidthEChart
+                  :agent-id="server.id"
+                  :auto-refresh="true"
+                  :refresh-interval="10000"
+                  :data-limit="30"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -584,6 +638,11 @@
       <!-- Health Tab -->
       <div v-if="activeTab === 'health'">
         <SiteHealth />
+      </div>
+
+      <!-- Enrollment Tab -->
+      <div v-if="activeTab === 'enrollment'">
+        <AgentEnrollment />
       </div>
     </div>
 
@@ -613,7 +672,9 @@ import {
   QuestionMarkCircleIcon,
   BoltIcon,
   CpuChipIcon,
-  CircleStackIcon
+  CircleStackIcon,
+  KeyIcon,
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
@@ -624,6 +685,7 @@ const router = useRouter()
 import BandwidthEChart from '@/components/charts/BandwidthEChart.vue'
 import AgentConfigModal from '@/components/agent/AgentConfigModal.vue'
 import SiteHealth from './servers/SiteHealth.vue'
+import AgentEnrollment from './servers/AgentEnrollment.vue'
 import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 
@@ -632,7 +694,8 @@ const activeTab = ref('overview')
 
 const siteTabs = computed(() => [
   { id: 'overview', name: 'Overview', icon: ServerIcon },
-  { id: 'health', name: 'Health', icon: HeartIcon }
+  { id: 'health', name: 'Health', icon: HeartIcon },
+  { id: 'enrollment', name: 'Enrollment', icon: KeyIcon }
 ])
 
 // Agent configuration modal state
@@ -691,28 +754,123 @@ const healthRankingLoading = ref(false)
 // Latency history for mini chart in Sites card
 const sitesLatencyHistory = ref([])
 
+// Binary update state
+const gatewayVersion = ref('')
+const gatewayBuild = ref('')
+const updatingAgents = ref<Record<string, string>>({}) // agentId -> state
+
+const hasOutdatedAgents = computed(() => {
+  if (!gatewayVersion.value) return false
+  return servers.value.some(s =>
+    s.status === 'online' && s.version && s.version !== gatewayVersion.value
+  )
+})
+
+const isAgentOutdated = (server: any) => {
+  if (!gatewayVersion.value || server.status !== 'online' || !server.version) return false
+  return server.version !== gatewayVersion.value
+}
+
+const loadBinaryUpdateStatus = async () => {
+  try {
+    const data = await apiRequest('/api/v1/admin/agents/binary-update/status')
+    gatewayVersion.value = data.gateway_version || ''
+    gatewayBuild.value = data.gateway_build || ''
+    // Sync in-progress states from server; clear stale local states
+    const serverStates: Record<string, string> = {}
+    if (data.agents) {
+      for (const agent of data.agents) {
+        if (agent.update_state && agent.update_state !== 'complete' && agent.update_state !== 'failed') {
+          serverStates[agent.agent_id] = agent.update_state
+        }
+      }
+    }
+    updatingAgents.value = serverStates
+  } catch (error) {
+    console.warn('Failed to load binary update status:', error)
+  }
+}
+
+const triggerAgentUpdate = async (agentId: string) => {
+  try {
+    updatingAgents.value[agentId] = 'pending'
+    await apiRequest(`/api/v1/admin/agents/${agentId}/binary-update`, { method: 'POST' })
+    // Poll status until complete/failed (every 3s, max 60 attempts = 3min)
+    startUpdatePolling()
+  } catch (error: any) {
+    console.error('Failed to trigger agent update:', error)
+    delete updatingAgents.value[agentId]
+  }
+}
+
+let updatePollInterval: ReturnType<typeof setInterval> | null = null
+const startUpdatePolling = () => {
+  if (updatePollInterval) return
+  let attempts = 0
+  updatePollInterval = setInterval(async () => {
+    attempts++
+    await loadBinaryUpdateStatus()
+    // Stop polling when no agents are updating or after 60 attempts
+    const hasActive = Object.keys(updatingAgents.value).length > 0
+    if (!hasActive || attempts >= 60) {
+      clearInterval(updatePollInterval!)
+      updatePollInterval = null
+    }
+  }, 3000)
+}
+
+const triggerBulkUpdate = async () => {
+  try {
+    const data = await apiRequest('/api/v1/admin/agents/binary-update', { method: 'POST' })
+    if (data?.results) {
+      for (const result of data.results) {
+        if (result.status === 'triggered') {
+          updatingAgents.value[result.agent_id] = 'pending'
+        }
+      }
+    }
+  } catch (error) {
+    console.error('Failed to trigger bulk update:', error)
+  }
+}
+
 // Load real server data from API
 const loadServersData = async () => {
   try {
-    const data = await apiRequest('/api/servers')
-    servers.value = data.map((server: any) => ({
-      id: server.id,
-      name: server.id, // Use id as name since name field doesn't exist
-      location: server.location,
-      status: server.authenticated ? 'online' : 'offline',
-      clients: 0, // Will be loaded from VPN metrics
-      health: server.health || null, // Add health status from API
-      is_system_agent: server.is_system_agent || false, // System Agent indicator
-      deployment_mode: server.deployment_mode || '', // Deployment mode (local, hybrid, remote)
-      hostname: server.hostname || '', // Server hostname
-      version: server.version || '', // Agent version
-      build_number: server.build_number || '' // Agent build number
-    }))
+    const [serverData, statusData] = await Promise.all([
+      apiRequest('/api/servers'),
+      apiRequest('/api/v1/agents/status').catch(() => ({ agents: [] }))
+    ])
 
+    // Build per-agent status lookup
+    const agentStatusMap = {}
+    if (statusData?.agents) {
+      for (const agent of statusData.agents) {
+        agentStatusMap[agent.agent_id] = agent
+      }
+    }
 
+    servers.value = serverData.map((server: any) => {
+      const agentStatus = agentStatusMap[server.id] || {}
+      return {
+        id: server.id,
+        name: server.id,
+        location: server.location,
+        status: server.authenticated ? 'online' : 'offline',
+        clients: agentStatus.connected_clients || 0,
+        interfaces: agentStatus.vpn_endpoints || 0,
+        bandwidth_mbps: agentStatus.bandwidth_mbps || 0,
+        traffic_formatted: agentStatus.traffic_formatted || '0 B',
+        health: server.health || null,
+        is_system_agent: server.is_system_agent || false,
+        deployment_mode: server.deployment_mode || '',
+        hostname: server.hostname || '',
+        version: server.version || '',
+        build_number: server.build_number || ''
+      }
+    })
   } catch (error) {
     console.error('Failed to load servers data:', error)
-    // Keep empty arrays if API fails - no fake data fallback
   }
 }
 
@@ -823,6 +981,10 @@ const degradedServers = computed(() => {
   ).length
 })
 
+const connectedServers = computed(() => {
+  return servers.value.filter(server => server.status === 'online').length
+})
+
 // Health metrics averages from health ranking data
 const healthMetricsAvg = computed(() => {
   if (!healthRankingData.value || healthRankingData.value.length === 0) {
@@ -892,41 +1054,21 @@ const formatBandwidth = (bytes) => {
   return `${formatted} ${units[unitIndex]}`
 }
 
+// Dark mode detection
+const isDarkMode = computed(() => {
+  return document.documentElement.classList.contains('dark')
+})
+
 // Validate bandwidth rate - must be positive and reasonable (max 1 Gbps = 125 MB/s)
 const MAX_REASONABLE_BANDWIDTH = 1 * 1024 * 1024 * 1024 / 8 // 1 Gbps in bytes/s (~125 MB/s)
-const validateBandwidthRate = (rate, label = '') => {
+const validateBandwidthRate = (rate: number, label = '') => {
   if (!rate || rate < 0 || !Number.isFinite(rate)) return 0
-  // Log suspicious values for debugging
   if (rate > MAX_REASONABLE_BANDWIDTH) {
     console.warn(`[Bandwidth] Unrealistic rate detected${label ? ' for ' + label : ''}: ${(rate / 1024 / 1024).toFixed(1)} MB/s - clamping to max`)
     return MAX_REASONABLE_BANDWIDTH
   }
   return rate
 }
-
-// Total bandwidth computed from same real-time data as chart and main bandwidth card
-const totalBandwidth = computed(() => {
-  const uploadBytes = bandwidthState.value.uploadBytes
-  const downloadBytes = bandwidthState.value.downloadBytes
-  const totalBandwidth = uploadBytes + downloadBytes
-
-  return formatBandwidth(totalBandwidth)
-})
-
-// Combined RX+TX bandwidth for bandwidth card (using same real-time data and formatting as chart)
-const combinedBandwidth = computed(() => {
-  const uploadBytes = bandwidthState.value.uploadBytes
-  const downloadBytes = bandwidthState.value.downloadBytes
-  const totalBandwidth = uploadBytes + downloadBytes
-
-
-  return formatBandwidth(totalBandwidth)
-})
-
-// Dark mode detection
-const isDarkMode = computed(() => {
-  return document.documentElement.classList.contains('dark')
-})
 
 // Bandwidth history for chart (WebSocket-based, no polling)
 const BANDWIDTH_HISTORY_SIZE = 50
@@ -954,14 +1096,12 @@ const loadInitialBandwidthHistory = async () => {
   try {
     const result = await apiRequest(`/api/v1/agents/bandwidth/history?limit=${BANDWIDTH_HISTORY_SIZE}`)
     if (result.data && result.data.length > 0) {
-      // Sort by time ascending (oldest first)
-      const sorted = [...result.data].sort((a, b) =>
+      const sorted = [...result.data].sort((a: any, b: any) =>
         new Date(a.time || a.timestamp).getTime() - new Date(b.time || b.timestamp).getTime()
       )
-      bandwidthHistory.value.upload = sorted.map(d => validateBandwidthRate(d.tx_bytes_per_sec))
-      bandwidthHistory.value.download = sorted.map(d => validateBandwidthRate(d.rx_bytes_per_sec))
+      bandwidthHistory.value.upload = sorted.map((d: any) => validateBandwidthRate(d.tx_bytes_per_sec))
+      bandwidthHistory.value.download = sorted.map((d: any) => validateBandwidthRate(d.rx_bytes_per_sec))
 
-      // Set current values from latest (with validation)
       const latest = sorted[sorted.length - 1]
       bandwidthState.value.uploadBytes = validateBandwidthRate(latest.tx_bytes_per_sec)
       bandwidthState.value.downloadBytes = validateBandwidthRate(latest.rx_bytes_per_sec)
@@ -970,77 +1110,45 @@ const loadInitialBandwidthHistory = async () => {
     bandwidthHistory.value.initialized = true
   } catch (error) {
     console.error('Failed to load initial bandwidth history:', error)
-    bandwidthHistory.value.initialized = true // Mark as initialized even on error
+    bandwidthHistory.value.initialized = true
   }
 }
 
 // Watch WebSocket metrics and update bandwidth history
-watch(rawMetrics, (newMetrics) => {
+watch(rawMetrics, (newMetrics: any) => {
   if (!newMetrics?.data || !bandwidthHistory.value.initialized) return
 
-  // Extract network bytes from WebSocket message (absolute counters since boot)
   const data = newMetrics.data
   const txBytes = data.network_bytes_sent || 0
   const rxBytes = data.network_bytes_received || 0
 
-  // Skip if no valid data
   if (txBytes === 0 && rxBytes === 0) return
 
   const now = Date.now()
   const hasPreviousData = bandwidthState.value.lastUpdate && prevByteCounts.value.tx > 0
 
   if (hasPreviousData) {
-    const timeDiff = (now - bandwidthState.value.lastUpdate.getTime()) / 1000
+    const timeDiff = (now - bandwidthState.value.lastUpdate!.getTime()) / 1000
 
-    // Only calculate rate if time diff is reasonable (1-15 seconds)
     if (timeDiff >= 1 && timeDiff < 15) {
       const txDelta = txBytes - prevByteCounts.value.tx
       const rxDelta = rxBytes - prevByteCounts.value.rx
 
-      // Detect counter reset: when new value is significantly less than previous
-      // This happens on system reboot or counter overflow
-      const txCounterReset = txBytes < prevByteCounts.value.tx * 0.5 // Reset if dropped by more than 50%
+      const txCounterReset = txBytes < prevByteCounts.value.tx * 0.5
       const rxCounterReset = rxBytes < prevByteCounts.value.rx * 0.5
 
-      if (txCounterReset || rxCounterReset) {
-        // Counter reset detected - skip this measurement, reset baseline
-        // Keep the last valid rates displayed until we get a new valid measurement
-        console.log('[Bandwidth] Counter reset detected, resetting baseline')
-      } else if (txDelta >= 0 && rxDelta >= 0) {
-        // Normal case: calculate rate from positive deltas
-        const rawTxRate = txDelta / timeDiff
-        const rawRxRate = rxDelta / timeDiff
+      if (!txCounterReset && !rxCounterReset && txDelta >= 0 && rxDelta >= 0) {
+        const txRate = validateBandwidthRate(txDelta / timeDiff, 'TX')
+        const rxRate = validateBandwidthRate(rxDelta / timeDiff, 'RX')
 
-        // Debug log for investigating unrealistic values
-        if (rawTxRate > MAX_REASONABLE_BANDWIDTH || rawRxRate > MAX_REASONABLE_BANDWIDTH) {
-          console.warn('[Bandwidth Debug] Unrealistic rate calculation:', {
-            timeDiff: timeDiff.toFixed(2) + 's',
-            txDelta: (txDelta / 1024 / 1024).toFixed(2) + ' MB',
-            rxDelta: (rxDelta / 1024 / 1024).toFixed(2) + ' MB',
-            rawTxRate: (rawTxRate / 1024 / 1024).toFixed(2) + ' MB/s',
-            rawRxRate: (rawRxRate / 1024 / 1024).toFixed(2) + ' MB/s',
-            prevTx: prevByteCounts.value.tx,
-            prevRx: prevByteCounts.value.rx,
-            newTx: txBytes,
-            newRx: rxBytes
-          })
-        }
-
-        const txRate = validateBandwidthRate(rawTxRate, 'TX')
-        const rxRate = validateBandwidthRate(rawRxRate, 'RX')
-
-        // Add to history (keep last BANDWIDTH_HISTORY_SIZE values)
         bandwidthHistory.value.upload = [...bandwidthHistory.value.upload.slice(-(BANDWIDTH_HISTORY_SIZE - 1)), txRate]
         bandwidthHistory.value.download = [...bandwidthHistory.value.download.slice(-(BANDWIDTH_HISTORY_SIZE - 1)), rxRate]
         bandwidthState.value.uploadBytes = txRate
         bandwidthState.value.downloadBytes = rxRate
       }
-      // If deltas are slightly negative but not a reset, skip this measurement
-      // (could be timing jitter or minor counter adjustment)
     }
   }
 
-  // Always store current values for next rate calculation
   prevByteCounts.value.tx = txBytes
   prevByteCounts.value.rx = rxBytes
   bandwidthState.value.lastUpdate = new Date(now)
@@ -1050,16 +1158,21 @@ watch(rawMetrics, (newMetrics) => {
 const bandwidthData = computed(() => {
   const uploadBytes = bandwidthState.value.uploadBytes
   const downloadBytes = bandwidthState.value.downloadBytes
-
-  // Dynamic max bandwidth based on actual usage (minimum 10 KB/s)
   const totalUsage = uploadBytes + downloadBytes
-  const dynamicMax = Math.max(totalUsage * 3, 10 * 1024) // 10 KB/s minimum
+  const dynamicMax = Math.max(totalUsage * 3, 10 * 1024)
 
   return {
     uploadBytes,
     downloadBytes,
     maxBandwidth: dynamicMax
   }
+})
+
+// Total bandwidth computed from same real-time data as chart
+const totalBandwidth = computed(() => {
+  const uploadBytes = bandwidthState.value.uploadBytes
+  const downloadBytes = bandwidthState.value.downloadBytes
+  return formatBandwidth(uploadBytes + downloadBytes)
 })
 
 // Auto-refresh latency data every 5 minutes
@@ -1069,6 +1182,7 @@ onMounted(() => {
   loadServersData()
   loadHealthRankingData() // Load health ranking for metrics summary
   loadSitesLatencyHistory() // Load latency summary for mini chart
+  loadBinaryUpdateStatus() // Load gateway version for agent update checks
   loadInitialBandwidthHistory() // Load initial 50 values, then WebSocket takes over
   // Note: useAgentMetrics automatically starts fetching data on mount
   // Note: useRealtimeMetrics automatically connects WebSocket on mount
@@ -1080,6 +1194,10 @@ onMounted(() => {
 onUnmounted(() => {
   if (latencyInterval) {
     clearInterval(latencyInterval)
+  }
+  if (updatePollInterval) {
+    clearInterval(updatePollInterval)
+    updatePollInterval = null
   }
 })
 </script>

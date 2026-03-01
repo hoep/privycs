@@ -326,24 +326,7 @@ func (g *Gateway) isProductionAgent(agent map[string]interface{}) bool {
 		}
 	}
 
-	// Only allow agents with realistic production patterns
-	// Allow: agent-<hostname>, <hostname>-agent, or direct hostname
-	productionPatterns := []string{
-		"agent-privycs", "privycs-", "-dev", "-prod", "-staging",
-	}
-
-	isProduction := false
-	for _, pattern := range productionPatterns {
-		if strings.Contains(id, pattern) || strings.Contains(location, pattern) {
-			isProduction = true
-			break
-		}
-	}
-
-	if isProduction {
-
-		return true
-	}
-
-	return false
+	// All agents in agent_configurations with status=active that passed the
+	// test-agent blacklist above are considered production agents.
+	return true
 }

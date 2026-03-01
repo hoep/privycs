@@ -1,0 +1,445 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/version"
+)
+
+// agentBinaryChecksumCache caches the SHA256 checksum of the agent binary to
+// avoid recomputing it on every version-check or download request. The cache
+// is invalidated when the file's modification time changes.
+type agentBinaryChecksumCache struct {
+	checksum string
+	fileSize int64
+	modTime  time.Time
+	mutex    sync.RWMutex
+}
+
+// agentBinaryUpdateState tracks an in-progress binary update for a single agent.
+type agentBinaryUpdateState struct {
+	AgentID    string    `json:"agent_id"`
+	CommandID  string    `json:"command_id"`
+	State      string    `json:"state"` // downloading, verifying, replacing, restarting, complete, failed
+	Progress   int       `json:"progress"`
+	Error      string    `json:"error,omitempty"`
+	StartedAt  time.Time `json:"started_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+var (
+	checksumCache        agentBinaryChecksumCache
+	binaryUpdateStates   = make(map[string]*agentBinaryUpdateState) // agentID -> state
+	binaryUpdateStatesMu sync.RWMutex
+)
+
+// getAgentBinaryChecksum returns the SHA256 checksum and file size of the agent binary.
+// Results are cached and invalidated when the file modification time changes.
+func (g *Gateway) getAgentBinaryChecksum() (string, int64, error) {
+	execPath, err := os.Executable()
+	if err != nil {
+		return "", 0, fmt.Errorf("failed to determine executable path: %w", err)
+	}
+	agentPath := filepath.Join(filepath.Dir(execPath), "agent")
+
+	info, err := os.Stat(agentPath)
+	if err != nil {
+		return "", 0, fmt.Errorf("agent binary not found at %s: %w", agentPath, err)
+	}
+
+	checksumCache.mutex.RLock()
+	if checksumCache.checksum != "" && checksumCache.modTime.Equal(info.ModTime()) && checksumCache.fileSize == info.Size() {
+		cs, sz := checksumCache.checksum, checksumCache.fileSize
+		checksumCache.mutex.RUnlock()
+		return cs, sz, nil
+	}
+	checksumCache.mutex.RUnlock()
+
+	// Recompute checksum
+	f, err := os.Open(agentPath)
+	if err != nil {
+		return "", 0, fmt.Errorf("failed to open agent binary: %w", err)
+	}
+	defer f.Close()
+
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", 0, fmt.Errorf("failed to hash agent binary: %w", err)
+	}
+	cs := hex.EncodeToString(h.Sum(nil))
+
+	checksumCache.mutex.Lock()
+	checksumCache.checksum = cs
+	checksumCache.fileSize = info.Size()
+	checksumCache.modTime = info.ModTime()
+	checksumCache.mutex.Unlock()
+
+	return cs, info.Size(), nil
+}
+
+// handleAgentVersionCheck handles GET /api/v1/agent/version-check.
+// Agents call this endpoint to check if a newer binary is available.
+// Authentication is via JWT query parameter (same per-agent HMAC key used for WebSocket auth).
+func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	if token == "" {
+		http.Error(w, "missing token parameter", http.StatusUnauthorized)
+		return
+	}
+
+	// Validate agent JWT
+	enrollSvc := NewEnrollmentService(g.dbManager.GetDB())
+	agentID, err := enrollSvc.ValidateAgentJWT(r.Context(), token)
+	if err != nil {
+		log.Printf("WARNING: Agent version-check failed JWT validation: %v", err)
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	agentVersion := r.URL.Query().Get("agent_version")
+	agentBuild := r.URL.Query().Get("agent_build")
+
+	gatewayVersion := version.Version
+	gatewayBuild := version.BuildNumber
+
+	// Compare version only -- gateway and agent have independent build counters
+	// (.build-number-gateway vs .build-number-agent), so build numbers always diverge.
+	updateAvailable := agentVersion != gatewayVersion
+
+	checksum, fileSize, err := g.getAgentBinaryChecksum()
+	if err != nil {
+		log.Printf("WARNING: Failed to compute agent binary checksum for version-check (agent %s): %v", agentID, err)
+		// Still return version info, just without checksum
+		checksum = ""
+		fileSize = 0
+	}
+
+	resp := map[string]interface{}{
+		"update_available": updateAvailable,
+		"gateway_version":  gatewayVersion,
+		"gateway_build":    gatewayBuild,
+		"agent_version":    agentVersion,
+		"agent_build":      agentBuild,
+		"checksum":         "sha256:" + checksum,
+		"download_url":     "/downloads/privycs-agent-amd64",
+		"file_size":        fileSize,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+}
+
+// handleTriggerAgentBinaryUpdate handles POST /api/v1/admin/agents/{agentId}/binary-update.
+// Admin triggers a binary update for a single connected agent.
+func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agentId"]
+
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		http.Error(w, "Agent not connected", http.StatusNotFound)
+		return
+	}
+
+	// Check if update already in progress
+	binaryUpdateStatesMu.RLock()
+	existing, hasState := binaryUpdateStates[agentID]
+	binaryUpdateStatesMu.RUnlock()
+	if hasState && existing.State != "complete" && existing.State != "failed" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"error":         "update already in progress",
+			"current_state": existing.State,
+			"started_at":    existing.StartedAt,
+		})
+		return
+	}
+
+	// Check if agent version already matches (build number excluded -- independent counters)
+	if agent.Version == version.Version {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"message":         "agent already up to date",
+			"agent_version":   agent.Version,
+			"gateway_version": version.Version,
+		})
+		return
+	}
+
+	checksum, fileSize, err := g.getAgentBinaryChecksum()
+	if err != nil {
+		log.Printf("ERROR: Failed to compute agent binary checksum: %v", err)
+		http.Error(w, "Failed to prepare update: agent binary not available", http.StatusInternalServerError)
+		return
+	}
+
+	commandID := uuid.New().String()
+
+	// Send update command via WebSocket
+	updateMsg := GatewayMessage{
+		Type:      "agent_binary_update",
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"command_id":      commandID,
+			"gateway_version": version.Version,
+			"gateway_build":   version.BuildNumber,
+			"checksum":        "sha256:" + checksum,
+			"download_url":    "/downloads/privycs-agent-amd64",
+			"file_size":       fileSize,
+		},
+	}
+
+	if err := agent.SendCommand(updateMsg); err != nil {
+		log.Printf("ERROR: Failed to send binary update command to agent %s: %v", agentID, err)
+		http.Error(w, "Failed to send update command to agent", http.StatusInternalServerError)
+		return
+	}
+
+	// Track state
+	binaryUpdateStatesMu.Lock()
+	binaryUpdateStates[agentID] = &agentBinaryUpdateState{
+		AgentID:   agentID,
+		CommandID: commandID,
+		State:     "pending",
+		StartedAt: time.Now(),
+		UpdatedAt: time.Now(),
+	}
+	binaryUpdateStatesMu.Unlock()
+
+	log.Printf("INFO: Binary update triggered for agent %s (command %s), current=%s/%s target=%s/%s",
+		agentID, commandID, agent.Version, agent.BuildNumber, version.Version, version.BuildNumber)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"command_id":      commandID,
+		"agent_id":        agentID,
+		"agent_version":   agent.Version,
+		"gateway_version": version.Version,
+		"state":           "pending",
+	})
+}
+
+// handleTriggerBulkAgentBinaryUpdate handles POST /api/v1/admin/agents/binary-update.
+// Triggers binary update for all connected agents that have an outdated version.
+func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *http.Request) {
+	checksum, fileSize, err := g.getAgentBinaryChecksum()
+	if err != nil {
+		log.Printf("ERROR: Failed to compute agent binary checksum for bulk update: %v", err)
+		http.Error(w, "Failed to prepare update: agent binary not available", http.StatusInternalServerError)
+		return
+	}
+
+	g.agentsMutex.RLock()
+	agents := make([]*AgentConnection, 0)
+	for _, agent := range g.agents {
+		if agent.Version != version.Version {
+			agents = append(agents, agent)
+		}
+	}
+	g.agentsMutex.RUnlock()
+
+	if len(agents) == 0 {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"message":       "all agents are up to date",
+			"agents_total":  len(g.agents),
+			"agents_updated": 0,
+		})
+		return
+	}
+
+	results := make([]map[string]interface{}, 0, len(agents))
+	triggered := 0
+	skipped := 0
+
+	for _, agent := range agents {
+		// Skip if update already in progress
+		binaryUpdateStatesMu.RLock()
+		existing, hasState := binaryUpdateStates[agent.ID]
+		binaryUpdateStatesMu.RUnlock()
+		if hasState && existing.State != "complete" && existing.State != "failed" {
+			results = append(results, map[string]interface{}{
+				"agent_id": agent.ID,
+				"status":   "skipped",
+				"reason":   "update already in progress",
+			})
+			skipped++
+			continue
+		}
+
+		commandID := uuid.New().String()
+		updateMsg := GatewayMessage{
+			Type:      "agent_binary_update",
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"command_id":      commandID,
+				"gateway_version": version.Version,
+				"gateway_build":   version.BuildNumber,
+				"checksum":        "sha256:" + checksum,
+				"download_url":    "/downloads/privycs-agent-amd64",
+				"file_size":       fileSize,
+			},
+		}
+
+		if err := agent.SendCommand(updateMsg); err != nil {
+			log.Printf("WARNING: Failed to send binary update to agent %s: %v", agent.ID, err)
+			results = append(results, map[string]interface{}{
+				"agent_id": agent.ID,
+				"status":   "error",
+				"error":    err.Error(),
+			})
+			continue
+		}
+
+		binaryUpdateStatesMu.Lock()
+		binaryUpdateStates[agent.ID] = &agentBinaryUpdateState{
+			AgentID:   agent.ID,
+			CommandID: commandID,
+			State:     "pending",
+			StartedAt: time.Now(),
+			UpdatedAt: time.Now(),
+		}
+		binaryUpdateStatesMu.Unlock()
+
+		results = append(results, map[string]interface{}{
+			"agent_id":   agent.ID,
+			"command_id": commandID,
+			"status":     "triggered",
+		})
+		triggered++
+	}
+
+	log.Printf("INFO: Bulk binary update triggered for %d agents (%d skipped)", triggered, skipped)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"agents_triggered": triggered,
+		"agents_skipped":   skipped,
+		"gateway_version":  version.Version,
+		"gateway_build":    version.BuildNumber,
+		"results":          results,
+	})
+}
+
+// handleAllAgentsBinaryUpdateStatus handles GET /api/v1/admin/agents/binary-update/status.
+// Returns the binary update status for all connected agents.
+func (g *Gateway) handleAllAgentsBinaryUpdateStatus(w http.ResponseWriter, r *http.Request) {
+	gatewayVersion := version.Version
+	gatewayBuild := version.BuildNumber
+
+	g.agentsMutex.RLock()
+	agentList := make([]map[string]interface{}, 0, len(g.agents))
+	for _, agent := range g.agents {
+		updateAvailable := agent.Version != gatewayVersion
+
+		entry := map[string]interface{}{
+			"agent_id":         agent.ID,
+			"hostname":         agent.Hostname,
+			"agent_version":    agent.Version,
+			"agent_build":      agent.BuildNumber,
+			"update_available": updateAvailable,
+		}
+
+		binaryUpdateStatesMu.Lock()
+		if state, ok := binaryUpdateStates[agent.ID]; ok {
+			// Auto-expire stale pending/in-progress states after 5 minutes
+			if state.State != "complete" && state.State != "failed" &&
+				time.Since(state.UpdatedAt) > 5*time.Minute {
+				state.State = "failed"
+				state.Error = "timeout: no status update received"
+				state.UpdatedAt = time.Now()
+			}
+			entry["update_state"] = state.State
+			entry["update_progress"] = state.Progress
+			entry["update_error"] = state.Error
+			entry["update_started_at"] = state.StartedAt
+			entry["update_updated_at"] = state.UpdatedAt
+		}
+		binaryUpdateStatesMu.Unlock()
+
+		agentList = append(agentList, entry)
+	}
+	g.agentsMutex.RUnlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"gateway_version": gatewayVersion,
+		"gateway_build":   gatewayBuild,
+		"agents":          agentList,
+	})
+}
+
+// handleAgentBinaryUpdateStatusMessage processes agent_binary_update_status messages
+// from agents reporting their update progress.
+func (g *Gateway) handleAgentBinaryUpdateStatusMessage(agent *AgentConnection, msg GatewayMessage) {
+	state, _ := msg.Data["state"].(string)
+	progress, _ := msg.Data["progress"].(float64)
+	errMsg, _ := msg.Data["error"].(string)
+
+	log.Printf("INFO: Agent %s binary update status: state=%s progress=%.0f%% error=%s",
+		agent.ID, state, progress, errMsg)
+
+	binaryUpdateStatesMu.Lock()
+	if existing, ok := binaryUpdateStates[agent.ID]; ok {
+		existing.State = state
+		existing.Progress = int(progress)
+		existing.Error = errMsg
+		existing.UpdatedAt = time.Now()
+	} else {
+		binaryUpdateStates[agent.ID] = &agentBinaryUpdateState{
+			AgentID:   agent.ID,
+			State:     state,
+			Progress:  int(progress),
+			Error:     errMsg,
+			StartedAt: time.Now(),
+			UpdatedAt: time.Now(),
+		}
+	}
+	binaryUpdateStatesMu.Unlock()
+
+	// Broadcast to frontend WebSocket listeners
+	g.broadcastBinaryUpdateStatus(agent.ID, state, int(progress), errMsg)
+}
+
+// broadcastBinaryUpdateStatus sends binary update progress to connected browser clients.
+func (g *Gateway) broadcastBinaryUpdateStatus(agentID, state string, progress int, errMsg string) {
+	update := map[string]interface{}{
+		"type": "agent_binary_update_status",
+		"data": map[string]interface{}{
+			"agent_id": agentID,
+			"state":    state,
+			"progress": progress,
+			"error":    errMsg,
+		},
+	}
+
+	g.browserClientsMutex.RLock()
+	defer g.browserClientsMutex.RUnlock()
+
+	for client := range g.browserClients {
+		if client != nil && client.conn != nil {
+			client.writeMutex.Lock()
+			err := client.conn.WriteJSON(update)
+			client.writeMutex.Unlock()
+			if err != nil {
+				log.Printf("WARNING: Failed to broadcast binary update status to browser client: %v", err)
+			}
+		}
+	}
+}

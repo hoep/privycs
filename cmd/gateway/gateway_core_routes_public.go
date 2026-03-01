@@ -25,4 +25,10 @@ func (g *Gateway) registerPublicRoutes(router *mux.Router, authMiddleware *AuthM
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.OptionalAuthentication(g.latencyMonitor.HandleLatencyAPI))))
+
+	// Agent binary download (used by enrollment install script on fresh servers)
+	router.HandleFunc("/downloads/privycs-agent-{arch}", g.handleAgentBinaryDownload)
+
+	// Agent binary version check (agents poll this to discover available updates)
+	router.HandleFunc("/api/v1/agent/version-check", g.handleAgentVersionCheck).Methods("GET")
 }

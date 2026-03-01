@@ -20,8 +20,8 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 	$(eval BUILD_NUMBER := $(shell ./scripts/increment-build-number.sh agent))
 	$(eval GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo "unknown"))
 	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
-	@echo "Building agent v$(VERSION) (WebSocket-only) - Build #$(BUILD_NUMBER)..."
-	@go build \
+	@echo "Building agent v$(VERSION) (WebSocket-only, static) - Build #$(BUILD_NUMBER)..."
+	@CGO_ENABLED=0 go build \
 		-ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) \
 		          -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
 		          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \

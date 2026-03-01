@@ -72,7 +72,7 @@
           </div>
           <div class="mb-4">
             <div class="space-y-4">
-              <div v-if="recentServers.length > 0" class="grid grid-cols-2 gap-3">
+              <div v-if="recentServers.length > 0" class="grid grid-cols-3 gap-2">
                 <div class="flex items-center space-x-2 p-2 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
                   <div class="w-2 h-2 bg-success-500 rounded-full"></div>
                   <div class="flex-1 min-w-0">
@@ -85,6 +85,13 @@
                   <div class="flex-1 min-w-0">
                     <p class="text-xs font-medium text-warning-700 dark:text-warning-300">Degraded</p>
                     <p class="text-sm font-bold text-warning-900 dark:text-warning-100">{{ degradedServers }}</p>
+                  </div>
+                </div>
+                <div class="flex items-center space-x-2 p-2 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
+                  <div class="w-2 h-2 bg-info-500 rounded-full"></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-medium text-info-700 dark:text-info-300">Connected</p>
+                    <p class="text-sm font-bold text-info-900 dark:text-info-100">{{ connectedServers }}</p>
                   </div>
                 </div>
               </div>
@@ -1345,6 +1352,10 @@ const healthyServers = computed(() => {
 
 const degradedServers = computed(() => {
   return recentServers.value.filter(server => server.status !== 'online').length
+})
+
+const connectedServers = computed(() => {
+  return recentServers.value.filter(server => server.status === 'online').length
 })
 
 // Load health ranking data

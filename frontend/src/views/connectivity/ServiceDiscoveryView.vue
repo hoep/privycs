@@ -111,8 +111,8 @@
     <div class="max-w-7xl mx-auto px-6 py-8">
       <!-- Stats Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Services</p>
@@ -129,8 +129,8 @@
           <div class="h-1 bg-primary-500"></div>
         </div>
 
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Healthy</p>
@@ -147,8 +147,8 @@
           <div class="h-1 bg-success-500"></div>
         </div>
 
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Unhealthy</p>
@@ -165,8 +165,8 @@
           <div class="h-1 bg-error-500"></div>
         </div>
 
-        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Unknown</p>
@@ -185,33 +185,96 @@
       </div>
 
       <!-- Filters & Table -->
-      <div class="card">
+      <div class="bg-surface rounded-xl shadow-sm border border-border">
         <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between flex-wrap gap-4">
             <div class="flex items-center space-x-4">
-              <select
-                v-model="filterNetwork"
-                class="px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                <option value="">All Networks</option>
-                <option v-for="net in networks" :key="net.id" :value="net.id">{{ net.name }}</option>
-              </select>
-              <select
-                v-model="filterStatus"
-                class="px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                <option value="">All Status</option>
-                <option value="healthy">Healthy</option>
-                <option value="unhealthy">Unhealthy</option>
-                <option value="degraded">Degraded</option>
-                <option value="unknown">Unknown</option>
-              </select>
-              <input
-                v-model="searchQuery"
-                type="text"
-                placeholder="Search services..."
-                class="px-3 py-2 bg-surface border border-border rounded-lg text-sm text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
+              <!-- Network Filter Dropdown -->
+              <Menu as="div" class="relative inline-block">
+                <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+                  {{ filterNetwork ? networkLabel(filterNetwork) : 'All Networks' }}
+                  <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" />
+                </MenuButton>
+                <transition
+                  enter-active-class="transition ease-out duration-100"
+                  enter-from-class="transform opacity-0 scale-95"
+                  enter-to-class="transform opacity-100 scale-100"
+                  leave-active-class="transition ease-in duration-75"
+                  leave-from-class="transform opacity-100 scale-100"
+                  leave-to-class="transform opacity-0 scale-95"
+                >
+                  <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg focus:outline-none">
+                    <div class="py-1">
+                      <MenuItem v-slot="{ active }">
+                        <button
+                          @click="filterNetwork = ''"
+                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                        >
+                          All Networks
+                        </button>
+                      </MenuItem>
+                      <MenuItem v-for="net in networks" :key="net.id" v-slot="{ active }">
+                        <button
+                          @click="filterNetwork = net.id"
+                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                        >
+                          {{ net.name }}
+                        </button>
+                      </MenuItem>
+                    </div>
+                  </MenuItems>
+                </transition>
+              </Menu>
+
+              <!-- Status Filter Dropdown -->
+              <Menu as="div" class="relative inline-block">
+                <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+                  {{ filterStatus ? statusLabel(filterStatus) : 'All Status' }}
+                  <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" />
+                </MenuButton>
+                <transition
+                  enter-active-class="transition ease-out duration-100"
+                  enter-from-class="transform opacity-0 scale-95"
+                  enter-to-class="transform opacity-100 scale-100"
+                  leave-active-class="transition ease-in duration-75"
+                  leave-from-class="transform opacity-100 scale-100"
+                  leave-to-class="transform opacity-0 scale-95"
+                >
+                  <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg focus:outline-none">
+                    <div class="py-1">
+                      <MenuItem v-slot="{ active }">
+                        <button
+                          @click="filterStatus = ''"
+                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                        >
+                          All Status
+                        </button>
+                      </MenuItem>
+                      <MenuItem v-for="st in statusOptions" :key="st.value" v-slot="{ active }">
+                        <button
+                          @click="filterStatus = st.value"
+                          :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                        >
+                          {{ st.label }}
+                        </button>
+                      </MenuItem>
+                    </div>
+                  </MenuItems>
+                </transition>
+              </Menu>
+
+              <!-- Search -->
+              <div class="relative">
+                <input
+                  type="text"
+                  v-model="searchQuery"
+                  placeholder="Search services..."
+                  class="block w-full rounded-md border-0 py-1.5 pl-10 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                />
+                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                  <MagnifyingGlassIcon class="h-5 w-5 text-text-secondary" />
+                </div>
+              </div>
             </div>
             <button
               @click="showCreateModal = true"
@@ -226,50 +289,119 @@
         <!-- Service Table -->
         <div class="overflow-x-auto">
           <table class="w-full">
-            <thead>
-              <tr class="border-b border-border">
-                <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider w-8">St</th>
-                <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">Service</th>
-                <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">Network</th>
-                <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">Proto</th>
-                <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">Port</th>
-                <th class="px-6 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">DNS Name</th>
+            <thead class="bg-surface-secondary">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider w-8">St</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="sortByColumn('service_name')" class="group inline-flex">
+                    Service
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <ChevronDownIcon v-if="sortColumn === 'service_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'service_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="sortByColumn('network_name')" class="group inline-flex">
+                    Network
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <ChevronDownIcon v-if="sortColumn === 'network_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'network_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="sortByColumn('protocol')" class="group inline-flex">
+                    Proto
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <ChevronDownIcon v-if="sortColumn === 'protocol' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'protocol' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="sortByColumn('port')" class="group inline-flex">
+                    Port
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <ChevronDownIcon v-if="sortColumn === 'port' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'port' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="sortByColumn('dns_name')" class="group inline-flex">
+                    DNS Name
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <ChevronDownIcon v-if="sortColumn === 'dns_name' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'dns_name' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-border">
+            <tbody class="bg-surface divide-y divide-border">
               <tr v-if="loading" class="text-center">
                 <td colspan="6" class="px-6 py-8 text-text-secondary">Loading services...</td>
               </tr>
-              <tr v-else-if="filteredServices.length === 0" class="text-center">
+              <tr v-else-if="paginatedServices.length === 0" class="text-center">
                 <td colspan="6" class="px-6 py-8 text-text-secondary">No services found. Add one to get started.</td>
               </tr>
               <tr
-                v-for="svc in filteredServices"
+                v-for="svc in paginatedServices"
                 :key="svc.id"
                 @click="openDetail(svc)"
-                class="hover:bg-surface-secondary transition-colors cursor-pointer"
+                class="hover:bg-surface-hover transition-colors cursor-pointer"
               >
-                <td class="px-6 py-4">
+                <td class="px-6 py-4 whitespace-nowrap">
                   <span :class="getHealthDotClass(svc.health_status)" class="inline-block w-2.5 h-2.5 rounded-full"></span>
                 </td>
-                <td class="px-6 py-4">
+                <td class="px-6 py-4 whitespace-nowrap">
                   <div class="text-sm font-medium text-text">{{ svc.service_name }}</div>
                   <div v-if="svc.health_last_error && svc.health_status !== 'healthy'" class="text-xs text-text-tertiary mt-0.5 truncate max-w-[200px]">
                     {{ svc.health_last_error }}
                   </div>
                 </td>
-                <td class="px-6 py-4 text-sm text-text-secondary">{{ svc.network_name || '--' }}</td>
-                <td class="px-6 py-4 text-sm text-text-secondary uppercase">{{ svc.protocol }}</td>
-                <td class="px-6 py-4 text-sm text-text-secondary font-mono">{{ svc.port }}</td>
-                <td class="px-6 py-4 text-sm text-text-secondary font-mono truncate max-w-[250px]">{{ svc.dns_name }}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ svc.network_name || '--' }}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary uppercase">{{ svc.protocol }}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono">{{ svc.port }}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono truncate max-w-[250px]">{{ svc.dns_name }}</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <!-- Footer -->
-        <div v-if="filteredServices.length > 0" class="px-6 py-3 border-t border-border text-xs text-text-secondary">
-          Showing {{ filteredServices.length }} of {{ services.length }} services
+        <!-- Pagination -->
+        <div v-if="totalPages > 1" class="px-6 py-3 border-t border-border flex items-center justify-between">
+          <p class="text-sm text-text-secondary">
+            Showing {{ (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, sortedServices.length) }} of {{ sortedServices.length }} services
+          </p>
+          <div class="flex items-center space-x-2">
+            <button
+              @click="currentPage = currentPage - 1"
+              :disabled="currentPage === 1"
+              class="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-text-secondary hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              Previous
+            </button>
+            <span class="text-sm text-text-secondary">Page {{ currentPage }} of {{ totalPages }}</span>
+            <button
+              @click="currentPage = currentPage + 1"
+              :disabled="currentPage === totalPages"
+              class="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-text-secondary hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+
+        <!-- Footer for single page -->
+        <div v-else-if="sortedServices.length > 0" class="px-6 py-3 border-t border-border text-xs text-text-secondary">
+          Showing {{ sortedServices.length }} of {{ services.length }} services
         </div>
       </div>
     </div>
@@ -291,6 +423,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   GlobeAltIcon,
   Square3Stack3DIcon,
@@ -301,7 +434,11 @@ import {
   CheckCircleIcon,
   ExclamationCircleIcon,
   QuestionMarkCircleIcon,
-  PlusIcon
+  PlusIcon,
+  MagnifyingGlassIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+  ChevronUpDownIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import CreateServiceModal from '@/components/services/CreateServiceModal.vue'
@@ -326,6 +463,37 @@ const showCreateModal = ref(false)
 const showDetailModal = ref(false)
 const selectedService = ref(null)
 
+// Sorting
+const sortColumn = ref(null)
+const sortOrder = ref(null)
+
+const sortByColumn = (column) => {
+  if (sortColumn.value === column) {
+    if (sortOrder.value === 'asc') sortOrder.value = 'desc'
+    else { sortColumn.value = null; sortOrder.value = null }
+  } else {
+    sortColumn.value = column
+    sortOrder.value = 'asc'
+  }
+}
+
+const statusOptions = [
+  { value: 'healthy', label: 'Healthy' },
+  { value: 'unhealthy', label: 'Unhealthy' },
+  { value: 'degraded', label: 'Degraded' },
+  { value: 'unknown', label: 'Unknown' }
+]
+
+const networkLabel = (id) => {
+  const net = networks.value.find(n => n.id === id)
+  return net ? net.name : 'Unknown'
+}
+
+const statusLabel = (value) => {
+  const st = statusOptions.find(s => s.value === value)
+  return st ? st.label : value
+}
+
 const filteredServices = computed(() => {
   let result = services.value
   if (filterNetwork.value) {
@@ -343,6 +511,29 @@ const filteredServices = computed(() => {
     )
   }
   return result
+})
+
+const sortedServices = computed(() => {
+  if (!sortColumn.value || !sortOrder.value) return filteredServices.value
+  const col = sortColumn.value
+  const order = sortOrder.value === 'asc' ? 1 : -1
+  return [...filteredServices.value].sort((a, b) => {
+    if (col === 'port') {
+      return (a.port - b.port) * order
+    }
+    const aVal = (a[col] || '').toString().toLowerCase()
+    const bVal = (b[col] || '').toString().toLowerCase()
+    return aVal.localeCompare(bVal) * order
+  })
+})
+
+// Pagination
+const currentPage = ref(1)
+const pageSize = 20
+const totalPages = computed(() => Math.ceil(sortedServices.value.length / pageSize))
+const paginatedServices = computed(() => {
+  const start = (currentPage.value - 1) * pageSize
+  return sortedServices.value.slice(start, start + pageSize)
 })
 
 const loadServices = async () => {

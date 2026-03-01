@@ -33,30 +33,76 @@
           </div>
 
           <div class="grid grid-cols-2 gap-4">
+            <!-- Token Validity Dropdown -->
             <div>
               <label class="block text-sm font-medium text-text mb-1">Token Validity</label>
-              <select
-                v-model="form.expiry_hours"
-                class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                <option :value="1">1 hour</option>
-                <option :value="12">12 hours</option>
-                <option :value="24">24 hours</option>
-                <option :value="168">7 days</option>
-                <option :value="720">30 days</option>
-              </select>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="block truncate">{{ selectedExpiryLabel }}</span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                  </span>
+                </MenuButton>
+                <transition
+                  enter-active-class="transition ease-out duration-100"
+                  enter-from-class="transform opacity-0 scale-95"
+                  enter-to-class="transform opacity-100 scale-100"
+                  leave-active-class="transition ease-in duration-75"
+                  leave-from-class="transform opacity-100 scale-100"
+                  leave-to-class="transform opacity-0 scale-95"
+                >
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-for="opt in expiryOptions" :key="opt.value" v-slot="{ active }">
+                      <button
+                        type="button"
+                        @click="form.expiry_hours = opt.value"
+                        :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                      >
+                        {{ opt.label }}
+                        <span v-if="form.expiry_hours === opt.value" class="absolute inset-y-0 right-0 flex items-center pr-4" :class="[active ? 'text-white' : 'text-primary-600']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
             </div>
+
+            <!-- Max Uses Dropdown -->
             <div>
               <label class="block text-sm font-medium text-text mb-1">Max Uses</label>
-              <select
-                v-model="form.max_uses"
-                class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                <option :value="1">Single use (1)</option>
-                <option :value="5">5 uses</option>
-                <option :value="10">10 uses</option>
-                <option :value="100">Unlimited (100)</option>
-              </select>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="block truncate">{{ selectedMaxUsesLabel }}</span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                  </span>
+                </MenuButton>
+                <transition
+                  enter-active-class="transition ease-out duration-100"
+                  enter-from-class="transform opacity-0 scale-95"
+                  enter-to-class="transform opacity-100 scale-100"
+                  leave-active-class="transition ease-in duration-75"
+                  leave-from-class="transform opacity-100 scale-100"
+                  leave-to-class="transform opacity-0 scale-95"
+                >
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-for="opt in maxUsesOptions" :key="opt.value" v-slot="{ active }">
+                      <button
+                        type="button"
+                        @click="form.max_uses = opt.value"
+                        :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                      >
+                        {{ opt.label }}
+                        <span v-if="form.max_uses === opt.value" class="absolute inset-y-0 right-0 flex items-center pr-4" :class="[active ? 'text-white' : 'text-primary-600']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
             </div>
           </div>
 
@@ -93,7 +139,9 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/20/solid'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
 
@@ -111,6 +159,31 @@ const form = reactive({
   expiry_hours: 24,
   max_uses: 1,
   tagsInput: ''
+})
+
+const expiryOptions = [
+  { value: 1, label: '1 hour' },
+  { value: 12, label: '12 hours' },
+  { value: 24, label: '24 hours' },
+  { value: 168, label: '7 days' },
+  { value: 720, label: '30 days' }
+]
+
+const maxUsesOptions = [
+  { value: 1, label: 'Single use (1)' },
+  { value: 5, label: '5 uses' },
+  { value: 10, label: '10 uses' },
+  { value: 100, label: 'Unlimited (100)' }
+]
+
+const selectedExpiryLabel = computed(() => {
+  const opt = expiryOptions.find(o => o.value === form.expiry_hours)
+  return opt ? opt.label : '24 hours'
+})
+
+const selectedMaxUsesLabel = computed(() => {
+  const opt = maxUsesOptions.find(o => o.value === form.max_uses)
+  return opt ? opt.label : 'Single use (1)'
 })
 
 const handleSubmit = async () => {

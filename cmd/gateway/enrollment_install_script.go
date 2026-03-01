@@ -69,22 +69,26 @@ download_agent() {
     DOWNLOAD_URL="${GATEWAY_URL}/downloads/privycs-agent-${ARCH}"
 
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL -o "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" || {
-            echo "WARNING: Failed to download from gateway. Agent binary must be placed manually at ${INSTALL_DIR}/bin/${BINARY_NAME}"
-            return 0
+        # Try with SSL verification first, fall back to insecure if it fails (self-signed/internal CA)
+        curl -fsSL -o "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" 2>/dev/null || \
+        curl -fsSLk -o "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" || {
+            echo "ERROR: Failed to download agent binary from ${DOWNLOAD_URL}"
+            echo "Check: DNS resolution, network connectivity, gateway availability"
+            exit 1
         }
     elif command -v wget >/dev/null 2>&1; then
-        wget -q -O "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" || {
-            echo "WARNING: Failed to download from gateway. Agent binary must be placed manually at ${INSTALL_DIR}/bin/${BINARY_NAME}"
-            return 0
+        wget -q -O "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" 2>/dev/null || \
+        wget -q --no-check-certificate -O "${INSTALL_DIR}/bin/${BINARY_NAME}" "${DOWNLOAD_URL}" || {
+            echo "ERROR: Failed to download agent binary from ${DOWNLOAD_URL}"
+            exit 1
         }
     else
-        echo "WARNING: Neither curl nor wget found. Agent binary must be placed manually at ${INSTALL_DIR}/bin/${BINARY_NAME}"
-        return 0
+        echo "ERROR: Neither curl nor wget found. Cannot download agent binary."
+        exit 1
     fi
 
     chmod +x "${INSTALL_DIR}/bin/${BINARY_NAME}"
-    echo "Agent binary installed to ${INSTALL_DIR}/bin/${BINARY_NAME}"
+    echo "Agent binary installed to ${INSTALL_DIR}/bin/${BINARY_NAME} ($(du -h "${INSTALL_DIR}/bin/${BINARY_NAME}" | cut -f1))"
 }
 
 # Write configuration
@@ -137,13 +141,11 @@ User=root
 ExecStart=${INSTALL_DIR}/bin/${BINARY_NAME}
 Restart=always
 RestartSec=10
+TimeoutStopSec=5
 Environment=PRIVYCS_CONFIG_PATH=${CONFIG_FILE}
 WorkingDirectory=${INSTALL_DIR}
 
-# Security hardening
-ProtectSystem=strict
-ReadWritePaths=/etc/privycs /var/log/privycs /var/lib/privycs /etc/wireguard /etc/dnsmasq.d
-ProtectHome=true
+# Hardening (LXC/container-safe - no mount namespaces)
 NoNewPrivileges=false
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE
 

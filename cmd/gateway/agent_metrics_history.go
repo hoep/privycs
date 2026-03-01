@@ -282,54 +282,55 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 		return
 	}
 
-	// Raw network timeseries data aggregated across all agents (5-second intervals)
-	// Fetch limit+1 rows to ensure we can calculate deltas for 'limit' rows
+	// Compute per-agent deltas first (PARTITION BY agent_id), filter negative deltas
+	// from counter resets, then sum valid rates into 5-second time buckets.
 	query := `
-		WITH time_aggregated AS (
-			SELECT
-				time,
-				SUM(rx_bytes) as total_rx_bytes,
-				SUM(tx_bytes) as total_tx_bytes
+		WITH per_agent_time AS (
+			SELECT agent_id, time,
+				SUM(rx_bytes) as rx_bytes,
+				SUM(tx_bytes) as tx_bytes
 			FROM network_metrics_timeseries
-			GROUP BY time
-			ORDER BY time DESC
-			LIMIT $1
+			GROUP BY agent_id, time
+			ORDER BY agent_id, time DESC
 		),
-		with_deltas AS (
+		ranked AS (
+			SELECT *, ROW_NUMBER() OVER (PARTITION BY agent_id ORDER BY time DESC) as rn
+			FROM per_agent_time
+		),
+		recent AS (
+			SELECT * FROM ranked WHERE rn <= $1
+		),
+		per_agent_deltas AS (
+			SELECT agent_id, time,
+				rx_bytes - LAG(rx_bytes) OVER (PARTITION BY agent_id ORDER BY time) as rx_delta,
+				tx_bytes - LAG(tx_bytes) OVER (PARTITION BY agent_id ORDER BY time) as tx_delta,
+				EXTRACT(EPOCH FROM (time - LAG(time) OVER (PARTITION BY agent_id ORDER BY time))) as time_diff
+			FROM recent
+		),
+		valid_rates AS (
+			SELECT time,
+				(rx_delta / time_diff) as rx_rate,
+				(tx_delta / time_diff) as tx_rate
+			FROM per_agent_deltas
+			WHERE time_diff > 0 AND rx_delta >= 0 AND tx_delta >= 0
+		),
+		bucketed AS (
 			SELECT
-				time,
-				total_rx_bytes,
-				total_tx_bytes,
-				LAG(total_rx_bytes) OVER (ORDER BY time) as prev_rx_bytes,
-				LAG(total_tx_bytes) OVER (ORDER BY time) as prev_tx_bytes,
-				LAG(time) OVER (ORDER BY time) as prev_time
-			FROM time_aggregated
+				date_trunc('second', time) +
+					((EXTRACT(SECOND FROM time)::int / 5) * 5) * INTERVAL '1 second' as bucket,
+				SUM(rx_rate)::bigint as rx_bytes_per_sec,
+				SUM(tx_rate)::bigint as tx_bytes_per_sec
+			FROM valid_rates
+			GROUP BY bucket
 		)
-		SELECT
-			time,
-			COALESCE((
-				CASE
-					WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL
-					THEN (total_rx_bytes - prev_rx_bytes + total_tx_bytes - prev_tx_bytes) / GREATEST(EXTRACT(EPOCH FROM (time - prev_time)), 1)
-					ELSE 0
-				END
-			) / (1024.0 * 1024.0 * 8.0), 0) as bandwidth_mbps,
-			CASE
-				WHEN prev_tx_bytes IS NOT NULL AND prev_time IS NOT NULL
-				THEN ((total_tx_bytes - prev_tx_bytes) / GREATEST(EXTRACT(EPOCH FROM (time - prev_time)), 1))::bigint
-				ELSE 0
-			END as tx_bytes_per_sec,
-			CASE
-				WHEN prev_rx_bytes IS NOT NULL AND prev_time IS NOT NULL
-				THEN ((total_rx_bytes - prev_rx_bytes) / GREATEST(EXTRACT(EPOCH FROM (time - prev_time)), 1))::bigint
-				ELSE 0
-			END as rx_bytes_per_sec
-		FROM with_deltas
-		WHERE prev_time IS NOT NULL
-		ORDER BY time ASC
+		SELECT bucket as time,
+			rx_bytes_per_sec,
+			tx_bytes_per_sec,
+			COALESCE((rx_bytes_per_sec + tx_bytes_per_sec) / (1024.0 * 1024.0 * 8.0), 0) as bandwidth_mbps
+		FROM bucketed
+		ORDER BY bucket ASC
 		LIMIT $2`
 
-	// Fetch limit+1 rows so LAG can calculate delta for 'limit' rows
 	rows, err := h.gateway.dbManager.GetDB().Query(query, limit+1, limit)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Failed to query bandwidth history: %v", err), http.StatusInternalServerError)
@@ -344,7 +345,7 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 	var dataPoints []BandwidthHistoricalPoint
 	for rows.Next() {
 		var point BandwidthHistoricalPoint
-		if err := rows.Scan(&point.Timestamp, &point.BandwidthMbps, &point.TxBytesPerSec, &point.RxBytesPerSec); err != nil {
+		if err := rows.Scan(&point.Timestamp, &point.RxBytesPerSec, &point.TxBytesPerSec, &point.BandwidthMbps); err != nil {
 			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
 			return
 		}

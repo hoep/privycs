@@ -600,16 +600,6 @@ const routes: RouteRecordRaw[] = [
       title: 'Site Health'
     }
   },
-  // Agent Enrollment (Zero-Config Setup)
-  {
-    path: '/sites/enrollment',
-    name: 'AgentEnrollment',
-    component: () => import('@/views/servers/AgentEnrollment.vue'),
-    meta: {
-      requiresAuth: true,
-      title: 'Agent Enrollment'
-    }
-  },
   // Connectivity (Routing Architecture)
   {
     path: '/connectivity',

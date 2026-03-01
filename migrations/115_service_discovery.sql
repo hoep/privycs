@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS services (
     metadata JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    created_by INTEGER REFERENCES users(id),
+    created_by VARCHAR(255),
     UNIQUE(network_id, service_name)
 );
 

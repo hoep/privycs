@@ -246,6 +246,9 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 				ELSE 0
 			END as tx_bytes_per_sec
 		FROM with_deltas
+		WHERE prev_time IS NOT NULL
+		  AND (total_rx_bytes - prev_rx_bytes) >= 0
+		  AND (total_tx_bytes - prev_tx_bytes) >= 0
 		ORDER BY time ASC
 	`
 

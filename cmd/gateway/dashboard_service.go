@@ -63,7 +63,8 @@ func (g *Gateway) getConfiguredAgentsFromDB() []map[string]interface{} {
 
 	query := `
 		SELECT agent_id, agent_hostname, agent_public_ip, status,
-		       last_seen, public_ipv4, public_ipv6, public_fqdn
+		       last_seen, public_ipv4, public_ipv6, public_fqdn,
+		       COALESCE(location, '') as location
 		FROM agent_configurations
 		WHERE status = 'active'
 		ORDER BY agent_id
@@ -97,16 +98,24 @@ func (g *Gateway) scanConfiguredAgent(rows interface{ Scan(...interface{}) error
 	var publicIP *string // Nullable - can be NULL in database
 	var lastSeen interface{}
 	var ipv4, ipv6, fqdn *string
+	var location string
 
-	err := rows.Scan(&agentID, &hostname, &publicIP, &status, &lastSeen, &ipv4, &ipv6, &fqdn)
+	err := rows.Scan(&agentID, &hostname, &publicIP, &status, &lastSeen, &ipv4, &ipv6, &fqdn, &location)
 	if err != nil {
 		log.Printf("[ERROR] Failed to scan agent row: %v", err)
 		return nil
 	}
 
+	// Use location from enrollment token if available, otherwise fall back to hostname
+	displayLocation := hostname
+	if location != "" {
+		displayLocation = location
+	}
+
 	agent := map[string]interface{}{
 		"id":        agentID,
-		"location":  hostname,
+		"location":  displayLocation,
+		"hostname":  hostname,
 		"status":    status,
 		"last_seen": lastSeen,
 		"connected": false, // Will be enriched from WebSocket

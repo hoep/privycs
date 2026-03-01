@@ -11,18 +11,40 @@
 
         <!-- Form -->
         <form @submit.prevent="handleSubmit" class="px-6 py-4 space-y-4 max-h-[60vh] overflow-y-auto">
+          <!-- Network Dropdown -->
           <div>
             <label class="block text-sm font-medium text-text mb-1">Network *</label>
-            <select
-              v-model="form.network_id"
-              required
-              class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
-            >
-              <option value="" disabled>Select a network</option>
-              <option v-for="net in networks" :key="net.id" :value="net.id">
-                {{ net.name }} ({{ net.cidr }})
-              </option>
-            </select>
+            <Menu as="div" class="relative mt-1">
+              <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                <span class="block truncate">{{ selectedNetworkLabel }}</span>
+                <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                  <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                </span>
+              </MenuButton>
+              <transition
+                enter-active-class="transition ease-out duration-100"
+                enter-from-class="transform opacity-0 scale-95"
+                enter-to-class="transform opacity-100 scale-100"
+                leave-active-class="transition ease-in duration-75"
+                leave-from-class="transform opacity-100 scale-100"
+                leave-to-class="transform opacity-0 scale-95"
+              >
+                <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <MenuItem v-for="net in networks" :key="net.id" v-slot="{ active }">
+                    <button
+                      type="button"
+                      @click="form.network_id = net.id"
+                      :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                    >
+                      {{ net.name }} ({{ net.cidr }})
+                      <span v-if="form.network_id === net.id" class="absolute inset-y-0 right-0 flex items-center pr-4" :class="[active ? 'text-white' : 'text-primary-600']">
+                        <CheckIcon class="h-5 w-5" />
+                      </span>
+                    </button>
+                  </MenuItem>
+                </MenuItems>
+              </transition>
+            </Menu>
           </div>
 
           <div class="grid grid-cols-2 gap-4">
@@ -36,19 +58,40 @@
                 class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text placeholder-text-tertiary focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
             </div>
+            <!-- Protocol Dropdown -->
             <div>
               <label class="block text-sm font-medium text-text mb-1">Protocol *</label>
-              <select
-                v-model="form.protocol"
-                required
-                class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                <option value="tcp">TCP</option>
-                <option value="udp">UDP</option>
-                <option value="http">HTTP</option>
-                <option value="https">HTTPS</option>
-                <option value="grpc">gRPC</option>
-              </select>
+              <Menu as="div" class="relative mt-1">
+                <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <span class="block truncate uppercase">{{ form.protocol }}</span>
+                  <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                    <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                  </span>
+                </MenuButton>
+                <transition
+                  enter-active-class="transition ease-out duration-100"
+                  enter-from-class="transform opacity-0 scale-95"
+                  enter-to-class="transform opacity-100 scale-100"
+                  leave-active-class="transition ease-in duration-75"
+                  leave-from-class="transform opacity-100 scale-100"
+                  leave-to-class="transform opacity-0 scale-95"
+                >
+                  <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                    <MenuItem v-for="opt in protocolOptions" :key="opt.value" v-slot="{ active }">
+                      <button
+                        type="button"
+                        @click="form.protocol = opt.value"
+                        :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                      >
+                        {{ opt.label }}
+                        <span v-if="form.protocol === opt.value" class="absolute inset-y-0 right-0 flex items-center pr-4" :class="[active ? 'text-white' : 'text-primary-600']">
+                          <CheckIcon class="h-5 w-5" />
+                        </span>
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </transition>
+              </Menu>
             </div>
           </div>
 
@@ -99,30 +142,76 @@
           <div class="border-t border-border pt-4">
             <p class="text-sm font-medium text-text mb-3">Health Check</p>
             <div class="grid grid-cols-2 gap-4">
+              <!-- Check Type Dropdown -->
               <div>
                 <label class="block text-xs font-medium text-text-secondary mb-1">Check Type</label>
-                <select
-                  v-model="form.health_check_type"
-                  class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                >
-                  <option value="none">None</option>
-                  <option value="tcp_port">TCP Port</option>
-                  <option value="http_get">HTTP GET</option>
-                  <option value="http_head">HTTP HEAD</option>
-                  <option value="icmp_ping">ICMP Ping</option>
-                </select>
+                <Menu as="div" class="relative mt-1">
+                  <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                    <span class="block truncate">{{ selectedCheckTypeLabel }}</span>
+                    <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                      <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                    </span>
+                  </MenuButton>
+                  <transition
+                    enter-active-class="transition ease-out duration-100"
+                    enter-from-class="transform opacity-0 scale-95"
+                    enter-to-class="transform opacity-100 scale-100"
+                    leave-active-class="transition ease-in duration-75"
+                    leave-from-class="transform opacity-100 scale-100"
+                    leave-to-class="transform opacity-0 scale-95"
+                  >
+                    <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                      <MenuItem v-for="opt in checkTypeOptions" :key="opt.value" v-slot="{ active }">
+                        <button
+                          type="button"
+                          @click="form.health_check_type = opt.value"
+                          :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                        >
+                          {{ opt.label }}
+                          <span v-if="form.health_check_type === opt.value" class="absolute inset-y-0 right-0 flex items-center pr-4" :class="[active ? 'text-white' : 'text-primary-600']">
+                            <CheckIcon class="h-5 w-5" />
+                          </span>
+                        </button>
+                      </MenuItem>
+                    </MenuItems>
+                  </transition>
+                </Menu>
               </div>
+
+              <!-- Interval Dropdown -->
               <div>
                 <label class="block text-xs font-medium text-text-secondary mb-1">Interval</label>
-                <select
-                  v-model.number="form.health_check_interval_seconds"
-                  class="w-full px-3 py-2 bg-surface border border-border rounded-lg text-text text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                >
-                  <option :value="15">15 seconds</option>
-                  <option :value="30">30 seconds</option>
-                  <option :value="60">1 minute</option>
-                  <option :value="300">5 minutes</option>
-                </select>
+                <Menu as="div" class="relative mt-1">
+                  <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                    <span class="block truncate">{{ selectedIntervalLabel }}</span>
+                    <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
+                      <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                    </span>
+                  </MenuButton>
+                  <transition
+                    enter-active-class="transition ease-out duration-100"
+                    enter-from-class="transform opacity-0 scale-95"
+                    enter-to-class="transform opacity-100 scale-100"
+                    leave-active-class="transition ease-in duration-75"
+                    leave-from-class="transform opacity-100 scale-100"
+                    leave-to-class="transform opacity-0 scale-95"
+                  >
+                    <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                      <MenuItem v-for="opt in intervalOptions" :key="opt.value" v-slot="{ active }">
+                        <button
+                          type="button"
+                          @click="form.health_check_interval_seconds = opt.value"
+                          :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
+                        >
+                          {{ opt.label }}
+                          <span v-if="form.health_check_interval_seconds === opt.value" class="absolute inset-y-0 right-0 flex items-center pr-4" :class="[active ? 'text-white' : 'text-primary-600']">
+                            <CheckIcon class="h-5 w-5" />
+                          </span>
+                        </button>
+                      </MenuItem>
+                    </MenuItems>
+                  </transition>
+                </Menu>
               </div>
             </div>
 
@@ -171,6 +260,8 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/20/solid'
 import { apiRequest } from '@/config/api.js'
 import { useToast } from '@/composables/useToast'
 
@@ -194,6 +285,45 @@ const form = reactive({
   health_check_path: '/healthz',
   health_check_interval_seconds: 30,
   tagsInput: ''
+})
+
+const protocolOptions = [
+  { value: 'tcp', label: 'TCP' },
+  { value: 'udp', label: 'UDP' },
+  { value: 'http', label: 'HTTP' },
+  { value: 'https', label: 'HTTPS' },
+  { value: 'grpc', label: 'gRPC' }
+]
+
+const checkTypeOptions = [
+  { value: 'none', label: 'None' },
+  { value: 'tcp_port', label: 'TCP Port' },
+  { value: 'http_get', label: 'HTTP GET' },
+  { value: 'http_head', label: 'HTTP HEAD' },
+  { value: 'icmp_ping', label: 'ICMP Ping' }
+]
+
+const intervalOptions = [
+  { value: 15, label: '15 seconds' },
+  { value: 30, label: '30 seconds' },
+  { value: 60, label: '1 minute' },
+  { value: 300, label: '5 minutes' }
+]
+
+const selectedNetworkLabel = computed(() => {
+  if (!form.network_id) return 'Select a network'
+  const net = networks.value.find(n => n.id === form.network_id)
+  return net ? `${net.name} (${net.cidr})` : 'Select a network'
+})
+
+const selectedCheckTypeLabel = computed(() => {
+  const opt = checkTypeOptions.find(o => o.value === form.health_check_type)
+  return opt ? opt.label : 'None'
+})
+
+const selectedIntervalLabel = computed(() => {
+  const opt = intervalOptions.find(o => o.value === form.health_check_interval_seconds)
+  return opt ? opt.label : '30 seconds'
 })
 
 const isValid = computed(() => {

@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS agent_enrollment_tokens (
     id SERIAL PRIMARY KEY,
     token VARCHAR(64) NOT NULL UNIQUE,
     label VARCHAR(255) NOT NULL,
-    created_by INTEGER REFERENCES users(id),
+    created_by VARCHAR(255),
     location VARCHAR(255),
     agent_tags TEXT[] DEFAULT '{}',
     expires_at TIMESTAMPTZ NOT NULL,

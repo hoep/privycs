@@ -404,41 +404,26 @@ func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetri
 func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) {
 	query := `
 		WITH active_agents AS (
-			-- Get agents that have sent metrics in the last 2 minutes
-			SELECT DISTINCT
+			-- Get agents that have sent system metrics recently (covers all protocols)
+			SELECT
 				agent_id,
 				MAX(time) as last_seen
-			FROM wireguard_metrics_timeseries
+			FROM system_metrics_timeseries
 			WHERE time >= NOW() - INTERVAL '2 minutes'
 			GROUP BY agent_id
 		),
-		latest_system_metrics AS (
-			-- Get the latest system metrics for each active agent
-			SELECT DISTINCT ON (agent_id)
-				agent_id,
-				vpn_active_connections,
-				vpn_interfaces_count
-			FROM system_metrics_timeseries s
-			WHERE s.agent_id IN (SELECT agent_id FROM active_agents)
-			  AND s.time >= NOW() - INTERVAL '2 minutes'
-			ORDER BY agent_id, time DESC
-		),
 		agent_vpn_metrics AS (
-			-- Get aggregated VPN metrics per agent with calculated rates from timestamps
+			-- Get aggregated VPN bandwidth/traffic metrics per agent from WireGuard time-series
 			SELECT
 				agent_id,
 				SUM((rx_rate_bytes_per_sec + tx_rate_bytes_per_sec) * 8.0 / 1000000.0) as bandwidth_mbps,
-				SUM(rx_bytes + tx_bytes) as total_traffic_bytes,
-				COUNT(DISTINCT interface_name) as vpn_interfaces_count,
-				SUM(connected_peers) as total_connected_peers
+				SUM(rx_bytes + tx_bytes) as total_traffic_bytes
 			FROM (
 				SELECT DISTINCT ON (agent_id, interface_name)
 					agent_id,
 					interface_name,
 					rx_bytes,
 					tx_bytes,
-					connected_peers,
-					-- Calculate rates from consecutive measurements
 					CASE
 						WHEN LAG(rx_bytes) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
 						AND LAG(time) OVER (PARTITION BY agent_id, interface_name ORDER BY time) IS NOT NULL
@@ -463,34 +448,75 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, 
 						interface_name,
 						time,
 						rx_bytes,
-						tx_bytes,
-						connected_peers
+						tx_bytes
 					FROM wireguard_metrics_timeseries w
 					WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
-					  AND w.time >= NOW() - INTERVAL '5 minutes'  -- Look back further for rate calculation
-					  AND w.peer_public_key IS NULL  -- Interface-level metrics only
-					  AND w.interface_name NOT LIKE '%@ns-%'  -- Exclude namespace overlay interfaces
+					  AND w.time >= NOW() - INTERVAL '5 minutes'
+					  AND w.peer_public_key IS NULL
+					  AND w.interface_name NOT LIKE '%@ns-%%'
 					ORDER BY agent_id, interface_name, time
 				) ordered_metrics
-				WHERE time >= NOW() - INTERVAL '2 minutes'  -- Only recent metrics
+				WHERE time >= NOW() - INTERVAL '2 minutes'
 				ORDER BY agent_id, interface_name, time DESC
 			) latest_interface_metrics
+			GROUP BY agent_id
+		),
+		agent_interface_counts AS (
+			-- Count all VPN interfaces per agent across all protocols
+			SELECT agent_id, COUNT(*) as total_interfaces FROM (
+				SELECT agent_id FROM wireguard_interfaces
+				WHERE agent_id IN (SELECT agent_id FROM active_agents)
+				  AND interface_role NOT IN ('overlay_providers', 'overlay_clients', 'overlay')
+				UNION ALL
+				SELECT agent_id FROM openvpn_interfaces
+				WHERE agent_id IN (SELECT agent_id FROM active_agents)
+				UNION ALL
+				SELECT agent_id FROM ipsec_interfaces
+				WHERE agent_id IN (SELECT agent_id FROM active_agents)
+			) all_ifaces
+			GROUP BY agent_id
+		),
+		agent_client_counts AS (
+			-- Count all connected clients per agent across all protocols
+			SELECT agent_id, SUM(cnt) as total_connected FROM (
+				-- WireGuard peers (all roles, including overlay)
+				SELECT wi.agent_id, COUNT(*) as cnt
+				FROM wireguard_peers wp
+				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+				WHERE wp.is_connected = true
+				  AND wi.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY wi.agent_id
+				UNION ALL
+				-- OpenVPN clients
+				SELECT oi.agent_id, COUNT(*) as cnt
+				FROM openvpn_clients oc
+				JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+				WHERE oc.is_connected = true
+				  AND oi.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY oi.agent_id
+				UNION ALL
+				-- IPSec connections
+				SELECT ii.agent_id, COUNT(*) as cnt
+				FROM ipsec_connections ic
+				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+				WHERE ic.is_connected = true
+				  AND ii.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY ii.agent_id
+			) sub
 			GROUP BY agent_id
 		)
 		SELECT
 			aa.agent_id,
-			CASE
-				WHEN aa.last_seen >= NOW() - INTERVAL '2 minutes' THEN 'online'
-				ELSE 'offline'
-			END as status,
-			COALESCE(avm.vpn_interfaces_count, 0) as vpn_endpoints,
-			COALESCE(avm.total_connected_peers, 0) as connected_clients,
+			'online' as status,
+			COALESCE(aic.total_interfaces, 0) as vpn_endpoints,
+			COALESCE(acc.total_connected, 0) as connected_clients,
 			COALESCE(avm.bandwidth_mbps, 0) as bandwidth_mbps,
 			COALESCE(avm.total_traffic_bytes, 0) as total_traffic_bytes,
 			aa.last_seen
 		FROM active_agents aa
-		LEFT JOIN latest_system_metrics lsm ON aa.agent_id = lsm.agent_id
 		LEFT JOIN agent_vpn_metrics avm ON aa.agent_id = avm.agent_id
+		LEFT JOIN agent_interface_counts aic ON aa.agent_id = aic.agent_id
+		LEFT JOIN agent_client_counts acc ON aa.agent_id = acc.agent_id
 		ORDER BY aa.agent_id
 	`
 

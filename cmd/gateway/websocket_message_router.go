@@ -280,6 +280,11 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 			log.Printf("WARNING: Service DNS sync failed on agent %s: %s", agent.ID, errMsg)
 		}
 
+	// Agent Binary Self-Update Status
+	case "agent_binary_update_status":
+		logger.Debug("Received agent_binary_update_status from agent %s", agent.ID)
+		g.handleAgentBinaryUpdateStatusMessage(agent, msg)
+
 	// Agent Config Backup Responses
 	case "agent_backup_status":
 		logger.Debug("Received agent_backup_status from agent %s", agent.ID)

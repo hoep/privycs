@@ -249,6 +249,26 @@ func (s *EnrollmentService) RevokeEnrollmentToken(ctx context.Context, id int) e
 	return nil
 }
 
+// DeleteEnrollmentToken permanently removes a token from the database
+// Only allows deletion of revoked, expired, or fully-used tokens
+func (s *EnrollmentService) DeleteEnrollmentToken(ctx context.Context, id int) error {
+	result, err := s.db.ExecContext(ctx, `
+		DELETE FROM agent_enrollment_tokens
+		WHERE id = $1 AND (is_revoked = true OR expires_at < NOW() OR use_count >= max_uses)
+	`, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete enrollment token: %w", err)
+	}
+
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("token not found or still active (revoke first)")
+	}
+
+	log.Printf("INFO: Enrollment token permanently deleted: id=%d", id)
+	return nil
+}
+
 // ValidateAndConsume validates an enrollment token and creates agent records
 func (s *EnrollmentService) ValidateAndConsume(ctx context.Context, tokenStr, agentID, hostname, remoteIP, osInfo, arch, version, wgPubKey string) (*AgentEnrollmentResult, error) {
 	tx, err := s.db.BeginTx(ctx, nil)

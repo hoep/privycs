@@ -385,7 +385,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 	switch protocol {
 	case "wireguard":
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "delete_wireguard_interface", map[string]interface{}{
-			"interface_name": iface.InterfaceName,
+			"interface": iface.InterfaceName,
 		}); err != nil {
 			log.Printf("[WARN] HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
 			// Continue to delete from DB even if agent command fails

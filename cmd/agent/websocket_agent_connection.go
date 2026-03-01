@@ -343,6 +343,9 @@ func (w *WebSocketAgent) messageHandler() {
 			go w.handleAgentBackupRestore(msg.Data)
 		case "agent_backup.delete":
 			w.handleAgentBackupDelete(msg.Data)
+		// Agent Binary Self-Update (gateway pushes new binary)
+		case "agent_binary_update":
+			go w.handleAgentBinaryUpdate(msg)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

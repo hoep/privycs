@@ -712,11 +712,6 @@ const navigationItems = computed(() => [
     badge: serverCount.value > 0 ? serverCount.value.toString() : null,
   },
   {
-    name: 'Enrollment',
-    to: '/sites/enrollment',
-    icon: KeyIcon,
-  },
-  {
     name: 'VPN',
     to: '/vpn',
     icon: KeyIcon,

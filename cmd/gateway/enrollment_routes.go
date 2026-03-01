@@ -26,9 +26,9 @@ func (g *Gateway) registerEnrollmentRoutes(router *mux.Router, authMiddleware *A
 	router.HandleFunc("/api/v1/admin/enrollment-tokens/{id}",
 		authChain(g.handleRevokeEnrollmentToken)).Methods(http.MethodDelete, http.MethodOptions)
 
-	// Install script endpoint (token-authenticated, no user JWT needed)
+	// Install script endpoint (public - the enrollment token itself is the auth)
 	router.HandleFunc("/api/v1/admin/enrollment-tokens/{id}/install-script",
-		authChain(g.handleGetInstallScript)).Methods(http.MethodGet, http.MethodOptions)
+		g.handleGetInstallScript).Methods(http.MethodGet, http.MethodOptions)
 
 	log.Println("Enrollment API routes registered")
 }
@@ -120,7 +120,8 @@ func (g *Gateway) handleListEnrollmentTokens(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-// handleRevokeEnrollmentToken revokes an enrollment token
+// handleRevokeEnrollmentToken revokes or permanently deletes an enrollment token.
+// Use ?purge=true to permanently delete (only works for revoked/expired/used tokens).
 func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	idStr := vars["id"]
@@ -134,6 +135,21 @@ func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Req
 	defer cancel()
 
 	svc := NewEnrollmentService(g.dbManager.GetDB())
+
+	// Check if this is a permanent delete request
+	if r.URL.Query().Get("purge") == "true" {
+		if err := svc.DeleteEnrollmentToken(ctx, id); err != nil {
+			log.Printf("ERROR: Failed to delete enrollment token %d: %v", id, err)
+			http.Error(w, fmt.Sprintf("Failed to delete token: %v", err), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"message": "Token permanently deleted",
+		})
+		return
+	}
+
 	if err := svc.RevokeEnrollmentToken(ctx, id); err != nil {
 		log.Printf("ERROR: Failed to revoke enrollment token %d: %v", id, err)
 		http.Error(w, fmt.Sprintf("Failed to revoke token: %v", err), http.StatusNotFound)
@@ -172,9 +188,13 @@ func (g *Gateway) handleGetInstallScript(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Build the gateway URL from the request
-	scheme := "https"
-	if r.TLS == nil {
-		scheme = "http"
+	// Use X-Forwarded-Proto header (set by nginx) since TLS is terminated at the reverse proxy
+	scheme := r.Header.Get("X-Forwarded-Proto")
+	if scheme == "" {
+		scheme = "https"
+		if r.TLS == nil {
+			scheme = "http"
+		}
 	}
 	gatewayURL := fmt.Sprintf("%s://%s", scheme, r.Host)
 
