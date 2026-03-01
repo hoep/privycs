@@ -495,6 +495,14 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, 
 				  AND oi.agent_id IN (SELECT agent_id FROM active_agents)
 				GROUP BY oi.agent_id
 				UNION ALL
+				-- OpenVPN overlay exits (connected = has network_namespace)
+				SELECT oop.agent_id, COUNT(*) as cnt
+				FROM openvpn_overlay_exits ooe
+				JOIN openvpn_overlay_providers oop ON ooe.provider_id = oop.id
+				WHERE ooe.network_namespace IS NOT NULL AND ooe.network_namespace != ''
+				  AND oop.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY oop.agent_id
+				UNION ALL
 				-- IPSec connections
 				SELECT ii.agent_id, COUNT(*) as cnt
 				FROM ipsec_connections ic
@@ -502,6 +510,14 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, 
 				WHERE ic.is_connected = true
 				  AND ii.agent_id IN (SELECT agent_id FROM active_agents)
 				GROUP BY ii.agent_id
+				UNION ALL
+				-- IPSec overlay exits (connected = has network_namespace)
+				SELECT iop.agent_id, COUNT(*) as cnt
+				FROM ipsec_overlay_exits ioe
+				JOIN ipsec_overlay_providers iop ON ioe.provider_id = iop.id
+				WHERE ioe.network_namespace IS NOT NULL AND ioe.network_namespace != ''
+				  AND iop.agent_id IN (SELECT agent_id FROM active_agents)
+				GROUP BY iop.agent_id
 			) sub
 			GROUP BY agent_id
 		)

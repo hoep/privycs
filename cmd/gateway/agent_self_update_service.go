@@ -45,6 +45,21 @@ var (
 	binaryUpdateStatesMu sync.RWMutex
 )
 
+// getLocalAgentVersion returns the version and build number of the local (system) agent.
+// This is the reference version for update checks -- NOT the gateway's compiled version,
+// because deploy-frontend.sh can bump version.go without recompiling the agent binary.
+func (g *Gateway) getLocalAgentVersion() (string, string) {
+	g.agentsMutex.RLock()
+	defer g.agentsMutex.RUnlock()
+	for _, agent := range g.agents {
+		if agent.IsSystemAgent && agent.Version != "" {
+			return agent.Version, agent.BuildNumber
+		}
+	}
+	// Fallback: no system agent connected yet -- use gateway version
+	return version.Version, version.BuildNumber
+}
+
 // getAgentBinaryChecksum returns the SHA256 checksum and file size of the agent binary.
 // Results are cached and invalidated when the file modification time changes.
 func (g *Gateway) getAgentBinaryChecksum() (string, int64, error) {
@@ -111,12 +126,10 @@ func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request
 	agentVersion := r.URL.Query().Get("agent_version")
 	agentBuild := r.URL.Query().Get("agent_build")
 
-	gatewayVersion := version.Version
-	gatewayBuild := version.BuildNumber
+	// Reference is the LOCAL agent version (always up-to-date), not gateway compiled version
+	localVersion, localBuild := g.getLocalAgentVersion()
 
-	// Compare version only -- gateway and agent have independent build counters
-	// (.build-number-gateway vs .build-number-agent), so build numbers always diverge.
-	updateAvailable := agentVersion != gatewayVersion
+	updateAvailable := agentVersion != localVersion
 
 	checksum, fileSize, err := g.getAgentBinaryChecksum()
 	if err != nil {
@@ -128,8 +141,8 @@ func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request
 
 	resp := map[string]interface{}{
 		"update_available": updateAvailable,
-		"gateway_version":  gatewayVersion,
-		"gateway_build":    gatewayBuild,
+		"gateway_version":  localVersion,
+		"gateway_build":    localBuild,
 		"agent_version":    agentVersion,
 		"agent_build":      agentBuild,
 		"checksum":         "sha256:" + checksum,
@@ -171,13 +184,15 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Check if agent version already matches (build number excluded -- independent counters)
-	if agent.Version == version.Version {
+	// Reference is the local agent version (always up-to-date)
+	localVersion, localBuild := g.getLocalAgentVersion()
+
+	if agent.Version == localVersion {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"message":         "agent already up to date",
 			"agent_version":   agent.Version,
-			"gateway_version": version.Version,
+			"gateway_version": localVersion,
 		})
 		return
 	}
@@ -197,8 +212,8 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
 			"command_id":      commandID,
-			"gateway_version": version.Version,
-			"gateway_build":   version.BuildNumber,
+			"gateway_version": localVersion,
+			"gateway_build":   localBuild,
 			"checksum":        "sha256:" + checksum,
 			"download_url":    "/downloads/privycs-agent-amd64",
 			"file_size":       fileSize,
@@ -223,14 +238,14 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 	binaryUpdateStatesMu.Unlock()
 
 	log.Printf("INFO: Binary update triggered for agent %s (command %s), current=%s/%s target=%s/%s",
-		agentID, commandID, agent.Version, agent.BuildNumber, version.Version, version.BuildNumber)
+		agentID, commandID, agent.Version, agent.BuildNumber, localVersion, localBuild)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"command_id":      commandID,
 		"agent_id":        agentID,
 		"agent_version":   agent.Version,
-		"gateway_version": version.Version,
+		"gateway_version": localVersion,
 		"state":           "pending",
 	})
 }
@@ -245,10 +260,12 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 		return
 	}
 
+	localVersion, localBuild := g.getLocalAgentVersion()
+
 	g.agentsMutex.RLock()
 	agents := make([]*AgentConnection, 0)
 	for _, agent := range g.agents {
-		if agent.Version != version.Version {
+		if agent.Version != localVersion {
 			agents = append(agents, agent)
 		}
 	}
@@ -289,8 +306,8 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 			Timestamp: time.Now(),
 			Data: map[string]interface{}{
 				"command_id":      commandID,
-				"gateway_version": version.Version,
-				"gateway_build":   version.BuildNumber,
+				"gateway_version": localVersion,
+				"gateway_build":   localBuild,
 				"checksum":        "sha256:" + checksum,
 				"download_url":    "/downloads/privycs-agent-amd64",
 				"file_size":       fileSize,
@@ -331,8 +348,8 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"agents_triggered": triggered,
 		"agents_skipped":   skipped,
-		"gateway_version":  version.Version,
-		"gateway_build":    version.BuildNumber,
+		"gateway_version":  localVersion,
+		"gateway_build":    localBuild,
 		"results":          results,
 	})
 }
@@ -340,13 +357,13 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 // handleAllAgentsBinaryUpdateStatus handles GET /api/v1/admin/agents/binary-update/status.
 // Returns the binary update status for all connected agents.
 func (g *Gateway) handleAllAgentsBinaryUpdateStatus(w http.ResponseWriter, r *http.Request) {
-	gatewayVersion := version.Version
-	gatewayBuild := version.BuildNumber
+	// Reference is the local agent version (always up-to-date)
+	localVersion, localBuild := g.getLocalAgentVersion()
 
 	g.agentsMutex.RLock()
 	agentList := make([]map[string]interface{}, 0, len(g.agents))
 	for _, agent := range g.agents {
-		updateAvailable := agent.Version != gatewayVersion
+		updateAvailable := agent.Version != localVersion
 
 		entry := map[string]interface{}{
 			"agent_id":         agent.ID,
@@ -379,8 +396,8 @@ func (g *Gateway) handleAllAgentsBinaryUpdateStatus(w http.ResponseWriter, r *ht
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"gateway_version": gatewayVersion,
-		"gateway_build":   gatewayBuild,
+		"gateway_version": localVersion,
+		"gateway_build":   localBuild,
 		"agents":          agentList,
 	})
 }

@@ -289,3 +289,220 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 
 	h.sendJSON(w, response)
 }
+
+// handleAgentClientBreakdown returns per-protocol connected client counts for a specific agent.
+// Returns WireGuard, OpenVPN, and IPSec connected client counts separately for stacked chart visualization.
+func (h *AgentMetricsAPIHandler) handleAgentClientBreakdown(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agentId"]
+	if agentID == "" {
+		http.Error(w, "Missing agentId", http.StatusBadRequest)
+		return
+	}
+
+	db := h.gateway.dbManager.GetDB()
+	if db == nil {
+		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		return
+	}
+
+	query := `
+		SELECT
+			COALESCE((
+				SELECT COUNT(*) FROM wireguard_peers wp
+				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+				WHERE wp.is_connected = true AND wi.agent_id = $1
+			), 0) as wireguard_clients,
+			COALESCE((
+				SELECT COUNT(*) FROM openvpn_clients oc
+				JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+				WHERE oc.is_connected = true AND oi.agent_id = $1
+			), 0) + COALESCE((
+				SELECT COUNT(*) FROM openvpn_overlay_exits ooe
+				JOIN openvpn_overlay_providers oop ON ooe.provider_id = oop.id
+				WHERE ooe.network_namespace IS NOT NULL AND ooe.network_namespace != ''
+				  AND oop.agent_id = $1
+			), 0) as openvpn_clients,
+			COALESCE((
+				SELECT COUNT(*) FROM ipsec_connections ic
+				JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+				WHERE ic.is_connected = true AND ii.agent_id = $1
+			), 0) + COALESCE((
+				SELECT COUNT(*) FROM ipsec_overlay_exits ioe
+				JOIN ipsec_overlay_providers iop ON ioe.provider_id = iop.id
+				WHERE ioe.network_namespace IS NOT NULL AND ioe.network_namespace != ''
+				  AND iop.agent_id = $1
+			), 0) as ipsec_clients
+	`
+
+	var wgClients, ovpnClients, ipsecClients int
+	err := db.QueryRowContext(r.Context(), query, agentID).Scan(&wgClients, &ovpnClients, &ipsecClients)
+	if err != nil {
+		log.Printf("[ERROR] Failed to query client breakdown for agent %s: %v", agentID, err)
+		http.Error(w, "Failed to query client breakdown", http.StatusInternalServerError)
+		return
+	}
+
+	response := map[string]interface{}{
+		"agent_id":          agentID,
+		"wireguard_clients": wgClients,
+		"openvpn_clients":   ovpnClients,
+		"ipsec_clients":     ipsecClients,
+		"total_clients":     wgClients + ovpnClients + ipsecClients,
+		"timestamp":         time.Now(),
+	}
+
+	h.sendJSON(w, response)
+}
+
+// handleAgentClientHistory returns per-agent connected client history with protocol breakdown.
+// Returns ~30 time-bucketed data points (2-min buckets over 1 hour) with WG/OVPN/IPSec counts per bucket.
+// WireGuard counts come from wireguard_metrics_timeseries including ALL interface roles (overlay, exits, etc).
+// OpenVPN and IPSec use current snapshot counts (no time-series available for these protocols).
+func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agentId"]
+	if agentID == "" {
+		http.Error(w, "Missing agentId", http.StatusBadRequest)
+		return
+	}
+
+	db := h.gateway.dbManager.GetDB()
+	if db == nil {
+		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		return
+	}
+
+	type ClientHistoryPoint struct {
+		Timestamp        time.Time `json:"timestamp"`
+		WireguardClients int       `json:"wireguard_clients"`
+		OpenvpnClients   int       `json:"openvpn_clients"`
+		IpsecClients     int       `json:"ipsec_clients"`
+		TotalClients     int       `json:"total_clients"`
+	}
+
+	// WireGuard: 2-minute buckets over 1 hour = ~30 data points
+	// The timeseries tracks connected_peers per interface, but overlay_providers
+	// interfaces don't appear in the timeseries. We add their current peer count
+	// as a constant to every bucket (same approach as the global connected clients chart).
+	wgQuery := `
+		WITH wg_buckets AS (
+			SELECT
+				date_trunc('hour', wm.time) + INTERVAL '2 minutes' * floor(EXTRACT(minute FROM wm.time) / 2) as bucket,
+				wm.interface_name,
+				MAX(wm.connected_peers) as max_peers
+			FROM wireguard_metrics_timeseries wm
+			JOIN wireguard_interfaces wi ON wm.interface_name = wi.interface_name
+			WHERE wm.time >= NOW() - INTERVAL '1 hour'
+			  AND wi.agent_id = $1
+			  AND wm.peer_public_key IS NULL
+			  AND wm.connected_peers >= 0
+			GROUP BY bucket, wm.interface_name
+		),
+		wg_bucket_totals AS (
+			SELECT bucket, COALESCE(SUM(max_peers), 0)::int as ts_clients
+			FROM wg_buckets
+			GROUP BY bucket
+		),
+		-- Peers on interfaces without timeseries data (e.g. overlay_providers)
+		wg_non_ts_peers AS (
+			SELECT COALESCE(COUNT(*), 0)::int as extra_peers
+			FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+			WHERE wp.is_connected = true
+			  AND wi.agent_id = $1
+			  AND NOT EXISTS (
+				SELECT 1 FROM wireguard_metrics_timeseries wm
+				WHERE wm.interface_name = wi.interface_name
+				  AND wm.peer_public_key IS NULL
+				  AND wm.time >= NOW() - INTERVAL '1 hour'
+			  )
+		)
+		SELECT bucket, (ts_clients + COALESCE((SELECT extra_peers FROM wg_non_ts_peers), 0))::int as wg_clients
+		FROM wg_bucket_totals
+		ORDER BY bucket ASC
+		LIMIT 30
+	`
+
+	rows, err := db.QueryContext(r.Context(), wgQuery, agentID)
+	if err != nil {
+		log.Printf("[ERROR] Failed to query WG client history for agent %s: %v", agentID, err)
+		http.Error(w, "Failed to query client history", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	var dataPoints []ClientHistoryPoint
+	for rows.Next() {
+		var point ClientHistoryPoint
+		if err := rows.Scan(&point.Timestamp, &point.WireguardClients); err != nil {
+			continue
+		}
+		dataPoints = append(dataPoints, point)
+	}
+
+	// OpenVPN current count for this agent (no time-series available)
+	// Includes regular clients + overlay exit points (connected = has network_namespace)
+	var ovpnCount int
+	ovpnQuery := `SELECT (
+		SELECT COUNT(*) FROM openvpn_clients oc
+		JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+		WHERE oc.is_connected = true AND oi.agent_id = $1
+	) + (
+		SELECT COUNT(*) FROM openvpn_overlay_exits ooe
+		JOIN openvpn_overlay_providers oop ON ooe.provider_id = oop.id
+		WHERE ooe.network_namespace IS NOT NULL AND ooe.network_namespace != ''
+		  AND oop.agent_id = $1
+	)`
+	_ = db.QueryRowContext(r.Context(), ovpnQuery, agentID).Scan(&ovpnCount)
+
+	// IPSec current count for this agent (no time-series available)
+	// Includes regular connections + overlay exit points (connected = has network_namespace)
+	var ipsecCount int
+	ipsecQuery := `SELECT (
+		SELECT COUNT(*) FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.is_connected = true AND ii.agent_id = $1
+	) + (
+		SELECT COUNT(*) FROM ipsec_overlay_exits ioe
+		JOIN ipsec_overlay_providers iop ON ioe.provider_id = iop.id
+		WHERE ioe.network_namespace IS NOT NULL AND ioe.network_namespace != ''
+		  AND iop.agent_id = $1
+	)`
+	_ = db.QueryRowContext(r.Context(), ipsecQuery, agentID).Scan(&ipsecCount)
+
+	// Fill in OVPN/IPSec counts and compute totals
+	for i := range dataPoints {
+		dataPoints[i].OpenvpnClients = ovpnCount
+		dataPoints[i].IpsecClients = ipsecCount
+		dataPoints[i].TotalClients = dataPoints[i].WireguardClients + ovpnCount + ipsecCount
+	}
+
+	// If no WG timeseries data, generate a single current-state point
+	if len(dataPoints) == 0 {
+		var wgCount int
+		wgCurrentQuery := `SELECT COUNT(*) FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+			WHERE wp.is_connected = true AND wi.agent_id = $1`
+		_ = db.QueryRowContext(r.Context(), wgCurrentQuery, agentID).Scan(&wgCount)
+
+		if wgCount > 0 || ovpnCount > 0 || ipsecCount > 0 {
+			dataPoints = append(dataPoints, ClientHistoryPoint{
+				Timestamp:        time.Now(),
+				WireguardClients: wgCount,
+				OpenvpnClients:   ovpnCount,
+				IpsecClients:     ipsecCount,
+				TotalClients:     wgCount + ovpnCount + ipsecCount,
+			})
+		}
+	}
+
+	response := map[string]interface{}{
+		"agent_id": agentID,
+		"data":     dataPoints,
+		"count":    len(dataPoints),
+		"range":    "1h",
+	}
+
+	h.sendJSON(w, response)
+}

@@ -297,28 +297,48 @@ func (g *Gateway) handleGetAllAgentsHealthRanking(w http.ResponseWriter, r *http
 }
 
 // handleGetLatencySummary returns aggregated latency data for mini chart visualization
-// No required params - returns last 20 data points aggregated per minute
-// GET /api/v1/sites/latency/summary
+// Optional param: agent_id - filter to a specific agent
+// GET /api/v1/sites/latency/summary[?agent_id=xxx]
 func (g *Gateway) handleGetLatencySummary(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	db := g.dbManager.GetDB()
+	agentID := r.URL.Query().Get("agent_id")
 
 	// Query last 20 minutes of aggregated latency data (1 point per minute)
-	query := `
-		SELECT
-			date_trunc('minute', timestamp) as minute,
-			AVG(latency_ms) as avg_latency
-		FROM site_gateway_latency
-		WHERE timestamp >= NOW() - INTERVAL '20 minutes'
-			AND measurement_success = true
-		GROUP BY date_trunc('minute', timestamp)
-		ORDER BY minute ASC
-		LIMIT 20
-	`
+	var query string
+	var args []interface{}
 
-	rows, err := db.QueryContext(ctx, query)
+	if agentID != "" {
+		query = `
+			SELECT
+				date_trunc('minute', timestamp) as minute,
+				AVG(latency_ms) as avg_latency
+			FROM site_gateway_latency
+			WHERE timestamp >= NOW() - INTERVAL '20 minutes'
+				AND measurement_success = true
+				AND agent_id = $1
+			GROUP BY date_trunc('minute', timestamp)
+			ORDER BY minute ASC
+			LIMIT 20
+		`
+		args = append(args, agentID)
+	} else {
+		query = `
+			SELECT
+				date_trunc('minute', timestamp) as minute,
+				AVG(latency_ms) as avg_latency
+			FROM site_gateway_latency
+			WHERE timestamp >= NOW() - INTERVAL '20 minutes'
+				AND measurement_success = true
+			GROUP BY date_trunc('minute', timestamp)
+			ORDER BY minute ASC
+			LIMIT 20
+		`
+	}
+
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get latency summary: %v", err)
 		http.Error(w, "Failed to retrieve latency summary", http.StatusInternalServerError)

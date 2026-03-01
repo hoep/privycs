@@ -620,14 +620,100 @@
                 </div>
               </div>
 
-              <!-- Per-Agent Bandwidth Chart -->
+              <!-- Per-Agent Mini Charts: CPU/Memory | Bandwidth | Latency | Connected Clients -->
               <div v-if="server.status === 'online'" class="mt-3 pt-3 border-t border-border">
-                <BandwidthEChart
-                  :agent-id="server.id"
-                  :auto-refresh="true"
-                  :refresh-interval="10000"
-                  :data-limit="30"
-                />
+                <div class="grid grid-cols-4 gap-3">
+                  <!-- CPU/Memory Sub-Card -->
+                  <div class="bg-surface rounded-lg border border-border p-3">
+                    <div class="flex items-center justify-between mb-2">
+                      <div class="text-[10px] text-text-tertiary font-medium uppercase tracking-wide">CPU / Memory</div>
+                      <div class="flex items-center space-x-2">
+                        <div class="flex items-center space-x-1">
+                          <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[0] }"></span>
+                          <span class="text-[9px] text-text-tertiary">CPU</span>
+                        </div>
+                        <div class="flex items-center space-x-1">
+                          <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[3] || chartAccentColors[2] }"></span>
+                          <span class="text-[9px] text-text-tertiary">MEM</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="h-[140px]">
+                      <AgentSystemMiniChart
+                        :agent-id="server.id"
+                        :auto-refresh="true"
+                        :refresh-interval="10000"
+                      />
+                    </div>
+                  </div>
+                  <!-- Bandwidth Sub-Card -->
+                  <div class="bg-surface rounded-lg border border-border p-3">
+                    <div class="flex items-center justify-between mb-2">
+                      <div class="text-[10px] text-text-tertiary font-medium uppercase tracking-wide">Bandwidth</div>
+                      <div class="flex items-center space-x-2">
+                        <div class="flex items-center space-x-1">
+                          <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[3] || chartAccentColors[2] }"></span>
+                          <span class="text-[9px] text-text-tertiary">TX</span>
+                        </div>
+                        <div class="flex items-center space-x-1">
+                          <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[0] }"></span>
+                          <span class="text-[9px] text-text-tertiary">RX</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="h-[140px]">
+                      <BandwidthEChart
+                        :agent-id="server.id"
+                        :auto-refresh="true"
+                        :refresh-interval="10000"
+                        :data-limit="20"
+                      />
+                    </div>
+                  </div>
+                  <!-- Latency Sub-Card -->
+                  <div class="bg-surface rounded-lg border border-border p-3">
+                    <div class="flex items-center justify-between mb-2">
+                      <div class="text-[10px] text-text-tertiary font-medium uppercase tracking-wide">Latency</div>
+                      <div class="flex items-center space-x-1">
+                        <span class="inline-block w-2 h-2 rounded-sm" :style="{ backgroundColor: chartAccentColors[0] }"></span>
+                        <span class="text-[9px] text-text-tertiary">ms</span>
+                      </div>
+                    </div>
+                    <div class="h-[140px]">
+                      <SitesLatencyMiniChart
+                        :data="agentLatencyData[server.id] || []"
+                        height="140px"
+                      />
+                    </div>
+                  </div>
+                  <!-- Connected Clients Sub-Card -->
+                  <div class="bg-surface rounded-lg border border-border p-3">
+                    <div class="flex items-center justify-between mb-2">
+                      <div class="text-[10px] text-text-tertiary font-medium uppercase tracking-wide">Connected Clients</div>
+                      <div class="flex items-center space-x-2">
+                        <div class="flex items-center space-x-1">
+                          <span class="inline-block w-2 h-2 rounded-sm" style="background-color: #88171A;"></span>
+                          <span class="text-[9px] text-text-tertiary">WG</span>
+                        </div>
+                        <div class="flex items-center space-x-1">
+                          <span class="inline-block w-2 h-2 rounded-sm" style="background-color: #EA7E20;"></span>
+                          <span class="text-[9px] text-text-tertiary">OVPN</span>
+                        </div>
+                        <div class="flex items-center space-x-1">
+                          <span class="inline-block w-2 h-2 rounded-sm" style="background-color: #3B82F6;"></span>
+                          <span class="text-[9px] text-text-tertiary">IPSec</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="h-[140px]">
+                      <AgentClientsStackedMiniChart
+                        :agent-id="server.id"
+                        :auto-refresh="true"
+                        :refresh-interval="15000"
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -688,6 +774,11 @@ import SiteHealth from './servers/SiteHealth.vue'
 import AgentEnrollment from './servers/AgentEnrollment.vue'
 import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
+import AgentClientsStackedMiniChart from '@/components/charts/AgentClientsStackedMiniChart.vue'
+import AgentSystemMiniChart from '@/components/charts/AgentSystemMiniChart.vue'
+import { useChartTheme } from '@/composables/useChartTheme'
+
+const { themeColors: chartAccentColors } = useChartTheme()
 
 // Tab management
 const activeTab = ref('overview')
@@ -753,6 +844,9 @@ const healthRankingLoading = ref(false)
 
 // Latency history for mini chart in Sites card
 const sitesLatencyHistory = ref([])
+
+// Per-agent latency history for individual agent charts
+const agentLatencyData = ref<Record<string, any[]>>({})
 
 // Binary update state
 const gatewayVersion = ref('')
@@ -1035,6 +1129,21 @@ const loadSitesLatencyHistory = async () => {
   }
 }
 
+// Load per-agent latency data for individual agent charts
+const loadAgentLatencyData = async () => {
+  const onlineServers = servers.value.filter(s => s.status === 'online')
+  await Promise.all(onlineServers.map(async (server) => {
+    try {
+      const response = await apiRequest(`/api/v1/sites/latency/summary?agent_id=${server.id}`)
+      if (response?.data_points && response.data_points.length > 0) {
+        agentLatencyData.value[server.id] = response.data_points
+      }
+    } catch {
+      // Silently skip agents with no latency data
+    }
+  }))
+}
+
 // Format bandwidth using same function as chart
 // Bandwidth can never be negative, so we always use absolute value
 const formatBandwidth = (bytes) => {
@@ -1184,11 +1293,18 @@ onMounted(() => {
   loadSitesLatencyHistory() // Load latency summary for mini chart
   loadBinaryUpdateStatus() // Load gateway version for agent update checks
   loadInitialBandwidthHistory() // Load initial 50 values, then WebSocket takes over
+  // Load per-agent latency data once servers are available
+  watch(() => servers.value.length, (len) => {
+    if (len > 0) loadAgentLatencyData()
+  }, { immediate: true })
   // Note: useAgentMetrics automatically starts fetching data on mount
   // Note: useRealtimeMetrics automatically connects WebSocket on mount
 
   // Refresh latency chart data every 30 seconds
-  latencyInterval = setInterval(loadSitesLatencyHistory, 30000)
+  latencyInterval = setInterval(() => {
+    loadSitesLatencyHistory()
+    loadAgentLatencyData()
+  }, 30000)
 })
 
 onUnmounted(() => {
