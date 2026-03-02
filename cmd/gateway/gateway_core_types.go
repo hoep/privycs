@@ -134,6 +134,8 @@ type Gateway struct {
 	// IPSec disconnect debouncing - delays routing teardown to survive reconnect cycles
 	ipsecDisconnectTimers map[int]*ipsecPendingDisconnect // key: connectionID
 	ipsecDisconnectMu     sync.Mutex
+	// Client IP change rerouter - debounces border-crossing reroute evaluations
+	ipChangeRerouter *ClientIPChangeRerouter
 }
 
 // ipsecPendingDisconnect tracks a pending routing teardown with the VIPs that routing was set up for

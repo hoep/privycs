@@ -179,6 +179,20 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 				existing.RemoteAddress = sa.RemoteAddress
 				m.sendConnectedEvent(existing)
 			}
+
+			// Check if RemoteAddress changed (border-crossing scenario).
+			// When a client crosses a country border, the tunnel survives via
+			// IKE MOBIKE or DPD-triggered reauth, but the client's public IP
+			// changes. Send a dedicated IP change event so the gateway can
+			// re-evaluate geo/latency-based routing without a full reconnect cycle.
+			remoteIPChanged := sa.RemoteAddress != "" && existing.RemoteAddress != "" && sa.RemoteAddress != existing.RemoteAddress
+			if remoteIPChanged {
+				logger.Info("IPSec SA remote IP changed: %s %s -> %s (vip=%s), triggering reroute evaluation",
+					sa.ConnectionName, existing.RemoteAddress, sa.RemoteAddress, sa.VirtualIP)
+				m.sendIPChangedEvent(existing, sa.RemoteAddress)
+				existing.RemoteAddress = sa.RemoteAddress
+			}
+
 			existing.LastSeen = time.Now()
 		}
 	}
@@ -494,6 +508,34 @@ func (m *ipsecSAMonitor) sendConnectedEvent(sa *ipsecSAState) {
 			ipv6Info = fmt.Sprintf(", vip6=%s", sa.VirtualIPv6)
 		}
 		logger.Info("Sent ipsec_client_connected: connection=%s, vip=%s%s, remote=%s", sa.ConnectionName, sa.VirtualIP, ipv6Info, sa.RemoteAddress)
+	}
+}
+
+// sendIPChangedEvent sends ipsec_client_ip_changed to gateway when a client's
+// public IP changes (border-crossing scenario) without a full disconnect/reconnect
+func (m *ipsecSAMonitor) sendIPChangedEvent(sa *ipsecSAState, newRemoteAddr string) {
+	data := map[string]interface{}{
+		"connection_name": sa.ConnectionName,
+		"remote_id":       sa.RemoteID,
+		"virtual_ip":      sa.VirtualIP,
+		"previous_ip":     sa.RemoteAddress,
+		"new_ip":          newRemoteAddr,
+	}
+	if sa.VirtualIPv6 != "" {
+		data["virtual_ip_ipv6"] = sa.VirtualIPv6
+	}
+
+	msg := GatewayMessage{
+		Type:      "ipsec_client_ip_changed",
+		Timestamp: time.Now(),
+		Data:      data,
+	}
+
+	if err := m.agent.sendMessage(msg); err != nil {
+		logger.Error("Failed to send ipsec_client_ip_changed event: %v", err)
+	} else {
+		logger.Info("Sent ipsec_client_ip_changed: connection=%s, %s -> %s (vip=%s)",
+			sa.ConnectionName, sa.RemoteAddress, newRemoteAddr, sa.VirtualIP)
 	}
 }
 

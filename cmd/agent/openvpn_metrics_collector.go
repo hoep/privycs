@@ -249,6 +249,23 @@ func (c *OpenVPNMetricsCollector) detectClientEvents(iface *OpenVPNInterfaceStat
 		}
 	}
 
+	// Detect IP changes for existing clients (border-crossing scenario).
+	// When a VPN client crosses a country border, the tunnel survives but the
+	// client's public IP changes. We detect this by comparing RealAddress
+	// (host:port) between polling cycles and notify the gateway so it can
+	// re-evaluate geo/latency-based routing without a full disconnect/reconnect.
+	for cn, current := range currentClients {
+		if previous, existed := previousClients[cn]; existed {
+			currentIP := extractIPFromRealAddress(current.RealAddress)
+			previousIP := extractIPFromRealAddress(previous.RealAddress)
+			if currentIP != "" && previousIP != "" && currentIP != previousIP {
+				log.Printf("[INFO] agent: OpenVPN client IP changed: %s on %s (%s -> %s)",
+					cn, iface.Name, previousIP, currentIP)
+				c.sendClientIPChangedEvent(iface.Name, current, previousIP)
+			}
+		}
+	}
+
 	// Update previous clients for next cycle (thread-safe)
 	c.mutex.Lock()
 	iface.PreviousClients = currentClients
@@ -286,6 +303,56 @@ func (c *OpenVPNMetricsCollector) sendClientDisconnectEvent(interfaceName string
 		},
 	})
 	log.Printf("[INFO] agent: Sent openvpn_client_disconnect event for %s from %s", client.CommonName, interfaceName)
+}
+
+// sendClientIPChangedEvent sends openvpn_client_ip_changed event to Gateway
+// when an existing client's public IP changes (e.g., border crossing)
+func (c *OpenVPNMetricsCollector) sendClientIPChangedEvent(interfaceName string, client *OpenVPNClientSnapshot, previousIP string) {
+	c.agent.SendMessage(GatewayMessage{
+		Type: "openvpn_client_ip_changed",
+		Data: map[string]interface{}{
+			"interface_name":  interfaceName,
+			"client_name":    client.CommonName,
+			"common_name":    client.CommonName,
+			"real_address":   client.RealAddress,
+			"virtual_address": client.VirtualAddress,
+			"previous_ip":    previousIP,
+			"connected_since": client.ConnectedSince,
+			"timestamp":      time.Now().Unix(),
+		},
+	})
+	log.Printf("[INFO] agent: Sent openvpn_client_ip_changed event for %s on %s (prev=%s)", client.CommonName, interfaceName, previousIP)
+}
+
+// extractIPFromRealAddress extracts the IP portion from an OpenVPN RealAddress.
+// Handles formats: "1.2.3.4:port", "udp:1.2.3.4:port", "udp6:[::1]:port", etc.
+func extractIPFromRealAddress(addr string) string {
+	if addr == "" {
+		return ""
+	}
+
+	// Remove protocol prefix (udp:, udp6:, tcp:, tcp6:)
+	cleaned := addr
+	if idx := strings.Index(cleaned, ":"); idx != -1 {
+		prefix := cleaned[:idx]
+		if prefix == "udp" || prefix == "udp6" || prefix == "tcp" || prefix == "tcp6" {
+			cleaned = cleaned[idx+1:]
+		}
+	}
+
+	// Handle IPv6 in brackets: [IPv6]:port -> IPv6
+	if strings.HasPrefix(cleaned, "[") {
+		if endBracket := strings.Index(cleaned, "]"); endBracket != -1 {
+			return cleaned[1:endBracket]
+		}
+	}
+
+	// Handle IPv4:port -> IPv4
+	if lastColon := strings.LastIndex(cleaned, ":"); lastColon != -1 {
+		return cleaned[:lastColon]
+	}
+
+	return cleaned
 }
 
 // ============================================================================

@@ -238,6 +238,16 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Received ipsec_metrics from agent %s", agent.ID)
 		go g.handleIPSecMetrics(agent, msg)
 
+	// VPN Client IP Change Events (border-crossing auto-rerouting)
+	case "openvpn_client_ip_changed":
+		// Agent detected OpenVPN client public IP change (border crossing)
+		logger.Info("Received openvpn_client_ip_changed from agent %s", agent.ID)
+		go g.handleOpenVPNClientIPChanged(agent, msg)
+	case "ipsec_client_ip_changed":
+		// Agent detected IPSec client public IP change (border crossing)
+		logger.Info("Received ipsec_client_ip_changed from agent %s", agent.ID)
+		go g.handleIPSecClientIPChanged(agent, msg)
+
 	// System Updates Messages (apt package management)
 	case "update_check_result":
 		logger.Debug("Received update_check_result from agent %s", agent.ID)
