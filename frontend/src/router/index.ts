@@ -773,6 +773,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'Data Retention' }
           },
           {
+            path: 'dns',
+            name: 'settings-dns',
+            component: () => import('@/views/settings/DnsSettingsView.vue'),
+            meta: { requiresAuth: true, title: 'DNS Configuration' }
+          },
+          {
             path: 'threat-intel',
             name: 'settings-threat-intel',
             component: () => import('@/views/settings/ThreatIntelSettings.vue'),

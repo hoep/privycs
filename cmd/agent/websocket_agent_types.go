@@ -23,6 +23,8 @@ type WebSocketAgent struct {
 	mutex                    sync.RWMutex
 	writeMutex               sync.Mutex
 	connectMutex             sync.Mutex                // Prevents concurrent reconnection attempts
+	lastMessageAt            time.Time                 // Timestamp of last received message (for liveness check)
+	lastMessageMutex         sync.RWMutex              // Protects lastMessageAt
 	lastFirewallAppliedState json.RawMessage           // Last applied firewall state for drift detection
 	runtimeConfig            *AgentRuntimeConfig       // Runtime config received from Gateway
 	runtimeConfigMutex       sync.RWMutex              // Protects runtimeConfig

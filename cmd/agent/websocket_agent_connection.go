@@ -72,6 +72,35 @@ func (w *WebSocketAgent) connect() error {
 	w.conn = conn
 	w.mutex.Unlock()
 
+	// Initialize liveness tracker
+	w.lastMessageMutex.Lock()
+	w.lastMessageAt = time.Now()
+	w.lastMessageMutex.Unlock()
+
+	// Configure Ping/Pong for connection health detection
+	// This is critical for detecting gateway restarts on remote agents
+	// Note: Gateway HeartbeatInterval is 60s, agent heartbeat is 30s.
+	// pongWait must be long enough to not expire between normal messages,
+	// but short enough to detect a dead gateway quickly.
+	pingInterval := 20 * time.Second
+	pongWait := 45 * time.Second // Must be > pingInterval, allows 2 missed pings
+
+	// Set initial read deadline - will be extended by each pong
+	if err := conn.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
+		logger.Warning("Failed to set initial read deadline: %v", err)
+	}
+
+	// PongHandler resets the read deadline when we receive a pong from gateway
+	conn.SetPongHandler(func(appData string) error {
+		if err := conn.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
+			logger.Warning("Failed to reset read deadline on pong: %v", err)
+		}
+		return nil
+	})
+
+	// Start ping sender to detect dead connections
+	go w.pingSender(pingInterval)
+
 	// CRITICAL: Drain any stale auth response from previous connection attempt
 	// This prevents reading an old auth result when reconnecting
 	select {
@@ -157,7 +186,12 @@ func (w *WebSocketAgent) messageHandler() {
 			logger.Info("DEBUG: messageHandler STOPPED - shutting down, no reconnect")
 		default:
 			logger.Info("DEBUG: messageHandler STOPPED - triggering reconnect")
-			w.reconnectCh <- true
+			// Non-blocking send to prevent deadlock if reconnectCh already has a signal
+			select {
+			case w.reconnectCh <- true:
+			default:
+				logger.Debug("reconnectCh already has pending signal, skipping")
+			}
 		}
 	}()
 
@@ -179,6 +213,14 @@ func (w *WebSocketAgent) messageHandler() {
 			logger.Debug("messageHandler EXIT - ReadJSON error: %v", err)
 			return
 		}
+
+		// Extend read deadline on every received message (connection is alive)
+		_ = conn.SetReadDeadline(time.Now().Add(45 * time.Second))
+
+		// Track last message time for application-level liveness check
+		w.lastMessageMutex.Lock()
+		w.lastMessageAt = time.Now()
+		w.lastMessageMutex.Unlock()
 
 		logger.Debug("messageHandler received message type: %s", msg.Type)
 
@@ -234,6 +276,8 @@ func (w *WebSocketAgent) messageHandler() {
 		// DNS Configuration Management (CoreDNS)
 		case "dns_config_sync":
 			w.handleDNSConfigSyncMessage(msg)
+		case "dns_test":
+			w.handleDNSTest(msg)
 		// Log Rotation Configuration Management (CrowdSec/Suricata)
 		case "log_rotation_config_sync":
 			w.handleLogRotationConfigSyncMessage(msg)
@@ -392,12 +436,18 @@ func (w *WebSocketAgent) connectionManager() {
 			logger.Info("DEBUG: Connection lost, attempting to reconnect...")
 
 			w.mutex.Lock()
-			// Fixed: Don't aggressively reset authenticated - let auth process handle it
+			w.authenticated = false // CRITICAL: Stop other goroutines from trying to send
 			if w.conn != nil {
 				_ = w.conn.Close()
 				w.conn = nil
 			}
 			w.mutex.Unlock()
+
+			// Drain any queued reconnect signals to prevent stale signal loops
+			select {
+			case <-w.reconnectCh:
+			default:
+			}
 
 			// Wait before reconnecting
 			time.Sleep(w.config.ReconnectInterval)
@@ -430,27 +480,85 @@ func (w *WebSocketAgent) connectionManager() {
 				// Not shutting down, proceed
 			}
 
-			// Only check if connection is completely dead (nil), don't check auth status
-			// Auth status gets set asynchronously after connect, so checking it here causes premature disconnects
 			w.mutex.RLock()
-			connectionExists := w.conn != nil
+			conn := w.conn
 			w.mutex.RUnlock()
 
-			logger.Info("DEBUG: connectionManager - periodic check: conn exists = %v", connectionExists)
-
-			if !connectionExists {
-				logger.Info("DEBUG: Connection check: no connection object, attempting to reconnect...")
-
-				// Attempt to reconnect
+			if conn == nil {
+				logger.Info("Connection check: no connection object, attempting to reconnect...")
 				if err := w.connect(); err != nil {
 					logger.Debug("Periodic reconnection failed: %v", err)
 				} else {
-					logger.Info("DEBUG: Periodic reconnection successful!")
+					logger.Info("Periodic reconnection successful!")
+				}
+			} else {
+				// Application-level liveness check: if no message received for >45s,
+				// the connection is likely dead (e.g. nginx holding a stale proxy connection).
+				// Force-close it and directly attempt reconnect (don't wait for messageHandler).
+				w.lastMessageMutex.RLock()
+				lastMsg := w.lastMessageAt
+				w.lastMessageMutex.RUnlock()
+
+				if !lastMsg.IsZero() && time.Since(lastMsg) > 45*time.Second {
+					logger.Warning("No message received for %v - connection presumed dead, forcing reconnect",
+						time.Since(lastMsg).Round(time.Second))
+					w.mutex.Lock()
+					w.authenticated = false
+					if w.conn != nil {
+						_ = w.conn.Close()
+						w.conn = nil
+					}
+					w.mutex.Unlock()
+
+					// Don't wait for messageHandler to exit — directly attempt reconnect
+					time.Sleep(2 * time.Second) // Brief pause before reconnect
+					if err := w.connect(); err != nil {
+						logger.Debug("Liveness reconnection failed: %v", err)
+					} else {
+						logger.Info("Liveness reconnection successful!")
+					}
 				}
 			}
 
 		case <-w.stopCh:
 			logger.Info("DEBUG: connectionManager - shutdown signal received, exiting")
+			return
+		}
+	}
+}
+
+// pingSender sends WebSocket ping frames at regular intervals to detect dead connections.
+// If the gateway is unreachable, the pong will not arrive, the read deadline expires,
+// and messageHandler exits with a read error — triggering automatic reconnection.
+func (w *WebSocketAgent) pingSender(interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			w.mutex.RLock()
+			conn := w.conn
+			w.mutex.RUnlock()
+
+			if conn == nil {
+				return
+			}
+
+			if err := conn.WriteControl(websocket.PingMessage, []byte{}, time.Now().Add(5*time.Second)); err != nil {
+				logger.Warning("Ping write failed - forcing connection close for reconnect: %v", err)
+				// CRITICAL: Force-close the connection so messageHandler exits and triggers reconnect.
+				// Without this, pingSender exits silently and the dead connection lingers.
+				w.mutex.Lock()
+				w.authenticated = false
+				if w.conn != nil {
+					_ = w.conn.Close()
+					w.conn = nil
+				}
+				w.mutex.Unlock()
+				return
+			}
+		case <-w.stopCh:
 			return
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -59,6 +60,7 @@ func NewDNSAPIHandler(getDB func() *sql.DB, gateway *Gateway) *DNSAPIHandler {
 
 // HandleGetDNSConfig returns DNS configuration for a specific agent
 // GET /api/v1/sites/{agent_id}/dns
+// Extended to also return dns_server_mode and dns_ipv4_primary/secondary from agent_configurations
 func (h *DNSAPIHandler) HandleGetDNSConfig(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
@@ -87,7 +89,27 @@ func (h *DNSAPIHandler) HandleGetDNSConfig(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	h.writeJSON(w, &DNSConfigResponse{Success: true, Config: config})
+	// Also fetch dns_server_mode and DNS servers from agent_configurations
+	var dnsServerMode string
+	var dnsPrimary, dnsSecondary sql.NullString
+	err = h.getDB().QueryRowContext(ctx,
+		`SELECT dns_server_mode, dns_ipv4_primary, dns_ipv4_secondary
+		 FROM agent_configurations WHERE agent_id = $1`, agentID).Scan(
+		&dnsServerMode, &dnsPrimary, &dnsSecondary)
+	if err != nil {
+		// Not fatal - agent_configurations row might not exist yet
+		dnsServerMode = "custom"
+	}
+
+	response := map[string]interface{}{
+		"success":           true,
+		"config":            config,
+		"dns_server_mode":   dnsServerMode,
+		"dns_ipv4_primary":  dnsPrimary.String,
+		"dns_ipv4_secondary": dnsSecondary.String,
+	}
+
+	h.writeJSON(w, response)
 }
 
 // HandleCreateDNSConfig creates a new DNS configuration for an agent
@@ -138,6 +160,7 @@ func (h *DNSAPIHandler) HandleCreateDNSConfig(w http.ResponseWriter, r *http.Req
 
 // HandleUpdateDNSConfig updates an existing DNS configuration
 // PUT /api/v1/sites/{agent_id}/dns
+// Also accepts dns_server_mode, custom_dns_primary, custom_dns_secondary to update agent_configurations
 func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
@@ -154,11 +177,27 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	var req UpdateDNSConfigRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	// Decode into a map first to handle both CoreDNS config and DNS server mode fields
+	var rawReq map[string]interface{}
+	if err := json.NewDecoder(r.Body).Decode(&rawReq); err != nil {
 		h.writeError(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
+
+	// Extract dns_server_mode fields (handled separately from CoreDNS config)
+	dnsServerMode, hasMode := rawReq["dns_server_mode"].(string)
+	customDNSPrimary, _ := rawReq["custom_dns_primary"].(string)
+	customDNSSecondary, _ := rawReq["custom_dns_secondary"].(string)
+
+	// Remove dns_server fields before passing to CoreDNS config update
+	delete(rawReq, "dns_server_mode")
+	delete(rawReq, "custom_dns_primary")
+	delete(rawReq, "custom_dns_secondary")
+
+	// Re-encode remaining fields for CoreDNS config update
+	reqJSON, _ := json.Marshal(rawReq)
+	var req UpdateDNSConfigRequest
+	json.Unmarshal(reqJSON, &req)
 
 	updatedBy := getDNSUserFromContext(r)
 
@@ -167,6 +206,62 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 		log.Printf("[ERROR] Failed to update DNS config for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to update DNS configuration", http.StatusInternalServerError)
 		return
+	}
+
+	// Update dns_server_mode and DNS servers in agent_configurations if provided
+	if hasMode && (dnsServerMode == "privycs" || dnsServerMode == "custom") {
+		if dnsServerMode == "privycs" {
+			// Look up agent's own IP and set it as the DNS server
+			// Try agent_public_ip first, fall back to the agent's internal IP from connected agents
+			var agentIP sql.NullString
+			h.getDB().QueryRowContext(ctx,
+				`SELECT agent_public_ip FROM agent_configurations WHERE agent_id = $1`,
+				agentID).Scan(&agentIP)
+			if agentIP.Valid && agentIP.String != "" {
+				customDNSPrimary = agentIP.String
+			} else {
+				// Fallback: use the agent's internal IP from connected agent state
+				h.gateway.agentsMutex.RLock()
+				if agent, ok := h.gateway.agents[agentID]; ok && agent.RemoteAddr != "" {
+					// RemoteAddr is "ip:port", extract just the IP
+					parts := strings.SplitN(agent.RemoteAddr, ":", 2)
+					if len(parts) > 0 && parts[0] != "" {
+						customDNSPrimary = parts[0]
+					}
+				}
+				h.gateway.agentsMutex.RUnlock()
+
+				// Final fallback: try wireguard_interfaces address for this agent
+				if customDNSPrimary == "" {
+					var wgAddr sql.NullString
+					h.getDB().QueryRowContext(ctx,
+						`SELECT address FROM wireguard_interfaces
+						 WHERE agent_id = $1 AND status = 'active'
+						 ORDER BY interface_name LIMIT 1`,
+						agentID).Scan(&wgAddr)
+					if wgAddr.Valid && wgAddr.String != "" {
+						// Address format is "10.100.10.150/24", strip the mask
+						if idx := strings.Index(wgAddr.String, "/"); idx > 0 {
+							customDNSPrimary = wgAddr.String[:idx]
+						} else {
+							customDNSPrimary = wgAddr.String
+						}
+					}
+				}
+			}
+			customDNSSecondary = ""
+		}
+		_, err = h.getDB().ExecContext(ctx,
+			`UPDATE agent_configurations
+			 SET dns_server_mode = $1, dns_ipv4_primary = $2, dns_ipv4_secondary = $3
+			 WHERE agent_id = $4`,
+			dnsServerMode, customDNSPrimary, customDNSSecondary, agentID)
+		if err != nil {
+			log.Printf("[WARN] Failed to update dns_server_mode for agent %s: %v", agentID, err)
+		} else {
+			log.Printf("[INFO] DNS server mode updated for agent %s: mode=%s, primary=%s",
+				agentID, dnsServerMode, customDNSPrimary)
+		}
 	}
 
 	log.Printf("[INFO] DNS configuration updated for agent %s by %v", agentID, updatedBy)
@@ -373,6 +468,51 @@ func (h *DNSAPIHandler) writeError(w http.ResponseWriter, message string, status
 		"success": false,
 		"error":   message,
 	})
+}
+
+// HandleDNSTest runs a DNS resolution test via the agent
+// POST /api/v1/sites/{agent_id}/dns/test
+func (h *DNSAPIHandler) HandleDNSTest(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+	if agentID == "" || !isValidAgentID(agentID) {
+		h.writeError(w, "invalid agent_id", http.StatusBadRequest)
+		return
+	}
+
+	var req struct {
+		DNSServer  string `json:"dns_server"`
+		TestDomain string `json:"test_domain"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.writeError(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.DNSServer == "" {
+		h.writeError(w, "dns_server is required", http.StatusBadRequest)
+		return
+	}
+	if req.TestDomain == "" {
+		req.TestDomain = "google.com"
+	}
+
+	if h.gateway == nil {
+		h.writeError(w, "gateway not available", http.StatusServiceUnavailable)
+		return
+	}
+
+	result, err := h.gateway.SendDNSTestToAgent(agentID, req.DNSServer, req.TestDomain)
+	if err != nil {
+		log.Printf("[ERROR] DNS test failed for agent %s: %v", agentID, err)
+		h.writeJSON(w, map[string]interface{}{
+			"success": false,
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	h.writeJSON(w, result)
 }
 
 func getDNSUserFromContext(r *http.Request) *string {

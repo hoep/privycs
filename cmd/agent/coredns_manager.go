@@ -65,7 +65,18 @@ type CoreDNSConfig struct {
 	CoreDNSPort         int                 `json:"coredns_port"`
 	PrometheusPort      int                 `json:"coredns_prometheus_port"`
 	HealthPort          int                 `json:"coredns_health_port"`
-	BindMode            string              `json:"bind_mode"` // all, localhost, veth
+	BindMode            string              `json:"bind_mode"` // all, localhost, veth, internal
+	// Global DNS settings (from global_dns_settings table via Gateway)
+	GlobalDomainSuffix    string                    `json:"global_domain_suffix,omitempty"`
+	GlobalDomainSuffixes  []string                  `json:"global_domain_suffixes,omitempty"`
+	GlobalInternalRecords []GlobalInternalDNSRecord  `json:"global_internal_records,omitempty"`
+}
+
+// GlobalInternalDNSRecord represents a custom internal DNS entry from global settings
+type GlobalInternalDNSRecord struct {
+	Hostname string `json:"hostname"`
+	IP       string `json:"ip"`
+	Type     string `json:"type"` // "A" or "AAAA"
 }
 
 // CoreDNSZone represents a custom DNS zone

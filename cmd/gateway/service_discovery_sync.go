@@ -72,13 +72,31 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 		return
 	}
 
+	// Read domain suffixes from global DNS settings (configurable via /settings/dns)
+	globalDNS, err := GetGlobalDNSSettings(ctx, g.dbManager.GetDB())
+	domainSuffix := "privycs.internal" // fallback default
+	domainSuffixes := []string{"privycs.internal"}
+	var globalRecords []InternalDNSRecord
+	if err == nil && globalDNS.DomainSuffix != "" {
+		domainSuffix = globalDNS.DomainSuffix
+		domainSuffixes = globalDNS.DomainSuffixes
+		globalRecords = globalDNS.InternalDNSRecords
+	} else if err != nil {
+		logger.Warning("Failed to read global DNS settings, using default domain suffix: %v", err)
+	}
+	if len(domainSuffixes) == 0 {
+		domainSuffixes = []string{domainSuffix}
+	}
+
 	msg := GatewayMessage{
 		Type:      "service_dns_sync",
 		AgentID:   agentID,
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"dns_entries":   entries,
-			"domain_suffix": "privycs.internal",
+			"dns_entries":            entries,
+			"domain_suffix":          domainSuffix,
+			"domain_suffixes":        domainSuffixes,
+			"global_internal_records": globalRecords,
 		},
 	}
 
@@ -87,7 +105,7 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 		return
 	}
 
-	logger.Info("Sent service DNS sync to agent %s: %d entries", agentID, len(entries))
+	logger.Info("Sent service DNS sync to agent %s: %d entries (suffix: %s)", agentID, len(entries), domainSuffix)
 }
 
 // triggerHealthChecksForAgent sends health check requests to a specific agent

@@ -1,0 +1,208 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// GLOBAL DNS SETTINGS - DATABASE LAYER
+// ============================================================================
+//
+// Singleton table (id=1) for system-wide DNS configuration.
+// Controls domain suffix, internal DNS records, CoreDNS port, and bind mode.
+//
+// Used by:
+// - service_discovery_sync.go: reads domain_suffix for service DNS entries
+// - dns_websocket_handler.go: includes global settings in agent sync
+// - global_dns_settings_api.go: REST API for admin UI
+
+// GlobalDNSSettings represents the system-wide DNS configuration
+type GlobalDNSSettings struct {
+	ID                     int                `json:"id"`
+	DomainSuffix           string             `json:"domain_suffix"`
+	DomainSuffixes         []string           `json:"domain_suffixes"`
+	InternalDNSRecords     []InternalDNSRecord `json:"internal_dns_records"`
+	CoreDNSPort            int                `json:"coredns_port"`
+	BindMode               string             `json:"bind_mode"`
+	UpstreamForwardEnabled bool               `json:"upstream_forward_enabled"`
+	UpstreamForwardServers []string           `json:"upstream_forward_servers"`
+	CreatedAt              time.Time          `json:"created_at"`
+	UpdatedAt              time.Time          `json:"updated_at"`
+}
+
+// InternalDNSRecord represents a custom internal DNS entry
+type InternalDNSRecord struct {
+	Hostname string `json:"hostname"`
+	IP       string `json:"ip"`
+	Type     string `json:"type"` // "A" or "AAAA"
+}
+
+// GetGlobalDNSSettings retrieves the global DNS settings (singleton row)
+func GetGlobalDNSSettings(ctx context.Context, db *sql.DB) (*GlobalDNSSettings, error) {
+	query := `
+		SELECT id, domain_suffix, domain_suffixes, internal_dns_records, coredns_port,
+		       bind_mode, upstream_forward_enabled, upstream_forward_servers,
+		       created_at, updated_at
+		FROM global_dns_settings
+		WHERE id = 1`
+
+	var settings GlobalDNSSettings
+	var recordsJSON []byte
+	var suffixesJSON []byte
+	var forwardersJSON []byte
+
+	err := db.QueryRowContext(ctx, query).Scan(
+		&settings.ID,
+		&settings.DomainSuffix,
+		&suffixesJSON,
+		&recordsJSON,
+		&settings.CoreDNSPort,
+		&settings.BindMode,
+		&settings.UpstreamForwardEnabled,
+		&forwardersJSON,
+		&settings.CreatedAt,
+		&settings.UpdatedAt,
+	)
+	if err == sql.ErrNoRows {
+		// Return defaults if table exists but row doesn't
+		return &GlobalDNSSettings{
+			ID:                     1,
+			DomainSuffix:           "privycs.internal",
+			DomainSuffixes:         []string{"privycs.internal"},
+			InternalDNSRecords:     []InternalDNSRecord{},
+			CoreDNSPort:            53,
+			BindMode:               "internal",
+			UpstreamForwardEnabled: true,
+			UpstreamForwardServers: []string{},
+		}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get global DNS settings: %w", err)
+	}
+
+	// Parse JSONB records
+	if len(recordsJSON) > 0 {
+		if err := json.Unmarshal(recordsJSON, &settings.InternalDNSRecords); err != nil {
+			logger.Warning("Failed to parse internal_dns_records JSONB: %v", err)
+			settings.InternalDNSRecords = []InternalDNSRecord{}
+		}
+	} else {
+		settings.InternalDNSRecords = []InternalDNSRecord{}
+	}
+
+	// Parse domain suffixes
+	if len(suffixesJSON) > 0 {
+		if err := json.Unmarshal(suffixesJSON, &settings.DomainSuffixes); err != nil {
+			logger.Warning("Failed to parse domain_suffixes JSONB: %v", err)
+			settings.DomainSuffixes = []string{settings.DomainSuffix}
+		}
+	}
+	if len(settings.DomainSuffixes) == 0 {
+		settings.DomainSuffixes = []string{settings.DomainSuffix}
+	}
+	// Ensure backward compat: DomainSuffix = first suffix
+	settings.DomainSuffix = settings.DomainSuffixes[0]
+
+	// Parse upstream forward servers
+	if len(forwardersJSON) > 0 {
+		if err := json.Unmarshal(forwardersJSON, &settings.UpstreamForwardServers); err != nil {
+			logger.Warning("Failed to parse upstream_forward_servers JSONB: %v", err)
+			settings.UpstreamForwardServers = []string{}
+		}
+	} else {
+		settings.UpstreamForwardServers = []string{}
+	}
+
+	return &settings, nil
+}
+
+// UpdateGlobalDNSSettings updates the global DNS settings (upsert pattern)
+func UpdateGlobalDNSSettings(ctx context.Context, db *sql.DB, settings *GlobalDNSSettings) error {
+	// Normalize domain suffixes: if DomainSuffixes is empty, use DomainSuffix
+	if len(settings.DomainSuffixes) == 0 && settings.DomainSuffix != "" {
+		settings.DomainSuffixes = []string{settings.DomainSuffix}
+	}
+	if len(settings.DomainSuffixes) == 0 {
+		return fmt.Errorf("at least one domain suffix is required")
+	}
+	// Keep DomainSuffix in sync with first suffix for backward compatibility
+	settings.DomainSuffix = settings.DomainSuffixes[0]
+
+	if settings.CoreDNSPort < 1 || settings.CoreDNSPort > 65535 {
+		return fmt.Errorf("coredns_port must be between 1 and 65535")
+	}
+	validBindModes := map[string]bool{"internal": true, "localhost": true, "veth": true, "all": true}
+	if !validBindModes[settings.BindMode] {
+		return fmt.Errorf("invalid bind_mode: %s (valid: internal, localhost, veth, all)", settings.BindMode)
+	}
+
+	// Validate DNS records
+	for i, record := range settings.InternalDNSRecords {
+		if record.Hostname == "" {
+			return fmt.Errorf("internal_dns_records[%d]: hostname cannot be empty", i)
+		}
+		if record.IP == "" {
+			return fmt.Errorf("internal_dns_records[%d]: ip cannot be empty", i)
+		}
+		if record.Type != "A" && record.Type != "AAAA" {
+			return fmt.Errorf("internal_dns_records[%d]: type must be A or AAAA", i)
+		}
+	}
+
+	if settings.UpstreamForwardServers == nil {
+		settings.UpstreamForwardServers = []string{}
+	}
+
+	recordsJSON, err := json.Marshal(settings.InternalDNSRecords)
+	if err != nil {
+		return fmt.Errorf("failed to marshal internal_dns_records: %w", err)
+	}
+
+	suffixesJSON, err := json.Marshal(settings.DomainSuffixes)
+	if err != nil {
+		return fmt.Errorf("failed to marshal domain_suffixes: %w", err)
+	}
+
+	forwardersJSON, err := json.Marshal(settings.UpstreamForwardServers)
+	if err != nil {
+		return fmt.Errorf("failed to marshal upstream_forward_servers: %w", err)
+	}
+
+	query := `
+		INSERT INTO global_dns_settings (id, domain_suffix, domain_suffixes, internal_dns_records,
+		                                  coredns_port, bind_mode, upstream_forward_enabled,
+		                                  upstream_forward_servers)
+		VALUES (1, $1, $2, $3, $4, $5, $6, $7)
+		ON CONFLICT (id) DO UPDATE SET
+			domain_suffix = EXCLUDED.domain_suffix,
+			domain_suffixes = EXCLUDED.domain_suffixes,
+			internal_dns_records = EXCLUDED.internal_dns_records,
+			coredns_port = EXCLUDED.coredns_port,
+			bind_mode = EXCLUDED.bind_mode,
+			upstream_forward_enabled = EXCLUDED.upstream_forward_enabled,
+			upstream_forward_servers = EXCLUDED.upstream_forward_servers`
+
+	_, err = db.ExecContext(ctx, query,
+		settings.DomainSuffix,
+		suffixesJSON,
+		recordsJSON,
+		settings.CoreDNSPort,
+		settings.BindMode,
+		settings.UpstreamForwardEnabled,
+		forwardersJSON,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update global DNS settings: %w", err)
+	}
+
+	logger.Info("Global DNS settings updated: suffixes=%v, port=%d, bind=%s, records=%d, forwarders=%v",
+		settings.DomainSuffixes, settings.CoreDNSPort, settings.BindMode,
+		len(settings.InternalDNSRecords), settings.UpstreamForwardServers)
+	return nil
+}

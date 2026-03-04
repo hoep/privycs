@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -64,6 +65,24 @@ func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
 		return nil
 	}
 
+	// Include global DNS settings (domain suffixes + internal records) in the sync
+	globalDNS, globalErr := GetGlobalDNSSettings(ctx, g.dbManager.GetDB())
+	var globalDomainSuffix string
+	var globalDomainSuffixes []string
+	var globalInternalRecords []InternalDNSRecord
+	if globalErr == nil && globalDNS != nil {
+		globalDomainSuffix = globalDNS.DomainSuffix
+		globalDomainSuffixes = globalDNS.DomainSuffixes
+		globalInternalRecords = globalDNS.InternalDNSRecords
+	} else {
+		globalDomainSuffix = "privycs.internal"
+		globalDomainSuffixes = []string{"privycs.internal"}
+		globalInternalRecords = []InternalDNSRecord{}
+	}
+	if len(globalDomainSuffixes) == 0 {
+		globalDomainSuffixes = []string{globalDomainSuffix}
+	}
+
 	// Build the sync message as GatewayMessage
 	syncMsg := GatewayMessage{
 		Type:      MessageTypeDNSConfigSync,
@@ -85,6 +104,9 @@ func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
 			"coredns_prometheus_port": config.CoreDNSPrometheusPort,
 			"coredns_health_port":    config.CoreDNSHealthPort,
 			"bind_mode":              config.BindMode,
+			"global_domain_suffix":    globalDomainSuffix,
+			"global_domain_suffixes":  globalDomainSuffixes,
+			"global_internal_records": globalInternalRecords,
 		},
 	}
 
@@ -329,4 +351,112 @@ func (g *Gateway) RequestDebouncedDNSSync(agentID string) {
 	}
 
 	logger.Debug("DNS sync requested for agent %s (debounced, will execute in %v)", agentID, debounceDelay)
+}
+
+// =============================================================================
+// DNS TEST (Gateway -> Agent -> Gateway round-trip)
+// =============================================================================
+
+// DNSTestResult represents the result of a DNS resolution test
+type DNSTestResult struct {
+	Success   bool    `json:"success"`
+	LatencyMS float64 `json:"latency_ms"`
+	Result    string  `json:"result"`
+	Error     string  `json:"error,omitempty"`
+}
+
+// pendingDNSTests stores channels waiting for DNS test results, keyed by request_id
+var pendingDNSTests = make(map[string]chan DNSTestResult)
+var pendingDNSTestsMutex = &sync.Mutex{}
+
+// SendDNSTestToAgent sends a DNS test command to an agent and waits for result
+func (g *Gateway) SendDNSTestToAgent(agentID string, dnsServer string, testDomain string) (*DNSTestResult, error) {
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists || agent == nil {
+		return nil, fmt.Errorf("agent %s not connected", agentID)
+	}
+
+	requestID := fmt.Sprintf("dns-test-%s-%d", agentID, time.Now().UnixNano())
+
+	// Register result channel before sending
+	resultCh := make(chan DNSTestResult, 1)
+	pendingDNSTestsMutex.Lock()
+	pendingDNSTests[requestID] = resultCh
+	pendingDNSTestsMutex.Unlock()
+
+	// Clean up on exit
+	defer func() {
+		pendingDNSTestsMutex.Lock()
+		delete(pendingDNSTests, requestID)
+		pendingDNSTestsMutex.Unlock()
+	}()
+
+	// Send dns_test message to agent
+	msg := GatewayMessage{
+		Type:      MessageTypeDNSTest,
+		AgentID:   agentID,
+		Timestamp: time.Now(),
+		RequestID: requestID,
+		Data: map[string]interface{}{
+			"dns_server":  dnsServer,
+			"test_domain": testDomain,
+			"request_id":  requestID,
+		},
+	}
+
+	if err := agent.SendMessage(msg); err != nil {
+		return nil, fmt.Errorf("failed to send DNS test to agent: %w", err)
+	}
+
+	// Wait for result with timeout
+	select {
+	case result := <-resultCh:
+		return &result, nil
+	case <-time.After(10 * time.Second):
+		return nil, fmt.Errorf("DNS test timed out after 10s")
+	}
+}
+
+// handleDNSTestResult processes dns_test_result messages from agent
+func (g *Gateway) handleDNSTestResult(agent *AgentConnection, msg GatewayMessage) {
+	requestID, _ := msg.Data["request_id"].(string)
+	if requestID == "" {
+		logger.Warning("Received dns_test_result without request_id from agent %s", agent.ID)
+		return
+	}
+
+	pendingDNSTestsMutex.Lock()
+	ch, exists := pendingDNSTests[requestID]
+	pendingDNSTestsMutex.Unlock()
+
+	if !exists {
+		logger.Warning("Received dns_test_result for unknown request_id %s from agent %s", requestID, agent.ID)
+		return
+	}
+
+	result := DNSTestResult{
+		Success: false,
+	}
+
+	if success, ok := msg.Data["success"].(bool); ok {
+		result.Success = success
+	}
+	if latency, ok := msg.Data["latency_ms"].(float64); ok {
+		result.LatencyMS = latency
+	}
+	if res, ok := msg.Data["result"].(string); ok {
+		result.Result = res
+	}
+	if errMsg, ok := msg.Data["error"].(string); ok {
+		result.Error = errMsg
+	}
+
+	// Non-blocking send
+	select {
+	case ch <- result:
+	default:
+	}
 }

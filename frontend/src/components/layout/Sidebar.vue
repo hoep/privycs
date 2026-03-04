@@ -336,7 +336,7 @@ const loadServerCount = async () => {
 
   try {
     const data = await apiRequest('/api/servers')
-    serverCount.value = data.length
+    serverCount.value = data.filter((s: any) => s.status === 'online').length
   } catch (error) {
     console.error('Failed to load server count:', error)
   }
@@ -991,12 +991,20 @@ onMounted(() => {
     }
   })
 
+  // Subscribe to server count updates (agent connect/disconnect)
+  const unsubscribeServerCount = on('server_count_update', (data) => {
+    if (data && typeof data.connected_count === 'number') {
+      serverCount.value = data.connected_count
+    }
+  })
+
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribeBanCount()
     unsubscribeAlertCount()
     unsubscribeAccessControlCount()
     unsubscribeNetworksCount()
+    unsubscribeServerCount()
   })
 })
 

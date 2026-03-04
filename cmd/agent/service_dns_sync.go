@@ -21,7 +21,8 @@ type ServiceDNSEntry struct {
 }
 
 // handleServiceDNSSync processes service_dns_sync messages from the gateway
-// It writes dnsmasq address= entries for split-DNS resolution of internal services
+// It writes CoreDNS zone files for split-DNS resolution of internal services,
+// with dnsmasq fallback for agents without CoreDNS installed
 func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 	entriesRaw, ok := msg.Data["dns_entries"]
 	if !ok {
@@ -49,10 +50,80 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 		domainSuffix = "privycs.internal"
 	}
 
-	logger.Info("Received service DNS sync: %d entries (suffix: %s)", len(entries), domainSuffix)
+	// Parse domain_suffixes array (new multi-suffix support)
+	var domainSuffixes []string
+	if suffixesRaw, ok := msg.Data["domain_suffixes"]; ok && suffixesRaw != nil {
+		suffixesJSON, err := json.Marshal(suffixesRaw)
+		if err == nil {
+			json.Unmarshal(suffixesJSON, &domainSuffixes)
+		}
+	}
+	if len(domainSuffixes) == 0 {
+		domainSuffixes = []string{domainSuffix}
+	}
 
-	// Build dnsmasq configuration
-	if err := writeServiceDNSConfig(entries, domainSuffix); err != nil {
+	// Parse global internal records if present
+	var globalRecords []GlobalInternalDNSRecord
+	if globalRecordsRaw, ok := msg.Data["global_internal_records"]; ok && globalRecordsRaw != nil {
+		globalJSON, err := json.Marshal(globalRecordsRaw)
+		if err == nil {
+			json.Unmarshal(globalJSON, &globalRecords)
+		}
+	}
+
+	logger.Info("Received service DNS sync: %d entries, %d global records (suffixes: %v)",
+		len(entries), len(globalRecords), domainSuffixes)
+
+	// Prefer CoreDNS zone file if CoreDNS is available
+	if w.coreDNSManager != nil && w.coreDNSManager.IsInstalled() {
+		// Write zone file for each domain suffix
+		for _, suffix := range domainSuffixes {
+			// Convert service entries to zone entries (only for the primary suffix)
+			var serviceZoneEntries []ServiceDNSZoneEntry
+			if suffix == domainSuffixes[0] {
+				serviceZoneEntries = make([]ServiceDNSZoneEntry, 0, len(entries))
+				for _, entry := range entries {
+					if entry.DNSName == "" || entry.InternalIP == "" {
+						continue
+					}
+					hostname := entry.DNSName
+					sfx := "." + suffix
+					if strings.HasSuffix(hostname, sfx) {
+						hostname = strings.TrimSuffix(hostname, sfx)
+					}
+					serviceZoneEntries = append(serviceZoneEntries, ServiceDNSZoneEntry{
+						Hostname: hostname,
+						IP:       entry.InternalIP,
+					})
+				}
+			}
+
+			if err := w.coreDNSManager.WriteServiceDiscoveryZoneFile(suffix, globalRecords, serviceZoneEntries); err != nil {
+				logger.Error("Failed to write CoreDNS zone file for %s: %v", suffix, err)
+				w.sendServiceDNSSyncAck(false, fmt.Sprintf("zone file write error for %s: %v", suffix, err))
+				return
+			}
+		}
+
+		// Write dnsmasq forwarding rules so dnsmasq delegates .internal queries to CoreDNS
+		coreDNSPort := 5353
+		if cfg := w.coreDNSManager.GetCurrentConfig(); cfg != nil && cfg.CoreDNSPort > 0 {
+			coreDNSPort = cfg.CoreDNSPort
+		}
+		if err := writeDnsmasqCoreDNSForwarding(domainSuffixes, coreDNSPort); err != nil {
+			logger.Warning("Failed to write dnsmasq CoreDNS forwarding rules: %v", err)
+		}
+
+		// CoreDNS picks up zone file changes via reload plugin (5s interval)
+		logger.Info("Service DNS sync complete via CoreDNS: %d suffixes, %d service + %d global records",
+			len(domainSuffixes), len(entries), len(globalRecords))
+		w.sendServiceDNSSyncAck(true, fmt.Sprintf("synced %d DNS entries via CoreDNS (%d suffixes)", len(entries), len(domainSuffixes)))
+		return
+	}
+
+	// Fallback: write dnsmasq configuration for agents without CoreDNS
+	logger.Info("CoreDNS not available, falling back to dnsmasq for service DNS")
+	if err := writeServiceDNSConfigDnsmasq(entries, domainSuffix); err != nil {
 		logger.Error("Failed to write service DNS config: %v", err)
 		w.sendServiceDNSSyncAck(false, fmt.Sprintf("write error: %v", err))
 		return
@@ -61,15 +132,15 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 	// Reload dnsmasq to pick up changes
 	if err := reloadDnsmasq(); err != nil {
 		logger.Warning("Failed to reload dnsmasq: %v (config written but not active)", err)
-		// Still send success - the config is written for next dnsmasq restart
 	}
 
-	logger.Info("Service DNS sync complete: %d entries applied", len(entries))
-	w.sendServiceDNSSyncAck(true, fmt.Sprintf("synced %d DNS entries", len(entries)))
+	logger.Info("Service DNS sync complete via dnsmasq: %d entries applied", len(entries))
+	w.sendServiceDNSSyncAck(true, fmt.Sprintf("synced %d DNS entries via dnsmasq", len(entries)))
 }
 
-// writeServiceDNSConfig writes dnsmasq address= entries for service DNS resolution
-func writeServiceDNSConfig(entries []ServiceDNSEntry, domainSuffix string) error {
+// writeServiceDNSConfigDnsmasq writes dnsmasq address= entries for service DNS resolution
+// This is the fallback path when CoreDNS is not installed
+func writeServiceDNSConfigDnsmasq(entries []ServiceDNSEntry, domainSuffix string) error {
 	var lines []string
 	lines = append(lines, "# Privycs Service Discovery DNS entries")
 	lines = append(lines, fmt.Sprintf("# Auto-generated at %s", time.Now().Format(time.RFC3339)))
@@ -117,6 +188,57 @@ func reloadDnsmasq() error {
 	}
 
 	logger.Debug("Reloaded dnsmasq via SIGHUP")
+	return nil
+}
+
+// writeDnsmasqCoreDNSForwarding writes dnsmasq server= rules that delegate
+// internal domain suffixes to the local CoreDNS instance.
+// This allows dnsmasq to stay on port 53 (handling domain-routing ipsets)
+// while transparently forwarding .internal queries to CoreDNS on its port.
+func writeDnsmasqCoreDNSForwarding(suffixes []string, coreDNSPort int) error {
+	const confPath = "/etc/dnsmasq.d/02-coredns-forwarding.conf"
+
+	var lines []string
+	lines = append(lines, "# Privycs CoreDNS forwarding rules")
+	lines = append(lines, fmt.Sprintf("# Auto-generated at %s", time.Now().Format(time.RFC3339)))
+	lines = append(lines, "# Delegates internal domain suffixes to local CoreDNS")
+	lines = append(lines, "")
+
+	for _, suffix := range suffixes {
+		suffix = strings.TrimSuffix(suffix, ".")
+		lines = append(lines, fmt.Sprintf("server=/%s/127.0.0.1#%d", suffix, coreDNSPort))
+	}
+	lines = append(lines, "")
+
+	content := strings.Join(lines, "\n")
+
+	if err := mkdirWithSudo("/etc/dnsmasq.d", 0755); err != nil {
+		logger.Warning("Failed to create dnsmasq.d directory: %v", err)
+	}
+
+	if err := writeFileWithSudo(confPath, []byte(content), 0644); err != nil {
+		return fmt.Errorf("failed to write %s: %w", confPath, err)
+	}
+
+	logger.Info("Wrote dnsmasq CoreDNS forwarding: %d suffixes -> 127.0.0.1#%d", len(suffixes), coreDNSPort)
+
+	// Restart dnsmasq (not just reload) because server= directives
+	// require a full restart to take effect -- SIGHUP only reloads hosts
+	if err := restartDnsmasq(); err != nil {
+		logger.Warning("Failed to restart dnsmasq after CoreDNS forwarding update: %v", err)
+	}
+
+	return nil
+}
+
+// restartDnsmasq performs a full restart of dnsmasq.
+// Required when server= directives change (reload/SIGHUP only reloads hosts files).
+func restartDnsmasq() error {
+	cmd := execCommand("systemctl", "restart", "dnsmasq")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to restart dnsmasq: %w (output: %s)", err, string(output))
+	}
+	logger.Debug("Restarted dnsmasq via systemctl")
 	return nil
 }
 

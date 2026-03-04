@@ -129,7 +129,7 @@ func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request
 	// Reference is the LOCAL agent version (always up-to-date), not gateway compiled version
 	localVersion, localBuild := g.getLocalAgentVersion()
 
-	updateAvailable := agentVersion != localVersion
+	updateAvailable := agentVersion != localVersion || agentBuild != localBuild
 
 	checksum, fileSize, err := g.getAgentBinaryChecksum()
 	if err != nil {
@@ -187,12 +187,14 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 	// Reference is the local agent version (always up-to-date)
 	localVersion, localBuild := g.getLocalAgentVersion()
 
-	if agent.Version == localVersion {
+	if agent.Version == localVersion && agent.BuildNumber == localBuild {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"message":         "agent already up to date",
 			"agent_version":   agent.Version,
+			"agent_build":     agent.BuildNumber,
 			"gateway_version": localVersion,
+			"gateway_build":   localBuild,
 		})
 		return
 	}
@@ -265,7 +267,7 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 	g.agentsMutex.RLock()
 	agents := make([]*AgentConnection, 0)
 	for _, agent := range g.agents {
-		if agent.Version != localVersion {
+		if agent.Version != localVersion || agent.BuildNumber != localBuild {
 			agents = append(agents, agent)
 		}
 	}
@@ -363,7 +365,7 @@ func (g *Gateway) handleAllAgentsBinaryUpdateStatus(w http.ResponseWriter, r *ht
 	g.agentsMutex.RLock()
 	agentList := make([]map[string]interface{}, 0, len(g.agents))
 	for _, agent := range g.agents {
-		updateAvailable := agent.Version != localVersion
+		updateAvailable := agent.Version != localVersion || agent.BuildNumber != localBuild
 
 		entry := map[string]interface{}{
 			"agent_id":         agent.ID,
@@ -432,6 +434,41 @@ func (g *Gateway) handleAgentBinaryUpdateStatusMessage(agent *AgentConnection, m
 
 	// Broadcast to frontend WebSocket listeners
 	g.broadcastBinaryUpdateStatus(agent.ID, state, int(progress), errMsg)
+}
+
+// checkAndCompleteBinaryUpdate checks if an agent was in "restarting" state from a
+// binary update and has now reconnected with the expected version. If so, it transitions
+// the update state to "complete" and broadcasts the status to the frontend.
+// This should be called after agent authentication when the agent's Version is set.
+func (g *Gateway) checkAndCompleteBinaryUpdate(agent *AgentConnection) {
+	binaryUpdateStatesMu.Lock()
+	state, ok := binaryUpdateStates[agent.ID]
+	if !ok || state.State != "restarting" {
+		binaryUpdateStatesMu.Unlock()
+		return
+	}
+
+	localVersion, _ := g.getLocalAgentVersion()
+	if agent.Version == localVersion {
+		state.State = "complete"
+		state.Progress = 100
+		state.Error = ""
+		state.UpdatedAt = time.Now()
+		binaryUpdateStatesMu.Unlock()
+
+		log.Printf("INFO: Agent %s binary update completed - reconnected with version %s", agent.ID, agent.Version)
+		g.broadcastBinaryUpdateStatus(agent.ID, "complete", 100, "")
+	} else {
+		// Agent reconnected but version doesn't match - mark as failed
+		state.State = "failed"
+		state.Error = fmt.Sprintf("agent reconnected with version %s, expected %s", agent.Version, localVersion)
+		state.UpdatedAt = time.Now()
+		binaryUpdateStatesMu.Unlock()
+
+		log.Printf("WARNING: Agent %s reconnected after update but version mismatch: got %s, expected %s",
+			agent.ID, agent.Version, localVersion)
+		g.broadcastBinaryUpdateStatus(agent.ID, "failed", 0, state.Error)
+	}
 }
 
 // broadcastBinaryUpdateStatus sends binary update progress to connected browser clients.

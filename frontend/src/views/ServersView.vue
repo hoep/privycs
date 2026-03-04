@@ -117,9 +117,9 @@
               </div>
             </div>
           </div>
-          <!-- Latency Mini Chart -->
+          <!-- Latency Mini Chart (average + per-agent lines) -->
           <div v-if="sitesLatencyHistory.length > 0" class="mt-2">
-            <SitesLatencyMiniChart :data="sitesLatencyHistory" height="40px" />
+            <SitesLatencyMiniChart :data="sitesLatencyHistory" :agentSeries="sitesAgentSeries" height="40px" />
           </div>
           <!-- Key Metrics Row: Latency, CPU, Memory -->
           <div v-if="healthRankingData.length > 0" class="flex items-center justify-between mt-2 pt-2 border-t border-border">
@@ -764,6 +764,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
+import { useWebSocket } from '@/composables/useWebSocket'
 import { apiRequest } from '@/config/api.js'
 import ConnectedClientsChart from '@/components/charts/ConnectedClientsChart.vue'
 
@@ -848,21 +849,32 @@ const sitesLatencyHistory = ref([])
 // Per-agent latency history for individual agent charts
 const agentLatencyData = ref<Record<string, any[]>>({})
 
+// Transform per-agent latency data into series format for the Sites Health card mini chart
+const sitesAgentSeries = computed(() => {
+  const entries = Object.entries(agentLatencyData.value)
+  if (entries.length <= 1) return [] // Only show per-agent lines when there are 2+ agents
+  return entries
+    .filter(([_, data]) => data && data.length > 0)
+    .map(([agentId, data]) => ({
+      name: agentId,
+      data: data
+    }))
+})
+
 // Binary update state
 const gatewayVersion = ref('')
 const gatewayBuild = ref('')
 const updatingAgents = ref<Record<string, string>>({}) // agentId -> state
 
+const outdatedAgentIds = ref<Set<string>>(new Set())
+
 const hasOutdatedAgents = computed(() => {
-  if (!gatewayVersion.value) return false
-  return servers.value.some(s =>
-    s.status === 'online' && s.version && s.version !== gatewayVersion.value
-  )
+  return servers.value.some(s => s.status === 'online' && outdatedAgentIds.value.has(s.id))
 })
 
 const isAgentOutdated = (server: any) => {
-  if (!gatewayVersion.value || server.status !== 'online' || !server.version) return false
-  return server.version !== gatewayVersion.value
+  if (server.status !== 'online') return false
+  return outdatedAgentIds.value.has(server.id)
 }
 
 const loadBinaryUpdateStatus = async () => {
@@ -870,15 +882,20 @@ const loadBinaryUpdateStatus = async () => {
     const data = await apiRequest('/api/v1/admin/agents/binary-update/status')
     gatewayVersion.value = data.gateway_version || ''
     gatewayBuild.value = data.gateway_build || ''
-    // Sync in-progress states from server; clear stale local states
+    // Sync outdated and in-progress states from server
     const serverStates: Record<string, string> = {}
+    const outdated = new Set<string>()
     if (data.agents) {
       for (const agent of data.agents) {
+        if (agent.update_available) {
+          outdated.add(agent.agent_id)
+        }
         if (agent.update_state && agent.update_state !== 'complete' && agent.update_state !== 'failed') {
           serverStates[agent.agent_id] = agent.update_state
         }
       }
     }
+    outdatedAgentIds.value = outdated
     updatingAgents.value = serverStates
   } catch (error) {
     console.warn('Failed to load binary update status:', error)
@@ -1287,6 +1304,10 @@ const totalBandwidth = computed(() => {
 // Auto-refresh latency data every 5 minutes
 let latencyInterval = null
 
+// Live agent connect/disconnect updates via WebSocket
+const { on } = useWebSocket()
+let unsubServerCount: (() => void) | null = null
+
 onMounted(() => {
   loadServersData()
   loadHealthRankingData() // Load health ranking for metrics summary
@@ -1305,6 +1326,24 @@ onMounted(() => {
     loadSitesLatencyHistory()
     loadAgentLatencyData()
   }, 30000)
+
+  // Listen for agent connect/disconnect events to update site badges live
+  unsubServerCount = on('server_count_update', (data: any) => {
+    const connectedIds = new Set(data.connected_ids || [])
+    const agentVersions = data.agent_versions || {}
+    // Update each server's status and version in-place for instant reactivity
+    for (const server of servers.value) {
+      server.status = connectedIds.has(server.id) ? 'online' : 'offline'
+      // Update version/build from broadcast if available
+      if (agentVersions[server.id]) {
+        server.version = agentVersions[server.id].version
+        server.build_number = agentVersions[server.id].build_number
+      }
+    }
+    // Refresh health and update status (version may have changed after update)
+    loadHealthRankingData()
+    loadBinaryUpdateStatus()
+  })
 })
 
 onUnmounted(() => {
@@ -1314,6 +1353,9 @@ onUnmounted(() => {
   if (updatePollInterval) {
     clearInterval(updatePollInterval)
     updatePollInterval = null
+  }
+  if (unsubServerCount) {
+    unsubServerCount()
   }
 })
 </script>

@@ -96,7 +96,7 @@
                 </div>
               </div>
               <div v-if="sitesLatencyHistory.length > 0" class="mt-2">
-                <SitesLatencyMiniChart :data="sitesLatencyHistory" height="40px" />
+                <SitesLatencyMiniChart :data="sitesLatencyHistory" :agentSeries="dashboardAgentSeries" height="40px" />
               </div>
               <div v-if="healthRankingData.length > 0" class="flex items-center justify-between pt-2 border-t border-border">
                 <div class="flex items-center space-x-1" title="Avg Latency">
@@ -431,6 +431,7 @@
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiRequest } from '@/config/api.js'
+import { useWebSocket } from '@/composables/useWebSocket'
 import {
   ServerIcon,
   UserGroupIcon,
@@ -1321,6 +1322,21 @@ const healthRankingLoading = ref(false)
 // Latency history for mini chart in Sites card
 const sitesLatencyHistory = ref([])
 
+// Per-agent latency history for individual agent lines in Sites card mini chart
+const dashboardAgentLatencyData = ref<Record<string, any[]>>({})
+
+// Transform per-agent latency data into series format for the mini chart
+const dashboardAgentSeries = computed(() => {
+  const entries = Object.entries(dashboardAgentLatencyData.value)
+  if (entries.length <= 1) return [] // Only show per-agent lines when there are 2+ agents
+  return entries
+    .filter(([_, data]) => data && data.length > 0)
+    .map(([agentId, data]) => ({
+      name: agentId,
+      data: data
+    }))
+})
+
 // Health metrics averages from health ranking data
 const healthMetricsAvg = computed(() => {
   if (!healthRankingData.value || healthRankingData.value.length === 0) {
@@ -1382,6 +1398,21 @@ const loadSitesLatencyHistory = async () => {
   } catch (error) {
     console.warn('Failed to load latency summary:', error)
   }
+}
+
+// Load per-agent latency data for Sites card multi-agent mini chart
+const loadDashboardAgentLatencyData = async () => {
+  const onlineServers = recentServers.value.filter(s => s.status === 'online')
+  await Promise.all(onlineServers.map(async (server) => {
+    try {
+      const response = await apiRequest(`/api/v1/sites/latency/summary?agent_id=${server.id}`)
+      if (response?.data_points && response.data_points.length > 0) {
+        dashboardAgentLatencyData.value[server.id] = response.data_points
+      }
+    } catch {
+      // Silently skip agents with no latency data
+    }
+  }))
 }
 
 // Load SSL health status
@@ -1465,6 +1496,10 @@ const loadServersData = async () => {
   }
 }
 
+// Live agent connect/disconnect updates via WebSocket
+const { on: onWsMessage } = useWebSocket()
+let unsubServerCount: (() => void) | null = null
+
 onMounted(() => {
   // Load real data from API Gateway (WebSocket managed globally by App.vue)
   loadDashboardStats()
@@ -1474,6 +1509,17 @@ onMounted(() => {
 
   // Load SSL health status
   loadSSLHealth()
+
+  // Load per-agent latency data once servers are available
+  watch(() => recentServers.value.length, (len) => {
+    if (len > 0) loadDashboardAgentLatencyData()
+  }, { immediate: true })
+
+  // Refresh latency chart data every 30 seconds
+  setInterval(() => {
+    loadSitesLatencyHistory()
+    loadDashboardAgentLatencyData()
+  }, 30000)
 
   // Update server list every 30 seconds with hybrid data
   setInterval(() => {
@@ -1486,6 +1532,27 @@ onMounted(() => {
   updateNetworkActivityFallback()
   setInterval(updateNetworkActivityFallback, 30000)
 
+  // Listen for agent connect/disconnect events to update site cards live
+  unsubServerCount = onWsMessage('server_count_update', (data: any) => {
+    const connectedIds = new Set(data.connected_ids || [])
+    const agentVersions = data.agent_versions || {}
+    // Update each server's status and version in-place for instant UI reactivity
+    for (const server of recentServers.value) {
+      server.status = connectedIds.has(server.id) ? 'online' : 'offline'
+      if (agentVersions[server.id]) {
+        server.version = agentVersions[server.id].version
+        server.build_number = agentVersions[server.id].build_number
+      }
+    }
+    // Refresh health ranking since connection state affects health
+    loadHealthRankingData()
+  })
+})
+
+onUnmounted(() => {
+  if (unsubServerCount) {
+    unsubServerCount()
+  }
 })
 </script>
 

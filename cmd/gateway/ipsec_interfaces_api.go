@@ -1566,11 +1566,42 @@ func (g *Gateway) logIPSecControlEvent(agentID, interfaceName, action string, r 
 }
 
 // resolveIPSecPoolDNS returns the DNS servers for an IPSec interface pool.
-// If the interface has explicit push_dns configured, those are returned.
-// Otherwise falls back to the agent's DNS configuration (upstream_servers
-// from dns_configurations table, e.g. the servers set under /sites/{id}/config/dns).
+// It ensures the agent's own DNS IP (dns_ipv4_primary from agent_configurations)
+// is always included as the first entry, so VPN clients can resolve internal
+// domains (e.g. *.privycs.internal) served by CoreDNS/dnsmasq on the agent.
+// If the interface has explicit push_dns configured, those are appended after.
+// Otherwise falls back to upstream_servers from dns_configurations.
 func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, agentID string) []string {
+	// Load the agent's own DNS IP (where CoreDNS/dnsmasq runs)
+	var agentDNSIP string
+	if g.dbManager != nil {
+		var dnsPrimary sql.NullString
+		err := g.dbManager.GetDB().QueryRowContext(ctx,
+			`SELECT dns_ipv4_primary FROM agent_configurations WHERE agent_id = $1`,
+			agentID,
+		).Scan(&dnsPrimary)
+		if err == nil && dnsPrimary.Valid && dnsPrimary.String != "" {
+			agentDNSIP = dnsPrimary.String
+		}
+	}
+
+	var result []string
+
+	// Agent DNS IP first — ensures internal domain resolution works
+	if agentDNSIP != "" {
+		result = append(result, agentDNSIP)
+	}
+
 	if len(pushDNS) > 0 {
+		// Append explicit push_dns, skip duplicates of agentDNSIP
+		for _, dns := range pushDNS {
+			if dns != agentDNSIP {
+				result = append(result, dns)
+			}
+		}
+		if len(result) > 0 {
+			return result
+		}
 		return pushDNS
 	}
 
@@ -1579,14 +1610,24 @@ func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, age
 	dnsConfig, err := dnsRepo.GetDNSConfigByAgentID(ctx, agentID)
 	if err != nil {
 		log.Printf("DEBUG: Failed to load DNS config for agent %s (IPSec DNS fallback): %v", agentID, err)
+		if len(result) > 0 {
+			return result
+		}
 		return nil
 	}
-	if dnsConfig == nil || len(dnsConfig.UpstreamServers) == 0 {
-		return nil
+	if dnsConfig != nil && len(dnsConfig.UpstreamServers) > 0 {
+		for _, dns := range dnsConfig.UpstreamServers {
+			if dns != agentDNSIP {
+				result = append(result, dns)
+			}
+		}
+		log.Printf("INFO: IPSec DNS for agent %s: %v", agentID, result)
 	}
 
-	log.Printf("INFO: IPSec DNS fallback for agent %s: using site DNS servers %v", agentID, dnsConfig.UpstreamServers)
-	return dnsConfig.UpstreamServers
+	if len(result) > 0 {
+		return result
+	}
+	return nil
 }
 
 // generateIPv6PoolFromIPv4Ptr is a convenience wrapper for *string pointers.

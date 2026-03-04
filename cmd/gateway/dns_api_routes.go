@@ -64,6 +64,13 @@ func RegisterDNSAPIRoutes(router *mux.Router, getDB func() *sql.DB, authMiddlewa
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(handler.HandleSyncDNSConfig))))).Methods("POST", "OPTIONS")
 
+	// POST /api/v1/sites/{agent_id}/dns/test - DNS resolution test
+	router.HandleFunc("/api/v1/sites/{agent_id}/dns/test",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(handler.HandleDNSTest))))).Methods("POST", "OPTIONS")
+
 	// GET /api/v1/sites/{agent_id}/dns/metrics
 	router.HandleFunc("/api/v1/sites/{agent_id}/dns/metrics",
 		authMiddleware.CORSMiddleware(

@@ -24,6 +24,8 @@ const (
 	MessageTypeDNSConfigSync = "dns_config_sync" // Gateway -> Agent: Push DNS configuration
 	MessageTypeDNSConfigAck  = "dns_config_ack"  // Agent -> Gateway: Acknowledge config sync
 	MessageTypeDNSMetrics    = "dns_metrics"     // Agent -> Gateway: Report DNS metrics
+	MessageTypeDNSTest       = "dns_test"        // Gateway -> Agent: Run DNS resolution test
+	MessageTypeDNSTestResult = "dns_test_result" // Agent -> Gateway: DNS test result
 
 	// Log Rotation Configuration Messages (CrowdSec/Suricata Management)
 	MessageTypeLogRotationConfigSync = "log_rotation_config_sync" // Gateway -> Agent: Push log rotation configuration

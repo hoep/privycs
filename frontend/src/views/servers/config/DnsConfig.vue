@@ -51,6 +51,125 @@
 
     <!-- Content -->
     <div v-else class="space-y-8">
+
+      <!-- VPN Client DNS Server Mode (NEW - at the top) -->
+      <div class="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50">
+          <div class="flex items-center space-x-3">
+            <div class="p-2 bg-primary-600 rounded-lg">
+              <GlobeAltIcon class="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h4 class="text-base font-semibold text-text">VPN Client DNS Server</h4>
+              <p class="text-xs text-text-secondary">Choose which DNS server VPN clients (WireGuard, OpenVPN, IPSec) will use</p>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-5 space-y-4">
+          <!-- Mode Selection -->
+          <div class="grid grid-cols-2 gap-4">
+            <!-- Privycs DNS Option -->
+            <label
+              class="relative flex cursor-pointer rounded-xl border-2 p-4 transition-all"
+              :class="dnsServerMode === 'privycs'
+                ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                : 'border-border hover:border-primary-300'"
+            >
+              <input type="radio" v-model="dnsServerMode" value="privycs" class="sr-only" />
+              <div class="flex items-start space-x-3">
+                <div class="flex-shrink-0 mt-0.5">
+                  <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center"
+                    :class="dnsServerMode === 'privycs' ? 'border-primary-600' : 'border-border'">
+                    <div v-if="dnsServerMode === 'privycs'" class="w-2.5 h-2.5 rounded-full bg-primary-600"></div>
+                  </div>
+                </div>
+                <div>
+                  <span class="text-sm font-semibold text-text">Privycs DNS (CoreDNS)</span>
+                  <p class="mt-1 text-xs text-text-tertiary">CoreDNS on this agent handles all VPN client DNS queries. Enables internal domain resolution.</p>
+                  <div v-if="dnsServerMode === 'privycs'" class="mt-2 px-3 py-1.5 bg-surface rounded-lg border border-border">
+                    <span class="text-xs text-text-secondary">DNS Server: </span>
+                    <span class="text-xs font-mono text-text font-medium">{{ dnsIPv4Primary || 'auto-detected' }}</span>
+                  </div>
+                </div>
+              </div>
+            </label>
+
+            <!-- Custom DNS Option -->
+            <label
+              class="relative flex cursor-pointer rounded-xl border-2 p-4 transition-all"
+              :class="dnsServerMode === 'custom'
+                ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+                : 'border-border hover:border-primary-300'"
+            >
+              <input type="radio" v-model="dnsServerMode" value="custom" class="sr-only" />
+              <div class="flex items-start space-x-3">
+                <div class="flex-shrink-0 mt-0.5">
+                  <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center"
+                    :class="dnsServerMode === 'custom' ? 'border-primary-600' : 'border-border'">
+                    <div v-if="dnsServerMode === 'custom'" class="w-2.5 h-2.5 rounded-full bg-primary-600"></div>
+                  </div>
+                </div>
+                <div>
+                  <span class="text-sm font-semibold text-text">Custom DNS Servers</span>
+                  <p class="mt-1 text-xs text-text-tertiary">Specify custom DNS servers for VPN clients. Internal domain resolution may not work.</p>
+                </div>
+              </div>
+            </label>
+          </div>
+
+          <!-- Custom DNS Inputs (only when custom mode) -->
+          <div v-if="dnsServerMode === 'custom'" class="grid grid-cols-2 gap-4 pt-2">
+            <div>
+              <label class="block text-sm font-medium text-text-secondary mb-1">Primary DNS</label>
+              <input
+                v-model="dnsIPv4Primary"
+                type="text"
+                placeholder="e.g., 8.8.8.8"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-mono text-sm"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-text-secondary mb-1">Secondary DNS</label>
+              <input
+                v-model="dnsIPv4Secondary"
+                type="text"
+                placeholder="e.g., 8.8.4.4"
+                class="w-full rounded-lg border border-border px-4 py-2.5 text-text bg-surface focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 font-mono text-sm"
+              />
+            </div>
+          </div>
+
+          <!-- DNS Test Button -->
+          <div class="flex items-center space-x-3 pt-2 border-t border-primary-200 dark:border-primary-800">
+            <button
+              @click="runDNSTest"
+              :disabled="isTesting || !currentDNSServer"
+              class="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-lg border transition-colors"
+              :class="isTesting
+                ? 'border-border text-text-tertiary cursor-not-allowed'
+                : 'border-primary-300 dark:border-primary-700 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20'"
+            >
+              <div v-if="isTesting" class="animate-spin rounded-full h-4 w-4 border-2 border-primary-500 border-t-transparent mr-1.5"></div>
+              <SignalIcon v-else class="h-4 w-4 mr-1.5" />
+              Test DNS
+            </button>
+            <!-- Test Result -->
+            <div v-if="dnsTestResult" class="flex items-center space-x-2 text-sm">
+              <CheckCircleIcon v-if="dnsTestResult.success" class="h-5 w-5 text-success-500" />
+              <XCircleIcon v-else class="h-5 w-5 text-error-500" />
+              <span :class="dnsTestResult.success ? 'text-success-700 dark:text-success-300' : 'text-error-700 dark:text-error-300'">
+                <template v-if="dnsTestResult.success">
+                  {{ dnsTestResult.result }} ({{ dnsTestResult.latency_ms.toFixed(1) }}ms)
+                </template>
+                <template v-else>
+                  {{ dnsTestResult.error || 'DNS test failed' }}
+                </template>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- IPv4 Upstream DNS Servers -->
       <div class="bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-primary-200 dark:border-primary-800 bg-surface/50">
@@ -60,7 +179,7 @@
             </div>
             <div>
               <h4 class="text-base font-semibold text-text">IPv4 Upstream DNS Servers</h4>
-              <p class="text-xs text-text-secondary">IPv4 DNS servers to forward queries to (site-specific)</p>
+              <p class="text-xs text-text-secondary">IPv4 DNS servers CoreDNS forwards queries to (site-specific)</p>
             </div>
           </div>
         </div>
@@ -325,7 +444,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiRequest } from '@/config/api'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
@@ -338,7 +457,11 @@ import {
   PlusIcon,
   TrashIcon,
   CheckIcon,
-  ChevronUpDownIcon
+  ChevronUpDownIcon,
+  GlobeAltIcon,
+  SignalIcon,
+  CheckCircleIcon,
+  XCircleIcon
 } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
@@ -348,6 +471,15 @@ const route = useRoute()
 const isLoading = ref(true)
 const isSaving = ref(false)
 const isSyncing = ref(false)
+const isTesting = ref(false)
+
+// DNS server mode state
+const dnsServerMode = ref('custom')
+const dnsIPv4Primary = ref('')
+const dnsIPv4Secondary = ref('')
+
+// DNS test result
+const dnsTestResult = ref<{ success: boolean; latency_ms: number; result: string; error?: string } | null>(null)
 
 interface DnsConfig {
   upstream_servers: string[]
@@ -383,6 +515,11 @@ const config = ref<DnsConfig>({
   sync_status: 'pending'
 })
 
+// Computed: current DNS server for testing
+const currentDNSServer = computed(() => {
+  return dnsIPv4Primary.value || ''
+})
+
 // Load configuration
 async function loadConfig() {
   isLoading.value = true
@@ -394,6 +531,12 @@ async function loadConfig() {
         ...config.value,
         ...response.config
       }
+    }
+    // Load dns_server_mode fields from extended response
+    if (response) {
+      dnsServerMode.value = response.dns_server_mode || 'custom'
+      dnsIPv4Primary.value = response.dns_ipv4_primary || ''
+      dnsIPv4Secondary.value = response.dns_ipv4_secondary || ''
     }
   } catch (error) {
     console.error('Failed to load DNS config:', error)
@@ -409,7 +552,12 @@ async function saveConfig() {
     const serverId = route.params.serverId
     await apiRequest(`/api/v1/sites/${serverId}/dns`, {
       method: 'PUT',
-      body: JSON.stringify(config.value)
+      body: JSON.stringify({
+        ...config.value,
+        dns_server_mode: dnsServerMode.value,
+        custom_dns_primary: dnsIPv4Primary.value,
+        custom_dns_secondary: dnsIPv4Secondary.value
+      })
     })
     // Reload to get updated version
     await loadConfig()
@@ -417,6 +565,28 @@ async function saveConfig() {
     console.error('Failed to save DNS config:', error)
   } finally {
     isSaving.value = false
+  }
+}
+
+// Run DNS test
+async function runDNSTest() {
+  isTesting.value = true
+  dnsTestResult.value = null
+  try {
+    const serverId = route.params.serverId
+    const result = await apiRequest(`/api/v1/sites/${serverId}/dns/test`, {
+      method: 'POST',
+      body: JSON.stringify({
+        dns_server: currentDNSServer.value,
+        test_domain: 'google.com'
+      })
+    })
+    dnsTestResult.value = result
+  } catch (error) {
+    console.error('DNS test failed:', error)
+    dnsTestResult.value = { success: false, latency_ms: 0, result: '', error: 'Request failed' }
+  } finally {
+    isTesting.value = false
   }
 }
 

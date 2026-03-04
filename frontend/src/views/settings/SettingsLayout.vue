@@ -40,7 +40,8 @@ import {
   WrenchScrewdriverIcon,
   CircleStackIcon,
   WrenchIcon,
-  ArrowUpCircleIcon
+  ArrowUpCircleIcon,
+  GlobeAltIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -73,6 +74,12 @@ const sections = [
     name: 'Data Retention',
     icon: CircleStackIcon,
     to: '/settings/data-retention'
+  },
+  {
+    id: 'dns',
+    name: 'DNS Configuration',
+    icon: GlobeAltIcon,
+    to: '/settings/dns'
   },
   {
     id: 'threat-intel',

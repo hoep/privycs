@@ -2,8 +2,17 @@ package main
 
 import (
 	"log"
+	"sync"
+	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+)
+
+// agentLastSeenDB tracks the last time we updated last_seen in the database
+// per agent, to rate-limit DB writes (at most once per 30 seconds per agent).
+var (
+	agentLastSeenDBMap   = make(map[string]time.Time)
+	agentLastSeenDBMutex sync.Mutex
 )
 
 // getMapKeys returns the keys of a map[string]interface{} for debugging
@@ -26,6 +35,31 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	if g.healthMonitor != nil && agent.ID != "" {
 		g.healthMonitor.UpdateAgentLastSeen(agent.ID, agent.Hostname)
 		g.healthMonitor.UpdateMetricsLastSeen(agent.ID, agent.Hostname)
+	}
+
+	// Rate-limited DB update for last_seen + agent_version (at most every 30s per agent)
+	if agent.ID != "" && g.dbManager != nil {
+		agentLastSeenDBMutex.Lock()
+		lastUpdate, exists := agentLastSeenDBMap[agent.ID]
+		shouldUpdate := !exists || time.Since(lastUpdate) >= 30*time.Second
+		if shouldUpdate {
+			agentLastSeenDBMap[agent.ID] = time.Now()
+		}
+		agentLastSeenDBMutex.Unlock()
+
+		if shouldUpdate {
+			go func(agentID, version string) {
+				_, err := g.dbManager.GetDB().Exec(
+					`UPDATE agent_configurations
+					 SET last_seen = NOW(), agent_version = $2
+					 WHERE agent_id = $1`,
+					agentID, version,
+				)
+				if err != nil {
+					log.Printf("[ERROR] Failed to update last_seen for agent %s: %v", agentID, err)
+				}
+			}(agent.ID, agent.Version)
+		}
 	}
 
 	// Debug log for overlay_shield_metrics routing
@@ -191,6 +225,10 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		// Agent reports DNS metrics (CoreDNS statistics)
 		logger.Debug("Received dns_metrics from agent %s", agent.ID)
 		g.handleDNSMetricsReport(agent, msg)
+	case MessageTypeDNSTestResult:
+		// Agent returns DNS test result
+		logger.Debug("Received dns_test_result from agent %s", agent.ID)
+		g.handleDNSTestResult(agent, msg)
 
 	// Log Rotation Configuration Messages (v0.7.4)
 	case MessageTypeLogRotationConfigAck:

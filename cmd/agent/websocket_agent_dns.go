@@ -87,6 +87,22 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 	}
 
 	logger.Info("DNS config applied successfully (version %d)", config.ConfigVersion)
+
+	// Write dnsmasq forwarding rules for internal domain suffixes -> CoreDNS
+	suffixes := config.GlobalDomainSuffixes
+	if len(suffixes) == 0 && config.GlobalDomainSuffix != "" {
+		suffixes = []string{config.GlobalDomainSuffix}
+	}
+	if len(suffixes) > 0 {
+		coreDNSPort := config.CoreDNSPort
+		if coreDNSPort == 0 {
+			coreDNSPort = 5353
+		}
+		if err := writeDnsmasqCoreDNSForwarding(suffixes, coreDNSPort); err != nil {
+			logger.Warning("Failed to write dnsmasq CoreDNS forwarding rules: %v", err)
+		}
+	}
+
 	w.sendDNSConfigAck(true, config.ConfigVersion, "")
 
 	// Start metrics collection if not already running
@@ -346,6 +362,85 @@ func parseMetricValue(line string) float64 {
 	var val float64
 	fmt.Sscanf(valueStr, "%f", &val)
 	return val
+}
+
+// handleDNSTest handles dns_test message from Gateway - runs a DNS resolution test
+func (w *WebSocketAgent) handleDNSTest(msg GatewayMessage) {
+	dnsServer, _ := msg.Data["dns_server"].(string)
+	testDomain, _ := msg.Data["test_domain"].(string)
+	requestID, _ := msg.Data["request_id"].(string)
+
+	if dnsServer == "" || testDomain == "" || requestID == "" {
+		w.sendDNSTestResult(requestID, false, 0, "", "missing required fields")
+		return
+	}
+
+	logger.Info("Running DNS test: dig @%s %s (request_id=%s)", dnsServer, testDomain, requestID)
+
+	start := time.Now()
+	cmd := execCommand("dig", "@"+dnsServer, testDomain, "+short", "+timeout=5", "+tries=1")
+	output, err := cmd.CombinedOutput()
+	latencyMS := float64(time.Since(start).Microseconds()) / 1000.0
+
+	if err != nil {
+		logger.Warning("DNS test failed: %v (output: %s)", err, string(output))
+		w.sendDNSTestResult(requestID, false, latencyMS, "", fmt.Sprintf("dig failed: %v", err))
+		return
+	}
+
+	result := ""
+	for _, line := range splitLines(string(output)) {
+		line = trimSpace(line)
+		if line != "" {
+			result = line
+			break
+		}
+	}
+
+	if result == "" {
+		w.sendDNSTestResult(requestID, false, latencyMS, "", "no result from DNS query")
+		return
+	}
+
+	logger.Info("DNS test success: %s -> %s (%.1fms)", testDomain, result, latencyMS)
+	w.sendDNSTestResult(requestID, true, latencyMS, result, "")
+}
+
+// sendDNSTestResult sends DNS test result back to Gateway
+func (w *WebSocketAgent) sendDNSTestResult(requestID string, success bool, latencyMS float64, result string, errorMsg string) {
+	data := map[string]interface{}{
+		"request_id": requestID,
+		"success":    success,
+		"latency_ms": latencyMS,
+		"result":     result,
+	}
+	if errorMsg != "" {
+		data["error"] = errorMsg
+	}
+
+	msg := GatewayMessage{
+		Type:      "dns_test_result",
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data:      data,
+	}
+
+	if err := w.sendMessage(msg); err != nil {
+		logger.Error("Failed to send DNS test result: %v", err)
+	}
+}
+
+// trimSpace removes leading/trailing whitespace (avoids importing strings)
+func trimSpace(s string) string {
+	start := 0
+	for start < len(s) && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r' || s[start] == '\n') {
+		start++
+	}
+	end := len(s)
+	for end > start && (s[end-1] == ' ' || s[end-1] == '\t' || s[end-1] == '\r' || s[end-1] == '\n') {
+		end--
+	}
+	return s[start:end]
 }
 
 // GetDNSStatus returns current DNS status for status reporting

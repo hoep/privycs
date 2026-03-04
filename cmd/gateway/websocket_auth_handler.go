@@ -44,6 +44,9 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	// Register agent
 	g.RegisterAgent(agent)
 
+	// Check if agent was restarting from a binary update and mark complete
+	g.checkAndCompleteBinaryUpdate(agent)
+
 	// Send auth confirmation
 	g.sendAuthResponse(agent, true, "Authenticated successfully")
 
@@ -556,6 +559,9 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 
 	// Register agent
 	g.RegisterAgent(agent)
+
+	// Check if agent was restarting from a binary update and mark complete
+	g.checkAndCompleteBinaryUpdate(agent)
 
 	log.Printf("INFO: Agent enrolled and authenticated: %s (hostname=%s) from %s", result.AgentID, hostname, agent.RemoteAddr)
 

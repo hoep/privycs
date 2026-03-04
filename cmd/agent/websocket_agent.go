@@ -13,7 +13,7 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 	agent := &WebSocketAgent{
 		config:         config,
 		authResponseCh: make(chan bool, 1), // Buffered channel for auth response
-		reconnectCh:    make(chan bool),
+		reconnectCh:    make(chan bool, 1), // Buffered to prevent goroutine leak on failed sends
 		stopCh:         make(chan bool),
 		metricsCh:      make(chan interface{}, 100),
 		statusCh:       make(chan interface{}, 10),

@@ -32,8 +32,8 @@ func (w *WebSocketAgent) handleAgentBinaryUpdate(msg GatewayMessage) {
 	logger.Info("Received binary update command: gateway=%s/%s checksum=%s url=%s size=%d",
 		gatewayVersion, gatewayBuild, checksum, downloadURL, fileSize)
 
-	// Skip if already at target version (build number excluded -- independent counters)
-	if version.Version == gatewayVersion {
+	// Skip if already at target version AND build
+	if version.Version == gatewayVersion && version.BuildNumber == gatewayBuild {
 		logger.Info("Agent already at target version %s/%s, skipping update", gatewayVersion, gatewayBuild)
 		w.sendBinaryUpdateStatus("complete", 100, "")
 		return

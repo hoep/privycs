@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"sync"
 	"time"
 
@@ -109,7 +110,7 @@ func NewAgentLogBatcher(wsAgent *WebSocketAgent, batchSize int, flushInterval ti
 func (b *AgentLogBatcher) Start() {
 	b.wg.Add(1)
 	go b.processBatches()
-	logger.Info("AgentLogBatcher started (batch_size=%d, flush_interval=%v)", b.batchSize, b.flushInterval)
+	log.Printf("[INFO] AgentLogBatcher started (batch_size=%d, flush_interval=%v)", b.batchSize, b.flushInterval)
 }
 
 // Stop stops the batch processor and flushes remaining logs
@@ -166,7 +167,11 @@ func (b *AgentLogBatcher) flushLocked() {
 		for _, logEntry := range b.logs {
 			b.localBuffer.Add(logEntry)
 		}
-		logger.Warning("Gateway unavailable, buffered %d logs locally (buffer size: %d)",
+		// CRITICAL: Use standard log here, NOT logger.* — calling logger.Warning()
+		// from inside the logging pipeline causes recursive mutex deadlock:
+		// WebSocketOutput.Write() [holds mutex] → AddLog() → flushLocked() →
+		// logger.Warning() → WebSocketOutput.Write() [deadlock on mutex]
+		log.Printf("[WARNING] Gateway unavailable, buffered %d logs locally (buffer size: %d)",
 			len(b.logs), b.localBuffer.Count())
 		b.logs = b.logs[:0]
 		return
@@ -211,9 +216,9 @@ func (b *AgentLogBatcher) sendBatch(logs []logger.StructuredLog) {
 		},
 	}
 
-	// Send via WebSocket
+	// Send via WebSocket — use standard log to avoid recursive deadlock
 	if err := b.wsAgent.SendMessage(msg); err != nil {
-		logger.Error("Failed to send log batch: %v", err)
+		log.Printf("[ERROR] Failed to send log batch: %v", err)
 	}
 }
 
@@ -252,7 +257,8 @@ func (b *AgentLogBatcher) flushBufferedLogs() {
 		return
 	}
 
-	logger.Info("Gateway reconnected, transmitting %d buffered logs", len(bufferedLogs))
+	// Use standard log to avoid recursive deadlock in logging pipeline
+	log.Printf("[INFO] Gateway reconnected, transmitting %d buffered logs", len(bufferedLogs))
 
 	// Send in batches
 	for i := 0; i < len(bufferedLogs); i += b.batchSize {

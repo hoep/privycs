@@ -5,11 +5,21 @@ import (
 	"time"
 )
 
-// broadcastServerCount broadcasts total connected server count to frontend clients
-// This updates the Servers badge in the sidebar when agents connect/disconnect
+// broadcastServerCount broadcasts total connected server count and per-agent
+// connection status to frontend clients. This updates the Servers badge in the
+// sidebar as well as site cards and health indicators on /sites and /dashboard.
 func (g *Gateway) broadcastServerCount() {
 	g.agentsMutex.RLock()
 	connectedCount := len(g.agents)
+	connectedIDs := make([]string, 0, len(g.agents))
+	agentVersions := make(map[string]map[string]string, len(g.agents))
+	for id, agent := range g.agents {
+		connectedIDs = append(connectedIDs, id)
+		agentVersions[id] = map[string]string{
+			"version":      agent.Version,
+			"build_number": agent.BuildNumber,
+		}
+	}
 	g.agentsMutex.RUnlock()
 
 	// Query total configured agents from database (includes offline)
@@ -26,12 +36,14 @@ func (g *Gateway) broadcastServerCount() {
 		totalCount = connectedCount
 	}
 
-	// Broadcast server count update
+	// Broadcast server count update with per-agent connection status
 	message := map[string]interface{}{
 		"type": "server_count_update",
 		"data": map[string]interface{}{
 			"connected_count": connectedCount,
 			"total_count":     totalCount,
+			"connected_ids":   connectedIDs,
+			"agent_versions":  agentVersions,
 			"timestamp":       time.Now().Unix(),
 		},
 	}

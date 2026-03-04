@@ -14,7 +14,7 @@ import { ref, computed, watch } from 'vue'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
-import { GridComponent, TooltipComponent } from 'echarts/components'
+import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
 import { useChartTheme } from '@/composables/useChartTheme'
 
@@ -23,12 +23,18 @@ use([
   CanvasRenderer,
   LineChart,
   GridComponent,
-  TooltipComponent
+  TooltipComponent,
+  LegendComponent
 ])
 
 // Props
 const props = defineProps({
   data: {
+    type: Array,
+    default: () => []
+  },
+  // Per-agent latency series: [{ name: 'agent-name', data: [{latency_ms, timestamp}], color?: '#hex' }]
+  agentSeries: {
     type: Array,
     default: () => []
   },
@@ -44,7 +50,7 @@ const { isDarkMode, currentTheme, themeColors, tooltipColors } = useChartTheme()
 // Chart instance ref
 const chartRef = ref()
 
-// Compute chart data - extract latency values and timestamps
+// Compute chart data - extract latency values and timestamps (average/aggregate line)
 const chartData = computed(() => {
   if (!props.data || props.data.length === 0) {
     return []
@@ -55,14 +61,30 @@ const chartData = computed(() => {
   }))
 })
 
-// Compute min/max with smart padding (percentage-based for small values)
+// Compute min/max across ALL series (average + per-agent) for unified Y axis
 const dataStats = computed(() => {
-  const values = chartData.value.map(d => d.value)
-  if (values.length === 0) return { min: 0, max: 1, avg: 0 }
+  const allValues = []
 
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const avg = values.reduce((a, b) => a + b, 0) / values.length
+  // Collect average line values
+  chartData.value.forEach(d => allValues.push(d.value))
+
+  // Collect per-agent values
+  if (props.agentSeries && props.agentSeries.length > 0) {
+    props.agentSeries.forEach(series => {
+      if (series.data) {
+        series.data.forEach(point => {
+          const val = point.latency_ms || point.latency || point
+          if (typeof val === 'number' && !isNaN(val)) allValues.push(val)
+        })
+      }
+    })
+  }
+
+  if (allValues.length === 0) return { min: 0, max: 1, avg: 0 }
+
+  const min = Math.min(...allValues)
+  const max = Math.max(...allValues)
+  const avg = allValues.reduce((a, b) => a + b, 0) / allValues.length
   const range = max - min
 
   // Use 20% padding of the range, minimum 0.01 for very small values
@@ -86,10 +108,122 @@ const formatLatency = (value) => {
   }
 }
 
-// Chart configuration - minimal, clean area spline with tooltip
+// Derive a short display name from agent ID (e.g., "agent-wireguard-branch" -> "branch")
+const shortAgentName = (name) => {
+  if (!name) return name
+  // Remove common prefixes
+  let short = name.replace(/^agent-/i, '')
+  // Take last segment if hyphenated
+  const parts = short.split('-')
+  if (parts.length > 2) {
+    short = parts.slice(-1)[0]
+  }
+  // Capitalize first letter
+  return short.charAt(0).toUpperCase() + short.slice(1)
+}
+
+// Chart configuration - multi-series area spline with tooltip
 const chartOption = computed(() => {
   const primaryColor = themeColors.value[0] || '#3B82F6'
   const isDark = isDarkMode.value
+  const hasAgentSeries = props.agentSeries && props.agentSeries.length > 0
+
+  // Build series array
+  const series = []
+
+  // Per-agent series first (drawn behind the average line)
+  if (hasAgentSeries) {
+    props.agentSeries.forEach((agentData, index) => {
+      // Cycle through theme accent colors (skip index 0 which is used for average)
+      const colorIndex = (index % (themeColors.value.length - 1)) + 1
+      const agentColor = agentData.color || themeColors.value[colorIndex] || '#888'
+
+      const agentValues = (agentData.data || []).map(point => ({
+        value: point.latency_ms || point.latency || point,
+        timestamp: point.timestamp
+      }))
+
+      series.push({
+        name: shortAgentName(agentData.name),
+        type: 'line',
+        data: agentValues.map(d => d.value),
+        smooth: 0.4,
+        symbol: 'circle',
+        symbolSize: 0,
+        showSymbol: false,
+        emphasis: {
+          scale: true,
+          focus: 'series',
+          itemStyle: {
+            borderWidth: 2,
+            borderColor: isDark ? '#1e293b' : '#fff',
+            shadowBlur: 6,
+            shadowColor: agentColor
+          }
+        },
+        sampling: 'lttb',
+        lineStyle: {
+          width: 1.5,
+          color: agentColor,
+          opacity: 0.85
+        },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [
+              { offset: 0, color: agentColor + '20' },
+              { offset: 1, color: agentColor + '05' }
+            ]
+          }
+        },
+        animationDuration: 500,
+        animationEasing: 'cubicOut',
+        z: 1
+      })
+    })
+  }
+
+  // Average/aggregate line (drawn on top, thicker)
+  if (chartData.value.length > 0) {
+    series.push({
+      name: hasAgentSeries ? 'Average' : 'Latency',
+      type: 'line',
+      data: chartData.value.map(d => d.value),
+      smooth: 0.4,
+      symbol: 'circle',
+      symbolSize: 0,
+      showSymbol: false,
+      emphasis: {
+        scale: true,
+        focus: 'series',
+        itemStyle: {
+          borderWidth: 2,
+          borderColor: isDark ? '#1e293b' : '#fff',
+          shadowBlur: 8,
+          shadowColor: primaryColor
+        }
+      },
+      sampling: 'lttb',
+      lineStyle: {
+        width: hasAgentSeries ? 2 : 1.5,
+        color: primaryColor
+      },
+      areaStyle: hasAgentSeries ? null : {
+        color: {
+          type: 'linear',
+          x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [
+            { offset: 0, color: primaryColor + '40' },
+            { offset: 1, color: primaryColor + '08' }
+          ]
+        }
+      },
+      animationDuration: 500,
+      animationEasing: 'cubicOut',
+      z: 2
+    })
+  }
 
   return {
     backgroundColor: 'transparent',
@@ -125,27 +259,43 @@ const chartOption = computed(() => {
       appendToBody: true,
       extraCssText: 'z-index: 9999 !important; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 6px;',
       formatter: (params) => {
-        const point = params[0]
-        if (!point || point.value === null || point.value === undefined) return ''
+        if (!params || params.length === 0) return ''
 
-        const dataPoint = chartData.value[point.dataIndex]
+        // Find timestamp from the average series data
+        const avgParam = params.find(p => p.seriesName === 'Average' || p.seriesName === 'Latency')
+        const firstParam = avgParam || params[0]
+        const dataPoint = chartData.value[firstParam.dataIndex]
         let timeStr = ''
         if (dataPoint?.timestamp) {
           const date = new Date(dataPoint.timestamp)
           timeStr = date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
         }
 
-        // Use theme-aware text color for the value (bold)
         const textColor = tooltipColors.value.textColor
 
-        return `
-          <div style="font-size: 10px; opacity: 0.7; margin-bottom: 4px;">${timeStr}</div>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${primaryColor};"></span>
-            <span style="font-weight: 600; font-size: 12px; color: ${textColor};">Latency:</span>
-            <span style="font-weight: 700; font-size: 12px; color: ${textColor};">${formatLatency(point.value)}</span>
-          </div>
-        `
+        let rows = `<div style="font-size: 10px; opacity: 0.7; margin-bottom: 4px;">${timeStr}</div>`
+
+        // Sort: average first, then agents
+        const sorted = [...params].sort((a, b) => {
+          if (a.seriesName === 'Average' || a.seriesName === 'Latency') return -1
+          if (b.seriesName === 'Average' || b.seriesName === 'Latency') return 1
+          return 0
+        })
+
+        for (const p of sorted) {
+          if (p.value === null || p.value === undefined) continue
+          const label = p.seriesName
+          const isBold = label === 'Average' || label === 'Latency'
+          rows += `
+            <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+              <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${p.color};"></span>
+              <span style="font-weight: ${isBold ? 600 : 400}; font-size: ${isBold ? 12 : 11}px; color: ${textColor};">${label}:</span>
+              <span style="font-weight: ${isBold ? 700 : 500}; font-size: ${isBold ? 12 : 11}px; color: ${textColor};">${formatLatency(p.value)}</span>
+            </div>
+          `
+        }
+
+        return rows
       },
       axisPointer: {
         type: 'line',
@@ -156,61 +306,14 @@ const chartOption = computed(() => {
         }
       }
     },
-    series: [
-      {
-        type: 'line',
-        data: chartData.value.map(d => d.value),
-        smooth: 0.4,
-        symbol: 'circle',
-        symbolSize: 0,
-        showSymbol: false,
-        emphasis: {
-          scale: true,
-          focus: 'series',
-          itemStyle: {
-            borderWidth: 2,
-            borderColor: '#fff',
-            shadowBlur: 8,
-            shadowColor: primaryColor
-          }
-        },
-        sampling: 'lttb',
-        lineStyle: {
-          width: 1.5,
-          color: primaryColor
-        },
-        areaStyle: {
-          color: {
-            type: 'linear',
-            x: 0,
-            y: 0,
-            x2: 0,
-            y2: 1,
-            colorStops: [
-              { offset: 0, color: primaryColor + '40' },
-              { offset: 1, color: primaryColor + '08' }
-            ]
-          }
-        },
-        animationDuration: 500,
-        animationEasing: 'cubicOut'
-      }
-    ]
+    series
   }
 })
 
 // Watch for data changes
-watch(() => props.data, () => {
+watch([() => props.data, () => props.agentSeries], () => {
   if (chartRef.value?.chart) {
-    chartRef.value.chart.setOption({
-      yAxis: {
-        min: dataStats.value.min,
-        max: dataStats.value.max
-      },
-      series: [{
-        data: chartData.value.map(d => d.value)
-      }]
-    }, { notMerge: false, lazyUpdate: true })
+    chartRef.value.chart.setOption(chartOption.value, { notMerge: true, lazyUpdate: true })
   }
 }, { deep: true })
 </script>

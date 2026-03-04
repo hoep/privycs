@@ -200,6 +200,48 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 
 	log.Printf("[DEBUG] Agent sync marked %d peers as in_config_file=true for interface %d", len(payload.Peers), interfaceID)
 
+	// Cross-reference from existing peers with same public_key on other interfaces:
+	// Copy private_key_encrypted, server_networks, and peer_type if the discovered
+	// peer is missing them. This enables client config downloads and correct AllowedIPs
+	// for auto-discovered Site2Site peers whose keys were originally generated via the API.
+	crossRefCount := 0
+	for _, peer := range payload.Peers {
+		result, execErr := tx.Exec(`
+			UPDATE wireguard_peers dst
+			SET private_key_encrypted = COALESCE(NULLIF(dst.private_key_encrypted, ''), src.private_key_encrypted),
+			    encryption_method = COALESCE(NULLIF(dst.encryption_method, ''), src.encryption_method),
+			    server_networks = COALESCE(NULLIF(dst.server_networks, ''), src.server_networks),
+			    peer_type = CASE WHEN dst.peer_type = 'other' AND src.peer_type != 'other'
+			                     THEN src.peer_type ELSE dst.peer_type END
+			FROM (
+				SELECT private_key_encrypted, encryption_method, server_networks, peer_type
+				FROM wireguard_peers
+				WHERE public_key = $2
+				  AND id NOT IN (SELECT id FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2)
+				  AND (private_key_encrypted IS NOT NULL AND private_key_encrypted != ''
+				       OR server_networks IS NOT NULL AND server_networks != '')
+				LIMIT 1
+			) src
+			WHERE dst.interface_id = $1
+			  AND dst.public_key = $2
+			  AND (
+			    (dst.private_key_encrypted IS NULL OR dst.private_key_encrypted = '')
+			    OR (dst.server_networks IS NULL OR dst.server_networks = '')
+			    OR dst.peer_type = 'other'
+			  )`,
+			interfaceID, peer.PublicKey,
+		)
+		if execErr != nil {
+			log.Printf("[WARN] Failed to cross-reference peer data for %s: %v", peer.PublicKey, execErr)
+		} else if rows, _ := result.RowsAffected(); rows > 0 {
+			crossRefCount++
+			log.Printf("[INFO] Cross-referenced data for peer %s from existing peer record", peer.PeerName)
+		}
+	}
+	if crossRefCount > 0 {
+		log.Printf("[INFO] Cross-referenced data for %d peers on interface %d", crossRefCount, interfaceID)
+	}
+
 	// Commit transaction
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("failed to commit transaction: %w", err)

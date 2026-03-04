@@ -39,6 +39,13 @@ var (
 	agentBackupCacheMutex sync.RWMutex
 )
 
+// pendingBackupAgents tracks how many agents still need to report completion
+// for the current multi-agent backup operation.
+var (
+	pendingBackupAgents      = make(map[string]bool) // agent_id -> true if still pending
+	pendingBackupAgentsMutex sync.Mutex
+)
+
 // AgentBackupHandler handles agent config backup API requests
 type AgentBackupHandler struct {
 	gateway *Gateway
@@ -167,6 +174,14 @@ func (h *AgentBackupHandler) HandleCreateAgentBackup(w http.ResponseWriter, r *h
 		respondWithError(w, http.StatusInternalServerError, "Failed to send backup command to any agent", nil)
 		return
 	}
+
+	// Register pending agents so we wait for ALL to complete before marking done
+	pendingBackupAgentsMutex.Lock()
+	pendingBackupAgents = make(map[string]bool)
+	for _, id := range sentTo {
+		pendingBackupAgents[id] = true
+	}
+	pendingBackupAgentsMutex.Unlock()
 
 	respondWithJSON(w, http.StatusAccepted, map[string]interface{}{
 		"success":      true,
@@ -462,10 +477,23 @@ func (g *Gateway) handleAgentBackupStatus(agent *AgentConnection, msg GatewayMes
 		operationsMutex.RUnlock()
 
 		if createRunning {
-			setOperationCompleted("agent_backup_create", true, message, "")
-			// Trigger a fresh list request to repopulate cache
+			// Always refresh this agent's backup list cache
 			handler := NewAgentBackupHandler(g)
 			go handler.requestAgentBackupList(agent)
+
+			// Mark this agent as done and check if all agents have completed
+			pendingBackupAgentsMutex.Lock()
+			delete(pendingBackupAgents, agent.ID)
+			remaining := len(pendingBackupAgents)
+			pendingBackupAgentsMutex.Unlock()
+
+			if remaining == 0 {
+				// All agents done - mark operation completed
+				setOperationCompleted("agent_backup_create", true, message, "")
+				log.Printf("[AgentBackup] All agents completed backup")
+			} else {
+				log.Printf("[AgentBackup] Agent %s completed backup, %d agent(s) still pending", agent.ID, remaining)
+			}
 		}
 		if restoreRunning {
 			isSuccess := status == "completed"
@@ -482,7 +510,17 @@ func (g *Gateway) handleAgentBackupStatus(agent *AgentConnection, msg GatewayMes
 		operationsMutex.RUnlock()
 
 		if createRunning {
-			setOperationCompleted("agent_backup_create", false, "", message)
+			// Mark this agent as done (with error) and check remaining
+			pendingBackupAgentsMutex.Lock()
+			delete(pendingBackupAgents, agent.ID)
+			remaining := len(pendingBackupAgents)
+			pendingBackupAgentsMutex.Unlock()
+
+			if remaining == 0 {
+				setOperationCompleted("agent_backup_create", false, "", message)
+			} else {
+				log.Printf("[AgentBackup] Agent %s backup failed (%s), %d agent(s) still pending", agent.ID, message, remaining)
+			}
 		}
 		if restoreRunning {
 			setOperationCompleted("agent_backup_restore", false, "", message)

@@ -93,12 +93,13 @@ func (w *WebSocketAgent) metricsSender() {
 				}
 
 				if err := w.sendMessage(msg); err != nil {
-					logger.Debug("Failed to send metrics: %v - triggering reconnect", err)
-					// Trigger reconnect instead of immediately setting authenticated = false
-					go func() {
-						w.reconnectCh <- true
-					}()
-				} else {
+					logger.Debug("Failed to send metrics: %v", err)
+					// Non-blocking reconnect signal - prevents goroutine leak
+					select {
+					case w.reconnectCh <- true:
+					default:
+						// Reconnect already pending
+					}
 				}
 			} else {
 			}
