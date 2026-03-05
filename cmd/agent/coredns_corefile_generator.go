@@ -132,6 +132,47 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 
 	sb.WriteString("}\n")
 
+	// DNS-over-TLS (DoT) server block on port 853
+	// This enables iOS devices with Microsoft Defender Content Filter to resolve
+	// internal domains. Defender's NEDNSProxyProvider intercepts DNS at the API
+	// level above native IKEv2, so regular DNS queries never reach the tunnel.
+	// The com.apple.dnsSettings.managed payload with DNSProtocol=TLS overrides
+	// Defender and routes all DNS through this DoT server.
+	if config.DoTEnabled && config.DoTCertFile != "" && config.DoTKeyFile != "" {
+		sb.WriteString("\n# DNS-over-TLS server (port 853) for iOS Defender bypass\n")
+		sb.WriteString("# Only binds to internal interfaces (same as main block) to avoid\n")
+		sb.WriteString("# exposing internal DNS records on the public interface.\n")
+		sb.WriteString("# iOS SupplementalMatchDomains only lists internal domains, so DoT\n")
+		sb.WriteString("# is only used for *.privycs.internal etc. - not for external DNS.\n")
+		sb.WriteString("# When VPN is not connected, these domains wouldn't resolve anyway.\n")
+		sb.WriteString("tls://.:853 {\n")
+
+		// Bind to same internal addresses as main block
+		if bindAddr != "" {
+			sb.WriteString(fmt.Sprintf("    bind %s\n", bindAddr))
+		}
+
+		// TLS configuration with Let's Encrypt certificates
+		sb.WriteString(fmt.Sprintf("    tls %s %s", config.DoTCertFile, config.DoTKeyFile))
+		if config.DoTCAFile != "" {
+			sb.WriteString(fmt.Sprintf(" %s", config.DoTCAFile))
+		}
+		sb.WriteString("\n")
+
+		// Forward all queries to local dnsmasq which handles internal domain resolution
+		sb.WriteString("    forward . 127.0.0.1:53 {\n")
+		sb.WriteString("        prefer_udp\n")
+		sb.WriteString("        max_fails 3\n")
+		sb.WriteString("        health_check 5s\n")
+		sb.WriteString("    }\n\n")
+
+		// Cache for performance
+		sb.WriteString("    cache 300\n")
+		sb.WriteString("    errors\n")
+		sb.WriteString("    log\n")
+		sb.WriteString("}\n")
+	}
+
 	// Custom zones
 	for _, zone := range config.CustomZones {
 		zoneConfig := m.generateZoneBlock(zone, port, bindAddr)
@@ -420,6 +461,11 @@ func (m *CoreDNSManager) ApplyConfig(config *CoreDNSConfig) error {
 		config.GlobalDomainSuffixes = []string{config.GlobalDomainSuffix}
 	}
 
+	// Auto-detect DoT TLS certificates from the signing cert directory.
+	// If the Let's Encrypt certs exist, enable DoT automatically so iOS
+	// devices with Microsoft Defender can resolve internal domains.
+	m.autoDetectDoTCerts(config)
+
 	// Write zone file for each domain suffix
 	for _, suffix := range config.GlobalDomainSuffixes {
 		if err := m.WriteServiceDiscoveryZoneFile(suffix, config.GlobalInternalRecords, nil); err != nil {
@@ -438,8 +484,22 @@ func (m *CoreDNSManager) ApplyConfig(config *CoreDNSConfig) error {
 		return err
 	}
 
-	// Reload or start CoreDNS
+	// Determine if we need a full restart (new listeners like DoT) or just a reload.
+	// CoreDNS hot-reload only updates records/forward targets within existing server
+	// blocks. Adding new listener blocks (tls://.:853) requires a full process restart.
+	needsRestart := false
+	m.mutex.RLock()
+	prevConfig := m.config
+	m.mutex.RUnlock()
+	if prevConfig != nil && config.DoTEnabled != prevConfig.DoTEnabled {
+		needsRestart = true
+		logger.Info("DoT configuration changed, full CoreDNS restart required")
+	}
+
 	if m.IsRunning() {
+		if needsRestart {
+			return m.Restart()
+		}
 		return m.Reload()
 	}
 	return m.Start()
@@ -525,6 +585,126 @@ func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, glob
 type ServiceDNSZoneEntry struct {
 	Hostname string
 	IP       string
+}
+
+// autoDetectDoTCerts checks for TLS certificates in the signing cert directory
+// and enables DoT if they exist. This allows the agent to automatically serve
+// DNS-over-TLS without explicit Gateway configuration.
+func (m *CoreDNSManager) autoDetectDoTCerts(config *CoreDNSConfig) {
+	// If DoT is already explicitly configured (e.g., from Gateway), don't override
+	if config.DoTCertFile != "" && config.DoTKeyFile != "" {
+		return
+	}
+
+	// Check for TLS certs. CoreDNS runs as user 'coredns' via systemd, so the
+	// certs must be readable by that user. We look in two locations:
+	//   1. /etc/coredns/tls/ (preferred - owned by coredns user)
+	//   2. /etc/privycs/signing-cert/ (source - owned by privycs user)
+	// If certs exist in the source but not the target, copy them with proper ownership.
+	srcDir := "/etc/privycs/signing-cert"
+	dstDir := "/etc/coredns/tls"
+	certFile := dstDir + "/cert.pem"
+	keyFile := dstDir + "/privkey.pem"
+	caFile := dstDir + "/chain.pem"
+
+	// Check if source certs exist
+	srcCert := srcDir + "/cert.pem"
+	srcKey := srcDir + "/privkey.pem"
+	if _, err := os.Stat(srcCert); err != nil {
+		return
+	}
+	if _, err := os.Stat(srcKey); err != nil {
+		return
+	}
+
+	// Copy certs to CoreDNS-accessible location if needed
+	if _, err := os.Stat(certFile); err != nil {
+		m.copyDoTCerts(srcDir, dstDir)
+	}
+
+	// Verify destination certs exist after potential copy
+	if _, err := os.Stat(certFile); err != nil {
+		logger.Warning("DoT certs not available at %s after copy attempt", dstDir)
+		return
+	}
+	if _, err := os.Stat(keyFile); err != nil {
+		return
+	}
+
+	config.DoTEnabled = true
+	config.DoTCertFile = certFile
+	config.DoTKeyFile = keyFile
+
+	// CA/chain file is optional but recommended for full chain
+	if _, err := os.Stat(caFile); err == nil {
+		config.DoTCAFile = caFile
+	}
+
+	logger.Info("DoT auto-detected: TLS certs found at %s, enabling DNS-over-TLS on port 853", dstDir)
+}
+
+// copyDoTCerts copies TLS certificates from the source directory to a
+// CoreDNS-accessible directory with proper ownership (coredns:coredns).
+func (m *CoreDNSManager) copyDoTCerts(srcDir, dstDir string) {
+	// Create destination directory
+	mkdirCmd := execCommand("mkdir", "-p", dstDir)
+	if output, err := mkdirCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to create DoT cert dir %s: %v (%s)", dstDir, err, strings.TrimSpace(string(output)))
+		return
+	}
+
+	// Copy key and chain files directly
+	for _, filename := range []string{"privkey.pem", "chain.pem"} {
+		src := srcDir + "/" + filename
+		if _, err := os.Stat(src); err != nil {
+			continue // Skip missing optional files
+		}
+		dst := dstDir + "/" + filename
+		cpCmd := execCommand("cp", src, dst)
+		if output, err := cpCmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to copy %s to %s: %v (%s)", src, dst, err, strings.TrimSpace(string(output)))
+			return
+		}
+	}
+
+	// Create fullchain cert (cert + intermediate) for TLS server.
+	// Without the intermediate, iOS can't build the trust chain:
+	// privycs.com -> E7 (Let's Encrypt) -> ISRG Root X1
+	certSrc := srcDir + "/cert.pem"
+	chainSrc := srcDir + "/chain.pem"
+	fullchainDst := dstDir + "/cert.pem"
+	if _, err := os.Stat(chainSrc); err == nil {
+		// Concatenate cert + chain into fullchain
+		catCmd := execCommand("bash", "-c",
+			fmt.Sprintf("cat %s %s > %s", certSrc, chainSrc, fullchainDst))
+		if output, err := catCmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to create fullchain cert: %v (%s)", err, strings.TrimSpace(string(output)))
+			// Fallback: copy cert only
+			cpCmd := execCommand("cp", certSrc, fullchainDst)
+			cpCmd.CombinedOutput()
+		}
+	} else {
+		// No chain file, copy cert only
+		cpCmd := execCommand("cp", certSrc, fullchainDst)
+		if output, err := cpCmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to copy cert: %v (%s)", err, strings.TrimSpace(string(output)))
+			return
+		}
+	}
+
+	// Set ownership to coredns user
+	chownCmd := execCommand("chown", "-R", "coredns:coredns", dstDir)
+	if output, err := chownCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to chown DoT certs: %v (%s)", err, strings.TrimSpace(string(output)))
+	}
+
+	// Set permissions: read-only for owner/group
+	chmodCmd := execCommand("chmod", "640", dstDir+"/privkey.pem")
+	if output, err := chmodCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to chmod DoT key: %v (%s)", err, strings.TrimSpace(string(output)))
+	}
+
+	logger.Info("DoT TLS certs copied from %s to %s with coredns ownership", srcDir, dstDir)
 }
 
 // GetCurrentConfig returns the current configuration

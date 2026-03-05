@@ -1,13 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
+	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 
@@ -59,6 +64,9 @@ type connectionProfileData struct {
 
 	// DNS servers from agent_configurations
 	DNSServers []string
+
+	// Internal domain suffixes for SupplementalMatchDomains (iOS)
+	DomainSuffixes []string
 }
 
 // effectiveServerNetworks returns the per-client server networks if set,
@@ -128,6 +136,7 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		data.RemoteAddress = nullStr(remoteAddress)
 	}
 
+
 	// Swap identities for client-side profile: the server stores identities from
 	// its own perspective, but mobile profiles are from the CLIENT's perspective.
 	// Server's local_id (= server identity) becomes the client's RemoteID.
@@ -188,6 +197,9 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	// Load DNS servers from agent_configurations
 	data.DNSServers = g.loadAgentDNSServers(ctx, data.InterfaceName)
 
+	// Load internal domain suffixes for SupplementalMatchDomains (iOS)
+	data.DomainSuffixes = g.loadDomainSuffixes(ctx)
+
 	return &data, nil
 }
 
@@ -225,6 +237,35 @@ func (g *Gateway) loadAgentDNSServers(ctx context.Context, interfaceName string)
 	}
 
 	return servers
+}
+
+// loadDomainSuffixes retrieves internal domain suffixes from global_dns_settings
+// for use in iOS SupplementalMatchDomains (forces iOS to resolve these via VPN DNS).
+func (g *Gateway) loadDomainSuffixes(ctx context.Context) []string {
+	var suffixesJSON []byte
+	err := g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT domain_suffixes FROM global_dns_settings WHERE id = 1
+	`).Scan(&suffixesJSON)
+
+	if err != nil {
+		// Fallback to single domain_suffix
+		var suffix sql.NullString
+		err2 := g.dbManager.GetDB().QueryRowContext(ctx, `
+			SELECT domain_suffix FROM global_dns_settings WHERE id = 1
+		`).Scan(&suffix)
+		if err2 == nil && suffix.Valid && suffix.String != "" {
+			return []string{suffix.String}
+		}
+		return nil
+	}
+
+	var suffixes []string
+	if err := json.Unmarshal(suffixesJSON, &suffixes); err != nil {
+		log.Printf("WARN: Failed to parse domain_suffixes JSON: %v", err)
+		return nil
+	}
+
+	return suffixes
 }
 
 // generatePKCS12ForConnection creates a PKCS12 bundle from the connection's certificate data.
@@ -268,6 +309,20 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Resolve RemoteAddress hostname to IP address for iOS profiles.
+	// iOS uses iCloud Private Relay / ODoH (encrypted DNS via Cloudflare QUIC)
+	// for ALL DNS queries, bypassing VPN DNS. The com.apple.dnsSettings.managed
+	// DoT payload with catch-all SupplementalMatchDomains overrides this, but
+	// DoT only works AFTER VPN connects (DoT server is VPN-internal). If
+	// RemoteAddress is a hostname, iOS needs DNS to resolve it BEFORE VPN
+	// connects - creating a deadlock. Using IP avoids this: VPN connects by IP
+	// (no DNS needed), then DoT handles ALL DNS through the tunnel.
+	// RemoteIdentifier (RemoteID) stays as FQDN for IKE identity matching.
+	remoteAddressForProfile := data.RemoteAddress
+	if resolved := resolveToIP(data.RemoteAddress); resolved != "" {
+		remoteAddressForProfile = resolved
+	}
+
 	// Generate PKCS12 bundle (LegacyDES for iOS - SecPKCS12Import requires 3DES)
 	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12LegacyDES)
 	if err != nil {
@@ -282,7 +337,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	// Build profile parameters
 	params := buildMobileProfileParams(
 		data.ConnectionName,
-		data.RemoteAddress,
+		remoteAddressForProfile,
 		data.RemoteID,
 		data.LocalID,
 		data.IKEProposals,
@@ -298,6 +353,9 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		data.DNSServers,
 	)
 
+	// Add internal domain suffixes for iOS SupplementalMatchDomains
+	params.DomainSuffixes = data.DomainSuffixes
+
 	// Generate iOS profile
 	profileData, err := generateIOSMobileConfig(params, data.CACName)
 	if err != nil {
@@ -305,6 +363,10 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		http.Error(w, "Failed to generate profile", http.StatusInternalServerError)
 		return
 	}
+
+	// Sign the profile with Let's Encrypt certificate (S/MIME PKCS#7)
+	// Makes iOS show "Verified" instead of "Not Verified" during installation.
+	profileData = signMobileConfig(profileData)
 
 	// Send as downloadable file
 	filename := fmt.Sprintf("%s.mobileconfig", sanitizeFilename(data.ConnectionName))
@@ -641,6 +703,59 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 }
 
 // ============================================================================
+// MOBILECONFIG SIGNING
+// ============================================================================
+
+// signMobileConfig signs an iOS .mobileconfig profile using S/MIME (PKCS#7)
+// with a publicly trusted TLS certificate (Let's Encrypt).
+// This makes iOS show "Verified" instead of "Not Verified" when installing.
+//
+// If signing fails (cert missing, openssl error), the unsigned profile is
+// returned as-is — signing is a UX improvement, not a hard requirement.
+func signMobileConfig(unsignedProfile []byte) []byte {
+	// Signing certificate paths (copied from Let's Encrypt by certbot deploy hook)
+	certPath := "/etc/privycs/signing-cert/cert.pem"
+	keyPath := "/etc/privycs/signing-cert/privkey.pem"
+	chainPath := "/etc/privycs/signing-cert/chain.pem"
+
+	// Verify cert files exist before attempting
+	for _, path := range []string{certPath, keyPath, chainPath} {
+		if _, err := os.Stat(path); os.IsNotExist(err) {
+			log.Printf("WARN: Signing cert not found at %s, returning unsigned profile", path)
+			return unsignedProfile
+		}
+	}
+
+	// openssl smime -sign produces a DER-encoded PKCS#7 signed-data structure
+	// that iOS recognizes as a verified mobileconfig.
+	//
+	// -nodetach: embeds the original profile inside the signature (opaque signing)
+	// -outform der: binary DER output (required by iOS, not PEM/base64)
+	// -certfile: includes the intermediate CA chain for trust verification
+	cmd := exec.Command("openssl", "smime", "-sign",
+		"-signer", certPath,
+		"-inkey", keyPath,
+		"-certfile", chainPath,
+		"-nodetach",
+		"-outform", "der",
+	)
+
+	cmd.Stdin = bytes.NewReader(unsignedProfile)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		log.Printf("WARN: Failed to sign mobileconfig (openssl smime): %v — %s", err, stderr.String())
+		return unsignedProfile
+	}
+
+	log.Printf("INFO: Successfully signed mobileconfig (%d bytes unsigned -> %d bytes signed)",
+		len(unsignedProfile), stdout.Len())
+	return stdout.Bytes()
+}
+
+// ============================================================================
 // HELPERS
 // ============================================================================
 
@@ -670,4 +785,30 @@ func nullStr(ns sql.NullString) string {
 		return ns.String
 	}
 	return ""
+}
+
+// resolveToIP resolves a hostname to an IP address string.
+// Returns empty string if the input is already an IP or if resolution fails.
+// Prefers IPv4 addresses; falls back to IPv6 if no IPv4 is available.
+func resolveToIP(host string) string {
+	if host == "" {
+		return ""
+	}
+	// Already an IP address - return as-is
+	if net.ParseIP(host) != nil {
+		return host
+	}
+	ips, err := net.LookupIP(host)
+	if err != nil || len(ips) == 0 {
+		log.Printf("WARNING: Failed to resolve %s to IP for iOS profile: %v", host, err)
+		return ""
+	}
+	// Prefer IPv4
+	for _, ip := range ips {
+		if ip.To4() != nil {
+			return ip.String()
+		}
+	}
+	// Fall back to first available (IPv6)
+	return ips[0].String()
 }

@@ -172,13 +172,18 @@ type SwanctlAuthority struct {
 
 // SwanctlPool represents a virtual IP pool
 type SwanctlPool struct {
-	Name     string   `json:"-"`
-	Addrs    string   `json:"addrs,omitempty"`
-	DNS      []string `json:"dns,omitempty"`
-	NBNS     []string `json:"nbns,omitempty"`
-	DHCPServer string `json:"dhcp,omitempty"`
-	NetMask  string   `json:"netmask,omitempty"`
-	Split    []string `json:"split,omitempty"`
+	Name       string   `json:"-"`
+	Addrs      string   `json:"addrs,omitempty"`
+	DNS        []string `json:"dns,omitempty"`
+	NBNS       []string `json:"nbns,omitempty"`
+	DHCPServer string   `json:"dhcp,omitempty"`
+	NetMask    string   `json:"netmask,omitempty"`
+	Split      []string `json:"split,omitempty"`
+	// DNSDomains are internal domain suffixes pushed via IKEv2 attribute 25
+	// (INTERNAL_DNS_DOMAIN). iOS/macOS system resolver uses this to route
+	// DNS queries for these domains through the VPN DNS server. Without this,
+	// iOS ignores VPN DNS for getaddrinfo() (ping, Safari, all apps).
+	DNSDomains []string `json:"dns_domains,omitempty"`
 }
 
 // ============================================================================
@@ -561,6 +566,16 @@ func (g *IPSecConfigGenerator) writePool(buf *bytes.Buffer, name string, pool *S
 	}
 	if len(pool.Split) > 0 {
 		buf.WriteString(fmt.Sprintf("%s    split = %s\n", prefix, strings.Join(pool.Split, ", ")))
+	}
+	// Attribute 25 = INTERNAL_DNS_DOMAIN (IANA standard)
+	// Tells iOS/macOS system resolver which domains to resolve via VPN DNS.
+	// Attribute 28674 = UNITY_DEF_DOMAIN (Cisco compat, single domain)
+	// Attribute 28675 = UNITY_SPLIT_DNS (Cisco compat, comma-separated)
+	if len(pool.DNSDomains) > 0 {
+		domainList := strings.Join(pool.DNSDomains, ",")
+		buf.WriteString(fmt.Sprintf("%s    25 = %s\n", prefix, domainList))
+		buf.WriteString(fmt.Sprintf("%s    28674 = %s\n", prefix, pool.DNSDomains[0]))
+		buf.WriteString(fmt.Sprintf("%s    28675 = %s\n", prefix, domainList))
 	}
 
 	buf.WriteString(fmt.Sprintf("%s}\n", prefix))

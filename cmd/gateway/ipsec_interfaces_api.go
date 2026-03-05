@@ -259,6 +259,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 			"pool_addrs":       req.VirtualIPPool,
 			"pool_addrs_ipv6":  generateIPv6PoolFromIPv4Ptr(req.VirtualIPPool),
 			"pool_dns":         g.resolveIPSecPoolDNS(r.Context(), req.PushDNS, existing.AgentID),
+			"pool_dns_domains": g.resolveIPSecPoolDNSDomains(r.Context()),
 			"ike_proposals":    req.IKEProposals,
 			"ike_lifetime":     req.IKELifetime,
 			"esp_proposals":    req.ESPProposals,
@@ -428,6 +429,9 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	}
 	if poolDNS := g.resolveIPSecPoolDNS(r.Context(), existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
 		startData["pool_dns"] = poolDNS
+	}
+	if dnsDomains := g.resolveIPSecPoolDNSDomains(r.Context()); len(dnsDomains) > 0 {
+		startData["pool_dns_domains"] = dnsDomains
 	}
 	if len(existing.IKEProposals) > 0 {
 		startData["ike_proposals"] = existing.IKEProposals
@@ -683,6 +687,9 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	}
 	if poolDNS := g.resolveIPSecPoolDNS(r.Context(), existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
 		restartData["pool_dns"] = poolDNS
+	}
+	if dnsDomains := g.resolveIPSecPoolDNSDomains(r.Context()); len(dnsDomains) > 0 {
+		restartData["pool_dns_domains"] = dnsDomains
 	}
 	if len(existing.IKEProposals) > 0 {
 		restartData["ike_proposals"] = existing.IKEProposals
@@ -1630,6 +1637,29 @@ func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, age
 	return nil
 }
 
+// resolveIPSecPoolDNSDomains returns the internal domain suffixes from global DNS settings.
+// These are pushed to VPN clients as IKEv2 INTERNAL_DNS_DOMAIN (attribute 25),
+// which tells iOS/macOS system resolver (getaddrinfo, used by ping/Safari)
+// which domains to resolve via VPN DNS. Without attribute 25, iOS ignores
+// VPN-pushed DNS for the system resolver even with IncludeAllNetworks=true.
+func (g *Gateway) resolveIPSecPoolDNSDomains(ctx context.Context) []string {
+	if g.dbManager == nil {
+		return nil
+	}
+	settings, err := GetGlobalDNSSettings(ctx, g.dbManager.GetDB())
+	if err != nil {
+		log.Printf("WARNING: Failed to load global DNS settings for IPSec pool domains: %v", err)
+		return nil
+	}
+	if len(settings.DomainSuffixes) > 0 {
+		return settings.DomainSuffixes
+	}
+	if settings.DomainSuffix != "" {
+		return []string{settings.DomainSuffix}
+	}
+	return nil
+}
+
 // generateIPv6PoolFromIPv4Ptr is a convenience wrapper for *string pointers.
 func generateIPv6PoolFromIPv4Ptr(ipv4Pool *string) string {
 	if ipv4Pool == nil || *ipv4Pool == "" {
@@ -2067,6 +2097,9 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	}
 	if poolDNS := g.resolveIPSecPoolDNS(ctx, existing.PushDNS, existing.AgentID); len(poolDNS) > 0 {
 		startData["pool_dns"] = poolDNS
+	}
+	if dnsDomains := g.resolveIPSecPoolDNSDomains(ctx); len(dnsDomains) > 0 {
+		startData["pool_dns_domains"] = dnsDomains
 	}
 	if len(existing.IKEProposals) > 0 {
 		startData["ike_proposals"] = existing.IKEProposals

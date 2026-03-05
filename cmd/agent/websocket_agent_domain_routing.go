@@ -1251,6 +1251,15 @@ func (w *WebSocketAgent) setupDomainRoutingDNSInterception() {
 	if len(ipsecSubnets) > 0 {
 		w.ensureIPSecPoolDNSConfig(serverIP)
 	}
+
+	// Ensure routing table 100 has routes for ALL VPN subnets.
+	// Table 100 is used by source-based policy routing for the server's local IP
+	// (e.g., "ip rule from 10.100.10.150 lookup 100"). Without VPN subnet routes
+	// in this table, DNS responses from dnsmasq to VPN clients go via the default
+	// route (eth0) instead of the correct tunnel interface, causing DNS failures.
+	// WireGuard interfaces add their routes via PostUp commands, but OpenVPN and
+	// IPSec interfaces do not - this function handles all VPN types uniformly.
+	w.ensureVPNSubnetRoutesInTable100()
 }
 
 // installDnsmasq automatically installs and configures dnsmasq
@@ -1350,6 +1359,67 @@ func (w *WebSocketAgent) ensureDNSInterceptionDNAT(subnet, dnsmasqIP string) {
 				subnet, proto, err, strings.TrimSpace(string(output)))
 		} else {
 			logger.Info("Added DNS DNAT: %s %s/53 -> %s (dnsmasq)", subnet, proto, dest)
+		}
+	}
+}
+
+// ensureVPNSubnetRoutesInTable100 adds routes for all VPN interface subnets to
+// routing table 100. This table is used by source-based policy routing for the
+// server's local IP (e.g., dnsmasq at 10.100.10.150). Without these routes, DNS
+// responses from dnsmasq to VPN clients are routed via the default gateway (eth0)
+// instead of the correct tunnel interface (tun0/tun1/wg0/etc.), causing DNS to
+// fail for VPN clients.
+//
+// WireGuard overlay_clients interfaces add their routes via PostUp commands in
+// the interface config generator. But OpenVPN (tun*) and other interfaces do not
+// have this mechanism, so this function ensures all VPN subnets are covered.
+func (w *WebSocketAgent) ensureVPNSubnetRoutesInTable100() {
+	addrCmd := execCommand("ip", "-4", "-o", "addr", "show")
+	output, err := addrCmd.Output()
+	if err != nil {
+		logger.Warning("Failed to list interfaces for table 100 route setup: %v", err)
+		return
+	}
+
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		ifName := strings.TrimRight(fields[1], ":")
+
+		// Only process VPN tunnel interfaces (wg*, tun*) - skip physical, loopback, veth
+		if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "tun") {
+			continue
+		}
+
+		cidr := fields[3]
+		parts := strings.Split(cidr, "/")
+		if len(parts) != 2 {
+			continue
+		}
+
+		subnet := w.ipToSubnet(parts[0], parts[1])
+		if subnet == "" {
+			continue
+		}
+
+		// Check if route already exists in table 100
+		checkCmd := execCommand("ip", "route", "show", "table", "100", subnet)
+		if checkOutput, err := checkCmd.Output(); err == nil && strings.TrimSpace(string(checkOutput)) != "" {
+			continue // route already exists
+		}
+
+		// Add route to table 100
+		addCmd := execCommand("ip", "route", "add", subnet, "dev", ifName, "scope", "link", "table", "100")
+		if addOutput, err := addCmd.CombinedOutput(); err != nil {
+			// RTNETLINK "File exists" means route already exists - not an error
+			if !strings.Contains(string(addOutput), "File exists") {
+				logger.Warning("Failed to add table 100 route for %s dev %s: %v (%s)",
+					subnet, ifName, err, strings.TrimSpace(string(addOutput)))
+			}
+		} else {
+			logger.Info("Added table 100 route: %s dev %s (DNS response routing fix)", subnet, ifName)
 		}
 	}
 }

@@ -70,6 +70,14 @@ type CoreDNSConfig struct {
 	GlobalDomainSuffix    string                    `json:"global_domain_suffix,omitempty"`
 	GlobalDomainSuffixes  []string                  `json:"global_domain_suffixes,omitempty"`
 	GlobalInternalRecords []GlobalInternalDNSRecord  `json:"global_internal_records,omitempty"`
+	// DNS-over-TLS (DoT) configuration for iOS Defender bypass
+	// When enabled, CoreDNS listens on port 853 with TLS, forwarding to dnsmasq.
+	// This allows iOS com.apple.dnsSettings.managed payloads to override
+	// Microsoft Defender's NEDNSProxyProvider DNS interception.
+	DoTEnabled  bool   `json:"dot_enabled,omitempty"`
+	DoTCertFile string `json:"dot_cert_file,omitempty"` // TLS certificate path
+	DoTKeyFile  string `json:"dot_key_file,omitempty"`  // TLS private key path
+	DoTCAFile   string `json:"dot_ca_file,omitempty"`   // TLS CA/chain certificate path
 }
 
 // GlobalInternalDNSRecord represents a custom internal DNS entry from global settings

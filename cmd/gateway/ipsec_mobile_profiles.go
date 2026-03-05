@@ -63,6 +63,9 @@ type MobileProfileParams struct {
 	// DNS servers (from agent_configurations)
 	DNSServers []string
 
+	// Internal domain suffixes for SupplementalMatchDomains (e.g., "privycs.internal")
+	DomainSuffixes []string
+
 	// Profile metadata
 	ProfileDisplayName string
 	ProfileDescription string
@@ -180,18 +183,35 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 				<array>{{range .DNSServers}}
 					<string>{{.}}</string>{{end}}
 				</array>
+				<!-- Empty string "" = match ALL domains -> route ALL DNS through VPN DNS.
+				     dnsmasq forwards unknown domains to upstream (8.8.8.8 etc.) automatically.
+				     This eliminates the need to reinstall profiles when adding new internal domains. -->
 				<key>SupplementalMatchDomains</key>
 				<array>
 					<string></string>
-				</array>
-			</dict>{{end}}{{if .HasBypassNetworks}}
-			<!-- ExcludeLocalNetworks (iOS 14+): Traffic to local LAN networks
-			     bypasses the VPN tunnel and goes via the device's local gateway.
-			     Custom bypass networks are not supported by iOS native IKEv2. -->
+				</array>{{if .DomainSuffixes}}
+				<key>DomainName</key>
+				<string>{{index .DomainSuffixes 0}}</string>
+				<key>SearchDomains</key>
+				<array>{{range .DomainSuffixes}}
+					<string>{{.}}</string>{{end}}
+				</array>{{end}}
+			</dict>{{end}}
+			<key>IncludeAllNetworks</key>
+			<true/>
 			<key>ExcludeLocalNetworks</key>
-			<true/>{{end}}
-		</dict>{{if .DoHURL}}
-		<!-- DNS Settings Payload: Force iOS to use DoH through our dnsmasq -->
+			<true/>
+			<key>EnforceRoutes</key>
+			<true/>
+		</dict>{{if .DoTServerName}}
+		<!-- DNS Settings Payload: Override iCloud Private Relay / Oblivious DNS (ODoH) -->
+		<!-- iOS uses Cloudflare encrypted DNS (QUIC/H3) for ALL queries, bypassing -->
+		<!-- VPN DNS. com.apple.dnsSettings.managed has the HIGHEST priority in the -->
+		<!-- iOS DNS hierarchy, overriding Private Relay, Defender NEDNSProxyProvider, -->
+		<!-- and system encrypted DNS. -->
+		<!-- SupplementalMatchDomains is CATCH-ALL (empty string "") so DoT handles -->
+		<!-- ALL DNS queries once VPN is connected. RemoteAddress uses IP (not hostname) -->
+		<!-- so VPN connects without DNS, avoiding the chicken-and-egg deadlock. -->
 		<dict>
 			<key>PayloadType</key>
 			<string>com.apple.dnsSettings.managed</string>
@@ -206,13 +226,17 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 			<key>DNSSettings</key>
 			<dict>
 				<key>DNSProtocol</key>
-				<string>HTTPS</string>
-				<key>ServerURL</key>
-				<string>{{.DoHURL}}</string>{{if .HasDNSServers}}
+				<string>TLS</string>
+				<key>ServerName</key>
+				<string>{{.DoTServerName}}</string>
 				<key>ServerAddresses</key>
 				<array>{{range .DNSServers}}
 					<string>{{.}}</string>{{end}}
-				</array>{{end}}
+				</array>
+				<key>SupplementalMatchDomains</key>
+				<array>
+					<string></string>
+				</array>
 			</dict>
 			<key>OnDemandRules</key>
 			<array>
@@ -234,6 +258,26 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 				</dict>
 			</array>
 		</dict>{{end}}
+		<!-- Restrictions Payload: Disable iCloud Private Relay -->
+		<!-- Safari sends HTTP requests through Apple/Cloudflare Private Relay, -->
+		<!-- which does its OWN DNS resolution on the egress relay (Cloudflare). -->
+		<!-- Internal domains get NXDOMAIN from Cloudflare even though VPN DNS -->
+		<!-- resolves them correctly. Disabling Private Relay forces Safari to -->
+		<!-- use direct connections with VPN DNS resolution results. -->
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.applicationaccess</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>com.privycs.vpn.restrictions.{{.RestrictionsUUID}}</string>
+			<key>PayloadUUID</key>
+			<string>{{.RestrictionsUUID}}</string>
+			<key>PayloadDisplayName</key>
+			<string>Privycs VPN Restrictions</string>
+			<key>allowCloudPrivateRelay</key>
+			<false/>
+		</dict>
 	</array>
 	<key>PayloadDisplayName</key>
 	<string>{{.ProfileDisplayName}}</string>
@@ -262,7 +306,8 @@ type iosTemplateData struct {
 	CAUUID            string
 	VPNUUID           string
 	DNSUUID           string
-	DoHURL            string
+	RestrictionsUUID  string
+	DoTServerName     string
 	CACommonName      string
 	IKEEncryption     string
 	IKEIntegrity      string
@@ -274,6 +319,13 @@ type iosTemplateData struct {
 	HasBypassNetworks bool
 	HasDNSServers     bool
 }
+
+// privycsUUIDNamespace is a fixed namespace UUID for generating deterministic
+// (v5) UUIDs for iOS profile payloads. Using a stable namespace ensures that
+// re-downloading a profile for the same connection produces identical
+// PayloadIdentifier/PayloadUUID values, so iOS replaces the old profile
+// instead of installing a duplicate alongside it.
+var privycsUUIDNamespace = uuid.MustParse("a1b2c3d4-e5f6-7890-abcd-ef1234567890")
 
 // generateIOSMobileConfig generates an Apple Configuration Profile (.mobileconfig)
 // for IKEv2 VPN with certificate-based authentication.
@@ -294,14 +346,27 @@ func generateIOSMobileConfig(params MobileProfileParams, caCommonName string) ([
 	ikeEnc, ikeInt, ikeDH := parseProposalForApple(ikeProposals)
 	espEnc, espInt, espDH := parseProposalForApple(espProposals)
 
+	// Generate deterministic UUIDs from the connection name so that
+	// re-downloading a profile for the same connection always produces
+	// identical PayloadIdentifier/PayloadUUID values. This makes iOS
+	// REPLACE the old profile instead of installing a duplicate.
+	connSeed := params.ConnectionName
 	data := iosTemplateData{
 		MobileProfileParams: params,
-		ProfileUUID:         uuid.New().String(),
-		CertUUID:            uuid.New().String(),
-		CAUUID:              uuid.New().String(),
-		VPNUUID:             uuid.New().String(),
-		DNSUUID:             uuid.New().String(),
-		DoHURL:              "https://dns.privycs.com/dns-query",
+		ProfileUUID:         uuid.NewSHA1(privycsUUIDNamespace, []byte("profile:"+connSeed)).String(),
+		CertUUID:            uuid.NewSHA1(privycsUUIDNamespace, []byte("cert:"+connSeed)).String(),
+		CAUUID:              uuid.NewSHA1(privycsUUIDNamespace, []byte("ca:"+connSeed)).String(),
+		VPNUUID:             uuid.NewSHA1(privycsUUIDNamespace, []byte("vpn:"+connSeed)).String(),
+		DNSUUID:             uuid.NewSHA1(privycsUUIDNamespace, []byte("dns:"+connSeed)).String(),
+		RestrictionsUUID:    uuid.NewSHA1(privycsUUIDNamespace, []byte("restrictions:"+connSeed)).String(),
+		// DoT DNS Settings payload with CATCH-ALL SupplementalMatchDomains.
+		// iOS uses iCloud Private Relay / ODoH (Cloudflare QUIC) for ALL DNS,
+		// bypassing VPN DNS completely. com.apple.dnsSettings.managed with DoT
+		// has the highest priority in iOS DNS stack, overriding Private Relay.
+		// Catch-all ("") makes DoT handle ALL domains, not just internal ones.
+		// RemoteAddress is resolved to IP at generation time, so VPN connects
+		// by IP without DNS. After VPN connects, DoT to VPN-internal DNS works.
+		DoTServerName:       "dns.privycs.com",
 		CACommonName:        caCommonName,
 		IKEEncryption:       ikeEnc,
 		IKEIntegrity:        ikeInt,

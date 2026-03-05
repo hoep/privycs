@@ -107,6 +107,11 @@ type IPSecCommandRequest struct {
 	EAPEnabled bool           `json:"eap_enabled"`
 	EAPUsers   []IPSecEAPUser `json:"eap_users"`
 
+	// IKEv2 INTERNAL_DNS_DOMAIN (attribute 25) - pushed to VPN clients so their
+	// system resolver (getaddrinfo on iOS/macOS) routes matching domains via VPN DNS.
+	// Without this, iOS ignores VPN DNS for ping/Safari even with IncludeAllNetworks=true.
+	PoolDNSDomains []string `json:"pool_dns_domains"`
+
 	// Per-connection traffic selector overrides for bypass network support.
 	// When a connection has bypass networks, the server narrows local_ts to the
 	// CIDR complement (everything EXCEPT bypass networks). This creates per-identity
@@ -1404,9 +1409,10 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 	if req.PoolName != "" && req.PoolAddrs != "" {
 		config.Pools = map[string]*SwanctlPool{
 			req.PoolName: {
-				Name:  req.PoolName,
-				Addrs: req.PoolAddrs,
-				DNS:   req.PoolDNS,
+				Name:       req.PoolName,
+				Addrs:      req.PoolAddrs,
+				DNS:        req.PoolDNS,
+				DNSDomains: req.PoolDNSDomains,
 			},
 		}
 		if req.PoolAddrsIPv6 != "" {

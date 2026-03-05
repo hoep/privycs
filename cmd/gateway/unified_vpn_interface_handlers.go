@@ -548,6 +548,11 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		if poolDNS := g.resolveIPSecPoolDNS(r.Context(), ipsecIface.PushDNS, iface.AgentID); len(poolDNS) > 0 {
 			configData["pool_dns"] = poolDNS
 		}
+		// Push IKEv2 INTERNAL_DNS_DOMAIN (attribute 25) so iOS/macOS system resolver
+		// routes internal domains through VPN DNS (required for ping/Safari to work)
+		if dnsDomains := g.resolveIPSecPoolDNSDomains(r.Context()); len(dnsDomains) > 0 {
+			configData["pool_dns_domains"] = dnsDomains
+		}
 
 		// IPSec start is async because swanctl config generation + load can take >60s
 		agent := g.GetAgentByID(iface.AgentID)
