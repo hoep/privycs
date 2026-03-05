@@ -556,6 +556,14 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// Windows IKEv2 requires FQDN as ServerAddress for certificate validation.
+	// Unlike iOS (which has separate RemoteAddress + RemoteIdentifier fields),
+	// Windows uses ServerAddress for BOTH connection AND cert SAN matching.
+	// Using an IP would fail cert validation (error 13801) because the server
+	// cert has the FQDN as SAN, not the IP. The setup script resolves FQDN
+	// to IPv4 at install time and pins it in the hosts file to prevent IPv6
+	// routing loops and ensure reconnection works without DNS.
+
 	// Generate PKCS12 bundle (Modern AES-256 for Windows - required by Win11 22H2+ crypto policy)
 	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12Modern)
 	if err != nil {
@@ -567,7 +575,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	// Get bypass networks for split tunneling
 	bypassNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
 
-	// Build profile parameters
+	// Build profile parameters - use FQDN (data.RemoteAddress) not resolved IP
 	params := buildMobileProfileParams(
 		data.ConnectionName,
 		data.RemoteAddress,
@@ -585,6 +593,9 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		data.PeerNetworks,
 		data.DNSServers,
 	)
+
+	// Add internal domain suffixes for Windows DNS suffix and NRPT rules
+	params.DomainSuffixes = data.DomainSuffixes
 
 	// Generate Windows PowerShell script
 	scriptData, err := generateWindowsPowerShellProfile(params)
@@ -685,9 +696,10 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	connectionName := fmt.Sprintf("Privycs %s", iface.InterfaceName)
 
 	// Generate the EAP profile
-	// Load DNS servers for this interface's agent
+	// Load DNS servers and domain suffixes for this interface's agent
 	eapDNSServers := g.loadAgentDNSServers(ctx, iface.InterfaceName)
-	scriptData, err := generateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals, eapDNSServers)
+	eapDomainSuffixes := g.loadDomainSuffixes(ctx)
+	scriptData, err := generateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals, eapDNSServers, eapDomainSuffixes)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate Windows EAP profile for interface %d: %v", interfaceID, err)
 		http.Error(w, "Failed to generate profile", http.StatusInternalServerError)

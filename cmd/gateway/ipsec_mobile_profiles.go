@@ -795,24 +795,58 @@ Set-VpnConnection -Name $VPNName -SplitTunneling $true -ErrorAction SilentlyCont
 # including bypass networks. We must set DisableClassBasedDefaultRoute=1 in the
 # RAS phonebook to prevent this. Only our explicit Add-VpnConnectionRoute entries
 # should determine what goes through the VPN.
+# Also set DNS servers and interface metric directly in the phonebook so that:
+#   - VPN DNS servers are used when connected (IpDnsAddress/IpDns2Address)
+#   - VPN adapter gets lowest metric = highest DNS priority (IpInterfaceMetric=1)
+# This ensures VPN DNS overrides the physical adapter's DNS (e.g., AD controller).
 $pbkPath = "$env:APPDATA\Microsoft\Network\Connections\Pbk\rasphone.pbk"
 if (Test-Path $pbkPath) {
     $lines = Get-Content $pbkPath
     $inSection = $false
-    $modified = $false
     $output = @()
+    # Settings to inject into the VPN's phonebook section
+    $pbkSettings = @{
+        "DisableClassBasedDefaultRoute" = "1"
+        "IpInterfaceMetric" = "1"
+{{if .DNSServers}}{{$first := index .DNSServers 0}}        "IpDnsAddress" = "{{$first}}"
+{{if gt (len .DNSServers) 1}}{{$second := index .DNSServers 1}}        "IpDns2Address" = "{{$second}}"
+{{end}}{{end}}    }
+    $injected = @{}
     foreach ($line in $lines) {
         if ($line -match "^\[") {
-            if ($inSection -and -not $modified) { $output += "DisableClassBasedDefaultRoute=1"; $modified = $true }
+            # Leaving a section - inject any missing settings
+            if ($inSection) {
+                foreach ($key in $pbkSettings.Keys) {
+                    if (-not $injected.ContainsKey($key)) {
+                        $output += "$key=$($pbkSettings[$key])"
+                    }
+                }
+            }
             $inSection = ($line -eq "[$VPNName]")
+            $injected = @{}
         }
-        if ($inSection -and $line -match "^DisableClassBasedDefaultRoute=") { $output += "DisableClassBasedDefaultRoute=1"; $modified = $true; continue }
+        if ($inSection) {
+            foreach ($key in $pbkSettings.Keys) {
+                if ($line -match "^$key=") {
+                    $line = "$key=$($pbkSettings[$key])"
+                    $injected[$key] = $true
+                }
+            }
+        }
         $output += $line
     }
-    if ($inSection -and -not $modified) { $output += "DisableClassBasedDefaultRoute=1" }
+    # Handle case where VPN section is the last section in the file
+    if ($inSection) {
+        foreach ($key in $pbkSettings.Keys) {
+            if (-not $injected.ContainsKey($key)) {
+                $output += "$key=$($pbkSettings[$key])"
+            }
+        }
+    }
     $output | Set-Content $pbkPath
-    Write-Host "  Disabled class-based default route (prevents 10.0.0.0/8 leak)" -ForegroundColor Green
-}
+    Write-Host "  Phonebook: DisableClassBasedDefaultRoute=1, IpInterfaceMetric=1" -ForegroundColor Green
+{{if .DNSServers}}    Write-Host "  Phonebook: DNS={{index .DNSServers 0}}{{if gt (len .DNSServers) 1}}, {{index .DNSServers 1}}{{end}}" -ForegroundColor Green
+{{end}}}
 
 # Verify VPN connection was created before adding routes
 $vpnCreated = Get-VpnConnection -Name $VPNName -ErrorAction SilentlyContinue
@@ -830,7 +864,12 @@ $routeErrors = 0
 {{range .TunnelRoutes}}try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "{{.}}" -ErrorAction Stop; $routeCount++ } catch { $routeErrors++ }
 {{end}}# IPv6 global unicast route (Windows rejects ::/0 but accepts 2000::/3)
 try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "2000::/3" -ErrorAction Stop; $routeCount++ } catch { $routeErrors++ }
-Write-Host "  $routeCount routes added$(if ($routeErrors -gt 0) { " ($routeErrors errors)" })" -ForegroundColor $(if ($routeErrors -eq 0) { "Green" } else { "Yellow" })
+{{if .DNSServers}}# Force VPN routing for DNS server IPs with /32 host routes.
+# DNS servers may be inside bypass networks (e.g., 10.100.10.150 is in bypass
+# 10.100.10.0/24). A /32 host route has higher priority than the /24 bypass
+# exclusion, ensuring DNS traffic always goes through the VPN tunnel.
+{{range .DNSServers}}try { Add-VpnConnectionRoute -ConnectionName $VPNName -DestinationPrefix "{{.}}/32" -ErrorAction Stop; $routeCount++; Write-Host "  DNS host route: {{.}}/32 (forced through VPN)" -ForegroundColor Green } catch { $routeErrors++ }
+{{end}}{{end}}Write-Host "  $routeCount routes added$(if ($routeErrors -gt 0) { " ($routeErrors errors)" })" -ForegroundColor $(if ($routeErrors -eq 0) { "Green" } else { "Yellow" })
 
 {{else}}# Full tunnel: all traffic through VPN (no bypass networks configured).
 try {
@@ -847,17 +886,35 @@ try {
 }
 {{end}}
 
-# Configure DNS servers for the VPN adapter (forces VPN DNS instead of ISP/DoH)
+# Configure DNS suffix on VPN connection so Windows routes internal domain
+# queries to VPN DNS servers. Without this, Windows uses the physical adapter's
+# DNS for all queries, completely bypassing VPN DNS.
+{{if .DomainSuffixes}}$dnsSuffix = "{{index .DomainSuffixes 0}}"
+Set-VpnConnection -Name $VPNName -DnsSuffix $dnsSuffix -ErrorAction SilentlyContinue
+Write-Host "  DNS suffix: $dnsSuffix" -ForegroundColor Green
+{{end}}
+# Configure DNS servers for the VPN adapter via NRPT (Name Resolution Policy Table).
+# NRPT rules tell Windows to send queries for specific domains to VPN DNS servers
+# instead of the physical adapter's DNS. This is critical for split-DNS: internal
+# domains (e.g., *.privycs.internal) go to VPN DNS, everything else stays local.
 {{if .DNSServers}}Write-Host "Configuring DNS servers..." -ForegroundColor Gray
 $dnsServers = @({{range $i, $dns := .DNSServers}}{{if $i}},{{end}}"{{$dns}}"{{end}})
-# Set DNS on the VPN adapter via NRPT (Name Resolution Policy Table)
-# NRPT rules apply when the VPN is connected and override default DNS resolution
+{{if .DomainSuffixes}}# Create per-domain NRPT rules for each internal domain suffix.
+# This ensures Windows resolves *.privycs.internal etc. via VPN DNS.
+$nrptBase = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig"
+{{range $i, $suffix := .DomainSuffixes}}$nrptPath = "$nrptBase\Privycs-$VPNName-{{$i}}"
+if (-not (Test-Path $nrptPath)) { New-Item -Path $nrptPath -Force | Out-Null }
+Set-ItemProperty -Path $nrptPath -Name "Name" -Value @(".{{$suffix}}") -Type MultiString -Force
+Set-ItemProperty -Path $nrptPath -Name "GenericDNSServers" -Value ($dnsServers -join ";") -Type String -Force
+Set-ItemProperty -Path $nrptPath -Name "ConfigOptions" -Value 0x8 -Type DWord -Force
+Write-Host "  NRPT rule: *.{{$suffix}} -> $($dnsServers -join ', ')" -ForegroundColor Green
+{{end}}{{else}}# No domain suffixes configured - set catch-all NRPT rule for VPN DNS
 $nrptPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig\Privycs-$VPNName"
 if (-not (Test-Path $nrptPath)) { New-Item -Path $nrptPath -Force | Out-Null }
 Set-ItemProperty -Path $nrptPath -Name "GenericDNSServers" -Value ($dnsServers -join ";") -Type String -Force
 Set-ItemProperty -Path $nrptPath -Name "ConfigOptions" -Value 0x8 -Type DWord -Force
 Write-Host "  DNS servers: $($dnsServers -join ', ')" -ForegroundColor Green
-{{end}}
+{{end}}{{end}}
 
 $vpnCheck = Get-VpnConnection -Name $VPNName -ErrorAction SilentlyContinue
 if ($vpnCheck) {
@@ -2103,14 +2160,24 @@ Write-Host "  IPSec parameters configured" -ForegroundColor Green
 # ---------------------------------------------------------------------------
 # Step 5: Configure DNS servers
 # ---------------------------------------------------------------------------
-{{if .DNSServers}}Write-Host "[5/6] Configuring DNS servers..." -ForegroundColor Yellow
+{{if .DomainSuffixes}}$dnsSuffix = "{{index .DomainSuffixes 0}}"
+Set-VpnConnection -Name $VPNName -DnsSuffix $dnsSuffix -ErrorAction SilentlyContinue
+Write-Host "  DNS suffix: $dnsSuffix" -ForegroundColor Green
+{{end}}{{if .DNSServers}}Write-Host "[5/6] Configuring DNS servers..." -ForegroundColor Yellow
 $dnsServers = @({{range $i, $dns := .DNSServers}}{{if $i}},{{end}}"{{$dns}}"{{end}})
-$nrptPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig\Privycs-$VPNName"
+{{if .DomainSuffixes}}$nrptBase = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig"
+{{range $i, $suffix := .DomainSuffixes}}$nrptPath = "$nrptBase\Privycs-$VPNName-{{$i}}"
+if (-not (Test-Path $nrptPath)) { New-Item -Path $nrptPath -Force | Out-Null }
+Set-ItemProperty -Path $nrptPath -Name "Name" -Value @(".{{$suffix}}") -Type MultiString -Force
+Set-ItemProperty -Path $nrptPath -Name "GenericDNSServers" -Value ($dnsServers -join ";") -Type String -Force
+Set-ItemProperty -Path $nrptPath -Name "ConfigOptions" -Value 0x8 -Type DWord -Force
+Write-Host "  NRPT rule: *.{{$suffix}} -> $($dnsServers -join ', ')" -ForegroundColor Green
+{{end}}{{else}}$nrptPath = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig\Privycs-$VPNName"
 if (-not (Test-Path $nrptPath)) { New-Item -Path $nrptPath -Force | Out-Null }
 Set-ItemProperty -Path $nrptPath -Name "GenericDNSServers" -Value ($dnsServers -join ";") -Type String -Force
 Set-ItemProperty -Path $nrptPath -Name "ConfigOptions" -Value 0x8 -Type DWord -Force
 Write-Host "  DNS servers: $($dnsServers -join ', ')" -ForegroundColor Green
-{{else}}Write-Host "[5/6] DNS: using system defaults" -ForegroundColor Gray
+{{end}}{{else}}Write-Host "[5/6] DNS: using system defaults" -ForegroundColor Gray
 {{end}}
 # ---------------------------------------------------------------------------
 # Step 6: Final Verification
@@ -2161,13 +2228,14 @@ type windowsEAPTemplateData struct {
 	WinDHGroup          string
 	WinPfsGroup         string
 	DNSServers          []string
+	DomainSuffixes      []string
 }
 
 // generateWindowsEAPProfile generates a polyglot .cmd file for Windows IKEv2
 // VPN setup with EAP-MSCHAPv2 authentication. Unlike the cert-based profile,
 // this only imports the CA certificate (to verify the server) and sets the
 // authentication method to "EAP" instead of "MachineCertificate".
-func generateWindowsEAPProfile(connectionName, remoteAddress, caCertBase64, ikeProposals, espProposals string, dnsServers []string) ([]byte, error) {
+func generateWindowsEAPProfile(connectionName, remoteAddress, caCertBase64, ikeProposals, espProposals string, dnsServers, domainSuffixes []string) ([]byte, error) {
 	if ikeProposals == "" {
 		ikeProposals = "aes256gcm16-sha384-ecp384,aes256gcm16-sha256-ecp256,aes256-sha256-ecp384"
 	}
@@ -2191,6 +2259,7 @@ func generateWindowsEAPProfile(connectionName, remoteAddress, caCertBase64, ikeP
 		WinDHGroup:          winDH,
 		WinPfsGroup:         winPfs,
 		DNSServers:          dnsServers,
+		DomainSuffixes:      domainSuffixes,
 	}
 
 	tmpl, err := template.New("windows-eap").Parse(windowsEAPPowerShellTemplate)
