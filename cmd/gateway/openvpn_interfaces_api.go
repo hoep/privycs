@@ -220,6 +220,9 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		log.Printf("INFO: Using existing CA %d for interface %s (skipping PKI generation)", req.CAID, req.InterfaceName)
 
 		// Still need to create interface config on agent, but without generating new CA
+		// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
+		resolvedDNS := g.resolveOpenVPNPushDNS(r.Context(), req.PushDNS, req.AgentID)
+
 		msg := GatewayMessage{
 			Type:      "openvpn_create_interface",
 			AgentID:   req.AgentID,
@@ -233,7 +236,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				"listen_port":    req.ListenPort,
 				"protocol":       req.Protocol,
 				"server_network": req.ServerNetwork,
-				"push_dns":       req.PushDNS,
+				"push_dns":       resolvedDNS,
 				"cipher":         req.Cipher,
 				"use_existing_ca": true, // Tell agent to skip CA generation
 				"ca_id":          req.CAID,
@@ -266,6 +269,9 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		// Generate new PKI on agent
 		log.Printf("[DEBUG] Gateway sending server_network='%s' for interface %s", req.ServerNetwork, req.InterfaceName)
 
+		// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
+		resolvedDNSNew := g.resolveOpenVPNPushDNS(r.Context(), req.PushDNS, req.AgentID)
+
 		msg := GatewayMessage{
 			Type:      "openvpn_create_interface",
 			AgentID:   req.AgentID,
@@ -279,7 +285,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				"listen_port":    req.ListenPort,
 				"protocol":       req.Protocol,
 				"server_network": req.ServerNetwork,
-				"push_dns":       req.PushDNS,
+				"push_dns":       resolvedDNSNew,
 				"cipher":         req.Cipher,
 			},
 		}
@@ -522,6 +528,9 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	// Send update command to agent (async) with all configuration options
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent != nil {
+		// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
+		resolvedUpdateDNS := g.resolveOpenVPNPushDNS(r.Context(), coalesceStringSlice(req.PushDNS, existing.PushDNS), existing.AgentID)
+
 		msg := GatewayMessage{
 			Type:      "openvpn_update_interface",
 			AgentID:   existing.AgentID,
@@ -535,7 +544,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				"listen_port":        coalesceInt(req.ListenPort, existing.ListenPort),
 				"protocol":           coalesceString(req.Protocol, existing.Protocol),
 				"server_network":     coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork)),
-				"push_dns":           coalesceStringSlice(req.PushDNS, existing.PushDNS),
+				"push_dns":           resolvedUpdateDNS,
 				"push_routes":        coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
 				"cipher":             coalesceString(req.Cipher, existing.Cipher),
 				"auth_digest":        coalesceString(req.AuthDigest, existing.AuthDigest),
@@ -550,10 +559,13 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		}
 
 		go func() {
+			log.Printf("INFO: Sending openvpn_update_interface to agent %s for %s (push_dns: %v)", existing.AgentID, existing.InterfaceName, resolvedUpdateDNS)
 			if err := agent.SendMessage(msg); err != nil {
 				log.Printf("ERROR: Failed to send update interface command to agent: %v", err)
 			}
 		}()
+	} else {
+		log.Printf("WARN: Agent %s not connected, skipping openvpn_update_interface for %s", existing.AgentID, existing.InterfaceName)
 	}
 
 	// Build update request - preserve existing values and merge with new values
@@ -1343,4 +1355,43 @@ func ptrToString(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// resolveOpenVPNPushDNS returns the DNS servers for an OpenVPN interface push.
+// It ensures the agent's own DNS IP (dns_ipv4_primary from agent_configurations)
+// is always included as the first entry, so VPN clients can resolve internal
+// domains (e.g. *.privycs.internal) served by CoreDNS on the agent.
+// If the interface has explicit push_dns configured, those are appended after.
+// This mirrors the IPSec pattern in resolveIPSecPoolDNS().
+func (g *Gateway) resolveOpenVPNPushDNS(ctx context.Context, pushDNS []string, agentID string) []string {
+	// Load the agent's own DNS IP (where CoreDNS runs)
+	var agentDNSIP string
+	if g.dbManager != nil {
+		var dnsPrimary sql.NullString
+		err := g.dbManager.GetDB().QueryRowContext(ctx,
+			`SELECT dns_ipv4_primary FROM agent_configurations WHERE agent_id = $1`,
+			agentID,
+		).Scan(&dnsPrimary)
+		if err == nil && dnsPrimary.Valid && dnsPrimary.String != "" {
+			agentDNSIP = dnsPrimary.String
+		}
+	}
+
+	var result []string
+
+	// Agent DNS IP first -- ensures internal domain resolution works
+	if agentDNSIP != "" {
+		result = append(result, agentDNSIP)
+	}
+
+	if len(pushDNS) > 0 {
+		// Append explicit push_dns, skip duplicates of agentDNSIP
+		for _, dns := range pushDNS {
+			if dns != agentDNSIP {
+				result = append(result, dns)
+			}
+		}
+	}
+
+	return result
 }

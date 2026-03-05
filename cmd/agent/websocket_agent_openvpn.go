@@ -255,6 +255,11 @@ func (w *WebSocketAgent) updateOpenVPNInterfaceCommand(args map[string]interface
 
 	logger.Info("Updating OpenVPN interface: %s", interfaceName)
 
+	// Preserve PKI paths from existing config -- the gateway doesn't send these
+	// because they are local agent filesystem paths, not stored in the gateway DB.
+	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
+	preservePKIFromExistingConfig(configPath, args)
+
 	// Check if interface is running
 	wasRunning := isOpenVPNServiceRunning(interfaceName)
 
@@ -266,7 +271,6 @@ func (w *WebSocketAgent) updateOpenVPNInterfaceCommand(args map[string]interface
 	}
 
 	// Update configuration file
-	configPath := filepath.Join(openVPNServerConfigDir, fmt.Sprintf("%s.conf", interfaceName))
 	if err := generateOpenVPNServerConfig(configPath, args); err != nil {
 		return &CommandResult{
 			Success: false,
@@ -775,6 +779,95 @@ func generateOpenVPNServerConfig(configPath string, args map[string]interface{})
 		return fmt.Errorf("failed to write config file: %v", err)
 	}
 	return nil
+}
+
+// preservePKIFromExistingConfig ensures PKI paths are present in args for
+// config regeneration. First tries to extract them from the existing config
+// file, then falls back to conventional PKI directory paths.
+// These are local agent filesystem paths that the gateway doesn't know about,
+// so they must be preserved when the gateway sends an update command.
+// Note: uses readFileWithSudo because config files are root-owned (600 perms).
+func preservePKIFromExistingConfig(configPath string, args map[string]interface{}) {
+	interfaceName, _ := args["interface_name"].(string)
+
+	// Map of OpenVPN directive -> args key
+	directives := map[string]string{
+		"ca":        "ca_path",
+		"cert":      "server_cert_path",
+		"key":       "server_key_path",
+		"dh":        "dh_params_path",
+		"tls-auth":  "tls_auth_key_path",
+		"tls-crypt": "tls_crypt_key_path",
+	}
+
+	// Try to extract from existing config file (needs sudo - root-owned)
+	data, err := readFileWithSudo(configPath)
+	if err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			for directive, argsKey := range directives {
+				if strings.HasPrefix(line, directive+" ") {
+					parts := strings.Fields(line)
+					if len(parts) >= 2 {
+						if _, exists := args[argsKey]; !exists {
+							args[argsKey] = parts[1]
+							logger.Info("Preserved PKI path from existing config: %s = %s", argsKey, parts[1])
+						}
+					}
+				}
+			}
+			// CRL verify path
+			if strings.HasPrefix(line, "crl-verify ") {
+				parts := strings.Fields(line)
+				if len(parts) >= 2 {
+					if _, exists := args["crl_verify_path"]; !exists {
+						args["crl_verify_path"] = parts[1]
+					}
+				}
+			}
+		}
+	} else {
+		logger.Warning("Cannot read existing config for PKI preservation: %v", err)
+	}
+
+	// Fall back to conventional PKI directory paths if still missing
+	if interfaceName != "" {
+		pkiDir := filepath.Join("/etc/openvpn/pki", interfaceName)
+		fallbacks := map[string]string{
+			"ca_path":            filepath.Join(pkiDir, "ca.crt"),
+			"server_cert_path":   filepath.Join(pkiDir, "server.crt"),
+			"server_key_path":    filepath.Join(pkiDir, "server.key"),
+			"dh_params_path":     filepath.Join(pkiDir, "dh.pem"),
+			"tls_auth_key_path":  filepath.Join(pkiDir, "ta.key"),
+		}
+
+		for argsKey, fallbackPath := range fallbacks {
+			if _, exists := args[argsKey]; !exists {
+				// Use sudo to check existence (PKI dir is root-owned 700)
+				if fileExistsWithSudo(fallbackPath) {
+					args[argsKey] = fallbackPath
+					logger.Info("Using conventional PKI path: %s = %s", argsKey, fallbackPath)
+				}
+			}
+		}
+
+		// CRL path
+		if _, exists := args["crl_verify_path"]; !exists {
+			crlPath := filepath.Join(pkiDir, "crl.pem")
+			if fileExistsWithSudo(crlPath) {
+				args["crl_verify_path"] = crlPath
+			}
+		}
+	}
+}
+
+// fileExistsWithSudo checks if a file exists using sudo (for root-owned dirs).
+func fileExistsWithSudo(path string) bool {
+	cmd := execCommand("test", "-f", path)
+	return cmd.Run() == nil
 }
 
 // ============================================================================

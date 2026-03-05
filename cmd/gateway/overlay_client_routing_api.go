@@ -1257,12 +1257,24 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 		logger.Error("Failed to get push_routes for client %d: %v", clientID, pushRoutesErr)
 	}
 
-	// Get interface DNS servers
+	// Get interface DNS servers and resolve with agent's CoreDNS IP
 	var pushDNSRaw sql.NullString
+	var ifacePushDNS []string
 	_ = db.QueryRowContext(ctx, `
 		SELECT array_to_string(push_dns, ',')
 		FROM openvpn_interfaces WHERE id = $1
 	`, interfaceID).Scan(&pushDNSRaw)
+	if pushDNSRaw.Valid && pushDNSRaw.String != "" {
+		for _, dns := range strings.Split(pushDNSRaw.String, ",") {
+			dns = strings.TrimSpace(dns)
+			if dns != "" {
+				ifacePushDNS = append(ifacePushDNS, dns)
+			}
+		}
+	}
+	// Prepend agent's own CoreDNS IP for internal domain resolution
+	resolvedDNS := g.resolveOpenVPNPushDNS(ctx, ifacePushDNS, agentID)
+	pushDNSRaw = sql.NullString{String: strings.Join(resolvedDNS, ","), Valid: len(resolvedDNS) > 0}
 
 	// Get excluded networks
 	routingManager := NewOverlayClientRoutingManager(g)

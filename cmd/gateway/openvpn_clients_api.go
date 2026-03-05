@@ -400,8 +400,10 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
 		}
 		// Send interface DNS servers (needed when push-reset is used for split tunneling)
-		if len(iface.PushDNS) > 0 {
-			ccdData["push_dns"] = strings.Join(iface.PushDNS, ",")
+		// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
+		resolvedCCDDNS := g.resolveOpenVPNPushDNS(r.Context(), iface.PushDNS, iface.AgentID)
+		if len(resolvedCCDDNS) > 0 {
+			ccdData["push_dns"] = strings.Join(resolvedCCDDNS, ",")
 		}
 		// Read redirect-gateway from server config (push-reset in CCD clears it)
 		if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
@@ -575,8 +577,10 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			// Always send iroutes (even if empty) so agent can clear them
 			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
 			// Send interface DNS servers (needed when push-reset is used for split tunneling)
-			if len(iface.PushDNS) > 0 {
-				ccdData["push_dns"] = strings.Join(iface.PushDNS, ",")
+			// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
+			resolvedCCDUpdateDNS := g.resolveOpenVPNPushDNS(context.Background(), iface.PushDNS, iface.AgentID)
+			if len(resolvedCCDUpdateDNS) > 0 {
+				ccdData["push_dns"] = strings.Join(resolvedCCDUpdateDNS, ",")
 			}
 			// Read redirect-gateway from server config (push-reset in CCD clears it)
 			if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {

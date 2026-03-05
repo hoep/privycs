@@ -316,10 +316,11 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 		query = `SELECT last_seen_ip::text, client_country_code FROM wireguard_peers WHERE id = $1`
 	} else {
 		// For OpenVPN: real_address may include CIDR suffix, use split_part to extract IP
+		// Country code stored directly on openvpn_clients table
 		query = `
-			SELECT split_part(c.real_address::text, '/', 1), ocp.client_country_code
+			SELECT split_part(c.real_address::text, '/', 1),
+			       c.client_country_code
 			FROM openvpn_clients c
-			LEFT JOIN openvpn_overlay_client_peers ocp ON c.id = ocp.openvpn_client_id
 			WHERE c.id = $1
 		`
 	}
@@ -340,6 +341,19 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 		if geoInfo != nil {
 			country = geoInfo.CountryCode
 			logger.Debug("[GeoRouting] GeoIP lookup for '%s' returned country='%s'", lastSeenIP.String, country)
+
+			// Persist country code for future fallback
+			if country != "" {
+				if clientProtocol == ClientProtocolWireGuard {
+					_, _ = db.ExecContext(ctx, `
+						UPDATE wireguard_peers SET client_country_code = $2 WHERE id = $1
+					`, clientID, country)
+				} else {
+					_, _ = db.ExecContext(ctx, `
+						UPDATE openvpn_clients SET client_country_code = $2 WHERE id = $1
+					`, clientID, country)
+				}
+			}
 		} else {
 			logger.Warning("[GeoRouting] GeoIP lookup for '%s' returned nil", lastSeenIP.String)
 		}
@@ -358,6 +372,26 @@ func (e *UnifiedRoutingEngine) selectGeoExitForClient(
 			exit.SelectionReason = fmt.Sprintf("geo match: %s client in %s (%s)",
 				clientProtocol, country, exit.Protocol)
 			return exit, nil
+		}
+	}
+
+	// Before falling back to lowest latency, check if client already has a working
+	// geo-matched route - don't overwrite a good route with a fallback
+	if country == "" {
+		var existingExitID sql.NullInt64
+		_ = db.QueryRowContext(ctx, `
+			SELECT routing_provider_peer_id FROM peer_routing_rules
+			WHERE openvpn_client_id = $1 AND routing_policy = 'geo'
+		`, clientID).Scan(&existingExitID)
+		if existingExitID.Valid && existingExitID.Int64 > 0 {
+			// Client already has a geo route, return that exit instead of overwriting with fallback
+			exitDetails, exErr := e.getWireGuardExitDetails(ctx, int(existingExitID.Int64), "preserved existing geo route")
+			if exErr == nil && exitDetails != nil {
+				exitDetails.SelectionReason = "geo preserved: country unknown, keeping existing geo route"
+				logger.Info("[GeoRouting] Preserving existing geo route for %s client %d (exit %d)",
+					clientProtocol, clientID, existingExitID.Int64)
+				return exitDetails, nil
+			}
 		}
 	}
 

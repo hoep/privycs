@@ -235,6 +235,26 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		}
 	}
 
+	// Preserve redirect-gateway from existing CCD if gateway command doesn't include it
+	// This handles the case where redirect-gateway was set per-client (not in server config)
+	ccdFilePath := filepath.Join(ccdDir, clientName)
+	if _, hasRGW := args["redirect_gateway"]; !hasRGW {
+		existingCCD, readErr := readFileWithSudo(ccdFilePath)
+		if readErr == nil {
+			for _, line := range strings.Split(string(existingCCD), "\n") {
+				line = strings.TrimSpace(line)
+				if strings.HasPrefix(line, "push \"redirect-gateway") {
+					// Extract the directive: redirect-gateway def1 bypass-dhcp
+					content := strings.TrimPrefix(line, "push \"")
+					content = strings.TrimSuffix(content, "\"")
+					args["redirect_gateway"] = content
+					logger.Info("Preserved redirect-gateway from existing CCD for client %s: %s", clientName, content)
+					break
+				}
+			}
+		}
+	}
+
 	// Build CCD configuration
 	var ccdConfig strings.Builder
 
