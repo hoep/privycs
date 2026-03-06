@@ -180,6 +180,7 @@
                 <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Hostname</th>
                 <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">IP Address</th>
                 <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Type</th>
+                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Domain</th>
                 <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">FQDN</th>
                 <th class="px-3 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
               </tr>
@@ -244,8 +245,46 @@
                     </transition>
                   </Menu>
                 </td>
+                <td class="px-3 py-2.5">
+                  <!-- Domain Suffix Dropdown -->
+                  <Menu as="div" class="relative">
+                    <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                      <span class="block truncate font-mono text-xs">{{ record.domain || config.domain_suffixes[0] }}</span>
+                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                        <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
+                      </span>
+                    </MenuButton>
+                    <transition
+                      enter-active-class="transition ease-out duration-100"
+                      enter-from-class="transform opacity-0 scale-95"
+                      enter-to-class="transform scale-100"
+                      leave-active-class="transition ease-in duration-75"
+                      leave-from-class="transform scale-100"
+                      leave-to-class="transform opacity-0 scale-95"
+                    >
+                      <MenuItems class="absolute z-10 mt-1 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                        <MenuItem v-for="suffix in config.domain_suffixes" :key="suffix" v-slot="{ active }">
+                          <button
+                            @click="record.domain = suffix"
+                            :class="[
+                              active ? 'bg-primary-600 text-white' : 'text-text',
+                              'relative w-full cursor-default select-none py-2 pl-3 pr-9 text-left'
+                            ]"
+                          >
+                            <span :class="[(record.domain || config.domain_suffixes[0]) === suffix ? 'font-semibold' : 'font-normal', 'block truncate font-mono text-xs']">
+                              {{ suffix }}
+                            </span>
+                            <span v-if="(record.domain || config.domain_suffixes[0]) === suffix" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
+                              <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                            </span>
+                          </button>
+                        </MenuItem>
+                      </MenuItems>
+                    </transition>
+                  </Menu>
+                </td>
                 <td class="px-3 py-2.5 text-text-tertiary font-mono text-xs whitespace-nowrap">
-                  {{ record.hostname ? record.hostname + '.' : '' }}{{ config.domain_suffixes[0] || 'privycs.internal' }}
+                  {{ record.hostname ? record.hostname + '.' : '' }}{{ record.domain || config.domain_suffixes[0] || 'privycs.internal' }}
                 </td>
                 <td class="px-3 py-2.5 text-right">
                   <div class="flex items-center justify-end gap-1">
@@ -485,6 +524,7 @@ interface InternalDNSRecord {
   hostname: string
   ip: string
   type: string
+  domain: string
 }
 
 interface DNSSettings {
@@ -631,7 +671,8 @@ const addRecord = () => {
   config.internal_dns_records.push({
     hostname: '',
     ip: '',
-    type: 'A'
+    type: 'A',
+    domain: config.domain_suffixes[0] || 'privycs.internal'
   })
 }
 

@@ -88,6 +88,22 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 
 	logger.Info("DNS config applied successfully (version %d)", config.ConfigVersion)
 
+	// Ensure routing table 100 has routes for ALL VPN subnets (WireGuard, OpenVPN, IPSec).
+	// Table 100 is used by source-based policy routing for dnsmasq (10.100.10.150).
+	// Without these routes, DNS responses to VPN clients go via the default gateway
+	// instead of the correct tunnel/xfrm path. IPSec is especially affected since
+	// it has no physical interface (uses xfrm), so routes must be added explicitly.
+	w.ensureVPNSubnetRoutesInTable100()
+
+	// Block external DNS queries to dnsmasq on port 53. Without this, dnsmasq
+	// is exposed as an open resolver on the public IP and gets abused for DNS
+	// amplification attacks, overwhelming upstream DNS and causing VPN DNS failures.
+	w.ensureDNSFirewallProtection()
+
+	// Block _dns.resolver.arpa SVCB discovery. Without this, iOS auto-upgrades
+	// to DoH/DoQ on the upstream DNS (e.g. AdGuard), bypassing VPN DNS entirely.
+	w.ensureDNSResolverDiscoveryBlocked()
+
 	// Write dnsmasq forwarding rules for internal domain suffixes -> CoreDNS
 	suffixes := config.GlobalDomainSuffixes
 	if len(suffixes) == 0 && config.GlobalDomainSuffix != "" {

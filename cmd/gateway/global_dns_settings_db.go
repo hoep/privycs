@@ -40,7 +40,8 @@ type GlobalDNSSettings struct {
 type InternalDNSRecord struct {
 	Hostname string `json:"hostname"`
 	IP       string `json:"ip"`
-	Type     string `json:"type"` // "A" or "AAAA"
+	Type     string `json:"type"`   // "A" or "AAAA"
+	Domain   string `json:"domain"` // target domain suffix (e.g., "privycs.internal")
 }
 
 // GetGlobalDNSSettings retrieves the global DNS settings (singleton row)
@@ -142,6 +143,12 @@ func UpdateGlobalDNSSettings(ctx context.Context, db *sql.DB, settings *GlobalDN
 		return fmt.Errorf("invalid bind_mode: %s (valid: internal, localhost, veth, all)", settings.BindMode)
 	}
 
+	// Build set of valid domain suffixes for record validation
+	validSuffixes := make(map[string]bool, len(settings.DomainSuffixes))
+	for _, s := range settings.DomainSuffixes {
+		validSuffixes[s] = true
+	}
+
 	// Validate DNS records
 	for i, record := range settings.InternalDNSRecords {
 		if record.Hostname == "" {
@@ -152,6 +159,12 @@ func UpdateGlobalDNSSettings(ctx context.Context, db *sql.DB, settings *GlobalDN
 		}
 		if record.Type != "A" && record.Type != "AAAA" {
 			return fmt.Errorf("internal_dns_records[%d]: type must be A or AAAA", i)
+		}
+		// Default domain to primary suffix if empty (backward compatibility)
+		if record.Domain == "" {
+			settings.InternalDNSRecords[i].Domain = settings.DomainSuffixes[0]
+		} else if !validSuffixes[record.Domain] {
+			return fmt.Errorf("internal_dns_records[%d]: domain '%s' is not a configured domain suffix", i, record.Domain)
 		}
 	}
 

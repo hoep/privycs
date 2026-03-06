@@ -310,13 +310,10 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	}
 
 	// Resolve RemoteAddress hostname to IP address for iOS profiles.
-	// iOS uses iCloud Private Relay / ODoH (encrypted DNS via Cloudflare QUIC)
-	// for ALL DNS queries, bypassing VPN DNS. The com.apple.dnsSettings.managed
-	// DoT payload with catch-all SupplementalMatchDomains overrides this, but
 	// DoT only works AFTER VPN connects (DoT server is VPN-internal). If
 	// RemoteAddress is a hostname, iOS needs DNS to resolve it BEFORE VPN
 	// connects - creating a deadlock. Using IP avoids this: VPN connects by IP
-	// (no DNS needed), then DoT handles ALL DNS through the tunnel.
+	// (no DNS needed), then DoT handles internal domain DNS through the tunnel.
 	// RemoteIdentifier (RemoteID) stays as FQDN for IKE identity matching.
 	remoteAddressForProfile := data.RemoteAddress
 	if resolved := resolveToIP(data.RemoteAddress); resolved != "" {
@@ -355,6 +352,10 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 
 	// Add internal domain suffixes for iOS SupplementalMatchDomains
 	params.DomainSuffixes = data.DomainSuffixes
+
+	// DoT ServerName = original VPN server hostname (before IP resolution)
+	// Used for TLS certificate validation (SNI). Must match the TLS cert.
+	params.DoTServerName = data.RemoteAddress
 
 	// Generate iOS profile
 	profileData, err := generateIOSMobileConfig(params, data.CACName)

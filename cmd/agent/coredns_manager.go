@@ -84,7 +84,8 @@ type CoreDNSConfig struct {
 type GlobalInternalDNSRecord struct {
 	Hostname string `json:"hostname"`
 	IP       string `json:"ip"`
-	Type     string `json:"type"` // "A" or "AAAA"
+	Type     string `json:"type"`   // "A" or "AAAA"
+	Domain   string `json:"domain"` // target domain suffix (e.g., "privycs.internal")
 }
 
 // CoreDNSZone represents a custom DNS zone

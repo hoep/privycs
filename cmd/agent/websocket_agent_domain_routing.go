@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -1295,8 +1296,15 @@ func (w *WebSocketAgent) installDnsmasq() error {
 	for _, ns := range upstreamServers {
 		config.WriteString(fmt.Sprintf("server=%s\n", ns))
 	}
-	config.WriteString("\nbind-dynamic\n")
+	config.WriteString("\n# bind-dynamic: listen on interfaces as they appear/disappear (VPN tunnels).\n")
+	config.WriteString("bind-dynamic\n")
+	config.WriteString("# Disable local-service restriction so VPN clients on non-local subnets can query.\n")
 	config.WriteString("except-interface=nonexistent0\n")
+	config.WriteString("# NOTE: Do NOT use except-interface for the public-facing interface (e.g. eth0).\n")
+	config.WriteString("# IPSec xfrm-decapsulated packets arrive on eth0 and dnsmasq silently drops\n")
+	config.WriteString("# queries from excluded interfaces, breaking DNS for all IPSec VPN clients.\n")
+	config.WriteString("# Open resolver protection is handled by iptables INPUT chain rules instead\n")
+	config.WriteString("# (ensureDNSFirewallProtection in websocket_agent_domain_routing.go).\n")
 	config.WriteString("no-resolv\n")
 	config.WriteString("cache-size=1000\n")
 
@@ -1374,12 +1382,15 @@ func (w *WebSocketAgent) ensureDNSInterceptionDNAT(subnet, dnsmasqIP string) {
 // the interface config generator. But OpenVPN (tun*) and other interfaces do not
 // have this mechanism, so this function ensures all VPN subnets are covered.
 func (w *WebSocketAgent) ensureVPNSubnetRoutesInTable100() {
+	// Phase 1: Add routes for interface-based VPNs (WireGuard wg*, OpenVPN tun*)
 	addrCmd := execCommand("ip", "-4", "-o", "addr", "show")
 	output, err := addrCmd.Output()
 	if err != nil {
 		logger.Warning("Failed to list interfaces for table 100 route setup: %v", err)
 		return
 	}
+
+	coveredSubnets := make(map[string]bool)
 
 	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
 		fields := strings.Fields(line)
@@ -1404,6 +1415,8 @@ func (w *WebSocketAgent) ensureVPNSubnetRoutesInTable100() {
 			continue
 		}
 
+		coveredSubnets[subnet] = true
+
 		// Check if route already exists in table 100
 		checkCmd := execCommand("ip", "route", "show", "table", "100", subnet)
 		if checkOutput, err := checkCmd.Output(); err == nil && strings.TrimSpace(string(checkOutput)) != "" {
@@ -1421,6 +1434,192 @@ func (w *WebSocketAgent) ensureVPNSubnetRoutesInTable100() {
 		} else {
 			logger.Info("Added table 100 route: %s dev %s (DNS response routing fix)", subnet, ifName)
 		}
+	}
+
+	// Phase 2: Add routes for IPSec pool subnets (xfrm-based, no physical interface).
+	// IPSec uses xfrm policies for encapsulation - there's no tun/wg interface.
+	// DNS responses routed via table 100 need to reach the xfrm OUT policy, which
+	// lives on the IKE source interface (typically eth0). We determine this by
+	// looking at the IKE SA's local address in the xfrm state.
+	ipsecSubnets := w.detectIPSecPoolSubnets()
+	if len(ipsecSubnets) == 0 {
+		return
+	}
+
+	// Find the outgoing device for IPSec by checking xfrm state or defaulting to
+	// the device that carries the server's public IP (IKE endpoint).
+	ipsecDev := w.getIPSecOutDevice()
+	if ipsecDev == "" {
+		logger.Warning("Cannot determine IPSec out device for table 100 routes")
+		return
+	}
+
+	for _, subnet := range ipsecSubnets {
+		if coveredSubnets[subnet] {
+			continue // already handled by interface-based phase
+		}
+
+		// Check if route already exists
+		checkCmd := execCommand("ip", "route", "show", "table", "100", subnet)
+		if checkOutput, err := checkCmd.Output(); err == nil && strings.TrimSpace(string(checkOutput)) != "" {
+			continue
+		}
+
+		addCmd := execCommand("ip", "route", "add", subnet, "dev", ipsecDev, "table", "100")
+		if addOutput, err := addCmd.CombinedOutput(); err != nil {
+			if !strings.Contains(string(addOutput), "File exists") {
+				logger.Warning("Failed to add table 100 route for IPSec %s dev %s: %v (%s)",
+					subnet, ipsecDev, err, strings.TrimSpace(string(addOutput)))
+			}
+		} else {
+			logger.Info("Added table 100 route: %s dev %s (IPSec DNS response routing fix)", subnet, ipsecDev)
+		}
+	}
+}
+
+// getIPSecOutDevice determines the network device used for IPSec IKE traffic.
+// This is the device where xfrm OUT policies intercept packets destined for
+// IPSec clients. Typically eth0 (the public-facing interface).
+func (w *WebSocketAgent) getIPSecOutDevice() string {
+	// Method 1: Check xfrm state for the local IKE address and find its device
+	stateCmd := execCommand("ip", "xfrm", "state", "list")
+	if output, err := stateCmd.Output(); err == nil {
+		for _, line := range strings.Split(string(output), "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "src ") {
+				fields := strings.Fields(line)
+				if len(fields) >= 2 {
+					localIP := fields[1]
+					// Find which device has this IP
+					devCmd := execCommand("ip", "-o", "addr", "show", "to", localIP)
+					if devOut, err := devCmd.Output(); err == nil {
+						devFields := strings.Fields(strings.TrimSpace(string(devOut)))
+						if len(devFields) >= 2 {
+							return strings.TrimRight(devFields[1], ":")
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// Method 2: Fallback - find the device with the default route
+	routeCmd := execCommand("ip", "route", "get", "8.8.8.8")
+	if output, err := routeCmd.Output(); err == nil {
+		for _, field := range strings.Fields(string(output)) {
+			if field == "dev" {
+				continue
+			}
+			// The field after "dev" is the device name
+			parts := strings.Fields(string(output))
+			for i, p := range parts {
+				if p == "dev" && i+1 < len(parts) {
+					return parts[i+1]
+				}
+			}
+		}
+	}
+
+	return ""
+}
+
+// ensureDNSFirewallProtection blocks external DNS queries to dnsmasq on port 53
+// via iptables INPUT chain rules.
+//
+// IMPORTANT: We cannot use dnsmasq except-interface for the public interface because
+// IPSec xfrm-decapsulated packets arrive on the public interface (e.g. eth0). dnsmasq
+// silently drops queries from excluded interfaces, breaking DNS for all IPSec clients.
+// iptables INPUT is the only safe protection layer.
+//
+// Rules:
+//   - ACCEPT port 53 from 127.0.0.0/8 (localhost/dnsmasq internal)
+//   - ACCEPT port 53 from 10.0.0.0/8 (all VPN client subnets)
+//   - DROP port 53 from everything else (block external abuse)
+func (w *WebSocketAgent) ensureDNSFirewallProtection() {
+	// Check if the DROP rule already exists (idempotent)
+	checkCmd := execCommand("iptables", "-C", "INPUT", "-p", "udp", "--dport", "53", "-j", "DROP")
+	if checkCmd.Run() == nil {
+		logger.Debug("DNS firewall iptables rules already in place")
+		return
+	}
+
+	logger.Info("Setting up DNS firewall iptables rules (blocking external DNS)")
+
+	type rule struct {
+		proto  string
+		source string
+		action string
+	}
+
+	// Rules applied in reverse order (iptables -I inserts at position 1)
+	// so the final order will be: ACCEPT localhost, ACCEPT 10/8, DROP all
+	rules := []rule{
+		{"tcp", "", "DROP"},
+		{"udp", "", "DROP"},
+		{"tcp", "10.0.0.0/8", "ACCEPT"},
+		{"udp", "10.0.0.0/8", "ACCEPT"},
+		{"tcp", "127.0.0.0/8", "ACCEPT"},
+		{"udp", "127.0.0.0/8", "ACCEPT"},
+	}
+
+	for _, r := range rules {
+		args := []string{"iptables", "-I", "INPUT", "-p", r.proto, "--dport", "53"}
+		if r.source != "" {
+			args = append(args, "-s", r.source)
+		}
+		args = append(args, "-j", r.action)
+
+		// Check if rule already exists
+		checkArgs := make([]string, len(args))
+		copy(checkArgs, args)
+		checkArgs[1] = "-C" // change -I to -C for check
+		chk := execCommand(checkArgs[0], checkArgs[1:]...)
+		if chk.Run() == nil {
+			continue // rule exists
+		}
+
+		cmd := execCommand(args[0], args[1:]...)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to add DNS firewall rule %v: %v (%s)", args, err, strings.TrimSpace(string(output)))
+		}
+	}
+
+	logger.Info("DNS firewall protection active - external DNS queries blocked")
+}
+
+// ensureDNSResolverDiscoveryBlocked prevents iOS/macOS Encrypted DNS Auto-Upgrade.
+//
+// iOS queries _dns.resolver.arpa SVCB (RFC 9462) to discover if the DNS server
+// supports DoH/DoQ. If the upstream DNS (e.g. AdGuard) advertises DoH/DoQ via
+// SVCB records, iOS switches ALL DNS to that upstream directly, bypassing VPN DNS.
+// Internal domains then get NXDOMAIN because the upstream doesn't know them.
+//
+// Fix: dnsmasq returns NXDOMAIN for _dns.resolver.arpa instead of forwarding
+// to upstream, preventing iOS from auto-upgrading to encrypted DNS.
+func (w *WebSocketAgent) ensureDNSResolverDiscoveryBlocked() {
+	confPath := "/etc/dnsmasq.d/01-block-resolver-arpa.conf"
+	content := `# Block DNS resolver discovery (RFC 9462) - auto-generated by Privycs Agent
+# Prevents iOS/macOS from auto-upgrading to DoH/DoQ on upstream DNS,
+# which bypasses VPN DNS and breaks internal domain resolution.
+local=/_dns.resolver.arpa/
+`
+
+	currentContent, err := os.ReadFile(confPath)
+	if err == nil && string(currentContent) == content {
+		logger.Debug("dnsmasq resolver discovery block already in place")
+		return
+	}
+
+	if err := writeFileWithSudo(confPath, []byte(content), 0644); err != nil {
+		logger.Warning("Failed to write resolver discovery block: %v", err)
+		return
+	}
+
+	logger.Info("Blocked _dns.resolver.arpa (preventing iOS encrypted DNS auto-upgrade)")
+
+	cmd := execCommand("systemctl", "restart", "dnsmasq")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to restart dnsmasq after resolver block: %v (%s)", err, strings.TrimSpace(string(output)))
 	}
 }
 

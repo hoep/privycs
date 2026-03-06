@@ -66,6 +66,10 @@ type MobileProfileParams struct {
 	// Internal domain suffixes for SupplementalMatchDomains (e.g., "privycs.internal")
 	DomainSuffixes []string
 
+	// DoT server hostname for TLS ServerName (SNI validation)
+	// Derived from the VPN server FQDN, must match the TLS certificate
+	DoTServerName string
+
 	// Profile metadata
 	ProfileDisplayName string
 	ProfileDescription string
@@ -183,9 +187,8 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 				<array>{{range .DNSServers}}
 					<string>{{.}}</string>{{end}}
 				</array>
-				<!-- Empty string "" = match ALL domains -> route ALL DNS through VPN DNS.
-				     dnsmasq forwards unknown domains to upstream (8.8.8.8 etc.) automatically.
-				     This eliminates the need to reinstall profiles when adding new internal domains. -->
+				<!-- Catch-all: route ALL DNS through VPN DNS. dnsmasq forwards unknown
+				     domains to upstream automatically. -->
 				<key>SupplementalMatchDomains</key>
 				<array>
 					<string></string>
@@ -204,14 +207,13 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 			<key>EnforceRoutes</key>
 			<true/>
 		</dict>{{if .DoTServerName}}
-		<!-- DNS Settings Payload: Override iCloud Private Relay / Oblivious DNS (ODoH) -->
-		<!-- iOS uses Cloudflare encrypted DNS (QUIC/H3) for ALL queries, bypassing -->
-		<!-- VPN DNS. com.apple.dnsSettings.managed has the HIGHEST priority in the -->
-		<!-- iOS DNS hierarchy, overriding Private Relay, Defender NEDNSProxyProvider, -->
-		<!-- and system encrypted DNS. -->
-		<!-- SupplementalMatchDomains is CATCH-ALL (empty string "") so DoT handles -->
-		<!-- ALL DNS queries once VPN is connected. RemoteAddress uses IP (not hostname) -->
-		<!-- so VPN connects without DNS, avoiding the chicken-and-egg deadlock. -->
+		<!-- DNS Settings Payload: Override iCloud Private Relay / ODoH -->
+		<!-- iOS ignores VPN DNS (port 53) and uses encrypted DNS (ODoH/QUIC to -->
+		<!-- Cloudflare) for ALL queries unless com.apple.dnsSettings.managed with -->
+		<!-- catch-all SupplementalMatchDomains forces DoT for everything. -->
+		<!-- Without catch-all, iOS bypasses the tunnel for DNS entirely. -->
+		<!-- Performance depends on CoreDNS DoT forwarding directly to upstream -->
+		<!-- DNS servers (not through dnsmasq which adds latency). -->
 		<dict>
 			<key>PayloadType</key>
 			<string>com.apple.dnsSettings.managed</string>
@@ -233,11 +235,16 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 				<array>{{range .DNSServers}}
 					<string>{{.}}</string>{{end}}
 				</array>
+				<!-- Catch-all routes ALL DNS through DoT, overriding Private Relay. -->
 				<key>SupplementalMatchDomains</key>
 				<array>
 					<string></string>
 				</array>
 			</dict>
+			<!-- WiFi + Cellular Connect rules activate DoT DNS on these interfaces.
+			     iOS evaluates the UNDERLYING interface (WiFi/Cellular) even when VPN
+			     is active. No default Disconnect rule: if no rule matches, iOS keeps
+			     DNS settings active (safe default). -->
 			<key>OnDemandRules</key>
 			<array>
 				<dict>
@@ -251,10 +258,6 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 					<string>Connect</string>
 					<key>InterfaceTypeMatch</key>
 					<string>Cellular</string>
-				</dict>
-				<dict>
-					<key>Action</key>
-					<string>Disconnect</string>
 				</dict>
 			</array>
 		</dict>{{end}}
@@ -359,14 +362,12 @@ func generateIOSMobileConfig(params MobileProfileParams, caCommonName string) ([
 		VPNUUID:             uuid.NewSHA1(privycsUUIDNamespace, []byte("vpn:"+connSeed)).String(),
 		DNSUUID:             uuid.NewSHA1(privycsUUIDNamespace, []byte("dns:"+connSeed)).String(),
 		RestrictionsUUID:    uuid.NewSHA1(privycsUUIDNamespace, []byte("restrictions:"+connSeed)).String(),
-		// DoT DNS Settings payload with CATCH-ALL SupplementalMatchDomains.
-		// iOS uses iCloud Private Relay / ODoH (Cloudflare QUIC) for ALL DNS,
-		// bypassing VPN DNS completely. com.apple.dnsSettings.managed with DoT
-		// has the highest priority in iOS DNS stack, overriding Private Relay.
-		// Catch-all ("") makes DoT handle ALL domains, not just internal ones.
-		// RemoteAddress is resolved to IP at generation time, so VPN connects
-		// by IP without DNS. After VPN connects, DoT to VPN-internal DNS works.
-		DoTServerName:       "dns.privycs.com",
+		// DoT DNS Settings payload with catch-all SupplementalMatchDomains.
+		// iOS ignores VPN DNS (port 53) and uses encrypted DNS (ODoH/QUIC) for ALL
+		// queries. Catch-all ("") forces ALL DNS through DoT, overriding Private Relay.
+		// CoreDNS DoT forwards internal domains to local zone files, external domains
+		// directly to upstream DNS servers (bypassing dnsmasq for performance).
+		DoTServerName:       params.DoTServerName,
 		CACommonName:        caCommonName,
 		IKEEncryption:       ikeEnc,
 		IKEIntegrity:        ikeInt,

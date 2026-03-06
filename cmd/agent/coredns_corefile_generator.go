@@ -57,45 +57,18 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 	// Determine bind address based on bind mode
 	bindAddr := m.getBindAddress(config.BindMode)
 
+	// Catch-all block on port 5353 - health/metrics/readiness ONLY.
+	// NO forward plugin here - CoreDNS forward plugin has intermittent 2s timeouts
+	// (~30% of queries) due to connection pool issues, even forwarding to localhost.
+	// Having forward in this block AND the DoT block causes contention.
+	// Internal domains: served by zone-specific file blocks below (more specific match).
+	// External domains: handled by dnsmasq via DoT (port 853) or DNAT rules.
+	// NO cache plugin either - cache requires a backend plugin (forward/file) or it
+	// errors with "no next plugin found" on cache miss.
 	sb.WriteString(fmt.Sprintf(".:%-d {\n", port))
 
-	// Bind to specific address if not "all"
 	if bindAddr != "" {
 		sb.WriteString(fmt.Sprintf("    bind %s\n", bindAddr))
-	}
-
-	// Forward plugin - upstream DNS servers
-	sb.WriteString("    forward .")
-	for _, server := range config.UpstreamServers {
-		sb.WriteString(fmt.Sprintf(" %s", server))
-	}
-	sb.WriteString(" {\n")
-	sb.WriteString("        prefer_udp\n")
-	sb.WriteString("        max_fails 3\n")
-	sb.WriteString("        expire 10s\n")
-	sb.WriteString("        health_check 5s\n")
-	sb.WriteString("    }\n\n")
-
-	// Cache plugin
-	if config.CacheEnabled {
-		ttl := config.CacheTTLSeconds
-		if ttl == 0 {
-			ttl = 300 // Default 5 minutes
-		}
-		maxSize := config.CacheMaxSize
-		if maxSize == 0 {
-			maxSize = 10000 // Default 10k entries
-		}
-		sb.WriteString(fmt.Sprintf("    cache %d {\n", ttl))
-		sb.WriteString(fmt.Sprintf("        success %d\n", maxSize))
-		sb.WriteString(fmt.Sprintf("        denial %d\n", maxSize/10))
-		sb.WriteString("        prefetch 10 10s\n")
-		sb.WriteString("    }\n\n")
-	}
-
-	// DNSSEC validation
-	if config.DNSSECEnabled {
-		sb.WriteString("    dnssec\n\n")
 	}
 
 	// Prometheus metrics
@@ -113,7 +86,6 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 	sb.WriteString(fmt.Sprintf("    health :%d\n", healthPort))
 	sb.WriteString(fmt.Sprintf("    ready :%d\n\n", healthPort+1))
 
-	// Logging
 	if config.LoggingEnabled {
 		sb.WriteString("    errors\n")
 		if config.LogQueries {
@@ -124,50 +96,42 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 		sb.WriteString("\n")
 	}
 
-	// Loop detection
-	sb.WriteString("    loop\n\n")
-
-	// Reload plugin for hot config reload
 	sb.WriteString("    reload 10s\n")
-
 	sb.WriteString("}\n")
 
 	// DNS-over-TLS (DoT) server block on port 853
-	// This enables iOS devices with Microsoft Defender Content Filter to resolve
-	// internal domains. Defender's NEDNSProxyProvider intercepts DNS at the API
-	// level above native IKEv2, so regular DNS queries never reach the tunnel.
-	// The com.apple.dnsSettings.managed payload with DNSProtocol=TLS overrides
-	// Defender and routes all DNS through this DoT server.
+	// iOS uses encrypted DNS (ODoH/QUIC) for ALL queries, bypassing VPN DNS.
+	// com.apple.dnsSettings.managed with catch-all SupplementalMatchDomains("")
+	// forces ALL DNS through this DoT server, overriding Private Relay.
+	//
+	// IMPORTANT: Only ONE DoT block (catch-all). CoreDNS routes TLS server blocks
+	// by SNI (TLS Server Name Indication), NOT query name. iOS sends SNI matching
+	// the profile ServerName (e.g. "vpn1.example.com"), so domain-specific
+	// blocks like tls://privycs.internal:853 would NEVER match.
+	//
+	// All DoT queries forward to dnsmasq on localhost:53 which handles:
+	//   - Internal domains: forwarded to CoreDNS zone files (via dnsmasq server= rules)
+	//   - External domains: forwarded to upstream DNS (AdGuard etc.)
+	// dnsmasq is faster and more reliable than CoreDNS forward plugin for upstream.
 	if config.DoTEnabled && config.DoTCertFile != "" && config.DoTKeyFile != "" {
-		sb.WriteString("\n# DNS-over-TLS server (port 853) for iOS Defender bypass\n")
-		sb.WriteString("# Only binds to internal interfaces (same as main block) to avoid\n")
-		sb.WriteString("# exposing internal DNS records on the public interface.\n")
-		sb.WriteString("# iOS SupplementalMatchDomains only lists internal domains, so DoT\n")
-		sb.WriteString("# is only used for *.privycs.internal etc. - not for external DNS.\n")
-		sb.WriteString("# When VPN is not connected, these domains wouldn't resolve anyway.\n")
+		sb.WriteString("\n# DoT: forward to dnsmasq (fast, handles internal+external routing)\n")
 		sb.WriteString("tls://.:853 {\n")
 
-		// Bind to same internal addresses as main block
 		if bindAddr != "" {
 			sb.WriteString(fmt.Sprintf("    bind %s\n", bindAddr))
 		}
 
-		// TLS configuration with Let's Encrypt certificates
 		sb.WriteString(fmt.Sprintf("    tls %s %s", config.DoTCertFile, config.DoTKeyFile))
 		if config.DoTCAFile != "" {
 			sb.WriteString(fmt.Sprintf(" %s", config.DoTCAFile))
 		}
 		sb.WriteString("\n")
 
-		// Forward all queries to local dnsmasq which handles internal domain resolution
+		// Forward to dnsmasq on localhost - reliable, fast, no timeout issues
 		sb.WriteString("    forward . 127.0.0.1:53 {\n")
 		sb.WriteString("        prefer_udp\n")
-		sb.WriteString("        max_fails 3\n")
-		sb.WriteString("        health_check 5s\n")
-		sb.WriteString("    }\n\n")
-
-		// Cache for performance
-		sb.WriteString("    cache 300\n")
+		sb.WriteString("    }\n")
+		sb.WriteString("    cache 60\n")
 		sb.WriteString("    errors\n")
 		sb.WriteString("    log\n")
 		sb.WriteString("}\n")
@@ -534,18 +498,28 @@ func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, glob
 	sb.WriteString(fmt.Sprintf("@  IN NS ns.%s.\n\n", zoneName))
 
 	// Global internal DNS records (from settings UI)
+	// Filter records by domain suffix — only include records that belong to this zone
+	// Records without a domain field are included in all zones (backward compatibility)
 	if len(globalRecords) > 0 {
 		sb.WriteString("; Global internal DNS records\n")
+		wrote := false
 		for _, record := range globalRecords {
-			if record.Hostname != "" && record.IP != "" {
-				recordType := record.Type
-				if recordType == "" {
-					recordType = "A"
-				}
-				sb.WriteString(fmt.Sprintf("%-20s IN %-4s %s\n", record.Hostname, recordType, record.IP))
+			if record.Hostname == "" || record.IP == "" {
+				continue
 			}
+			if record.Domain != "" && record.Domain != zoneName {
+				continue
+			}
+			recordType := record.Type
+			if recordType == "" {
+				recordType = "A"
+			}
+			sb.WriteString(fmt.Sprintf("%-20s IN %-4s %s\n", record.Hostname, recordType, record.IP))
+			wrote = true
 		}
-		sb.WriteString("\n")
+		if wrote {
+			sb.WriteString("\n")
+		}
 	}
 
 	// Service discovery records (from service_dns_sync)
