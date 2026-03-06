@@ -370,7 +370,7 @@
                     >
                       <option value="">Select agent...</option>
                       <option v-for="agent in agents" :key="agent.agent_id" :value="agent.agent_id">
-                        {{ agent.hostname || agent.agent_id }}
+                        {{ agent.agent_id }}
                       </option>
                     </select>
                   </div>

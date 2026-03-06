@@ -67,7 +67,7 @@ func buildAgentLogsQuery(timeThreshold time.Time, agentID, level string) (string
 		args = append(args, level)
 	}
 
-	query += ` ORDER BY timestamp DESC`
+	query += ` ORDER BY timestamp DESC LIMIT 1000`
 	return query, args
 }
 

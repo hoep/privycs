@@ -6,8 +6,56 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
+	"sync"
 	"time"
 )
+
+// partitionCache tracks which monthly partitions have been verified/created
+// to avoid checking on every log insert
+var (
+	partitionCache     = make(map[string]bool)
+	partitionCacheMu   sync.Mutex
+)
+
+// ensureAgentLogsPartition creates the monthly partition for agent_logs if it doesn't exist.
+// Uses an in-memory cache so we only check once per month per process lifetime.
+func ensureAgentLogsPartition(db *sql.DB, t time.Time) {
+	key := t.Format("2006_01")
+	partitionCacheMu.Lock()
+	if partitionCache[key] {
+		partitionCacheMu.Unlock()
+		return
+	}
+	partitionCacheMu.Unlock()
+
+	tableName := fmt.Sprintf("agent_logs_%s", key)
+	startDate := time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+	endDate := startDate.AddDate(0, 1, 0)
+
+	query := fmt.Sprintf(
+		`CREATE TABLE IF NOT EXISTS %s PARTITION OF agent_logs FOR VALUES FROM ('%s') TO ('%s')`,
+		tableName,
+		startDate.Format("2006-01-02"),
+		endDate.Format("2006-01-02"),
+	)
+
+	if _, err := db.Exec(query); err != nil {
+		log.Printf("[ERROR] Failed to create agent_logs partition %s: %v", tableName, err)
+		return
+	}
+
+	partitionCacheMu.Lock()
+	partitionCache[key] = true
+	partitionCacheMu.Unlock()
+
+	log.Printf("[INFO] Created agent_logs partition: %s", tableName)
+}
+
+// isPartitionError checks if an error is a missing partition error
+func isPartitionError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "no partition of relation")
+}
 
 // handleAgentLog processes a single log entry from an agent
 // CLAUDE.md Compliance: Gateway-only database access, WebSocket-only communication
@@ -61,6 +109,9 @@ func (g *Gateway) storeAgentLog(agentID string, logData map[string]interface{}) 
 		return nil // Skip if database unavailable
 	}
 
+	// Ensure partition exists for current month
+	ensureAgentLogsPartition(g.dbManager.GetDB(), time.Now())
+
 	// Extract log fields with type assertions
 	timestamp, _ := time.Parse(time.RFC3339, logData["timestamp"].(string))
 	level, _ := logData["level"].(string)
@@ -106,6 +157,12 @@ func (g *Gateway) storeAgentLogBatch(agentID string, logs []interface{}) error {
 	if g.dbManager == nil || g.dbManager.GetDB() == nil {
 		return nil // Skip if database unavailable
 	}
+
+	// Ensure partition exists for current and next month (prevents midnight edge case)
+	db := g.dbManager.GetDB()
+	now := time.Now()
+	ensureAgentLogsPartition(db, now)
+	ensureAgentLogsPartition(db, now.AddDate(0, 1, 0))
 
 	// Begin transaction
 	tx, err := g.dbManager.GetDB().Begin()

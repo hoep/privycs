@@ -183,7 +183,7 @@
                     </label>
                     <Menu as="div" class="relative">
                       <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                        {{ selectedAgent?.name || selectedAgent?.hostname || 'Select Agent' }}
+                        {{ selectedAgent?.agent_id || 'Select Agent' }}
                         <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" />
                       </MenuButton>
                       <transition
@@ -206,7 +206,7 @@
                                 ]"
                               >
                                 <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-text-tertiary', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
-                                {{ agent.hostname || agent.name || agent.agent_id }}
+                                {{ agent.agent_id }}
                               </button>
                             </MenuItem>
                           </div>
@@ -603,7 +603,7 @@
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt class="text-sm font-medium text-text-secondary">Agent</dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">{{ selectedAgent?.hostname || selectedAgent?.name || '-' }}</dd>
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">{{ selectedAgent?.agent_id || '-' }}</dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
                         <dt class="text-sm font-medium text-text-secondary">Interface Name</dt>

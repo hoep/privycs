@@ -3053,7 +3053,7 @@ const loadSuricataData = async () => {
     // Add agent_name to each alert for display
     const enrichedAlerts = workerSuricataAlerts.value.map(alert => ({
       ...alert,
-      agent_name: agents.value.find(a => a.id === alert.agent_id)?.hostname || alert.agent_id
+      agent_name: alert.agent_id
     }))
 
     // Sort alerts by timestamp (newest first)
@@ -3546,7 +3546,7 @@ const formatDate = (dateString) => {
 
 const getAgentName = (agentId) => {
   const agent = agents.value.find(a => a.id === agentId)
-  return agent ? (agent.name || agent.hostname || agent.location || agent.id || agentId) : agentId
+  return agent ? (agent.id || agentId) : agentId
 }
 
 // Decision helper functions

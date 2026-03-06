@@ -740,7 +740,7 @@
                     <label class="block text-sm font-medium text-text mb-1">Agent</label>
                     <select v-model="newExit.agent_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-info-600 bg-background">
                       <option value="">Select agent...</option>
-                      <option v-for="a in agents" :key="a.agent_id" :value="a.agent_id">{{ a.hostname || a.agent_id }}</option>
+                      <option v-for="a in agents" :key="a.agent_id" :value="a.agent_id">{{ a.agent_id }}</option>
                     </select>
                   </div>
                 </div>

@@ -790,7 +790,7 @@ const formData = ref({
 const agentOptions = computed(() => {
   return props.agents.map(agent => ({
     value: agent.agent_id || agent.id,
-    label: agent.hostname || agent.name || agent.agent_id || agent.id
+    label: agent.agent_id || agent.id
   }))
 })
 

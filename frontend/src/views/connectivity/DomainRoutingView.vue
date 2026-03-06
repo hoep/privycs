@@ -627,7 +627,7 @@
                       <select v-model="ruleForm.agentId" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-1 focus:ring-primary-500">
                         <option value="">Select agent...</option>
                         <option v-for="agent in agents" :key="agent.id" :value="agent.id">
-                          {{ agent.hostname }}
+                          {{ agent.id }}
                         </option>
                       </select>
                     </div>
@@ -1650,7 +1650,7 @@ const executeDelete = async () => {
 
 const agentName = (agentId) => {
   const agent = agents.value.find(a => a.id === agentId)
-  return agent ? agent.hostname : agentId || '-'
+  return agent ? agent.id : agentId || '-'
 }
 
 const getServiceIcon = (group) => {

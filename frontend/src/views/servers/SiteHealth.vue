@@ -10,7 +10,7 @@
         <Menu as="div" class="relative min-w-[300px]">
           <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
             <span class="block truncate text-sm text-text">
-              {{ selectedAgent === 'all' ? 'All Agents (Consolidated)' : (selectedAgent ? agents.find(a => a.agent_id === selectedAgent)?.hostname || selectedAgent : 'Select Agent...') }}
+              {{ selectedAgent === 'all' ? 'All Agents (Consolidated)' : (selectedAgent || 'Select Agent...') }}
             </span>
             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
               <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
@@ -62,8 +62,7 @@
                 >
                   <div class="flex items-center justify-between">
                     <div class="flex-1 min-w-0">
-                      <span class="block truncate">{{ agent.hostname }}</span>
-                      <span class="block text-xs truncate opacity-70">{{ agent.agent_id }}</span>
+                      <span class="block truncate">{{ agent.agent_id }}</span>
                     </div>
                     <span
                       :class="[
@@ -226,7 +225,7 @@
       <!-- Latency Over Time Chart for Selected Agent (only show for individual agent, not for "all") -->
       <div v-if="selectedAgent && selectedAgent !== 'all'" class="bg-surface rounded-xl shadow-sm border border-border p-6">
         <h3 class="text-lg font-semibold text-text mb-4">
-          {{ agents.find(a => a.agent_id === selectedAgent)?.hostname || 'Agent' }} → Gateway Latency Over Time
+          {{ selectedAgent || 'Agent' }} → Gateway Latency Over Time
         </h3>
         <SiteLatencyChart
           v-if="latencyHistory.length > 0"
