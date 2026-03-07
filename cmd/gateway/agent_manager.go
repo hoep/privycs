@@ -74,6 +74,19 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 		time.Sleep(100 * time.Millisecond)
 		g.sendConfigBaselinesToAgent(agent)
 	}()
+
+	// Pre-warm agent backup cache after startup flood settles
+	// The agent processes messages sequentially, so we delay the backup list
+	// request to avoid it getting stuck behind heavy overlay routing commands.
+	go func() {
+		time.Sleep(90 * time.Second)
+		if agent.Conn == nil {
+			return
+		}
+		handler := NewAgentBackupHandler(g)
+		handler.requestAgentBackupList(agent)
+		log.Printf("[AgentBackup] Pre-warm: requested backup list from agent %s", agent.ID)
+	}()
 }
 
 // distributeEncryptionKeyToAgent sends the agent-specific encryption key via WebSocket

@@ -32,10 +32,12 @@ func (h *NetworkAccessAPIHandler) SetGateway(g *Gateway) {
 	h.gateway = g
 }
 
-// triggerAccessSync triggers a network access sync to all agents if gateway is set
+// triggerAccessSync triggers a network access sync to all agents and rebuilds
+// NGINX access control directives if gateway is set.
 func (h *NetworkAccessAPIHandler) triggerAccessSync() {
 	if h.gateway != nil {
 		go h.gateway.syncNetworkAccessToAllAgents()
+		go h.gateway.rebuildWebPKINginx()
 	}
 }
 

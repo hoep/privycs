@@ -468,7 +468,7 @@ func (r *ServiceDiscoveryRepository) GetAllActiveServicesForDNS(ctx context.Cont
 // GetAllActiveServicesForNginx returns active services with full info needed for Nginx reverse proxy config
 func (r *ServiceDiscoveryRepository) GetAllActiveServicesForNginx(ctx context.Context) ([]Service, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT s.id, s.dns_name, host(s.internal_ip), s.port, s.protocol, s.service_name
+		SELECT s.id, s.dns_name, host(s.internal_ip), s.port, s.protocol, s.service_name, s.network_id::text
 		FROM services s
 		WHERE s.is_active = true AND s.dns_name IS NOT NULL AND s.dns_name != ''
 		ORDER BY s.dns_name
@@ -481,7 +481,7 @@ func (r *ServiceDiscoveryRepository) GetAllActiveServicesForNginx(ctx context.Co
 	var services []Service
 	for rows.Next() {
 		var svc Service
-		err := rows.Scan(&svc.ID, &svc.DNSName, &svc.InternalIP, &svc.Port, &svc.Protocol, &svc.ServiceName)
+		err := rows.Scan(&svc.ID, &svc.DNSName, &svc.InternalIP, &svc.Port, &svc.Protocol, &svc.ServiceName, &svc.NetworkID)
 		if err != nil {
 			continue
 		}

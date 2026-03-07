@@ -105,6 +105,11 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		agentBackupHandler.RegisterAgentBackupRoutes(router, authMiddleware)
 		log.Println("Agent Config Backup API endpoints registered")
 
+		// Gateway Config Backup API endpoints (admin only)
+		gatewayBackupHandler := NewGatewayBackupHandler(g)
+		gatewayBackupHandler.RegisterGatewayBackupRoutes(router, authMiddleware)
+		log.Println("Gateway Config Backup API endpoints registered")
+
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
 		// g.peerActivityHandler.RegisterRoutes(router)

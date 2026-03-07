@@ -24,6 +24,7 @@ func NewUserManagementAPI(gateway *Gateway) *UserManagementAPI {
 
 	// Initialize handlers layer
 	handlers := NewUserManagementHandlers(service)
+	handlers.gateway = gateway
 
 	return &UserManagementAPI{
 		gateway:  gateway,

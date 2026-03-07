@@ -143,6 +143,133 @@
       </div>
     </div>
 
+    <!-- ===== GATEWAY CONFIG BACKUPS SECTION ===== -->
+    <div class="mt-10 pt-8 border-t border-border">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h3 class="text-lg font-semibold text-text">Gateway Config Backups</h3>
+          <p class="text-sm text-text-secondary mt-1">
+            Back up NGINX, SSL certificates, PKI keys, DNS, firewall, and security configs
+          </p>
+        </div>
+        <div class="flex items-center space-x-3">
+          <button
+            @click="refreshGatewayBackups"
+            :disabled="gatewayLoading"
+            class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
+          >
+            <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', gatewayLoading && 'animate-spin']" />
+            Refresh
+          </button>
+          <button
+            @click="createGatewayBackup"
+            :disabled="creatingGatewayBackup"
+            class="inline-flex items-center px-4 py-1.5 bg-violet-600 border border-violet-600 rounded-lg text-xs font-medium text-white hover:bg-violet-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <ShieldCheckIcon v-if="!creatingGatewayBackup" class="h-3.5 w-3.5 mr-1.5" />
+            <div v-else class="h-3.5 w-3.5 mr-1.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            {{ creatingGatewayBackup ? 'Creating...' : 'Create Gateway Backup' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Gateway Running Operation Banner -->
+      <div
+        v-if="gatewayRunningOperation"
+        class="mb-6 p-4 rounded-lg border"
+        :class="gatewayRunningOperation.status === 'running'
+          ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
+          : gatewayRunningOperation.status === 'completed'
+            ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+            : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'"
+      >
+        <div class="flex items-center space-x-3">
+          <div v-if="gatewayRunningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+          <CheckCircleIcon v-else-if="gatewayRunningOperation.status === 'completed'" class="h-5 w-5 text-green-600" />
+          <ExclamationCircleIcon v-else class="h-5 w-5 text-red-600" />
+          <div class="flex-1">
+            <p class="text-sm font-medium" :class="gatewayRunningOperation.status === 'running' ? 'text-blue-800 dark:text-blue-200' : gatewayRunningOperation.status === 'completed' ? 'text-green-800 dark:text-green-200' : 'text-red-800 dark:text-red-200'">
+              {{ getOperationLabel(gatewayRunningOperation.operation) }}
+              <span v-if="gatewayRunningOperation.status === 'running'">...</span>
+            </p>
+            <p v-if="gatewayRunningOperation.message" class="text-xs text-text-secondary mt-0.5">{{ gatewayRunningOperation.message }}</p>
+            <p v-if="gatewayRunningOperation.error" class="text-xs text-red-600 mt-0.5">{{ gatewayRunningOperation.error }}</p>
+          </div>
+          <button
+            v-if="gatewayRunningOperation.status !== 'running'"
+            @click="dismissGatewayOperation"
+            class="text-text-tertiary hover:text-text-secondary transition-colors"
+          >
+            <XMarkIcon class="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Gateway Backup Info Banner -->
+      <div class="mb-6 p-3 bg-violet-50 dark:bg-violet-900/10 rounded-lg border border-violet-200 dark:border-violet-800">
+        <p class="text-xs text-violet-700 dark:text-violet-300">
+          Gateway backups include: NGINX configs, Let's Encrypt SSL certs, JWT keys, signing certificates, Web PKI, DKIM key, CoreDNS, dnsmasq, iptables, CrowdSec, Suricata, PostgreSQL config, and systemd services.
+        </p>
+      </div>
+
+      <!-- Gateway Loading State -->
+      <div v-if="gatewayLoading && !gatewayBackups.length" class="flex items-center justify-center py-12">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-violet-600"></div>
+      </div>
+
+      <!-- Gateway Empty State -->
+      <div v-else-if="!gatewayBackups.length" class="text-center py-12 bg-surface rounded-lg border border-border">
+        <ShieldCheckIcon class="h-12 w-12 mx-auto text-text-tertiary mb-3" />
+        <p class="text-sm text-text-secondary">No gateway config backups found</p>
+        <p class="text-xs text-text-tertiary mt-1">Create your first gateway backup to protect server configurations</p>
+      </div>
+
+      <!-- Gateway Backups Table -->
+      <div v-else class="bg-surface rounded-lg border border-border overflow-hidden">
+        <table class="min-w-full divide-y divide-border">
+          <thead class="bg-surface-secondary">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Name</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Size</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Created</th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr v-for="backup in gatewayBackups" :key="backup.name" class="hover:bg-surface-secondary transition-colors">
+              <td class="px-6 py-4">
+                <div class="flex items-center space-x-2">
+                  <ShieldCheckIcon class="h-4 w-4 text-violet-500 flex-shrink-0" />
+                  <span class="text-sm font-medium text-text">{{ backup.name }}</span>
+                </div>
+              </td>
+              <td class="px-6 py-4 text-sm text-text-secondary">{{ backup.size_human }}</td>
+              <td class="px-6 py-4 text-sm text-text-secondary">{{ formatDate(backup.created_at) }}</td>
+              <td class="px-6 py-4 text-right">
+                <div class="flex items-center justify-end space-x-2">
+                  <button
+                    @click="downloadGatewayBackup(backup.name)"
+                    :disabled="downloadingFiles[backup.name]"
+                    class="inline-flex items-center px-2.5 py-1 bg-surface border border-border rounded-md text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
+                  >
+                    <div v-if="downloadingFiles[backup.name]" class="h-3.5 w-3.5 mr-1 animate-spin rounded-full border-2 border-violet-600 border-t-transparent" />
+                    <ArrowDownTrayIcon v-else class="h-3.5 w-3.5 mr-1" />
+                    {{ downloadingFiles[backup.name] ? 'Downloading...' : 'Download' }}
+                  </button>
+                  <button
+                    @click="confirmGatewayDelete(backup.name)"
+                    class="inline-flex items-center px-2.5 py-1 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
+                  >
+                    <TrashIcon class="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- ===== AGENT CONFIG BACKUPS SECTION ===== -->
     <div class="mt-10 pt-8 border-t border-border">
       <div class="flex items-center justify-between mb-6">
@@ -328,6 +455,7 @@ import {
   CheckCircleIcon,
   ExclamationCircleIcon,
   ServerStackIcon,
+  ShieldCheckIcon,
   XMarkIcon,
 } from '@heroicons/vue/24/outline'
 
@@ -338,6 +466,12 @@ const loading = ref(false)
 const creatingBackup = ref(false)
 const runningOperation = ref(null)
 let pollTimer = null
+
+// ===== GATEWAY BACKUP STATE =====
+const gatewayBackups = ref([])
+const gatewayLoading = ref(false)
+const creatingGatewayBackup = ref(false)
+const gatewayRunningOperation = ref(null)
 
 // ===== AGENT BACKUP STATE =====
 const agentBackups = ref([])
@@ -372,6 +506,7 @@ function getOperationLabel(operation) {
   switch (operation) {
     case 'backup_create': return 'Creating Database Backup'
     case 'backup_restore': return 'Restoring Database'
+    case 'gateway_backup_create': return 'Creating Gateway Config Backup'
     case 'agent_backup_create': return 'Creating Agent Config Backup'
     case 'agent_backup_restore': return 'Restoring Agent Configs'
     default: return 'Operation'
@@ -586,18 +721,104 @@ async function deleteBackup(name) {
   }
 }
 
+// ===== GATEWAY BACKUP FUNCTIONS =====
+
+function dismissGatewayOperation() {
+  gatewayRunningOperation.value = null
+}
+
+async function refreshGatewayBackups() {
+  gatewayLoading.value = true
+  try {
+    const response = await apiRequest('/api/v1/backup/gateway/list')
+    if (response.success) {
+      gatewayBackups.value = response.data || []
+    }
+  } catch (error) {
+    console.error('Failed to load gateway backups:', error)
+  } finally {
+    gatewayLoading.value = false
+  }
+}
+
+async function createGatewayBackup() {
+  creatingGatewayBackup.value = true
+  gatewayRunningOperation.value = {
+    operation: 'gateway_backup_create',
+    status: 'running',
+    message: 'Creating gateway config backup...',
+  }
+  try {
+    const response = await apiRequest('/api/v1/backup/gateway/create', { method: 'POST' })
+    if (response.success) {
+      gatewayRunningOperation.value.message = 'Archiving gateway configs...'
+      startPolling()
+    } else {
+      gatewayRunningOperation.value = {
+        operation: 'gateway_backup_create',
+        status: 'failed',
+        error: response.message || 'Failed to start gateway backup',
+      }
+    }
+  } catch (error) {
+    console.error('Failed to create gateway backup:', error)
+    gatewayRunningOperation.value = {
+      operation: 'gateway_backup_create',
+      status: 'failed',
+      error: error.message || 'Failed to create gateway backup',
+    }
+  } finally {
+    creatingGatewayBackup.value = false
+  }
+}
+
+async function downloadGatewayBackup(name) {
+  downloadingFiles[name] = true
+  try {
+    const blob = await apiRequest(`/api/v1/backup/gateway/download/${encodeURIComponent(name)}`, {
+      responseType: 'blob',
+    })
+
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = name
+    link.click()
+    URL.revokeObjectURL(link.href)
+  } catch (error) {
+    console.error('Failed to download gateway backup:', error)
+  } finally {
+    delete downloadingFiles[name]
+  }
+}
+
+function confirmGatewayDelete(name) {
+  confirmModal.value = {
+    show: true,
+    title: 'Delete Gateway Backup',
+    message: `Are you sure you want to delete "${name}"? This cannot be undone.`,
+    confirmText: 'Delete',
+    destructive: true,
+    action: () => deleteGatewayBackup(name),
+  }
+}
+
+async function deleteGatewayBackup(name) {
+  try {
+    await apiRequest(`/api/v1/backup/gateway/${encodeURIComponent(name)}`, { method: 'DELETE' })
+    await refreshGatewayBackups()
+  } catch (error) {
+    console.error('Failed to delete gateway backup:', error)
+  }
+}
+
 // ===== AGENT BACKUP FUNCTIONS =====
 
 async function refreshAgentBackups() {
   agentLoading.value = true
   try {
-    let response = await apiRequest('/api/v1/backup/agent/list')
+    // Use ?wait=true so the backend waits until all agents have reported (up to 10s)
+    const response = await apiRequest('/api/v1/backup/agent/list?wait=true')
     if (response.success) {
-      // If cache was empty (fresh restart), wait briefly and retry once
-      if ((!response.data || response.data.length === 0) && response.cache_age === '0s') {
-        await new Promise(resolve => setTimeout(resolve, 2000))
-        response = await apiRequest('/api/v1/backup/agent/list')
-      }
       agentBackups.value = response.data || []
     }
   } catch (error) {
@@ -741,6 +962,15 @@ async function pollOperations() {
       }
     }
 
+    // Check for gateway backup operations
+    const gatewayOp = ops['gateway_backup_create']
+    if (gatewayOp) {
+      gatewayRunningOperation.value = gatewayOp
+      if (gatewayOp.status !== 'running') {
+        await refreshGatewayBackups()
+      }
+    }
+
     // Check for agent backup/restore operations
     const agentOp = ops['agent_backup_create'] || ops['agent_backup_restore']
     if (agentOp) {
@@ -754,6 +984,7 @@ async function pollOperations() {
     const hasRunning = Object.values(ops).some(
       (op) => op.status === 'running' && (
         op.operation === 'backup_create' || op.operation === 'backup_restore' ||
+        op.operation === 'gateway_backup_create' ||
         op.operation === 'agent_backup_create' || op.operation === 'agent_backup_restore'
       )
     )
@@ -780,6 +1011,7 @@ function stopPolling() {
 
 onMounted(() => {
   refreshBackups()
+  refreshGatewayBackups()
   refreshAgentBackups()
 })
 

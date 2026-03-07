@@ -193,8 +193,19 @@ func (h *AgentBackupHandler) HandleCreateAgentBackup(w http.ResponseWriter, r *h
 
 // HandleListAgentBackups returns the cached agent backup list from all agents.
 // Optional ?agent_id= filters to a specific agent.
+// Optional ?wait=true blocks until all agents have reported (up to 10s).
 func (h *AgentBackupHandler) HandleListAgentBackups(w http.ResponseWriter, r *http.Request) {
 	agentID := r.URL.Query().Get("agent_id")
+	waitMode := r.URL.Query().Get("wait") == "true"
+
+	// Count real connected agents (exclude nil connections like virtual system agent)
+	connectedAgents := h.getAllAgents()
+	connectedCount := 0
+	for _, a := range connectedAgents {
+		if a != nil && a.Conn != nil {
+			connectedCount++
+		}
+	}
 
 	// Trigger background refreshes
 	if agentID != "" {
@@ -204,8 +215,61 @@ func (h *AgentBackupHandler) HandleListAgentBackups(w http.ResponseWriter, r *ht
 		}
 		go h.requestAgentBackupList(agent)
 	} else {
-		for _, agent := range h.getAllAgents() {
-			go h.requestAgentBackupList(agent)
+		for _, agent := range connectedAgents {
+			if agent != nil && agent.Conn != nil {
+				go h.requestAgentBackupList(agent)
+			}
+		}
+	}
+
+	// In wait mode, poll until all agents have responded to our request.
+	// Track which agents had cache updated AFTER we sent the request,
+	// so fast-responding agents don't go "stale" while we wait for slow ones.
+	if waitMode {
+		targetAgents := connectedCount
+		if agentID != "" {
+			targetAgents = 1
+		}
+
+		requestTime := time.Now()
+
+		// Check if we already have cached data for all agents
+		agentBackupCacheMutex.RLock()
+		cachedCount := 0
+		for aID := range agentBackupCaches {
+			if agentID != "" && aID != agentID {
+				continue
+			}
+			cachedCount++
+		}
+		agentBackupCacheMutex.RUnlock()
+
+		// If cache already covers all agents, use short wait for refresh (5s).
+		// If cache is empty/partial, use longer wait (30s) for first population.
+		waitDuration := 30 * time.Second
+		if cachedCount >= targetAgents {
+			waitDuration = 5 * time.Second
+		}
+
+		deadline := time.Now().Add(waitDuration)
+		for time.Now().Before(deadline) {
+			agentBackupCacheMutex.RLock()
+			freshCount := 0
+			for aID, cache := range agentBackupCaches {
+				if agentID != "" && aID != agentID {
+					continue
+				}
+				// Count agents whose cache was updated AFTER we sent our request
+				if cache.CacheTime.After(requestTime) {
+					freshCount++
+				}
+			}
+			agentBackupCacheMutex.RUnlock()
+
+			if freshCount >= targetAgents {
+				break
+			}
+			time.Sleep(500 * time.Millisecond)
 		}
 	}
 
@@ -213,6 +277,7 @@ func (h *AgentBackupHandler) HandleListAgentBackups(w http.ResponseWriter, r *ht
 	agentBackupCacheMutex.RLock()
 	var allBackups []interface{}
 	var oldestCache time.Duration
+	cachedAgentCount := 0
 
 	for aID, cache := range agentBackupCaches {
 		if agentID != "" && aID != agentID {
@@ -223,6 +288,7 @@ func (h *AgentBackupHandler) HandleListAgentBackups(w http.ResponseWriter, r *ht
 			oldestCache = age
 		}
 		allBackups = append(allBackups, cache.Backups...)
+		cachedAgentCount++
 	}
 	agentBackupCacheMutex.RUnlock()
 
@@ -231,10 +297,12 @@ func (h *AgentBackupHandler) HandleListAgentBackups(w http.ResponseWriter, r *ht
 	}
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
-		"success":   true,
-		"data":      allBackups,
-		"count":     len(allBackups),
-		"cache_age": oldestCache.String(),
+		"success":          true,
+		"data":             allBackups,
+		"count":            len(allBackups),
+		"cache_age":        oldestCache.String(),
+		"connected_agents": connectedCount,
+		"cached_agents":    cachedAgentCount,
 	})
 }
 

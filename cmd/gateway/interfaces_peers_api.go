@@ -208,6 +208,9 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		}()
 	}
 
+	// Rebuild NGINX access control (new peer may affect allowed IPs)
+	go g.rebuildWebPKINginx()
+
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success":     true,

@@ -102,10 +102,17 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 		services = nil
 	}
 
-	// 5. Generate Nginx server blocks
+	// 5. Resolve access control IPs for all services
+	accessMap, err := ResolveAllServiceAccessIPs(ctx, db)
+	if err != nil {
+		logger.Error("Web PKI: failed to resolve access control IPs: %v", err)
+		accessMap = make(map[int]*ServiceAccessIPs)
+	}
+
+	// 6. Generate Nginx server blocks
 	var serverBlocks []string
 
-	// 5a. Per-service server blocks: match service dns_name to suffix, proxy to internal_ip:port
+	// 6a. Per-service server blocks: match service dns_name to suffix, proxy to internal_ip:port
 	usedSuffixes := make(map[string]bool)
 	for _, svc := range services {
 		if svc.DNSName == "" || svc.InternalIP == "" || svc.Port == 0 {
@@ -126,14 +133,23 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 			continue
 		}
 
+		// Generate access control block for this service
+		accessBlock := ""
+		if access, ok := accessMap[svc.ID]; ok {
+			accessBlock = GenerateNginxAccessBlock(access)
+			if access.HasRules {
+				logger.Info("Web PKI: NGINX ACL for %s: %d allowed IPs", svc.DNSName, len(access.AllowedIPs))
+			}
+		}
+
 		certs := suffixCerts[matchedSuffix]
-		block := generateServiceServerBlock(svc, certs[0], certs[1])
+		block := generateServiceServerBlock(svc, certs[0], certs[1], accessBlock)
 		serverBlocks = append(serverBlocks, block)
 		usedSuffixes[matchedSuffix] = true
 		logger.Info("Web PKI: Nginx proxy for %s -> %s:%d", svc.DNSName, svc.InternalIP, svc.Port)
 	}
 
-	// 5b. Default catch-all server blocks for each suffix (serves the Privycs frontend)
+	// 6b. Default catch-all server blocks for each suffix (serves the Privycs frontend)
 	for suffix, certs := range suffixCerts {
 		serverBlocks = append(serverBlocks, generateDefaultServerBlock(suffix, certs[0], certs[1]))
 	}
@@ -143,8 +159,8 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 		return nil
 	}
 
-	// 6. Write Nginx config
-	nginxConfig := fmt.Sprintf("# Privycs Internal Domain TLS - Auto-generated\n# Do not edit manually - regenerated on service or DNS settings changes\n# Services: %d, Suffixes: %d\n\n%s",
+	// 7. Write Nginx config
+	nginxConfig := fmt.Sprintf("# Privycs Internal Domain TLS - Auto-generated\n# Do not edit manually - regenerated on service, DNS settings, or access control changes\n# Services: %d, Suffixes: %d\n\n%s",
 		len(services), len(suffixCerts), strings.Join(serverBlocks, "\n\n"))
 
 	configPath := filepath.Join(nginxSitesAvail, nginxConfigName)
@@ -152,7 +168,7 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("failed to write nginx config: %w", err)
 	}
 
-	// 7. Enable site (symlink)
+	// 8. Enable site (symlink)
 	enabledPath := filepath.Join(nginxSitesEnabl, nginxConfigName)
 	lnArgs := []string{"ln", "-sf", configPath, enabledPath}
 	if err := security.ValidateArguments(lnArgs); err != nil {
@@ -163,7 +179,7 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("failed to enable nginx site: %w", err)
 	}
 
-	// 8. Test and reload Nginx
+	// 9. Test and reload Nginx
 	testCmd := exec.Command("sudo", "nginx", "-t")
 	if output, err := testCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("nginx config test failed: %w — %s", err, string(output))
@@ -181,11 +197,18 @@ func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
 
 // generateServiceServerBlock creates an Nginx server block for a specific service.
 // Routes requests for the service's DNS name to its internal_ip:port.
-func generateServiceServerBlock(svc Service, certPath, keyPath string) string {
+// accessBlock contains optional allow/deny directives from the Access Control Matrix.
+func generateServiceServerBlock(svc Service, certPath, keyPath, accessBlock string) string {
 	// Determine the upstream scheme based on protocol
 	upstreamScheme := "http"
 	if svc.Protocol == "https" || svc.Protocol == "grpc" {
 		upstreamScheme = "https"
+	}
+
+	// Build the access control section (empty string = no restrictions)
+	accessSection := ""
+	if accessBlock != "" {
+		accessSection = "\n" + accessBlock + "\n"
 	}
 
 	return fmt.Sprintf(`# Service: %s (%s)
@@ -206,7 +229,7 @@ server {
 
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
     add_header X-Content-Type-Options nosniff always;
-
+%s
     location / {
         proxy_pass %s://%s:%d;
         proxy_http_version 1.1;
@@ -224,6 +247,7 @@ server {
 }`, svc.ServiceName, svc.DNSName,
 		svc.DNSName,
 		certPath, keyPath,
+		accessSection,
 		upstreamScheme, svc.InternalIP, svc.Port)
 }
 

@@ -14,6 +14,7 @@ import (
 // UserManagementHandlers contains all HTTP handlers for user management
 type UserManagementHandlers struct {
 	service *UserManagementService
+	gateway *Gateway
 }
 
 // NewUserManagementHandlers creates new user management handlers
@@ -182,6 +183,12 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 	}
 
 	h.service.LogAuditEvent(claims.UserID, "USER_DELETED", fmt.Sprintf("Deleted user %s", userID))
+
+	// Rebuild NGINX access control (deleted user loses all VPN IP access)
+	if h.gateway != nil {
+		go h.gateway.rebuildWebPKINginx()
+	}
+
 	h.sendJSONSuccess(w, "User deleted successfully")
 }
 
@@ -225,6 +232,11 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 	// Log the user creation
 	// Note: we need access to gateway.authManager for this, will need to be injected
 	// For now, we'll skip this logging or move it to the service layer
+
+	// Rebuild NGINX access control (new user may be granted access via applies_to_all_users rules)
+	if h.gateway != nil {
+		go h.gateway.rebuildWebPKINginx()
+	}
 
 	// Return success response with user data
 	w.Header().Set("Content-Type", "application/json")

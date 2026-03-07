@@ -196,6 +196,9 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	// Re-fetch to include the updated remote_cert_id
 	created, _ = g.getIPSecConnectionByID(r.Context(), created.ID)
 
+	// Rebuild NGINX access control (new IPSec connection may affect allowed IPs)
+	go g.rebuildWebPKINginx()
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	g.respondJSON(w, convertIPSecConnectionToResponse(*created))
@@ -266,6 +269,9 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 		http.Error(w, "Failed to delete connection", http.StatusInternalServerError)
 		return
 	}
+
+	// Rebuild NGINX access control (deleted IPSec connection may affect allowed IPs)
+	go g.rebuildWebPKINginx()
 
 	w.WriteHeader(http.StatusNoContent)
 }

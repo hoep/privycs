@@ -671,6 +671,9 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Rebuild NGINX access control (deleted peer may affect allowed IPs)
+	go g.rebuildWebPKINginx()
+
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success":  true,

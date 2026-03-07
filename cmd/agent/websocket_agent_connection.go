@@ -380,13 +380,13 @@ func (w *WebSocketAgent) messageHandler() {
 		case "agent_backup.create":
 			go w.handleAgentBackupCreate(msg.Data)
 		case "agent_backup.list":
-			w.handleAgentBackupList(msg.Data)
+			go w.handleAgentBackupList(msg.Data)
 		case "agent_backup.download":
-			w.handleAgentBackupDownload(msg.Data)
+			go w.handleAgentBackupDownload(msg.Data)
 		case "agent_backup.restore":
 			go w.handleAgentBackupRestore(msg.Data)
 		case "agent_backup.delete":
-			w.handleAgentBackupDelete(msg.Data)
+			go w.handleAgentBackupDelete(msg.Data)
 		// Agent Binary Self-Update (gateway pushes new binary)
 		case "agent_binary_update":
 			go w.handleAgentBinaryUpdate(msg)
