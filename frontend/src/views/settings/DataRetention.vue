@@ -54,90 +54,35 @@
 
     <!-- Main Content -->
     <div class="space-y-8">
-      <!-- Storage Overview Section -->
-      <section class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <!-- Current Size Card -->
-        <div class="bg-surface overflow-hidden shadow rounded-lg">
-          <div class="p-5">
-            <div class="flex items-center">
-              <div class="flex-shrink-0">
-                <CircleStackIcon class="h-6 w-6 text-text-tertiary" />
-              </div>
-              <div class="ml-5 w-0 flex-1">
-                <dl>
-                  <dt class="text-sm font-medium text-text-tertiary truncate">
-                    Current Size
-                  </dt>
-                  <dd class="text-lg font-semibold text-text">
-                    {{ formatBytes(storageStatus?.current_size_bytes || 0) }}
-                  </dd>
-                </dl>
-              </div>
-            </div>
+      <!-- Storage Overview - Mini Cards -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-surface border border-border rounded-lg px-4 py-3">
+          <div class="flex items-center space-x-2 mb-1">
+            <CircleStackIcon class="h-4 w-4 text-text-tertiary" />
+            <span class="text-xs text-text-tertiary">Current Size</span>
           </div>
+          <div class="text-xl font-bold text-text">{{ formatBytes(storageStatus?.current_size_bytes || 0) }}</div>
         </div>
-
-        <!-- Target Size Card -->
-        <div class="bg-surface overflow-hidden shadow rounded-lg">
-          <div class="p-5">
-            <div class="flex items-center">
-              <div class="flex-shrink-0">
-                <ChartBarIcon class="h-6 w-6 text-info-400" />
-              </div>
-              <div class="ml-5 w-0 flex-1">
-                <dl>
-                  <dt class="text-sm font-medium text-text-tertiary truncate">
-                    Target Size
-                  </dt>
-                  <dd class="text-lg font-semibold text-text">
-                    {{ formatBytes(storageStatus?.target_size_bytes || 0) }}
-                  </dd>
-                </dl>
-              </div>
-            </div>
+        <div class="bg-surface border border-border rounded-lg px-4 py-3">
+          <div class="flex items-center space-x-2 mb-1">
+            <ChartBarIcon class="h-4 w-4 text-info-400" />
+            <span class="text-xs text-text-tertiary">Target Size</span>
           </div>
+          <div class="text-xl font-bold text-text">{{ formatBytes(storageStatus?.target_size_bytes || 0) }}</div>
         </div>
-
-        <!-- Storage Saved Card -->
-        <div class="bg-surface overflow-hidden shadow rounded-lg">
-          <div class="p-5">
-            <div class="flex items-center">
-              <div class="flex-shrink-0">
-                <ArrowTrendingDownIcon class="h-6 w-6 text-success-400" />
-              </div>
-              <div class="ml-5 w-0 flex-1">
-                <dl>
-                  <dt class="text-sm font-medium text-text-tertiary truncate">
-                    Storage Saved
-                  </dt>
-                  <dd class="text-lg font-semibold text-primary-600 dark:text-primary-400">
-                    {{ formatBytes(storageStatus?.saved_bytes || 0) }}
-                  </dd>
-                </dl>
-              </div>
-            </div>
+        <div class="bg-surface border border-border rounded-lg px-4 py-3">
+          <div class="flex items-center space-x-2 mb-1">
+            <ArrowTrendingDownIcon class="h-4 w-4 text-success-400" />
+            <span class="text-xs text-text-tertiary">Saved</span>
           </div>
+          <div class="text-xl font-bold text-primary-600 dark:text-primary-400">{{ formatBytes(storageStatus?.saved_bytes || 0) }}</div>
         </div>
-
-        <!-- Savings Percent Card -->
-        <div class="bg-surface overflow-hidden shadow rounded-lg">
-          <div class="p-5">
-            <div class="flex items-center">
-              <div class="flex-shrink-0">
-                <SparklesIcon class="h-6 w-6 text-secondary-400" />
-              </div>
-              <div class="ml-5 w-0 flex-1">
-                <dl>
-                  <dt class="text-sm font-medium text-text-tertiary truncate">
-                    Savings
-                  </dt>
-                  <dd class="text-lg font-semibold text-primary-600 dark:text-primary-400">
-                    {{ (storageStatus?.savings_percent || 0).toFixed(1) }}%
-                  </dd>
-                </dl>
-              </div>
-            </div>
+        <div class="bg-surface border border-border rounded-lg px-4 py-3">
+          <div class="flex items-center space-x-2 mb-1">
+            <SparklesIcon class="h-4 w-4 text-secondary-400" />
+            <span class="text-xs text-text-tertiary">Savings</span>
           </div>
+          <div class="text-xl font-bold text-primary-600 dark:text-primary-400">{{ (storageStatus?.savings_percent || 0).toFixed(1) }}%</div>
         </div>
       </section>
 
@@ -209,23 +154,15 @@
                           {{ activeConfig.daily_retention_days || 0 }}d
                         </div>
                       </div>
-                    </div>
-                  </div>
-
-                  <!-- Non-Aggregated Event Logs Retention -->
-                  <div>
-                    <div class="text-xs font-medium text-text-secondary mb-2">
-                      Event Logs Retention (Non-Aggregated)
-                    </div>
-                    <div class="border border-secondary-200 dark:border-secondary-700 rounded-lg p-4 bg-secondary-50/30 dark:bg-secondary-900/10">
-                      <div class="flex items-center justify-between">
-                        <div>
-                          <div class="text-sm text-text-tertiary">Security Alerts & Events</div>
-                          <div class="text-xs text-text-tertiary mt-0.5">
-                            Suricata, CrowdSec, Health Status
-                          </div>
+                      <div class="border border-border rounded-lg p-4">
+                        <div class="text-sm text-text-tertiary" title="Application logs from all agents">Agent Logs</div>
+                        <div class="mt-1 text-2xl font-semibold text-text">
+                          {{ agentLogsRetentionDays }}d
                         </div>
-                        <div class="text-2xl font-semibold text-secondary-900 dark:text-secondary-100">
+                      </div>
+                      <div class="border border-border rounded-lg p-4">
+                        <div class="text-sm text-text-tertiary" title="Suricata, CrowdSec, Health status">Security Events</div>
+                        <div class="mt-1 text-2xl font-semibold text-text">
                           {{ activeConfig.non_aggregated_retention_days || 730 }}d
                         </div>
                       </div>
@@ -570,14 +507,32 @@
           </div>
       </section>
 
-      <!-- Storage History Chart - Full Width -->
-      <section>
-        <div class="bg-surface shadow rounded-lg">
-          <div class="px-6 py-5 border-b border-border">
-            <h3 class="text-lg font-medium text-text">
-              Storage History
-            </h3>
+      <!-- Storage History Section -->
+      <section class="space-y-4">
+        <h3 class="text-lg font-semibold text-text">Storage History</h3>
+
+        <!-- Storage History Mini Stats -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-surface border border-border rounded-lg px-4 py-3">
+            <div class="text-xs text-text-tertiary mb-1">Total Tables</div>
+            <div class="text-lg font-bold text-text">{{ storageOverview?.total_tables || '-' }}</div>
           </div>
+          <div class="bg-surface border border-border rounded-lg px-4 py-3">
+            <div class="text-xs text-text-tertiary mb-1">TimeSeries Tables</div>
+            <div class="text-lg font-bold text-text">{{ storageOverview?.timeseries_tables || '-' }}</div>
+          </div>
+          <div class="bg-surface border border-border rounded-lg px-4 py-3">
+            <div class="text-xs text-text-tertiary mb-1">Database Size</div>
+            <div class="text-lg font-bold text-text">{{ storageOverview?.total_database_size || '-' }}</div>
+          </div>
+          <div class="bg-surface border border-border rounded-lg px-4 py-3">
+            <div class="text-xs text-text-tertiary mb-1">Cleanup Opportunity</div>
+            <div class="text-lg font-bold text-warning-600 dark:text-warning-400">{{ storageOverview?.cleanup_opportunity_size || '-' }}</div>
+          </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="bg-surface shadow rounded-lg">
           <div class="px-6 py-5">
             <StorageHistoryChart />
           </div>
@@ -679,7 +634,7 @@
     <!-- Configuration Modal -->
     <RetentionConfigModal
       v-if="showConfigModal"
-      :current-config="activeConfig"
+      :current-config="{ ...activeConfig, agent_logs_retention_days: agentLogsRetentionDays }"
       :presets="presets"
       @close="showConfigModal = false"
       @applied="handleConfigApplied"
@@ -727,7 +682,8 @@ import {
   getJobHistory,
   formatBytes,
   formatDuration,
-  getPresetInfo
+  getPresetInfo,
+  getRetentionPolicies
 } from '../../services/dataRetentionApi'
 import { useToast } from '../../composables/useToast'
 import RetentionConfigModal from '../../components/settings/RetentionConfigModal.vue'
@@ -750,6 +706,8 @@ const cleanupIntervalHours = ref(6)
 const aggregationConfig = ref(null)
 const togglingAggregation = ref(false)
 const currentTime = ref(new Date())
+const agentLogsRetentionDays = ref(30)
+const storageOverview = ref(null)
 let countdownTimer = null
 
 // Snapshot interval presets
@@ -858,12 +816,13 @@ onUnmounted(() => {
 async function refreshData() {
   loading.value = true
   try {
-    const [storage, config, presetsData, snapshot, aggConfig] = await Promise.all([
+    const [storage, config, presetsData, snapshot, aggConfig, policies] = await Promise.all([
       getStorageStatus(),
       getActiveConfig(),
       getPresets(),
       getSnapshotConfig(),
-      getAggregationConfig()
+      getAggregationConfig(),
+      getRetentionPolicies().catch(() => [])
     ])
 
     storageStatus.value = storage
@@ -871,6 +830,22 @@ async function refreshData() {
     presets.value = presetsData
     snapshotConfig.value = snapshot
     aggregationConfig.value = aggConfig
+
+    // Extract agent_logs retention from per-table policies
+    const agentLogsPolicy = policies.find(p => p.table_name === 'agent_logs')
+    if (agentLogsPolicy) {
+      agentLogsRetentionDays.value = agentLogsPolicy.retention_days
+    }
+
+    // Build storage overview from storageStatus if available
+    if (storage) {
+      storageOverview.value = {
+        total_tables: storage.tables?.length || 0,
+        timeseries_tables: storage.tables?.filter(t => t.table_name?.includes('timeseries') || t.table_name?.includes('_1min') || t.table_name?.includes('_5min') || t.table_name?.includes('_hourly') || t.table_name?.includes('_daily')).length || 0,
+        total_database_size: formatBytes(storage.current_size_bytes || 0),
+        cleanup_opportunity_size: formatBytes((storage.current_size_bytes || 0) - (storage.target_size_bytes || 0))
+      }
+    }
 
     // Initialize cleanup interval from config
     if (config && config.cleanup_interval_hours) {
@@ -886,6 +861,8 @@ async function refreshData() {
     loading.value = false
   }
 }
+
+
 
 async function applySnapshotPreset(minutes) {
   if (updatingSnapshot.value) return

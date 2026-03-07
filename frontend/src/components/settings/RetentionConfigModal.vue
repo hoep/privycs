@@ -99,10 +99,14 @@
                           <span class="text-text-secondary">Daily:</span>
                           <span class="ml-1 font-medium text-text">{{ preset.daily_days || 0 }}d</span>
                         </div>
-                      </div>
-                      <div class="mt-2 text-xs border-t border-border pt-2">
-                        <span class="text-primary-600 dark:text-primary-400">Event Logs:</span>
-                        <span class="ml-1 font-medium text-text">{{ preset.non_aggregated_days }}d</span>
+                        <div>
+                          <span class="text-text-secondary">Logs:</span>
+                          <span class="ml-1 font-medium text-text">30d</span>
+                        </div>
+                        <div>
+                          <span class="text-text-secondary">Events:</span>
+                          <span class="ml-1 font-medium text-text">{{ preset.non_aggregated_days }}d</span>
+                        </div>
                       </div>
                       <div class="mt-2 flex items-center space-x-4 text-xs">
                         <span class="text-text-secondary">
@@ -192,20 +196,41 @@
                   <p class="mt-1 text-xs text-text-secondary">Range: 0-1825 days (0 = keep forever, 1825 = 5 years)</p>
                 </div>
 
-                <!-- Non-Aggregated Event Logs Retention -->
-                <div class="border-t border-border pt-4">
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Event Logs Retention (Non-Aggregated) (days)
-                  </label>
-                  <NumberInput
-                    v-model="customConfig.non_aggregated_retention_days"
-                    :min="30"
-                    :max="2555"
-                    input-class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-secondary-500 bg-surface text-text"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">
-                    Range: 30-2555 days (Suricata alerts, CrowdSec decisions, Health status)
-                  </p>
+                <!-- Log Retention Policies -->
+                <div class="border-t border-border pt-4 space-y-4">
+                  <div class="text-sm font-medium text-text">Log Retention</div>
+
+                  <!-- Agent Logs Retention -->
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-2">
+                      Agent Logs Retention (days)
+                    </label>
+                    <NumberInput
+                      v-model="customConfig.agent_logs_retention_days"
+                      :min="7"
+                      :max="365"
+                      input-class="w-full px-3 py-2 border border-border rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 bg-surface text-text"
+                    />
+                    <p class="mt-1 text-xs text-text-secondary">
+                      Range: 7-365 days (Application logs from all agents)
+                    </p>
+                  </div>
+
+                  <!-- Event Logs Retention -->
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-2">
+                      Security Events Retention (days)
+                    </label>
+                    <NumberInput
+                      v-model="customConfig.non_aggregated_retention_days"
+                      :min="30"
+                      :max="2555"
+                      input-class="w-full px-3 py-2 border border-secondary-300 dark:border-secondary-600 rounded-md shadow-sm focus:ring-primary-500 focus:border-secondary-500 bg-surface text-text"
+                    />
+                    <p class="mt-1 text-xs text-text-secondary">
+                      Range: 30-2555 days (Suricata alerts, CrowdSec decisions, Health status)
+                    </p>
+                  </div>
                 </div>
 
                 <!-- Change Reason -->
@@ -268,7 +293,7 @@
 import { ref, computed } from 'vue'
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/solid'
-import { applyPreset, updateConfig } from '../../services/dataRetentionApi'
+import { applyPreset, updateConfig, updateRetentionPolicy } from '../../services/dataRetentionApi'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
 const props = defineProps({
@@ -286,7 +311,8 @@ const customConfig = ref({
   five_min_retention_days: props.currentConfig?.five_min_retention_days || 30,
   hourly_retention_days: props.currentConfig?.hourly_retention_days || 90,
   daily_retention_days: props.currentConfig?.daily_retention_days || 730,
-  non_aggregated_retention_days: props.currentConfig?.non_aggregated_retention_days || 730
+  non_aggregated_retention_days: props.currentConfig?.non_aggregated_retention_days || 730,
+  agent_logs_retention_days: props.currentConfig?.agent_logs_retention_days || 30
 })
 const changeReason = ref('')
 const loading = ref(false)
@@ -312,12 +338,31 @@ async function applyConfiguration() {
         updated_by: 'admin@privycs.com', // TODO: Get from auth context
         change_reason: `Applied ${selectedPreset.value} preset policy`
       })
+      // Sync agent_logs per-table policy (30d for all presets)
+      await updateRetentionPolicy({
+        table_name: 'agent_logs',
+        retention_days: 30,
+        aggregation_tier: 'raw',
+        enabled: true,
+        description: 'Agent log entries (30 days)'
+      })
     } else {
+      const { agent_logs_retention_days, ...globalConfig } = customConfig.value
       await updateConfig({
-        ...customConfig.value,
+        ...globalConfig,
         updated_by: 'admin@privycs.com', // TODO: Get from auth context
         change_reason: changeReason.value
       })
+      // Also update agent_logs per-table policy
+      if (agent_logs_retention_days) {
+        await updateRetentionPolicy({
+          table_name: 'agent_logs',
+          retention_days: agent_logs_retention_days,
+          aggregation_tier: 'raw',
+          enabled: true,
+          description: `Agent log entries (${agent_logs_retention_days} days)`
+        })
+      }
     }
 
     emit('applied')

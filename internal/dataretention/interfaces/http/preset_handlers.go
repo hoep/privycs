@@ -98,7 +98,7 @@ func getAvailablePresets() []map[string]interface{} {
 			"hourly_days":         0,
 			"non_aggregated_days": 30,
 			"estimated_size_mb":   168,
-			"estimated_savings_%": 99.0,
+			"estimated_savings_percent": 99.0,
 		},
 		{
 			"preset":              entities.PresetBalanced,
@@ -110,7 +110,7 @@ func getAvailablePresets() []map[string]interface{} {
 			"hourly_days":         0,
 			"non_aggregated_days": 90,
 			"estimated_size_mb":   280,
-			"estimated_savings_%": 98.3,
+			"estimated_savings_percent": 98.3,
 		},
 		{
 			"preset":              entities.PresetCompliance365,
@@ -122,7 +122,7 @@ func getAvailablePresets() []map[string]interface{} {
 			"hourly_days":         365,
 			"non_aggregated_days": 365,
 			"estimated_size_mb":   356,
-			"estimated_savings_%": 97.8,
+			"estimated_savings_percent": 97.8,
 		},
 		{
 			"preset":              entities.PresetExtended730,
@@ -134,7 +134,7 @@ func getAvailablePresets() []map[string]interface{} {
 			"hourly_days":         730,
 			"non_aggregated_days": 730,
 			"estimated_size_mb":   702,
-			"estimated_savings_%": 95.6,
+			"estimated_savings_percent": 95.6,
 		},
 	}
 }

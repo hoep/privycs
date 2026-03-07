@@ -591,8 +591,13 @@ async function deleteBackup(name) {
 async function refreshAgentBackups() {
   agentLoading.value = true
   try {
-    const response = await apiRequest('/api/v1/backup/agent/list')
+    let response = await apiRequest('/api/v1/backup/agent/list')
     if (response.success) {
+      // If cache was empty (fresh restart), wait briefly and retry once
+      if ((!response.data || response.data.length === 0) && response.cache_age === '0s') {
+        await new Promise(resolve => setTimeout(resolve, 2000))
+        response = await apiRequest('/api/v1/backup/agent/list')
+      }
       agentBackups.value = response.data || []
     }
   } catch (error) {

@@ -19,24 +19,7 @@
               </div>
             </div>
           </div>
-          <div class="flex items-center space-x-2">
-            <button
-              @click="backfillAll"
-              :disabled="backfillAllLoading || loading || totalGapsCount === 0"
-              class="inline-flex items-center px-3 py-1.5 bg-primary-600 border border-primary-600 rounded-lg text-xs font-medium text-white hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <RocketLaunchIcon :class="['h-3.5 w-3.5 mr-1.5', backfillAllLoading && 'animate-pulse']" />
-              {{ backfillAllLoading ? 'Backfilling...' : `Backfill All (${totalGapsCount})` }}
-            </button>
-            <button
-              @click="refreshAll"
-              :disabled="loading"
-              class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
-            >
-              <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', loading && 'animate-spin']" />
-              Refresh
-            </button>
-          </div>
+          <div></div>
         </div>
 
         <!-- Tabs -->
@@ -71,6 +54,26 @@
       <template v-else>
         <!-- Data Aggregation Tab -->
         <div v-show="activeTab === 'aggregation'">
+          <!-- Aggregation Action Buttons -->
+          <div class="flex items-center justify-end space-x-2 mb-6">
+            <button
+              @click="backfillAll"
+              :disabled="backfillAllLoading || loading || totalGapsCount === 0"
+              class="inline-flex items-center px-3 py-1.5 bg-primary-600 border border-primary-600 rounded-lg text-xs font-medium text-white hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <RocketLaunchIcon :class="['h-3.5 w-3.5 mr-1.5', backfillAllLoading && 'animate-pulse']" />
+              {{ backfillAllLoading ? 'Backfilling...' : `Backfill All (${totalGapsCount})` }}
+            </button>
+            <button
+              @click="refreshAll"
+              :disabled="loading"
+              class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
+            >
+              <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', loading && 'animate-spin']" />
+              Refresh
+            </button>
+          </div>
+
           <!-- Stats Overview Cards -->
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
             <!-- Worker Health with Tier Status Popover -->

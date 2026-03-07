@@ -293,6 +293,8 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_openvpn_client_events",
 		"cleanup_wireguard_peer_events",
 		"cleanup_ipsec_connection_events",
+		// Empty partitions (1)
+		"cleanup_empty_partitions",
 	}
 
 	for _, fn := range cleanupFunctions {
@@ -374,6 +376,7 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, fun
 		"cleanup_openvpn_client_events":                 true,
 		"cleanup_wireguard_peer_events":                 true,
 		"cleanup_ipsec_connection_events":               true,
+		"cleanup_empty_partitions":                      true,
 	}
 
 	var rowsDeleted int

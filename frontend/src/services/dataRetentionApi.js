@@ -318,3 +318,38 @@ export function getPresetInfo(presetName) {
 
   return presets[presetName] || presets.custom
 }
+
+/**
+ * Get all per-table retention policies
+ * @returns {Promise<Array>} List of retention policies
+ */
+export async function getRetentionPolicies() {
+  try {
+    return await apiRequest('/api/v1/retention/policies', { method: 'GET' })
+  } catch (error) {
+    console.error('Failed to fetch retention policies:', error)
+    throw error
+  }
+}
+
+/**
+ * Update a per-table retention policy
+ * @param {Object} policy - Policy update
+ * @param {string} policy.table_name - Table name (e.g. 'agent_logs')
+ * @param {number} policy.retention_days - Retention in days
+ * @param {string} policy.aggregation_tier - Tier (e.g. 'raw')
+ * @param {boolean} policy.enabled - Whether policy is active
+ * @param {string} policy.description - Policy description
+ * @returns {Promise<Object>} Updated policy
+ */
+export async function updateRetentionPolicy(policy) {
+  try {
+    return await apiRequest('/api/v1/retention/policies', {
+      method: 'PUT',
+      data: policy
+    })
+  } catch (error) {
+    console.error('Failed to update retention policy:', error)
+    throw error
+  }
+}

@@ -13,9 +13,11 @@
       :placeholder="placeholder"
       :class="[
         inputClasses,
-        'pr-10 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
+        suffix ? 'pr-16' : 'pr-10',
+        '[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
       ]"
     />
+    <span v-if="suffix" class="absolute inset-y-0 flex items-center text-text-tertiary pointer-events-none" :class="suffixSizeClasses" :style="{ right: '2.25rem' }">{{ suffix }}</span>
     <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
       <button
         type="button"
@@ -80,7 +82,16 @@ const props = defineProps({
   inputClass: {
     type: String,
     default: ''
+  },
+  suffix: {
+    type: String,
+    default: ''
   }
+})
+
+const suffixSizeClasses = computed(() => {
+  const sizes = { sm: 'text-xs', md: 'text-sm', lg: 'text-base' }
+  return sizes[props.size]
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])

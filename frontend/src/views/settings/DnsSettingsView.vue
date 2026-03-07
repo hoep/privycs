@@ -149,7 +149,7 @@
       </div>
 
       <!-- Internal DNS Records Section -->
-      <div class="border border-border rounded-xl overflow-hidden">
+      <div class="border border-border rounded-xl">
         <div class="bg-surface-secondary px-6 py-4 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
@@ -174,15 +174,14 @@
           <div v-if="config.internal_dns_records.length === 0" class="text-center py-8 text-text-tertiary text-sm">
             No custom DNS records configured. Click "Add Record" to create one.
           </div>
-          <table v-else class="min-w-full divide-y divide-border">
+          <table v-else class="min-w-full divide-y divide-border table-fixed">
             <thead class="bg-surface-secondary">
               <tr>
-                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Hostname</th>
-                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">IP Address</th>
-                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Type</th>
-                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Domain</th>
-                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">FQDN</th>
-                <th class="px-3 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider" style="width: 20%">Hostname</th>
+                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider" style="width: 20%">IP Address</th>
+                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider" style="width: 25%">Domain</th>
+                <th class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider" style="width: 22%">FQDN</th>
+                <th class="px-3 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider" style="width: 13%">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
@@ -200,88 +199,62 @@
                   />
                 </td>
                 <td class="px-3 py-2.5">
-                  <input
-                    type="text"
-                    v-model="record.ip"
-                    placeholder="10.100.10.150"
-                    class="block w-full rounded-md border-0 py-1.5 px-2.5 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-surface font-mono text-sm sm:leading-6"
-                  />
+                  <div>
+                    <input
+                      type="text"
+                      v-model="record.ip"
+                      @input="onIpInput(record)"
+                      placeholder="10.100.10.150"
+                      :title="record.ip ? `Record type: ${record.type}` : ''"
+                      :class="[
+                        'block w-full rounded-md border-0 py-1.5 px-2.5 text-text ring-1 ring-inset focus:ring-2 focus:ring-inset bg-surface font-mono text-sm sm:leading-6',
+                        record.ip && !isValidIP(record.ip)
+                          ? 'ring-error-500 focus:ring-error-600'
+                          : 'ring-border focus:ring-primary-600'
+                      ]"
+                    />
+                    <p v-if="record.ip && !isValidIP(record.ip)" class="mt-1 text-xs text-error-500">
+                      Invalid IP address
+                    </p>
+                  </div>
                 </td>
                 <td class="px-3 py-2.5">
-                  <!-- Record Type Dropdown - Headless UI Menu -->
-                  <Menu as="div" class="relative">
-                    <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
-                      <span class="block truncate font-mono">{{ record.type }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                        <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                      </span>
-                    </MenuButton>
-                    <transition
-                      enter-active-class="transition ease-out duration-100"
-                      enter-from-class="transform opacity-0 scale-95"
-                      enter-to-class="transform scale-100"
-                      leave-active-class="transition ease-in duration-75"
-                      leave-from-class="transform scale-100"
-                      leave-to-class="transform opacity-0 scale-95"
-                    >
-                      <MenuItems class="absolute z-10 mt-1 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                        <MenuItem v-for="recordType in recordTypes" :key="recordType" v-slot="{ active }">
-                          <button
-                            @click="record.type = recordType"
-                            :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-text',
-                              'relative w-full cursor-default select-none py-2 pl-3 pr-9 text-left'
-                            ]"
+                  <Listbox v-model="record.domain" as="div">
+                    <div class="relative" :ref="(el: any) => setDomainRef(index, el)">
+                      <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6" @click="updateDropdownPosition(index)">
+                        <span class="block truncate font-mono">{{ record.domain || config.domain_suffixes[0] }}</span>
+                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                          <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
+                        </span>
+                      </ListboxButton>
+                      <Teleport to="body">
+                        <transition
+                          enter-active-class="transition ease-out duration-100"
+                          enter-from-class="transform opacity-0 scale-95"
+                          enter-to-class="transform opacity-100 scale-100"
+                          leave-active-class="transition ease-in duration-75"
+                          leave-from-class="transform opacity-100 scale-100"
+                          leave-to-class="transform opacity-0 scale-95"
+                        >
+                          <ListboxOptions
+                            class="fixed z-[9999] max-h-60 overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm"
+                            :style="domainDropdownStyles[index]"
                           >
-                            <span :class="[record.type === recordType ? 'font-semibold' : 'font-normal', 'block truncate font-mono']">
-                              {{ recordType }}
-                            </span>
-                            <span v-if="record.type === recordType" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
-                              <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                            </span>
-                          </button>
-                        </MenuItem>
-                      </MenuItems>
-                    </transition>
-                  </Menu>
-                </td>
-                <td class="px-3 py-2.5">
-                  <!-- Domain Suffix Dropdown -->
-                  <Menu as="div" class="relative">
-                    <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
-                      <span class="block truncate font-mono text-xs">{{ record.domain || config.domain_suffixes[0] }}</span>
-                      <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                        <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" aria-hidden="true" />
-                      </span>
-                    </MenuButton>
-                    <transition
-                      enter-active-class="transition ease-out duration-100"
-                      enter-from-class="transform opacity-0 scale-95"
-                      enter-to-class="transform scale-100"
-                      leave-active-class="transition ease-in duration-75"
-                      leave-from-class="transform scale-100"
-                      leave-to-class="transform opacity-0 scale-95"
-                    >
-                      <MenuItems class="absolute z-10 mt-1 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                        <MenuItem v-for="suffix in config.domain_suffixes" :key="suffix" v-slot="{ active }">
-                          <button
-                            @click="record.domain = suffix"
-                            :class="[
-                              active ? 'bg-primary-600 text-white' : 'text-text',
-                              'relative w-full cursor-default select-none py-2 pl-3 pr-9 text-left'
-                            ]"
-                          >
-                            <span :class="[(record.domain || config.domain_suffixes[0]) === suffix ? 'font-semibold' : 'font-normal', 'block truncate font-mono text-xs']">
-                              {{ suffix }}
-                            </span>
-                            <span v-if="(record.domain || config.domain_suffixes[0]) === suffix" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
-                              <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                            </span>
-                          </button>
-                        </MenuItem>
-                      </MenuItems>
-                    </transition>
-                  </Menu>
+                            <ListboxOption v-for="suffix in config.domain_suffixes" :key="suffix" :value="suffix" v-slot="{ active, selected }" as="template">
+                              <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
+                                <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate font-mono']">
+                                  {{ suffix }}
+                                </span>
+                                <span v-if="selected" :class="[active ? 'text-white' : 'text-primary-600']" class="absolute inset-y-0 left-0 flex items-center pl-3">
+                                  <CheckIcon class="h-5 w-5" aria-hidden="true" />
+                                </span>
+                              </li>
+                            </ListboxOption>
+                          </ListboxOptions>
+                        </transition>
+                      </Teleport>
+                    </div>
+                  </Listbox>
                 </td>
                 <td class="px-3 py-2.5 text-text-tertiary font-mono text-xs whitespace-nowrap">
                   {{ record.hostname ? record.hostname + '.' : '' }}{{ record.domain || config.domain_suffixes[0] || 'privycs.internal' }}
@@ -389,7 +362,7 @@
                   leave-from-class="transform scale-100"
                   leave-to-class="transform opacity-0 scale-95"
                 >
-                  <MenuItems class="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                  <MenuItems class="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                     <MenuItem v-for="mode in bindModes" :key="mode.value" v-slot="{ active }">
                       <button
                         @click="config.bind_mode = mode.value"
@@ -496,7 +469,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, markRaw, type Component } from 'vue'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue'
 import {
   GlobeAltIcon,
   ServerStackIcon,
@@ -565,6 +538,25 @@ const message = ref('')
 const messageType = ref<'success' | 'error'>('success')
 const newSuffix = ref('')
 
+// Domain dropdown positioning (Teleport to body requires manual coordinates)
+const domainRefs = ref<Record<number, HTMLElement | null>>({})
+const domainDropdownStyles = reactive<Record<number, Record<string, string>>>({})
+
+const setDomainRef = (index: number, el: HTMLElement | null) => {
+  domainRefs.value[index] = el
+}
+
+const updateDropdownPosition = (index: number) => {
+  const el = domainRefs.value[index]
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  domainDropdownStyles[index] = {
+    top: `${rect.bottom + 4}px`,
+    left: `${rect.left}px`,
+    width: `${rect.width}px`
+  }
+}
+
 // Helpers
 const getBindModeLabel = (value: string): string => {
   return bindModes.find(m => m.value === value)?.label || value
@@ -572,6 +564,36 @@ const getBindModeLabel = (value: string): string => {
 
 const getBindModeIcon = (value: string): Component => {
   return bindModes.find(m => m.value === value)?.icon || ShieldCheckIcon
+}
+
+// IP validation
+const ipv4Regex = /^(\d{1,3}\.){3}\d{1,3}$/
+const ipv6Regex = /^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}$/
+
+const isValidIPv4 = (ip: string): boolean => {
+  if (!ipv4Regex.test(ip)) return false
+  return ip.split('.').every(octet => {
+    const n = parseInt(octet, 10)
+    return n >= 0 && n <= 255
+  })
+}
+
+const isValidIPv6 = (ip: string): boolean => {
+  return ipv6Regex.test(ip) || /^::$/.test(ip) || /^::1$/.test(ip)
+}
+
+const isValidIP = (ip: string): boolean => {
+  return isValidIPv4(ip) || isValidIPv6(ip)
+}
+
+const detectRecordType = (ip: string): 'A' | 'AAAA' => {
+  return ip.includes(':') ? 'AAAA' : 'A'
+}
+
+const onIpInput = (record: InternalDNSRecord) => {
+  if (record.ip) {
+    record.type = detectRecordType(record.ip)
+  }
 }
 
 // Load settings
@@ -582,7 +604,13 @@ const loadSettings = async () => {
     if (data && data.settings) {
       config.domain_suffix = data.settings.domain_suffix || 'privycs.internal'
       config.domain_suffixes = data.settings.domain_suffixes || [config.domain_suffix]
-      config.internal_dns_records = data.settings.internal_dns_records || []
+      const records = data.settings.internal_dns_records || []
+      const defaultDomain = config.domain_suffixes[0] || 'privycs.internal'
+      records.forEach((r: InternalDNSRecord) => {
+        if (!r.domain) r.domain = defaultDomain
+        r.type = r.ip ? detectRecordType(r.ip) : (r.type || 'A')
+      })
+      config.internal_dns_records = records
       config.coredns_port = data.settings.coredns_port || 53
       config.bind_mode = data.settings.bind_mode || 'internal'
       config.upstream_forward_enabled = data.settings.upstream_forward_enabled !== false
@@ -599,6 +627,13 @@ const loadSettings = async () => {
 
 // Save settings
 const saveSettings = async () => {
+  // Validate IPs before saving
+  const invalidRecords = config.internal_dns_records.filter(r => r.ip && !isValidIP(r.ip))
+  if (invalidRecords.length > 0) {
+    showMessage(`${invalidRecords.length} record(s) have invalid IP addresses. Please fix them before saving.`, 'error')
+    return
+  }
+
   isSaving.value = true
   try {
     const forwarders = config.upstream_forward_servers.filter(s => s && s.trim())
