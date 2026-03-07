@@ -431,6 +431,104 @@
         </div>
       </div>
 
+      <!-- SSL Trust Packages Section -->
+      <div class="border border-border rounded-xl overflow-hidden">
+        <div class="bg-surface-secondary px-6 py-4 border-b border-border">
+          <div class="flex items-center space-x-3">
+            <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+              <ShieldCheckIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+            </div>
+            <div>
+              <h3 class="text-lg font-semibold text-text">SSL Trust Packages</h3>
+              <p class="text-sm text-text-tertiary">Download platform-specific installers to trust the Privycs Web CA certificate for HTTPS access to internal domains</p>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-4 space-y-4">
+          <!-- CA Status -->
+          <div v-if="webCAStatus" class="flex items-start gap-3 p-3 rounded-lg bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800">
+            <CheckCircleIcon class="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
+            <div class="text-sm">
+              <p class="font-medium text-primary-800 dark:text-primary-200">{{ webCAStatus.common_name }}</p>
+              <p class="text-primary-600 dark:text-primary-400 mt-0.5">
+                Key: {{ webCAStatus.key_type?.toUpperCase() }} |
+                Expires: {{ formatDate(webCAStatus.expires_at) }} |
+                Certs issued: {{ webCAStatus.serial_counter }}
+              </p>
+              <p class="text-primary-500 dark:text-primary-500 mt-0.5 font-mono text-xs truncate" :title="webCAStatus.fingerprint_sha256">
+                SHA-256: {{ webCAStatus.fingerprint_sha256 }}
+              </p>
+            </div>
+          </div>
+          <div v-else-if="!isLoadingCA" class="flex items-start gap-3 p-3 rounded-lg bg-surface-secondary border border-border">
+            <ExclamationTriangleIcon class="h-5 w-5 text-text-tertiary flex-shrink-0 mt-0.5" />
+            <p class="text-sm text-text-secondary">No Web CA exists yet. Save DNS settings to auto-generate the CA and SSL certificates.</p>
+          </div>
+
+          <!-- Download Buttons Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <button
+              @click="downloadTrustPackage('ios')"
+              class="flex flex-col items-center gap-2 rounded-lg border border-border p-4 hover:bg-surface-secondary hover:border-primary-300 dark:hover:border-primary-700 transition-colors group"
+            >
+              <svg class="h-8 w-8 text-text-secondary group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+              </svg>
+              <span class="text-xs font-medium text-text-secondary group-hover:text-text transition-colors">iOS / macOS</span>
+              <span class="text-[10px] text-text-tertiary">.mobileconfig</span>
+            </button>
+
+            <button
+              @click="downloadTrustPackage('windows')"
+              class="flex flex-col items-center gap-2 rounded-lg border border-border p-4 hover:bg-surface-secondary hover:border-primary-300 dark:hover:border-primary-700 transition-colors group"
+            >
+              <svg class="h-8 w-8 text-text-secondary group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/>
+              </svg>
+              <span class="text-xs font-medium text-text-secondary group-hover:text-text transition-colors">Windows</span>
+              <span class="text-[10px] text-text-tertiary">.cmd</span>
+            </button>
+
+            <button
+              @click="downloadTrustPackage('linux')"
+              class="flex flex-col items-center gap-2 rounded-lg border border-border p-4 hover:bg-surface-secondary hover:border-primary-300 dark:hover:border-primary-700 transition-colors group"
+            >
+              <svg class="h-8 w-8 text-text-secondary group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.368 1.884 1.43.868.074 1.68-.535 1.94-1.268a2.142 2.142 0 00.087-.326c.199.045.381.064.524.041a.526.526 0 00.408-.329c.04-.125.072-.29.072-.479 0-.194-.032-.403-.096-.612-.156-.546-.483-1.17-.816-1.697-.162-.268-.337-.503-.457-.696-.07-.107-.137-.2-.18-.285-.04-.073-.073-.146-.073-.221 0-.129.021-.27.045-.385.055-.333.095-.672.022-1.028-.075-.334-.286-.675-.63-.892-.143-.085-.252-.138-.321-.167-.184-.068-.317-.13-.543-.244-.399-.201-.688-.41-1.005-.7-.33-.316-.64-.64-.949-.927-.308-.283-.612-.539-.907-.713-.368-.201-.722-.34-1.107-.437.076-.248.076-.497.061-.745.016-.397.016-.802.016-1.218 0-.268-.018-.55-.076-.824-.075-.373-.247-.737-.49-.963a1.284 1.284 0 00-.367-.27c.036-.04.075-.08.116-.12.869-.879 1.447-1.876 1.762-2.999.361-1.298.395-2.836-.02-4.555C15.68.87 14.17.03 12.504 0z"/>
+              </svg>
+              <span class="text-xs font-medium text-text-secondary group-hover:text-text transition-colors">Linux</span>
+              <span class="text-[10px] text-text-tertiary">.sh</span>
+            </button>
+
+            <button
+              @click="downloadTrustPackage('android')"
+              class="flex flex-col items-center gap-2 rounded-lg border border-border p-4 hover:bg-surface-secondary hover:border-primary-300 dark:hover:border-primary-700 transition-colors group"
+            >
+              <svg class="h-8 w-8 text-text-secondary group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M17.523 15.341a.85.85 0 01-.849-.849.85.85 0 01.849-.849.85.85 0 01.849.849.85.85 0 01-.849.849m-11.046 0a.85.85 0 01-.849-.849.85.85 0 01.849-.849.85.85 0 01.849.849.85.85 0 01-.849.849m11.4-6.02l2.009-3.48a.42.42 0 00-.153-.571.42.42 0 00-.571.153l-2.036 3.527A12.286 12.286 0 0012 7.594a12.29 12.29 0 00-5.126 1.356L4.838 5.423a.42.42 0 00-.571-.153.42.42 0 00-.153.571l2.009 3.48C2.559 11.428 0 15.455 0 20.045h24c0-4.59-2.559-8.617-6.123-10.724"/>
+              </svg>
+              <span class="text-xs font-medium text-text-secondary group-hover:text-text transition-colors">Android</span>
+              <span class="text-[10px] text-text-tertiary">.crt</span>
+            </button>
+
+            <button
+              @click="downloadTrustPackage('ca.pem')"
+              class="flex flex-col items-center gap-2 rounded-lg border border-border p-4 hover:bg-surface-secondary hover:border-primary-300 dark:hover:border-primary-700 transition-colors group"
+            >
+              <LockClosedIcon class="h-8 w-8 text-text-secondary group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors" />
+              <span class="text-xs font-medium text-text-secondary group-hover:text-text transition-colors">CA Certificate</span>
+              <span class="text-[10px] text-text-tertiary">.pem</span>
+            </button>
+          </div>
+
+          <p class="text-xs text-text-tertiary">
+            Install these trust packages on client devices to enable trusted HTTPS for internal domains
+            ({{ config.domain_suffixes.map(s => '*.' + s).join(', ') }}).
+            The iOS/macOS profile is signed for seamless installation.
+          </p>
+        </div>
+      </div>
+
       <!-- Status Message -->
       <div v-if="message" class="rounded-md p-4" :class="[
         messageType === 'success'
@@ -487,6 +585,7 @@ import {
   CheckCircleIcon,
   XCircleIcon,
   ShieldCheckIcon,
+  LockClosedIcon,
   ComputerDesktopIcon,
   SignalIcon,
   GlobeEuropeAfricaIcon
@@ -537,6 +636,8 @@ const isSaving = ref(false)
 const message = ref('')
 const messageType = ref<'success' | 'error'>('success')
 const newSuffix = ref('')
+const isLoadingCA = ref(false)
+const webCAStatus = ref<any>(null)
 
 // Domain dropdown positioning (Teleport to body requires manual coordinates)
 const domainRefs = ref<Record<number, HTMLElement | null>>({})
@@ -730,8 +831,61 @@ const showMessage = (msg: string, type: 'success' | 'error') => {
   }, 5000)
 }
 
+// Web CA status
+const loadWebCAStatus = async () => {
+  isLoadingCA.value = true
+  try {
+    const data = await apiRequest('/api/v1/settings/dns/web-ca/status')
+    if (data?.success && data.ca_exists) {
+      webCAStatus.value = data.ca
+    } else {
+      webCAStatus.value = null
+    }
+  } catch (error) {
+    console.error('[DnsSettings] Failed to load Web CA status:', error)
+    webCAStatus.value = null
+  } finally {
+    isLoadingCA.value = false
+  }
+}
+
+const downloadTrustPackage = async (platform: string) => {
+  try {
+    const token = localStorage.getItem('auth-token')
+    const response = await fetch(`/api/v1/settings/dns/trust-package/${platform}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+    if (!response.ok) {
+      showMessage(`Failed to download ${platform} trust package`, 'error')
+      return
+    }
+    const blob = await response.blob()
+    const disposition = response.headers.get('Content-Disposition')
+    const filenameMatch = disposition?.match(/filename="(.+)"/)
+    const filename = filenameMatch ? filenameMatch[1] : `privycs-trust-${platform}`
+
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    console.error('[DnsSettings] Failed to download trust package:', error)
+    showMessage(`Failed to download ${platform} trust package`, 'error')
+  }
+}
+
+const formatDate = (dateStr: string): string => {
+  if (!dateStr) return 'N/A'
+  return new Date(dateStr).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
 // Initialize
 onMounted(() => {
   loadSettings()
+  loadWebCAStatus()
 })
 </script>

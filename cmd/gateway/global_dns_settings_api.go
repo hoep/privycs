@@ -132,6 +132,9 @@ func (h *GlobalDNSSettingsAPIHandler) HandleUpdateGlobalDNSSettings(w http.Respo
 	// Also trigger service DNS re-sync so agents get the updated domain suffix
 	go h.gateway.syncServiceDNSToAllAgents()
 
+	// Rebuild Web PKI Nginx config (generates certs for new suffixes + updates Nginx)
+	go h.gateway.rebuildWebPKINginx()
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,

@@ -105,6 +105,12 @@ func (g *Gateway) Stop() error {
 		log.Printf("ExitRecoveryWorker stopped")
 	}
 
+	// Stop service discovery health check scheduler
+	if g.serviceHealthScheduler != nil {
+		g.serviceHealthScheduler.Stop()
+		log.Printf("ServiceHealthScheduler stopped")
+	}
+
 	// Stop PeerStatusManager
 	if g.peerStatusManager != nil {
 		g.peerStatusManager.Stop()

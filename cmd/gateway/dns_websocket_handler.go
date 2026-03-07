@@ -156,6 +156,9 @@ func (g *Gateway) SyncDNSConfigOnAgentConnect(agentID string) {
 	if err := g.PushDNSConfigToAgent(agentID); err != nil {
 		logger.Error("Failed to sync DNS config on agent connect %s: %v", agentID, err)
 	}
+
+	// Also push service DNS entries so the agent has service records in its zone files
+	g.syncServiceDNSToAgent(agentID)
 }
 
 // =============================================================================

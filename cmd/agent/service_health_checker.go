@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -89,6 +90,8 @@ func performHealthCheck(check HealthCheckRequest) HealthCheckResult {
 		err = checkTCP(check.InternalIP, check.Port, timeout)
 	case "http_get":
 		err = checkHTTP("GET", check.InternalIP, check.Port, check.CheckPath, check.Protocol, timeout)
+	case "https_get":
+		err = checkHTTP("GET", check.InternalIP, check.Port, check.CheckPath, "https", timeout)
 	case "http_head":
 		err = checkHTTP("HEAD", check.InternalIP, check.Port, check.CheckPath, check.Protocol, timeout)
 	case "icmp_ping":
@@ -146,9 +149,9 @@ func checkHTTP(method, ip string, port int, path, protocol string, timeout time.
 
 	client := &http.Client{
 		Timeout: timeout,
-		// Skip TLS verification for internal services
+		// Skip TLS verification for internal services (self-signed certs from Privycs Web CA)
 		Transport: &http.Transport{
-			TLSClientConfig: nil, // Uses default, but for internal services we may need InsecureSkipVerify
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
 		},
 	}
 

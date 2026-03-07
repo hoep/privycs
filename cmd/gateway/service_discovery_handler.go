@@ -16,6 +16,7 @@ import (
 type CreateServiceRequest struct {
 	NetworkID               string   `json:"network_id"`
 	ServiceName             string   `json:"service_name"`
+	DNSName                 string   `json:"dns_name"`
 	Description             string   `json:"description"`
 	Protocol                string   `json:"protocol"`
 	Port                    int      `json:"port"`
@@ -30,6 +31,7 @@ type CreateServiceRequest struct {
 // UpdateServiceRequest is the request body for updating a service
 type UpdateServiceRequest struct {
 	ServiceName             string   `json:"service_name"`
+	DNSName                 string   `json:"dns_name"`
 	Description             string   `json:"description"`
 	Protocol                string   `json:"protocol"`
 	Port                    int      `json:"port"`
@@ -107,6 +109,7 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 	svc := &Service{
 		NetworkID:               req.NetworkID,
 		ServiceName:             req.ServiceName,
+		DNSName:                 req.DNSName,
 		Description:             req.Description,
 		Protocol:                req.Protocol,
 		Port:                    req.Port,
@@ -128,6 +131,15 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 
 	// Trigger DNS sync to all connected agents
 	go g.syncServiceDNSToAllAgents()
+
+	// Rebuild Nginx reverse proxy config for internal domain TLS
+	go g.rebuildWebPKINginx()
+
+	// Trigger immediate health check for the new service
+	if svc.HealthCheckType != "none" {
+		svc.ID = id
+		go g.triggerHealthCheckForService(svc)
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -181,6 +193,7 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	svc := &Service{
 		ServiceName:             req.ServiceName,
+		DNSName:                 req.DNSName,
 		Description:             req.Description,
 		Protocol:                req.Protocol,
 		Port:                    req.Port,
@@ -200,6 +213,9 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 
 	// Trigger DNS sync to reflect any IP changes
 	go g.syncServiceDNSToAllAgents()
+
+	// Rebuild Nginx reverse proxy config for internal domain TLS
+	go g.rebuildWebPKINginx()
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -227,6 +243,9 @@ func (g *Gateway) handleDeleteService(w http.ResponseWriter, r *http.Request) {
 
 	// Trigger DNS sync to remove deleted service
 	go g.syncServiceDNSToAllAgents()
+
+	// Rebuild Nginx reverse proxy config for internal domain TLS
+	go g.rebuildWebPKINginx()
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{

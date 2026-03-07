@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"log"
 	"time"
@@ -39,6 +40,35 @@ func (g *Gateway) syncServiceDNSToAllAgents() {
 	for _, agentID := range agentIDs {
 		g.syncServiceDNSToAgent(agentID)
 	}
+}
+
+// detectGatewayIP reads the internal IP of the gateway server from the database.
+// It first looks for a "gateway" hostname in global_dns_settings.internal_dns_records,
+// then falls back to agent_configurations.dns_ipv4_primary for the system agent.
+// This is the IP where Nginx runs and where all service DNS names should resolve to.
+func detectGatewayIP(ctx context.Context, db *sql.DB) string {
+	// Strategy 1: Look for "gateway" record in global internal DNS records
+	settings, err := GetGlobalDNSSettings(ctx, db)
+	if err == nil {
+		for _, rec := range settings.InternalDNSRecords {
+			if rec.Hostname == "gateway" && rec.Type == "A" && rec.IP != "" {
+				return rec.IP
+			}
+		}
+	}
+
+	// Strategy 2: Read dns_ipv4_primary from the system agent's configuration
+	var ip string
+	err = db.QueryRowContext(ctx, `
+		SELECT dns_ipv4_primary FROM agent_configurations
+		WHERE dns_ipv4_primary IS NOT NULL AND dns_ipv4_primary != ''
+		ORDER BY agent_id ASC LIMIT 1
+	`).Scan(&ip)
+	if err == nil && ip != "" {
+		return ip
+	}
+
+	return ""
 }
 
 // syncServiceDNSToAgent sends all active service DNS entries to a specific agent
@@ -88,6 +118,14 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 		domainSuffixes = []string{domainSuffix}
 	}
 
+	// Read the gateway's internal IP from DB — this is where Nginx runs and terminates TLS.
+	// All service DNS names must resolve to this IP so clients hit Nginx, which
+	// then reverse-proxies to the actual service internal_ip:port.
+	nginxIP := detectGatewayIP(ctx, g.dbManager.GetDB())
+	if nginxIP == "" {
+		logger.Warning("Could not detect gateway IP for Nginx proxy, service DNS entries will use service IPs directly")
+	}
+
 	msg := GatewayMessage{
 		Type:      "service_dns_sync",
 		AgentID:   agentID,
@@ -97,6 +135,7 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 			"domain_suffix":          domainSuffix,
 			"domain_suffixes":        domainSuffixes,
 			"global_internal_records": globalRecords,
+			"nginx_ip":               nginxIP,
 		},
 	}
 
@@ -106,6 +145,16 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 	}
 
 	logger.Info("Sent service DNS sync to agent %s: %d entries (suffix: %s)", agentID, len(entries), domainSuffix)
+}
+
+// rebuildWebPKINginx triggers Nginx reverse proxy rebuild with current services and certs.
+// Called after service create/update/delete to keep Nginx config in sync.
+func (g *Gateway) rebuildWebPKINginx() {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := DeployWebPKINginx(ctx, g.dbManager.GetDB()); err != nil {
+		logger.Error("Failed to rebuild Web PKI Nginx config: %v", err)
+	}
 }
 
 // triggerHealthChecksForAgent sends health check requests to a specific agent
@@ -227,10 +276,30 @@ func (g *Gateway) handleServiceHealthResult(agent *AgentConnection, msg GatewayM
 	defer cancel()
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
+	broadcastResults := make([]map[string]interface{}, 0, len(results))
 	for _, result := range results {
 		if err := repo.RecordHealthResult(ctx, result.ServiceID, agent.ID, result.Status, result.ResponseTimeMs, result.Error); err != nil {
 			logger.Error("Failed to record health result for service %d: %v", result.ServiceID, err)
+			continue
 		}
+		entry := map[string]interface{}{
+			"service_id": result.ServiceID,
+			"status":     result.Status,
+			"error":      result.Error,
+			"checked_at": time.Now().UTC().Format(time.RFC3339),
+		}
+		if result.ResponseTimeMs != nil {
+			entry["response_time_ms"] = *result.ResponseTimeMs
+		}
+		broadcastResults = append(broadcastResults, entry)
+	}
+
+	// Broadcast health results to all connected frontend clients
+	if len(broadcastResults) > 0 {
+		g.BroadcastToFrontendClients(map[string]interface{}{
+			"type":    "service_health_update",
+			"results": broadcastResults,
+		})
 	}
 
 	logger.Debug("Processed %d health check results from agent %s", len(results), agent.ID)

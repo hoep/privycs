@@ -72,31 +72,39 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 		}
 	}
 
-	logger.Info("Received service DNS sync: %d entries, %d global records (suffixes: %v)",
-		len(entries), len(globalRecords), domainSuffixes)
+	// nginx_ip is the gateway server IP where Nginx reverse proxy runs.
+	// All service DNS names resolve to this IP so clients connect to Nginx,
+	// which then proxies to the actual service internal_ip:port.
+	nginxIP, _ := msg.Data["nginx_ip"].(string)
+
+	logger.Info("Received service DNS sync: %d entries, %d global records (suffixes: %v, nginx_ip: %s)",
+		len(entries), len(globalRecords), domainSuffixes, nginxIP)
 
 	// Prefer CoreDNS zone file if CoreDNS is available
 	if w.coreDNSManager != nil && w.coreDNSManager.IsInstalled() {
-		// Write zone file for each domain suffix
+		// Write zone file for each domain suffix, matching service entries by suffix
 		for _, suffix := range domainSuffixes {
-			// Convert service entries to zone entries (only for the primary suffix)
 			var serviceZoneEntries []ServiceDNSZoneEntry
-			if suffix == domainSuffixes[0] {
-				serviceZoneEntries = make([]ServiceDNSZoneEntry, 0, len(entries))
-				for _, entry := range entries {
-					if entry.DNSName == "" || entry.InternalIP == "" {
-						continue
-					}
-					hostname := entry.DNSName
-					sfx := "." + suffix
-					if strings.HasSuffix(hostname, sfx) {
-						hostname = strings.TrimSuffix(hostname, sfx)
-					}
-					serviceZoneEntries = append(serviceZoneEntries, ServiceDNSZoneEntry{
-						Hostname: hostname,
-						IP:       entry.InternalIP,
-					})
+			sfx := "." + suffix
+			for _, entry := range entries {
+				if entry.DNSName == "" {
+					continue
 				}
+				// Match service to this suffix by checking if dns_name ends with .suffix
+				if !strings.HasSuffix(entry.DNSName, sfx) {
+					continue
+				}
+				hostname := strings.TrimSuffix(entry.DNSName, sfx)
+				// Use the Nginx/gateway IP for DNS resolution so clients
+				// connect to the reverse proxy, not directly to the service
+				resolveIP := nginxIP
+				if resolveIP == "" {
+					resolveIP = entry.InternalIP
+				}
+				serviceZoneEntries = append(serviceZoneEntries, ServiceDNSZoneEntry{
+					Hostname: hostname,
+					IP:       resolveIP,
+				})
 			}
 
 			if err := w.coreDNSManager.WriteServiceDiscoveryZoneFile(suffix, globalRecords, serviceZoneEntries); err != nil {
@@ -133,7 +141,7 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 
 	// Fallback: write dnsmasq configuration for agents without CoreDNS
 	logger.Info("CoreDNS not available, falling back to dnsmasq for service DNS")
-	if err := writeServiceDNSConfigDnsmasq(entries, domainSuffix); err != nil {
+	if err := writeServiceDNSConfigDnsmasq(entries, domainSuffix, nginxIP); err != nil {
 		logger.Error("Failed to write service DNS config: %v", err)
 		w.sendServiceDNSSyncAck(false, fmt.Sprintf("write error: %v", err))
 		return
@@ -150,7 +158,7 @@ func (w *WebSocketAgent) handleServiceDNSSync(msg GatewayMessage) {
 
 // writeServiceDNSConfigDnsmasq writes dnsmasq address= entries for service DNS resolution
 // This is the fallback path when CoreDNS is not installed
-func writeServiceDNSConfigDnsmasq(entries []ServiceDNSEntry, domainSuffix string) error {
+func writeServiceDNSConfigDnsmasq(entries []ServiceDNSEntry, domainSuffix, nginxIP string) error {
 	var lines []string
 	lines = append(lines, "# Privycs Service Discovery DNS entries")
 	lines = append(lines, fmt.Sprintf("# Auto-generated at %s", time.Now().Format(time.RFC3339)))
@@ -158,11 +166,16 @@ func writeServiceDNSConfigDnsmasq(entries []ServiceDNSEntry, domainSuffix string
 	lines = append(lines, "")
 
 	for _, entry := range entries {
-		if entry.DNSName == "" || entry.InternalIP == "" {
+		if entry.DNSName == "" {
 			continue
 		}
+		// Use nginx/gateway IP so clients connect to the reverse proxy
+		resolveIP := nginxIP
+		if resolveIP == "" {
+			resolveIP = entry.InternalIP
+		}
 		// dnsmasq address= directive: returns the IP for any query matching the domain
-		lines = append(lines, fmt.Sprintf("address=/%s/%s", entry.DNSName, entry.InternalIP))
+		lines = append(lines, fmt.Sprintf("address=/%s/%s", entry.DNSName, resolveIP))
 	}
 
 	lines = append(lines, "")

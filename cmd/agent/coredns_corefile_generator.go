@@ -475,8 +475,10 @@ func (m *CoreDNSManager) WriteServiceDiscoveryZoneFile(domainSuffix string, glob
 	zoneName := strings.TrimSuffix(domainSuffix, ".")
 	zoneFilePath := fmt.Sprintf("%s/%s.zone", m.dataDir, zoneName)
 
-	// Generate serial number from current timestamp (YYYYMMDDnn format)
-	now := fmt.Sprintf("%s01", strings.ReplaceAll(time.Now().Format("20060102"), "-", ""))
+	// Generate serial as Unix timestamp to ensure it always increments on each write.
+	// The standard YYYYMMDDnn format doesn't increment within the same day, causing
+	// CoreDNS file plugin to skip reloads when the zone changes intra-day.
+	now := fmt.Sprintf("%d", time.Now().Unix())
 
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("; Zone file for %s\n", zoneName))

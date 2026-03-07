@@ -158,6 +158,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize system agent manager for local/hybrid deployment support
 	gateway.systemAgentManager = NewSystemAgentManager(gateway)
 
+	// Initialize service discovery health check scheduler (30s interval)
+	gateway.serviceHealthScheduler = NewServiceHealthScheduler(gateway, 30*time.Second)
+
 	// Initialize Enterprise Command & Control tracker (Task 6.1)
 	gateway.commandTracker = NewCommandTracker(db)
 	log.Printf("[INFO] Command tracker initialized for Enterprise C&C")

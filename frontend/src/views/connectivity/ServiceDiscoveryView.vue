@@ -288,10 +288,9 @@
 
         <!-- Service Table -->
         <div class="overflow-x-auto">
-          <table class="w-full">
+          <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider w-8">St</th>
                 <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortByColumn('service_name')" class="group inline-flex">
                     Service
@@ -314,7 +313,7 @@
                 </th>
                 <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortByColumn('protocol')" class="group inline-flex">
-                    Proto
+                    Protocol
                     <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
                       <ChevronDownIcon v-if="sortColumn === 'protocol' && sortOrder === 'desc'" class="h-5 w-5" />
                       <ChevronUpIcon v-else-if="sortColumn === 'protocol' && sortOrder === 'asc'" class="h-5 w-5" />
@@ -346,10 +345,10 @@
             </thead>
             <tbody class="bg-surface divide-y divide-border">
               <tr v-if="loading" class="text-center">
-                <td colspan="6" class="px-6 py-8 text-text-secondary">Loading services...</td>
+                <td colspan="5" class="px-6 py-8 text-text-secondary">Loading services...</td>
               </tr>
               <tr v-else-if="paginatedServices.length === 0" class="text-center">
-                <td colspan="6" class="px-6 py-8 text-text-secondary">No services found. Add one to get started.</td>
+                <td colspan="5" class="px-6 py-8 text-text-secondary">No services found. Add one to get started.</td>
               </tr>
               <tr
                 v-for="svc in paginatedServices"
@@ -358,12 +357,19 @@
                 class="hover:bg-surface-hover transition-colors cursor-pointer"
               >
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span :class="getHealthDotClass(svc.health_status)" class="inline-block w-2.5 h-2.5 rounded-full"></span>
-                </td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm font-medium text-text">{{ svc.service_name }}</div>
-                  <div v-if="svc.health_last_error && svc.health_status !== 'healthy'" class="text-xs text-text-tertiary mt-0.5 truncate max-w-[200px]">
-                    {{ svc.health_last_error }}
+                  <div class="flex items-center">
+                    <span class="relative flex-shrink-0 w-2.5 h-2.5">
+                      <span
+                        v-if="svc.health_status === 'healthy'"
+                        class="animate-ping absolute inline-flex h-full w-full rounded-full bg-success-400 opacity-75"
+                        style="animation-duration: 3s"
+                      ></span>
+                      <span :class="getHealthDotClass(svc.health_status)" class="relative inline-flex w-2.5 h-2.5 rounded-full"></span>
+                    </span>
+                    <div class="ml-3">
+                      <div class="text-sm font-medium text-text">{{ svc.service_name }}</div>
+                      <div class="text-text-secondary text-xs">{{ svc.description || svc.internal_ip }}</div>
+                    </div>
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ svc.network_name || '--' }}</td>
@@ -398,11 +404,6 @@
             </button>
           </div>
         </div>
-
-        <!-- Footer for single page -->
-        <div v-else-if="sortedServices.length > 0" class="px-6 py-3 border-t border-border text-xs text-text-secondary">
-          Showing {{ sortedServices.length }} of {{ services.length }} services
-        </div>
       </div>
     </div>
 
@@ -417,12 +418,13 @@
       :service="selectedService"
       @close="showDetailModal = false"
       @deleted="onServiceDeleted"
+      @updated="onServiceUpdated"
     />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import {
   GlobeAltIcon,
@@ -441,6 +443,7 @@ import {
   ChevronUpDownIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
+import { useWebSocket } from '@/composables/useWebSocket.js'
 import CreateServiceModal from '@/components/services/CreateServiceModal.vue'
 import ServiceDetailModal from '@/components/services/ServiceDetailModal.vue'
 
@@ -582,6 +585,11 @@ const onServiceDeleted = () => {
   loadServices()
 }
 
+const onServiceUpdated = () => {
+  showDetailModal.value = false
+  loadServices()
+}
+
 const getHealthDotClass = (status) => {
   switch (status) {
     case 'healthy': return 'bg-success-500'
@@ -591,5 +599,61 @@ const getHealthDotClass = (status) => {
   }
 }
 
-onMounted(loadServices)
+// WebSocket real-time health updates
+const { connect, on } = useWebSocket()
+let unsubscribe = null
+
+const handleHealthUpdate = (data) => {
+  if (!data || !data.results) return
+  let statsChanged = false
+
+  for (const result of data.results) {
+    const svc = services.value.find(s => s.id === result.service_id)
+    if (svc) {
+      const oldStatus = svc.health_status
+      // Determine effective status (matches backend logic)
+      if (result.status === 'healthy') {
+        svc.health_status = 'healthy'
+        svc.health_consecutive_failures = 0
+      } else {
+        const failures = (svc.health_consecutive_failures || 0) + 1
+        svc.health_consecutive_failures = failures
+        svc.health_status = failures >= 3 ? 'unhealthy' : 'degraded'
+      }
+      svc.health_last_checked_at = result.checked_at
+      svc.health_last_error = result.error || ''
+
+      if (oldStatus !== svc.health_status) {
+        statsChanged = true
+      }
+    }
+  }
+
+  // Recalculate dashboard stats from current service data
+  if (statsChanged) {
+    let healthy = 0, unhealthy = 0, degraded = 0, unknown = 0
+    for (const s of services.value) {
+      switch (s.health_status) {
+        case 'healthy': healthy++; break
+        case 'unhealthy': unhealthy++; break
+        case 'degraded': degraded++; break
+        default: unknown++; break
+      }
+    }
+    dashboardStats.healthy_count = healthy
+    dashboardStats.unhealthy_count = unhealthy
+    dashboardStats.degraded_count = degraded
+    dashboardStats.unknown_count = unknown
+  }
+}
+
+onMounted(() => {
+  loadServices()
+  connect()
+  unsubscribe = on('service_health_update', handleHealthUpdate)
+})
+
+onUnmounted(() => {
+  if (unsubscribe) unsubscribe()
+})
 </script>

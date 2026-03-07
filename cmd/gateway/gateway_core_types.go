@@ -136,6 +136,8 @@ type Gateway struct {
 	ipsecDisconnectMu     sync.Mutex
 	// Client IP change rerouter - debounces border-crossing reroute evaluations
 	ipChangeRerouter *ClientIPChangeRerouter
+	// Service discovery health check scheduler
+	serviceHealthScheduler *ServiceHealthScheduler
 }
 
 // ipsecPendingDisconnect tracks a pending routing teardown with the VIPs that routing was set up for

@@ -1,0 +1,320 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/hoep/privycs/pkg/logger"
+	"github.com/hoep/privycs/pkg/security"
+)
+
+// ============================================================================
+// WEB PKI NGINX - Internal Domain TLS Configuration
+// ============================================================================
+//
+// Generates Nginx server blocks for internal domains using certificates signed
+// by the Privycs Web CA. Server blocks are driven by registered services from
+// /connectivity/services - each service gets its own reverse proxy entry.
+//
+// All certs and configs are written locally on the gateway server.
+
+const (
+	webPKICertDir   = "/etc/privycs/web-pki"
+	nginxSitesAvail = "/etc/nginx/sites-available"
+	nginxSitesEnabl = "/etc/nginx/sites-enabled"
+	nginxConfigName = "privycs-internal-domains"
+)
+
+// DeployWebPKINginx generates wildcard certs for all domain suffixes and configures
+// Nginx with per-service reverse proxy blocks based on registered services.
+// Called after service create/update/delete and after DNS settings save.
+func DeployWebPKINginx(ctx context.Context, db *sql.DB) error {
+	// 1. Get or create Web CA
+	ca, err := GetOrCreateWebCA(ctx, db)
+	if err != nil {
+		return fmt.Errorf("failed to get/create Web CA: %w", err)
+	}
+
+	// 2. Get domain suffixes from global DNS settings
+	settings, err := GetGlobalDNSSettings(ctx, db)
+	if err != nil {
+		return fmt.Errorf("failed to get DNS settings: %w", err)
+	}
+
+	suffixes := settings.DomainSuffixes
+	if len(suffixes) == 0 {
+		suffixes = []string{settings.DomainSuffix}
+	}
+
+	// 3. Generate wildcard cert for each suffix and write to disk
+	// Map suffix -> cert/key paths for Nginx config generation
+	suffixCerts := make(map[string][2]string) // suffix -> [certPath, keyPath]
+	for _, suffix := range suffixes {
+		suffix = strings.TrimSpace(strings.ToLower(suffix))
+		if suffix == "" {
+			continue
+		}
+
+		cert, err := GetOrCreateWebCertForSuffix(ctx, db, ca, suffix)
+		if err != nil {
+			logger.Error("Failed to generate cert for %s: %v", suffix, err)
+			continue
+		}
+
+		certDir := filepath.Join(webPKICertDir, suffix)
+		if err := mkdirWithSudo(certDir); err != nil {
+			logger.Error("Failed to create cert dir %s: %v", certDir, err)
+			continue
+		}
+
+		certPath := filepath.Join(certDir, "fullchain.pem")
+		keyPath := filepath.Join(certDir, "privkey.pem")
+
+		fullchain := cert.CertPEM + ca.CACertPEM
+		if err := writeFileWithSudo(certPath, fullchain, 0644); err != nil {
+			logger.Error("Failed to write cert for %s: %v", suffix, err)
+			continue
+		}
+		if err := writeFileWithSudo(keyPath, cert.KeyPEM, 0600); err != nil {
+			logger.Error("Failed to write key for %s: %v", suffix, err)
+			continue
+		}
+
+		suffixCerts[suffix] = [2]string{certPath, keyPath}
+		logger.Info("Web PKI: deployed cert for *.%s", suffix)
+	}
+
+	if len(suffixCerts) == 0 {
+		logger.Info("Web PKI: no domain suffixes to configure")
+		return nil
+	}
+
+	// 4. Get all active services for Nginx proxy configuration
+	repo := NewServiceDiscoveryRepository(db)
+	services, err := repo.GetAllActiveServicesForNginx(ctx)
+	if err != nil {
+		logger.Error("Web PKI: failed to get services for Nginx: %v", err)
+		services = nil
+	}
+
+	// 5. Generate Nginx server blocks
+	var serverBlocks []string
+
+	// 5a. Per-service server blocks: match service dns_name to suffix, proxy to internal_ip:port
+	usedSuffixes := make(map[string]bool)
+	for _, svc := range services {
+		if svc.DNSName == "" || svc.InternalIP == "" || svc.Port == 0 {
+			continue
+		}
+
+		// Find which suffix this service belongs to
+		matchedSuffix := ""
+		for suffix := range suffixCerts {
+			if strings.HasSuffix(svc.DNSName, "."+suffix) || svc.DNSName == suffix {
+				matchedSuffix = suffix
+				break
+			}
+		}
+		if matchedSuffix == "" {
+			logger.Warning("Web PKI: service %q (dns=%s) does not match any configured domain suffix, skipping",
+				svc.ServiceName, svc.DNSName)
+			continue
+		}
+
+		certs := suffixCerts[matchedSuffix]
+		block := generateServiceServerBlock(svc, certs[0], certs[1])
+		serverBlocks = append(serverBlocks, block)
+		usedSuffixes[matchedSuffix] = true
+		logger.Info("Web PKI: Nginx proxy for %s -> %s:%d", svc.DNSName, svc.InternalIP, svc.Port)
+	}
+
+	// 5b. Default catch-all server blocks for each suffix (serves the Privycs frontend)
+	for suffix, certs := range suffixCerts {
+		serverBlocks = append(serverBlocks, generateDefaultServerBlock(suffix, certs[0], certs[1]))
+	}
+
+	if len(serverBlocks) == 0 {
+		logger.Info("Web PKI: no server blocks to generate")
+		return nil
+	}
+
+	// 6. Write Nginx config
+	nginxConfig := fmt.Sprintf("# Privycs Internal Domain TLS - Auto-generated\n# Do not edit manually - regenerated on service or DNS settings changes\n# Services: %d, Suffixes: %d\n\n%s",
+		len(services), len(suffixCerts), strings.Join(serverBlocks, "\n\n"))
+
+	configPath := filepath.Join(nginxSitesAvail, nginxConfigName)
+	if err := writeFileWithSudo(configPath, nginxConfig, 0644); err != nil {
+		return fmt.Errorf("failed to write nginx config: %w", err)
+	}
+
+	// 7. Enable site (symlink)
+	enabledPath := filepath.Join(nginxSitesEnabl, nginxConfigName)
+	lnArgs := []string{"ln", "-sf", configPath, enabledPath}
+	if err := security.ValidateArguments(lnArgs); err != nil {
+		return fmt.Errorf("argument validation failed: %w", err)
+	}
+	cmd := exec.Command("sudo", lnArgs...) // #nosec G204 -- validated above
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to enable nginx site: %w", err)
+	}
+
+	// 8. Test and reload Nginx
+	testCmd := exec.Command("sudo", "nginx", "-t")
+	if output, err := testCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("nginx config test failed: %w — %s", err, string(output))
+	}
+
+	reloadCmd := exec.Command("sudo", "systemctl", "reload", "nginx")
+	if err := reloadCmd.Run(); err != nil {
+		return fmt.Errorf("failed to reload nginx: %w", err)
+	}
+
+	logger.Info("Web PKI: Nginx configured and reloaded with %d service(s) across %d domain(s)",
+		len(services), len(suffixCerts))
+	return nil
+}
+
+// generateServiceServerBlock creates an Nginx server block for a specific service.
+// Routes requests for the service's DNS name to its internal_ip:port.
+func generateServiceServerBlock(svc Service, certPath, keyPath string) string {
+	// Determine the upstream scheme based on protocol
+	upstreamScheme := "http"
+	if svc.Protocol == "https" || svc.Protocol == "grpc" {
+		upstreamScheme = "https"
+	}
+
+	return fmt.Sprintf(`# Service: %s (%s)
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name %s;
+
+    ssl_certificate %s;
+    ssl_certificate_key %s;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:InternalSSL:10m;
+    ssl_session_timeout 10m;
+
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+
+    location / {
+        proxy_pass %s://%s:%d;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+        proxy_buffering off;
+        proxy_read_timeout 86400;
+        proxy_send_timeout 86400;
+    }
+}`, svc.ServiceName, svc.DNSName,
+		svc.DNSName,
+		certPath, keyPath,
+		upstreamScheme, svc.InternalIP, svc.Port)
+}
+
+// generateDefaultServerBlock creates a default catch-all Nginx server block for a domain suffix.
+// Serves the Privycs frontend and proxies /api/ and /ws/ to the gateway backend.
+// This handles requests to any *.suffix hostname that doesn't match a specific service.
+func generateDefaultServerBlock(suffix, certPath, keyPath string) string {
+	return fmt.Sprintf(`# Default catch-all for *.%s
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name *.%s %s;
+
+    ssl_certificate %s;
+    ssl_certificate_key %s;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:InternalSSL:10m;
+    ssl_session_timeout 10m;
+
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+    add_header X-Frame-Options DENY always;
+    add_header X-Content-Type-Options nosniff always;
+
+    # Frontend
+    location / {
+        root /var/www/html;
+        try_files $uri $uri/ /index.html;
+
+        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+    }
+
+    # API
+    location /api/ {
+        proxy_pass http://localhost:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+        proxy_buffering off;
+    }
+
+    # WebSocket
+    location /ws/ {
+        proxy_pass http://localhost:8090;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400;
+        proxy_send_timeout 86400;
+    }
+}`, suffix, suffix, suffix, certPath, keyPath)
+}
+
+// mkdirWithSudo creates a directory with sudo if needed
+func mkdirWithSudo(path string) error {
+	if err := os.MkdirAll(path, 0755); err != nil {
+		// Try with sudo
+		cmd := exec.Command("sudo", "mkdir", "-p", path)
+		return cmd.Run()
+	}
+	return nil
+}
+
+// writeFileWithSudo writes a file, falling back to sudo tee if permission denied
+func writeFileWithSudo(path, content string, perm os.FileMode) error {
+	if err := os.WriteFile(path, []byte(content), perm); err != nil {
+		// Try with sudo tee
+		cmd := exec.Command("sudo", "tee", path) // #nosec G204
+		cmd.Stdin = strings.NewReader(content)
+		cmd.Stdout = nil // suppress tee stdout
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("failed to write %s with sudo: %w", path, err)
+		}
+		// Set permissions
+		chmodCmd := exec.Command("sudo", "chmod", fmt.Sprintf("%o", perm), path)
+		chmodCmd.Run() // best effort
+	}
+	return nil
+}

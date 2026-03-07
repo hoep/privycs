@@ -78,6 +78,11 @@ func (g *Gateway) startBackgroundServices() {
 		g.exitRecoveryWorker.Start()
 	}
 
+	// Start service discovery health check scheduler
+	if g.serviceHealthScheduler != nil {
+		g.serviceHealthScheduler.Start()
+	}
+
 	// Trigger missing routing for already-connected OpenVPN clients after startup
 	// This handles cases where clients were connected before gateway restart
 	go func() {
@@ -118,6 +123,7 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	RegisterTaxonomyRoutes(router, g.dbManager.GetDB, authMiddleware)
 	RegisterDNSAPIRoutes(router, g.dbManager.GetDB, authMiddleware, g)
 	RegisterGlobalDNSSettingsRoutes(router, g.dbManager.GetDB, authMiddleware, g)
+	RegisterWebPKIRoutes(router, g.dbManager.GetDB, authMiddleware)
 	RegisterLogRotationAPIRoutes(router, g.dbManager.GetDB, authMiddleware, g)
 	g.registerRoutingAPIRoutes(router, authMiddleware)
 	g.registerNetworkAccessRoutes(router, authMiddleware)

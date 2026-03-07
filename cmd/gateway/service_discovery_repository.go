@@ -73,10 +73,14 @@ func NewServiceDiscoveryRepository(db *sql.DB) *ServiceDiscoveryRepository {
 
 // CreateService inserts a new service and auto-generates its DNS name
 func (r *ServiceDiscoveryRepository) CreateService(ctx context.Context, svc *Service) (int, error) {
-	// Auto-generate DNS name if not provided
+	// Auto-generate DNS name using the primary domain suffix
 	if svc.DNSName == "" {
 		networkName := r.getNetworkName(ctx, svc.NetworkID)
-		svc.DNSName = generateDNSName(svc.ServiceName, networkName)
+		suffix := "privycs.internal"
+		if settings, err := GetGlobalDNSSettings(ctx, r.db); err == nil && len(settings.DomainSuffixes) > 0 {
+			suffix = settings.DomainSuffixes[0]
+		}
+		svc.DNSName = generateDNSNameWithSuffix(svc.ServiceName, networkName, suffix)
 	}
 
 	if svc.Tags == nil {
@@ -115,12 +119,12 @@ func (r *ServiceDiscoveryRepository) GetService(ctx context.Context, id int) (*S
 
 	err := r.db.QueryRowContext(ctx, `
 		SELECT s.id, s.network_id, s.service_name, s.description, s.protocol, s.port,
-		       s.internal_ip::text, s.health_check_type, COALESCE(s.health_check_path, ''),
+		       host(s.internal_ip), s.health_check_type, COALESCE(s.health_check_path, ''),
 		       s.health_check_interval_seconds, s.health_check_timeout_seconds,
 		       s.health_status, s.health_last_checked_at, s.health_last_error,
 		       s.health_consecutive_failures, s.dns_name, s.is_active, s.tags,
 		       s.created_at, s.updated_at, s.created_by,
-		       n.name, n.cidr::text
+		       n.network_name, n.network_cidr::text
 		FROM services s
 		LEFT JOIN networks n ON s.network_id = n.id
 		WHERE s.id = $1
@@ -169,12 +173,12 @@ func (r *ServiceDiscoveryRepository) GetService(ctx context.Context, id int) (*S
 func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID, healthStatus, search string) ([]Service, error) {
 	query := `
 		SELECT s.id, s.network_id, s.service_name, s.description, s.protocol, s.port,
-		       s.internal_ip::text, s.health_check_type, COALESCE(s.health_check_path, ''),
+		       host(s.internal_ip), s.health_check_type, COALESCE(s.health_check_path, ''),
 		       s.health_check_interval_seconds, s.health_check_timeout_seconds,
 		       s.health_status, s.health_last_checked_at, s.health_last_error,
 		       s.health_consecutive_failures, s.dns_name, s.is_active, s.tags,
 		       s.created_at, s.updated_at, s.created_by,
-		       n.name, n.cidr::text
+		       n.network_name, n.network_cidr::text
 		FROM services s
 		LEFT JOIN networks n ON s.network_id = n.id
 		WHERE s.is_active = true
@@ -270,12 +274,12 @@ func (r *ServiceDiscoveryRepository) UpdateService(ctx context.Context, id int, 
 			service_name = $2, description = $3, protocol = $4, port = $5,
 			internal_ip = $6::inet, health_check_type = $7, health_check_path = $8,
 			health_check_interval_seconds = $9, health_check_timeout_seconds = $10,
-			tags = $11, updated_at = NOW()
+			tags = $11, dns_name = $12, updated_at = NOW()
 		WHERE id = $1
 	`, id, svc.ServiceName, svc.Description, svc.Protocol, svc.Port,
 		svc.InternalIP, svc.HealthCheckType, svc.HealthCheckPath,
 		svc.HealthCheckIntervalSecs, svc.HealthCheckTimeoutSecs,
-		pq.Array(svc.Tags),
+		pq.Array(svc.Tags), svc.DNSName,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to update service: %w", err)
@@ -435,7 +439,7 @@ func (r *ServiceDiscoveryRepository) GetHealthHistory(ctx context.Context, servi
 // GetAllActiveServicesForDNS returns all active services with DNS names for syncing
 func (r *ServiceDiscoveryRepository) GetAllActiveServicesForDNS(ctx context.Context) ([]Service, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT s.id, s.dns_name, s.internal_ip::text, s.health_status
+		SELECT s.id, s.dns_name, host(s.internal_ip), s.health_status
 		FROM services s
 		WHERE s.is_active = true AND s.dns_name IS NOT NULL AND s.dns_name != ''
 		ORDER BY s.dns_name
@@ -461,10 +465,39 @@ func (r *ServiceDiscoveryRepository) GetAllActiveServicesForDNS(ctx context.Cont
 	return services, nil
 }
 
+// GetAllActiveServicesForNginx returns active services with full info needed for Nginx reverse proxy config
+func (r *ServiceDiscoveryRepository) GetAllActiveServicesForNginx(ctx context.Context) ([]Service, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT s.id, s.dns_name, host(s.internal_ip), s.port, s.protocol, s.service_name
+		FROM services s
+		WHERE s.is_active = true AND s.dns_name IS NOT NULL AND s.dns_name != ''
+		ORDER BY s.dns_name
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get services for nginx: %w", err)
+	}
+	defer rows.Close()
+
+	var services []Service
+	for rows.Next() {
+		var svc Service
+		err := rows.Scan(&svc.ID, &svc.DNSName, &svc.InternalIP, &svc.Port, &svc.Protocol, &svc.ServiceName)
+		if err != nil {
+			continue
+		}
+		services = append(services, svc)
+	}
+
+	if services == nil {
+		services = []Service{}
+	}
+	return services, nil
+}
+
 // GetServicesForHealthCheck returns services that need health checking, with check details
 func (r *ServiceDiscoveryRepository) GetServicesForHealthCheck(ctx context.Context) ([]Service, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT s.id, s.internal_ip::text, s.port, s.health_check_type,
+		SELECT s.id, host(s.internal_ip), s.port, s.health_check_type,
 		       COALESCE(s.health_check_path, ''), s.health_check_timeout_seconds, s.protocol
 		FROM services s
 		WHERE s.is_active = true AND s.health_check_type != 'none'
@@ -495,18 +528,28 @@ func (r *ServiceDiscoveryRepository) GetServicesForHealthCheck(ctx context.Conte
 // getNetworkName returns the network name for DNS name generation
 func (r *ServiceDiscoveryRepository) getNetworkName(ctx context.Context, networkID string) string {
 	var name string
-	err := r.db.QueryRowContext(ctx, `SELECT name FROM networks WHERE id = $1`, networkID).Scan(&name)
+	err := r.db.QueryRowContext(ctx, `SELECT network_name FROM networks WHERE id = $1`, networkID).Scan(&name)
 	if err != nil {
 		return "default"
 	}
 	return name
 }
 
-// generateDNSName creates a DNS-safe name: {service}.{network}.privycs.internal
+// generateDNSName creates a DNS-safe name: {service}.{network}.{domain_suffix}
+// Uses the primary domain suffix from global DNS settings.
 func generateDNSName(serviceName, networkName string) string {
+	return generateDNSNameWithSuffix(serviceName, networkName, "")
+}
+
+// generateDNSNameWithSuffix creates a DNS-safe name with an explicit domain suffix.
+// If suffix is empty, falls back to reading from global DNS settings.
+func generateDNSNameWithSuffix(serviceName, networkName, suffix string) string {
 	service := sanitizeDNSLabel(serviceName)
 	network := sanitizeDNSLabel(networkName)
-	return fmt.Sprintf("%s.%s.privycs.internal", service, network)
+	if suffix == "" {
+		suffix = "privycs.internal"
+	}
+	return fmt.Sprintf("%s.%s.%s", service, network, suffix)
 }
 
 // sanitizeDNSLabel converts a string to a valid DNS label
