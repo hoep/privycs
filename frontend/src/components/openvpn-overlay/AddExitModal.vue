@@ -27,9 +27,16 @@
             <DialogPanel class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 border border-border">
               <div>
                 <div class="flex items-center justify-between mb-4">
-                  <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
-                    {{ isEditing ? 'Edit Exit Point' : 'Add Exit to ' + provider.name }}
-                  </DialogTitle>
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-[#EA7E20]/10 flex items-center justify-center">
+                      <svg class="h-6 w-6" viewBox="0 0 24 24" fill="#EA7E20">
+                        <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                      </svg>
+                    </div>
+                    <DialogTitle as="h3" class="text-lg font-semibold leading-6 text-text">
+                      {{ isEditing ? 'Edit Exit Point' : 'Add OpenVPN Overlay Exit' }}
+                    </DialogTitle>
+                  </div>
                   <button
                     @click="$emit('close')"
                     class="text-text-tertiary hover:text-text-secondary"
@@ -38,7 +45,59 @@
                   </button>
                 </div>
 
-                <form @submit.prevent="handleSubmit" class="space-y-4">
+                <!-- Loading State -->
+                <div v-if="!provider && !isEditing && loadingProviders" class="py-8 text-center">
+                  <div class="inline-flex items-center gap-2 text-text-secondary">
+                    <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Loading interfaces...
+                  </div>
+                </div>
+
+                <!-- No Providers -->
+                <div v-else-if="!provider && !isEditing && availableProviders.length === 0 && !loadingProviders" class="py-8 text-center text-text-secondary">
+                  No OpenVPN overlay providers configured. Create a provider first.
+                </div>
+
+                <form v-else-if="!loadingProviders && (provider || activeProvider)" @submit.prevent="handleSubmit" class="space-y-4">
+                  <!-- Interface Selection Dropdown -->
+                  <div v-if="!provider && !isEditing && overlayInterfaces.length > 0">
+                    <label class="block text-sm font-medium text-text">
+                      Provider Interface <span class="text-error-500">*</span>
+                    </label>
+                    <div class="mt-1">
+                      <Menu as="div" class="relative">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                          <span class="block truncate">{{ selectedInterface ? `${selectedInterface.interface_name} (${selectedInterface.agent_id})` : 'Select Interface' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                          </span>
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-for="iface in overlayInterfaces" :key="iface.id" v-slot="{ active }">
+                              <button
+                                type="button"
+                                @click="selectInterface(iface)"
+                                :class="[
+                                  active ? 'bg-primary-600 text-white' : 'text-text',
+                                  selectedInterfaceId === iface.id ? 'font-semibold' : '',
+                                  'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
+                                ]"
+                              >
+                                <span class="block truncate">{{ iface.interface_name }}</span>
+                                <span class="block truncate text-xs" :class="active ? 'text-primary-200' : 'text-text-tertiary'">
+                                  {{ iface.agent_id }}
+                                </span>
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+                  </div>
                   <!-- Exit Name -->
                   <div>
                     <label class="block text-sm font-medium text-text">
@@ -267,14 +326,16 @@ import {
   TransitionChild,
   TransitionRoot
 } from '@headlessui/vue'
-import { XMarkIcon, ExclamationCircleIcon, EyeIcon, EyeSlashIcon, CheckIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, ExclamationCircleIcon, EyeIcon, EyeSlashIcon, CheckIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
+import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import * as openvpnOverlayApi from '@/services/openvpnOverlayApi'
+import { getOpenVPNInterfaces } from '@/services/openvpnApi'
 
 const props = defineProps({
   provider: {
     type: Object,
-    required: true
+    default: null
   },
   exit: {
     type: Object,
@@ -292,6 +353,59 @@ const hasExistingPassword = computed(() => {
   if (!props.exit) return false
   return props.exit.has_auth_password === true
 })
+
+// Interface + Provider loading
+const loadingProviders = ref(false)
+const availableProviders = ref([])
+const overlayInterfaces = ref([])
+const selectedInterfaceId = ref(null)
+const selectedProviderId = ref(null)
+
+const selectedInterface = computed(() => {
+  if (!selectedInterfaceId.value) return null
+  return overlayInterfaces.value.find(i => i.id === selectedInterfaceId.value) || null
+})
+
+const activeProvider = computed(() => {
+  if (props.provider) return props.provider
+  if (!selectedProviderId.value) return null
+  return availableProviders.value.find(p => p.id === selectedProviderId.value) || null
+})
+
+function selectInterface(iface) {
+  selectedInterfaceId.value = iface.id
+  // Auto-select the provider that belongs to this interface's agent
+  const matchingProvider = availableProviders.value.find(p => p.agent_id === iface.agent_id)
+  if (matchingProvider) {
+    selectedProviderId.value = matchingProvider.id
+  }
+}
+
+async function loadProviders() {
+  loadingProviders.value = true
+  try {
+    const [providerData, ifaceData] = await Promise.all([
+      openvpnOverlayApi.getProviders(),
+      getOpenVPNInterfaces()
+    ])
+    availableProviders.value = providerData.providers || providerData || []
+    const allIfaces = Array.isArray(ifaceData) ? ifaceData : (ifaceData.interfaces || [])
+    overlayInterfaces.value = allIfaces.filter(i => i.interface_role === 'overlay_providers')
+
+    // Auto-select first interface and its matching provider
+    if (overlayInterfaces.value.length > 0) {
+      selectInterface(overlayInterfaces.value[0])
+    } else if (availableProviders.value.length > 0) {
+      selectedProviderId.value = availableProviders.value[0].id
+    }
+  } catch (err) {
+    console.error('Failed to load OpenVPN data:', err)
+    availableProviders.value = []
+    overlayInterfaces.value = []
+  } finally {
+    loadingProviders.value = false
+  }
+}
 
 const form = ref({
   exit_name: '',
@@ -311,8 +425,11 @@ const error = ref('')
 const showPassword = ref(false)
 const exitNameError = ref('')
 
-// Initialize form with exit data when editing
+// Initialize form with exit data when editing, load providers if needed
 onMounted(() => {
+  if (!props.provider && !props.exit) {
+    loadProviders()
+  }
   if (props.exit) {
     form.value = {
       exit_name: props.exit.exit_name || '',
@@ -376,8 +493,15 @@ async function handleSubmit() {
   }
 
   try {
+    const resolvedProvider = activeProvider.value
+    if (!resolvedProvider) {
+      error.value = 'No provider selected'
+      submitting.value = false
+      return
+    }
+
     const data = {
-      provider_id: props.provider.id,
+      provider_id: resolvedProvider.id,
       exit_name: form.value.exit_name,
       remote_host: form.value.remote_host,
       remote_port: form.value.remote_port,

@@ -1173,13 +1173,14 @@
       @created="handleExitCreated"
     />
 
-    <AddSimpleClientModal
-      :open="showAddOvpnModal"
+    <AddExitModal
+      v-if="showAddOvpnModal"
       @close="showAddOvpnModal = false"
       @created="handleExitCreated"
     />
 
-    <AddSimpleIPSecConnectionModal
+    <AddIPSecExitModal
+      v-if="showAddIPSecModal"
       :open="showAddIPSecModal"
       @close="showAddIPSecModal = false"
       @created="handleExitCreated"
@@ -1230,8 +1231,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
-import AddSimpleClientModal from '@/components/openvpn/AddSimpleClientModal.vue'
-import AddSimpleIPSecConnectionModal from '@/components/ipsec/AddSimpleIPSecConnectionModal.vue'
+import AddIPSecExitModal from '@/components/ipsec/AddIPSecExitModal.vue'
 import { formatDistanceToNow, parseISO, format } from 'date-fns'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { apiRequest } from '@/config/api'
@@ -1270,8 +1270,9 @@ async function openAddWireGuardExit() {
       getInterfaces(),
       apiRequest('/api/v1/users')
     ])
-    wgInterfaces.value = (ifaceData.interfaces || []).filter(i =>
-      i.interface_role === 'routing' || i.interface_role === 'overlay_providers'
+    const ifaces = Array.isArray(ifaceData) ? ifaceData : (ifaceData.interfaces || [])
+    wgInterfaces.value = ifaces.filter(i =>
+      i.interface_role === 'overlay_providers'
     )
     wgUsers.value = userData.users || []
   } catch (error) {
