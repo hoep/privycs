@@ -670,6 +670,18 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		exit.ExtraConfig = &req.ExtraConfig
 	}
 
+	// Auto-resolve interface_id from provider's agent -> overlay_providers interface
+	var interfaceID *int
+	err = g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT oi.id FROM openvpn_interfaces oi
+		JOIN openvpn_overlay_providers p ON p.agent_id = oi.agent_id
+		WHERE p.id = $1 AND oi.interface_role = 'overlay_providers'
+		LIMIT 1
+	`, req.ProviderID).Scan(&interfaceID)
+	if err == nil && interfaceID != nil {
+		exit.InterfaceID = interfaceID
+	}
+
 	// Create exit
 	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
 	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())

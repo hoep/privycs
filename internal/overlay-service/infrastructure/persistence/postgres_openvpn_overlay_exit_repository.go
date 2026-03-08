@@ -34,7 +34,7 @@ func (r *PostgresOpenVPNOverlayExitRepository) Create(
 
 	query := `
 		INSERT INTO openvpn_overlay_exits (
-			provider_id, exit_name, description,
+			provider_id, interface_id, exit_name, description,
 			server_hostname, server_ip, port, protocol,
 			cipher, auth, auth_username, auth_password_encrypted, extra_config,
 			country_code, country_name, city, region, latitude, longitude,
@@ -45,21 +45,21 @@ func (r *PostgresOpenVPNOverlayExitRepository) Create(
 			autostart, config_hash,
 			created_at, updated_at
 		) VALUES (
-			$1, $2, $3,
-			$4, $5, $6, $7,
-			$8, $9, $10, $11, $12,
-			$13, $14, $15, $16, $17, $18,
-			$19, $20, $21, $22, $23,
-			$24, $25, $26, $27, $28,
-			$29, $30,
-			$31, $32, $33,
-			$34, $35,
-			$36, $37
+			$1, $2, $3, $4,
+			$5, $6, $7, $8,
+			$9, $10, $11, $12, $13,
+			$14, $15, $16, $17, $18, $19,
+			$20, $21, $22, $23, $24,
+			$25, $26, $27, $28, $29,
+			$30, $31,
+			$32, $33, $34,
+			$35, $36,
+			$37, $38
 		) RETURNING id`
 
 	err := r.db.QueryRowContext(
 		ctx, query,
-		exit.ProviderID, exit.ExitName, exit.Description,
+		exit.ProviderID, exit.InterfaceID, exit.ExitName, exit.Description,
 		exit.ServerHostname, exit.ServerIP, exit.Port, exit.Protocol,
 		exit.Cipher, exit.Auth, exit.AuthUsername, exit.AuthPasswordEncrypted, exit.ExtraConfig,
 		exit.CountryCode, exit.CountryName, exit.City, exit.Region, exit.Latitude, exit.Longitude,
@@ -499,7 +499,7 @@ func (r *PostgresOpenVPNOverlayExitRepository) CountActiveByProvider(
 // selectQuery returns the base SELECT query
 func (r *PostgresOpenVPNOverlayExitRepository) selectQuery() string {
 	return `
-		SELECT e.id, e.provider_id, e.exit_name, e.description,
+		SELECT e.id, e.provider_id, e.interface_id, e.exit_name, e.description,
 			e.server_hostname, e.server_ip, e.port, e.protocol,
 			e.cipher, e.auth, e.auth_username, e.auth_password_encrypted, e.extra_config,
 			e.country_code, e.country_name, e.city, e.region, e.latitude, e.longitude,
@@ -518,7 +518,7 @@ func (r *PostgresOpenVPNOverlayExitRepository) scanExit(row *sql.Row) (*entities
 	var healthStatus string
 
 	err := row.Scan(
-		&exit.ID, &exit.ProviderID, &exit.ExitName, &exit.Description,
+		&exit.ID, &exit.ProviderID, &exit.InterfaceID, &exit.ExitName, &exit.Description,
 		&exit.ServerHostname, &exit.ServerIP, &exit.Port, &exit.Protocol,
 		&exit.Cipher, &exit.Auth, &exit.AuthUsername, &exit.AuthPasswordEncrypted, &exit.ExtraConfig,
 		&exit.CountryCode, &exit.CountryName, &exit.City, &exit.Region, &exit.Latitude, &exit.Longitude,
@@ -560,7 +560,7 @@ func (r *PostgresOpenVPNOverlayExitRepository) queryExits(
 		var healthStatus string
 
 		err := rows.Scan(
-			&exit.ID, &exit.ProviderID, &exit.ExitName, &exit.Description,
+			&exit.ID, &exit.ProviderID, &exit.InterfaceID, &exit.ExitName, &exit.Description,
 			&exit.ServerHostname, &exit.ServerIP, &exit.Port, &exit.Protocol,
 			&exit.Cipher, &exit.Auth, &exit.AuthUsername, &exit.AuthPasswordEncrypted, &exit.ExtraConfig,
 			&exit.CountryCode, &exit.CountryName, &exit.City, &exit.Region, &exit.Latitude, &exit.Longitude,

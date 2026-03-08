@@ -966,12 +966,21 @@ func (g *Gateway) getIPSecOverlayExitByID(ctx context.Context, id int) (*IPSecOv
 func (g *Gateway) createIPSecOverlayExit(ctx context.Context, req *CreateIPSecOverlayExitRequest, nsName, vethHostIP, vethNsIP string) (*IPSecOverlayExit, error) {
 	db := g.dbManager.GetDB()
 
+	// Auto-resolve interface_id from provider's agent -> overlay_providers interface
+	var interfaceID *int
+	_ = db.QueryRowContext(ctx, `
+		SELECT ii.id FROM ipsec_interfaces ii
+		JOIN ipsec_overlay_providers p ON p.agent_id = ii.agent_id
+		WHERE p.id = $1 AND ii.interface_role = 'overlay_providers'
+		LIMIT 1
+	`, req.ProviderID).Scan(&interfaceID)
+
 	query := `
 		INSERT INTO ipsec_overlay_exits (
-			provider_id, exit_name, server_hostname, server_port,
+			provider_id, interface_id, exit_name, server_hostname, server_port,
 			country_code, city, remote_id, local_ts, remote_ts, weight,
 			network_namespace, veth_host_ip, veth_ns_ip
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -989,7 +998,7 @@ func (g *Gateway) createIPSecOverlayExit(ctx context.Context, req *CreateIPSecOv
 	var id int
 	var createdAt, updatedAt time.Time
 	err := db.QueryRowContext(ctx, query,
-		req.ProviderID, req.ExitName, req.ServerHostname, req.ServerPort,
+		req.ProviderID, interfaceID, req.ExitName, req.ServerHostname, req.ServerPort,
 		req.CountryCode, req.City, req.RemoteID, pq.Array(req.LocalTS), pq.Array(req.RemoteTS), req.Weight,
 		nsNamePtr, vethHostPtr, vethNsPtr,
 	).Scan(&id, &createdAt, &updatedAt)

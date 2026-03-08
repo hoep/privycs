@@ -87,7 +87,7 @@ func (g *Gateway) HandleGetUnifiedExitPoint(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Validate protocol
-	if protocol != "wireguard" && protocol != "openvpn" {
+	if protocol != "wireguard" && protocol != "openvpn" && protocol != "ipsec" {
 		http.Error(w, "unsupported protocol", http.StatusBadRequest)
 		return
 	}
@@ -147,7 +147,7 @@ func (g *Gateway) HandleGetInterfaceExitPoints(w http.ResponseWriter, r *http.Re
 	}
 
 	// Validate protocol
-	if protocol != "wireguard" && protocol != "openvpn" {
+	if protocol != "wireguard" && protocol != "openvpn" && protocol != "ipsec" {
 		http.Error(w, "unsupported protocol", http.StatusBadRequest)
 		return
 	}

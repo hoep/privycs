@@ -12,8 +12,9 @@ import (
 // OpenVPNOverlayExit represents a specific VPN server/exit point
 // Each exit runs in its own network namespace
 type OpenVPNOverlayExit struct {
-	ID         int
-	ProviderID int
+	ID          int
+	ProviderID  int
+	InterfaceID *int // FK to openvpn_interfaces (overlay_providers)
 
 	// Exit Point Identification
 	ExitName    string
