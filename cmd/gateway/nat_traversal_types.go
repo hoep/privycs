@@ -60,6 +60,23 @@ type NATTraversalAgentConfig struct {
 }
 
 // ============================================================================
+// PER-INTERFACE TCP TUNNELS (multi-tunnel support)
+// ============================================================================
+
+// TCPTunnel represents a TCP tunnel configuration for a specific WireGuard interface
+type TCPTunnel struct {
+	ID            int       `json:"id" db:"id"`
+	AgentID       string    `json:"agent_id" db:"agent_id"`
+	InterfaceID   int       `json:"interface_id" db:"interface_id"`
+	InterfaceName string    `json:"interface_name" db:"interface_name"`
+	TCPPort       int       `json:"tcp_port" db:"tcp_port"`
+	WGPort        int       `json:"wg_port" db:"wg_port"`
+	Enabled       bool      `json:"enabled" db:"enabled"`
+	CreatedAt     time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at" db:"updated_at"`
+}
+
+// ============================================================================
 // CREDENTIALS (RFC 5766 time-limited TURN authentication)
 // ============================================================================
 

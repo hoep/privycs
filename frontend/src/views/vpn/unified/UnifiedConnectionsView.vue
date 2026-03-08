@@ -1443,6 +1443,14 @@
       @close="closeConfigDownloadModal"
     />
 
+    <!-- Connect Client Setup Modal (privycs-connect) -->
+    <ConnectClientSetupModal
+      v-if="showConnectClientModal && selectedConnectClient"
+      :is-open="showConnectClientModal"
+      :peer="selectedConnectClient"
+      @close="showConnectClientModal = false; selectedConnectClient = null"
+    />
+
     <!-- OpenVPN Config View Modal -->
     <TransitionRoot as="template" :show="showOpenVPNConfigModal">
       <Dialog class="relative z-50" @close="closeOpenVPNConfigModal">
@@ -1834,6 +1842,7 @@ import AddExtendedPeerModal from '@/components/peers/AddExtendedPeerModal.vue'
 import AddExtendedClientModal from '@/components/openvpn/AddExtendedClientModal.vue'
 import AddExtendedIPSecConnectionModal from '@/components/ipsec/AddExtendedIPSecConnectionModal.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
+import ConnectClientSetupModal from '@/components/peers/ConnectClientSetupModal.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import OpenVPNClientEditModal from '@/components/vpn/openvpn/OpenVPNClientEditModal.vue'
 import IPSecClientEditModal from '@/components/vpn/ipsec/IPSecClientEditModal.vue'
@@ -1919,6 +1928,10 @@ const ipsecProfileDownloading = ref(null)
 // WireGuard Config Download Modal
 const showConfigDownloadModal = ref(false)
 const selectedPeerForConfig = ref(null)
+
+// Connect Client Setup Modal
+const showConnectClientModal = ref(false)
+const selectedConnectClient = ref(null)
 
 // OpenVPN Config View Modal
 const showOpenVPNConfigModal = ref(false)
@@ -2571,16 +2584,25 @@ const disconnectConnection = async (conn) => {
 // Download/View Config - protocol-aware handling
 const downloadConfig = async (conn) => {
   if (conn.protocol === 'wireguard') {
-    // WireGuard: Open the ClientConfigDownloadModal for QR code and advanced options
-    selectedPeerForConfig.value = {
+    const peerData = {
       id: conn.id,
       peer_id: conn.id,
       peer_name: conn.connection_name,
+      peer_type: conn.peer_type || conn.device_type,
       public_key: conn.identifier || conn.public_key,
       interface_id: conn.interface_id,
       interface_name: conn.interface_name
     }
-    showConfigDownloadModal.value = true
+
+    // Connect Client: Show the privycs-connect setup modal
+    if (peerData.peer_type === 'connect_client') {
+      selectedConnectClient.value = peerData
+      showConnectClientModal.value = true
+    } else {
+      // Standard WireGuard: Open the ClientConfigDownloadModal for QR code and advanced options
+      selectedPeerForConfig.value = peerData
+      showConfigDownloadModal.value = true
+    }
   } else if (conn.protocol === 'ipsec') {
     // IPSec: Open profile download modal with iOS/Android/PKCS12 options
     ipsecProfileConnection.value = conn

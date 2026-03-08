@@ -393,6 +393,8 @@ func (w *WebSocketAgent) messageHandler() {
 		// TCP Tunnel for NAT Traversal (WireGuard UDP-over-TCP)
 		case "tcp_tunnel_config_sync":
 			w.handleTCPTunnelConfigSync(msg)
+		case "tcp_tunnels_sync":
+			w.handleTCPTunnelsSync(msg)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

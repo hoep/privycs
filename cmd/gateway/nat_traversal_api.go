@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/logger"
@@ -256,6 +258,203 @@ func (g *Gateway) pushTCPTunnelConfigToAgent(agentID string, cfg *NATTraversalAg
 
 	if err := agent.SendCommand(msg); err != nil {
 		logger.Error("Failed to push TCP tunnel config to agent %s: %v", agentID, err)
+	}
+}
+
+// ============================================================================
+// MULTI-INTERFACE TCP TUNNELS API
+// ============================================================================
+
+// HandleGetTCPTunnels returns all TCP tunnels for an agent
+// GET /api/v1/agents/{agent_id}/tcp-tunnels
+func (g *Gateway) HandleGetTCPTunnels(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	agentID := mux.Vars(r)["agent_id"]
+
+	tunnels, err := g.GetTCPTunnels(ctx, agentID)
+	if err != nil {
+		http.Error(w, "Failed to get TCP tunnels", http.StatusInternalServerError)
+		return
+	}
+	if tunnels == nil {
+		tunnels = []TCPTunnel{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(tunnels)
+}
+
+// HandleCreateTCPTunnel creates a new TCP tunnel for a WireGuard interface
+// POST /api/v1/agents/{agent_id}/tcp-tunnels
+func (g *Gateway) HandleCreateTCPTunnel(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	agentID := mux.Vars(r)["agent_id"]
+
+	var req struct {
+		InterfaceID int `json:"interface_id"`
+		TCPPort     int `json:"tcp_port,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.InterfaceID <= 0 {
+		http.Error(w, "interface_id is required", http.StatusBadRequest)
+		return
+	}
+
+	// Look up interface details
+	db := g.dbManager.GetDB()
+	var ifName string
+	var listenPort int
+	err := db.QueryRowContext(ctx, `
+		SELECT interface_name, COALESCE(listen_port, 51820)
+		FROM wireguard_interfaces
+		WHERE id = $1 AND agent_id = $2
+	`, req.InterfaceID, agentID).Scan(&ifName, &listenPort)
+	if err != nil {
+		http.Error(w, "Interface not found for this agent", http.StatusNotFound)
+		return
+	}
+
+	// Use specified TCP port or auto-assign next available
+	tcpPort := req.TCPPort
+	if tcpPort < 1 || tcpPort > 65535 {
+		tcpPort, err = g.GetNextAvailableTCPPort(ctx, agentID)
+		if err != nil {
+			http.Error(w, "Failed to allocate TCP port", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	tunnel := &TCPTunnel{
+		AgentID:       agentID,
+		InterfaceID:   req.InterfaceID,
+		InterfaceName: ifName,
+		TCPPort:       tcpPort,
+		WGPort:        listenPort,
+		Enabled:       true,
+	}
+
+	if err := g.CreateTCPTunnel(ctx, tunnel); err != nil {
+		http.Error(w, "Failed to create TCP tunnel", http.StatusInternalServerError)
+		return
+	}
+
+	// Push all tunnels to agent
+	g.pushTCPTunnelsToAgent(agentID)
+
+	logger.Info("TCP tunnel created for agent %s: interface %s (:%d) -> TCP :%d", agentID, ifName, listenPort, tcpPort)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(tunnel)
+}
+
+// HandleUpdateTCPTunnel toggles a TCP tunnel enabled/disabled
+// PUT /api/v1/tcp-tunnels/{id}
+func (g *Gateway) HandleUpdateTCPTunnel(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	idStr := mux.Vars(r)["id"]
+	id := 0
+	fmt.Sscan(idStr, &id)
+
+	var req struct {
+		Enabled *bool `json:"enabled,omitempty"`
+		TCPPort *int  `json:"tcp_port,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.TCPPort != nil && (*req.TCPPort < 1 || *req.TCPPort > 65535) {
+		http.Error(w, "TCP port must be between 1 and 65535", http.StatusBadRequest)
+		return
+	}
+
+	if err := g.UpdateTCPTunnel(ctx, id, req.Enabled, req.TCPPort); err != nil {
+		http.Error(w, "Failed to update TCP tunnel", http.StatusInternalServerError)
+		return
+	}
+
+	// Find agent_id for this tunnel to push config
+	db := g.dbManager.GetDB()
+	var agentID string
+	db.QueryRowContext(ctx, `SELECT agent_id FROM tcp_tunnels WHERE id = $1`, id).Scan(&agentID)
+	if agentID != "" {
+		g.pushTCPTunnelsToAgent(agentID)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+}
+
+// HandleDeleteTCPTunnel removes a TCP tunnel
+// DELETE /api/v1/tcp-tunnels/{id}
+func (g *Gateway) HandleDeleteTCPTunnel(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	idStr := mux.Vars(r)["id"]
+	id := 0
+	fmt.Sscan(idStr, &id)
+
+	// Find agent_id before deletion
+	db := g.dbManager.GetDB()
+	var agentID string
+	db.QueryRowContext(ctx, `SELECT agent_id FROM tcp_tunnels WHERE id = $1`, id).Scan(&agentID)
+
+	if err := g.DeleteTCPTunnel(ctx, id); err != nil {
+		http.Error(w, "Failed to delete TCP tunnel", http.StatusInternalServerError)
+		return
+	}
+
+	if agentID != "" {
+		g.pushTCPTunnelsToAgent(agentID)
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// pushTCPTunnelsToAgent sends all TCP tunnel configs to agent via WebSocket
+func (g *Gateway) pushTCPTunnelsToAgent(agentID string) {
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if !exists {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	tunnels, err := g.GetTCPTunnels(ctx, agentID)
+	if err != nil {
+		logger.Error("Failed to get TCP tunnels for push to agent %s: %v", agentID, err)
+		return
+	}
+
+	// Convert to serializable list
+	tunnelList := make([]map[string]interface{}, 0, len(tunnels))
+	for _, t := range tunnels {
+		if t.Enabled {
+			tunnelList = append(tunnelList, map[string]interface{}{
+				"tcp_port":       t.TCPPort,
+				"wg_port":        t.WGPort,
+				"interface_name": t.InterfaceName,
+			})
+		}
+	}
+
+	msg := GatewayMessage{
+		Type: "tcp_tunnels_sync",
+		Data: map[string]interface{}{
+			"tunnels": tunnelList,
+		},
+	}
+
+	if err := agent.SendCommand(msg); err != nil {
+		logger.Error("Failed to push TCP tunnels to agent %s: %v", agentID, err)
 	}
 }
 

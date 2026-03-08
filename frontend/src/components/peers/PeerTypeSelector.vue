@@ -67,7 +67,7 @@
 import { computed } from 'vue'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ChevronDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
-import { getAllPeerTypes, getPeerType } from '@/utils/peerTypeIcons.js'
+import { getSelectablePeerTypes, getPeerType } from '@/utils/peerTypeIcons.js'
 import PeerAvatar from './PeerAvatar.vue'
 
 const props = defineProps({
@@ -87,7 +87,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
-const peerTypes = computed(() => getAllPeerTypes())
+const peerTypes = computed(() => getSelectablePeerTypes())
 
 const selectedType = computed(() => getPeerType(props.modelValue))
 

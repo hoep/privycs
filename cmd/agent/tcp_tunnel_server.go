@@ -256,6 +256,78 @@ func (t *TCPTunnelServer) handleConnection(tcpConn net.Conn) {
 	logger.Info("TCP tunnel: connection from %s closed", clientAddr)
 }
 
+// handleTCPTunnelsSync processes tcp_tunnels_sync messages from gateway (multi-interface)
+// Each tunnel entry maps a TCP port to a WireGuard UDP port for a specific interface.
+func (w *WebSocketAgent) handleTCPTunnelsSync(msg GatewayMessage) {
+	data := msg.Data
+	if data == nil {
+		logger.Warning("TCP tunnels sync: no data in message")
+		return
+	}
+
+	tunnelsRaw, ok := data["tunnels"].([]interface{})
+	if !ok {
+		logger.Warning("TCP tunnels sync: invalid tunnels field")
+		return
+	}
+
+	w.tcpTunnelMutex.Lock()
+	defer w.tcpTunnelMutex.Unlock()
+
+	if w.tcpTunnelServers == nil {
+		w.tcpTunnelServers = make(map[int]*TCPTunnelServer)
+	}
+
+	// Build desired state from message
+	desired := make(map[int]int) // tcp_port -> wg_port
+	for _, raw := range tunnelsRaw {
+		entry, ok := raw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		tcpPortF, _ := entry["tcp_port"].(float64)
+		wgPortF, _ := entry["wg_port"].(float64)
+		ifName, _ := entry["interface_name"].(string)
+		tcpPort := int(tcpPortF)
+		wgPort := int(wgPortF)
+		if tcpPort < 1 || tcpPort > 65535 || wgPort < 1 {
+			continue
+		}
+		desired[tcpPort] = wgPort
+		logger.Info("TCP tunnels sync: desired tunnel %s TCP:%d -> WG:%d", ifName, tcpPort, wgPort)
+	}
+
+	// Stop tunnels that are no longer desired
+	for port, server := range w.tcpTunnelServers {
+		if _, exists := desired[port]; !exists {
+			logger.Info("TCP tunnels sync: stopping tunnel on TCP port %d", port)
+			server.Stop()
+			delete(w.tcpTunnelServers, port)
+		}
+	}
+
+	// Start or update desired tunnels
+	for tcpPort, wgPort := range desired {
+		existing, running := w.tcpTunnelServers[tcpPort]
+		if running && existing.IsRunning() && existing.wgPort == wgPort {
+			// Already running with correct config
+			continue
+		}
+		if running {
+			existing.Stop()
+		}
+
+		server := NewTCPTunnelServer(tcpPort, wgPort)
+		if err := server.Start(); err != nil {
+			logger.Error("TCP tunnels sync: failed to start tunnel on TCP:%d -> WG:%d: %v", tcpPort, wgPort, err)
+			continue
+		}
+		w.tcpTunnelServers[tcpPort] = server
+	}
+
+	logger.Info("TCP tunnels sync: %d active tunnels", len(w.tcpTunnelServers))
+}
+
 // handleTCPTunnelConfigSync processes tcp_tunnel_config_sync messages from gateway
 func (w *WebSocketAgent) handleTCPTunnelConfigSync(msg GatewayMessage) {
 	data := msg.Data

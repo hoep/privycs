@@ -6,7 +6,8 @@ import {
   SignalIcon,
   QuestionMarkCircleIcon,
   ShieldCheckIcon,
-  UserIcon
+  UserIcon,
+  CommandLineIcon
 } from '@heroicons/vue/24/outline'
 import LaptopIcon from '@/components/icons/LaptopIcon.vue'
 
@@ -63,6 +64,13 @@ export const PEER_TYPES = {
     color: 'emerald',
     description: 'VPN Exit Node / Provider'
   },
+  connect_client: {
+    value: 'connect_client',
+    label: 'Connect Client',
+    icon: CommandLineIcon,
+    color: 'teal',
+    description: 'NAT Traversal CLI Client (privycs-connect)'
+  },
   openvpn_client: {
     value: 'openvpn_client',
     label: 'OpenVPN Client',
@@ -109,11 +117,23 @@ export function getPeerTypeColor(type) {
 }
 
 /**
- * Get all peer types as array (for dropdowns)
- * @returns {Array} Array of peer type configurations
+ * Get all peer types as array (for icon lookups and display)
+ * @returns {Array} Array of all peer type configurations
  */
 export function getAllPeerTypes() {
   return Object.values(PEER_TYPES)
+}
+
+// Peer types that should not appear in the WireGuard peer creation dropdown
+const INTERNAL_PEER_TYPES = ['openvpn_client']
+
+/**
+ * Get selectable peer types for WireGuard peer creation dropdowns
+ * Excludes protocol-specific types that are only used for display/icon lookup
+ * @returns {Array} Array of peer type configurations
+ */
+export function getSelectablePeerTypes() {
+  return Object.values(PEER_TYPES).filter(t => !INTERNAL_PEER_TYPES.includes(t.value))
 }
 
 /**
@@ -140,6 +160,7 @@ export function getPeerTypeAvatarClasses(type, size = 'md') {
     orange: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
     cyan: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
     emerald: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
+    teal: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300',
     gray: 'bg-primary-100 text-primary-600 dark:bg-primary-900 dark:text-primary-300'
   }
 

@@ -43,6 +43,7 @@ import {
   ClockIcon,
   ChartBarIcon,
   ShareIcon,
+  SignalIcon,
   WrenchScrewdriverIcon
 } from '@heroicons/vue/24/outline'
 
@@ -103,6 +104,12 @@ const sections = computed(() => [
     name: 'History',
     icon: ClockIcon,
     to: `/sites/${serverId.value}/config/history`
+  },
+  {
+    id: 'nat-traversal',
+    name: 'NAT Traversal',
+    icon: SignalIcon,
+    to: `/sites/${serverId.value}/config/nat-traversal`
   },
   {
     id: 'overlay',

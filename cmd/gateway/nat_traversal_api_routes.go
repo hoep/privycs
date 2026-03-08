@@ -30,7 +30,13 @@ func (g *Gateway) registerNATTraversalRoutes(router *mux.Router, authMiddleware 
 	router.Handle("/api/v1/nat-traversal/sessions", wrap(g.HandleGetNATTraversalSessions)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/nat-traversal/sessions/{id}", wrap(g.HandleDeleteNATTraversalSession)).Methods("DELETE", "OPTIONS")
 
-	// Per-agent TCP tunnel config
+	// Per-agent TCP tunnel config (legacy single-tunnel)
 	router.Handle("/api/v1/agents/{agent_id}/tcp-tunnel", wrap(g.HandleGetAgentTCPTunnelConfig)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/agents/{agent_id}/tcp-tunnel", wrap(g.HandleUpdateAgentTCPTunnelConfig)).Methods("PUT", "OPTIONS")
+
+	// Multi-interface TCP tunnels
+	router.Handle("/api/v1/agents/{agent_id}/tcp-tunnels", wrap(g.HandleGetTCPTunnels)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/agents/{agent_id}/tcp-tunnels", wrap(g.HandleCreateTCPTunnel)).Methods("POST", "OPTIONS")
+	router.Handle("/api/v1/tcp-tunnels/{id}", wrap(g.HandleUpdateTCPTunnel)).Methods("PUT", "OPTIONS")
+	router.Handle("/api/v1/tcp-tunnels/{id}", wrap(g.HandleDeleteTCPTunnel)).Methods("DELETE", "OPTIONS")
 }

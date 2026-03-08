@@ -157,6 +157,85 @@ func (g *Gateway) UpsertNATTraversalAgentConfig(ctx context.Context, agentID str
 }
 
 // ============================================================================
+// MULTI-INTERFACE TCP TUNNELS
+// ============================================================================
+
+// GetTCPTunnels returns all TCP tunnel configs for an agent
+func (g *Gateway) GetTCPTunnels(ctx context.Context, agentID string) ([]TCPTunnel, error) {
+	db := g.dbManager.GetDB()
+	rows, err := db.QueryContext(ctx, `
+		SELECT t.id, t.agent_id, t.interface_id, t.interface_name, t.tcp_port, t.wg_port, t.enabled, t.created_at, t.updated_at
+		FROM tcp_tunnels t
+		WHERE t.agent_id = $1
+		ORDER BY t.tcp_port ASC
+	`, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query TCP tunnels: %w", err)
+	}
+	defer rows.Close()
+
+	var tunnels []TCPTunnel
+	for rows.Next() {
+		var t TCPTunnel
+		if err := rows.Scan(&t.ID, &t.AgentID, &t.InterfaceID, &t.InterfaceName, &t.TCPPort, &t.WGPort, &t.Enabled, &t.CreatedAt, &t.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("failed to scan TCP tunnel: %w", err)
+		}
+		tunnels = append(tunnels, t)
+	}
+	return tunnels, nil
+}
+
+// CreateTCPTunnel creates a new TCP tunnel for a WireGuard interface
+func (g *Gateway) CreateTCPTunnel(ctx context.Context, tunnel *TCPTunnel) error {
+	db := g.dbManager.GetDB()
+	return db.QueryRowContext(ctx, `
+		INSERT INTO tcp_tunnels (agent_id, interface_id, interface_name, tcp_port, wg_port, enabled)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (agent_id, interface_id) DO UPDATE SET
+			tcp_port = EXCLUDED.tcp_port,
+			wg_port = EXCLUDED.wg_port,
+			enabled = EXCLUDED.enabled,
+			interface_name = EXCLUDED.interface_name,
+			updated_at = NOW()
+		RETURNING id, created_at, updated_at
+	`, tunnel.AgentID, tunnel.InterfaceID, tunnel.InterfaceName, tunnel.TCPPort, tunnel.WGPort, tunnel.Enabled,
+	).Scan(&tunnel.ID, &tunnel.CreatedAt, &tunnel.UpdatedAt)
+}
+
+// UpdateTCPTunnel updates an existing TCP tunnel's enabled state and/or TCP port
+func (g *Gateway) UpdateTCPTunnel(ctx context.Context, id int, enabled *bool, tcpPort *int) error {
+	db := g.dbManager.GetDB()
+	_, err := db.ExecContext(ctx, `
+		UPDATE tcp_tunnels SET
+			enabled = COALESCE($1, enabled),
+			tcp_port = COALESCE($2, tcp_port),
+			updated_at = NOW()
+		WHERE id = $3
+	`, enabled, tcpPort, id)
+	return err
+}
+
+// DeleteTCPTunnel removes a TCP tunnel config
+func (g *Gateway) DeleteTCPTunnel(ctx context.Context, id int) error {
+	db := g.dbManager.GetDB()
+	_, err := db.ExecContext(ctx, `DELETE FROM tcp_tunnels WHERE id = $1`, id)
+	return err
+}
+
+// GetNextAvailableTCPPort finds the next free TCP port for tunnels on an agent
+func (g *Gateway) GetNextAvailableTCPPort(ctx context.Context, agentID string) (int, error) {
+	db := g.dbManager.GetDB()
+	var maxPort *int
+	err := db.QueryRowContext(ctx, `
+		SELECT MAX(tcp_port) FROM tcp_tunnels WHERE agent_id = $1
+	`, agentID).Scan(&maxPort)
+	if err != nil || maxPort == nil {
+		return 8443, nil
+	}
+	return *maxPort + 1, nil
+}
+
+// ============================================================================
 // CREDENTIALS
 // ============================================================================
 

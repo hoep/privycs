@@ -109,6 +109,56 @@ export const updateAgentTCPTunnel = async (agentId, data) => {
   })
 }
 
+// ============================================================================
+// Multi-Interface TCP Tunnels
+// ============================================================================
+
+/**
+ * Get all TCP tunnels for an agent
+ * @param {string} agentId - Agent ID
+ * @returns {Promise<Array>} List of TCP tunnel configs
+ */
+export const getTCPTunnels = async (agentId) => {
+  return await apiRequest(`/api/v1/agents/${agentId}/tcp-tunnels`, { method: 'GET' })
+}
+
+/**
+ * Create a TCP tunnel for a WireGuard interface
+ * @param {string} agentId - Agent ID
+ * @param {Object} data - { interface_id }
+ * @returns {Promise<Object>} Created tunnel config
+ */
+export const createTCPTunnel = async (agentId, data) => {
+  return await apiRequest(`/api/v1/agents/${agentId}/tcp-tunnels`, {
+    method: 'POST',
+    data
+  })
+}
+
+/**
+ * Update a TCP tunnel (enable/disable)
+ * @param {number} tunnelId - Tunnel ID
+ * @param {Object} data - { enabled }
+ * @returns {Promise<Object>} Result
+ */
+export const updateTCPTunnel = async (tunnelId, data) => {
+  return await apiRequest(`/api/v1/tcp-tunnels/${tunnelId}`, {
+    method: 'PUT',
+    data
+  })
+}
+
+/**
+ * Delete a TCP tunnel
+ * @param {number} tunnelId - Tunnel ID
+ * @returns {Promise<void>}
+ */
+export const deleteTCPTunnel = async (tunnelId) => {
+  return await apiRequest(`/api/v1/tcp-tunnels/${tunnelId}`, {
+    method: 'DELETE'
+  })
+}
+
 export default {
   getConfig,
   updateConfig,
@@ -117,5 +167,9 @@ export default {
   getSessions,
   closeSession,
   getAgentTCPTunnel,
-  updateAgentTCPTunnel
+  updateAgentTCPTunnel,
+  getTCPTunnels,
+  createTCPTunnel,
+  updateTCPTunnel,
+  deleteTCPTunnel
 }

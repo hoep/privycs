@@ -62,7 +62,9 @@ type WebSocketAgent struct {
 	ipsecSAMon      *ipsecSAMonitor // Current SA monitor instance (for cleanup on reconnect)
 	ipsecSAMonMutex sync.Mutex      // Protects ipsecSAMon
 	// TCP tunnel for WireGuard UDP-over-TCP (NAT traversal fallback)
-	tcpTunnelServer *TCPTunnelServer // TCP-to-UDP bridge for clients behind strict firewalls
+	tcpTunnelServer  *TCPTunnelServer            // Legacy single TCP tunnel (backward compat)
+	tcpTunnelServers map[int]*TCPTunnelServer     // Multi-interface TCP tunnels keyed by TCP port
+	tcpTunnelMutex   sync.Mutex                   // Protects tcpTunnelServers map
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime
