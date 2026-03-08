@@ -164,7 +164,7 @@
           <button
             @click="createGatewayBackup"
             :disabled="creatingGatewayBackup"
-            class="inline-flex items-center px-4 py-1.5 bg-violet-600 border border-violet-600 rounded-lg text-xs font-medium text-white hover:bg-violet-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            class="inline-flex items-center px-4 py-1.5 bg-secondary-600 border border-secondary-600 rounded-lg text-xs font-medium text-white hover:bg-secondary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <ShieldCheckIcon v-if="!creatingGatewayBackup" class="h-3.5 w-3.5 mr-1.5" />
             <div v-else class="h-3.5 w-3.5 mr-1.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -206,15 +206,15 @@
       </div>
 
       <!-- Gateway Backup Info Banner -->
-      <div class="mb-6 p-3 bg-violet-50 dark:bg-violet-900/10 rounded-lg border border-violet-200 dark:border-violet-800">
-        <p class="text-xs text-violet-700 dark:text-violet-300">
+      <div class="mb-6 p-3 bg-secondary-50 dark:bg-secondary-900/10 rounded-lg border border-secondary-200 dark:border-secondary-800">
+        <p class="text-xs text-secondary-700 dark:text-secondary-300">
           Gateway backups include: NGINX configs, Let's Encrypt SSL certs, JWT keys, signing certificates, Web PKI, DKIM key, CoreDNS, dnsmasq, iptables, CrowdSec, Suricata, PostgreSQL config, and systemd services.
         </p>
       </div>
 
       <!-- Gateway Loading State -->
       <div v-if="gatewayLoading && !gatewayBackups.length" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-violet-600"></div>
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-secondary-600"></div>
       </div>
 
       <!-- Gateway Empty State -->
@@ -239,7 +239,7 @@
             <tr v-for="backup in gatewayBackups" :key="backup.name" class="hover:bg-surface-secondary transition-colors">
               <td class="px-6 py-4">
                 <div class="flex items-center space-x-2">
-                  <ShieldCheckIcon class="h-4 w-4 text-violet-500 flex-shrink-0" />
+                  <ShieldCheckIcon class="h-4 w-4 text-secondary-500 flex-shrink-0" />
                   <span class="text-sm font-medium text-text">{{ backup.name }}</span>
                 </div>
               </td>
@@ -252,7 +252,7 @@
                     :disabled="downloadingFiles[backup.name]"
                     class="inline-flex items-center px-2.5 py-1 bg-surface border border-border rounded-md text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
                   >
-                    <div v-if="downloadingFiles[backup.name]" class="h-3.5 w-3.5 mr-1 animate-spin rounded-full border-2 border-violet-600 border-t-transparent" />
+                    <div v-if="downloadingFiles[backup.name]" class="h-3.5 w-3.5 mr-1 animate-spin rounded-full border-2 border-secondary-600 border-t-transparent" />
                     <ArrowDownTrayIcon v-else class="h-3.5 w-3.5 mr-1" />
                     {{ downloadingFiles[backup.name] ? 'Downloading...' : 'Download' }}
                   </button>

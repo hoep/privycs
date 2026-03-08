@@ -129,7 +129,9 @@ func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request
 	// Reference is the LOCAL agent version (always up-to-date), not gateway compiled version
 	localVersion, localBuild := g.getLocalAgentVersion()
 
-	updateAvailable := agentVersion != localVersion || agentBuild != localBuild
+	// Compare only semantic version, not build number.
+	// Build numbers are per-compilation artifacts that differ even when code is identical.
+	updateAvailable := agentVersion != localVersion
 
 	checksum, fileSize, err := g.getAgentBinaryChecksum()
 	if err != nil {
@@ -365,7 +367,8 @@ func (g *Gateway) handleAllAgentsBinaryUpdateStatus(w http.ResponseWriter, r *ht
 	g.agentsMutex.RLock()
 	agentList := make([]map[string]interface{}, 0, len(g.agents))
 	for _, agent := range g.agents {
-		updateAvailable := agent.Version != localVersion || agent.BuildNumber != localBuild
+		// Compare only semantic version, not build number
+		updateAvailable := agent.Version != localVersion
 
 		entry := map[string]interface{}{
 			"agent_id":         agent.ID,

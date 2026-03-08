@@ -1826,7 +1826,7 @@
                 </router-link>
 
                 <!-- CrowdSec Summary -->
-                <router-link :to="{ path: '/security', query: { tab: 'bans' } }" class="block">
+                <router-link to="/security/bans" class="block">
                   <div class="flex items-center justify-between p-4 bg-surface-tertiary rounded-lg hover:bg-surface-hover transition-colors cursor-pointer group">
                     <div class="flex items-center space-x-3">
                       <ShieldExclamationIcon class="h-5 w-5 text-success-500" />
@@ -2243,6 +2243,7 @@
       @ban="handleBanFromAlert"
     />
   </div>
+
 </template>
 
 <script setup lang="ts">
@@ -2354,23 +2355,22 @@ const suricataHistoryData = ref([])
 const selectedTimeRange = ref('1d')
 const selectedDataSource = ref('consolidated')
 
-// Initialize activeTab from route query or default to 'metrics'
-const validTabs = ['metrics', 'bans', 'intrusion', 'analytics', 'audit', 'geo']
-const initialTab = route.query.tab as string
-const activeTab = ref(validTabs.includes(initialTab) ? initialTab : 'metrics')
+// Active tab (URL-synced via child route path)
+const validSecTabs = ['metrics', 'bans', 'intrusion', 'analytics', 'audit', 'geo']
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return validSecTabs.includes(segment) ? segment : 'metrics'
+}
+const activeTab = ref(getTabFromPath())
 
-// Watch for route query changes to update tab
-watch(() => route.query.tab, (newTab) => {
-  if (newTab && validTabs.includes(newTab as string)) {
-    activeTab.value = newTab as string
-  }
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab
 })
 
-// Update URL when tab changes (without navigation)
 watch(activeTab, (newTab) => {
-  if (newTab !== route.query.tab) {
-    router.replace({ query: { ...route.query, tab: newTab } })
-  }
+  const targetPath = `/security/${newTab}`
+  if (route.path !== targetPath) router.replace(targetPath)
   // Auto-run audit when switching to audit tab
   if (newTab === 'audit' && !auditRunning.value && auditData.value.lastRun === null) {
     runSecurityAudit()

@@ -33,7 +33,7 @@ func (g *Gateway) handleSyncOverlayClientRouting(agent *AgentConnection) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	logger.Info("Syncing overlay client routing for agent %s (WireGuard + OpenVPN)", agent.ID)
+	logger.Info("Syncing overlay client routing for agent %s (WireGuard + OpenVPN + IPSec)", agent.ID)
 
 	db := g.dbManager.GetDB()
 	wgSyncCount := 0
@@ -156,8 +156,92 @@ func (g *Gateway) handleSyncOverlayClientRouting(agent *AgentConnection) {
 		}
 	}
 
-	logger.Info("Overlay client routing sync completed for agent %s: %d WireGuard + %d OpenVPN clients synced",
+	// ============================================================================
+	// PART 3: Sync IPSec overlay clients with existing routing rules
+	// ============================================================================
+	// Delay IPSec sync to avoid race with SA monitor's initial burst.
+	// The SA monitor fires ipsec_client_connected for ALL existing SAs on startup,
+	// which triggers remove+setup cycles. If we fire sync simultaneously, the
+	// SA monitor's remove commands tear down what sync just set up.
+	// By waiting 15s, the SA monitor's initial burst settles and our sync
+	// acts as a reliable fallback for any commands that were lost.
+	go g.syncIPSecOverlayClientRouting(agent.ID)
+
+	logger.Info("Overlay client routing sync completed for agent %s: %d WireGuard + %d OpenVPN clients synced (IPSec sync scheduled with delay)",
 		agent.ID, wgSyncCount, ovpnSyncCount)
+}
+
+// syncIPSecOverlayClientRouting syncs IPSec overlay client routing with a delay.
+// It waits for the SA monitor's initial burst to settle, then sends setup commands.
+// This ensures routing is restored even if the SA monitor's commands were lost.
+func (g *Gateway) syncIPSecOverlayClientRouting(agentID string) {
+	// Wait for SA monitor's initial burst to settle
+	time.Sleep(15 * time.Second)
+
+	// Verify agent is still connected before proceeding
+	g.agentsMutex.RLock()
+	_, connected := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+	if !connected {
+		logger.Debug("Agent %s disconnected before IPSec routing sync could run", agentID)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	db := g.dbManager.GetDB()
+	ipsecSyncCount := 0
+
+	ipsecRows, err := db.QueryContext(ctx, `
+		SELECT
+			c.id AS connection_id,
+			c.connection_name,
+			c.virtual_ip,
+			COALESCE(c.virtual_ip_ipv6, '') AS virtual_ip_ipv6
+		FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE i.agent_id = $1
+			AND i.interface_role = 'overlay_clients'
+			AND c.is_connected = true
+			AND c.virtual_ip IS NOT NULL
+	`, agentID)
+
+	if err != nil {
+		logger.Error("Failed to query IPSec overlay client routing for agent %s: %v", agentID, err)
+		return
+	}
+	defer ipsecRows.Close()
+
+	for ipsecRows.Next() {
+		var connectionID int
+		var connectionName string
+		var clientVirtualIP string
+		var clientVirtualIPv6 string
+
+		if err := ipsecRows.Scan(&connectionID, &connectionName, &clientVirtualIP, &clientVirtualIPv6); err != nil {
+			logger.Error("Failed to scan IPSec routing row: %v", err)
+			continue
+		}
+
+		logger.Info("Syncing IPSec routing for connection %d (%s, vip=%s) on agent %s",
+			connectionID, connectionName, clientVirtualIP, agentID)
+
+		g.processIPSecAutoRouting(ctx, agentID, connectionID, clientVirtualIP, clientVirtualIPv6, connectionName)
+		ipsecSyncCount++
+
+		// Delay between commands to let the agent finish processing each one
+		// (agent takes 1-4s per routing setup due to ip rule/route operations)
+		time.Sleep(5 * time.Second)
+	}
+
+	if err := ipsecRows.Err(); err != nil {
+		logger.Error("Error iterating IPSec routing rows: %v", err)
+	}
+
+	if ipsecSyncCount > 0 {
+		logger.Info("IPSec overlay client routing sync completed for agent %s: %d connections synced", agentID, ipsecSyncCount)
+	}
 }
 
 // handleSyncOverlayHealthStatus receives health status from agent and updates database

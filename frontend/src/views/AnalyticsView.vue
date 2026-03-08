@@ -117,10 +117,12 @@
       </template>
     </div>
   </div>
+
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ChartBarIcon, ArrowPathIcon, ShieldCheckIcon, GlobeAltIcon, LockClosedIcon, UserGroupIcon } from '@heroicons/vue/24/outline'
 import SecurityAnalyticsTab from '@/components/analytics/SecurityAnalyticsTab.vue'
 import NetworkAnalyticsTab from '@/components/analytics/NetworkAnalyticsTab.vue'
@@ -128,8 +130,23 @@ import VpnAnalyticsTab from '@/components/analytics/VpnAnalyticsTab.vue'
 import PeerAnalyticsTab from '@/components/analytics/PeerAnalyticsTab.vue'
 import { apiRequest } from '@/config/api'
 
-// State
-const activeTab = ref('security')
+// Active tab (URL-synced via child route path)
+const route = useRoute()
+const router = useRouter()
+const analyticsTabs2 = ['security', 'network', 'vpn', 'peers']
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return analyticsTabs2.includes(segment) ? segment : 'security'
+}
+const activeTab = ref(getTabFromPath())
+watch(activeTab, (newTab) => {
+  const targetPath = `/analytics/${newTab}`
+  if (route.path !== targetPath) router.replace(targetPath)
+})
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab
+})
 const isLoading = ref(true)
 const isRefreshing = ref(false)
 const agents = ref([])

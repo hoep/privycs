@@ -566,7 +566,8 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 		       c.ike_sa_state, c.child_sa_state, c.rekey_time, c.user_id,
 		       COALESCE(c.device_type, 'mobile') as device_type,
 		       c.created_at, c.updated_at,
-		       i.interface_name, i.agent_id
+		       i.interface_name, i.agent_id,
+		       c.virtual_ip, COALESCE(i.interface_role, '') as interface_role
 		FROM ipsec_connections c
 		JOIN ipsec_interfaces i ON c.interface_id = i.id
 		WHERE 1=1
@@ -627,6 +628,7 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 			&conn.DeviceType,
 			&conn.CreatedAt, &conn.UpdatedAt,
 			&conn.InterfaceName, &conn.AgentID,
+			&conn.VirtualIP, &conn.InterfaceRole,
 		)
 		if err != nil {
 			log.Printf("ERROR: Failed to scan IPSec connection: %v", err)
@@ -649,7 +651,8 @@ func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecCon
 		       c.ike_sa_state, c.child_sa_state, c.rekey_time, c.user_id,
 		       COALESCE(c.device_type, 'mobile') as device_type,
 		       c.created_at, c.updated_at,
-		       i.interface_name, i.agent_id
+		       i.interface_name, i.agent_id,
+		       c.virtual_ip, COALESCE(i.interface_role, '') as interface_role
 		FROM ipsec_connections c
 		JOIN ipsec_interfaces i ON c.interface_id = i.id
 		WHERE c.id = $1
@@ -665,6 +668,7 @@ func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecCon
 		&conn.DeviceType,
 		&conn.CreatedAt, &conn.UpdatedAt,
 		&conn.InterfaceName, &conn.AgentID,
+		&conn.VirtualIP, &conn.InterfaceRole,
 	)
 	if err != nil {
 		return nil, err
@@ -770,6 +774,8 @@ func convertIPSecConnectionToResponse(conn IPSecConnection) IPSecConnectionRespo
 		ChildSAState:   conn.ChildSAState,
 		UserID:         conn.UserID,
 		DeviceType:     conn.DeviceType,
+		VirtualIP:      conn.VirtualIP,
+		InterfaceRole:  conn.InterfaceRole,
 		CreatedAt:      conn.CreatedAt,
 		UpdatedAt:      conn.UpdatedAt,
 	}

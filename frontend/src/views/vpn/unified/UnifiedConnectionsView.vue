@@ -1789,11 +1789,12 @@
     />
 
       </div>
+
 </template>
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import { useToast } from '@/composables/useToast'
 import { useGeolocation } from '@/composables/useGeolocation'
@@ -1870,8 +1871,24 @@ const tooltipVisible = ref(false)
 const tooltipGeoData = ref(null)
 const tooltipTargetElement = ref(null)
 
-// Tab state
-const activeTab = ref('connections')
+// Active tab (URL-synced via child route path)
+const route = useRoute()
+const connPathToTab = { 'overview': 'connections', 'templates': 'templates' }
+const connTabToPath = { 'connections': 'overview', 'templates': 'templates' }
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return connPathToTab[segment] || 'connections'
+}
+const activeTab = ref(getTabFromPath())
+watch(activeTab, (newTab) => {
+  const pathSegment = connTabToPath[newTab] || newTab
+  const targetPath = `/vpn/unified/connections/${pathSegment}`
+  if (route.path !== targetPath) router.replace(targetPath)
+})
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab
+})
 
 // Routing config modal
 const showRoutingConfig = ref(false)

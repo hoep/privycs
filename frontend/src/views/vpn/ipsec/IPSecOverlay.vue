@@ -897,10 +897,12 @@
       </Dialog>
     </TransitionRoot>
   </div>
+
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
 import {
   GlobeAltIcon,
@@ -953,8 +955,25 @@ import { apiRequest } from '@/config/api'
 
 const toast = useToast()
 
+// Active tab (URL-synced via child route path)
+const route = useRoute()
+const router = useRouter()
+const overlayTabs2 = ['providers', 'exits', 'clients']
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return overlayTabs2.includes(segment) ? segment : 'providers'
+}
+const activeTab = ref(getTabFromPath())
+watch(activeTab, (newTab) => {
+  const targetPath = `/vpn/ipsec/overlay/${newTab}`
+  if (route.path !== targetPath) router.replace(targetPath)
+})
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab
+})
+
 // State
-const activeTab = ref('providers')
 const providers = ref([])
 const exits = ref([])
 const agents = ref([])

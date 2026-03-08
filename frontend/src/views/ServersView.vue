@@ -203,7 +203,7 @@
             <!-- WireGuard Users -->
             <div
               class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors"
-              @click.stop="router.push('/vpn/wireguard/peers?tab=clients')"
+              @click.stop="router.push('/vpn/wireguard/peers/clients')"
             >
               <!-- WireGuard Official Logo (brand color: #88171A) -->
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="#88171A">
@@ -216,7 +216,7 @@
             <!-- WireGuard Exit Points -->
             <div
               class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors"
-              @click.stop="router.push('/vpn/wireguard/peers?tab=exitpoints')"
+              @click.stop="router.push('/vpn/wireguard/peers/exitpoints')"
             >
               <GlobeAltIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
               <span class="text-base font-bold text-text">
@@ -242,7 +242,7 @@
             <!-- OpenVPN Exit Points -->
             <div
               class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors"
-              @click.stop="router.push('/vpn/openvpn/clients?tab=exitpoints')"
+              @click.stop="router.push('/vpn/openvpn/clients/exit-points')"
             >
               <GlobeAltIcon class="h-4 w-4 text-primary-600 dark:text-primary-400" />
               <span class="text-base font-bold text-text">
@@ -349,29 +349,29 @@
       <div class="mb-1">
         <h3 class="text-2xl font-bold text-text mb-6">Quick Actions</h3>
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <router-link
-            to="/sites/add"
-            class="card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative"
+          <button
+            @click="activeTab = 'enrollment'"
+            class="card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative text-left"
           >
             <!-- Animated background gradient -->
             <div class="absolute inset-0 bg-surface-hover/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
 
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
-                <div class="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-xl group-hover:bg-info-200 dark:group-hover:bg-info-800/40 transition-colors">
+                <div class="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-xl group-hover:bg-primary-200 dark:group-hover:bg-primary-800/40 transition-colors">
                   <PlusIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-text group-hover:text-info-600 dark:group-hover:text-info-400 transition-colors">
+                  <h4 class="font-semibold text-text group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
                     Deploy New Site
                   </h4>
                   <p class="text-sm text-text-secondary">
-                    Add a new VPN site
+                    Enroll a new VPN site
                   </p>
                 </div>
               </div>
             </div>
-          </router-link>
+          </button>
 
           <button class="card p-6 hover:shadow-md transition-all cursor-pointer overflow-hidden relative">
             <div class="absolute inset-0 bg-surface-hover/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
@@ -398,11 +398,11 @@
 
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
-                <div class="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-xl group-hover:bg-success-200 dark:group-hover:bg-success-800/40 transition-colors">
+                <div class="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-xl group-hover:bg-primary-200 dark:group-hover:bg-primary-800/40 transition-colors">
                   <ChartBarIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-text group-hover:text-success-600 dark:group-hover:text-success-400 transition-colors">
+                  <h4 class="font-semibold text-text group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
                     View Analytics
                   </h4>
                   <p class="text-sm text-text-secondary">
@@ -418,11 +418,11 @@
 
             <div class="relative z-10">
               <div class="flex items-center space-x-4 mb-4">
-                <div class="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-xl group-hover:bg-warning-200 dark:group-hover:bg-warning-800/40 transition-colors">
+                <div class="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-xl group-hover:bg-secondary-200 dark:group-hover:bg-secondary-800/40 transition-colors">
                   <DocumentIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" />
                 </div>
                 <div>
-                  <h4 class="font-semibold text-text group-hover:text-warning-600 dark:group-hover:text-warning-400 transition-colors">
+                  <h4 class="font-semibold text-text group-hover:text-secondary-600 dark:group-hover:text-secondary-400 transition-colors">
                     Export Logs
                   </h4>
                   <p class="text-sm text-text-secondary">
@@ -443,13 +443,13 @@
             <ServerIcon class="mx-auto h-12 w-12 text-text-tertiary" />
             <h3 class="mt-4 text-lg font-medium text-text">No active agents</h3>
             <p class="mt-2 text-text-tertiary">Start by deploying your first VPN site agent.</p>
-            <router-link
-              to="/sites/add"
+            <button
+              @click="activeTab = 'enrollment'"
               class="mt-6 inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
             >
               <PlusIcon class="-ml-1 mr-2 h-5 w-5" />
               Deploy Site
-            </router-link>
+            </button>
           </div>
 
           <div v-else class="space-y-4">
@@ -740,11 +740,12 @@
       @config-updated="handleConfigUpdated"
     />
   </div>
+
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import {
   ServerIcon,
   GlobeAltIcon,
@@ -782,7 +783,25 @@ import { useChartTheme } from '@/composables/useChartTheme'
 const { themeColors: chartAccentColors } = useChartTheme()
 
 // Tab management
-const activeTab = ref('overview')
+const route = useRoute()
+// Path-to-tab mapping for /sites child routes
+const sitePathToTab: Record<string, string> = { 'overview': 'overview', 'site-health': 'health', 'enrollment': 'enrollment' }
+const siteTabToPath: Record<string, string> = { 'overview': 'overview', 'health': 'site-health', 'enrollment': 'enrollment' }
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return sitePathToTab[segment] || 'overview'
+}
+const activeTab = ref(getTabFromPath())
+
+watch(activeTab, (newTab) => {
+  const pathSegment = siteTabToPath[newTab] || newTab
+  const targetPath = `/sites/${pathSegment}`
+  if (route.path !== targetPath) router.replace(targetPath)
+})
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab
+})
 
 const siteTabs = computed(() => [
   { id: 'overview', name: 'Overview', icon: ServerIcon },
@@ -892,6 +911,12 @@ const loadBinaryUpdateStatus = async () => {
         }
         if (agent.update_state && agent.update_state !== 'complete' && agent.update_state !== 'failed') {
           serverStates[agent.agent_id] = agent.update_state
+        }
+        // Sync version/build into server cards so display updates after agent binary update
+        const server = servers.value.find((s: any) => s.id === agent.agent_id)
+        if (server && agent.agent_version) {
+          server.version = agent.agent_version
+          server.build_number = agent.agent_build || server.build_number
         }
       }
     }

@@ -165,8 +165,10 @@ type IPSecConnection struct {
 	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
 
 	// Computed fields
-	InterfaceName string `json:"interface_name,omitempty" db:"interface_name"`
-	AgentID       string `json:"agent_id,omitempty" db:"agent_id"`
+	InterfaceName string  `json:"interface_name,omitempty" db:"interface_name"`
+	AgentID       string  `json:"agent_id,omitempty" db:"agent_id"`
+	VirtualIP     *string `json:"virtual_ip,omitempty" db:"virtual_ip"`
+	InterfaceRole string  `json:"interface_role,omitempty" db:"interface_role"`
 }
 
 // ============================================================================
@@ -522,6 +524,8 @@ type IPSecConnectionResponse struct {
 	ChildSAState   *string    `json:"child_sa_state,omitempty"`
 	UserID         *string    `json:"user_id,omitempty"`
 	DeviceType     string     `json:"device_type"`
+	VirtualIP      *string    `json:"virtual_ip,omitempty"`
+	InterfaceRole  string     `json:"interface_role,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 }

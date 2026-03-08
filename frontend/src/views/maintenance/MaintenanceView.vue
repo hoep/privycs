@@ -1278,10 +1278,12 @@
       </Dialog>
     </TransitionRoot>
   </div>
+
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   WrenchScrewdriverIcon,
   ArrowPathIcon,
@@ -1343,7 +1345,24 @@ const maintenanceTabs = [
   },
 ]
 
-const activeTab = ref('aggregation')
+// Active tab (URL-synced via child route path)
+const route = useRoute()
+const router = useRouter()
+const maintenanceTabs2 = ['aggregation', 'database', 'backup']
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return maintenanceTabs2.includes(segment) ? segment : 'aggregation'
+}
+const activeTab = ref(getTabFromPath())
+watch(activeTab, (newTab) => {
+  const targetPath = `/maintenance/${newTab}`
+  if (route.path !== targetPath) router.replace(targetPath)
+})
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab
+})
+
 const loading = ref(false)
 const workerStatus = ref(null)
 const completeness = ref(null)

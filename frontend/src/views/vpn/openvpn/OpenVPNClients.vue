@@ -32,9 +32,6 @@
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
             </div>
-            <span class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/30 px-2.5 py-1 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-primary-700/10">
-              OpenVPN
-            </span>
             <!-- Add Client Dropdown -->
             <Menu as="div" class="relative inline-block text-left">
               <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">
@@ -150,9 +147,10 @@
       <!-- Standard Clients Tab Content -->
       <div v-if="activeTab === 'clients'">
         <!-- Stats Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- Total Clients -->
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Clients</p>
@@ -164,16 +162,18 @@
                 </div>
               </div>
             </div>
+            <p class="text-xs text-text-secondary truncate">All configured clients</p>
           </div>
           <div class="h-1 bg-primary-500"></div>
         </div>
 
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
+        <!-- Connected Clients -->
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected</p>
-                <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.connected }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected Clients</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
@@ -181,47 +181,52 @@
                 </div>
               </div>
             </div>
+            <p class="text-xs text-text-secondary truncate">Active connections</p>
           </div>
           <div class="h-1 bg-primary-500"></div>
         </div>
 
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
+        <!-- Disconnected Clients -->
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
             <div class="flex items-start justify-between">
               <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Disconnected</p>
-                <p class="mt-3 text-4xl font-bold text-text-secondary tabular-nums leading-tight">{{ stats.disconnected }}</p>
-              </div>
-              <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-surface-tertiary rounded-lg">
-                  <XCircleIcon class="h-7 w-7 text-text-secondary" />
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="h-1 bg-text-tertiary"></div>
-        </div>
-
-        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
-          <div class="p-6 h-[130px] flex flex-col justify-between">
-            <div class="flex items-start justify-between">
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Revoked</p>
-                <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.revoked }}</p>
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Disconnected Clients</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.disconnected }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
                 <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                  <NoSymbolIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  <XCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
                 </div>
               </div>
             </div>
+            <p class="text-xs text-text-secondary truncate">Offline clients</p>
+          </div>
+          <div class="h-1 bg-primary-500"></div>
+        </div>
+
+        <!-- Active Interfaces -->
+        <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Interfaces</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeInterfaceCount }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Running interfaces</p>
           </div>
           <div class="h-1 bg-primary-500"></div>
         </div>
       </div>
 
-      <!-- View Toggle Bar -->
-      <div class="flex items-center justify-between mb-6">
+      <!-- View Toggle and Filter Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div class="flex items-center space-x-2 flex-wrap gap-2">
           <!-- View Toggle -->
           <nav class="flex space-x-1" aria-label="View toggle">
@@ -250,17 +255,74 @@
               <Squares2X2Icon class="h-5 w-5" />
             </button>
           </nav>
+
+          <!-- Interface Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+              {{ clientInterfaceFilter !== 'all' ? getInterfaceName(clientInterfaceFilter) : 'All Interfaces' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="clientInterfaceFilter = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      All Interfaces
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-for="iface in clientAvailableInterfaces" :key="iface.id" v-slot="{ active }">
+                    <button @click="clientInterfaceFilter = iface.id" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      {{ iface.name }}
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+
+          <!-- Status Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+              {{ clientStatusFilter !== 'all' ? clientStatusFilter.charAt(0).toUpperCase() + clientStatusFilter.slice(1) : 'All Status' }}
+              <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="clientStatusFilter = 'all'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      All Status
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="clientStatusFilter = 'connected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      Connected
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="clientStatusFilter = 'disconnected'" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <XCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                      Disconnected
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
         </div>
-        <div class="flex items-center space-x-3">
-          <!-- Refresh -->
-          <button
-            @click="loadClients"
-            :disabled="loading"
-            class="inline-flex items-center px-3 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
-          >
-            <ArrowPathIcon :class="['h-4 w-4 mr-2', loading && 'animate-spin']" />
-            Refresh
-          </button>
+        <!-- Search -->
+        <div class="relative">
+          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
+          <input
+            v-model="clientSearchFilter"
+            type="text"
+            placeholder="Search clients..."
+            class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
+          />
         </div>
       </div>
 
@@ -313,15 +375,6 @@
                   <ChevronRightIcon class="h-5 w-5" />
                 </button>
               </div>
-              <!-- Refresh -->
-              <button
-                @click="loadClients"
-                :disabled="loading"
-                class="inline-flex items-center px-3 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors"
-              >
-                <ArrowPathIcon :class="['h-4 w-4 mr-2', loading && 'animate-spin']" />
-                Refresh
-              </button>
             </div>
           </div>
         </div>
@@ -2472,11 +2525,12 @@
       :is-visible="tooltipVisible"
     />
   </div>
+
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Dialog,
   DialogPanel,
@@ -2561,7 +2615,6 @@ import { useMassDeleteStore } from '@/stores/massDelete'
 
 // Toast notifications and dialog
 const toast = useToast()
-const route = useRoute()
 const { showConfirm } = useDialog()
 const massDeleteStore = useMassDeleteStore()
 
@@ -2614,11 +2667,49 @@ useOpenVPNWebSocket({
   }
 })
 
-// Tab State
-const activeTab = ref('clients')
+// Active tab (URL-synced via child route path)
+const route = useRoute()
+const router = useRouter()
+const ovpnPathToTab = { 'overview': 'clients', 'exit-points': 'exit-points', 'geo': 'geo', 'templates': 'templates' }
+const ovpnTabToPath = { 'clients': 'overview', 'exit-points': 'exit-points', 'geo': 'geo', 'templates': 'templates' }
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return ovpnPathToTab[segment] || 'clients'
+}
+const activeTab = ref(getTabFromPath())
+watch(activeTab, (newTab) => {
+  const pathSegment = ovpnTabToPath[newTab] || newTab
+  const targetPath = `/vpn/openvpn/clients/${pathSegment}`
+  if (route.path !== targetPath) router.replace(targetPath)
+})
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab
+})
 
 // View Mode State
 const clientsView = ref('table') // 'table' | 'cards'
+
+// Client Filters
+const clientSearchFilter = ref('')
+const clientInterfaceFilter = ref('all')
+const clientStatusFilter = ref('all')
+
+// Available interfaces for client filter
+const clientAvailableInterfaces = computed(() => {
+  const ifaceMap = new Map()
+  clients.value.forEach(c => {
+    if (c.interface_id && !ifaceMap.has(c.interface_id)) {
+      ifaceMap.set(c.interface_id, { id: c.interface_id, name: getInterfaceName(c.interface_id) })
+    }
+  })
+  return Array.from(ifaceMap.values()).sort((a, b) => a.name.localeCompare(b.name))
+})
+
+// Active interface count
+const activeInterfaceCount = computed(() => {
+  return interfaces.value.filter(i => i.interface_type === 'server').length
+})
 
 // Exit Points State
 const exitPoints = ref([])
@@ -2937,8 +3028,38 @@ const editVpnSubnet = computed(() => {
   return iface?.server_network || ''
 })
 
+// Filtered clients (search + interface + status)
+const filteredClients = computed(() => {
+  let result = [...clients.value]
+
+  if (clientSearchFilter.value) {
+    const search = clientSearchFilter.value.toLowerCase()
+    result = result.filter(c =>
+      c.client_name?.toLowerCase().includes(search) ||
+      c.common_name?.toLowerCase().includes(search) ||
+      c.real_address?.toLowerCase().includes(search) ||
+      c.virtual_address?.toLowerCase().includes(search) ||
+      getInterfaceName(c.interface_id)?.toLowerCase().includes(search)
+    )
+  }
+
+  if (clientInterfaceFilter.value !== 'all') {
+    result = result.filter(c => c.interface_id === clientInterfaceFilter.value)
+  }
+
+  if (clientStatusFilter.value !== 'all') {
+    if (clientStatusFilter.value === 'connected') {
+      result = result.filter(c => c.is_connected)
+    } else if (clientStatusFilter.value === 'disconnected') {
+      result = result.filter(c => !c.is_connected)
+    }
+  }
+
+  return result
+})
+
 const sortedClients = computed(() => {
-  return [...clients.value].sort((a, b) => {
+  return [...filteredClients.value].sort((a, b) => {
     let valA = a[sortColumn.value]
     let valB = b[sortColumn.value]
 

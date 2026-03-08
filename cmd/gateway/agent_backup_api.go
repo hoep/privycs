@@ -198,11 +198,12 @@ func (h *AgentBackupHandler) HandleListAgentBackups(w http.ResponseWriter, r *ht
 	agentID := r.URL.Query().Get("agent_id")
 	waitMode := r.URL.Query().Get("wait") == "true"
 
-	// Count real connected agents (exclude nil connections like virtual system agent)
+	// Count real connected agents (must be authenticated, not just have a non-nil Conn pointer).
+	// A closed WebSocket still has a non-nil Conn, so Authenticated is the reliable check.
 	connectedAgents := h.getAllAgents()
 	connectedCount := 0
 	for _, a := range connectedAgents {
-		if a != nil && a.Conn != nil {
+		if a != nil && a.Authenticated && a.Conn != nil {
 			connectedCount++
 		}
 	}
@@ -216,7 +217,7 @@ func (h *AgentBackupHandler) HandleListAgentBackups(w http.ResponseWriter, r *ht
 		go h.requestAgentBackupList(agent)
 	} else {
 		for _, agent := range connectedAgents {
-			if agent != nil && agent.Conn != nil {
+			if agent != nil && agent.Authenticated && agent.Conn != nil {
 				go h.requestAgentBackupList(agent)
 			}
 		}
@@ -245,8 +246,9 @@ func (h *AgentBackupHandler) HandleListAgentBackups(w http.ResponseWriter, r *ht
 		agentBackupCacheMutex.RUnlock()
 
 		// If cache already covers all agents, use short wait for refresh (5s).
-		// If cache is empty/partial, use longer wait (30s) for first population.
-		waitDuration := 30 * time.Second
+		// If cache is empty/partial, use moderate wait (10s) for first population.
+		// 30s was too long - agents may be busy processing routing commands on startup.
+		waitDuration := 10 * time.Second
 		if cachedCount >= targetAgents {
 			waitDuration = 5 * time.Second
 		}

@@ -230,17 +230,12 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		logger.Info("IPSec connection %d: VIP changed %s -> %s, setting up routing for new VIP (old VIP routing stays until old SA disconnects)", connectionID, oldVIP.String, clientVirtualIP)
 	} else if !routingStillIntact {
 		// Same VIP but routing might be stale (e.g., after system restart or
-		// previous cleanup failure): clean up current VIP routing to start fresh
-		logger.Info("IPSec connection %d: refreshing routing for VIP %s", connectionID, clientVirtualIP)
-		cleanupCmd := map[string]interface{}{
-			"command": "remove_ipsec_overlay_client_routing",
-			"args": map[string]interface{}{
-				"connection_id":     connectionID,
-				"client_virtual_ip": clientVirtualIP,
-			},
-		}
-		g.sendOverlayRoutingCommand(agent.ID, cleanupCmd)
-		time.Sleep(300 * time.Millisecond)
+		// previous cleanup failure). Skip the remove step because setup is
+		// idempotent (checks before insert, deletes before add in ip rules).
+		// Sending remove+setup causes a routing gap where the client has no
+		// routing, especially during startup when many commands are sent
+		// simultaneously and the agent processes them slowly (~1-4s each).
+		logger.Info("IPSec connection %d: will re-setup routing for VIP %s (idempotent, no remove needed)", connectionID, clientVirtualIP)
 	}
 
 	// Step 7: Set up routing for the current VIP.

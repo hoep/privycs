@@ -336,7 +336,7 @@ const loadServerCount = async () => {
 
   try {
     const data = await apiRequest('/api/servers')
-    serverCount.value = data.filter((s: any) => s.status === 'online').length
+    serverCount.value = data.filter((s: any) => s.connected || s.authenticated || s.status === 'online').length
   } catch (error) {
     console.error('Failed to load server count:', error)
   }
@@ -775,11 +775,6 @@ const navigationItems = computed(() => [
         to: '/vpn/ipsec/clients',
         icon: ArrowsRightLeftIcon,
         badge: ipsecConnectionCount.value > 0 ? ipsecConnectionCount.value.toString() : null,
-      },
-      {
-        name: 'IPSec Overlay',
-        to: '/vpn/ipsec/overlay',
-        icon: GlobeAltIcon,
       },
     ],
   },

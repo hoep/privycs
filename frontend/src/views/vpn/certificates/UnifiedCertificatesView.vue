@@ -1257,10 +1257,12 @@
       </Dialog>
     </TransitionRoot>
   </div>
+
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowLeftIcon,
   PlusIcon,
@@ -1316,9 +1318,28 @@ import {
 
 const { showToast } = useToast()
 
+// Active tab (URL-synced via child route path)
+const route = useRoute()
+const router = useRouter()
+const certPathToTab = { 'cas': 'cas', 'list': 'certificates' }
+const certTabToPath = { 'cas': 'cas', 'certificates': 'list' }
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return certPathToTab[segment] || 'cas'
+}
+const activeTab = ref(getTabFromPath())
+watch(activeTab, (newTab) => {
+  const pathSegment = certTabToPath[newTab] || newTab
+  const targetPath = `/vpn/certificates/${pathSegment}`
+  if (route.path !== targetPath) router.replace(targetPath)
+})
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab
+})
+
 // State
 const loading = ref(true)
-const activeTab = ref('cas')
 const selectedProtocol = ref('all')
 const searchQuery = ref('')
 

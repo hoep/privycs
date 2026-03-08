@@ -230,9 +230,9 @@
         <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
           <router-link
             to="/vpn/unified/interfaces"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer"
+            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
           >
-            <div class="p-6">
+            <div class="p-6 flex-grow">
               <div class="flex items-center space-x-4">
                 <div class="p-3 bg-primary-600 rounded-xl text-white">
                   <GlobeAltIcon class="h-6 w-6" />
@@ -243,16 +243,16 @@
                 </div>
               </div>
             </div>
-            <div class="h-1 bg-primary-500"></div>
+            <div class="h-1 bg-primary-500 mt-auto"></div>
           </router-link>
 
           <router-link
             to="/vpn/unified/connections"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer"
+            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
           >
-            <div class="p-6">
+            <div class="p-6 flex-grow">
               <div class="flex items-center space-x-4">
-                <div class="p-3 bg-info-600 rounded-xl text-white">
+                <div class="p-3 bg-secondary-600 rounded-xl text-white">
                   <UsersIcon class="h-6 w-6" />
                 </div>
                 <div>
@@ -261,16 +261,16 @@
                 </div>
               </div>
             </div>
-            <div class="h-1 bg-info-500"></div>
+            <div class="h-1 bg-secondary-500 mt-auto"></div>
           </router-link>
 
           <router-link
             to="/vpn/active-shields"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer"
+            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
           >
-            <div class="p-6">
+            <div class="p-6 flex-grow">
               <div class="flex items-center space-x-4">
-                <div class="p-3 bg-success-600 rounded-xl text-white">
+                <div class="p-3 bg-primary-600 rounded-xl text-white">
                   <ShieldCheckIcon class="h-6 w-6" />
                 </div>
                 <div>
@@ -279,14 +279,14 @@
                 </div>
               </div>
             </div>
-            <div class="h-1 bg-success-500"></div>
+            <div class="h-1 bg-primary-500 mt-auto"></div>
           </router-link>
 
           <router-link
             to="/vpn/unified/exits"
-            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer"
+            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
           >
-            <div class="p-6">
+            <div class="p-6 flex-grow">
               <div class="flex items-center space-x-4">
                 <div class="p-3 bg-secondary-600 rounded-xl text-white">
                   <ArrowsRightLeftIcon class="h-6 w-6" />
@@ -297,7 +297,7 @@
                 </div>
               </div>
             </div>
-            <div class="h-1 bg-secondary-500"></div>
+            <div class="h-1 bg-secondary-500 mt-auto"></div>
           </router-link>
         </div>
       </div>

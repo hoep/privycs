@@ -78,10 +78,12 @@
       </template>
     </div>
   </div>
+
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ShieldCheckIcon,
   ArrowPathIcon,
@@ -93,8 +95,23 @@ import NetworkAccessMatrix from '@/components/access/NetworkAccessMatrix.vue'
 import FirewallRulesView from '@/components/access/FirewallRulesView.vue'
 import AccessTopologyView from '@/components/access/AccessTopologyView.vue'
 
-// Active tab state
-const activeTab = ref('network-access')
+// Active tab (URL-synced via child route path)
+const route = useRoute()
+const router = useRouter()
+const aclTabs = ['network-access', 'firewall-rules', 'access-topology']
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return aclTabs.includes(segment) ? segment : 'network-access'
+}
+const activeTab = ref(getTabFromPath())
+watch(activeTab, (newTab) => {
+  const targetPath = `/access-control/${newTab}`
+  if (route.path !== targetPath) router.replace(targetPath)
+})
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab
+})
 const isLoading = ref(false)
 const isRefreshing = ref(false)
 

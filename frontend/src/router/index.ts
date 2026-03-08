@@ -66,6 +66,10 @@ const routes: RouteRecordRaw[] = [
   // Site Management
   {
     path: '/sites',
+    redirect: '/sites/overview'
+  },
+  {
+    path: '/sites/:tab(overview|site-health|enrollment)',
     name: 'Sites',
     component: () => import('@/views/ServersView.vue'),
     meta: {
@@ -262,6 +266,10 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/vpn/wireguard/peers',
+    redirect: '/vpn/wireguard/peers/clients'
+  },
+  {
+    path: '/vpn/wireguard/peers/:tab(clients|exitpoints|geo|templates)',
     name: 'WireGuardPeers',
     component: () => import('@/views/PeersView.vue'),
     meta: {
@@ -312,6 +320,10 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/vpn/openvpn/clients',
+    redirect: '/vpn/openvpn/clients/overview'
+  },
+  {
+    path: '/vpn/openvpn/clients/:tab(overview|exit-points|geo|templates)',
     name: 'OpenVPNClients',
     component: () => import('@/views/vpn/openvpn/OpenVPNClients.vue'),
     meta: {
@@ -358,6 +370,10 @@ const routes: RouteRecordRaw[] = [
   // Unified Certificates Management (OpenVPN + IPSec)
   {
     path: '/vpn/certificates',
+    redirect: '/vpn/certificates/cas'
+  },
+  {
+    path: '/vpn/certificates/:tab(cas|list)',
     name: 'UnifiedCertificates',
     component: () => import('@/views/vpn/certificates/UnifiedCertificatesView.vue'),
     meta: {
@@ -407,6 +423,10 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/vpn/ipsec/clients',
+    redirect: '/vpn/ipsec/clients/overview'
+  },
+  {
+    path: '/vpn/ipsec/clients/:tab(overview|exitpoints|geo|templates)',
     name: 'IPSecClients',
     component: () => import('@/views/vpn/ipsec/IPSecClients.vue'),
     meta: {
@@ -427,16 +447,6 @@ const routes: RouteRecordRaw[] = [
       title: 'IPSec Client Detail'
     }
   },
-  {
-    path: '/vpn/ipsec/overlay',
-    name: 'IPSecOverlay',
-    component: () => import('@/views/vpn/ipsec/IPSecOverlay.vue'),
-    meta: {
-      requiresAuth: true,
-      title: 'IPSec Overlay'
-    }
-  },
-
   // ============================================================================
   // UNIFIED VPN MANAGEMENT (Protocol-Agnostic)
   // ============================================================================
@@ -475,6 +485,10 @@ const routes: RouteRecordRaw[] = [
   // Unified VPN Connections (WireGuard Peers + OpenVPN Clients combined)
   {
     path: '/vpn/unified/connections',
+    redirect: '/vpn/unified/connections/overview'
+  },
+  {
+    path: '/vpn/unified/connections/:tab(overview|templates)',
     name: 'UnifiedConnections',
     component: () => import('@/views/vpn/unified/UnifiedConnectionsView.vue'),
     meta: {
@@ -543,6 +557,10 @@ const routes: RouteRecordRaw[] = [
   // User Management
   {
     path: '/users',
+    redirect: '/users/list'
+  },
+  {
+    path: '/users/:tab(list|groups|devices)',
     name: 'Users',
     component: () => import('@/views/UsersView.vue'),
     meta: {
@@ -553,6 +571,10 @@ const routes: RouteRecordRaw[] = [
   // Access Control
   {
     path: '/access-control',
+    redirect: '/access-control/network-access'
+  },
+  {
+    path: '/access-control/:tab(network-access|firewall-rules|access-topology)',
     name: 'AccessControl',
     component: () => import('@/views/AccessControlView.vue'),
     meta: {
@@ -563,6 +585,10 @@ const routes: RouteRecordRaw[] = [
   // Security Center
   {
     path: '/security',
+    redirect: '/security/metrics'
+  },
+  {
+    path: '/security/:tab(metrics|bans|intrusion|analytics|audit|geo)',
     name: 'Security',
     component: () => import('@/views/SecurityView.vue'),
     meta: {
@@ -583,6 +609,10 @@ const routes: RouteRecordRaw[] = [
   // Analytics Center
   {
     path: '/analytics',
+    redirect: '/analytics/security'
+  },
+  {
+    path: '/analytics/:tab(security|network|vpn|peers)',
     name: 'Analytics',
     component: () => import('@/views/AnalyticsView.vue'),
     meta: {
@@ -590,15 +620,10 @@ const routes: RouteRecordRaw[] = [
       title: 'Analytics'
     }
   },
-  // Site Health Monitoring (Agent→Gateway Connectivity)
+  // Site Health - redirect to /sites/site-health child route
   {
     path: '/sites/health',
-    name: 'SiteHealth',
-    component: () => import('@/views/servers/SiteHealth.vue'),
-    meta: {
-      requiresAuth: true,
-      title: 'Site Health'
-    }
+    redirect: '/sites/site-health'
   },
   // Connectivity (Routing Architecture)
   {
@@ -671,15 +696,10 @@ const routes: RouteRecordRaw[] = [
       title: 'Service Discovery'
     }
   },
-  // Access Control
+  // Legacy redirect - access control moved to /access-control
   {
     path: '/access',
-    name: 'AccessControl',
-    component: () => import('@/views/AccessControlView.vue'),
-    meta: {
-      requiresAuth: true,
-      title: 'Access Control'
-    }
+    redirect: '/access-control'
   },
   // Documentation
   {
@@ -694,6 +714,10 @@ const routes: RouteRecordRaw[] = [
   // Maintenance (System & Worker Management)
   {
     path: '/maintenance',
+    redirect: '/maintenance/aggregation'
+  },
+  {
+    path: '/maintenance/:tab(aggregation|database|backup)',
     name: 'Maintenance',
     component: () => import('@/views/maintenance/MaintenanceView.vue'),
     meta: {

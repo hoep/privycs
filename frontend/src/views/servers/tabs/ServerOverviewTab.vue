@@ -223,91 +223,6 @@
         </div>
       </div>
     </div>
-
-    <!-- Active Interfaces Section -->
-    <div class="card p-6">
-      <div class="flex items-center justify-between mb-6">
-        <div class="flex items-center space-x-3">
-          <div class="p-2 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-            <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-          </div>
-          <div>
-            <h3 class="text-lg font-semibold text-text">VPN Interfaces</h3>
-            <p class="mt-1 text-sm text-text-tertiary">{{ interfaces.length }} interface(s) total</p>
-          </div>
-        </div>
-        <router-link
-          to="/interfaces"
-          class="text-sm text-primary-600 dark:text-primary-400 hover:text-info-700 dark:hover:text-info-300 font-medium flex items-center space-x-1"
-        >
-          <span>Manage</span>
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-          </svg>
-        </router-link>
-      </div>
-
-      <div v-if="interfaces.length === 0" class="text-center py-12">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-surface-secondary mb-4">
-          <GlobeAltIcon class="h-8 w-8 text-text-tertiary" />
-        </div>
-        <h4 class="text-sm font-medium text-text">No active interfaces</h4>
-        <p class="mt-2 text-sm text-text-tertiary">
-          Configure VPN interfaces in the Configuration tab
-        </p>
-      </div>
-
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div
-          v-for="iface in interfaces"
-          :key="iface.name"
-          class="group relative bg-surface-secondary rounded-lg p-4 border border-border hover:border-secondary-300 dark:hover:border-secondary-600 transition-all duration-200"
-        >
-          <div class="flex items-start justify-between mb-3">
-            <div class="flex items-center space-x-3">
-              <div class="relative">
-                <div class="w-10 h-10 bg-primary-100 dark:bg-primary-900/30 rounded-lg flex items-center justify-center">
-                  <GlobeAltIcon class="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                </div>
-                <div class="absolute -top-1 -right-1 w-3 h-3 bg-success-500 rounded-full animate-pulse border-2 border-surface"></div>
-              </div>
-              <div>
-                <h4 class="font-semibold text-text">{{ iface.name }}</h4>
-                <span class="text-xs px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
-                  {{ iface.type || 'WireGuard' }}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div class="space-y-3">
-            <div>
-              <span class="text-xs text-text-tertiary uppercase tracking-wide">Addresses</span>
-              <div class="mt-1.5 space-y-1">
-                <template v-if="Array.isArray(iface.address)">
-                  <div v-for="(addr, idx) in iface.address" :key="idx"
-                    class="text-xs font-mono text-text bg-surface-tertiary px-2 py-1 rounded inline-block mr-1 mb-1">
-                    {{ addr }}
-                  </div>
-                </template>
-                <div v-else class="text-xs font-mono text-text bg-surface-tertiary px-2 py-1 rounded inline-block">
-                  {{ iface.address }}
-                </div>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-border">
-              <div>
-                <span class="text-xs text-text-tertiary uppercase tracking-wide">Port</span>
-                <p class="text-sm font-semibold text-text mt-1">{{ iface.listen_port }}</p>
-              </div>
-              <div>
-                <span class="text-xs text-text-tertiary uppercase tracking-wide">Peers</span>
-                <p class="text-sm font-semibold text-text mt-1">{{ iface.peer_count || 0 }}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -315,8 +230,7 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import {
   CpuChipIcon,
-  ArrowDownTrayIcon,
-  GlobeAltIcon
+  ArrowDownTrayIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
 import { useTheme } from '@/composables/useTheme'
@@ -330,7 +244,6 @@ const props = defineProps<{
 
 const { isDark } = useTheme()
 const loading = ref(true)
-const interfaces = ref([])
 
 // History arrays for charts (last 150 values for 5min window at 2s interval)
 const cpuHistory = ref<number[]>([])
@@ -461,16 +374,6 @@ const loadBandwidth = async () => {
   }
 }
 
-// Load interfaces from database
-const loadInterfaces = async () => {
-  try {
-    const data = await apiRequest('/api/v1/interfaces')
-    interfaces.value = data || []
-  } catch (error) {
-    console.error('Failed to load interfaces:', error)
-  }
-}
-
 // Unified metrics loading function
 const loadAllMetrics = async (showLoading = false) => {
   if (showLoading) {
@@ -478,8 +381,7 @@ const loadAllMetrics = async (showLoading = false) => {
   }
   await Promise.all([
     loadSystemMetrics(),
-    loadBandwidth(),
-    loadInterfaces()
+    loadBandwidth()
   ])
   loading.value = false
 }

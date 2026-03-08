@@ -438,6 +438,9 @@
                     </button>
                   </th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    IP Address
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Endpoint
                   </th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
@@ -477,6 +480,9 @@
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="text-sm text-text">{{ peer.interface_name }}</div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap">
+                    <code class="text-sm font-mono text-text">{{ extractPeerIP(peer) || '-' }}</code>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div
@@ -2441,6 +2447,7 @@
     @close="showAllowedIpsGenerator = false"
     @apply="handleAllowedIpsGenerated"
   />
+
 </template>
 
 <script setup lang="ts">
@@ -2540,9 +2547,6 @@ interface InterfaceData {
   status: string
 }
 
-const router = useRouter()
-const route = useRoute()
-
 const peers = ref<Peer[]>([])
 const interfaces = ref<InterfaceData[]>([])
 const loading = ref(false)
@@ -2551,8 +2555,24 @@ const error = ref('')
 // View mode (table or cards)
 const viewMode = ref<'table' | 'cards' | 'geo'>('table')
 
-// Active tab
-const activeTab = ref<'clients' | 'exitpoints' | 'geo' | 'templates'>('clients')
+// Active tab (URL-synced via child route path)
+const route = useRoute()
+const router = useRouter()
+const peerPathToTab: Record<string, string> = { 'clients': 'clients', 'exitpoints': 'exitpoints', 'geo': 'geo', 'templates': 'templates' }
+const getTabFromPath = () => {
+  const segment = route.path.split('/').filter(Boolean).pop() || ''
+  return peerPathToTab[segment] || 'clients'
+}
+const activeTab = ref<'clients' | 'exitpoints' | 'geo' | 'templates'>(getTabFromPath() as any)
+
+watch(activeTab, (newTab) => {
+  const targetPath = `/vpn/wireguard/peers/${newTab}`
+  if (route.path !== targetPath) router.replace(targetPath)
+})
+watch(() => route.path, () => {
+  const tab = getTabFromPath()
+  if (tab !== activeTab.value) activeTab.value = tab as any
+})
 
 // Exit Points tab state
 const exitPointsViewMode = ref<'table' | 'cards' | 'geo' | 'history'>('table')
@@ -3187,6 +3207,25 @@ const formatBytes = (bytes: number): string => {
 const truncateKey = (key: string) => {
   if (!key) return 'N/A'
   return `${key.substring(0, 12)}...${key.substring(key.length - 12)}`
+}
+
+const extractPeerIP = (peer: any) => {
+  const ips = peer.allowed_ips
+  if (!ips) return null
+  const list = Array.isArray(ips) ? ips : String(ips).split(',')
+  for (const entry of list) {
+    const trimmed = entry.trim()
+    if (trimmed.includes('.') && (trimmed.endsWith('/32') || !trimmed.includes('/'))) {
+      return trimmed.replace('/32', '')
+    }
+  }
+  for (const entry of list) {
+    const trimmed = entry.trim()
+    if (trimmed.includes(':') && (trimmed.endsWith('/128') || !trimmed.includes('/'))) {
+      return trimmed.replace('/128', '')
+    }
+  }
+  return list[0]?.trim() || null
 }
 
 const copyToClipboard = async (text: string) => {
@@ -4576,12 +4615,6 @@ const AUTO_REFRESH_INTERVAL = 30000
 let refreshIntervalId: ReturnType<typeof setInterval> | null = null
 
 onMounted(async () => {
-  // Check for tab query parameter
-  const tabParam = route.query.tab as string
-  if (tabParam === 'clients' || tabParam === 'exitpoints' || tabParam === 'geo' || tabParam === 'templates') {
-    activeTab.value = tabParam
-  }
-
   await loadPeers()
   await loadUsers()
   await loadAllTemplates() // Load templates for badge count
