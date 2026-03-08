@@ -138,6 +138,8 @@ type Gateway struct {
 	ipChangeRerouter *ClientIPChangeRerouter
 	// Service discovery health check scheduler
 	serviceHealthScheduler *ServiceHealthScheduler
+	// NAT Traversal STUN/TURN relay server
+	natTraversalServer *NATTraversalServer
 }
 
 // ipsecPendingDisconnect tracks a pending routing teardown with the VIPs that routing was set up for

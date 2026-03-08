@@ -92,6 +92,7 @@ privycs
 privycs-*
 !privycs-start.sh
 !privycs-stop.sh
+!.build-number-privycs-connect
 
 # Documentation build
 docs/_build/

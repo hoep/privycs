@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"time"
 
@@ -82,6 +83,27 @@ func (g *Gateway) startBackgroundServices() {
 	if g.serviceHealthScheduler != nil {
 		g.serviceHealthScheduler.Start()
 	}
+
+	// Start NAT traversal STUN/TURN server if configured
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		cfg, err := g.GetNATTraversalConfig(ctx)
+		if err != nil {
+			log.Printf("[Gateway] Failed to load NAT traversal config: %v", err)
+			return
+		}
+		if cfg.STUNEnabled || cfg.TURNEnabled {
+			credSvc := NewNATTraversalCredentialService(g)
+			server := NewNATTraversalServer(*cfg, credSvc)
+			if err := server.Start(); err != nil {
+				log.Printf("[Gateway] Failed to start NAT traversal server: %v", err)
+				return
+			}
+			g.natTraversalServer = server
+			log.Printf("[Gateway] NAT traversal STUN/TURN server started")
+		}
+	}()
 
 	// Trigger missing routing for already-connected OpenVPN clients after startup
 	// This handles cases where clients were connected before gateway restart
@@ -199,6 +221,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 
 	// Service Discovery API (service catalog with health checks and split-DNS)
 	g.registerServiceDiscoveryRoutes(router, authMiddleware)
+
+	// NAT Traversal STUN/TURN relay API
+	g.registerNATTraversalRoutes(router, authMiddleware)
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups

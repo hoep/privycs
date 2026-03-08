@@ -1,0 +1,308 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+)
+
+// ============================================================================
+// NAT TRAVERSAL DATABASE OPERATIONS
+// ============================================================================
+
+// GetNATTraversalConfig retrieves the global NAT traversal configuration (singleton row id=1)
+func (g *Gateway) GetNATTraversalConfig(ctx context.Context) (*NATTraversalConfig, error) {
+	db := g.dbManager.GetDB()
+	var cfg NATTraversalConfig
+
+	err := db.QueryRowContext(ctx, `
+		SELECT id, stun_enabled, stun_port,
+			turn_enabled, turn_relay_port_min, turn_relay_port_max,
+			turn_tls_enabled, turn_tls_port,
+			COALESCE(turn_external_ip, '') AS turn_external_ip,
+			COALESCE(turn_realm, '') AS turn_realm,
+			turn_max_relay_bandwidth_mbps, turn_max_allocations,
+			turn_credential_ttl_seconds,
+			COALESCE(turn_shared_secret, '') AS turn_shared_secret,
+			created_at, updated_at
+		FROM nat_traversal_config
+		WHERE id = 1
+	`).Scan(
+		&cfg.ID, &cfg.STUNEnabled, &cfg.STUNPort,
+		&cfg.TURNEnabled, &cfg.TURNRelayPortMin, &cfg.TURNRelayPortMax,
+		&cfg.TURNTLSEnabled, &cfg.TURNTLSPort,
+		&cfg.TURNExternalIP, &cfg.TURNRealm,
+		&cfg.TURNMaxRelayBandwidthMbps, &cfg.TURNMaxAllocations,
+		&cfg.TURNCredentialTTLSeconds,
+		&cfg.TURNSharedSecret,
+		&cfg.CreatedAt, &cfg.UpdatedAt,
+	)
+	if err == sql.ErrNoRows {
+		// Return defaults if no row exists
+		return &NATTraversalConfig{
+			ID: 1,
+			NATTraversalSTUNConfig: NATTraversalSTUNConfig{
+				STUNEnabled: true,
+				STUNPort:    3478,
+			},
+			NATTraversalTURNConfig: NATTraversalTURNConfig{
+				TURNEnabled:               false,
+				TURNRelayPortMin:          49152,
+				TURNRelayPortMax:          65535,
+				TURNTLSPort:               5349,
+				TURNMaxRelayBandwidthMbps: 100,
+				TURNMaxAllocations:        500,
+				TURNCredentialTTLSeconds:  86400,
+			},
+		}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get NAT traversal config: %w", err)
+	}
+	return &cfg, nil
+}
+
+// UpdateNATTraversalConfig updates the global NAT traversal configuration
+func (g *Gateway) UpdateNATTraversalConfig(ctx context.Context, req *NATTraversalConfigUpdateRequest) (*NATTraversalConfig, error) {
+	db := g.dbManager.GetDB()
+
+	_, err := db.ExecContext(ctx, `
+		UPDATE nat_traversal_config SET
+			stun_enabled = COALESCE($1, stun_enabled),
+			stun_port = COALESCE($2, stun_port),
+			turn_enabled = COALESCE($3, turn_enabled),
+			turn_relay_port_min = COALESCE($4, turn_relay_port_min),
+			turn_relay_port_max = COALESCE($5, turn_relay_port_max),
+			turn_tls_enabled = COALESCE($6, turn_tls_enabled),
+			turn_tls_port = COALESCE($7, turn_tls_port),
+			turn_external_ip = COALESCE($8, turn_external_ip),
+			turn_realm = COALESCE($9, turn_realm),
+			turn_max_relay_bandwidth_mbps = COALESCE($10, turn_max_relay_bandwidth_mbps),
+			turn_max_allocations = COALESCE($11, turn_max_allocations),
+			turn_credential_ttl_seconds = COALESCE($12, turn_credential_ttl_seconds),
+			updated_at = NOW()
+		WHERE id = 1
+	`,
+		req.STUNEnabled, req.STUNPort,
+		req.TURNEnabled, req.TURNRelayPortMin, req.TURNRelayPortMax,
+		req.TURNTLSEnabled, req.TURNTLSPort,
+		req.TURNExternalIP, req.TURNRealm,
+		req.TURNMaxRelayBandwidthMbps, req.TURNMaxAllocations,
+		req.TURNCredentialTTLSeconds,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update NAT traversal config: %w", err)
+	}
+
+	return g.GetNATTraversalConfig(ctx)
+}
+
+// SetTURNSharedSecret stores the encrypted shared secret for TURN credential generation
+func (g *Gateway) SetTURNSharedSecret(ctx context.Context, encryptedSecret string) error {
+	db := g.dbManager.GetDB()
+	_, err := db.ExecContext(ctx, `
+		UPDATE nat_traversal_config SET turn_shared_secret = $1, updated_at = NOW() WHERE id = 1
+	`, encryptedSecret)
+	return err
+}
+
+// ============================================================================
+// PER-AGENT TCP TUNNEL CONFIG
+// ============================================================================
+
+// GetNATTraversalAgentConfig retrieves TCP tunnel config for a specific agent
+func (g *Gateway) GetNATTraversalAgentConfig(ctx context.Context, agentID string) (*NATTraversalAgentConfig, error) {
+	db := g.dbManager.GetDB()
+	var cfg NATTraversalAgentConfig
+
+	err := db.QueryRowContext(ctx, `
+		SELECT id, agent_id, tcp_tunnel_enabled, tcp_tunnel_port, created_at, updated_at
+		FROM nat_traversal_agent_config
+		WHERE agent_id = $1
+	`, agentID).Scan(
+		&cfg.ID, &cfg.AgentID, &cfg.TCPTunnelEnabled, &cfg.TCPTunnelPort,
+		&cfg.CreatedAt, &cfg.UpdatedAt,
+	)
+	if err == sql.ErrNoRows {
+		return &NATTraversalAgentConfig{
+			AgentID:          agentID,
+			TCPTunnelEnabled: false,
+			TCPTunnelPort:    8443,
+		}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get agent TCP tunnel config: %w", err)
+	}
+	return &cfg, nil
+}
+
+// UpsertNATTraversalAgentConfig creates or updates TCP tunnel config for an agent
+func (g *Gateway) UpsertNATTraversalAgentConfig(ctx context.Context, agentID string, enabled bool, port int) (*NATTraversalAgentConfig, error) {
+	db := g.dbManager.GetDB()
+
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO nat_traversal_agent_config (agent_id, tcp_tunnel_enabled, tcp_tunnel_port)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (agent_id) DO UPDATE SET
+			tcp_tunnel_enabled = EXCLUDED.tcp_tunnel_enabled,
+			tcp_tunnel_port = EXCLUDED.tcp_tunnel_port,
+			updated_at = NOW()
+	`, agentID, enabled, port)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upsert agent TCP tunnel config: %w", err)
+	}
+
+	return g.GetNATTraversalAgentConfig(ctx, agentID)
+}
+
+// ============================================================================
+// CREDENTIALS
+// ============================================================================
+
+// CreateNATTraversalCredential stores a new TURN credential
+func (g *Gateway) CreateNATTraversalCredential(ctx context.Context, cred *NATTraversalCredential) error {
+	db := g.dbManager.GetDB()
+
+	return db.QueryRowContext(ctx, `
+		INSERT INTO nat_traversal_credentials (username, credential, user_id, agent_id, peer_id, protocol, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id, created_at
+	`,
+		cred.Username, cred.Credential, cred.UserID, cred.AgentID,
+		cred.PeerID, cred.Protocol, cred.ExpiresAt,
+	).Scan(&cred.ID, &cred.CreatedAt)
+}
+
+// CleanExpiredCredentials removes expired TURN credentials
+func (g *Gateway) CleanExpiredCredentials(ctx context.Context) (int64, error) {
+	db := g.dbManager.GetDB()
+	result, err := db.ExecContext(ctx, `
+		DELETE FROM nat_traversal_credentials WHERE expires_at < NOW()
+	`)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+// ============================================================================
+// SESSIONS
+// ============================================================================
+
+// CreateNATTraversalSession records a new relay session
+func (g *Gateway) CreateNATTraversalSession(ctx context.Context, session *NATTraversalSession) error {
+	db := g.dbManager.GetDB()
+
+	return db.QueryRowContext(ctx, `
+		INSERT INTO nat_traversal_sessions
+			(credential_id, agent_id, client_ip, client_port, relay_ip, relay_port,
+			 peer_ip, peer_port, protocol, nat_type, connection_method)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		RETURNING id, started_at
+	`,
+		session.CredentialID, session.AgentID, session.ClientIP, session.ClientPort,
+		session.RelayIP, session.RelayPort, session.PeerIP, session.PeerPort,
+		session.Protocol, session.NATType, session.ConnectionMethod,
+	).Scan(&session.ID, &session.StartedAt)
+}
+
+// EndNATTraversalSession marks a session as ended and updates byte counters
+func (g *Gateway) EndNATTraversalSession(ctx context.Context, sessionID int, bytesRx, bytesTx int64) error {
+	db := g.dbManager.GetDB()
+	_, err := db.ExecContext(ctx, `
+		UPDATE nat_traversal_sessions
+		SET ended_at = NOW(), bytes_relayed_rx = $2, bytes_relayed_tx = $3
+		WHERE id = $1
+	`, sessionID, bytesRx, bytesTx)
+	return err
+}
+
+// GetActiveNATTraversalSessions retrieves all active (non-ended) relay sessions
+func (g *Gateway) GetActiveNATTraversalSessions(ctx context.Context, agentID string) ([]NATTraversalSession, error) {
+	db := g.dbManager.GetDB()
+
+	query := `
+		SELECT id, credential_id, agent_id, client_ip, client_port,
+			COALESCE(relay_ip, '') AS relay_ip, COALESCE(relay_port, 0) AS relay_port,
+			COALESCE(peer_ip, '') AS peer_ip, COALESCE(peer_port, 0) AS peer_port,
+			COALESCE(protocol, '') AS protocol, COALESCE(nat_type, '') AS nat_type,
+			connection_method, bytes_relayed_rx, bytes_relayed_tx,
+			started_at, ended_at
+		FROM nat_traversal_sessions
+		WHERE ended_at IS NULL
+	`
+	args := []interface{}{}
+
+	if agentID != "" {
+		query += " AND agent_id = $1"
+		args = append(args, agentID)
+	}
+	query += " ORDER BY started_at DESC"
+
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query active sessions: %w", err)
+	}
+	defer rows.Close()
+
+	var sessions []NATTraversalSession
+	for rows.Next() {
+		var s NATTraversalSession
+		if err := rows.Scan(
+			&s.ID, &s.CredentialID, &s.AgentID, &s.ClientIP, &s.ClientPort,
+			&s.RelayIP, &s.RelayPort, &s.PeerIP, &s.PeerPort,
+			&s.Protocol, &s.NATType, &s.ConnectionMethod,
+			&s.BytesRelayedRx, &s.BytesRelayedTx,
+			&s.StartedAt, &s.EndedAt,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan session: %w", err)
+		}
+		sessions = append(sessions, s)
+	}
+	return sessions, nil
+}
+
+// ForceEndNATTraversalSession force-closes a relay session
+func (g *Gateway) ForceEndNATTraversalSession(ctx context.Context, sessionID int) error {
+	db := g.dbManager.GetDB()
+	result, err := db.ExecContext(ctx, `
+		UPDATE nat_traversal_sessions SET ended_at = NOW() WHERE id = $1 AND ended_at IS NULL
+	`, sessionID)
+	if err != nil {
+		return err
+	}
+	affected, _ := result.RowsAffected()
+	if affected == 0 {
+		return fmt.Errorf("session %d not found or already ended", sessionID)
+	}
+	return nil
+}
+
+// GetNATTraversalSessionStats returns aggregate stats for active sessions
+func (g *Gateway) GetNATTraversalSessionStats(ctx context.Context) (activeCount int, totalBytesRelayed int64, err error) {
+	db := g.dbManager.GetDB()
+	err = db.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(bytes_relayed_rx + bytes_relayed_tx), 0)
+		FROM nat_traversal_sessions
+		WHERE ended_at IS NULL
+	`).Scan(&activeCount, &totalBytesRelayed)
+	return
+}
+
+// ============================================================================
+// CLEANUP
+// ============================================================================
+
+// CleanOldNATTraversalSessions removes ended sessions older than the given duration
+func (g *Gateway) CleanOldNATTraversalSessions(ctx context.Context, olderThan time.Duration) (int64, error) {
+	db := g.dbManager.GetDB()
+	cutoff := time.Now().Add(-olderThan)
+	result, err := db.ExecContext(ctx, `
+		DELETE FROM nat_traversal_sessions WHERE ended_at IS NOT NULL AND ended_at < $1
+	`, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}

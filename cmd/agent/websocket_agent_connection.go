@@ -390,6 +390,9 @@ func (w *WebSocketAgent) messageHandler() {
 		// Agent Binary Self-Update (gateway pushes new binary)
 		case "agent_binary_update":
 			go w.handleAgentBinaryUpdate(msg)
+		// TCP Tunnel for NAT Traversal (WireGuard UDP-over-TCP)
+		case "tcp_tunnel_config_sync":
+			w.handleTCPTunnelConfigSync(msg)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

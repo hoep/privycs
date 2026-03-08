@@ -1,5 +1,5 @@
 # .goreleaser.yml
-# Minimal configuration for GoReleaser to build agent and gateway.
+# Configuration for GoReleaser to build agent, gateway, and privycs-connect.
 # Note: GitHub Actions workflow handles 4-component version conversion (v0.7.1.193 -> v0.7.1+193)
 
 before:
@@ -29,6 +29,21 @@ builds:
       - amd64
       - arm64
 
+  - id: privycs-connect
+    binary: privycs-connect
+    main: ./cmd/privycs-connect/
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+
 archives:
   - id: agent_archive
     builds: [agent]
@@ -40,6 +55,15 @@ archives:
     builds: [gateway]
     name_template: >-
       {{ .ProjectName }}_gateway_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    format: tar.gz
+
+  - id: connect_archive
+    builds: [privycs-connect]
+    name_template: >-
+      privycs-connect_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    format_overrides:
+      - goos: windows
+        format: zip
     format: tar.gz
 
 nfpms:

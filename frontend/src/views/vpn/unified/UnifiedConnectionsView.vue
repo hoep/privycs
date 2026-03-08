@@ -540,9 +540,18 @@
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex flex-col gap-1">
-                        <span :class="getStatusBadge(conn.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset w-fit">
-                          {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
-                        </span>
+                        <div class="flex items-center gap-1.5">
+                          <span :class="getStatusBadge(conn.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset w-fit">
+                            {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
+                          </span>
+                          <span
+                            v-if="conn.connection_method && getConnectionMethodBadge(conn.connection_method)"
+                            :class="getConnectionMethodBadge(conn.connection_method).classes"
+                            class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
+                          >
+                            {{ getConnectionMethodBadge(conn.connection_method).label }}
+                          </span>
+                        </div>
                         <div v-if="conn.last_handshake" class="text-xs text-text-secondary">
                           Last seen: {{ formatDate(conn.last_handshake) }}
                         </div>
@@ -657,6 +666,13 @@
                   <dd class="mt-3 flex justify-center items-center gap-2 flex-wrap">
                     <span :class="getStatusBadge(conn.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                       {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
+                    </span>
+                    <span
+                      v-if="conn.connection_method && getConnectionMethodBadge(conn.connection_method)"
+                      :class="getConnectionMethodBadge(conn.connection_method).classes"
+                      class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
+                    >
+                      {{ getConnectionMethodBadge(conn.connection_method).label }}
                     </span>
                   </dd>
 
@@ -2458,6 +2474,22 @@ const getStatusBadge = (isConnected) => {
     return 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30'
   }
   return 'bg-surface-tertiary text-text-secondary ring-border dark:ring-border'
+}
+
+// Get connection method badge styling and label
+const getConnectionMethodBadge = (method) => {
+  switch (method) {
+    case 'direct':
+      return { label: 'Direct', classes: 'bg-success-50 text-success-700 ring-success-600/20 dark:bg-success-400/10 dark:text-success-400 dark:ring-success-400/30' }
+    case 'stun_assisted':
+      return { label: 'STUN', classes: 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-400/10 dark:text-info-400 dark:ring-info-400/30' }
+    case 'turn_relay':
+      return { label: 'TURN Relay', classes: 'bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30' }
+    case 'tcp_tunnel':
+      return { label: 'TCP Tunnel', classes: 'bg-error-50 text-error-700 ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30' }
+    default:
+      return null
+  }
 }
 
 // Check if connection is overlay client (for routing config button)

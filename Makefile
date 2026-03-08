@@ -11,7 +11,7 @@ help: ## Show this help message
 BIN_DIR := bin
 GO_FILES := $(shell find . -name '*.go' -not -path './vendor/*')
 
-build-all: agent gateway doh-proxy ## Build all binaries (WebSocket-only architecture)
+build-all: agent gateway doh-proxy privycs-connect ## Build all binaries (WebSocket-only architecture)
 
 agent: $(BIN_DIR)/agent ## Build agent binary (WebSocket client only - no HTTP ports)
 $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
@@ -48,6 +48,48 @@ $(BIN_DIR)/doh-proxy: cmd/doh-proxy/main.go
 	@mkdir -p $(BIN_DIR)
 	@echo "Building doh-proxy..."
 	@go build -o $(BIN_DIR)/doh-proxy cmd/doh-proxy/main.go
+
+privycs-connect: $(BIN_DIR)/privycs-connect ## Build privycs-connect NAT traversal proxy (native platform)
+$(BIN_DIR)/privycs-connect: cmd/privycs-connect/main.go cmd/privycs-connect/proxy.go cmd/privycs-connect/config.go
+	@mkdir -p $(BIN_DIR)
+	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
+	$(eval BUILD_NUMBER := $(shell ./scripts/increment-build-number.sh privycs-connect))
+	$(eval GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo "unknown"))
+	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
+	@echo "Building privycs-connect v$(VERSION) - Build #$(BUILD_NUMBER)..."
+	@CGO_ENABLED=0 go build \
+		-ldflags "-s -w -X github.com/hoep/privycs/internal/version.Version=$(VERSION) \
+		          -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
+		          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
+		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
+		-o $(BIN_DIR)/privycs-connect ./cmd/privycs-connect/
+
+DIST_DIR := dist
+CONNECT_PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64
+
+privycs-connect-release: ## Cross-compile privycs-connect for all platforms (Linux/macOS/Windows)
+	@mkdir -p $(DIST_DIR)
+	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
+	$(eval BUILD_NUMBER := $(shell ./scripts/increment-build-number.sh privycs-connect))
+	$(eval GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo "unknown"))
+	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
+	@echo "Cross-compiling privycs-connect v$(VERSION) Build #$(BUILD_NUMBER) for all platforms..."
+	@for platform in $(CONNECT_PLATFORMS); do \
+		os=$$(echo $$platform | cut -d/ -f1); \
+		arch=$$(echo $$platform | cut -d/ -f2); \
+		ext=""; \
+		if [ "$$os" = "windows" ]; then ext=".exe"; fi; \
+		output="$(DIST_DIR)/privycs-connect-$$os-$$arch$$ext"; \
+		echo "  Building $$os/$$arch -> $$output"; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build \
+			-ldflags "-s -w -X github.com/hoep/privycs/internal/version.Version=$(VERSION) \
+			          -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
+			          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
+			          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
+			-o $$output ./cmd/privycs-connect/ || exit 1; \
+	done
+	@echo "Release binaries:"
+	@ls -lh $(DIST_DIR)/privycs-connect-*
 
 # Legacy latency-monitor removed - integrated into gateway
 latency-monitor: ## DEPRECATED: Latency monitoring integrated into gateway

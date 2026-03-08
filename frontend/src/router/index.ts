@@ -819,6 +819,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settings-updates',
             component: () => import('@/views/settings/SystemUpdates.vue'),
             meta: { requiresAuth: true, title: 'System Updates' }
+          },
+          {
+            path: 'nat-traversal',
+            name: 'settings-nat-traversal',
+            component: () => import('@/views/settings/NATTraversalSettings.vue'),
+            meta: { requiresAuth: true, title: 'NAT Traversal' }
           }
         ]
       }

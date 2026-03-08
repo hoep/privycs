@@ -41,7 +41,8 @@ import {
   CircleStackIcon,
   WrenchIcon,
   ArrowUpCircleIcon,
-  GlobeAltIcon
+  GlobeAltIcon,
+  SignalIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -98,6 +99,12 @@ const sections = [
     name: 'DB Maintenance',
     icon: WrenchIcon,
     to: '/settings/maintenance'
+  },
+  {
+    id: 'nat-traversal',
+    name: 'NAT Traversal',
+    icon: SignalIcon,
+    to: '/settings/nat-traversal'
   },
   {
     id: 'updates',

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
@@ -346,11 +347,19 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		config.DNS = *dns
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+	// Build NAT traversal info if STUN/TURN is configured
+	natInfo := g.buildNATTraversalInfo(ctx, agentID, peerIDStr, config.ServerEndpoint)
+
+	response := map[string]interface{}{
 		"success": true,
 		"config":  config,
-	})
+	}
+	if natInfo != nil {
+		response["nat_traversal"] = natInfo
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(response)
 
 	log.Printf("[ClientConfig] Generated for peer %s (%s)", config.PeerName, config.PeerID)
 }
@@ -417,6 +426,59 @@ func determineEndpoint(fqdn, ipv4, ipv6, preference *string) string {
 
 	// No endpoint found
 	return ""
+}
+
+// buildNATTraversalInfo creates NAT traversal connection info for client configs
+func (g *Gateway) buildNATTraversalInfo(ctx context.Context, agentID, peerID, serverEndpoint string) *ClientNATTraversalInfo {
+	cfg, err := g.GetNATTraversalConfig(ctx)
+	if err != nil || cfg == nil {
+		return nil
+	}
+
+	if !cfg.STUNEnabled && !cfg.TURNEnabled {
+		return nil
+	}
+
+	// Use gateway's server endpoint (FQDN or IP) for STUN/TURN server address
+	gatewayHost := serverEndpoint
+	if gatewayHost == "" {
+		gatewayHost = detectExternalIP()
+	}
+
+	info := &ClientNATTraversalInfo{}
+
+	if cfg.STUNEnabled {
+		info.STUNServer = fmt.Sprintf("%s:%d", gatewayHost, cfg.STUNPort)
+	}
+
+	if cfg.TURNEnabled {
+		info.TURNServer = fmt.Sprintf("%s:%d", gatewayHost, cfg.STUNPort)
+
+		if cfg.TURNTLSEnabled && cfg.TURNTLSPort > 0 {
+			info.TURNSServer = fmt.Sprintf("%s:%d", gatewayHost, cfg.TURNTLSPort)
+		}
+
+		// Generate a TURN credential for this peer
+		credSvc := NewNATTraversalCredentialService(g)
+		cred, err := credSvc.GenerateCredential(ctx, &NATTraversalCredentialRequest{
+			AgentID:  agentID,
+			Protocol: "wireguard",
+		}, peerID)
+		if err == nil && cred != nil {
+			info.TURNUsername = cred.Username
+			info.TURNCredential = cred.Credential
+			info.ExpiresAt = cred.ExpiresAt.Unix()
+		}
+	}
+
+	// Check for TCP tunnel on this agent
+	agentCfg, err := g.GetNATTraversalAgentConfig(ctx, agentID)
+	if err == nil && agentCfg != nil && agentCfg.TCPTunnelEnabled {
+		info.TCPTunnelHost = gatewayHost
+		info.TCPTunnelPort = agentCfg.TCPTunnelPort
+	}
+
+	return info
 }
 
 // RegisterWireGuardClientConfigRoutes registers client config API routes
