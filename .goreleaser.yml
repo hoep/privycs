@@ -50,12 +50,16 @@ archives:
     name_template: >-
       {{ .ProjectName }}_agent_{{ .Version }}_{{ .Os }}_{{ .Arch }}
     format: tar.gz
+    files:
+      - none*
 
   - id: gateway_archive
     builds: [gateway]
     name_template: >-
       {{ .ProjectName }}_gateway_{{ .Version }}_{{ .Os }}_{{ .Arch }}
     format: tar.gz
+    files:
+      - none*
 
   - id: connect_archive
     builds: [privycs-connect]
@@ -65,6 +69,11 @@ archives:
       - goos: windows
         format: zip
     format: tar.gz
+    files:
+      - src: cmd/privycs-connect/README.md
+        dst: .
+        info:
+          mtime: "{{ .CommitDate }}"
 
 nfpms:
   - id: agent_packages
