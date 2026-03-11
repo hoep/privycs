@@ -177,6 +177,22 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		logger.Info("IPSec connection %d VIP changed: %s -> %s, will clean up old routing", connectionID, oldVIP.String, clientVirtualIP)
 	}
 
+	// Step 2b: Clear stale VIP claims from OTHER connections.
+	// strongSwan VIP pools guarantee uniqueness at the SA level, but the DB can
+	// have stale entries if a disconnect event was lost (e.g., gateway restart
+	// during the 30s grace period). A stale connection with the same VIP causes
+	// routing table overwrites and false border-crossing reroutes.
+	staleResult, staleErr := db.ExecContext(ctx, `
+		UPDATE ipsec_connections
+		SET virtual_ip = NULL, is_connected = false, updated_at = NOW()
+		WHERE virtual_ip = $1 AND id != $2 AND is_connected = true
+	`, clientVirtualIP, connectionID)
+	if staleErr == nil {
+		if staleRows, _ := staleResult.RowsAffected(); staleRows > 0 {
+			logger.Warning("Cleared stale VIP %s from %d other connection(s) (VIP uniqueness enforcement)", clientVirtualIP, staleRows)
+		}
+	}
+
 	// Step 3: Update virtual_ip, remote_address, and connection status in DB
 	if remoteAddress != "" {
 		_, err = db.ExecContext(ctx, `
