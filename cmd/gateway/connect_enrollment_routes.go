@@ -1,0 +1,40 @@
+package main
+
+import (
+	"log"
+	"net/http"
+
+	"github.com/gorilla/mux"
+)
+
+// registerConnectEnrollmentRoutes registers connect client enrollment API routes
+func (g *Gateway) registerConnectEnrollmentRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	authChain := createAuthChain(authMiddleware)
+
+	// Token management (admin, requires auth)
+	router.HandleFunc("/api/v1/connect/enrollment-tokens",
+		authChain(g.HandleCreateConnectEnrollmentToken)).Methods(http.MethodPost, http.MethodOptions)
+
+	router.HandleFunc("/api/v1/connect/enrollment-tokens",
+		authChain(g.HandleGetConnectEnrollmentTokens)).Methods(http.MethodGet, http.MethodOptions)
+
+	router.HandleFunc("/api/v1/connect/enrollment-tokens/{id}",
+		authChain(g.HandleRevokeConnectEnrollmentToken)).Methods(http.MethodDelete, http.MethodOptions)
+
+	// Client enrollment (NO AUTH - token-based authentication)
+	router.HandleFunc("/api/v1/connect/enroll",
+		g.HandleConnectEnroll).Methods(http.MethodPost, http.MethodOptions)
+
+	// Client refresh (connect JWT auth - not standard user auth)
+	router.HandleFunc("/api/v1/connect/refresh",
+		g.HandleConnectRefresh).Methods(http.MethodGet, http.MethodOptions)
+
+	// Install script and binary download (NO AUTH - public endpoints)
+	router.HandleFunc("/install.sh",
+		g.HandleConnectInstallScript).Methods(http.MethodGet, http.MethodOptions)
+
+	router.HandleFunc("/api/v1/connect/download/{os}/{arch}",
+		g.HandleConnectBinaryDownload).Methods(http.MethodGet, http.MethodOptions)
+
+	log.Println("Connect enrollment API routes registered")
+}

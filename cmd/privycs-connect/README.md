@@ -1,162 +1,275 @@
 # privycs-connect
 
-NAT Traversal proxy for WireGuard VPN connections managed by Privycs.
+Zero-touch VPN client for Privycs networks. Enrolls a device with a single command and manages the WireGuard tunnel automatically.
 
-privycs-connect is a lightweight userspace UDP proxy that sits between your local
-WireGuard client and the remote VPN server. It provides a multi-method fallback
-chain to establish connectivity even behind restrictive NATs and firewalls.
+## Requirements
 
-## How it works
+- **Linux**: `wireguard-tools` package (`apt install wireguard-tools` / `yum install wireguard-tools`)
+- **macOS**: `wireguard-tools` (`brew install wireguard-tools`)
+- **Windows**: WireGuard for Windows (https://www.wireguard.com/install/)
+- Root/sudo/administrator privileges required for tunnel management
 
-```
-WireGuard Client                privycs-connect               VPN Server
-  (wg0 interface)                 (UDP proxy)               (WireGuard)
-       |                              |                          |
-       |--- UDP to 127.0.0.1:51821 ->|                          |
-       |                              |--- 1. Direct UDP ------->|
-       |                              |--- 2. STUN hole-punch -->|
-       |                              |--- 3. TURN relay ------->|
-       |                              |--- 4. TCP tunnel ------->|
-       |                              |                          |
-       |<-- UDP from 127.0.0.1:51821--|<-- response ------------|
-```
+## Quick Start
 
-The proxy tries each connection method in order and uses the first one that works:
-
-1. **Direct UDP** - Standard WireGuard connection (works when UDP is not blocked)
-2. **STUN** - NAT hole-punching via STUN binding discovery (works with most NAT types)
-3. **TURN Relay** - Traffic relayed through the Privycs gateway (works with symmetric NAT)
-4. **TCP Tunnel** - UDP-over-TCP with length-prefixed framing (works when all UDP is blocked)
-
-## Installation
-
-Download the binary for your platform from the
-[latest release](https://github.com/hoep/privycs/releases/latest):
-
-| Platform       | File                                          |
-|--------------- |-----------------------------------------------|
-| Linux x86_64   | `privycs-connect_*_linux_amd64.tar.gz`        |
-| Linux ARM64    | `privycs-connect_*_linux_arm64.tar.gz`        |
-| macOS x86_64   | `privycs-connect_*_darwin_amd64.tar.gz`       |
-| macOS ARM64    | `privycs-connect_*_darwin_arm64.tar.gz`       |
-| Windows x86_64 | `privycs-connect_*_windows_amd64.zip`         |
-| Windows ARM64  | `privycs-connect_*_windows_arm64.zip`         |
-
-Extract and place the binary in your PATH:
+### One-liner install + enroll
 
 ```bash
-# Linux / macOS
-tar xzf privycs-connect_*_linux_amd64.tar.gz
-sudo mv privycs-connect /usr/local/bin/
+sudo curl -fsSL https://vpn.example.com/install.sh | bash -s -- <enrollment-token>
 ```
 
-```powershell
-# Windows (PowerShell)
-Expand-Archive privycs-connect_*_windows_amd64.zip -DestinationPath .
-Move-Item privycs-connect.exe C:\Windows\System32\
-```
+This downloads the binary, installs dependencies (wireguard-tools, openresolv), enrolls the device, and sets up the systemd service for auto-start.
 
-No root or administrator privileges are required to run privycs-connect.
-
-## Usage
-
-There are three ways to provide connection configuration:
-
-### Mode 1: Gateway API (recommended)
-
-Fetch the peer configuration and NAT traversal endpoints directly from the
-Privycs gateway. The gateway provides the server endpoint, STUN/TURN credentials,
-and TCP tunnel information automatically.
+### Manual setup
 
 ```bash
-privycs-connect \
-  -gateway https://vpn.example.com \
-  -token eyJhbGci... \
-  -peer 3930
+# 1. Enroll (run with sudo - saves config to /etc/privycs/connect/)
+sudo privycs-connect enroll https://vpn.example.com <enrollment-token>
+
+# 2. Connect
+sudo privycs-connect up
+
+# 3. Check status
+privycs-connect status
+
+# 4. Disconnect
+sudo privycs-connect down
+
+# 5. (Optional) Enable auto-start on boot
+sudo privycs-connect service install
+sudo privycs-connect service enable
 ```
 
-### Mode 2: Config file
+## Getting an Enrollment Token
 
-Use a WireGuard .conf file. The proxy extracts the `Endpoint` from the [Peer]
-section and connects directly (without STUN/TURN/TCP fallback unless combined
-with Mode 3).
+1. Log in to the Privycs management UI
+2. Navigate to **VPN Connections > Connect Clients** (or **WireGuard > Peers > Connect Clients**)
+3. Click **Create Enrollment Token**
+4. Configure: label, WireGuard interface, tunnel type (full/split), expiry, max uses
+5. Copy the enrollment command shown after creation
+
+## Commands
+
+### enroll
+
+Enrolls this device with a Privycs gateway. Automatically provisions a WireGuard peer, generates keys, allocates an IP address, and saves the configuration locally.
 
 ```bash
-privycs-connect -config /path/to/peer.conf
+sudo privycs-connect enroll <gateway-url> <token>
 ```
 
-### Mode 3: Hybrid (config file + API)
+**Arguments:**
+- `gateway-url` - The Privycs gateway URL (e.g., `https://vpn.example.com`)
+- `token` - The enrollment token provided by the administrator
 
-Load the base WireGuard config from a file, and supplement it with NAT traversal
-information from the gateway API. This gives you the full fallback chain with a
-locally stored config.
+**What happens:**
+1. Sends enrollment request to the gateway API
+2. Gateway generates a WireGuard key pair and allocates a VPN IP
+3. Returns the complete WireGuard configuration (private key, endpoint, DNS, allowed IPs)
+4. Saves state to `/etc/privycs/connect/` (Linux/macOS) or `%APPDATA%\privycs\` (Windows)
+5. Generates a standard WireGuard `.conf` file
+
+### up
+
+Connects to the VPN by bringing up the WireGuard interface.
 
 ```bash
-privycs-connect \
-  -config /path/to/peer.conf \
-  -gateway https://vpn.example.com \
-  -token eyJhbGci... \
-  -peer 3930
+sudo privycs-connect up [--proxy] [--verbose]
 ```
 
-## WireGuard Client Configuration
+**Flags:**
+- `--proxy` - Use NAT traversal proxy mode (for servers behind NAT)
+- `--verbose` - Show detailed output
 
-After starting privycs-connect, configure your WireGuard client to use the local
-proxy as its endpoint:
+**Direct mode (default):** Uses `wg-quick up` (Linux/macOS) or `wireguard.exe /installtunnelservice` (Windows).
 
-```ini
-[Peer]
-PublicKey = <server-public-key>
-Endpoint = 127.0.0.1:51821
-AllowedIPs = 0.0.0.0/0
-PersistentKeepalive = 25
-```
+**Proxy mode (`--proxy`):** Establishes a TCP tunnel via WebSocket for NAT traversal scenarios where the VPN server is not directly reachable on its WireGuard UDP port.
 
-The key change is `Endpoint = 127.0.0.1:51821` -- WireGuard sends its UDP
-packets to the local proxy, which handles the actual transport to the server.
+### down
 
-## Command-Line Flags
-
-```
--config string    WireGuard .conf file path
--gateway string   Gateway API URL (e.g. https://vpn.example.com)
--token string     API Bearer token for authentication
--peer string      WireGuard peer ID (fetches config from API)
--port int         Local UDP proxy port (default 51821)
--timeout int      Connection attempt timeout in seconds (default 5)
--verbose          Enable verbose logging
--version          Show version and exit
-```
-
-## Obtaining an API Token
-
-Log in to the Privycs web interface and retrieve the token from the browser:
-
-1. Open the Privycs dashboard in your browser
-2. Open Developer Tools (F12) -> Console
-3. Run: `localStorage.getItem('auth-token')`
-4. Copy the returned token string
-
-Or use the Privycs login API:
+Disconnects from the VPN.
 
 ```bash
-TOKEN=$(curl -s -X POST https://vpn.example.com/api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"user@example.com","password":"..."}' | jq -r '.token')
+sudo privycs-connect down
 ```
+
+### status
+
+Shows enrollment and connection status. Does not require root.
+
+```bash
+privycs-connect status
+```
+
+**Output includes:**
+- Enrollment status (gateway URL, peer ID, agent ID)
+- VPN IP address and DNS configuration
+- Server endpoint
+- Connection status (up/down, transfer stats, last handshake)
+
+### unenroll
+
+Removes enrollment, brings down the tunnel, and deletes all local configuration.
+
+```bash
+sudo privycs-connect unenroll
+```
+
+### service
+
+Manages the systemd service for auto-starting the VPN on boot (Linux only).
+
+```bash
+# Install the systemd service unit
+sudo privycs-connect service install
+
+# Enable auto-start on boot
+sudo privycs-connect service enable
+
+# Start/stop the VPN via systemd
+sudo privycs-connect service start
+sudo privycs-connect service stop
+
+# Disable auto-start
+sudo privycs-connect service disable
+
+# Remove the systemd service unit
+sudo privycs-connect service uninstall
+
+# Show service status
+sudo privycs-connect service status
+```
+
+**Available actions:**
+- `install` - Creates `/etc/systemd/system/privycs-connect.service`
+- `uninstall` - Stops, disables, and removes the service unit
+- `enable` - Enables auto-start on boot (`systemctl enable`)
+- `disable` - Disables auto-start on boot (`systemctl disable`)
+- `start` - Starts the VPN via systemd (`systemctl start`)
+- `stop` - Stops the VPN via systemd (`systemctl stop`)
+- `status` - Shows `systemctl status` output
+
+The service uses `wg-quick` under the hood with `Type=oneshot` and `RemainAfterExit=yes`, matching how WireGuard services typically work on Linux.
+
+### proxy
+
+Advanced: runs only the NAT traversal TCP proxy without managing WireGuard.
+
+```bash
+privycs-connect proxy --gateway <url> --agent-id <id> [--listen 127.0.0.1:51820]
+```
+
+## File Locations
+
+### Linux / macOS
+
+| File | Path | Description |
+|------|------|-------------|
+| State | `/etc/privycs/connect/connect.json` | Enrollment state (gateway URL, peer ID, JWT) |
+| WireGuard config (JSON) | `/etc/privycs/connect/wg-config.json` | Full config from enrollment |
+| WireGuard config (.conf) | `/etc/privycs/connect/privycs0.conf` | Standard WireGuard config file |
+
+### Windows
+
+| File | Path | Description |
+|------|------|-------------|
+| State | `%APPDATA%\privycs\connect.json` | Enrollment state |
+| WireGuard config (JSON) | `%APPDATA%\privycs\wg-config.json` | Full config from enrollment |
+| WireGuard config (.conf) | `%APPDATA%\privycs\privycs0.conf` | Standard WireGuard config file |
+
+## Why sudo?
+
+WireGuard tunnel management requires root/administrator privileges because it:
+- Creates network interfaces (`privycs0`)
+- Modifies routing tables
+- Configures DNS settings
+
+The enrollment step also requires sudo so that the configuration is saved to `/etc/privycs/connect/` -- a system-wide location accessible when `privycs-connect up` runs with sudo. Without sudo, the config would be saved to the user's home directory, which might not match the root user's home during `sudo privycs-connect up`.
+
+## Tunnel Types
+
+- **Full Tunnel** (`AllowedIPs = 0.0.0.0/0, ::/0`): All traffic routed through VPN
+- **Split Tunnel** (`AllowedIPs = 10.0.0.0/8, 172.16.0.0/12`): Only specified networks through VPN
+
+The tunnel type is configured by the administrator when creating the enrollment token.
 
 ## Troubleshooting
 
-**"all connection methods failed"**
-- Verify the server endpoint is correct
-- Check that at least one WireGuard interface is running on the server
-- Ensure the gateway API is reachable (for STUN/TURN/TCP fallback)
-- Use `-verbose` for detailed connection attempt logs
+### "wg-quick not found"
+Install WireGuard tools:
+```bash
+# Debian/Ubuntu
+sudo apt install wireguard-tools
 
-**"STUN-assisted connection failed (symmetric NAT likely)"**
-- Your NAT type does not support hole-punching
-- The proxy will automatically fall through to TURN relay or TCP tunnel
+# RHEL/CentOS/Fedora
+sudo dnf install wireguard-tools
 
-**Connection drops after TURN credential expiry**
-- TURN credentials are time-limited (default 24 hours)
-- Restart privycs-connect to fetch fresh credentials from the API
+# macOS
+brew install wireguard-tools
+```
+
+### "resolvconf: command not found"
+`wg-quick` uses `resolvconf` to configure DNS. Install it:
+```bash
+# Debian/Ubuntu
+sudo apt install openresolv
+
+# RHEL/CentOS/Fedora
+sudo dnf install systemd-resolved
+
+# Arch Linux
+sudo pacman -S openresolv
+```
+
+`privycs-connect up` will attempt to install it automatically when running as root.
+
+### "root/sudo privileges required"
+All tunnel management commands must run with sudo:
+```bash
+sudo privycs-connect up
+```
+
+### "Device is already enrolled"
+Unenroll first, then re-enroll:
+```bash
+sudo privycs-connect unenroll
+sudo privycs-connect enroll https://vpn.example.com <new-token>
+```
+
+### Connection issues
+Check status and verify the endpoint is reachable:
+```bash
+privycs-connect status
+ping <server-endpoint-ip>
+```
+
+If the server is behind NAT, try proxy mode:
+```bash
+sudo privycs-connect up --proxy
+```
+
+## Building
+
+```bash
+# Linux (amd64)
+GOOS=linux GOARCH=amd64 go build -o privycs-connect ./cmd/privycs-connect/
+
+# Linux (arm64)
+GOOS=linux GOARCH=arm64 go build -o privycs-connect ./cmd/privycs-connect/
+
+# macOS (Apple Silicon)
+GOOS=darwin GOARCH=arm64 go build -o privycs-connect ./cmd/privycs-connect/
+
+# macOS (Intel)
+GOOS=darwin GOARCH=amd64 go build -o privycs-connect ./cmd/privycs-connect/
+
+# Windows
+GOOS=windows GOARCH=amd64 go build -o privycs-connect.exe ./cmd/privycs-connect/
+```
+
+## Security
+
+- Private keys are generated server-side and transmitted over HTTPS
+- Configuration files are stored with `0600` permissions (owner-only)
+- Enrollment tokens are single-use or limited-use with expiry
+- Per-client JWT credentials for reconnect/refresh (separate from enrollment token)
+- Token values can be revoked by administrators at any time

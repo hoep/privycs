@@ -285,7 +285,7 @@ const renderChart = (graphData) => {
         const role = node.interface_role || ''
         if (props.filter === 'exitpoints' && role === 'overlay_providers') {
           matchingInterfaceIds.add(node.id)
-        } else if (props.filter === 'clients' && role !== 'overlay_providers') {
+        } else if ((props.filter === 'clients' || props.filter === 'connect_clients') && role !== 'overlay_providers') {
           matchingInterfaceIds.add(node.id)
         }
       }
@@ -304,7 +304,12 @@ const renderChart = (graphData) => {
     // Filter nodes to only include matching interfaces and their peers
     filteredNodes = graphData.nodes.filter(node => {
       if (node.type === 'interface') return matchingInterfaceIds.has(node.id)
-      if (node.type === 'peer') return matchingPeerIds.has(node.id)
+      if (node.type === 'peer') {
+        if (!matchingPeerIds.has(node.id)) return false
+        // For connect_clients filter, additionally filter by peer_type
+        if (props.filter === 'connect_clients') return node.peer_type === 'connect_client'
+        return true
+      }
       return false // Exclude agents
     })
 

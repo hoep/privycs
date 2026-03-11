@@ -20,6 +20,14 @@
             </div>
           </div>
           <div class="flex items-center space-x-3">
+            <button
+              v-if="activeTab === 'connect'"
+              @click="connectTabRef?.openCreateTokenModal()"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            >
+              <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              Create Enrollment Token
+            </button>
             <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
@@ -50,6 +58,25 @@
               'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
             ]">
               {{ totalItems }}
+            </span>
+          </button>
+          <button
+            @click="activeTab = 'connect'"
+            :class="[
+              activeTab === 'connect'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Connect Clients
+            <span v-if="connectClientsCount > 0" :class="[
+              activeTab === 'connect'
+                ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
+                : 'bg-surface-tertiary text-text',
+              'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
+            ]">
+              {{ connectClientsCount }}
             </span>
           </button>
           <button
@@ -815,6 +842,19 @@
         </div>
       </div>
       <!-- End Connections Tab Content -->
+
+      <!-- Connect Clients Tab Content -->
+      <div v-show="activeTab === 'connect'">
+        <ConnectClientsTab
+          ref="connectTabRef"
+          :peers="connectClientPeers"
+          :interfaces="wireguardInterfaces"
+          :loading="loading"
+          :gateway-url="gatewayUrl"
+          @edit-peer="handleConnectClientEdit"
+          @delete-peer="handleConnectClientDelete"
+        />
+      </div>
 
       <!-- Templates Tab Content -->
       <div v-if="activeTab === 'templates'" class="space-y-6">
@@ -1843,6 +1883,7 @@ import AddExtendedClientModal from '@/components/openvpn/AddExtendedClientModal.
 import AddExtendedIPSecConnectionModal from '@/components/ipsec/AddExtendedIPSecConnectionModal.vue'
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 import ConnectClientSetupModal from '@/components/peers/ConnectClientSetupModal.vue'
+import ConnectClientsTab from '@/components/peers/ConnectClientsTab.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import OpenVPNClientEditModal from '@/components/vpn/openvpn/OpenVPNClientEditModal.vue'
 import IPSecClientEditModal from '@/components/vpn/ipsec/IPSecClientEditModal.vue'
@@ -1898,8 +1939,8 @@ const tooltipTargetElement = ref(null)
 
 // Active tab (URL-synced via child route path)
 const route = useRoute()
-const connPathToTab = { 'overview': 'connections', 'templates': 'templates' }
-const connTabToPath = { 'connections': 'overview', 'templates': 'templates' }
+const connPathToTab = { 'overview': 'connections', 'connect': 'connect', 'templates': 'templates' }
+const connTabToPath = { 'connections': 'overview', 'connect': 'connect', 'templates': 'templates' }
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return connPathToTab[segment] || 'connections'
@@ -2023,6 +2064,31 @@ const currentPage = ref(1)
 const pageSize = ref(20)
 const totalItems = ref(0)
 const viewMode = ref('table')
+
+// Connect Clients tab
+const connectTabRef = ref(null)
+const gatewayUrl = computed(() => window.location.origin)
+
+// Connect client peers mapped from unified connections
+const connectClientPeers = computed(() => {
+  return connections.value
+    .filter(c => c.peer_type === 'connect_client')
+    .map(c => ({
+      id: c.id,
+      peer_name: c.connection_name,
+      peer_type: c.peer_type,
+      public_key: c.identifier || '',
+      interface_name: c.interface_name,
+      interface_id: c.interface_id,
+      allowed_ips: c.assigned_networks ? c.assigned_networks.split(',').map(s => s.trim()) : [],
+      endpoint: c.endpoint || null,
+      is_connected: c.is_connected,
+      last_handshake_time: c.last_handshake_time || null,
+      transfer_rx: c.transfer_rx || 0,
+      transfer_tx: c.transfer_tx || 0,
+    }))
+})
+const connectClientsCount = computed(() => connectClientPeers.value.length)
 
 // Templates data
 const wireguardTemplates = ref([])
@@ -3003,10 +3069,38 @@ watch(() => filters.search, () => {
   return () => clearTimeout(timeout)
 })
 
+// Connect client handlers
+const handleConnectClientEdit = (peer) => {
+  // Find the original connection object to pass to editConnection
+  const conn = connections.value.find(c => c.id === peer.id && c.peer_type === 'connect_client')
+  if (conn) {
+    editConnection(conn)
+  }
+}
+
+const handleConnectClientDelete = async (peer) => {
+  const confirmed = await showConfirm({
+    title: 'Delete Connect Client',
+    message: `Are you sure you want to delete "${peer.peer_name}"? This cannot be undone.`,
+    confirmText: 'Delete',
+    cancelText: 'Cancel',
+    danger: true
+  })
+  if (!confirmed) return
+  try {
+    await deleteWireguardPeer(peer.id)
+    showToast('Connect client deleted', 'success')
+    fetchConnections()
+  } catch (err) {
+    showToast('Failed to delete connect client', 'error')
+  }
+}
+
 // Lifecycle
 onMounted(async () => {
   await checkGeolocationStatus()
   fetchConnections()
   fetchTemplates()
+  fetchWireguardInterfaces()
 })
 </script>

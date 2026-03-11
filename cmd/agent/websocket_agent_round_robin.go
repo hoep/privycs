@@ -86,19 +86,11 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 		}
 	}
 
-	// Step 4: Update iptables mangle rules (mark packets for new table)
-	mark := fmt.Sprintf("0x%x", tableNum)
-
-	// Remove old mangle rule
-	delMarkCmd := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
-		"-s", clientWGIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
-	_ = delMarkCmd.Run() // Ignore errors - might not exist
-
-	// Add new mangle rule
-	addMarkCmd := execCommand("iptables", "-t", "mangle", "-A", "PREROUTING",
-		"-s", clientWGIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
-	if output, err := addMarkCmd.CombinedOutput(); err != nil {
-		logger.Warning("[ROUND-ROBIN] Failed to add mangle mark rule: %v (%s)", err, string(output))
+	// Step 4: Re-apply routing rules (mark + ip rules).
+	// Use addClientRoutingRule which handles stale rule cleanup, correct rule
+	// ordering (-I instead of -A), and idempotent ip rule management.
+	if err := w.addClientRoutingRule(clientWGIP, tableNum); err != nil {
+		logger.Warning("[ROUND-ROBIN] Failed to update routing rules: %v", err)
 	}
 
 	// Step 5: Ensure NAT MASQUERADE in new exit namespace

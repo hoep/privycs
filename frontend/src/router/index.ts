@@ -275,7 +275,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/wireguard/peers/clients'
   },
   {
-    path: '/vpn/wireguard/peers/:tab(clients|exitpoints|geo|templates)',
+    path: '/vpn/wireguard/peers/:tab(clients|connect|exitpoints|geo|templates)',
     name: 'WireGuardPeers',
     component: () => import('@/views/PeersView.vue'),
     meta: {
@@ -494,7 +494,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/unified/connections/overview'
   },
   {
-    path: '/vpn/unified/connections/:tab(overview|templates)',
+    path: '/vpn/unified/connections/:tab(overview|connect|templates)',
     name: 'UnifiedConnections',
     component: () => import('@/views/vpn/unified/UnifiedConnectionsView.vue'),
     meta: {

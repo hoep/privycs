@@ -1,0 +1,204 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"fmt"
+	"time"
+)
+
+// CreateConnectEnrollmentToken creates a new enrollment token for connect clients
+func (g *Gateway) CreateConnectEnrollmentToken(ctx context.Context, t *ConnectEnrollmentToken) error {
+	// Generate cryptographically random token (32 bytes = 64 hex chars)
+	tokenBytes := make([]byte, 32)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		return fmt.Errorf("failed to generate random token: %w", err)
+	}
+	t.Token = hex.EncodeToString(tokenBytes)
+
+	db := g.dbManager.GetDB()
+	return db.QueryRowContext(ctx, `
+		INSERT INTO connect_enrollment_tokens (
+			token, label, interface_id, peer_type, tunnel_type,
+			server_networks, dns_override, expires_at, max_uses, created_by
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		RETURNING id, created_at
+	`, t.Token, t.Label, t.InterfaceID, t.PeerType, t.TunnelType,
+		t.ServerNetworks, t.DNSOverride, t.ExpiresAt, t.MaxUses, t.CreatedBy,
+	).Scan(&t.ID, &t.CreatedAt)
+}
+
+// GetConnectEnrollmentTokens returns all tokens for a given interface (or all if interfaceID=0)
+func (g *Gateway) GetConnectEnrollmentTokens(ctx context.Context, interfaceID int) ([]ConnectEnrollmentToken, error) {
+	db := g.dbManager.GetDB()
+
+	query := `
+		SELECT t.id, t.token, t.label, t.interface_id, COALESCE(i.interface_name, ''), t.peer_type,
+			   t.tunnel_type, COALESCE(t.server_networks, ''), COALESCE(t.dns_override, ''),
+			   t.expires_at, t.max_uses, t.use_count, t.is_revoked, t.created_by, t.created_at
+		FROM connect_enrollment_tokens t
+		LEFT JOIN wireguard_interfaces i ON i.id = t.interface_id
+	`
+	args := []interface{}{}
+	if interfaceID > 0 {
+		query += " WHERE t.interface_id = $1"
+		args = append(args, interfaceID)
+	}
+	query += " ORDER BY t.created_at DESC"
+
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tokens []ConnectEnrollmentToken
+	for rows.Next() {
+		var t ConnectEnrollmentToken
+		if err := rows.Scan(&t.ID, &t.Token, &t.Label, &t.InterfaceID, &t.InterfaceName, &t.PeerType,
+			&t.TunnelType, &t.ServerNetworks, &t.DNSOverride,
+			&t.ExpiresAt, &t.MaxUses, &t.UseCount, &t.IsRevoked, &t.CreatedBy, &t.CreatedAt); err != nil {
+			return nil, err
+		}
+		tokens = append(tokens, t)
+	}
+	return tokens, nil
+}
+
+// RevokeConnectEnrollmentToken revokes a token by ID
+func (g *Gateway) RevokeConnectEnrollmentToken(ctx context.Context, id int) error {
+	db := g.dbManager.GetDB()
+	_, err := db.ExecContext(ctx, `
+		UPDATE connect_enrollment_tokens SET is_revoked = TRUE, updated_at = NOW() WHERE id = $1
+	`, id)
+	return err
+}
+
+// DeleteConnectEnrollmentToken permanently deletes a token by ID
+func (g *Gateway) DeleteConnectEnrollmentToken(ctx context.Context, id int) error {
+	db := g.dbManager.GetDB()
+	_, err := db.ExecContext(ctx, `DELETE FROM connect_enrollment_tokens WHERE id = $1`, id)
+	return err
+}
+
+// ValidateAndConsumeConnectToken validates a token and increments use count.
+// Returns the token details if valid.
+func (g *Gateway) ValidateAndConsumeConnectToken(ctx context.Context, tokenStr string) (*ConnectEnrollmentToken, error) {
+	db := g.dbManager.GetDB()
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var t ConnectEnrollmentToken
+	var serverNetworks, dnsOverride sql.NullString
+	err = tx.QueryRowContext(ctx, `
+		SELECT t.id, t.label, t.interface_id, COALESCE(i.interface_name, ''), t.peer_type,
+			   t.tunnel_type, t.server_networks, t.dns_override,
+			   t.expires_at, t.max_uses, t.use_count, t.is_revoked
+		FROM connect_enrollment_tokens t
+		LEFT JOIN wireguard_interfaces i ON i.id = t.interface_id
+		WHERE t.token = $1
+		FOR UPDATE OF t
+	`, tokenStr).Scan(&t.ID, &t.Label, &t.InterfaceID, &t.InterfaceName, &t.PeerType,
+		&t.TunnelType, &serverNetworks, &dnsOverride,
+		&t.ExpiresAt, &t.MaxUses, &t.UseCount, &t.IsRevoked)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("invalid enrollment token")
+		}
+		return nil, fmt.Errorf("failed to query token: %w", err)
+	}
+
+	t.ServerNetworks = serverNetworks.String
+	t.DNSOverride = dnsOverride.String
+
+	if t.IsRevoked {
+		return nil, fmt.Errorf("enrollment token has been revoked")
+	}
+	if time.Now().After(t.ExpiresAt) {
+		return nil, fmt.Errorf("enrollment token has expired")
+	}
+	if t.MaxUses > 0 && t.UseCount >= t.MaxUses {
+		return nil, fmt.Errorf("enrollment token has reached maximum uses")
+	}
+
+	// Increment use count
+	_, err = tx.ExecContext(ctx, `
+		UPDATE connect_enrollment_tokens SET use_count = use_count + 1, updated_at = NOW()
+		WHERE id = $1
+	`, t.ID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to consume token: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("failed to commit: %w", err)
+	}
+
+	return &t, nil
+}
+
+// CreateConnectClientCredential creates JWT credentials for an enrolled connect client
+func (g *Gateway) CreateConnectClientCredential(ctx context.Context, peerID int, hostname, os, arch string, tokenID *int) (string, error) {
+	// Generate per-client JWT secret
+	secretBytes := make([]byte, 64)
+	if _, err := rand.Read(secretBytes); err != nil {
+		return "", fmt.Errorf("failed to generate JWT secret: %w", err)
+	}
+	jwtSecret := hex.EncodeToString(secretBytes)
+
+	db := g.dbManager.GetDB()
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO connect_client_credentials (peer_id, jwt_secret, hostname, os, arch, enrolled_via)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (peer_id) DO UPDATE SET
+			jwt_secret = EXCLUDED.jwt_secret,
+			hostname = EXCLUDED.hostname,
+			os = EXCLUDED.os,
+			arch = EXCLUDED.arch,
+			is_revoked = FALSE,
+			last_used_at = NOW()
+	`, peerID, jwtSecret, hostname, os, arch, tokenID)
+	if err != nil {
+		return "", fmt.Errorf("failed to create client credential: %w", err)
+	}
+
+	return jwtSecret, nil
+}
+
+// ValidateConnectClientJWT validates a connect client JWT and returns the peer ID
+func (g *Gateway) ValidateConnectClientJWT(ctx context.Context, tokenString string) (int, error) {
+	// Parse without validation to extract peer_id
+	peerID, err := extractPeerIDFromJWT(tokenString)
+	if err != nil {
+		return 0, err
+	}
+
+	db := g.dbManager.GetDB()
+	var jwtSecret string
+	var isRevoked bool
+	err = db.QueryRowContext(ctx, `
+		SELECT jwt_secret, is_revoked FROM connect_client_credentials WHERE peer_id = $1
+	`, peerID).Scan(&jwtSecret, &isRevoked)
+	if err != nil {
+		return 0, fmt.Errorf("no credentials for peer %d", peerID)
+	}
+	if isRevoked {
+		return 0, fmt.Errorf("client credentials revoked")
+	}
+
+	// Verify JWT signature
+	if err := verifyConnectJWT(tokenString, jwtSecret); err != nil {
+		return 0, err
+	}
+
+	// Update last_used_at
+	_, _ = db.ExecContext(ctx, `UPDATE connect_client_credentials SET last_used_at = NOW() WHERE peer_id = $1`, peerID)
+
+	return peerID, nil
+}

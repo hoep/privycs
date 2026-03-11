@@ -27,8 +27,18 @@
               <span>Live</span>
             </div>
 
-            <!-- Add Peer Dropdown Menu -->
-            <Menu as="div" class="relative inline-block text-left">
+            <!-- Connect Tab: Create Token Button -->
+            <button
+              v-if="activeTab === 'connect'"
+              @click="connectTabRef?.openCreateTokenModal()"
+              class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            >
+              <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
+              Create Enrollment Token
+            </button>
+
+            <!-- Other Tabs: Add Peer Dropdown Menu -->
+            <Menu v-else as="div" class="relative inline-block text-left">
               <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">
                 <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
                 Add Peer
@@ -104,6 +114,18 @@
           >
             Standard Clients
             <span class="ml-2 rounded-full bg-surface-tertiary px-2 py-0.5 text-xs font-medium text-text-secondary">{{ clientPeersCount }}</span>
+          </button>
+          <button
+            @click="activeTab = 'connect'"
+            :class="[
+              activeTab === 'connect'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Connect Clients
+            <span v-if="connectClientsCount > 0" class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ connectClientsCount }}</span>
           </button>
           <button
             @click="activeTab = 'exitpoints'"
@@ -685,6 +707,19 @@
       </div>
     </div>
       <!-- End Clients Tab Content -->
+
+      <!-- Connect Clients Tab Content -->
+      <div v-show="activeTab === 'connect'">
+        <ConnectClientsTab
+          ref="connectTabRef"
+          :peers="peers"
+          :interfaces="interfaces"
+          :loading="loading"
+          :gateway-url="gatewayUrl"
+          @edit-peer="openEditModal"
+          @delete-peer="deletePeer"
+        />
+      </div>
 
       <!-- VPN Exit Points Tab Content -->
       <div v-show="activeTab === 'exitpoints'">
@@ -2504,6 +2539,7 @@ import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
+import ConnectClientsTab from '@/components/peers/ConnectClientsTab.vue'
 import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
@@ -2550,6 +2586,7 @@ interface InterfaceData {
 const peers = ref<Peer[]>([])
 const interfaces = ref<InterfaceData[]>([])
 const loading = ref(false)
+const connectTabRef = ref(null)
 const error = ref('')
 
 // View mode (table or cards)
@@ -2558,12 +2595,12 @@ const viewMode = ref<'table' | 'cards' | 'geo'>('table')
 // Active tab (URL-synced via child route path)
 const route = useRoute()
 const router = useRouter()
-const peerPathToTab: Record<string, string> = { 'clients': 'clients', 'exitpoints': 'exitpoints', 'geo': 'geo', 'templates': 'templates' }
+const peerPathToTab: Record<string, string> = { 'clients': 'clients', 'connect': 'connect', 'exitpoints': 'exitpoints', 'geo': 'geo', 'templates': 'templates' }
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return peerPathToTab[segment] || 'clients'
 }
-const activeTab = ref<'clients' | 'exitpoints' | 'geo' | 'templates'>(getTabFromPath() as any)
+const activeTab = ref<'clients' | 'connect' | 'exitpoints' | 'geo' | 'templates'>(getTabFromPath() as any)
 
 watch(activeTab, (newTab) => {
   const targetPath = `/vpn/wireguard/peers/${newTab}`
@@ -2853,11 +2890,11 @@ const interfaceRoleMap = computed(() => {
   return map
 })
 
-// Computed: Client peers (excluding overlay_providers interfaces)
+// Computed: Client peers (excluding overlay_providers interfaces and connect_client peers)
 const clientPeers = computed(() => {
   return peers.value.filter(peer => {
     const role = interfaceRoleMap.value[peer.interface_name]
-    return role !== 'overlay_providers'
+    return role !== 'overlay_providers' && peer.peer_type !== 'connect_client'
   })
 })
 
@@ -2900,6 +2937,17 @@ const exitPointPeers = computed(() => {
 
 // Computed: Client peers count for tab badge
 const clientPeersCount = computed(() => clientPeers.value.length)
+
+// Computed: Connect client peers (peer_type === 'connect_client')
+const connectClientPeers = computed(() => {
+  return peers.value.filter(peer => peer.peer_type === 'connect_client')
+})
+
+// Computed: Connect clients count for tab badge
+const connectClientsCount = computed(() => connectClientPeers.value.length)
+
+// Gateway URL for enrollment commands
+const gatewayUrl = computed(() => window.location.origin)
 
 // Computed: Exit point peers count for tab badge
 const exitPointPeersCount = computed(() => exitPointPeers.value.length)

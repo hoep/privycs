@@ -714,13 +714,14 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	return nil
 }
 
-// cleanupStaleMarkRules removes iptables mangle PREROUTING MARK rules that set the
-// given mark value but from a source IP OTHER than currentClientIP. This handles
-// VIP changes (e.g., client reconnects with .3 instead of .2): the old MARK rule
-// for .2 would still route traffic to the same table, but it's dead weight and can
-// cause confusion during diagnostics. Also cleans up stale source-based ip rules.
+// cleanupStaleMarkRules removes iptables mangle PREROUTING MARK rules that are stale.
+// It handles two scenarios:
+//  1. Same mark, different IP: client reconnected with new VIP (e.g., .2 -> .3)
+//  2. Same IP, different mark: client's exit changed (e.g., table 304 -> 301),
+//     leaving a stale MARK rule from the old table that overwrites the new one
+//     (iptables MARK targets don't terminate chain traversal)
 func (w *WebSocketAgent) cleanupStaleMarkRules(mark, currentClientIP string) {
-	// List all mangle PREROUTING rules to find ones with our mark
+	// List all mangle PREROUTING rules
 	listCmd := execCommand("iptables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
 	output, err := listCmd.Output()
 	if err != nil {
@@ -729,33 +730,50 @@ func (w *WebSocketAgent) cleanupStaleMarkRules(mark, currentClientIP string) {
 
 	for _, line := range strings.Split(string(output), "\n") {
 		line = strings.TrimSpace(line)
-		// Match rules like: -A PREROUTING -s 10.100.126.2/32 -j MARK --set-xmark 0x12d/0xffffffff
-		if !strings.Contains(line, mark) || !strings.Contains(line, "MARK") {
+		if !strings.Contains(line, "MARK") {
 			continue
 		}
-		// Extract source IP from the rule
+		// Extract source IP and mark value from the rule
 		parts := strings.Fields(line)
 		srcIP := ""
+		ruleMark := ""
 		for i, p := range parts {
 			if p == "-s" && i+1 < len(parts) {
 				srcIP = strings.TrimSuffix(parts[i+1], "/32")
-				break
+			}
+			if p == "--set-xmark" && i+1 < len(parts) {
+				// iptables -S shows --set-xmark 0x12d/0xffffffff
+				ruleMark = strings.Split(parts[i+1], "/")[0]
+			}
+			if p == "--set-mark" && i+1 < len(parts) {
+				ruleMark = parts[i+1]
 			}
 		}
-		if srcIP == "" || srcIP == currentClientIP {
-			continue // Not stale, or it's the current VIP
+		if srcIP == "" || ruleMark == "" {
+			continue
 		}
-		// This is a stale rule from a previous VIP - remove it
-		logger.Info("Removing stale MARK rule for old VIP %s (mark=%s, current VIP=%s)", srcIP, mark, currentClientIP)
-		delCmd := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
-			"-s", srcIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
-		_ = delCmd.Run()
 
-		// Also remove stale source-based ip rule for the old VIP
-		srcPriority := strconv.Itoa(overlayClientRulePriority)
-		delSrcCmd := execCommand("ip", "rule", "del", "from", srcIP+"/32", "priority", srcPriority) // #nosec G204
-		if delSrcCmd.Run() == nil {
-			logger.Info("Removed stale source-based ip rule for old VIP %s", srcIP)
+		// Case 1: Same mark, different IP (old VIP for same table)
+		if ruleMark == mark && srcIP != currentClientIP {
+			logger.Info("Removing stale MARK rule for old VIP %s (mark=%s, current VIP=%s)", srcIP, mark, currentClientIP)
+			delCmd := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
+				"-s", srcIP+"/32", "-j", "MARK", "--set-mark", ruleMark) // #nosec G204
+			_ = delCmd.Run()
+
+			// Also remove stale source-based ip rule for the old VIP
+			srcPriority := strconv.Itoa(overlayClientRulePriority)
+			delSrcCmd := execCommand("ip", "rule", "del", "from", srcIP+"/32", "priority", srcPriority) // #nosec G204
+			if delSrcCmd.Run() == nil {
+				logger.Info("Removed stale source-based ip rule for old VIP %s", srcIP)
+			}
+		}
+
+		// Case 2: Same IP, different mark (exit changed, old table's mark rule left behind)
+		if srcIP == currentClientIP && ruleMark != mark {
+			logger.Info("Removing stale MARK rule for %s with old mark %s (new mark=%s, exit changed)", srcIP, ruleMark, mark)
+			delCmd := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
+				"-s", srcIP+"/32", "-j", "MARK", "--set-mark", ruleMark) // #nosec G204
+			_ = delCmd.Run()
 		}
 	}
 }
@@ -1665,6 +1683,10 @@ func (w *WebSocketAgent) addClientRoutingRuleIPv6(clientIPv6 string, tableNum in
 	table := strconv.Itoa(tableNum)
 	mark := fmt.Sprintf("0x%x", tableNum)
 
+	// Step 0: Clean up stale IPv6 MARK rules (same logic as IPv4 cleanupStaleMarkRules).
+	// Handles both same-mark-different-IP and same-IP-different-mark scenarios.
+	w.cleanupStaleMarkRulesIPv6(mark, clientIPv6)
+
 	// Step 1: ip6tables mangle PREROUTING rule to mark IPv6 packets from this client.
 	// Use -I (insert) to keep source marks before any domain routing jump.
 	checkMarkCmd := execCommand("ip6tables", "-t", "mangle", "-C", "PREROUTING",
@@ -1775,6 +1797,56 @@ func (w *WebSocketAgent) getIPv6VIPSubnet(ipv6VIP string) string {
 	ip16[14] = 0
 	ip16[15] = 0
 	return ip16.String() + "/112"
+}
+
+// cleanupStaleMarkRulesIPv6 is the IPv6 equivalent of cleanupStaleMarkRules.
+// Removes stale ip6tables mangle PREROUTING MARK rules for:
+//  1. Same mark, different IP (VIP changed)
+//  2. Same IP, different mark (exit/table changed)
+func (w *WebSocketAgent) cleanupStaleMarkRulesIPv6(mark, currentClientIPv6 string) {
+	listCmd := execCommand("ip6tables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
+	output, err := listCmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.Contains(line, "MARK") {
+			continue
+		}
+		parts := strings.Fields(line)
+		srcIP := ""
+		ruleMark := ""
+		for i, p := range parts {
+			if p == "-s" && i+1 < len(parts) {
+				srcIP = strings.TrimSuffix(parts[i+1], "/128")
+			}
+			if p == "--set-xmark" && i+1 < len(parts) {
+				ruleMark = strings.Split(parts[i+1], "/")[0]
+			}
+			if p == "--set-mark" && i+1 < len(parts) {
+				ruleMark = parts[i+1]
+			}
+		}
+		if srcIP == "" || ruleMark == "" {
+			continue
+		}
+
+		if ruleMark == mark && srcIP != currentClientIPv6 {
+			logger.Info("Removing stale IPv6 MARK rule for old VIP %s (mark=%s)", srcIP, mark)
+			delCmd := execCommand("ip6tables", "-t", "mangle", "-D", "PREROUTING",
+				"-s", srcIP, "-j", "MARK", "--set-mark", ruleMark) // #nosec G204
+			_ = delCmd.Run()
+		}
+
+		if srcIP == currentClientIPv6 && ruleMark != mark {
+			logger.Info("Removing stale IPv6 MARK rule for %s with old mark %s (new mark=%s)", srcIP, ruleMark, mark)
+			delCmd := execCommand("ip6tables", "-t", "mangle", "-D", "PREROUTING",
+				"-s", srcIP, "-j", "MARK", "--set-mark", ruleMark) // #nosec G204
+			_ = delCmd.Run()
+		}
+	}
 }
 
 // removeAllMarkRulesForMarkIPv6 removes ALL ip6tables mangle PREROUTING rules that set

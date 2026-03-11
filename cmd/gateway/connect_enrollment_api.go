@@ -1,0 +1,502 @@
+package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// ============================================================================
+// CONNECT CLIENT ENROLLMENT API
+// ============================================================================
+// Provides one-command enrollment for privycs-connect clients.
+// Flow: Admin creates token -> User runs "privycs-connect enroll <token>"
+// -> Gateway auto-provisions peer, returns full config + JWT for reconnect.
+
+// HandleCreateConnectEnrollmentToken creates a new enrollment token
+// POST /api/v1/connect/enrollment-tokens
+func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var req struct {
+		Label          string `json:"label"`
+		InterfaceID    int    `json:"interface_id"`
+		PeerType       string `json:"peer_type"`
+		TunnelType     string `json:"tunnel_type"`
+		ServerNetworks string `json:"server_networks"`
+		DNSOverride    string `json:"dns_override"`
+		ExpiresInHours int    `json:"expires_in_hours"`
+		MaxUses        int    `json:"max_uses"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if req.Label == "" || req.InterfaceID <= 0 {
+		http.Error(w, "label and interface_id are required", http.StatusBadRequest)
+		return
+	}
+
+	if req.PeerType == "" {
+		req.PeerType = "connect_client"
+	}
+	if req.TunnelType == "" {
+		req.TunnelType = "full"
+	}
+	if req.ExpiresInHours <= 0 {
+		req.ExpiresInHours = 24
+	}
+	if req.MaxUses <= 0 {
+		req.MaxUses = 1
+	}
+
+	// Get user ID from context
+	var createdBy *string
+	if userID, ok := r.Context().Value("user_id").(string); ok && userID != "" {
+		createdBy = &userID
+	}
+
+	token := &ConnectEnrollmentToken{
+		Label:          req.Label,
+		InterfaceID:    req.InterfaceID,
+		PeerType:       req.PeerType,
+		TunnelType:     req.TunnelType,
+		ServerNetworks: req.ServerNetworks,
+		DNSOverride:    req.DNSOverride,
+		ExpiresAt:      time.Now().Add(time.Duration(req.ExpiresInHours) * time.Hour),
+		MaxUses:        req.MaxUses,
+		CreatedBy:      createdBy,
+	}
+
+	if err := g.CreateConnectEnrollmentToken(ctx, token); err != nil {
+		logger.Error("Failed to create connect enrollment token: %v", err)
+		http.Error(w, "Failed to create enrollment token", http.StatusInternalServerError)
+		return
+	}
+
+	logger.Info("Connect enrollment token created: label=%s interface=%d max_uses=%d", req.Label, req.InterfaceID, req.MaxUses)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(token)
+}
+
+// HandleGetConnectEnrollmentTokens lists enrollment tokens
+// GET /api/v1/connect/enrollment-tokens?interface_id=123
+func (g *Gateway) HandleGetConnectEnrollmentTokens(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	interfaceID := 0
+	if idStr := r.URL.Query().Get("interface_id"); idStr != "" {
+		interfaceID, _ = strconv.Atoi(idStr)
+	}
+
+	tokens, err := g.GetConnectEnrollmentTokens(ctx, interfaceID)
+	if err != nil {
+		http.Error(w, "Failed to list enrollment tokens", http.StatusInternalServerError)
+		return
+	}
+
+	if tokens == nil {
+		tokens = []ConnectEnrollmentToken{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(tokens)
+}
+
+// HandleRevokeConnectEnrollmentToken revokes or permanently deletes a token
+// DELETE /api/v1/connect/enrollment-tokens/{id}
+// DELETE /api/v1/connect/enrollment-tokens/{id}?permanent=true
+func (g *Gateway) HandleRevokeConnectEnrollmentToken(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.Atoi(mux.Vars(r)["id"])
+	if id <= 0 {
+		http.Error(w, "Invalid token ID", http.StatusBadRequest)
+		return
+	}
+
+	if r.URL.Query().Get("permanent") == "true" {
+		if err := g.DeleteConnectEnrollmentToken(r.Context(), id); err != nil {
+			http.Error(w, "Failed to delete token", http.StatusInternalServerError)
+			return
+		}
+	} else {
+		if err := g.RevokeConnectEnrollmentToken(r.Context(), id); err != nil {
+			http.Error(w, "Failed to revoke token", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// HandleConnectEnroll processes enrollment from privycs-connect client
+// POST /api/v1/connect/enroll (NO AUTH REQUIRED - token-based)
+func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+
+	var req ConnectEnrollmentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"success":false,"error":"invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+
+	if req.Token == "" {
+		http.Error(w, `{"success":false,"error":"token is required"}`, http.StatusBadRequest)
+		return
+	}
+
+	// 1. Validate and consume token
+	token, err := g.ValidateAndConsumeConnectToken(ctx, req.Token)
+	if err != nil {
+		logger.Warning("Connect enrollment failed: %v", err)
+		http.Error(w, fmt.Sprintf(`{"success":false,"error":"%s"}`, err.Error()), http.StatusForbidden)
+		return
+	}
+
+	logger.Info("Connect enrollment: token valid for interface %d (%s), hostname=%s", token.InterfaceID, token.InterfaceName, req.Hostname)
+
+	// 2. Get interface details (agent_id, address, listen_port, server public key)
+	db := g.dbManager.GetDB()
+	var agentID, ifaceName, address, serverPublicKey string
+	var listenPort int
+	err = db.QueryRowContext(ctx, `
+		SELECT agent_id, interface_name, COALESCE(address, ''), COALESCE(listen_port, 51820), COALESCE(public_key, '')
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, token.InterfaceID).Scan(&agentID, &ifaceName, &address, &listenPort, &serverPublicKey)
+	if err != nil {
+		logger.Error("Connect enrollment: interface %d not found: %v", token.InterfaceID, err)
+		http.Error(w, `{"success":false,"error":"interface not found"}`, http.StatusInternalServerError)
+		return
+	}
+
+	// 3. Allocate next free IP
+	nextIP, err := g.allocateNextPeerIP(ctx, token.InterfaceID, address)
+	if err != nil {
+		logger.Error("Connect enrollment: IP allocation failed: %v", err)
+		http.Error(w, `{"success":false,"error":"failed to allocate IP address"}`, http.StatusInternalServerError)
+		return
+	}
+
+	// 4. Generate WireGuard keypair via agent
+	privateKey, publicKey, presharedKey, err := g.GenerateWireGuardKeypair(agentID)
+	if err != nil {
+		// Fallback: generate locally on gateway
+		logger.Warning("Connect enrollment: agent keygen failed, generating locally: %v", err)
+		privateKey, err = generateWireGuardPrivateKey()
+		if err != nil {
+			http.Error(w, `{"success":false,"error":"failed to generate keys"}`, http.StatusInternalServerError)
+			return
+		}
+		publicKey, err = deriveWireGuardPublicKey(privateKey)
+		if err != nil {
+			http.Error(w, `{"success":false,"error":"failed to derive public key"}`, http.StatusInternalServerError)
+			return
+		}
+		presharedKey, err = generateWireGuardPresharedKey()
+		if err != nil {
+			http.Error(w, `{"success":false,"error":"failed to generate preshared key"}`, http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// 5. Encrypt keys for storage
+	privateKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, privateKey)
+	if err != nil {
+		http.Error(w, `{"success":false,"error":"failed to encrypt keys"}`, http.StatusInternalServerError)
+		return
+	}
+	presharedKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, presharedKey)
+	if err != nil {
+		http.Error(w, `{"success":false,"error":"failed to encrypt keys"}`, http.StatusInternalServerError)
+		return
+	}
+
+	// 6. Determine peer name and allowed IPs
+	peerName := fmt.Sprintf("connect-%s", sanitizeAgentID(req.Hostname))
+	allowedIPs := nextIP // e.g. "10.100.110.5/32"
+
+	// 7. Insert peer into database
+	var peerID int
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers (
+			interface_id, public_key, peer_name, preshared_key_encrypted,
+			allowed_ips, persistent_keepalive, peer_type,
+			private_key_encrypted, encryption_method,
+			created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+		RETURNING id
+	`, token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
+		allowedIPs, 25, token.PeerType,
+		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
+	if err != nil {
+		logger.Error("Connect enrollment: failed to create peer: %v", err)
+		http.Error(w, `{"success":false,"error":"failed to create peer"}`, http.StatusInternalServerError)
+		return
+	}
+
+	logger.Info("Connect enrollment: peer %d created (name=%s, ip=%s, interface=%s)", peerID, peerName, allowedIPs, ifaceName)
+
+	// 8. Add peer to running WireGuard interface via agent
+	addPeerArgs := map[string]interface{}{
+		"interface":            ifaceName,
+		"public_key":           publicKey,
+		"allowed_ips":          allowedIPs,
+		"preshared_key":        presharedKey,
+		"persistent_keepalive": 25,
+	}
+	_, err = g.SendCommandAndWait(agentID, "add_wireguard_peer", addPeerArgs, 30*time.Second)
+	if err != nil {
+		logger.Warning("Connect enrollment: failed to add peer to running interface (peer saved in DB): %v", err)
+	}
+
+	// 9. Create client JWT credentials for reconnect/refresh
+	jwtSecret, err := g.CreateConnectClientCredential(ctx, peerID, req.Hostname, req.OS, req.Arch, &token.ID)
+	if err != nil {
+		logger.Error("Connect enrollment: failed to create client credentials: %v", err)
+		// Non-fatal: enrollment succeeded, client just can't auto-refresh
+	}
+
+	// 10. Issue JWT for this client
+	connectJWT := ""
+	if jwtSecret != "" {
+		connectJWT, _ = issueConnectJWT(peerID, agentID, jwtSecret)
+	}
+
+	// 11. Determine server endpoint and DNS
+	serverEndpoint := g.resolveServerEndpoint(ctx, agentID, r)
+	dns := g.resolveDNS(ctx, agentID, token.DNSOverride)
+
+	// 12. Determine AllowedIPs for client config
+	clientAllowedIPs := "0.0.0.0/0, ::/0" // Full tunnel default
+	if token.TunnelType == "split" && token.ServerNetworks != "" {
+		clientAllowedIPs = token.ServerNetworks
+	}
+
+	// 13. Build NAT traversal info
+	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
+
+	// 14. Build response
+	resp := ConnectEnrollmentResponse{
+		Success: true,
+		PeerID:  peerID,
+		AgentID: agentID,
+		Config: ConnectWireGuardConfig{
+			Interface: ConnectInterfaceConfig{
+				PrivateKey: privateKey,
+				Address:    strings.Split(nextIP, "/")[0] + "/32",
+				DNS:        dns,
+			},
+			Peer: ConnectPeerConfig{
+				PublicKey:           serverPublicKey,
+				PresharedKey:        presharedKey,
+				Endpoint:            fmt.Sprintf("%s:%d", serverEndpoint, listenPort),
+				AllowedIPs:          clientAllowedIPs,
+				PersistentKeepalive: 25,
+			},
+		},
+		NATInfo:  natInfo,
+		JWTToken: connectJWT,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(resp)
+
+	logger.Info("Connect enrollment complete: peer=%d hostname=%s endpoint=%s:%d", peerID, req.Hostname, serverEndpoint, listenPort)
+}
+
+// HandleConnectRefresh refreshes NAT traversal credentials for an enrolled client
+// GET /api/v1/connect/refresh (Auth: connect JWT)
+func (g *Gateway) HandleConnectRefresh(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Extract and validate connect JWT from Authorization header
+	authHeader := r.Header.Get("Authorization")
+	if !strings.HasPrefix(authHeader, "Bearer ") {
+		http.Error(w, `{"error":"missing authorization"}`, http.StatusUnauthorized)
+		return
+	}
+	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+
+	peerID, err := g.ValidateConnectClientJWT(ctx, tokenStr)
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"%s"}`, err.Error()), http.StatusUnauthorized)
+		return
+	}
+
+	// Get agent_id for this peer
+	db := g.dbManager.GetDB()
+	var agentID string
+	err = db.QueryRowContext(ctx, `
+		SELECT i.agent_id FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
+		WHERE p.id = $1
+	`, peerID).Scan(&agentID)
+	if err != nil {
+		http.Error(w, `{"error":"peer not found"}`, http.StatusNotFound)
+		return
+	}
+
+	serverEndpoint := g.resolveServerEndpoint(ctx, agentID, r)
+	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(ConnectRefreshResponse{NATInfo: natInfo})
+}
+
+// ============================================================================
+// Helper functions
+// ============================================================================
+
+// allocateNextPeerIP finds the next free IPv4 (and optionally IPv6) for a peer on an interface
+func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, address string) (string, error) {
+	db := g.dbManager.GetDB()
+
+	// Parse interface address to get subnet
+	addresses := strings.Split(address, ",")
+	var interfaceIP string
+	for _, addr := range addresses {
+		addr = strings.TrimSpace(addr)
+		if addr != "" && !strings.Contains(addr, ":") {
+			interfaceIP = addr
+			break
+		}
+	}
+	if interfaceIP == "" {
+		return "", fmt.Errorf("no IPv4 address configured on interface")
+	}
+
+	// Get all used IPs
+	rows, err := db.QueryContext(ctx, `
+		SELECT allowed_ips FROM wireguard_peers
+		WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''
+	`, interfaceID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+
+	usedIPs := make(map[string]bool)
+	for rows.Next() {
+		var allowedIPs string
+		_ = rows.Scan(&allowedIPs)
+		for _, ip := range strings.Split(allowedIPs, ",") {
+			ip = strings.TrimSpace(ip)
+			if ip != "" && !strings.Contains(ip, ":") {
+				usedIPs[strings.Split(ip, "/")[0]] = true
+			}
+		}
+	}
+
+	nextIP := findNextFreeIPv4(interfaceIP, usedIPs)
+	if nextIP == "" {
+		return "", fmt.Errorf("no free IP addresses available in subnet")
+	}
+
+	return nextIP, nil
+}
+
+// resolveServerEndpoint determines the best endpoint for client config
+func (g *Gateway) resolveServerEndpoint(ctx context.Context, agentID string, r *http.Request) string {
+	db := g.dbManager.GetDB()
+	var fqdn, ipv4 string
+	db.QueryRowContext(ctx, `
+		SELECT COALESCE(public_fqdn, ''), COALESCE(public_ipv4, '')
+		FROM agent_configurations WHERE agent_id = $1
+	`, agentID).Scan(&fqdn, &ipv4)
+
+	if fqdn != "" {
+		return fqdn
+	}
+	if ipv4 != "" {
+		return ipv4
+	}
+	// Fallback: use request host
+	host := r.Host
+	if idx := strings.LastIndex(host, ":"); idx != -1 {
+		host = host[:idx]
+	}
+	return host
+}
+
+// resolveDNS determines the DNS servers for client config
+func (g *Gateway) resolveDNS(ctx context.Context, agentID, override string) string {
+	if override != "" {
+		return override
+	}
+	db := g.dbManager.GetDB()
+	var primary, secondary string
+	db.QueryRowContext(ctx, `
+		SELECT COALESCE(dns_ipv4_primary, ''), COALESCE(dns_ipv4_secondary, '')
+		FROM agent_configurations WHERE agent_id = $1
+	`, agentID).Scan(&primary, &secondary)
+
+	if primary != "" && secondary != "" {
+		return primary + ", " + secondary
+	}
+	if primary != "" {
+		return primary
+	}
+	return "1.1.1.1, 8.8.8.8"
+}
+
+// issueConnectJWT creates a JWT for a connect client
+func issueConnectJWT(peerID int, agentID, jwtSecret string) (string, error) {
+	now := time.Now()
+	claims := jwt.MapClaims{
+		"peer_id":  peerID,
+		"agent_id": agentID,
+		"iss":      "privycs-gateway",
+		"iat":      now.Unix(),
+		"exp":      now.Add(365 * 24 * time.Hour).Unix(),
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString([]byte(jwtSecret))
+}
+
+// extractPeerIDFromJWT extracts peer_id from an unverified JWT
+func extractPeerIDFromJWT(tokenString string) (int, error) {
+	parser := jwt.NewParser(jwt.WithoutClaimsValidation())
+	claims := jwt.MapClaims{}
+	_, _, err := parser.ParseUnverified(tokenString, claims)
+	if err != nil {
+		return 0, fmt.Errorf("failed to parse JWT: %w", err)
+	}
+	peerIDFloat, ok := claims["peer_id"].(float64)
+	if !ok {
+		return 0, fmt.Errorf("JWT missing peer_id claim")
+	}
+	return int(peerIDFloat), nil
+}
+
+// verifyConnectJWT verifies a connect client JWT signature
+func verifyConnectJWT(tokenString, jwtSecret string) error {
+	_, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
+		return []byte(jwtSecret), nil
+	})
+	return err
+}
+
+// hmacSHA256 computes HMAC-SHA256 (used for TURN credential compatibility)
+func hmacSHA256(message, key string) string {
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(message))
+	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
+}
