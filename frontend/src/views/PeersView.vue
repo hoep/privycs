@@ -718,6 +718,7 @@
           :gateway-url="gatewayUrl"
           @edit-peer="openEditModal"
           @delete-peer="deletePeer"
+          @manage-routing="openRoutingConfig"
         />
       </div>
 

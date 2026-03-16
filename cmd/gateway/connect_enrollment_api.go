@@ -250,18 +250,27 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 
 	logger.Info("Connect enrollment: peer %d created (name=%s, ip=%s, interface=%s)", peerID, peerName, allowedIPs, ifaceName)
 
-	// 8. Add peer to running WireGuard interface via agent
+	// 8. Add peer to running WireGuard interface via agent.
+	// Use peer.add (not add_wireguard_peer) so the peer is written to the
+	// config file on disk and survives agent restarts. add_wireguard_peer only
+	// calls "wg set" which is runtime-only and doesn't persist.
 	addPeerArgs := map[string]interface{}{
-		"interface":            ifaceName,
+		"interface_name":       ifaceName,
 		"public_key":           publicKey,
-		"allowed_ips":          allowedIPs,
+		"wg_interface_ip":      strings.Split(allowedIPs, "/")[0],
+		"allowed_ips":          []string{allowedIPs},
 		"preshared_key":        presharedKey,
 		"persistent_keepalive": 25,
 	}
-	_, err = g.SendCommandAndWait(agentID, "add_wireguard_peer", addPeerArgs, 30*time.Second)
+	_, err = g.SendCommandAndWait(agentID, "peer.add", addPeerArgs, 30*time.Second)
 	if err != nil {
 		logger.Warning("Connect enrollment: failed to add peer to running interface (peer saved in DB): %v", err)
 	}
+
+	// 8b. Auto-create overlay routing if interface is overlay_clients (Shield).
+	// This triggers the same auto-routing that peer_connected would, but at
+	// enrollment time so routing is active before the client even connects.
+	go g.autoCreateWireGuardRoutingRule(ctx, agentID, peerID, peerName, token.InterfaceID, "")
 
 	// 9. Create client JWT credentials for reconnect/refresh
 	jwtSecret, err := g.CreateConnectClientCredential(ctx, peerID, req.Hostname, req.OS, req.Arch, &token.ID)

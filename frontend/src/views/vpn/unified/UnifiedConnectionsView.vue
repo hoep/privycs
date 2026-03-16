@@ -853,6 +853,7 @@
           :gateway-url="gatewayUrl"
           @edit-peer="handleConnectClientEdit"
           @delete-peer="handleConnectClientDelete"
+          @manage-routing="openRoutingConfig"
         />
       </div>
 

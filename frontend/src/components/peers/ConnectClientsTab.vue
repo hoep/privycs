@@ -435,6 +435,14 @@
                     <CommandLineIcon class="h-4 w-4" />
                   </span>
                   <button
+                    v-if="isOverlayClientInterface(peer.interface_id)"
+                    @click="$emit('manage-routing', peer)"
+                    class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
+                    title="Configure VPN exit routing"
+                  >
+                    <GlobeAltIcon class="h-4 w-4" />
+                  </button>
+                  <button
                     @click="$emit('edit-peer', peer)"
                     class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
                     title="Edit device"
@@ -512,11 +520,21 @@
           </div>
           <div>
             <div class="-mt-px flex divide-x divide-border/20">
+              <div v-if="isOverlayClientInterface(peer.interface_id)" class="flex w-0 flex-1">
+                <button
+                  type="button"
+                  @click="$emit('manage-routing', peer)"
+                  class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                  title="Configure VPN Exit Routing"
+                >
+                  <GlobeAltIcon class="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
               <div class="flex w-0 flex-1">
                 <button
                   type="button"
                   @click="$emit('edit-peer', peer)"
-                  class="relative inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
+                  class="relative inline-flex w-0 flex-1 items-center justify-center border border-transparent py-4 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
                   title="Edit Device"
                 >
                   <PencilIcon class="h-5 w-5" aria-hidden="true" />
@@ -893,11 +911,17 @@ const props = defineProps<{
   gatewayUrl: string
 }>()
 
-const emit = defineEmits(['edit-peer', 'delete-peer'])
+const emit = defineEmits(['edit-peer', 'delete-peer', 'manage-routing'])
 
 const { geolocationAvailable, lookupIP, batchLookupIPs } = useGeolocation()
 const { showToast } = useToast()
 const { showConfirm } = useDialog()
+
+// Check if interface is overlay_clients (has VPN exit routing)
+const isOverlayClientInterface = (interfaceId: number): boolean => {
+  const iface = props.interfaces.find(i => i.id === interfaceId)
+  return iface?.interface_role === 'overlay_clients'
+}
 
 // Geolocation data cache
 const geolocationData = ref<Map<string, any>>(new Map())

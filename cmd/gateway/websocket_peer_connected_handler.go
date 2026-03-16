@@ -352,21 +352,37 @@ func (g *Gateway) autoCreateWireGuardRoutingRule(ctx context.Context, agentID st
 		return
 	}
 
-	// Store the routing rule
-	_, err = db.ExecContext(ctx, `
-		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
-		VALUES ($1, $2, $3, $4, 'wireguard', 'wireguard', true)
-		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, exit_protocol = 'wireguard', updated_at = NOW()
-	`, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
+	// Store the routing rule — handle cross-protocol exits (WireGuard vs OpenVPN)
+	exitProtocol := exit.ExitProtocol
+	if exitProtocol == "" {
+		exitProtocol = "wireguard"
+	}
+
+	if exitProtocol == "openvpn" {
+		// OpenVPN exit: store in openvpn_exit_id, leave routing_provider_peer_id NULL
+		_, err = db.ExecContext(ctx, `
+			INSERT INTO peer_routing_rules (server_interface_id, peer_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
+			VALUES ($1, $2, $3, $4, 'wireguard', 'openvpn', true)
+			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+			DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', updated_at = NOW()
+		`, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
+	} else {
+		// WireGuard exit: store in routing_provider_peer_id
+		_, err = db.ExecContext(ctx, `
+			INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
+			VALUES ($1, $2, $3, $4, 'wireguard', 'wireguard', true)
+			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
+			DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', updated_at = NOW()
+		`, providerIfaceID, peerID, exit.ExitPeerID, string(policy))
+	}
 
 	if err != nil {
 		logger.Error("Auto-create routing: failed to store rule for peer %d: %v", peerID, err)
 		return
 	}
 
-	logger.Info("Auto-created routing rule for peer %d (%s): policy=%s, exit=%d (%s, reason=%s)",
-		peerID, peerName, policy, exit.ExitPeerID, exit.ExitPeerName, exit.SelectionReason)
+	logger.Info("Auto-created routing rule for peer %d (%s): policy=%s, exit=%d (%s, protocol=%s, reason=%s)",
+		peerID, peerName, policy, exit.ExitPeerID, exit.ExitPeerName, exitProtocol, exit.SelectionReason)
 
 	// Trigger routing setup on agent
 	g.triggerRoutingUpdate(ctx, peerID, exit.ExitPeerID, interfaceID)
