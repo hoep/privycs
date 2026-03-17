@@ -165,6 +165,24 @@
                   </div>
                 </div>
 
+                <!-- Access Duration -->
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
+                  </label>
+                  <select v-model="formData.expires_in_hours"
+                    class="mt-1 block w-full rounded-md bg-background py-2 pl-3 pr-10 text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                    <option :value="0">Permanent (no expiry)</option>
+                    <option :value="1">1 hour</option>
+                    <option :value="4">4 hours</option>
+                    <option :value="8">8 hours</option>
+                    <option :value="24">24 hours</option>
+                    <option :value="168">7 days</option>
+                    <option :value="720">30 days</option>
+                  </select>
+                  <p class="mt-1 text-xs text-text-tertiary">Peer will be automatically disconnected after this duration</p>
+                </div>
+
                 <!-- Actions -->
                 <div class="flex justify-end gap-3 pt-4 border-t border-border">
                   <button
@@ -223,7 +241,8 @@ const selectedTemplate = ref(null)
 
 const formData = ref({
   peer_name: '',
-  interface_id: null
+  interface_id: null,
+  expires_in_hours: 0,
 })
 
 const selectedInterfaceName = computed(() => {
@@ -275,7 +294,10 @@ const createPeer = async () => {
       allowed_ips: selectedTemplate.value.allowed_ips || [],
       server_networks: selectedTemplate.value.server_networks?.join(', ') || null,
       peer_networks: selectedTemplate.value.peer_networks?.join(', ') || null,
-      persistent_keepalive: selectedTemplate.value.persistent_keepalive || 25
+      persistent_keepalive: selectedTemplate.value.persistent_keepalive || 25,
+      expires_at: formData.value.expires_in_hours > 0
+        ? new Date(Date.now() + formData.value.expires_in_hours * 3600000).toISOString()
+        : null,
     }
 
     const response = await apiRequest(
@@ -305,7 +327,8 @@ const resetForm = () => {
   selectedTemplate.value = null
   formData.value = {
     peer_name: '',
-    interface_id: null
+    interface_id: null,
+    expires_in_hours: 0,
   }
 }
 

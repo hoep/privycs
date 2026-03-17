@@ -169,6 +169,24 @@
                   </div>
                 </div>
 
+                <!-- Access Duration -->
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
+                  </label>
+                  <select v-model="formData.expires_in_hours"
+                    class="mt-1 block w-full rounded-md bg-background py-2 pl-3 pr-10 text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                    <option :value="0">Permanent (no expiry)</option>
+                    <option :value="1">1 hour</option>
+                    <option :value="4">4 hours</option>
+                    <option :value="8">8 hours</option>
+                    <option :value="24">24 hours</option>
+                    <option :value="168">7 days</option>
+                    <option :value="720">30 days</option>
+                  </select>
+                  <p class="mt-1 text-xs text-text-tertiary">Client will be automatically disconnected after this duration</p>
+                </div>
+
                 <!-- Actions -->
                 <div class="flex justify-end gap-3 pt-4 border-t border-border">
                   <button
@@ -224,7 +242,8 @@ const selectedTemplate = ref(null)
 
 const formData = ref({
   client_name: '',
-  interface_id: null
+  interface_id: null,
+  expires_in_hours: 0,
 })
 
 const selectedInterfaceName = computed(() => {
@@ -276,7 +295,10 @@ const createClient = async () => {
       client_name: formData.value.client_name,
       client_type: selectedTemplate.value.client_type || 'laptop',
       push_routes: selectedTemplate.value.push_routes || [],
-      iroutes: selectedTemplate.value.iroute || []
+      iroutes: selectedTemplate.value.iroute || [],
+      expires_at: formData.value.expires_in_hours > 0
+        ? new Date(Date.now() + formData.value.expires_in_hours * 3600000).toISOString()
+        : undefined,
     }
 
     await createOpenVPNClient(formData.value.interface_id, payload)
@@ -294,7 +316,8 @@ const resetForm = () => {
   selectedTemplate.value = null
   formData.value = {
     client_name: '',
-    interface_id: null
+    interface_id: null,
+    expires_in_hours: 0,
   }
 }
 

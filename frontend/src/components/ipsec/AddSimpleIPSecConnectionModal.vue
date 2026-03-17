@@ -183,6 +183,24 @@
                   </div>
                 </div>
 
+                <!-- Access Duration -->
+                <div>
+                  <label class="block text-sm font-medium text-text">
+                    Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
+                  </label>
+                  <select v-model="expiresInHours"
+                    class="mt-1 block w-full rounded-md bg-background py-2 pl-3 pr-10 text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                    <option :value="0">Permanent (no expiry)</option>
+                    <option :value="1">1 hour</option>
+                    <option :value="4">4 hours</option>
+                    <option :value="8">8 hours</option>
+                    <option :value="24">24 hours</option>
+                    <option :value="168">7 days</option>
+                    <option :value="720">30 days</option>
+                  </select>
+                  <p class="mt-1 text-xs text-text-tertiary">Connection will be automatically terminated after this duration</p>
+                </div>
+
                 <!-- Actions -->
                 <div class="flex justify-end space-x-3 pt-4 border-t border-border">
                   <button
@@ -238,6 +256,7 @@ const selectedInterface = ref(null)
 const localTsInput = ref('')
 const remoteTsInput = ref('')
 const bypassNetworks = ref('')
+const expiresInHours = ref(0)
 
 const formData = reactive({
   connection_name: '',
@@ -277,6 +296,7 @@ const resetForm = () => {
   localTsInput.value = ''
   remoteTsInput.value = ''
   bypassNetworks.value = ''
+  expiresInHours.value = 0
   selectedInterface.value = null
   errorMessage.value = ''
   isSubmitting.value = false
@@ -307,7 +327,10 @@ const submitCreate = async () => {
       remote_id: formData.remote_id.trim() || null,
       remote_address: formData.remote_address.trim() || null,
       local_ts: localTs.length > 0 ? localTs : null,
-      remote_ts: remoteTs.length > 0 ? remoteTs : null
+      remote_ts: remoteTs.length > 0 ? remoteTs : null,
+      expires_at: expiresInHours.value > 0
+        ? new Date(Date.now() + expiresInHours.value * 3600000).toISOString()
+        : null,
     }
 
     const response = await apiRequest(

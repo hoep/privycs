@@ -51,12 +51,17 @@ Privycs hat starke Alleinstellungsmerkmale (Multi-Protocol, Overlay Shield Routi
 - `cmd/gateway/interfaces_peers_api.go` — expires_at in AddPeerRequest + INSERT Query
 - Alle bestehenden Peers haben expires_at = NULL (permanent, unveraendert)
 
-**Frontend (alle Protokolle):**
-- AddSimplePeerModal.vue — "Access Duration" Dropdown (Permanent, 1h, 4h, 8h, 24h, 7d, 30d)
-- AddExtendedPeerModal.vue — gleicher Dropdown fuer WireGuard "Add Manually"
-- AddExtendedClientModal.vue — gleicher Dropdown fuer OpenVPN "Add Manually"
-- AddExtendedIPSecConnectionModal.vue — gleicher Dropdown fuer IPSec "Add Manually"
+**Frontend (alle 8 Add-Dialoge, alle Protokolle, alle Modi):**
+- AddSimplePeerModal.vue — WireGuard "Add Simple"
+- AddExtendedPeerModal.vue — WireGuard "Add Manually" + "Add from Template" (templateFirstMode)
+- AddFromTemplatePeerModal.vue — WireGuard "Add from Template" (standalone)
+- AddSimpleClientModal.vue — OpenVPN "Add Simple"
+- AddExtendedClientModal.vue — OpenVPN "Add Manually" + "Add from Template"
+- AddFromTemplateClientModal.vue — OpenVPN "Add from Template" (standalone)
+- AddSimpleIPSecConnectionModal.vue — IPSec "Add Simple"
+- AddExtendedIPSecConnectionModal.vue — IPSec "Add Manually" + "Add from Template"
 - ConnectClientsTab.vue — "Expires" Spalte mit Countdown ("3h 24m remaining"), gelb bei < 1h
+- Alle Dialoge funktionieren identisch in PeersView UND UnifiedConnectionsView
 
 ### Implementierung
 
