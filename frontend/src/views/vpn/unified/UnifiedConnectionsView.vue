@@ -1424,7 +1424,8 @@
       v-if="showAddSimplePeerModal"
       :open="showAddSimplePeerModal"
       :interfaces="wireguardInterfaces"
-      :users="[]"
+      :users="users"
+      :default-interface-id="defaultInterfaceId"
       @close="showAddSimplePeerModal = false"
       @created="handleConnectionCreated"
     />
@@ -1452,6 +1453,7 @@
       :interfaces="wireguardInterfaces"
       :users="users"
       :template-first-mode="templateFirstMode"
+      :default-interface-id="defaultInterfaceId"
       @close="showAddExtendedPeerModal = false; templateFirstMode = false"
       @created="handleConnectionCreated"
     />
@@ -2114,6 +2116,7 @@ const showAddExtendedPeerModal = ref(false)
 const showAddExtendedClientModal = ref(false)
 const showAddExtendedIPSecConnectionModal = ref(false)
 const templateFirstMode = ref(false) // For "Add from Template" mode
+const defaultInterfaceId = ref(null) // Pre-fill interface in add modals
 const wireguardInterfaces = ref([])
 const users = ref([])
 
@@ -2971,6 +2974,10 @@ const handleProtocolSelected = async (protocol) => {
     templateFirstMode.value = false
     await fetchWireguardInterfaces()
     await loadUsers()
+    const overlayClient = wireguardInterfaces.value.find(i => i.interface_role === 'overlay_clients')
+    defaultInterfaceId.value = wireguardInterfaces.value.length === 1
+      ? wireguardInterfaces.value[0].id
+      : overlayClient?.id || null
     if (protocol === 'wireguard') {
       showAddExtendedPeerModal.value = true
     } else if (protocol === 'openvpn') {
@@ -2995,6 +3002,12 @@ const handleProtocolSelected = async (protocol) => {
     templateFirstMode.value = false
     if (protocol === 'wireguard') {
       await fetchWireguardInterfaces()
+      await loadUsers()
+      // Pre-fill interface if only one available, or use first overlay_clients interface
+      const overlayClient = wireguardInterfaces.value.find(i => i.interface_role === 'overlay_clients')
+      defaultInterfaceId.value = wireguardInterfaces.value.length === 1
+        ? wireguardInterfaces.value[0].id
+        : overlayClient?.id || null
       showAddSimplePeerModal.value = true
     } else if (protocol === 'openvpn') {
       showAddSimpleClientModal.value = true

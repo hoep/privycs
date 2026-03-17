@@ -592,13 +592,32 @@ const suggestNextAvailableIP = async (interfaceId: string) => {
     if (!networkMatch) return
 
     const networkPrefix = networkMatch[1]
-    // Start from .2 since .1 is typically the server
-    let nextHost = 2
+    const usedIPs = new Set<number>()
+    usedIPs.add(1) // .1 is typically the server
 
-    // Try to find the next available IP
-    // In a real implementation, this would check existing clients
-    suggestedIP.value = `${networkPrefix}.${nextHost}`
-    formData.value.static_ip = suggestedIP.value
+    // Fetch existing OpenVPN clients to find used IPs
+    try {
+      const clients = await apiRequest(`/api/v1/openvpn/interfaces/${interfaceId}/clients`)
+      if (clients) {
+        const clientList = Array.isArray(clients) ? clients : (clients?.clients || [])
+        clientList.forEach((client: any) => {
+          const ip = client.static_ip || client.virtual_address || ''
+          const m = ip.match(new RegExp(`^${networkPrefix.replace(/\./g, '\\.')}\\.(\\d+)`))
+          if (m) usedIPs.add(parseInt(m[1]))
+        })
+      }
+    } catch (e) {
+      // Fallback: just suggest .2 if API fails
+    }
+
+    // Find next available IP (start from .2)
+    for (let i = 2; i <= 254; i++) {
+      if (!usedIPs.has(i)) {
+        suggestedIP.value = `${networkPrefix}.${i}`
+        formData.value.static_ip = suggestedIP.value
+        break
+      }
+    }
   } catch (error) {
     console.error('Failed to suggest IP:', error)
   }

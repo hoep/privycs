@@ -529,6 +529,7 @@ const props = defineProps<{
   interfaces: WireguardInterface[]
   users: User[]
   templateFirstMode?: boolean
+  defaultInterfaceId?: number | null
 }>()
 
 // Local template-first mode state (can be controlled by prop or internally)
@@ -617,12 +618,18 @@ watch(() => formData.value.interface_id, async (newInterfaceId) => {
   }
 })
 
-// Reset form when modal opens
+// Reset form when modal opens, pre-fill interface if provided
 watch(() => props.open, async (isOpen) => {
   if (isOpen) {
     isTemplateFirstMode.value = props.templateFirstMode || false
     resetForm()
+    if (props.defaultInterfaceId) {
+      formData.value.interface_id = String(props.defaultInterfaceId)
+    }
     await loadTemplates()
+    if (formData.value.interface_id) {
+      await suggestNextAvailableIP(parseInt(formData.value.interface_id))
+    }
   }
 })
 
@@ -630,7 +637,13 @@ onMounted(async () => {
   if (props.open) {
     isTemplateFirstMode.value = props.templateFirstMode || false
     resetForm()
+    if (props.defaultInterfaceId) {
+      formData.value.interface_id = String(props.defaultInterfaceId)
+    }
     await loadTemplates()
+    if (formData.value.interface_id) {
+      await suggestNextAvailableIP(parseInt(formData.value.interface_id))
+    }
   }
 })
 
@@ -696,30 +709,41 @@ const clearTemplate = () => {
 const suggestNextAvailableIP = async (interfaceId: number) => {
   try {
     const iface = props.interfaces.find(i => i.id === interfaceId)
-    if (!iface?.address || typeof iface.address !== 'string') return
+    if (!iface) return
 
-    const addressMatch = iface.address.match(/^(\d+\.\d+\.\d+)\.(\d+)\/(\d+)$/)
+    // address can be a string or array — normalize to find IPv4 and IPv6
+    const addresses = Array.isArray(iface.address) ? iface.address : [iface.address].filter(Boolean)
+    const ipv4Addr = addresses.find((a: string) => /^\d+\.\d+\.\d+\.\d+\//.test(a)) || ''
+    const ipv6Addr = (iface as any).address_ipv6 || addresses.find((a: string) => /^[a-fA-F0-9:]+\//.test(a) && a.includes(':')) || ''
+
+    const addressMatch = ipv4Addr.match(/^(\d+\.\d+\.\d+)\.(\d+)\/(\d+)$/)
     if (!addressMatch) return
 
     const networkPrefix = addressMatch[1]
     const interfaceHost = parseInt(addressMatch[2])
 
-    const response = await apiRequest(`/api/v1/interfaces/${interfaceId}/peers`)
-    if (!response.ok) return
-
-    const peers = await response.json()
+    // Fetch peers for this interface
+    const allPeers = await apiRequest(`/api/v1/peers?interface_id=${interfaceId}`)
+    const peers = Array.isArray(allPeers) ? allPeers.filter((p: any) => p.interface_id === interfaceId) : []
     const usedIPs = new Set<number>()
     usedIPs.add(interfaceHost)
 
     peers.forEach((peer: any) => {
-      if (peer.wg_interface_ip) {
-        const peerMatch = peer.wg_interface_ip.match(/^(\d+\.\d+\.\d+)\.(\d+)/)
-        if (peerMatch && peerMatch[1] === networkPrefix) {
-          usedIPs.add(parseInt(peerMatch[2]))
-        }
+      // Check wg_interface_ip first
+      const wgIP = peer.wg_interface_ip || ''
+      const wgMatch = wgIP.match(new RegExp(`^${networkPrefix.replace(/\./g, '\\.')}\\.(\\d+)`))
+      if (wgMatch) {
+        usedIPs.add(parseInt(wgMatch[1]))
       }
+      // Also check allowed_ips for peer IPs in same subnet
+      const allowedIPs = Array.isArray(peer.allowed_ips) ? peer.allowed_ips : (typeof peer.allowed_ips === 'string' ? peer.allowed_ips.split(',') : [])
+      allowedIPs.forEach((ip: string) => {
+        const m = ip.trim().match(new RegExp(`^${networkPrefix.replace(/\./g, '\\.')}\\.(\\d+)`))
+        if (m) usedIPs.add(parseInt(m[1]))
+      })
     })
 
+    // Find next available IPv4
     for (let i = 2; i <= 254; i++) {
       if (!usedIPs.has(i)) {
         formData.value.wg_interface_ip = `${networkPrefix}.${i}/32`
@@ -727,12 +751,30 @@ const suggestNextAvailableIP = async (interfaceId: number) => {
       }
     }
 
-    if (iface.address_ipv6) {
-      const ipv6Match = iface.address_ipv6.match(/^(.+)::(\d+)\/(\d+)$/)
-      if (ipv6Match) {
-        const ipv6Prefix = ipv6Match[1]
-        const nextHost = usedIPs.size + 1
-        formData.value.wg_interface_ipv6 = `${ipv6Prefix}::${nextHost}/128`
+    // Suggest IPv6 based on the IPv4 host number
+    if (ipv6Addr) {
+      const suggestedHost = formData.value.wg_interface_ip.match(/\.(\d+)\//)
+      if (suggestedHost) {
+        const hostHex = parseInt(suggestedHost[1]).toString(16)
+        const v6PrefixMatch = ipv6Addr.match(/^([a-fA-F0-9:]+::)/)
+        if (v6PrefixMatch) {
+          formData.value.wg_interface_ipv6 = `${v6PrefixMatch[1]}${hostHex}/128`
+        }
+      }
+    }
+
+    // Suggest VPN endpoint from agent config (FQDN:listen_port)
+    const agentId = (iface as any).agent_id
+    const listenPort = (iface as any).listen_port
+    if (agentId && listenPort && !formData.value.endpoint) {
+      try {
+        const agentConfig = await apiRequest(`/api/v1/admin/agent/${agentId}/config`)
+        const fqdn = agentConfig?.agent?.public_fqdn || agentConfig?.agent?.public_ipv4 || ''
+        if (fqdn) {
+          formData.value.endpoint = `${fqdn}:${listenPort}`
+        }
+      } catch (e) {
+        // Non-critical - endpoint can be set manually
       }
     }
   } catch (error) {

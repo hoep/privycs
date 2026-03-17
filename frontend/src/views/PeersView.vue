@@ -1750,7 +1750,7 @@
                         <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
                           <MenuItem v-for="iface in availableInterfacesForSelect" :key="iface.id" v-slot="{ active }">
                             <button
-                              @click="formData.interface_id = iface.id.toString()"
+                              @click="selectInterfaceForManualAdd(iface)"
                               :class="[
                                 active ? 'bg-primary-600 text-white' : 'text-text',
                                 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
@@ -2471,6 +2471,7 @@
     :open="simpleAddModalOpen"
     :interfaces="availableInterfacesForSelect"
     :users="users"
+    :default-interface-id="defaultInterfaceIdForModal"
     @close="simpleAddModalOpen = false"
     @created="handleSimplePeerCreated"
   />
@@ -2851,6 +2852,14 @@ const availableExitPointInterfaces = computed(() => {
 // Computed: Available interfaces for modal select
 const availableInterfacesForSelect = computed(() => {
   return Array.isArray(interfaces.value) ? interfaces.value : []
+})
+
+// Computed: Default interface ID for add modals (pre-fill with overlay_clients or single interface)
+const defaultInterfaceIdForModal = computed(() => {
+  const ifaces = availableInterfacesForSelect.value
+  if (ifaces.length === 1) return ifaces[0].id
+  const overlayClient = ifaces.find((i: any) => i.interface_role === 'overlay_clients')
+  return overlayClient?.id || null
 })
 
 // Computed: Selected interface object (for detecting overlay_providers role)
@@ -3784,6 +3793,12 @@ const openAddModal = () => {
   }
 
   modalOpen.value = true
+
+  // Pre-fill interface if a default is available, then trigger IP suggestion
+  if (defaultInterfaceIdForModal.value) {
+    formData.value.interface_id = defaultInterfaceIdForModal.value.toString()
+    suggestNextAvailableIPForInlineModal(defaultInterfaceIdForModal.value)
+  }
 }
 
 // Open Add Peer modal with focus on template selection
@@ -3798,6 +3813,86 @@ const openAddModalWithTemplate = async () => {
   await loadAllTemplates()
 
   // User workflow: Select template → Interface auto-filled → Complete remaining fields
+}
+
+// Select interface in inline "Add Manually" modal and auto-suggest IPs
+const selectInterfaceForManualAdd = async (iface: any) => {
+  formData.value.interface_id = iface.id.toString()
+  await suggestNextAvailableIPForInlineModal(iface.id)
+}
+
+// Auto-suggest next available IPv4/IPv6 for inline "Add Manually" modal
+const suggestNextAvailableIPForInlineModal = async (interfaceId: number) => {
+  try {
+    const iface = availableInterfacesForSelect.value.find((i: any) => i.id === interfaceId)
+    if (!iface) return
+
+    // address can be a string or array — normalize to find IPv4 and IPv6
+    const addresses = Array.isArray((iface as any).address) ? (iface as any).address : [(iface as any).address].filter(Boolean)
+    const ipv4Addr = addresses.find((a: string) => /^\d+\.\d+\.\d+\.\d+\//.test(a)) || ''
+    const ipv6Addr = (iface as any).address_ipv6 || addresses.find((a: string) => /^[a-fA-F0-9:]+\//.test(a) && a.includes(':')) || ''
+
+    const addrMatch = ipv4Addr.match(/^(\d+\.\d+\.\d+)\.(\d+)\/(\d+)/)
+    if (!addrMatch) return
+
+    const networkPrefix = addrMatch[1]
+    const interfaceHost = parseInt(addrMatch[2])
+
+    // Fetch peers for this interface
+    const allPeers = await apiRequest(`/api/v1/peers?interface_id=${interfaceId}`)
+    const peers = Array.isArray(allPeers) ? allPeers.filter((p: any) => p.interface_id === interfaceId) : []
+    const usedIPs = new Set<number>()
+    usedIPs.add(interfaceHost)
+
+    peers.forEach((peer: any) => {
+      const wgIP = peer.wg_interface_ip || ''
+      const wgMatch = wgIP.match(new RegExp(`^${networkPrefix.replace(/\./g, '\\.')}\\.(\\d+)`))
+      if (wgMatch) usedIPs.add(parseInt(wgMatch[1]))
+      // Also check allowed_ips
+      const allowedIPs = Array.isArray(peer.allowed_ips) ? peer.allowed_ips : (typeof peer.allowed_ips === 'string' ? peer.allowed_ips.split(',') : [])
+      allowedIPs.forEach((ip: string) => {
+        const m = ip.trim().match(new RegExp(`^${networkPrefix.replace(/\./g, '\\.')}\\.(\\d+)`))
+        if (m) usedIPs.add(parseInt(m[1]))
+      })
+    })
+
+    // Find next available IPv4
+    for (let i = 2; i < 255; i++) {
+      if (!usedIPs.has(i)) {
+        formData.value.wg_interface_ip = `${networkPrefix}.${i}/32`
+        break
+      }
+    }
+
+    // Suggest IPv6 based on the IPv4 host number
+    if (ipv6Addr) {
+      const suggestedHost = formData.value.wg_interface_ip.match(/\.(\d+)\//)
+      if (suggestedHost) {
+        const hostHex = parseInt(suggestedHost[1]).toString(16)
+        const v6PrefixMatch = ipv6Addr.match(/^([a-fA-F0-9:]+::)/)
+        if (v6PrefixMatch) {
+          formData.value.wg_interface_ipv6 = `${v6PrefixMatch[1]}${hostHex}/128`
+        }
+      }
+    }
+
+    // Suggest VPN endpoint from agent config (FQDN:listen_port)
+    const agentId = (iface as any).agent_id
+    const listenPort = (iface as any).listen_port
+    if (agentId && listenPort && !formData.value.endpoint) {
+      try {
+        const agentConfig = await apiRequest(`/api/v1/admin/agent/${agentId}/config`)
+        const fqdn = agentConfig?.agent?.public_fqdn || agentConfig?.agent?.public_ipv4 || ''
+        if (fqdn) {
+          formData.value.endpoint = `${fqdn}:${listenPort}`
+        }
+      } catch (e) {
+        // Non-critical
+      }
+    }
+  } catch (e) {
+    console.error('Failed to suggest next available IP:', e)
+  }
 }
 
 // Open Simple Add Peer modal
