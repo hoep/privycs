@@ -124,30 +124,6 @@
                 <tr v-for="token in tokens" :key="token.id" class="hover:bg-surface-secondary transition-colors">
                   <td class="px-6 py-4">
                     <div class="text-sm font-medium text-text">{{ token.label }}</div>
-                    <div class="mt-1 space-y-1">
-                      <div class="flex items-center gap-2">
-                        <code class="text-xs bg-surface-secondary rounded px-2 py-1 font-mono text-text-secondary break-all select-all max-w-lg truncate">sudo curl -fsSL {{ gatewayUrl }}/install.sh | bash -s -- {{ token.token }}</code>
-                        <button
-                          v-if="getTokenStatus(token) === 'Active'"
-                          @click="copyInstallCommand(token.token)"
-                          class="flex-shrink-0 p-1 text-text-tertiary hover:text-primary-600 transition-colors"
-                          title="Copy install command"
-                        >
-                          <ClipboardDocumentIcon class="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                      <div class="flex items-center gap-2">
-                        <code class="text-xs bg-surface-secondary rounded px-2 py-1 font-mono text-text-tertiary break-all select-all max-w-lg truncate">sudo privycs-connect enroll {{ gatewayUrl }} {{ token.token }}</code>
-                        <button
-                          v-if="getTokenStatus(token) === 'Active'"
-                          @click="copyEnrollCommand(token)"
-                          class="flex-shrink-0 p-1 text-text-tertiary hover:text-primary-600 transition-colors"
-                          title="Copy enroll command"
-                        >
-                          <ClipboardDocumentIcon class="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-text">{{ token.interface_name || '-' }}</td>
                   <td class="px-6 py-4 whitespace-nowrap">
@@ -168,6 +144,14 @@
                     {{ formatDate(token.expires_at) }}
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                    <button
+                      v-if="getTokenStatus(token) === 'Active'"
+                      @click="openSetupModal(token)"
+                      class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
+                      title="Setup instructions"
+                    >
+                      <CommandLineIcon class="h-4 w-4" />
+                    </button>
                     <button
                       v-if="getTokenStatus(token) === 'Active'"
                       @click="revokeToken(token)"
@@ -795,23 +779,19 @@
 
                 <!-- Created Token Result -->
                 <div v-if="createdToken" class="mt-6 rounded-md bg-success-50 dark:bg-success-900/20 p-4 border border-success-200 dark:border-success-800">
-                  <h4 class="text-sm font-semibold text-success-800 dark:text-success-300">Token Created</h4>
-
-                  <p class="mt-3 text-xs font-medium text-success-700 dark:text-success-400">One-liner install + enroll:</p>
-                  <div class="mt-1 flex items-center gap-2">
-                    <code class="flex-1 text-xs bg-surface rounded px-3 py-2 font-mono text-text break-all select-all">sudo curl -fsSL {{ gatewayUrl }}/install.sh | bash -s -- {{ createdToken.token }}</code>
-                    <button @click="copyInstallCommand(createdToken.token)" class="flex-shrink-0 p-2 text-success-600 hover:text-success-800 dark:text-success-400" title="Copy install command">
-                      <ClipboardDocumentIcon class="h-5 w-5" />
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-sm font-semibold text-success-800 dark:text-success-300">Token Created Successfully</h4>
+                    <button
+                      @click="openSetupFromCreated()"
+                      class="inline-flex items-center gap-x-1.5 rounded-md bg-success-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-success-500"
+                    >
+                      <CommandLineIcon class="-ml-0.5 h-4 w-4" />
+                      View Setup Instructions
                     </button>
                   </div>
-
-                  <p class="mt-3 text-xs font-medium text-success-700 dark:text-success-400">Or enroll manually (if already installed):</p>
-                  <div class="mt-1 flex items-center gap-2">
-                    <code class="flex-1 text-xs bg-surface rounded px-3 py-2 font-mono text-text break-all select-all">sudo privycs-connect enroll {{ gatewayUrl }} {{ createdToken.token }}</code>
-                    <button @click="copyCommand(createdToken.token)" class="flex-shrink-0 p-2 text-success-600 hover:text-success-800 dark:text-success-400" title="Copy enroll command">
-                      <ClipboardDocumentIcon class="h-5 w-5" />
-                    </button>
-                  </div>
+                  <p class="mt-2 text-xs text-success-700 dark:text-success-400">
+                    Click "View Setup Instructions" for platform-specific enrollment commands.
+                  </p>
                 </div>
 
                 <!-- Actions -->
@@ -823,6 +803,248 @@
                   <button v-if="!createdToken" @click="createToken" :disabled="!newToken.label || !newToken.interface_id"
                     class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed">
                     Create Token
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
+    <!-- Token Setup Instructions Modal -->
+    <TransitionRoot :show="showSetupModal" as="template">
+      <Dialog as="div" class="relative z-50" @close="showSetupModal = false">
+        <TransitionChild
+          enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100"
+          leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/75 transition-opacity" />
+        </TransitionChild>
+        <div class="fixed inset-0 z-50 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel class="relative transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+                <!-- Header -->
+                <div class="flex items-start justify-between mb-6">
+                  <div class="flex items-center space-x-3">
+                    <div class="flex-shrink-0">
+                      <div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center">
+                        <CommandLineIcon class="w-6 h-6 text-white" />
+                      </div>
+                    </div>
+                    <div>
+                      <DialogTitle class="text-lg font-semibold text-text">
+                        Setup Instructions
+                      </DialogTitle>
+                      <p class="text-sm text-text-secondary mt-1">
+                        {{ setupToken?.label }}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    @click="showSetupModal = false"
+                    class="rounded-md text-text-tertiary hover:text-text-secondary focus:outline-none"
+                  >
+                    <XMarkIcon class="h-6 w-6" />
+                  </button>
+                </div>
+
+                <!-- Platform Tabs -->
+                <div class="border-b border-border mb-6">
+                  <nav class="flex space-x-6" aria-label="Platform">
+                    <button
+                      @click="setupPlatform = 'linux'"
+                      :class="[
+                        setupPlatform === 'linux'
+                          ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                          : 'border-transparent text-text-secondary hover:text-text hover:border-border',
+                        'whitespace-nowrap border-b-2 py-3 px-1 text-sm font-medium transition-colors'
+                      ]"
+                    >
+                      Linux
+                    </button>
+                    <button
+                      @click="setupPlatform = 'macos'"
+                      :class="[
+                        setupPlatform === 'macos'
+                          ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                          : 'border-transparent text-text-secondary hover:text-text hover:border-border',
+                        'whitespace-nowrap border-b-2 py-3 px-1 text-sm font-medium transition-colors'
+                      ]"
+                    >
+                      macOS
+                    </button>
+                    <button
+                      @click="setupPlatform = 'windows'"
+                      :class="[
+                        setupPlatform === 'windows'
+                          ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                          : 'border-transparent text-text-secondary hover:text-text hover:border-border',
+                        'whitespace-nowrap border-b-2 py-3 px-1 text-sm font-medium transition-colors'
+                      ]"
+                    >
+                      Windows
+                    </button>
+                  </nav>
+                </div>
+
+                <!-- Linux Instructions -->
+                <div v-if="setupPlatform === 'linux'" class="space-y-5">
+                  <div>
+                    <h4 class="text-sm font-semibold text-text mb-2">Option 1: One-liner install + enroll</h4>
+                    <p class="text-xs text-text-secondary mb-2">Downloads and installs privycs-connect, then enrolls this device automatically.</p>
+                    <div class="relative group">
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo curl -fsSL {{ gatewayUrl }}/install.sh | bash -s -- {{ setupToken?.token }}</pre>
+                      <button
+                        @click="copyToClipboard(`sudo curl -fsSL ${gatewayUrl}/install.sh | bash -s -- ${setupToken?.token}`)"
+                        class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Copy to clipboard"
+                      >
+                        <ClipboardDocumentIcon class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-border pt-5">
+                    <h4 class="text-sm font-semibold text-text mb-2">Option 2: Manual install + enroll</h4>
+                    <p class="text-xs text-text-secondary mb-3">If privycs-connect is already installed, run the enroll command directly.</p>
+                    <div class="relative group">
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo privycs-connect enroll {{ gatewayUrl }} {{ setupToken?.token }}</pre>
+                      <button
+                        @click="copyToClipboard(`sudo privycs-connect enroll ${gatewayUrl} ${setupToken?.token}`)"
+                        class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Copy to clipboard"
+                      >
+                        <ClipboardDocumentIcon class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-border pt-5">
+                    <h4 class="text-sm font-semibold text-text mb-2">Connect</h4>
+                    <div class="relative group">
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo privycs-connect up</pre>
+                      <button
+                        @click="copyToClipboard('sudo privycs-connect up')"
+                        class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Copy to clipboard"
+                      >
+                        <ClipboardDocumentIcon class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- macOS Instructions -->
+                <div v-else-if="setupPlatform === 'macos'" class="space-y-5">
+                  <div>
+                    <h4 class="text-sm font-semibold text-text mb-2">Option 1: One-liner install + enroll</h4>
+                    <p class="text-xs text-text-secondary mb-2">Downloads and installs privycs-connect, then enrolls this device automatically.</p>
+                    <div class="relative group">
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo curl -fsSL {{ gatewayUrl }}/install.sh | bash -s -- {{ setupToken?.token }}</pre>
+                      <button
+                        @click="copyToClipboard(`sudo curl -fsSL ${gatewayUrl}/install.sh | bash -s -- ${setupToken?.token}`)"
+                        class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Copy to clipboard"
+                      >
+                        <ClipboardDocumentIcon class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-border pt-5">
+                    <h4 class="text-sm font-semibold text-text mb-2">Option 2: Manual install + enroll</h4>
+                    <p class="text-xs text-text-secondary mb-3">If privycs-connect is already installed, run the enroll command directly.</p>
+                    <div class="relative group">
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo privycs-connect enroll {{ gatewayUrl }} {{ setupToken?.token }}</pre>
+                      <button
+                        @click="copyToClipboard(`sudo privycs-connect enroll ${gatewayUrl} ${setupToken?.token}`)"
+                        class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Copy to clipboard"
+                      >
+                        <ClipboardDocumentIcon class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-border pt-5">
+                    <h4 class="text-sm font-semibold text-text mb-2">Connect</h4>
+                    <div class="relative group">
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">sudo privycs-connect up</pre>
+                      <button
+                        @click="copyToClipboard('sudo privycs-connect up')"
+                        class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Copy to clipboard"
+                      >
+                        <ClipboardDocumentIcon class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Windows Instructions -->
+                <div v-else-if="setupPlatform === 'windows'" class="space-y-5">
+                  <div>
+                    <h4 class="text-sm font-semibold text-text mb-2">Step 1: Download privycs-connect</h4>
+                    <p class="text-xs text-text-secondary mb-2">Download the latest Windows release from the Privycs server.</p>
+                    <div class="relative group">
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">Invoke-WebRequest -Uri "{{ gatewayUrl }}/downloads/privycs-connect-windows-amd64.exe" -OutFile "privycs-connect.exe"</pre>
+                      <button
+                        @click="copyToClipboard(`Invoke-WebRequest -Uri &quot;${gatewayUrl}/downloads/privycs-connect-windows-amd64.exe&quot; -OutFile &quot;privycs-connect.exe&quot;`)"
+                        class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Copy to clipboard"
+                      >
+                        <ClipboardDocumentIcon class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-border pt-5">
+                    <h4 class="text-sm font-semibold text-text mb-2">Step 2: Enroll (Run as Administrator)</h4>
+                    <p class="text-xs text-text-secondary mb-2">Open PowerShell as Administrator and run:</p>
+                    <div class="relative group">
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">.\privycs-connect.exe enroll {{ gatewayUrl }} {{ setupToken?.token }}</pre>
+                      <button
+                        @click="copyToClipboard(`.\\privycs-connect.exe enroll ${gatewayUrl} ${setupToken?.token}`)"
+                        class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Copy to clipboard"
+                      >
+                        <ClipboardDocumentIcon class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="border-t border-border pt-5">
+                    <h4 class="text-sm font-semibold text-text mb-2">Step 3: Connect</h4>
+                    <div class="relative group">
+                      <pre class="bg-surface-secondary border border-border rounded-lg px-4 py-3 text-xs font-mono text-text overflow-x-auto select-all">.\privycs-connect.exe up</pre>
+                      <button
+                        @click="copyToClipboard('.\\privycs-connect.exe up')"
+                        class="absolute top-2 right-2 p-1.5 rounded-md bg-surface border border-border text-text-tertiary hover:text-text opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Copy to clipboard"
+                      >
+                        <ClipboardDocumentIcon class="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="mt-4 rounded-md bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 p-3">
+                    <p class="text-xs text-primary-700 dark:text-primary-300">
+                      <strong>Note:</strong> WireGuard for Windows must be installed before running privycs-connect. Download from
+                      <a href="https://www.wireguard.com/install/" target="_blank" class="underline hover:no-underline">wireguard.com/install</a>.
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Close Button -->
+                <div class="mt-6 flex justify-end">
+                  <button @click="showSetupModal = false"
+                    class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+                    Close
                   </button>
                 </div>
               </DialogPanel>
@@ -930,6 +1152,9 @@ const geolocationData = ref<Map<string, any>>(new Map())
 const viewMode = ref<'table' | 'cards' | 'geo'>('table')
 const showTokens = ref(true)
 const showCreateTokenModal = ref(false)
+const showSetupModal = ref(false)
+const setupToken = ref<EnrollmentToken | null>(null)
+const setupPlatform = ref<'linux' | 'macos' | 'windows'>('linux')
 const tokens = ref<EnrollmentToken[]>([])
 const createdToken = ref<EnrollmentToken | null>(null)
 
@@ -1238,6 +1463,31 @@ const deleteToken = async (token: EnrollmentToken) => {
   } catch (e: any) {
     showToast(e.message || 'Failed to delete token', 'error')
   }
+}
+
+const openSetupModal = (token: EnrollmentToken) => {
+  setupToken.value = token
+  setupPlatform.value = 'linux'
+  showSetupModal.value = true
+}
+
+const openSetupFromCreated = () => {
+  const token = createdToken.value
+  showCreateTokenModal.value = false
+  createdToken.value = null
+  if (token) openSetupModal(token)
+}
+
+const copyToClipboard = (text: string) => {
+  navigator.clipboard.writeText(text).catch(() => {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  })
+  showToast('Copied to clipboard', 'success')
 }
 
 const copyCommand = (tokenValue: string) => {

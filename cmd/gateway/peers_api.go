@@ -247,14 +247,15 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 
 	// Validate peer_type if provided
 	validTypes := map[string]bool{
-		"mobile":   true,
-		"laptop":   true,
-		"desktop":  true,
-		"server":   true,
-		"router":   true,
-		"iot":      true,
-		"vpn_exit": true,
-		"other":    true,
+		"mobile":         true,
+		"laptop":         true,
+		"desktop":        true,
+		"server":         true,
+		"router":         true,
+		"iot":            true,
+		"vpn_exit":       true,
+		"connect_client": true,
+		"other":          true,
 	}
 	if updateData.PeerType != "" && !validTypes[updateData.PeerType] {
 		updateData.PeerType = "other"
