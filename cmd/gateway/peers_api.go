@@ -66,7 +66,8 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			COALESCE(tm.rx_bytes, p.rx_bytes, 0) as transfer_rx,
 			COALESCE(tm.tx_bytes, p.tx_bytes, 0) as transfer_tx,
 			COALESCE(p.latency_ms, 0) as latency_ms,
-			COALESCE(p.health_status, 'offline') as health_status
+			COALESCE(p.health_status, 'offline') as health_status,
+			p.expires_at
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN LATERAL (
@@ -107,12 +108,13 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			allowedIPsRaw                                                string
 			endpoint, wgInterfaceIP, peerNetworks, serverNetworks        sql.NullString
 			persistentKeepalive                                          int
-			presharedKeyEncrypted                                        sql.NullString // Use NullString for nullable column
+			presharedKeyEncrypted                                        sql.NullString
 			createdAt, updatedAt, lastHandshakeTime                      interface{}
 			isConnected, inConfigFile                                    bool
 			transferRx, transferTx                                       int64
 			latencyMs                                                    float64
 			healthStatus                                                 string
+			expiresAt                                                    sql.NullTime
 		)
 
 		err := rows.Scan(
@@ -141,6 +143,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			&transferTx,
 			&latencyMs,
 			&healthStatus,
+			&expiresAt,
 		)
 		if err != nil {
 			log.Printf("Failed to scan peer row: %v", err)
@@ -189,6 +192,10 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			"transfer_tx":          transferTx,
 			"latency_ms":           latencyMs,
 			"health_status":        healthStatus,
+			"expires_at":           nil,
+		}
+		if expiresAt.Valid {
+			peer["expires_at"] = expiresAt.Time
 		}
 
 		peers = append(peers, peer)
@@ -236,8 +243,10 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		ServerNetworks      *string  `json:"server_networks"`
 		Endpoint            string   `json:"endpoint"`
 		PersistentKeepalive int      `json:"persistent_keepalive"`
-		PresharedKey        string   `json:"preshared_key"`
-		UserID              *string  `json:"user_id"`
+		PresharedKey        string     `json:"preshared_key"`
+		UserID              *string    `json:"user_id"`
+		ExpiresAt           *time.Time `json:"expires_at"`           // null = permanent, ISO8601 = TTL
+		ClearExpiry         bool       `json:"clear_expiry"`         // true = remove expiry (make permanent)
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
@@ -340,36 +349,83 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	}
 	allowedIPsStr := strings.Join(updatedAllowedIPs, ",")
 
+	// Determine effective expires_at value
+	// ClearExpiry = true -> set to NULL (permanent), ExpiresAt set -> use it, otherwise keep existing
+	var expiresAtParam interface{}
+	if updateData.ClearExpiry {
+		expiresAtParam = nil // Explicitly set to NULL (permanent)
+	} else if updateData.ExpiresAt != nil {
+		if updateData.ExpiresAt.Before(time.Now().Add(15 * time.Minute)) {
+			http.Error(w, "expires_at must be at least 15 minutes in the future", http.StatusBadRequest)
+			return
+		}
+		expiresAtParam = updateData.ExpiresAt
+	}
+
 	// Update peer in database (metadata only - NEVER update keys!)
 	// public_key and preshared_key_encrypted are NEVER updated for security reasons
-	query := `
-		UPDATE wireguard_peers
-		SET peer_name = $1,
-		    peer_type = $2,
-		    allowed_ips = $3,
-		    wg_interface_ip = $4,
-		    peer_networks = $5,
-		    server_networks = $6,
-		    endpoint = $7,
-		    persistent_keepalive = $8,
-		    user_id = $9,
-		    updated_at = $10
-		WHERE id = $11
-	`
-
-	result, err := db.Exec(query,
-		updateData.PeerName,
-		updateData.PeerType,
-		allowedIPsStr,
-		combinedWgInterfaceIP,
-		updateData.PeerNetworks,
-		updateData.ServerNetworks,
-		updateData.Endpoint,
-		updateData.PersistentKeepalive,
-		updateData.UserID,
-		time.Now(),
-		peerID,
-	)
+	var query string
+	var result sql.Result
+	if updateData.ClearExpiry || updateData.ExpiresAt != nil {
+		query = `
+			UPDATE wireguard_peers
+			SET peer_name = $1,
+			    peer_type = $2,
+			    allowed_ips = $3,
+			    wg_interface_ip = $4,
+			    peer_networks = $5,
+			    server_networks = $6,
+			    endpoint = $7,
+			    persistent_keepalive = $8,
+			    user_id = $9,
+			    expires_at = $10,
+			    updated_at = $11
+			WHERE id = $12
+		`
+		result, err = db.Exec(query,
+			updateData.PeerName,
+			updateData.PeerType,
+			allowedIPsStr,
+			combinedWgInterfaceIP,
+			updateData.PeerNetworks,
+			updateData.ServerNetworks,
+			updateData.Endpoint,
+			updateData.PersistentKeepalive,
+			updateData.UserID,
+			expiresAtParam,
+			time.Now(),
+			peerID,
+		)
+	} else {
+		// No expiry change — preserve existing value
+		query = `
+			UPDATE wireguard_peers
+			SET peer_name = $1,
+			    peer_type = $2,
+			    allowed_ips = $3,
+			    wg_interface_ip = $4,
+			    peer_networks = $5,
+			    server_networks = $6,
+			    endpoint = $7,
+			    persistent_keepalive = $8,
+			    user_id = $9,
+			    updated_at = $10
+			WHERE id = $11
+		`
+		result, err = db.Exec(query,
+			updateData.PeerName,
+			updateData.PeerType,
+			allowedIPsStr,
+			combinedWgInterfaceIP,
+			updateData.PeerNetworks,
+			updateData.ServerNetworks,
+			updateData.Endpoint,
+			updateData.PersistentKeepalive,
+			updateData.UserID,
+			time.Now(),
+			peerID,
+		)
+	}
 
 	if err != nil {
 		log.Printf("Failed to update peer %d: %v", peerID, err)

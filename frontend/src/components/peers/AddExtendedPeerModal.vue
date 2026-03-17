@@ -222,6 +222,40 @@
                     </div>
                   </div>
 
+                  <!-- Access Duration -->
+                  <div>
+                    <label class="block text-sm font-medium text-text">
+                      Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
+                    </label>
+                    <div class="mt-1">
+                      <Menu as="div" class="relative">
+                        <MenuButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                          <span class="block truncate">{{ selectedDurationLabel }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronDownIcon class="h-5 w-5 text-text-secondary" />
+                          </span>
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100">
+                          <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+                            <MenuItem v-slot="{ active }">
+                              <button type="button" @click="formData.expires_in_hours = 0"
+                                :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']">
+                                Permanent (no expiry)
+                              </button>
+                            </MenuItem>
+                            <MenuItem v-for="opt in durationOptions" :key="opt.value" v-slot="{ active }">
+                              <button type="button" @click="formData.expires_in_hours = opt.value"
+                                :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']">
+                                {{ opt.label }}
+                              </button>
+                            </MenuItem>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
+                    </div>
+                    <p class="mt-1 text-xs text-text-tertiary">Peer will be automatically disconnected after this duration</p>
+                  </div>
+
                   <!-- WireGuard Keys Section -->
                   <div class="space-y-4 rounded-lg bg-surface-secondary p-4">
                     <div class="flex items-center justify-between">
@@ -647,6 +681,22 @@ onMounted(async () => {
   }
 })
 
+// Access duration options
+const durationOptions = [
+  { value: 1, label: '1 hour' },
+  { value: 4, label: '4 hours' },
+  { value: 8, label: '8 hours' },
+  { value: 24, label: '24 hours' },
+  { value: 168, label: '7 days' },
+  { value: 720, label: '30 days' },
+]
+
+const selectedDurationLabel = computed(() => {
+  if (!formData.value.expires_in_hours) return 'Permanent (no expiry)'
+  const opt = durationOptions.find(o => o.value === formData.value.expires_in_hours)
+  return opt ? opt.label : `${formData.value.expires_in_hours} hours`
+})
+
 // Methods
 const resetForm = () => {
   formData.value = {
@@ -664,7 +714,8 @@ const resetForm = () => {
     tunnel_type: 'full',
     server_networks: '',
     peer_networks: '',
-    bypass_networks: ''
+    bypass_networks: '',
+    expires_in_hours: 0,
   }
   generatedPrivateKey.value = ''
   formError.value = ''
@@ -868,6 +919,9 @@ const savePeer = async () => {
       persistent_keepalive: formData.value.persistent_keepalive || 0,
       allowed_ips: finalAllowedIps,
       user_id: formData.value.user_id || null,
+      expires_at: formData.value.expires_in_hours > 0
+        ? new Date(Date.now() + formData.value.expires_in_hours * 3600000).toISOString()
+        : null,
       tunnel_type: formData.value.tunnel_type,
       private_key_encrypted: generatedPrivateKey.value || null,
       server_networks: isSplitTunnelOverlayClient ? formData.value.allowed_ips : (formData.value.server_networks || null),

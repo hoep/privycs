@@ -370,6 +370,9 @@
                     </span>
                   </button>
                 </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  Expires
+                </th>
                 <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Actions
                 </th>
@@ -410,6 +413,12 @@
                       {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                     </span>
                   </div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm">
+                  <span v-if="peer.expires_at" :class="isExpiringSoon(peer.expires_at) ? 'text-warning-600 dark:text-warning-400' : 'text-text-secondary'" :title="new Date(peer.expires_at).toLocaleString()">
+                    {{ formatTimeRemaining(peer.expires_at) }}
+                  </span>
+                  <span v-else class="text-text-tertiary">Permanent</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
                   <span
@@ -1365,6 +1374,21 @@ const getTokenStatusBadge = (token: EnrollmentToken) => {
 const formatDate = (dateStr: string) => {
   const d = new Date(dateStr)
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+const isExpiringSoon = (expiresAt: string): boolean => {
+  const remaining = new Date(expiresAt).getTime() - Date.now()
+  return remaining > 0 && remaining < 3600000 // Less than 1 hour
+}
+
+const formatTimeRemaining = (expiresAt: string): string => {
+  const remaining = new Date(expiresAt).getTime() - Date.now()
+  if (remaining <= 0) return 'Expired'
+  const hours = Math.floor(remaining / 3600000)
+  const minutes = Math.floor((remaining % 3600000) / 60000)
+  if (hours > 48) return `${Math.floor(hours / 24)}d remaining`
+  if (hours > 0) return `${hours}h ${minutes}m remaining`
+  return `${minutes}m remaining`
 }
 
 // Get geolocation data for an endpoint IP

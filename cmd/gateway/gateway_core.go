@@ -79,6 +79,10 @@ func (g *Gateway) startBackgroundServices() {
 		g.exitRecoveryWorker.Start()
 	}
 
+	// Start PeerExpiryWorker - deactivates peers with expired TTL
+	peerExpiryWorker := NewPeerExpiryWorker(g)
+	go peerExpiryWorker.Start()
+
 	// Start service discovery health check scheduler
 	if g.serviceHealthScheduler != nil {
 		g.serviceHealthScheduler.Start()

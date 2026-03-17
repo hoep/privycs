@@ -59,7 +59,8 @@ type AddPeerRequest struct {
 	BypassNetworks     string `json:"bypass_networks,omitempty"`      // Comma-separated CIDRs to bypass VPN
 	RoutingPolicy      string `json:"routing_policy,omitempty"`       // manual, geo, lowest_latency, round_robin
 	RoundRobinRegion   string `json:"round_robin_region,omitempty"`   // europe, americas, asia, oceania, africa, all
-	RoundRobinInterval int    `json:"round_robin_interval,omitempty"` // Interval in seconds for round_robin rotation
+	RoundRobinInterval int        `json:"round_robin_interval,omitempty"` // Interval in seconds for round_robin rotation
+	ExpiresAt          *time.Time  `json:"expires_at,omitempty"`            // null = permanent, ISO8601 = TTL
 }
 
 // AddPeerWebSocketPayload represents the WebSocket command payload for agent
@@ -371,8 +372,8 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 			interface_id, peer_name, peer_type, public_key, private_key_encrypted, wg_interface_ip,
 			allowed_ips, server_networks, peer_networks, endpoint,
 			persistent_keepalive, preshared_key_encrypted, user_id,
-			provider_country_code, provider_city, overlay_autostart, routing_policy, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, NOW(), NOW())
+			provider_country_code, provider_city, overlay_autostart, routing_policy, expires_at, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW(), NOW())
 		RETURNING id
 	`
 
@@ -508,6 +509,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 		providerCity,
 		overlayAutostart,
 		routingPolicy,
+		req.ExpiresAt, // NULL = permanent, set = TTL
 	).Scan(&peerID)
 
 	if err != nil {
