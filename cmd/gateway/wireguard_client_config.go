@@ -50,6 +50,7 @@ type ClientConfigData struct {
 
 	// Optional settings
 	PersistentKeepalive int `json:"persistent_keepalive"`
+	MTU                 int `json:"mtu,omitempty"`
 }
 
 // handleGetPeerClientConfig returns complete client configuration data
@@ -180,6 +181,15 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 
 	// Check interface role
 	isOverlayClient := interfaceRole != nil && *interfaceRole == "overlay_clients"
+
+	// Set MTU based on interface role:
+	// - overlay_clients (shielded): 1340 (double WireGuard encapsulation: 1500 - 60 - 60 - 40 headroom)
+	// - normal clients: 1420 (single WireGuard encapsulation: 1500 - 80)
+	if isOverlayClient {
+		config.MTU = 1340
+	} else {
+		config.MTU = 1420
+	}
 
 	// Read server_networks from the peer record (wireguard_peers.server_networks field)
 	// This is used for AllowedIPs in client config (networks reachable through server)

@@ -275,6 +275,7 @@ import {
   ArrowsRightLeftIcon,
   LockClosedIcon,
   CalculatorIcon,
+  ComputerDesktopIcon,
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import packageJson from '../../../package.json'
@@ -795,6 +796,11 @@ const navigationItems = computed(() => [
     to: '/connectivity',
     icon: ArrowsRightLeftIcon,
     badge: networksCount.value.toString(),
+  },
+  {
+    name: 'Web Access',
+    to: '/web-access',
+    icon: ComputerDesktopIcon,
   },
   {
     name: 'Security',

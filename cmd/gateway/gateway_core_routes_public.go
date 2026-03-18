@@ -1,6 +1,8 @@
 package main
 
 import (
+	"log"
+
 	"github.com/gorilla/mux"
 )
 
@@ -37,4 +39,12 @@ func (g *Gateway) registerPublicRoutes(router *mux.Router, authMiddleware *AuthM
 
 	// Agent binary version check (agents poll this to discover available updates)
 	router.HandleFunc("/api/v1/agent/version-check", g.handleAgentVersionCheck).Methods("GET")
+
+	// Web Access reverse proxy catch-all (must be registered last)
+	// The proxy handler validates Host against known domains and returns 404 for unknown hosts
+	if g.webAccessRepo != nil {
+		proxyHandler := NewWebAccessProxyHandler(g, g.webAccessRepo)
+		router.PathPrefix("/").Handler(proxyHandler)
+		log.Println("Web Access reverse proxy handler registered (catch-all)")
+	}
 }

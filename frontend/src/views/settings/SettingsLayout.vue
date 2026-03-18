@@ -42,7 +42,8 @@ import {
   WrenchIcon,
   ArrowUpCircleIcon,
   GlobeAltIcon,
-  SignalIcon
+  SignalIcon,
+  ComputerDesktopIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -111,6 +112,12 @@ const sections = [
     name: 'System Updates',
     icon: ArrowUpCircleIcon,
     to: '/settings/updates'
+  },
+  {
+    id: 'web-access',
+    name: 'Web Access',
+    icon: ComputerDesktopIcon,
+    to: '/settings/web-access'
   }
 ]
 </script>

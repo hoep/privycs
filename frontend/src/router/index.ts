@@ -560,6 +560,17 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/wireguard/peers'
   },
 
+  // Web Access (browser-based reverse proxy)
+  {
+    path: '/web-access',
+    name: 'WebAccess',
+    component: () => import('@/views/WebAccessView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Web Access'
+    }
+  },
+
   // User Management
   {
     path: '/users',
@@ -831,6 +842,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settings-nat-traversal',
             component: () => import('@/views/settings/NATTraversalSettings.vue'),
             meta: { requiresAuth: true, title: 'NAT Traversal' }
+          },
+          {
+            path: 'web-access',
+            name: 'settings-web-access',
+            component: () => import('@/views/settings/WebAccessSettings.vue'),
+            meta: { requiresAuth: true, title: 'Web Access' }
           }
         ]
       }

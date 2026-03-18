@@ -57,14 +57,12 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 	// Determine bind address based on bind mode
 	bindAddr := m.getBindAddress(config.BindMode)
 
-	// Catch-all block on port 5353 - health/metrics/readiness ONLY.
-	// NO forward plugin here - CoreDNS forward plugin has intermittent 2s timeouts
-	// (~30% of queries) due to connection pool issues, even forwarding to localhost.
-	// Having forward in this block AND the DoT block causes contention.
-	// Internal domains: served by zone-specific file blocks below (more specific match).
-	// External domains: handled by dnsmasq via DoT (port 853) or DNAT rules.
-	// NO cache plugin either - cache requires a backend plugin (forward/file) or it
-	// errors with "no next plugin found" on cache miss.
+	// Catch-all block on port 5353 - serves ALL DNS for shielded/overlay clients.
+	// Shielded WireGuard/OpenVPN clients hit this via PREROUTING REDIRECT :53 -> :5353.
+	// Without forward, external domains (google.com etc.) get SERVFAIL.
+	// Internal domains: served by zone-specific file blocks below (more specific match wins).
+	// External domains: forwarded to dnsmasq on localhost:53 (handles upstream resolution).
+	// Using prefer_udp avoids TCP connection pool contention that caused 2s timeouts previously.
 	sb.WriteString(fmt.Sprintf(".:%-d {\n", port))
 
 	if bindAddr != "" {
@@ -85,6 +83,12 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 	}
 	sb.WriteString(fmt.Sprintf("    health :%d\n", healthPort))
 	sb.WriteString(fmt.Sprintf("    ready :%d\n\n", healthPort+1))
+
+	// Forward external domains to dnsmasq (handles upstream DNS + internal routing)
+	sb.WriteString("    forward . 127.0.0.1:53 {\n")
+	sb.WriteString("        prefer_udp\n")
+	sb.WriteString("    }\n")
+	sb.WriteString("    cache 60\n\n")
 
 	if config.LoggingEnabled {
 		sb.WriteString("    errors\n")

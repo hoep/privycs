@@ -53,6 +53,21 @@ func (ae *AuthEndpoints) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Set cross-subdomain auth cookie for web access proxy
+	if loginResp.Success && loginResp.Token != "" {
+		cookieDomain := ae.getCookieDomain(r)
+		http.SetCookie(w, &http.Cookie{
+			Name:     "auth-token",
+			Value:    loginResp.Token,
+			Domain:   cookieDomain,
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   86400, // 24 hours
+		})
+	}
+
 	// Return login response
 	w.Header().Set("Content-Type", "application/json")
 	if loginResp.Success {
@@ -95,6 +110,19 @@ func (ae *AuthEndpoints) HandleLogout(w http.ResponseWriter, r *http.Request) {
 		ae.sendInternalError(w, "Logout failed")
 		return
 	}
+
+	// Clear cross-subdomain auth cookie
+	cookieDomain := ae.getCookieDomain(r)
+	http.SetCookie(w, &http.Cookie{
+		Name:     "auth-token",
+		Value:    "",
+		Domain:   cookieDomain,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1, // Delete cookie
+	})
 
 	// Return success response
 	response := map[string]interface{}{
@@ -465,6 +493,30 @@ func (ae *AuthEndpoints) getClientIP(r *http.Request) string {
 
 	// Fallback to RemoteAddr
 	return r.RemoteAddr
+}
+
+// getCookieDomain extracts the base domain for cross-subdomain cookies
+// e.g., "app.privycs.com" -> ".privycs.com" so the cookie works on *.privycs.com
+func (ae *AuthEndpoints) getCookieDomain(r *http.Request) string {
+	host := r.Host
+	// Strip port
+	if idx := strings.LastIndex(host, ":"); idx != -1 {
+		host = host[:idx]
+	}
+
+	// Split by dots
+	parts := strings.Split(host, ".")
+	if len(parts) >= 3 {
+		// app.vpn.privycs.com -> .vpn.privycs.com
+		// app.privycs.com -> .privycs.com
+		return "." + strings.Join(parts[1:], ".")
+	}
+	if len(parts) == 2 {
+		// privycs.com -> .privycs.com
+		return "." + host
+	}
+	// localhost or single-label hostname - no domain prefix
+	return ""
 }
 
 func (ae *AuthEndpoints) sendMethodNotAllowed(w http.ResponseWriter) {

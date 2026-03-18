@@ -360,6 +360,9 @@ const configContent = computed(() => {
   if (config.dns) {
     content += `DNS = ${config.dns}\n`
   }
+  if (config.mtu > 0) {
+    content += `MTU = ${config.mtu}\n`
+  }
   content += '\n[Peer]\n'
   content += `PublicKey = ${config.server_public_key}\n`
   if (config.preshared_key) {

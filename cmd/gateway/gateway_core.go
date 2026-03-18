@@ -88,6 +88,12 @@ func (g *Gateway) startBackgroundServices() {
 		g.serviceHealthScheduler.Start()
 	}
 
+	// Start web access health checker (browser-based reverse proxy)
+	if g.webAccessRepo != nil {
+		g.webAccessHealthChecker = NewWebAccessHealthChecker(g.webAccessRepo)
+		go g.webAccessHealthChecker.Start()
+	}
+
 	// Start NAT traversal STUN/TURN server if configured
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -255,4 +261,5 @@ func logRegisteredEndpoints() {
 	log.Println("Unified VPN API endpoints registered (Protocol-agnostic Interface/Connection Management)")
 	log.Println("IPSec/IKEv2 API endpoints registered (34 endpoints - Interface/Connection/Overlay/PKI)")
 	log.Println("VPN Software API endpoints registered (Install/Enable WireGuard, OpenVPN, strongSwan)")
+	log.Println("Web Access API endpoints registered (Browser-based Reverse Proxy)")
 }

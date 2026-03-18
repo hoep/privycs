@@ -127,6 +127,9 @@ type Gateway struct {
 	unifiedVPNRepo *UnifiedVPNRepository
 	// Centralized peer status management (bulletproof health check system)
 	peerStatusManager *PeerStatusManager
+	// Web Access reverse proxy (browser-based access to internal resources)
+	webAccessRepo          *WebAccessRepository
+	webAccessHealthChecker *WebAccessHealthChecker
 	// Direct namespace health checker - REAL ping tests through namespaces
 	directHealthChecker *DirectHealthChecker
 	// Auto-recovery worker for failed exit points

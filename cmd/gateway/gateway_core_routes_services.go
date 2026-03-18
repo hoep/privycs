@@ -114,6 +114,13 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
 		// g.peerActivityHandler.RegisterRoutes(router)
 		// log.Println("Peer activity endpoints registered")
+		// Web Access (browser-based reverse proxy) API endpoints
+		webAccessRepo := NewWebAccessRepository(g.connectionPool.GetDB())
+		g.webAccessRepo = webAccessRepo
+		webAccessAPI := NewWebAccessAPIHandler(g, webAccessRepo)
+		webAccessAPI.RegisterWebAccessRoutes(router, authMiddleware)
+		log.Println("Web Access API endpoints registered")
+
 	} else {
 		log.Println("WARNING: Database is not available - SSL/Alert/Settings endpoints NOT registered")
 	}
