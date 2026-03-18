@@ -13,6 +13,7 @@ Privycs hat starke Alleinstellungsmerkmale (Multi-Protocol, Overlay Shield Routi
 
 **Bereits implementiert (kein Gap):** Exit-Failover (Prioritaet 1) — war bereits vollstaendig vorhanden in `workers/overlay_exit_health_rerouter.go`.
 **Neu implementiert (17.03.2026):** Temporary Access / TTL auf Peers (Prioritaet 2) — `peer_expiry_worker.go`, DB `expires_at` Spalte, Frontend "Access Duration" Dropdown.
+**Neu implementiert (18.03.2026):** Prometheus /metrics Export (Prioritaet 3) — `prometheus_metrics.go`, 29 Metrik-Familien, 342 Zeilen Output, keine externe Abhaengigkeit.
 
 ---
 
@@ -134,12 +135,20 @@ Neue Spalte "Expires" mit Countdown-Anzeige:
 
 ---
 
-## PRIORITAET 3: Prometheus /metrics Export
+## PRIORITAET 3: Prometheus /metrics Export -- IMPLEMENTIERT
 
 **Gap:** Metrics sind intern in der DB. Kein Standard-Export fuer externe Monitoring-Stacks.
 **Referenz:** Netmaker Business — "Prometheus/Grafana metrics exporter"
-**Aufwand:** 1 Woche
-**Impact:** Mittel — Integration in bestehende Enterprise-Monitoring
+**Status:** IMPLEMENTIERT (18. Maerz 2026)
+
+### Implementierung (neu erstellt)
+
+- `cmd/gateway/prometheus_metrics.go` — Plain-Text Prometheus Exposition Format (keine externe Dependency)
+- Route: `GET /metrics` (public, kein Auth — Standard fuer Prometheus Scraping)
+- 29 Metrik-Familien, 342 Zeilen Output bei aktueller Konfiguration
+- Metriken: Gateway Info/Uptime, Agents, VPN Peers/Exits/Bandwidth pro Protokoll,
+  Exit-Health + Latency pro Exit-Node, System CPU/Memory/Disk/Load/Network, WebSocket-Connections
+- Alle Labels mit agent_id, protocol, name, country wo relevant
 
 ### Implementierung
 
@@ -551,7 +560,7 @@ Diese Features hat WEDER Pangolin NOCH Netmaker:
 
 | Phase | Gaps | Aufwand | Zeitraum | Status |
 |---|---|---|---|---|
-| Phase A | ~~Exit-Failover~~ + ~~Temporary Access~~ + Prometheus | 2 Wochen | Sofort | Exit-Failover: ERLEDIGT, Temp Access: ERLEDIGT |
+| Phase A | ~~Exit-Failover~~ + ~~Temporary Access~~ + ~~Prometheus~~ | 2 Wochen | Sofort | KOMPLETT ERLEDIGT |
 | Phase B | Peer-to-Peer ACLs + Auto-Mesh | 4-5 Wochen | Nach Phase A | Offen |
 | Phase C | Browser-Zugang (Reverse Proxy) | 3-4 Wochen | Nach Phase B | Offen |
 | Phase D | Device Posture + Traffic Logging | 4-5 Wochen | Nach Phase C | Offen |
