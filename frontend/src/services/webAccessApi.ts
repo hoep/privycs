@@ -135,3 +135,23 @@ export async function getCertStatus(id: number): Promise<CertStatus> {
   const response = await apiRequest(`${BASE}/domains/${id}/cert-status`)
   return response as CertStatus
 }
+
+export async function getHealthHistory(id: number, limit: number = 50): Promise<any[]> {
+  const response = await apiRequest(`${BASE}/resources/${id}/health-history`, { params: { limit: String(limit) } })
+  return response.history || []
+}
+
+export async function checkDNSStatus(id: number): Promise<{ dns_status: string; records: any[] }> {
+  const response = await apiRequest(`${BASE}/domains/${id}/dns-status`)
+  return { dns_status: response.dns_status, records: response.records || [] }
+}
+
+export async function setupDNS(id: number): Promise<{ records: string[] }> {
+  const response = await apiRequest(`${BASE}/domains/${id}/setup-dns`, { method: 'POST' })
+  return { records: response.records || [] }
+}
+
+export async function removeDNS(id: number): Promise<{ removed: number }> {
+  const response = await apiRequest(`${BASE}/domains/${id}/remove-dns`, { method: 'DELETE' })
+  return { removed: response.removed || 0 }
+}

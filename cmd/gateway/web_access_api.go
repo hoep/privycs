@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gorilla/mux"
 )
@@ -171,14 +172,19 @@ func (h *WebAccessAPIHandler) HandleTriggerHealthCheck(w http.ResponseWriter, r 
 		return
 	}
 
-	status := checkResourceHealth(res)
+	status, responseMs, errMsg := checkResourceHealthDetailed(res)
 	if err := h.repo.UpdateHealthStatus(r.Context(), id, status); err != nil {
 		log.Printf("[WebAccess] Failed to update health status for resource %d: %v", id, err)
 	}
+	// Record in health history
+	db := h.gateway.connectionPool.GetDB()
+	db.ExecContext(r.Context(), `INSERT INTO web_access_health_history (resource_id, status, response_ms, error_message) VALUES ($1, $2, $3, $4)`,
+		id, status, responseMs, errMsg)
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success":       true,
 		"health_status": status,
+		"response_ms":   responseMs,
 	})
 }
 
@@ -250,7 +256,7 @@ func (h *WebAccessAPIHandler) HandleUpdateDomain(w http.ResponseWriter, r *http.
 	})
 }
 
-// HandleDeleteDomain deletes a domain
+// HandleDeleteDomain deletes a domain and removes its DNS records from Cloudflare
 func (h *WebAccessAPIHandler) HandleDeleteDomain(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(mux.Vars(r)["id"])
 	if err != nil {
@@ -258,14 +264,37 @@ func (h *WebAccessAPIHandler) HandleDeleteDomain(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// Get domain before deletion (need base_domain for DNS cleanup)
+	domain, err := h.repo.GetDomain(r.Context(), id)
+	if err != nil {
+		h.sendError(w, http.StatusNotFound, "Domain not found")
+		return
+	}
+
+	// Auto-remove DNS records from Cloudflare (best-effort, don't block delete on failure)
+	dnsRemoved := 0
+	db := h.gateway.connectionPool.GetDB()
+	if mgr, mgrErr := NewCloudflareDNSManager(db, domain.BaseDomain); mgrErr == nil {
+		removed, removeErr := mgr.RemoveWildcardDNS(r.Context(), domain.BaseDomain)
+		if removeErr != nil {
+			log.Printf("[WebAccess] Warning: failed to remove DNS for %s: %v", domain.BaseDomain, removeErr)
+		} else {
+			dnsRemoved = removed
+		}
+	}
+
+	// Remove nginx config before deleting domain
+	removeNginxWebAccessConfig(domain.BaseDomain)
+
 	if err := h.repo.DeleteDomain(r.Context(), id); err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to delete domain: "+err.Error())
 		return
 	}
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
-		"success": true,
-		"message": "Domain deleted",
+		"success":     true,
+		"message":     "Domain deleted",
+		"dns_removed": dnsRemoved,
 	})
 }
 
@@ -283,7 +312,7 @@ func (h *WebAccessAPIHandler) HandleGenerateCert(w http.ResponseWriter, r *http.
 		return
 	}
 
-	certPath, keyPath, expiry, err := generateWildcardCert(domain.BaseDomain)
+	certPath, keyPath, expiry, err := generateWildcardCertWithGateway(h.gateway, domain.BaseDomain)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Certificate generation failed: "+err.Error())
 		return
@@ -343,6 +372,185 @@ func (h *WebAccessAPIHandler) HandleGetCertStatus(w http.ResponseWriter, r *http
 		"key_path":       domain.WildcardKeyPath,
 		"expiry":         domain.CertExpiry,
 		"days_remaining": daysRemaining,
+	})
+}
+
+// HandleGetHealthHistory returns health check history for a resource
+func (h *WebAccessAPIHandler) HandleGetHealthHistory(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(mux.Vars(r)["id"])
+	if err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid resource ID")
+		return
+	}
+
+	limit := 50
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if parsed, e := strconv.Atoi(l); e == nil && parsed > 0 && parsed <= 200 {
+			limit = parsed
+		}
+	}
+
+	db := h.gateway.connectionPool.GetDB()
+	rows, err := db.QueryContext(r.Context(), `
+		SELECT status, response_ms, COALESCE(error_message, ''), checked_at
+		FROM web_access_health_history
+		WHERE resource_id = $1
+		ORDER BY checked_at DESC
+		LIMIT $2
+	`, id, limit)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query health history")
+		return
+	}
+	defer rows.Close()
+
+	type HealthEntry struct {
+		Status     string `json:"status"`
+		ResponseMs int    `json:"response_ms"`
+		Error      string `json:"error,omitempty"`
+		CheckedAt  string `json:"checked_at"`
+	}
+
+	var entries []HealthEntry
+	for rows.Next() {
+		var e HealthEntry
+		var checkedAt time.Time
+		rows.Scan(&e.Status, &e.ResponseMs, &e.Error, &checkedAt)
+		e.CheckedAt = checkedAt.Format(time.RFC3339)
+		entries = append(entries, e)
+	}
+	if entries == nil {
+		entries = []HealthEntry{}
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"history": entries,
+	})
+}
+
+// HandleCheckDNS checks if wildcard DNS records exist in Cloudflare
+func (h *WebAccessAPIHandler) HandleCheckDNS(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(mux.Vars(r)["id"])
+	if err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid domain ID")
+		return
+	}
+
+	domain, err := h.repo.GetDomain(r.Context(), id)
+	if err != nil {
+		h.sendError(w, http.StatusNotFound, "Domain not found")
+		return
+	}
+
+	db := h.gateway.connectionPool.GetDB()
+	mgr, err := NewCloudflareDNSManager(db, domain.BaseDomain)
+	if err != nil {
+		h.sendJSON(w, http.StatusOK, map[string]interface{}{
+			"success":    true,
+			"dns_status": "unknown",
+			"message":    "Cloudflare credentials not configured",
+		})
+		return
+	}
+
+	zoneID, err := mgr.getZoneID(r.Context(), domain.BaseDomain)
+	if err != nil {
+		h.sendJSON(w, http.StatusOK, map[string]interface{}{
+			"success":    true,
+			"dns_status": "no_zone",
+			"message":    "Cloudflare zone not found",
+		})
+		return
+	}
+
+	recordName := "*." + domain.BaseDomain
+	var records []map[string]string
+
+	for _, rtype := range []string{"A", "AAAA"} {
+		ids, findErr := mgr.findDNSRecords(r.Context(), zoneID, rtype, recordName)
+		if findErr == nil && len(ids) > 0 {
+			records = append(records, map[string]string{"type": rtype, "name": recordName})
+		}
+	}
+
+	status := "not_configured"
+	if len(records) > 0 {
+		status = "active"
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success":    true,
+		"dns_status": status,
+		"records":    records,
+	})
+}
+
+// HandleSetupDNS creates wildcard A + AAAA DNS records in Cloudflare for a domain
+func (h *WebAccessAPIHandler) HandleSetupDNS(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(mux.Vars(r)["id"])
+	if err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid domain ID")
+		return
+	}
+
+	domain, err := h.repo.GetDomain(r.Context(), id)
+	if err != nil {
+		h.sendError(w, http.StatusNotFound, "Domain not found")
+		return
+	}
+
+	db := h.gateway.connectionPool.GetDB()
+	mgr, err := NewCloudflareDNSManager(db, domain.BaseDomain)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Cloudflare credentials not available: "+err.Error())
+		return
+	}
+
+	records, err := mgr.SetupWildcardDNS(r.Context(), domain.BaseDomain)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "DNS setup failed: "+err.Error())
+		return
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "DNS records created",
+		"records": records,
+	})
+}
+
+// HandleRemoveDNS removes wildcard DNS records from Cloudflare for a domain
+func (h *WebAccessAPIHandler) HandleRemoveDNS(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(mux.Vars(r)["id"])
+	if err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid domain ID")
+		return
+	}
+
+	domain, err := h.repo.GetDomain(r.Context(), id)
+	if err != nil {
+		h.sendError(w, http.StatusNotFound, "Domain not found")
+		return
+	}
+
+	db := h.gateway.connectionPool.GetDB()
+	mgr, err := NewCloudflareDNSManager(db, domain.BaseDomain)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Cloudflare credentials not available: "+err.Error())
+		return
+	}
+
+	removed, err := mgr.RemoveWildcardDNS(r.Context(), domain.BaseDomain)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "DNS removal failed: "+err.Error())
+		return
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"message": "DNS records removed",
+		"removed": removed,
 	})
 }
 

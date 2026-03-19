@@ -2,33 +2,53 @@ package main
 
 import (
 	"crypto/x509"
+	"database/sql"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
-// generateWildcardCert runs certbot to generate a wildcard certificate for the given domain
-func generateWildcardCert(baseDomain string) (certPath, keyPath string, expiry time.Time, err error) {
-	// Check for Cloudflare credentials
-	cloudflareIni := "/etc/privycs/cloudflare.ini"
-	if _, statErr := os.Stat(cloudflareIni); os.IsNotExist(statErr) {
-		return "", "", time.Time{}, fmt.Errorf("cloudflare credentials not found at %s", cloudflareIni)
+// generateWildcardCertWithGateway generates a wildcard cert using the existing SSL infrastructure.
+// Reads Cloudflare credentials from the ssl_configurations DB table (same as /settings/ssl).
+func generateWildcardCertWithGateway(g *Gateway, baseDomain string) (certPath, keyPath string, expiry time.Time, err error) {
+	// Find the parent domain that has SSL config in the database
+	// e.g., for "vpn.privycs.com" try: "vpn.privycs.com", then "privycs.com"
+	db := g.connectionPool.GetDB()
+	apiToken, email, cfErr := loadCloudflareCredentials(db, baseDomain)
+	if cfErr != nil {
+		return "", "", time.Time{}, cfErr
 	}
 
-	log.Printf("[WebAccess] Generating wildcard certificate for *.%s", baseDomain)
+	// Write temporary cloudflare.ini (same pattern as ssl_certificate_helpers.go)
+	sslConfig := getDefaultSSLConfig()
+	configDir := sslConfig.ConfigPath
+	os.MkdirAll(configDir, 0700)
+	cloudflareIniPath := filepath.Join(configDir, "cloudflare.ini")
 
-	cmd := exec.Command("certbot", "certonly",
+	cloudflareContent := fmt.Sprintf("dns_cloudflare_api_token = %s\n", apiToken)
+	if writeErr := os.WriteFile(cloudflareIniPath, []byte(cloudflareContent), 0600); writeErr != nil {
+		return "", "", time.Time{}, fmt.Errorf("failed to write cloudflare config: %v", writeErr)
+	}
+
+	log.Printf("[WebAccess] Generating wildcard certificate for *.%s using SSL infrastructure", baseDomain)
+
+	cmd := exec.Command("sudo", "certbot", "certonly",
 		"--dns-cloudflare",
-		"--dns-cloudflare-credentials", cloudflareIni,
+		"--dns-cloudflare-credentials", cloudflareIniPath,
 		"-d", fmt.Sprintf("*.%s", baseDomain),
 		"-d", baseDomain,
 		"--non-interactive",
 		"--agree-tos",
-		"--email", "admin@"+baseDomain,
+		"--email", email,
+		"--config-dir", sslConfig.Certbot.ConfigDir,
+		"--work-dir", sslConfig.Certbot.WorkDir,
+		"--logs-dir", sslConfig.Certbot.LogsDir,
 	)
 
 	output, cmdErr := cmd.CombinedOutput()
@@ -38,11 +58,9 @@ func generateWildcardCert(baseDomain string) (certPath, keyPath string, expiry t
 
 	log.Printf("[WebAccess] Certbot completed for *.%s", baseDomain)
 
-	// Certbot stores certs in /etc/letsencrypt/live/{domain}/
-	certPath = filepath.Join("/etc/letsencrypt/live", baseDomain, "fullchain.pem")
-	keyPath = filepath.Join("/etc/letsencrypt/live", baseDomain, "privkey.pem")
+	certPath = filepath.Join(sslConfig.Certbot.LiveDir, baseDomain, "fullchain.pem")
+	keyPath = filepath.Join(sslConfig.Certbot.LiveDir, baseDomain, "privkey.pem")
 
-	// Verify files exist
 	if _, statErr := os.Stat(certPath); os.IsNotExist(statErr) {
 		return "", "", time.Time{}, fmt.Errorf("certificate file not found at %s", certPath)
 	}
@@ -50,10 +68,36 @@ func generateWildcardCert(baseDomain string) (certPath, keyPath string, expiry t
 		return "", "", time.Time{}, fmt.Errorf("key file not found at %s", keyPath)
 	}
 
-	// Read certificate expiry
 	expiry = readCertExpiry(certPath)
-
 	return certPath, keyPath, expiry, nil
+}
+
+// loadCloudflareCredentials finds Cloudflare API token from ssl_configurations table.
+// Tries exact domain match first, then walks up the domain hierarchy.
+func loadCloudflareCredentials(db *sql.DB, baseDomain string) (apiToken, email string, err error) {
+	// Try domain hierarchy: "vpn.privycs.com" -> "privycs.com"
+	parts := strings.Split(baseDomain, ".")
+	for i := 0; i < len(parts)-1; i++ {
+		candidate := strings.Join(parts[i:], ".")
+		var credJSON []byte
+		var dbEmail string
+		queryErr := db.QueryRow(`
+			SELECT dns_credentials, email FROM ssl_configurations
+			WHERE domain = $1 AND is_active = true AND dns_provider = 'cloudflare'
+		`, candidate).Scan(&credJSON, &dbEmail)
+
+		if queryErr == nil && len(credJSON) > 0 {
+			var creds map[string]string
+			if json.Unmarshal(credJSON, &creds) == nil {
+				if token, ok := creds["apiToken"]; ok && token != "" {
+					log.Printf("[WebAccess] Found Cloudflare credentials from SSL config for domain %s", candidate)
+					return token, dbEmail, nil
+				}
+			}
+		}
+	}
+
+	return "", "", fmt.Errorf("no Cloudflare credentials found in SSL configuration. Configure them under Settings > SSL Configuration first")
 }
 
 // readCertExpiry reads the expiry date from a PEM certificate file
@@ -61,7 +105,7 @@ func readCertExpiry(certPath string) time.Time {
 	data, err := os.ReadFile(certPath)
 	if err != nil {
 		log.Printf("[WebAccess] Failed to read cert for expiry: %v", err)
-		return time.Now().Add(90 * 24 * time.Hour) // Default 90 days
+		return time.Now().Add(90 * 24 * time.Hour)
 	}
 
 	block, _ := pem.Decode(data)
@@ -83,7 +127,6 @@ func generateNginxWebAccessConfig(baseDomain, certPath, keyPath string) error {
 	confPath := filepath.Join("/etc/nginx/sites-available", confName)
 	enabledPath := filepath.Join("/etc/nginx/sites-enabled", confName)
 
-	// Determine the gateway proxy port from environment or default
 	gatewayPort := os.Getenv("PRIVYCS_GATEWAY_PORT")
 	if gatewayPort == "" {
 		gatewayPort = "8090"
@@ -140,31 +183,51 @@ server {
 }
 `, baseDomain, baseDomain, certPath, keyPath, gatewayPort)
 
-	// Write config file
-	if err := os.WriteFile(confPath, []byte(config), 0644); err != nil {
-		return fmt.Errorf("failed to write nginx config: %v", err)
+	// Write config using sudo tee (gateway runs as privycs user, nginx dirs are root-owned)
+	writeCmd := exec.Command("sudo", "tee", confPath)
+	writeCmd.Stdin = strings.NewReader(config)
+	if output, err := writeCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to write nginx config: %v\nOutput: %s", err, string(output))
 	}
 
-	// Create symlink in sites-enabled
-	os.Remove(enabledPath) // Remove existing symlink
-	if err := os.Symlink(confPath, enabledPath); err != nil {
-		return fmt.Errorf("failed to create symlink: %v", err)
+	// Create symlink in sites-enabled using sudo
+	exec.Command("sudo", "rm", "-f", enabledPath).Run()
+	if output, err := exec.Command("sudo", "ln", "-s", confPath, enabledPath).CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to create symlink: %v\nOutput: %s", err, string(output))
 	}
 
-	// Test nginx config
-	testCmd := exec.Command("nginx", "-t")
+	// Test nginx config using sudo
+	testCmd := exec.Command("sudo", "nginx", "-t")
 	if output, err := testCmd.CombinedOutput(); err != nil {
-		// Remove broken config
-		os.Remove(enabledPath)
+		exec.Command("sudo", "rm", "-f", enabledPath).Run()
 		return fmt.Errorf("nginx config test failed: %v\nOutput: %s", err, string(output))
 	}
 
-	// Reload nginx
-	reloadCmd := exec.Command("systemctl", "reload", "nginx")
+	// Reload nginx using sudo
+	reloadCmd := exec.Command("sudo", "systemctl", "reload", "nginx")
 	if output, err := reloadCmd.CombinedOutput(); err != nil {
 		log.Printf("[WebAccess] Warning: nginx reload failed: %v\nOutput: %s", err, string(output))
 	}
 
 	log.Printf("[WebAccess] Nginx config generated and activated for *.%s", baseDomain)
+	return nil
+}
+
+// removeNginxWebAccessConfig removes the nginx server block for a web access domain
+func removeNginxWebAccessConfig(baseDomain string) error {
+	confName := fmt.Sprintf("web-access-%s.conf", baseDomain)
+	confPath := filepath.Join("/etc/nginx/sites-available", confName)
+	enabledPath := filepath.Join("/etc/nginx/sites-enabled", confName)
+
+	exec.Command("sudo", "rm", "-f", enabledPath).Run()
+	exec.Command("sudo", "rm", "-f", confPath).Run()
+
+	// Reload nginx after removing config
+	reloadCmd := exec.Command("sudo", "systemctl", "reload", "nginx")
+	if output, err := reloadCmd.CombinedOutput(); err != nil {
+		log.Printf("[WebAccess] Warning: nginx reload after config removal failed: %v\nOutput: %s", err, string(output))
+	}
+
+	log.Printf("[WebAccess] Nginx config removed for *.%s", baseDomain)
 	return nil
 }

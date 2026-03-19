@@ -34,14 +34,16 @@ type WebAccessResource struct {
 	TargetHost      string            `json:"target_host"`
 	TargetPort      int               `json:"target_port"`
 	TargetProtocol  string            `json:"target_protocol"`
+	TargetPath      string            `json:"target_path"`
 	Description     string            `json:"description"`
 	IsActive        bool              `json:"is_active"`
 	RequireMFA      bool              `json:"require_mfa"`
 	AllowedUserIDs  []string          `json:"allowed_user_ids"`
 	AllowedGroupIDs []int             `json:"allowed_group_ids"`
 	HealthStatus    string            `json:"health_status"`
-	HealthCheckPath string            `json:"health_check_path"`
-	CustomHeaders   map[string]string `json:"custom_headers"`
+	HealthCheckPath            string            `json:"health_check_path"`
+	HealthCheckIntervalSeconds int               `json:"health_check_interval_seconds"`
+	CustomHeaders              map[string]string `json:"custom_headers"`
 	PreserveHost    bool              `json:"preserve_host"`
 	CreatedAt       time.Time         `json:"created_at"`
 	UpdatedAt       time.Time         `json:"updated_at"`
@@ -82,8 +84,8 @@ func (r *WebAccessRepository) RefreshCache() {
 
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT res.id, res.name, res.subdomain, res.domain_id, res.target_host, res.target_port,
-		       res.target_protocol, res.description, res.is_active, res.require_mfa,
-		       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path,
+		       res.target_protocol, COALESCE(res.target_path, '') as target_path, res.description, res.is_active, res.require_mfa,
+		       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path, COALESCE(res.health_check_interval_seconds, 30),
 		       res.custom_headers, res.preserve_host, res.created_at, res.updated_at,
 		       dom.base_domain
 		FROM web_access_resources res
@@ -105,8 +107,8 @@ func (r *WebAccessRepository) RefreshCache() {
 
 		err := rows.Scan(
 			&res.ID, &res.Name, &res.Subdomain, &res.DomainID, &res.TargetHost, &res.TargetPort,
-			&res.TargetProtocol, &res.Description, &res.IsActive, &res.RequireMFA,
-			&allowedUserIDs, &allowedGroupIDs, &res.HealthStatus, &res.HealthCheckPath,
+			&res.TargetProtocol, &res.TargetPath, &res.Description, &res.IsActive, &res.RequireMFA,
+			&allowedUserIDs, &allowedGroupIDs, &res.HealthStatus, &res.HealthCheckPath, &res.HealthCheckIntervalSeconds,
 			&customHeadersJSON, &res.PreserveHost, &res.CreatedAt, &res.UpdatedAt,
 			&res.BaseDomain,
 		)
@@ -303,8 +305,8 @@ func (r *WebAccessRepository) DeleteDomain(ctx context.Context, id int) error {
 func (r *WebAccessRepository) ListResources(ctx context.Context, search, status string) ([]WebAccessResource, error) {
 	query := `
 		SELECT res.id, res.name, res.subdomain, res.domain_id, res.target_host, res.target_port,
-		       res.target_protocol, res.description, res.is_active, res.require_mfa,
-		       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path,
+		       res.target_protocol, COALESCE(res.target_path, '') as target_path, res.description, res.is_active, res.require_mfa,
+		       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path, COALESCE(res.health_check_interval_seconds, 30),
 		       res.custom_headers, res.preserve_host, res.created_at, res.updated_at,
 		       dom.base_domain
 		FROM web_access_resources res
@@ -345,8 +347,8 @@ func (r *WebAccessRepository) ListResources(ctx context.Context, search, status 
 func (r *WebAccessRepository) GetResource(ctx context.Context, id int) (*WebAccessResource, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT res.id, res.name, res.subdomain, res.domain_id, res.target_host, res.target_port,
-		       res.target_protocol, res.description, res.is_active, res.require_mfa,
-		       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path,
+		       res.target_protocol, COALESCE(res.target_path, '') as target_path, res.description, res.is_active, res.require_mfa,
+		       res.allowed_user_ids, res.allowed_group_ids, res.health_status, res.health_check_path, COALESCE(res.health_check_interval_seconds, 30),
 		       res.custom_headers, res.preserve_host, res.created_at, res.updated_at,
 		       dom.base_domain
 		FROM web_access_resources res
@@ -382,14 +384,14 @@ func (r *WebAccessRepository) CreateResource(ctx context.Context, res *WebAccess
 	err := r.db.QueryRowContext(ctx, `
 		INSERT INTO web_access_resources
 		(name, subdomain, domain_id, target_host, target_port, target_protocol,
-		 description, is_active, require_mfa, allowed_user_ids, allowed_group_ids,
-		 health_check_path, custom_headers, preserve_host)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+		 target_path, description, is_active, require_mfa, allowed_user_ids, allowed_group_ids,
+		 health_check_path, health_check_interval_seconds, custom_headers, preserve_host)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		RETURNING id
 	`, res.Name, res.Subdomain, res.DomainID, res.TargetHost, res.TargetPort, res.TargetProtocol,
-		res.Description, res.IsActive, res.RequireMFA,
+		res.TargetPath, res.Description, res.IsActive, res.RequireMFA,
 		pq.Array(res.AllowedUserIDs), pq.Array(res.AllowedGroupIDs),
-		res.HealthCheckPath, customHeadersJSON, res.PreserveHost,
+		res.HealthCheckPath, res.HealthCheckIntervalSeconds, customHeadersJSON, res.PreserveHost,
 	).Scan(&id)
 
 	if err == nil {
@@ -411,14 +413,14 @@ func (r *WebAccessRepository) UpdateResource(ctx context.Context, id int, res *W
 	result, err := r.db.ExecContext(ctx, `
 		UPDATE web_access_resources
 		SET name = $1, subdomain = $2, domain_id = $3, target_host = $4, target_port = $5,
-		    target_protocol = $6, description = $7, is_active = $8, require_mfa = $9,
-		    allowed_user_ids = $10, allowed_group_ids = $11, health_check_path = $12,
-		    custom_headers = $13, preserve_host = $14, updated_at = NOW()
-		WHERE id = $15
+		    target_protocol = $6, target_path = $7, description = $8, is_active = $9, require_mfa = $10,
+		    allowed_user_ids = $11, allowed_group_ids = $12, health_check_path = $13,
+		    health_check_interval_seconds = $14, custom_headers = $15, preserve_host = $16, updated_at = NOW()
+		WHERE id = $17
 	`, res.Name, res.Subdomain, res.DomainID, res.TargetHost, res.TargetPort,
-		res.TargetProtocol, res.Description, res.IsActive, res.RequireMFA,
+		res.TargetProtocol, res.TargetPath, res.Description, res.IsActive, res.RequireMFA,
 		pq.Array(res.AllowedUserIDs), pq.Array(res.AllowedGroupIDs),
-		res.HealthCheckPath, customHeadersJSON, res.PreserveHost, id)
+		res.HealthCheckPath, res.HealthCheckIntervalSeconds, customHeadersJSON, res.PreserveHost, id)
 	if err != nil {
 		return err
 	}
@@ -469,8 +471,8 @@ func (r *WebAccessRepository) scanResources(rows *sql.Rows) ([]WebAccessResource
 
 		err := rows.Scan(
 			&res.ID, &res.Name, &res.Subdomain, &res.DomainID, &res.TargetHost, &res.TargetPort,
-			&res.TargetProtocol, &res.Description, &res.IsActive, &res.RequireMFA,
-			&allowedUserIDs, &allowedGroupIDs, &res.HealthStatus, &res.HealthCheckPath,
+			&res.TargetProtocol, &res.TargetPath, &res.Description, &res.IsActive, &res.RequireMFA,
+			&allowedUserIDs, &allowedGroupIDs, &res.HealthStatus, &res.HealthCheckPath, &res.HealthCheckIntervalSeconds,
 			&customHeadersJSON, &res.PreserveHost, &res.CreatedAt, &res.UpdatedAt,
 			&res.BaseDomain,
 		)

@@ -362,6 +362,19 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		clientIP := parseIPAddress(clientIPStr)
 		api.gateway.LogUserLogin(user.ID, user.Email, clientIP, sessionID, true)
 
+		// Set cross-subdomain auth cookie for web access proxy
+		cookieDomain := getCookieDomainFromRequest(r)
+		http.SetCookie(w, &http.Cookie{
+			Name:     "auth-token",
+			Value:    token,
+			Domain:   cookieDomain,
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   86400,
+		})
+
 		// Return successful authentication
 		response := map[string]interface{}{
 			"success":       true,
@@ -451,6 +464,19 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	clientIP := parseIPAddress(clientIPStr)
 	api.gateway.LogUserLogin(user.ID, user.Email, clientIP, sessionID, true)
 
+	// Set cross-subdomain auth cookie for web access proxy (same as auth_endpoints.go HandleLogin)
+	cookieDomain := getCookieDomainFromRequest(r)
+	http.SetCookie(w, &http.Cookie{
+		Name:     "auth-token",
+		Value:    accessToken,
+		Domain:   cookieDomain,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   86400,
+	})
+
 	// Return login response with tokens
 	response := map[string]interface{}{
 		"success":        true,
@@ -459,7 +485,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		"session_id":     sessionID,
 		"user":           user,
 		"message":        "Passkey authentication successful",
-		"security_level": "maximum", // Highest security level for passkey authentication
+		"security_level": "maximum",
 	}
 
 	w.Header().Set("Content-Type", "application/json")

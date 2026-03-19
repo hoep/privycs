@@ -21,73 +21,154 @@
     </div>
 
     <!-- Domains Table -->
-    <div v-else-if="domains.length > 0" class="card overflow-hidden">
-      <table class="min-w-full divide-y divide-border">
-        <thead class="bg-surface-secondary">
-          <tr>
-            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Domain</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Certificate</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Expiry</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Auto Renew</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
-            <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-border">
-          <tr v-for="domain in domains" :key="domain.id" class="hover:bg-surface-hover transition-colors">
-            <td class="px-6 py-4">
-              <div class="flex items-center space-x-2">
-                <GlobeAltIcon class="h-5 w-5 text-text-secondary" />
-                <span class="text-sm font-medium text-text">*.{{ domain.base_domain }}</span>
-              </div>
-            </td>
-            <td class="px-6 py-4">
-              <span v-if="domain.wildcard_cert_path" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
-                Issued
-              </span>
-              <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">
-                Not Generated
-              </span>
-            </td>
-            <td class="px-6 py-4 text-sm text-text-secondary">
-              <template v-if="domain.cert_expiry">
-                {{ formatDate(domain.cert_expiry) }}
-              </template>
-              <template v-else>-</template>
-            </td>
-            <td class="px-6 py-4">
-              <span :class="domain.auto_renew ? 'text-green-600 dark:text-green-400' : 'text-text-secondary'" class="text-sm">
-                {{ domain.auto_renew ? 'Yes' : 'No' }}
-              </span>
-            </td>
-            <td class="px-6 py-4">
-              <span v-if="domain.is_active" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
-                Active
-              </span>
-              <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">
-                Inactive
-              </span>
-            </td>
-            <td class="px-6 py-4 text-right">
-              <div class="flex items-center justify-end space-x-2">
-                <button
-                  @click="handleGenerateCert(domain)"
-                  :disabled="generatingCert === domain.id"
-                  class="text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400 font-medium disabled:opacity-50"
-                >
-                  {{ generatingCert === domain.id ? 'Generating...' : 'Generate Cert' }}
-                </button>
-                <button
-                  @click="confirmDeleteDomain(domain)"
-                  class="text-sm text-red-600 hover:text-red-700 dark:text-red-400 font-medium"
-                >
-                  Delete
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-else-if="sortedDomains.length > 0">
+      <!-- Pagination header -->
+      <div class="flex items-center justify-between mb-3">
+        <p class="text-sm text-text-secondary">
+          Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, sortedDomains.length) }} of {{ sortedDomains.length }} domain(s)
+        </p>
+        <div v-if="totalPages > 1" class="flex items-center space-x-1">
+          <button
+            @click="currentPage = Math.max(1, currentPage - 1)"
+            :disabled="currentPage === 1"
+            class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronLeftIcon class="h-5 w-5" />
+          </button>
+          <span class="text-sm text-text-secondary px-2">
+            {{ currentPage }} / {{ totalPages }}
+          </span>
+          <button
+            @click="currentPage = Math.min(totalPages, currentPage + 1)"
+            :disabled="currentPage === totalPages"
+            class="p-1 rounded text-text-secondary hover:text-text hover:bg-surface-tertiary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronRightIcon class="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-border">
+            <thead class="bg-surface-secondary">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="sortBy('base_domain')" class="group inline-flex">
+                    Domain
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <ChevronDownIcon v-if="sortColumn === 'base_domain' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'base_domain' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">DNS</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Certificate</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="sortBy('cert_expiry')" class="group inline-flex">
+                    Expiry
+                    <span class="ml-2 flex-none rounded text-text-tertiary group-hover:text-text-secondary">
+                      <ChevronDownIcon v-if="sortColumn === 'cert_expiry' && sortOrder === 'desc'" class="h-5 w-5" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'cert_expiry' && sortOrder === 'asc'" class="h-5 w-5" />
+                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    </span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Auto Renew</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="bg-surface divide-y divide-border">
+              <tr v-for="domain in paginatedDomains" :key="domain.id" class="hover:bg-surface-hover transition-colors">
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <div class="flex items-center space-x-2">
+                    <GlobeAltIcon class="h-5 w-5 text-text-secondary" />
+                    <span class="text-sm font-medium text-text">*.{{ domain.base_domain }}</span>
+                  </div>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <span v-if="dnsStatus[domain.id] === 'active'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-400">
+                    Active
+                  </span>
+                  <span v-else-if="dnsStatus[domain.id] === 'not_configured'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-50 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400">
+                    Not Set
+                  </span>
+                  <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary">
+                    {{ dnsStatus[domain.id] || 'Checking...' }}
+                  </span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <span v-if="domain.wildcard_cert_path" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-400">
+                    Issued
+                  </span>
+                  <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning-50 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400">
+                    Not Generated
+                  </span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
+                  <template v-if="domain.cert_expiry">
+                    {{ formatDate(domain.cert_expiry) }}
+                  </template>
+                  <template v-else>-</template>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <button
+                    @click="toggleAutoRenew(domain)"
+                    :class="domain.auto_renew ? 'bg-primary-600' : 'bg-surface-tertiary'"
+                    class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+                    role="switch"
+                    :aria-checked="domain.auto_renew"
+                  >
+                    <span
+                      :class="domain.auto_renew ? 'translate-x-4' : 'translate-x-0'"
+                      class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+                    />
+                  </button>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap">
+                  <span v-if="domain.is_active" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-50 text-success-700 dark:bg-success-900/30 dark:text-success-400">
+                    Active
+                  </span>
+                  <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-secondary">
+                    Inactive
+                  </span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-right">
+                  <div class="flex items-center justify-end space-x-1">
+                    <button
+                      @click="handleSetupDNS(domain)"
+                      :disabled="settingUpDNS === domain.id"
+                      class="p-1.5 rounded-md text-info-600 hover:text-info-700 hover:bg-info-50 dark:text-info-400 dark:hover:bg-info-900/20 transition-colors disabled:opacity-50"
+                      :title="settingUpDNS === domain.id ? 'Setting up DNS...' : 'Setup Wildcard DNS (A + AAAA)'"
+                    >
+                      <ArrowPathIcon v-if="settingUpDNS === domain.id" class="h-4 w-4 animate-spin" />
+                      <GlobeAmericasIcon v-else class="h-4 w-4" />
+                    </button>
+                    <button
+                      @click="handleGenerateCert(domain)"
+                      :disabled="generatingCert === domain.id"
+                      class="p-1.5 rounded-md text-primary-600 hover:text-primary-700 hover:bg-primary-50 dark:text-primary-400 dark:hover:bg-primary-900/20 transition-colors disabled:opacity-50"
+                      :title="generatingCert === domain.id ? 'Generating...' : 'Generate Certificate'"
+                    >
+                      <ArrowPathIcon v-if="generatingCert === domain.id" class="h-4 w-4 animate-spin" />
+                      <ShieldCheckIcon v-else class="h-4 w-4" />
+                    </button>
+                    <button
+                      @click="confirmDeleteDomain(domain)"
+                      class="p-1.5 rounded-md text-error-600 hover:text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-900/20 transition-colors"
+                      title="Delete Domain"
+                    >
+                      <TrashIcon class="h-4 w-4" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- Empty State -->
@@ -184,7 +265,7 @@
                   </button>
                   <button
                     @click="handleDeleteDomain"
-                    class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors"
+                    class="px-4 py-2 bg-error-600 hover:bg-error-700 text-white text-sm font-medium rounded-lg transition-colors"
                   >
                     Delete
                   </button>
@@ -199,25 +280,92 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'
-import { PlusIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
-import { getDomains, createDomain, deleteDomain, generateCert } from '@/services/webAccessApi'
+import {
+  PlusIcon,
+  GlobeAltIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ChevronUpDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ShieldCheckIcon,
+  TrashIcon,
+  ArrowPathIcon,
+  GlobeAmericasIcon
+} from '@heroicons/vue/24/outline'
+import { getDomains, createDomain, updateDomain, deleteDomain, generateCert, setupDNS, checkDNSStatus } from '@/services/webAccessApi'
 import type { WebAccessDomain } from '@/services/webAccessApi'
 
 const domains = ref<WebAccessDomain[]>([])
 const loading = ref(true)
 const saving = ref(false)
 const generatingCert = ref<number | null>(null)
+const settingUpDNS = ref<number | null>(null)
+const dnsStatus = ref<Record<number, string>>({})
 const showAddDomain = ref(false)
 const showDeleteConfirm = ref(false)
 const domainToDelete = ref<WebAccessDomain | null>(null)
 const newDomain = ref({ base_domain: '', auto_renew: true })
 
+// Sort state
+const sortColumn = ref<string | null>(null)
+const sortOrder = ref<'asc' | 'desc' | null>(null)
+
+// Pagination state
+const currentPage = ref(1)
+const pageSize = 10
+
+// Sorted domains
+const sortedDomains = computed(() => {
+  let result = [...domains.value]
+  if (sortColumn.value && sortOrder.value) {
+    result.sort((a, b) => {
+      const aVal = (a as any)[sortColumn.value!] || ''
+      const bVal = (b as any)[sortColumn.value!] || ''
+      const cmp = aVal < bVal ? -1 : aVal > bVal ? 1 : 0
+      return sortOrder.value === 'asc' ? cmp : -cmp
+    })
+  }
+  return result
+})
+
+const totalPages = computed(() => Math.ceil(sortedDomains.value.length / pageSize) || 1)
+
+const paginatedDomains = computed(() => {
+  const start = (currentPage.value - 1) * pageSize
+  return sortedDomains.value.slice(start, start + pageSize)
+})
+
+const sortBy = (column: string) => {
+  if (sortColumn.value === column) {
+    if (sortOrder.value === 'asc') {
+      sortOrder.value = 'desc'
+    } else if (sortOrder.value === 'desc') {
+      sortColumn.value = null
+      sortOrder.value = null
+    }
+  } else {
+    sortColumn.value = column
+    sortOrder.value = 'asc'
+  }
+  currentPage.value = 1
+}
+
 const loadDomains = async () => {
   loading.value = true
   try {
     domains.value = await getDomains()
+    // Load DNS status for each domain (parallel, non-blocking)
+    domains.value.forEach(async (domain) => {
+      try {
+        const result = await checkDNSStatus(domain.id)
+        dnsStatus.value[domain.id] = result.dns_status
+      } catch {
+        dnsStatus.value[domain.id] = 'unknown'
+      }
+    })
   } catch (error) {
     console.error('Failed to load domains:', error)
   } finally {
@@ -236,6 +384,28 @@ const handleCreateDomain = async () => {
     console.error('Failed to create domain:', error)
   } finally {
     saving.value = false
+  }
+}
+
+const toggleAutoRenew = async (domain: WebAccessDomain) => {
+  try {
+    await updateDomain(domain.id, { ...domain, auto_renew: !domain.auto_renew })
+    domain.auto_renew = !domain.auto_renew
+  } catch (error) {
+    console.error('Failed to toggle auto-renew:', error)
+  }
+}
+
+const handleSetupDNS = async (domain: WebAccessDomain) => {
+  settingUpDNS.value = domain.id
+  try {
+    const result = await setupDNS(domain.id)
+    console.log('DNS records created:', result.records)
+    dnsStatus.value[domain.id] = 'active'
+  } catch (error) {
+    console.error('Failed to setup DNS:', error)
+  } finally {
+    settingUpDNS.value = null
   }
 }
 

@@ -519,6 +519,22 @@ func (ae *AuthEndpoints) getCookieDomain(r *http.Request) string {
 	return ""
 }
 
+// getCookieDomainFromRequest extracts cookie domain from request (standalone version for use outside AuthEndpoints)
+func getCookieDomainFromRequest(r *http.Request) string {
+	host := r.Host
+	if idx := strings.LastIndex(host, ":"); idx != -1 {
+		host = host[:idx]
+	}
+	parts := strings.Split(host, ".")
+	if len(parts) >= 3 {
+		return "." + strings.Join(parts[1:], ".")
+	}
+	if len(parts) == 2 {
+		return "." + host
+	}
+	return ""
+}
+
 func (ae *AuthEndpoints) sendMethodNotAllowed(w http.ResponseWriter) {
 	ae.sendErrorResponse(w, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed")
 }

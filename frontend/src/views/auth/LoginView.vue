@@ -408,6 +408,34 @@ const showDisabledModal = ref(false)
 
 // Ensure focus when component mounts (especially after logout)
 onMounted(async () => {
+  // If there's an external redirect AND the user is already authenticated (e.g., after
+  // Chrome's credential manager reloaded the page following a successful passkey login),
+  // redirect immediately. The HttpOnly auth-token cookie was set by the backend.
+  const redirect = route.query.redirect as string
+  if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
+    // Check if we're authenticated by calling the /auth/status endpoint
+    // (can't read HttpOnly cookie from JS, but we can check localStorage OR cookie via API)
+    const hasToken = !!localStorage.getItem('auth-token')
+    if (hasToken) {
+      window.location.href = redirect
+      return
+    }
+    // Also try checking via the auth-token cookie (backend sets it, JS can't read it,
+    // but if the API returns authenticated=true, the cookie is valid)
+    try {
+      const statusResp = await fetch('/api/v1/auth/status', { credentials: 'include' })
+      if (statusResp.ok) {
+        const status = await statusResp.json()
+        if (status.authenticated) {
+          window.location.href = redirect
+          return
+        }
+      }
+    } catch (e) {
+      // Ignore -- continue to login form
+    }
+  }
+
   // Force focus on the window when login page loads
   setTimeout(() => {
     window.focus()
@@ -477,7 +505,13 @@ const handleSubmit = async () => {
   if (!validateForm()) return
 
   try {
-    await authStore.login(form)
+    const response = await authStore.login(form)
+    // If login returned (no MFA needed) and there's an external redirect,
+    // the completeLogin in auth store handles it. But as a safety net:
+    const redirect = route.query.redirect as string
+    if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
+      window.location.href = redirect
+    }
   } catch (error) {
     console.error('Login error:', error)
   }
@@ -486,7 +520,12 @@ const handleSubmit = async () => {
 // Handle MFA submission
 const handleMFASubmit = async (payload: { method: string; code: string }) => {
   try {
-    await authStore.verifyMFA(payload.method, payload.code)
+    const mfaResponse = await authStore.verifyMFA(payload.method, payload.code)
+    // External redirect check (same pattern as passkey)
+    const redirect = route.query.redirect as string
+    if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
+      window.location.replace(redirect)
+    }
   } catch (error) {
     console.error('MFA verification error:', error)
   }
@@ -514,7 +553,15 @@ const handleUsernamelessPasskey = async (event) => {
     const response = await passkeyApi.authenticateWithUsernamelessPasskey()
 
     if (response.success) {
-      // Complete login with the authenticated user
+      // External redirect: navigate immediately WITHOUT touching Vue state or localStorage.
+      // The backend sets the HttpOnly auth-token cookie on the passkey/login/finish response.
+      // That cookie (Domain=.privycs.com) is all the proxy needs.
+      const redirect = route.query.redirect as string
+      if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
+        window.location.href = redirect
+        return
+      }
+      // Normal internal redirect -- use auth store
       await authStore.loginWithPasskey(response)
     } else {
       throw new Error(response.message || 'Passkey authentication failed')

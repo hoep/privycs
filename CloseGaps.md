@@ -3,7 +3,7 @@
 **Datum:** 17. Maerz 2026
 **Vergleich:** Privycs vs. Pangolin (Reverse Proxy) vs. Netmaker (Mesh VPN)
 **Status:** Strategische Planung — Priorisierte Gaps mit konkreten Implementierungsanweisungen
-**Letztes Update:** 17. Maerz 2026
+**Letztes Update:** 19. Maerz 2026
 
 ---
 
@@ -14,6 +14,23 @@ Privycs hat starke Alleinstellungsmerkmale (Multi-Protocol, Overlay Shield Routi
 **Bereits implementiert (kein Gap):** Exit-Failover (Prioritaet 1) — war bereits vollstaendig vorhanden in `workers/overlay_exit_health_rerouter.go`.
 **Neu implementiert (17.03.2026):** Temporary Access / TTL auf Peers (Prioritaet 2) — `peer_expiry_worker.go`, DB `expires_at` Spalte, Frontend "Access Duration" Dropdown.
 **Neu implementiert (18.03.2026):** Prometheus /metrics Export (Prioritaet 3) — `prometheus_metrics.go`, 29 Metrik-Familien, 342 Zeilen Output, keine externe Abhaengigkeit.
+**Neu implementiert (19.03.2026):** Browser-based Web Access / Reverse Proxy (schliesst Pangolin-Gap) — vollstaendige Implementierung:
+- Web Access Reverse Proxy mit httputil.ReverseProxy, Cookie-basierter Auth, WebSocket-Support
+- Automatisierte Wildcard DNS (Cloudflare API) + Wildcard TLS Zertifikate (certbot/Let's Encrypt)
+- Dynamische nginx Server-Block Generierung mit sudo
+- Cross-subdomain Cookie Auth (Domain=.privycs.com) fuer alle Login-Methoden (Passwort, Passkey, MFA, OAuth)
+- Frontend: Resource CRUD unter /web-access, Domain/Cert-Management unter /settings/web-access
+- Health Checker (30s Intervall) mit animierten Status-Dots analog zu Service Discovery
+**Neu implementiert (19.03.2026):** MTU Fragmentation Monitoring und Auto-Fix:
+- Korrekte MTU fuer Overlay-Clients: WireGuard 1340, OpenVPN 1320, IPSec 1320 (double encapsulation)
+- OpenVPN CCD Push fuer bestehende Clients ohne Config-Redownload
+- IPSec iOS TunnelMTU in mobileconfig
+- ICMP FragFails/FragCreates Kernel-Counter Erfassung pro Interface
+- Fragmentation Timeseries mit voller Retention Pipeline (raw/1min/5min/hourly)
+- MTU Warning Badges in allen VPN-Views (WireGuard, OpenVPN, IPSec, Unified)
+- Analytics Tab unter /analytics/fragmentation mit ECharts
+**Neu implementiert (19.03.2026):** CoreDNS Fix fuer Shielded/Overlay Clients:
+- Forward-Plugin im catch-all :5353 Block (fehlte, verursachte SERVFAIL fuer externe Domains)
 
 ---
 
@@ -183,12 +200,26 @@ Prometheus/Grafana sind externe Tools. Optional: Link zu Grafana-Dashboard in de
 
 ---
 
-## PRIORITAET 4: Peer-to-Peer ACLs (Micro-Segmentierung)
+## PRIORITAET 4: Peer-to-Peer ACLs (Micro-Segmentierung) -- BEREITS IMPLEMENTIERT (UEBERTRIFFT ANFORDERUNG)
 
 **Gap:** Alle Peers auf einem Interface koennen miteinander kommunizieren. Keine Einschraenkung.
 **Referenz:** Netmaker — "Access Control Lists (ACLs)" mit Device-Level Policies
-**Aufwand:** 2 Wochen
-**Impact:** Hoch — Zero-Trust auf Peer-Ebene
+**Status:** BEREITS IMPLEMENTIERT — Bestehendes System uebertrifft Netmaker-ACLs.
+
+### Analyse (18. Maerz 2026)
+
+Das bestehende 3-Schichten Access Control System deckt Enterprise-Anforderungen vollstaendig ab:
+- User-to-Network Access mit Protokoll/Port-Granularitaet (full, ssh_only, web_only, rdp_only, custom)
+- Group-to-Network Access mit hierarchischen User-Groups
+- Unified Access Control Matrix mit Priority-System (1-1000), DENY-ueberschreibt-ALLOW
+- Zeitbasierte Grants (starts_at, expires_at) mit Auto-Cleanup
+- Wildcard-Support ("All Users" + "All Networks")
+- Echtzeit iptables FORWARD Chain Enforcement via WebSocket Agent-Sync
+- Audit Trail (network_access_audit_log)
+
+Peer-to-Peer Isolation (VPN-Client A kann VPN-Client B nicht erreichen) ist theoretisch ein Gap,
+aber bei der Privycs-Architektur (Shield-Clients routen zum Exit, Site-to-Site hat separate AllowedIPs)
+praktisch nicht relevant. Kein Implementierungsbedarf.
 
 ### Implementierung
 
@@ -561,10 +592,10 @@ Diese Features hat WEDER Pangolin NOCH Netmaker:
 | Phase | Gaps | Aufwand | Zeitraum | Status |
 |---|---|---|---|---|
 | Phase A | ~~Exit-Failover~~ + ~~Temporary Access~~ + ~~Prometheus~~ | 2 Wochen | Sofort | KOMPLETT ERLEDIGT |
-| Phase B | Peer-to-Peer ACLs + Auto-Mesh | 4-5 Wochen | Nach Phase A | Offen |
-| Phase C | Browser-Zugang (Reverse Proxy) | 3-4 Wochen | Nach Phase B | Offen |
+| Phase B | ~~Peer-to-Peer ACLs~~ (existiert bereits) | 0 | - | BEREITS IMPLEMENTIERT |
+| Phase C | **Browser-Zugang (Reverse Proxy)** | 3-4 Wochen | NAECHSTE PHASE | Offen — hoechste Prioritaet |
 | Phase D | Device Posture + Traffic Logging | 4-5 Wochen | Nach Phase C | Offen |
-| Phase E | Desktop GUI + K8s Operator | 7-10 Wochen | Parallel/Spaeter | Offen |
+| Phase E | Auto-Mesh + Desktop GUI + K8s Operator | 9-13 Wochen | Spaeter | Offen — Mesh umpriorisiert |
 
 ---
 

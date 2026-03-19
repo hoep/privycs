@@ -50,9 +50,9 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	}
 
 	if token == "" {
-		// Redirect to login with return URL
+		// Redirect to main app login (NOT relative -- that would cause a redirect loop on the subdomain)
 		redirectURL := fmt.Sprintf("https://%s%s", r.Host, r.RequestURI)
-		loginURL := fmt.Sprintf("/login?redirect=%s", url.QueryEscape(redirectURL))
+		loginURL := h.buildLoginURL(redirectURL)
 		http.Redirect(w, r, loginURL, http.StatusTemporaryRedirect)
 		return
 	}
@@ -60,9 +60,9 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	// Validate token
 	claims, err := h.gateway.ValidateAuthToken(token)
 	if err != nil {
-		// Invalid token - redirect to login
+		// Invalid token - redirect to main app login
 		redirectURL := fmt.Sprintf("https://%s%s", r.Host, r.RequestURI)
-		loginURL := fmt.Sprintf("/login?redirect=%s", url.QueryEscape(redirectURL))
+		loginURL := h.buildLoginURL(redirectURL)
 		http.Redirect(w, r, loginURL, http.StatusTemporaryRedirect)
 		return
 	}
@@ -83,6 +83,16 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	targetURL := &url.URL{
 		Scheme: resource.TargetProtocol,
 		Host:   fmt.Sprintf("%s:%d", resource.TargetHost, resource.TargetPort),
+	}
+
+	// If target_path is configured and this is the root request, redirect once to the full path.
+	// This avoids prepending the path to every sub-request (CSS, JS, API calls) which breaks SPAs.
+	if resource.TargetPath != "" && (r.URL.Path == "/" || r.URL.Path == "") {
+		targetFullURL := fmt.Sprintf("%s://%s:%d%s", resource.TargetProtocol, resource.TargetHost, resource.TargetPort, resource.TargetPath)
+		// Proxy internally to the full path (not a browser redirect -- keeps the subdomain URL clean)
+		parsedTarget, _ := url.Parse(targetFullURL)
+		r.URL.Path = parsedTarget.Path
+		r.URL.RawQuery = parsedTarget.RawQuery
 	}
 
 	// Create reverse proxy
@@ -157,6 +167,30 @@ func (h *WebAccessProxyHandler) isUserAllowed(claims *JWTClaims, resource *WebAc
 	// Group check would require DB lookup - for now, user-based ACL is sufficient
 	// Group integration can be added when needed
 	return false
+}
+
+// buildLoginURL constructs the absolute login URL on the main app domain.
+// Derives app.{root-domain} from the agent's public FQDN (e.g., vpn1.example.com -> app.privycs.com)
+func (h *WebAccessProxyHandler) buildLoginURL(redirectURL string) string {
+	fqdn := ""
+	if h.gateway.connectionPool != nil {
+		db := h.gateway.connectionPool.GetDB()
+		db.QueryRow(`SELECT public_fqdn FROM agent_configurations
+			WHERE public_fqdn IS NOT NULL AND public_fqdn != ''
+			ORDER BY agent_id ASC LIMIT 1`).Scan(&fqdn)
+	}
+
+	// Derive root domain: "vpn1.example.com" -> "privycs.com" -> "app.privycs.com"
+	appHost := "app.privycs.com"
+	if fqdn != "" {
+		parts := strings.Split(fqdn, ".")
+		if len(parts) >= 2 {
+			rootDomain := strings.Join(parts[len(parts)-2:], ".")
+			appHost = "app." + rootDomain
+		}
+	}
+
+	return fmt.Sprintf("https://%s/login?redirect=%s", appHost, url.QueryEscape(redirectURL))
 }
 
 // isWebSocketUpgrade checks if the request is a WebSocket upgrade

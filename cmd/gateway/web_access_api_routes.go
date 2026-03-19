@@ -75,4 +75,26 @@ func (h *WebAccessAPIHandler) RegisterWebAccessRoutes(router *mux.Router, authMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.RequireAdmin(h.HandleGetCertStatus)))).Methods("GET", "OPTIONS")
+
+	// Health history
+	router.HandleFunc("/api/v1/web-access/resources/{id:[0-9]+}/health-history",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.RequireAdmin(h.HandleGetHealthHistory)))).Methods("GET", "OPTIONS")
+
+	// DNS management (Cloudflare wildcard A + AAAA records)
+	router.HandleFunc("/api/v1/web-access/domains/{id:[0-9]+}/dns-status",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.RequireAdmin(h.HandleCheckDNS)))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/web-access/domains/{id:[0-9]+}/setup-dns",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.RequireAdmin(h.HandleSetupDNS)))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/web-access/domains/{id:[0-9]+}/remove-dns",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.RequireAdmin(h.HandleRemoveDNS)))).Methods("DELETE", "OPTIONS")
 }

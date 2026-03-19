@@ -90,7 +90,7 @@ func (g *Gateway) startBackgroundServices() {
 
 	// Start web access health checker (browser-based reverse proxy)
 	if g.webAccessRepo != nil {
-		g.webAccessHealthChecker = NewWebAccessHealthChecker(g.webAccessRepo)
+		g.webAccessHealthChecker = NewWebAccessHealthChecker(g.webAccessRepo, g.connectionPool.GetDB())
 		go g.webAccessHealthChecker.Start()
 	}
 
@@ -237,6 +237,14 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 
 	// NAT Traversal STUN/TURN relay API
 	g.registerNATTraversalRoutes(router, authMiddleware)
+
+	// Web Access reverse proxy catch-all (MUST be registered LAST after all API routes)
+	// webAccessRepo is set in registerServiceRoutes, so this must come after that call
+	if g.webAccessRepo != nil {
+		proxyHandler := NewWebAccessProxyHandler(g, g.webAccessRepo)
+		router.PathPrefix("/").Handler(proxyHandler)
+		log.Println("Web Access reverse proxy handler registered (catch-all)")
+	}
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups

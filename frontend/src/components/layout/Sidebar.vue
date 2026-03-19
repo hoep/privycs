@@ -320,6 +320,8 @@ const activeBansCount = ref(0)
 const securityNetChange = ref(0) // Net change in last hour (new - expired)
 const accessControlMatrixCount = ref(0)
 const networksCount = ref(0)
+// Web Access resource count
+const webAccessCount = ref(0)
 // Unified VPN counts (all protocols combined)
 const unifiedInterfaceCount = ref(0)
 const unifiedConnectionCount = ref(0)
@@ -624,6 +626,17 @@ const loadNetworksCount = async () => {
   }
 }
 
+// Load web access resource count
+const loadWebAccessCount = async () => {
+  if (!authStore.isAuthenticated) return
+  try {
+    const response = await apiRequest('/api/v1/web-access/stats')
+    webAccessCount.value = response.stats?.total || 0
+  } catch (error) {
+    webAccessCount.value = 0
+  }
+}
+
 // Load unified VPN counts from API (all protocols combined)
 const loadUnifiedVPNCounts = async () => {
   if (!authStore.isAuthenticated) {
@@ -801,6 +814,7 @@ const navigationItems = computed(() => [
     name: 'Web Access',
     to: '/web-access',
     icon: ComputerDesktopIcon,
+    badge: webAccessCount.value > 0 ? webAccessCount.value.toString() : null,
   },
   {
     name: 'Security',
@@ -954,6 +968,7 @@ onMounted(() => {
   loadUnifiedVPNCounts()
   loadIPSecInterfaceCount()
   loadIPSecConnectionCount()
+  loadWebAccessCount()
 
   // Subscribe to real-time updates via WebSocket
   const { on } = useWebSocket()
@@ -1027,6 +1042,7 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadUnifiedVPNCounts()
     loadIPSecInterfaceCount()
     loadIPSecConnectionCount()
+    loadWebAccessCount()
   } else {
     serverCount.value = 0
     userCount.value = 0
@@ -1045,6 +1061,7 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     unifiedExitPointCount.value = 0
     ipsecInterfaceCount.value = 0
     ipsecConnectionCount.value = 0
+    webAccessCount.value = 0
   }
 })
 

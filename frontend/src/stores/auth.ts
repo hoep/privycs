@@ -213,7 +213,21 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function completeLogin(response: any) {
-    // Store tokens
+    // Check for external redirect FIRST, before setting any reactive state.
+    // Setting token.value triggers Vue watchers which can navigate the page away
+    // before window.location.replace has a chance to execute.
+    const redirect = router.currentRoute.value.query.redirect as string
+    if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
+      // Save token to localStorage (needed for the cookie -- backend sets HttpOnly cookie on login)
+      localStorage.setItem('auth-token', response.token)
+      if (response.refresh_token) localStorage.setItem('refresh-token', response.refresh_token)
+      if (response.user) localStorage.setItem('user', JSON.stringify(response.user))
+      // Navigate to external URL immediately -- do NOT set Vue reactive refs
+      window.location.replace(redirect)
+      await new Promise(() => {}) // Block forever until browser navigates away
+    }
+
+    // Store tokens (triggers Vue reactivity -- only for internal redirects)
     token.value = response.token
     refreshToken.value = response.refresh_token
     user.value = response.user
@@ -237,8 +251,6 @@ export const useAuthStore = defineStore('auth', () => {
       }
     }
 
-    // Redirect to intended route or dashboard
-    const redirect = router.currentRoute.value.query.redirect as string
     router.push(redirect || '/dashboard')
   }
 
