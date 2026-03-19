@@ -439,7 +439,7 @@
                       @change="selectedPeers.length === paginatedPeers.length ? clearSelection() : selectAllPeers()"
                     />
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider min-w-[200px]">
                     <button @click="sortBy('peer_name')" class="group inline-flex">
                       Peer Name
                       <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
@@ -449,7 +449,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortBy('interface_name')" class="group inline-flex">
                       Interface
                       <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
@@ -459,13 +459,10 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                    IP Address
-                  </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Endpoint
                   </th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortBy('is_connected')" class="group inline-flex">
                       Status
                       <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
@@ -475,7 +472,7 @@
                       </span>
                     </button>
                   </th>
-                  <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <th class="px-4 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
@@ -491,25 +488,25 @@
                       @change="togglePeerSelection(peer)"
                     />
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td class="px-6 py-3">
                     <div class="flex items-center space-x-3">
                       <PeerAvatar :peer-type="peer.peer_type || 'other'" size="md" />
-                      <div>
-                        <div class="text-sm font-medium text-text">{{ peer.peer_name || 'Unnamed Peer' }}</div>
-                        <div class="text-xs text-text-secondary font-mono">{{ truncateKey(peer.public_key) }}</div>
+                      <div class="min-w-0">
+                        <div class="text-sm font-medium text-text truncate">{{ peer.peer_name || 'Unnamed Peer' }}</div>
+                        <div class="text-[11px] text-text-secondary font-mono">{{ truncateKey(peer.public_key) }}</div>
+                        <div class="text-[11px] text-text-secondary font-mono truncate" :title="extractPeerIP(peer) || ''">
+                          {{ truncateIP(extractPeerIP(peer)) || '-' }}
+                        </div>
                       </div>
                     </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="text-sm text-text">{{ peer.interface_name }}</div>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <div class="text-xs text-text">{{ peer.interface_name }}</div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <code class="text-sm font-mono text-text">{{ extractPeerIP(peer) || '-' }}</code>
-                  </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
+                  <td class="px-4 py-3 whitespace-nowrap">
                     <div
                       v-if="peer.endpoint"
-                      class="flex items-center space-x-2 cursor-pointer rounded-md px-2 py-1 -mx-2 transition-colors hover:bg-surface-tertiary"
+                      class="flex items-center space-x-1.5 cursor-pointer rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-surface-tertiary"
                       @mouseenter="showTooltip($event, peer.endpoint)"
                       @mouseleave="hideTooltip"
                     >
@@ -519,21 +516,29 @@
                         :show-tooltip="false"
                         size="lg"
                       />
-                      <code class="text-sm font-mono text-text">{{ peer.endpoint }}</code>
+                      <code class="text-xs font-mono text-text">{{ peer.endpoint }}</code>
                     </div>
-                    <div v-else class="text-sm text-text-secondary">N/A</div>
+                    <div v-else class="text-xs text-text-secondary">N/A</div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="flex items-center gap-2">
-                      <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span :class="getStatusBadge(peer.is_connected)" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset">
                         {{ peer.is_connected ? 'Connected' : 'Disconnected' }}
                       </span>
-                      <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
+                      <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
                         ORPHANED
+                      </span>
+                      <span
+                        v-if="peer.mtu_warning"
+                        :title="`MTU ${peer.mtu_warning.interface_mtu} exceeds recommended ${peer.mtu_warning.recommended_mtu} for ${peer.interface_role || 'this'} interface. May cause packet fragmentation and slow page loads.`"
+                        class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                      >
+                        <ExclamationTriangleIcon class="h-3 w-3" />
+                        MTU
                       </span>
                     </div>
                   </td>
-                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
+                  <td class="px-4 py-3 whitespace-nowrap text-right text-sm font-medium space-x-2">
                     <button
                       @click="openConfigDownloadModal(peer)"
                       class="inline-flex items-center text-info-600 hover:text-info-900 dark:text-info-400 dark:hover:text-info-300 transition-colors"
@@ -616,6 +621,17 @@
                   </span>
                   <span v-if="!peer.in_config_file" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30">
                     ORPHANED
+                  </span>
+                  <span
+                    v-if="peer.mtu_warning"
+                    :title="`MTU ${peer.mtu_warning.interface_mtu} > recommended ${peer.mtu_warning.recommended_mtu}`"
+                    :class="peer.mtu_warning.severity === 'critical'
+                      ? 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/30'
+                      : 'bg-yellow-50 text-yellow-700 ring-yellow-600/20 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/30'"
+                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset cursor-help"
+                  >
+                    <ExclamationTriangleIcon class="h-3 w-3" />
+                    MTU
                   </span>
                 </dd>
 
@@ -2525,7 +2541,8 @@ import {
   UserGroupIcon,
   BoltIcon,
   SparklesIcon,
-  XMarkIcon
+  XMarkIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -2574,6 +2591,8 @@ interface Peer {
   transfer_tx?: number
   latency_ms?: number
   health_status?: string
+  interface_role?: string
+  mtu_warning?: { severity: string; interface_mtu: number; recommended_mtu: number } | null
   provider_country_code?: string
   provider_city?: string
 }
@@ -3286,6 +3305,18 @@ const extractPeerIP = (peer: any) => {
   return list[0]?.trim() || null
 }
 
+// Truncate IP for display - shows IPv4 full, truncates IPv6 middle
+const truncateIP = (ip: string | null) => {
+  if (!ip) return null
+  // IPv4: show as-is (short enough)
+  if (ip.includes('.') && !ip.includes(':')) return ip
+  // IPv6: truncate middle (e.g. fd43:43:45::ffff:ffff:ffff:ffff -> fd43:43:45::...ffff)
+  if (ip.length > 24) {
+    return ip.substring(0, 14) + '...' + ip.substring(ip.length - 6)
+  }
+  return ip
+}
+
 const copyToClipboard = async (text: string) => {
   try {
     await navigator.clipboard.writeText(text)
@@ -3651,6 +3682,8 @@ const loadPeers = async () => {
       last_handshake_time: peer.last_handshake_time || null,
       latency_ms: peer.latency_ms || 0,
       health_status: peer.health_status || 'unknown',
+      interface_role: peer.interface_role || 'server',
+      mtu_warning: peer.mtu_warning || null,
       transfer_rx: peer.transfer_rx || 0,
       transfer_tx: peer.transfer_tx || 0
     }))

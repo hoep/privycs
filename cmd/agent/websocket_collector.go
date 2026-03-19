@@ -269,7 +269,8 @@ func (c *WSMetricsCollector) collectAndSend() {
 				"throughput":      throughput,
 				"packet_loss":     packetLoss,
 			},
-			"interfaces": vpnInterfaces,
+			"interfaces":  vpnInterfaces,
+			"frag_stats":  CollectFragmentationStats(),
 		}
 
 	}
@@ -504,6 +505,7 @@ func (c *WSMetricsCollector) collectAndSendVPNMetrics() {
 			"packet_loss":     packetLoss,
 		},
 		"interfaces": vpnInterfaces,
+		"frag_stats": CollectFragmentationStats(),
 	}
 
 	// Send VPN metrics

@@ -70,6 +70,9 @@ type MobileProfileParams struct {
 	// Derived from the VPN server FQDN, must match the TLS certificate
 	DoTServerName string
 
+	// Interface role (overlay_clients, server, etc.)
+	InterfaceRole string
+
 	// Profile metadata
 	ProfileDisplayName string
 	ProfileDescription string
@@ -205,7 +208,10 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 			<key>ExcludeLocalNetworks</key>
 			<true/>
 			<key>EnforceRoutes</key>
-			<true/>
+			<true/>{{if eq .InterfaceRole "overlay_clients"}}
+			<!-- Reduced MTU for overlay routing (double encapsulation: IPSec + WireGuard exit) -->
+			<key>TunnelMTU</key>
+			<integer>1320</integer>{{end}}
 		</dict>{{if .DoTServerName}}
 		<!-- DNS Settings Payload: Override iCloud Private Relay / ODoH -->
 		<!-- iOS ignores VPN DNS (port 53) and uses encrypted DNS (ODoH/QUIC to -->

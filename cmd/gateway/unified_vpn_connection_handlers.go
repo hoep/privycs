@@ -68,6 +68,68 @@ func (g *Gateway) HandleListUnifiedConnections(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Enrich overlay_clients connections with MTU fragmentation warnings
+	// Enrich overlay_clients connections with MTU fragmentation warnings (all protocols)
+	if g.mtuFragHandler != nil {
+		for i := range result.Connections {
+			conn := &result.Connections[i]
+			if conn.InterfaceRole != "overlay_clients" {
+				continue
+			}
+			recommended := calculateRecommendedMTUForProtocol(conn.InterfaceRole, conn.Protocol)
+			if stats := g.mtuFragHandler.GetFragStats(conn.AgentID); stats != nil {
+				// Find fragmentation evidence for this connection's protocol
+				var fragEvidence *InterfaceFragStat
+				hasEvidence := false
+
+				// Direct match by kernel interface name (WireGuard)
+				if ifStat, ok := stats.PerInterface[conn.InterfaceName]; ok {
+					if ifStat.TxErrors > 0 || ifStat.TxDropped > 0 {
+						fragEvidence = ifStat
+						hasEvidence = true
+					}
+				}
+				// OpenVPN: kernel uses tun* but DB uses ovnShield1 etc.
+				if !hasEvidence && conn.Protocol == "openvpn" {
+					for _, ifStat := range stats.PerInterface {
+						if strings.HasPrefix(ifStat.InterfaceName, "tun") && (ifStat.TxErrors > 0 || ifStat.TxDropped > 0) {
+							fragEvidence = ifStat
+							hasEvidence = true
+							break
+						}
+					}
+				}
+				// IPSec: xfrm has no kernel interface, use global IPFragFails
+				if !hasEvidence && conn.Protocol == "ipsec" && stats.IPFragFails > 0 {
+					hasEvidence = true
+				}
+
+				if hasEvidence {
+					severity := "warning"
+					mtu := 1420
+					txDropped := int64(0)
+					txErrors := int64(0)
+					if fragEvidence != nil {
+						mtu = fragEvidence.MTU
+						txDropped = fragEvidence.TxDropped
+						txErrors = fragEvidence.TxErrors
+					}
+					if mtu > 0 && mtu-recommended > 60 {
+						severity = "critical"
+					}
+					conn.MtuWarning = map[string]interface{}{
+						"severity":        severity,
+						"interface_mtu":   mtu,
+						"recommended_mtu": recommended,
+						"tx_dropped":      txDropped,
+						"tx_errors":       txErrors,
+						"protocol":        conn.Protocol,
+					}
+				}
+			}
+		}
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(result); err != nil {
 		log.Printf("[ERROR] HandleListUnifiedConnections encode: %v", err)

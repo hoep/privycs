@@ -492,9 +492,19 @@
                 </td>
                 <!-- Connection Status -->
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span :class="getStatusBadge(client.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
-                    {{ client.is_connected ? 'Connected' : 'Disconnected' }}
-                  </span>
+                  <div class="flex items-center gap-1.5">
+                    <span :class="getStatusBadge(client.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
+                      {{ client.is_connected ? 'Connected' : 'Disconnected' }}
+                    </span>
+                    <span
+                      v-if="client.mtu_warning"
+                      :title="`MTU ${client.mtu_warning.interface_mtu} exceeds recommended ${client.mtu_warning.recommended_mtu}. Causes packet fragmentation.`"
+                      class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                    >
+                      <ExclamationTriangleIcon class="h-3 w-3" />
+                      MTU
+                    </span>
+                  </div>
                 </td>
                 <!-- Certificate Status -->
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -619,6 +629,14 @@
                   </span>
                   <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-error-50 text-error-700 ring-1 ring-inset ring-error-600/20 dark:bg-error-400/10 dark:text-error-400 dark:ring-error-400/30">
                     Revoked
+                  </span>
+                  <span
+                    v-if="client.mtu_warning"
+                    :title="`MTU ${client.mtu_warning.interface_mtu} > recommended ${client.mtu_warning.recommended_mtu}`"
+                    class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                  >
+                    <ExclamationTriangleIcon class="h-3 w-3" />
+                    MTU
                   </span>
                 </dd>
 

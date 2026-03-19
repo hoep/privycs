@@ -295,6 +295,11 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_ipsec_connection_events",
 		// Empty partitions (1)
 		"cleanup_empty_partitions",
+		// Fragmentation Metrics (4)
+		"cleanup_fragmentation_raw",
+		"cleanup_fragmentation_1min",
+		"cleanup_fragmentation_5min",
+		"cleanup_fragmentation_hourly",
 	}
 
 	for _, fn := range cleanupFunctions {

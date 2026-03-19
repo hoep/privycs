@@ -447,9 +447,19 @@
                   <!-- Connection Status -->
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex flex-col gap-1">
-                      <span :class="getStatusBadge(conn.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset w-fit">
-                        {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
-                      </span>
+                      <div class="flex items-center gap-1.5">
+                        <span :class="getStatusBadge(conn.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset w-fit">
+                          {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
+                        </span>
+                        <span
+                          v-if="conn.mtu_warning"
+                          :title="`MTU ${conn.mtu_warning.interface_mtu} > recommended ${conn.mtu_warning.recommended_mtu}`"
+                          class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                        >
+                          <ExclamationTriangleIcon class="h-3 w-3" />
+                          MTU
+                        </span>
+                      </div>
                       <div v-if="conn.connected_since" class="text-xs text-text-secondary">
                         Since: {{ formatDate(conn.connected_since) }}
                       </div>
@@ -548,9 +558,17 @@
                     <p class="text-sm font-semibold text-secondary-700 dark:text-secondary-300">{{ formatBytes(conn.bytes_out) }}</p>
                   </div>
                 </div>
-                <div class="mt-3 flex items-center justify-center">
+                <div class="mt-3 flex items-center justify-center gap-1.5">
                   <span :class="getStatusBadge(conn.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                     {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
+                  </span>
+                  <span
+                    v-if="conn.mtu_warning"
+                    :title="`MTU ${conn.mtu_warning.interface_mtu} > recommended ${conn.mtu_warning.recommended_mtu}`"
+                    class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                  >
+                    <ExclamationTriangleIcon class="h-3 w-3" />
+                    MTU
                   </span>
                 </div>
               </div>
@@ -974,7 +992,8 @@ import {
   GlobeAltIcon,
   TrashIcon,
   PlusIcon,
-  DocumentDuplicateIcon
+  DocumentDuplicateIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } from '@headlessui/vue'

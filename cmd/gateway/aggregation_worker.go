@@ -261,6 +261,8 @@ func (w *AggregationWorker) runTimeseries1MinAggregations() {
 	totalRows += w.runAggregation(ctx, db, "OpenVPN Interface", "aggregate_openvpn_interface_metrics_to_1min()")
 	// IPSec Traffic Aggregation
 	totalRows += w.runAggregation(ctx, db, "IPSec Traffic", "aggregate_ipsec_traffic_to_1min()")
+	// Fragmentation Metrics
+	totalRows += w.runAggregation(ctx, db, "Fragmentation", "aggregate_fragmentation_to_1min()")
 
 	log.Printf("[AggregationWorker] Timeseries→1min completed: %d total rows aggregated", totalRows)
 }
@@ -286,6 +288,8 @@ func (w *AggregationWorker) run1Min5MinAggregations() {
 	totalRows += w.runAggregation(ctx, db, "OpenVPN Traffic 1min→5min", "aggregate_openvpn_traffic_1min_to_5min()")
 	// IPSec Traffic Aggregation
 	totalRows += w.runAggregation(ctx, db, "IPSec Traffic 1min→5min", "aggregate_ipsec_traffic_1min_to_5min()")
+	// Fragmentation Metrics
+	totalRows += w.runAggregation(ctx, db, "Fragmentation 1min→5min", "aggregate_fragmentation_1min_to_5min()")
 
 	log.Printf("[AggregationWorker] 1min→5min completed: %d total rows aggregated", totalRows)
 }
@@ -315,6 +319,8 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 	totalRows += w.runAggregation(ctx, db, "OpenVPN Traffic 5min→hourly", "aggregate_openvpn_traffic_5min_to_hourly()")
 	// IPSec Traffic Aggregation
 	totalRows += w.runAggregation(ctx, db, "IPSec Traffic 5min→hourly", "aggregate_ipsec_traffic_5min_to_hourly()")
+	// Fragmentation Metrics
+	totalRows += w.runAggregation(ctx, db, "Fragmentation 5min→hourly", "aggregate_fragmentation_5min_to_hourly()")
 
 	log.Printf("[AggregationWorker] 5min→hourly completed: %d total rows aggregated", totalRows)
 }

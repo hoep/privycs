@@ -525,9 +525,10 @@ type IPSecConnectionResponse struct {
 	UserID         *string    `json:"user_id,omitempty"`
 	DeviceType     string     `json:"device_type"`
 	VirtualIP      *string    `json:"virtual_ip,omitempty"`
-	InterfaceRole  string     `json:"interface_role,omitempty"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
+	InterfaceRole  string      `json:"interface_role,omitempty"`
+	MtuWarning     interface{} `json:"mtu_warning"`
+	CreatedAt      time.Time   `json:"created_at"`
+	UpdatedAt      time.Time   `json:"updated_at"`
 }
 
 // IPSecOverlayProviderResponse is the API response for an overlay provider

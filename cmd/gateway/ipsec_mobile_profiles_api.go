@@ -46,6 +46,7 @@ type connectionProfileData struct {
 
 	// Interface
 	InterfaceName string
+	InterfaceRole string
 	IKEProposals  string
 	ESPProposals  string
 
@@ -88,6 +89,7 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	var remoteAddress, remoteID, localID, ikeProposals, espProposals, publicFQDN sql.NullString
 	var certID sql.NullInt64
 
+	var interfaceRole sql.NullString
 	err := g.dbManager.GetDB().QueryRowContext(ctx, `
 		SELECT ic.connection_name,
 		       ic.remote_address, ic.remote_id, ii.local_id,
@@ -96,7 +98,8 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		       ac.public_fqdn,
 		       ii.push_routes,
 		       ic.peer_networks,
-		       ic.server_networks
+		       ic.server_networks,
+		       COALESCE(ii.interface_role, 'server')
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		LEFT JOIN agent_configurations ac ON ii.agent_id = ac.agent_id
@@ -110,7 +113,11 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		pq.Array(&data.PushRoutes),
 		pq.Array(&data.PeerNetworks),
 		pq.Array(&data.ServerNetworks),
+		&interfaceRole,
 	)
+	if interfaceRole.Valid {
+		data.InterfaceRole = interfaceRole.String
+	}
 
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("connection not found")
@@ -350,6 +357,9 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		data.DNSServers,
 	)
 
+	// Pass interface role for MTU optimization (overlay_clients need lower MTU)
+	params.InterfaceRole = data.InterfaceRole
+
 	// Add internal domain suffixes for iOS SupplementalMatchDomains
 	params.DomainSuffixes = data.DomainSuffixes
 
@@ -423,6 +433,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		data.PeerNetworks,
 		data.DNSServers,
 	)
+	params.InterfaceRole = data.InterfaceRole
 
 	// Generate Android profile
 	profileData, err := generateAndroidSSWANProfile(params)
@@ -487,6 +498,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 		data.PeerNetworks,
 		data.DNSServers,
 	)
+	params.InterfaceRole = data.InterfaceRole
 
 	// Generate Linux shell script
 	scriptData, err := generateLinuxShellProfile(params)
@@ -594,6 +606,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		data.PeerNetworks,
 		data.DNSServers,
 	)
+	params.InterfaceRole = data.InterfaceRole
 
 	// Add internal domain suffixes for Windows DNS suffix and NRPT rules
 	params.DomainSuffixes = data.DomainSuffixes

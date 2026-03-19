@@ -67,7 +67,9 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			COALESCE(tm.tx_bytes, p.tx_bytes, 0) as transfer_tx,
 			COALESCE(p.latency_ms, 0) as latency_ms,
 			COALESCE(p.health_status, 'offline') as health_status,
-			p.expires_at
+			p.expires_at,
+			COALESCE(i.interface_role, 'server') as interface_role,
+			COALESCE(i.mtu, 1420) as interface_mtu
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN LATERAL (
@@ -101,9 +103,9 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	var peers []map[string]interface{}
 	for rows.Next() {
 		var (
-			id, interfaceID                                              int
+			id, interfaceID, interfaceMTU                                int
 			peerName, publicKey, agentID, interfaceName, interfaceStatus string
-			peerType                                                     string
+			peerType, interfaceRole                                      string
 			userID                                                       *string
 			allowedIPsRaw                                                string
 			endpoint, wgInterfaceIP, peerNetworks, serverNetworks        sql.NullString
@@ -144,6 +146,8 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			&latencyMs,
 			&healthStatus,
 			&expiresAt,
+			&interfaceRole,
+			&interfaceMTU,
 		)
 		if err != nil {
 			log.Printf("Failed to scan peer row: %v", err)
@@ -192,10 +196,41 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			"transfer_tx":          transferTx,
 			"latency_ms":           latencyMs,
 			"health_status":        healthStatus,
+			"interface_role":       interfaceRole,
 			"expires_at":           nil,
+			"mtu_warning":          nil,
 		}
 		if expiresAt.Valid {
 			peer["expires_at"] = expiresAt.Time
+		}
+
+		// Calculate MTU warning only for overlay_clients with actual fragmentation evidence.
+		// Skip overlay_providers (server-to-server tunnels, MTU managed server-side).
+		if interfaceRole == "overlay_clients" && interfaceMTU > calculateRecommendedMTU(interfaceRole) {
+			recommended := calculateRecommendedMTU(interfaceRole)
+			// Check for actual fragmentation evidence from agent metrics
+			hasFragmentation := false
+			if g.mtuFragHandler != nil {
+				if stats := g.mtuFragHandler.GetFragStats(agentID); stats != nil {
+					if ifStat, ok := stats.PerInterface[interfaceName]; ok {
+						hasFragmentation = ifStat.TxErrors > 0 || ifStat.TxDropped > 0
+					}
+					if stats.IPFragFails > 0 {
+						hasFragmentation = true
+					}
+				}
+			}
+			if hasFragmentation {
+				severity := "warning"
+				if interfaceMTU-recommended > 60 {
+					severity = "critical"
+				}
+				peer["mtu_warning"] = map[string]interface{}{
+					"severity":        severity,
+					"interface_mtu":   interfaceMTU,
+					"recommended_mtu": recommended,
+				}
+			}
 		}
 
 		peers = append(peers, peer)

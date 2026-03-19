@@ -99,6 +99,9 @@ func (g *Gateway) HandleGetOpenVPNClients(w http.ResponseWriter, r *http.Request
 		response = append(response, convertOpenVPNClientToResponse(client))
 	}
 
+	// Enrich with MTU fragmentation warnings for overlay_clients
+	g.enrichOpenVPNMtuWarnings(r.Context(), response)
+
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"clients": response,
@@ -409,6 +412,8 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
 			ccdData["redirect_gateway"] = rgw
 		}
+		// Pass interface_role for MTU optimization (overlay_clients need reduced MTU)
+		ccdData["interface_role"] = iface.InterfaceRole
 		// Fetch excluded networks for client-side local routing (net_gateway)
 		routingMgr := NewOverlayClientRoutingManager(g)
 		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(context.Background(), createdClientID, "excluded")

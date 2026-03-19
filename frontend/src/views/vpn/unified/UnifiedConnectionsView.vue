@@ -474,7 +474,7 @@
                   <tr>
                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       <button @click="sortBy('connection_name')" class="group inline-flex items-center">
-                        Connection
+                        Connection Name
                         <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
                           <ChevronDownIcon v-if="sortColumn === 'connection_name' && sortOrder === 'desc'" class="h-4 w-4" />
                           <ChevronUpIcon v-else-if="sortColumn === 'connection_name' && sortOrder === 'asc'" class="h-4 w-4" />
@@ -518,13 +518,16 @@
                 </thead>
                 <tbody class="bg-surface divide-y divide-border">
                   <tr v-for="conn in paginatedConnections" :key="`${conn.protocol}-${conn.id}`" class="hover:bg-surface-secondary transition-colors">
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-6 py-3">
                       <div class="flex items-center space-x-3">
                         <PeerAvatar :peer-type="getConnectionType(conn)" size="md" />
-                        <div>
-                          <div class="text-sm font-medium text-text">{{ conn.connection_name }}</div>
-                          <div class="text-xs text-text-secondary font-mono">
+                        <div class="min-w-0">
+                          <div class="text-sm font-medium text-text truncate">{{ conn.connection_name }}</div>
+                          <div class="text-[11px] text-text-secondary font-mono">
                             {{ conn.identifier ? truncateKey(conn.identifier) : conn.certificate_cn || '-' }}
+                          </div>
+                          <div v-if="extractConnectionIP(conn)" class="text-[11px] text-text-secondary font-mono truncate" :title="extractConnectionIP(conn)">
+                            {{ truncateIP(extractConnectionIP(conn)) }}
                           </div>
                         </div>
                       </div>
@@ -577,6 +580,14 @@
                             class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
                           >
                             {{ getConnectionMethodBadge(conn.connection_method).label }}
+                          </span>
+                          <span
+                            v-if="conn.mtu_warning"
+                            :title="`MTU ${conn.mtu_warning.interface_mtu} exceeds recommended ${conn.mtu_warning.recommended_mtu}. ${conn.mtu_warning.tx_dropped || 0} packets dropped.`"
+                            class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset cursor-help bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-400 dark:ring-warning-400/30"
+                          >
+                            <ExclamationTriangleIcon class="h-3 w-3" />
+                            MTU
                           </span>
                         </div>
                         <div v-if="conn.last_handshake" class="text-xs text-text-secondary">
@@ -700,6 +711,17 @@
                       class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset"
                     >
                       {{ getConnectionMethodBadge(conn.connection_method).label }}
+                    </span>
+                    <span
+                      v-if="conn.mtu_warning"
+                      :title="`MTU ${conn.mtu_warning.interface_mtu} > recommended ${conn.mtu_warning.recommended_mtu}`"
+                      :class="conn.mtu_warning.severity === 'critical'
+                        ? 'bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-400/10 dark:text-red-400 dark:ring-red-400/30'
+                        : 'bg-yellow-50 text-yellow-700 ring-yellow-600/20 dark:bg-yellow-400/10 dark:text-yellow-400 dark:ring-yellow-400/30'"
+                      class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset cursor-help"
+                    >
+                      <ExclamationTriangleIcon class="h-3 w-3" />
+                      MTU
                     </span>
                   </dd>
 
@@ -1918,7 +1940,8 @@ import {
   DocumentDuplicateIcon,
   PlusIcon,
   BoltIcon,
-  Cog6ToothIcon
+  Cog6ToothIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
@@ -2463,6 +2486,34 @@ const sortBy = (column) => {
 const truncateKey = (key) => {
   if (!key || key.length <= 16) return key
   return key.substring(0, 8) + '...' + key.substring(key.length - 8)
+}
+
+// Extract internal IP from assigned_networks (first IPv4 host address)
+const extractConnectionIP = (conn) => {
+  if (!conn.assigned_networks) return null
+  const parts = conn.assigned_networks.split(',')
+  for (const part of parts) {
+    const trimmed = part.trim()
+    if (trimmed.includes('.') && (trimmed.endsWith('/32') || !trimmed.includes('/'))) {
+      return trimmed.replace('/32', '')
+    }
+  }
+  // Fall back to first IPv6
+  for (const part of parts) {
+    const trimmed = part.trim()
+    if (trimmed.includes(':') && (trimmed.endsWith('/128') || !trimmed.includes('/'))) {
+      return trimmed.replace('/128', '')
+    }
+  }
+  return parts[0]?.trim() || null
+}
+
+// Truncate IP for display - shows IPv4 full, truncates long IPv6
+const truncateIP = (ip) => {
+  if (!ip) return null
+  if (ip.includes('.') && !ip.includes(':')) return ip
+  if (ip.length > 24) return ip.substring(0, 14) + '...' + ip.substring(ip.length - 6)
+  return ip
 }
 
 // Format networks summary - show first network + count of additional

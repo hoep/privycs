@@ -56,7 +56,11 @@ func (g *Gateway) RegisterAnalyticsRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/analytics/peer-metrics",
 		authMiddleware.RequireAuthentication(g.HandleGetPeerAnalytics)).Methods("GET")
 
-	log.Printf("[INFO] Registered analytics API routes (7 endpoints with authentication)")
+	// Fragmentation Analytics endpoint (protected)
+	router.HandleFunc("/api/v1/analytics/fragmentation",
+		authMiddleware.RequireAuthentication(g.handleGetFragmentationAnalytics)).Methods("GET")
+
+	log.Printf("[INFO] Registered analytics API routes (8 endpoints with authentication)")
 }
 
 // ============================================================================

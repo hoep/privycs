@@ -54,6 +54,9 @@ type DatabaseMetricsWriter struct {
 	// Callback for health status changes (set by Gateway)
 	onExitHealthChange ExitHealthChangeCallback
 
+	// Callback for fragmentation stats updates (set by Gateway)
+	onFragStatsUpdate func(agentID string, stats *AgentFragStats)
+
 	// Debounce tracking for health status changes (prevents flapping notifications)
 	// Key: peer_name, Value: pending change waiting for stabilization
 	pendingHealthChanges map[string]*PendingHealthChange
@@ -177,6 +180,11 @@ func (dmw *DatabaseMetricsWriter) isOverlayProviderPeer(publicKey string) bool {
 // SetExitHealthChangeCallback sets the callback for VPN exit health status changes
 func (dmw *DatabaseMetricsWriter) SetExitHealthChangeCallback(callback ExitHealthChangeCallback) {
 	dmw.onExitHealthChange = callback
+}
+
+// SetFragStatsCallback sets the callback for fragmentation stats updates
+func (dmw *DatabaseMetricsWriter) SetFragStatsCallback(callback func(agentID string, stats *AgentFragStats)) {
+	dmw.onFragStatsUpdate = callback
 }
 
 // SetPeerStatusManager sets the centralized peer status manager
@@ -492,6 +500,12 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 
 	log.Printf("[DEBUG] writeAgentMetricsVPNData: Found vpn data with keys: %v", getMapKeys(vpnData))
 
+	// Extract and store fragmentation stats from VPN data if present
+	if fragRaw, ok := vpnData["frag_stats"].(map[string]interface{}); ok && dmw.onFragStatsUpdate != nil {
+		stats := parseFragStats(fragRaw)
+		dmw.onFragStatsUpdate(agentID, stats)
+	}
+
 	// Extract interfaces array
 	interfacesRaw, ok := vpnData["interfaces"].([]interface{})
 	if !ok {
@@ -700,6 +714,12 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 
 	if cycleComplete {
 		log.Printf("[DEBUG] writeVPNComprehensiveData: Processing COMPLETE cycle %s from agent %s", cycleID, agentID)
+	}
+
+	// Extract and store fragmentation stats if present
+	if fragRaw, ok := metric.Data["frag_stats"].(map[string]interface{}); ok && dmw.onFragStatsUpdate != nil {
+		stats := parseFragStats(fragRaw)
+		dmw.onFragStatsUpdate(agentID, stats)
 	}
 
 	// Extract interfaces array directly from Data
@@ -1290,4 +1310,41 @@ func (dmw *DatabaseMetricsWriter) broadcastStabilizedHealthChange(peerName strin
 	if dmw.onExitHealthChange != nil {
 		dmw.onExitHealthChange(event)
 	}
+}
+
+// parseFragStats parses fragmentation statistics from a JSON map (agent metrics)
+func parseFragStats(fragRaw map[string]interface{}) *AgentFragStats {
+	stats := &AgentFragStats{
+		PerInterface: make(map[string]*InterfaceFragStat),
+	}
+	if v, ok := fragRaw["ip_frag_fails"].(float64); ok {
+		stats.IPFragFails = int64(v)
+	}
+	if v, ok := fragRaw["ip_frag_creates"].(float64); ok {
+		stats.IPFragCreates = int64(v)
+	}
+	if v, ok := fragRaw["ip_reasm_fails"].(float64); ok {
+		stats.IPReasmFails = int64(v)
+	}
+	if perIface, ok := fragRaw["per_interface"].(map[string]interface{}); ok {
+		for ifName, ifRaw := range perIface {
+			if ifData, ok := ifRaw.(map[string]interface{}); ok {
+				ifStat := &InterfaceFragStat{InterfaceName: ifName}
+				if v, ok := ifData["tx_errors"].(float64); ok {
+					ifStat.TxErrors = int64(v)
+				}
+				if v, ok := ifData["tx_dropped"].(float64); ok {
+					ifStat.TxDropped = int64(v)
+				}
+				if v, ok := ifData["rx_errors"].(float64); ok {
+					ifStat.RxErrors = int64(v)
+				}
+				if v, ok := ifData["mtu"].(float64); ok {
+					ifStat.MTU = int(v)
+				}
+				stats.PerInterface[ifName] = ifStat
+			}
+		}
+	}
+	return stats
 }

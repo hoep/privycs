@@ -114,6 +114,11 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
 		// g.peerActivityHandler.RegisterRoutes(router)
 		// log.Println("Peer activity endpoints registered")
+		// MTU fragmentation warning endpoints (handler created in constructor)
+		if g.mtuFragHandler != nil {
+			g.mtuFragHandler.RegisterMTUFragmentationRoutes(router, authMiddleware)
+		}
+
 		// Web Access (browser-based reverse proxy) API endpoints
 		webAccessRepo := NewWebAccessRepository(g.connectionPool.GetDB())
 		g.webAccessRepo = webAccessRepo

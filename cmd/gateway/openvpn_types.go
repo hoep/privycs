@@ -255,6 +255,9 @@ type OpenVPNClientResponse struct {
 	// Computed Fields
 	CanDownloadConfig bool `json:"can_download_config"`
 
+	// MTU fragmentation warning (set at API response time, not stored)
+	MtuWarning interface{} `json:"mtu_warning"`
+
 	// Timestamps
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

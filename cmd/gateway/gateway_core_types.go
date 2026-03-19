@@ -130,6 +130,8 @@ type Gateway struct {
 	// Web Access reverse proxy (browser-based access to internal resources)
 	webAccessRepo          *WebAccessRepository
 	webAccessHealthChecker *WebAccessHealthChecker
+	// MTU fragmentation warning handler
+	mtuFragHandler *MTUFragmentationHandler
 	// Direct namespace health checker - REAL ping tests through namespaces
 	directHealthChecker *DirectHealthChecker
 	// Auto-recovery worker for failed exit points

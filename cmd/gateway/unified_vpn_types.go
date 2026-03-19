@@ -66,8 +66,9 @@ type UnifiedVPNConnection struct {
 	RoutingPolicy         *string    `json:"routing_policy,omitempty"`
 	CreatedAt             time.Time  `json:"created_at"`
 	UpdatedAt             time.Time  `json:"updated_at"`
-	InterfaceRole         string     `json:"interface_role"`            // Interface role (overlay_clients, overlay_providers, server, etc.)
-	UserID                *string    `json:"user_id,omitempty"`         // Assigned user ID
+	InterfaceRole         string      `json:"interface_role"`            // Interface role (overlay_clients, overlay_providers, server, etc.)
+	UserID                *string     `json:"user_id,omitempty"`         // Assigned user ID
+	MtuWarning            interface{} `json:"mtu_warning"`               // MTU fragmentation warning (nil = no issue)
 }
 
 // ============================================================================

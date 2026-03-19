@@ -166,6 +166,13 @@ func (dm *DatabaseManager) SetExitHealthChangeCallback(callback ExitHealthChange
 	}
 }
 
+// SetFragStatsCallback sets the callback for fragmentation stats updates from agents
+func (dm *DatabaseManager) SetFragStatsCallback(callback func(agentID string, stats *AgentFragStats)) {
+	if dm.metricsWriter != nil {
+		dm.metricsWriter.SetFragStatsCallback(callback)
+	}
+}
+
 // SetPeerStatusManager connects the centralized PeerStatusManager to the metrics writer
 // This enables bulletproof health check handling with debouncing and batching
 func (dm *DatabaseManager) SetPeerStatusManager(psm *PeerStatusManager) {

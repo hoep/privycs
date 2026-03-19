@@ -369,6 +369,15 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		logger.Debug("Persistent tunnel enabled for client %s - using server keepalive defaults", clientName)
 	}
 
+	// MTU optimization for overlay clients (double encapsulation: OpenVPN + WireGuard exit)
+	// Push reduced MTU to prevent packet fragmentation through overlay tunnels
+	if interfaceRole, ok := args["interface_role"].(string); ok && interfaceRole == "overlay_clients" {
+		ccdConfig.WriteString("# MTU reduced for overlay routing (double encapsulation)\n")
+		ccdConfig.WriteString("push \"tun-mtu 1320\"\n")
+		ccdConfig.WriteString("push \"mssfix 1280\"\n")
+		logger.Info("Pushing reduced MTU (1320) for overlay client %s on %s", clientName, interfaceName)
+	}
+
 	// Write CCD file using sudo tee (directory is owned by root)
 	ccdPath := filepath.Join(ccdDir, clientName)
 	ccdContent := ccdConfig.String()

@@ -67,6 +67,9 @@ func (g *Gateway) HandleGetIPSecConnections(w http.ResponseWriter, r *http.Reque
 		response = append(response, convertIPSecConnectionToResponse(conn))
 	}
 
+	// Enrich with MTU fragmentation warnings for overlay_clients
+	g.enrichIPSecConnectionMtuWarnings(r.Context(), response)
+
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"connections": response,

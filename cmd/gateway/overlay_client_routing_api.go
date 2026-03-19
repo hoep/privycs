@@ -1318,6 +1318,8 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	if len(excludedCIDRs) > 0 {
 		ccdData["excluded_networks"] = strings.Join(excludedCIDRs, ",")
 	}
+	// Pass interface_role for MTU optimization (overlay_clients need reduced MTU)
+	ccdData["interface_role"] = interfaceRole
 
 	if err := g.SendCommandToAgent(agentID, ccdData); err != nil {
 		logger.Error("Failed to send excluded network CCD update to agent: %v", err)

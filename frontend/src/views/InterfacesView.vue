@@ -334,7 +334,7 @@
             <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('agent_id')" class="group inline-flex">
                     Agent
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -344,7 +344,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('interface_name')" class="group inline-flex">
                     Interface
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -354,7 +354,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('interface_role')" class="group inline-flex">
                     Role
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -364,7 +364,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('interface_mode')" class="group inline-flex">
                     Mode
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -374,9 +374,9 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Port</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Address</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Port</th>
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Address</th>
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('peer_count')" class="group inline-flex">
                     Peers
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -386,7 +386,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('status')" class="group inline-flex">
                     Status
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -410,34 +410,33 @@
                   :key="iface.id"
                   class="hover:bg-surface-hover"
                 >
-                  <td class="whitespace-nowrap py-4 pl-4 pr-3 text-sm font-medium text-text sm:pl-6">
+                  <td class="whitespace-nowrap py-3 pl-3 pr-2 text-xs font-medium text-text">
                     {{ iface.agent_id }}
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    <div class="flex items-center gap-2">
-                      <component :is="getRoleIcon(iface)" class="h-5 w-5" :class="getRoleIconColor(iface)" />
-                      <span class="text-sm font-medium text-text">{{ iface.interface_name }}</span>
+                  <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
+                    <div class="flex items-center gap-1.5">
+                      <component :is="getRoleIcon(iface)" class="h-4 w-4 flex-shrink-0" :class="getRoleIconColor(iface)" />
+                      <span class="text-xs font-medium text-text">{{ iface.interface_name }}</span>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    <div class="flex items-center gap-2">
-                      <component :is="getRoleIcon(iface)" class="h-4 w-4" :class="getRoleIconColor(iface)" />
-                      <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset whitespace-pre-line text-center leading-tight" :class="getRoleBadgeClass(iface)">
+                  <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
+                    <div class="flex items-center gap-1.5">
+                      <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset whitespace-pre-line text-center leading-tight" :class="getRoleBadgeClass(iface)">
                         {{ getRoleDisplay(iface) }}
                       </span>
                     </div>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    <span class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset" :class="getModeBadgeClass(iface)">
+                  <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
+                    <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset" :class="getModeBadgeClass(iface)">
                       {{ getModeDisplay(iface) }}
                     </span>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
+                  <td class="whitespace-nowrap px-3 py-3 text-xs text-text">
                     {{ iface.listen_port || 'N/A' }}
                   </td>
-                  <td class="px-3 py-4 text-sm text-text">
+                  <td class="px-3 py-3 text-xs text-text">
                     <div class="flex flex-col gap-0.5" :title="iface.address?.join(', ')">
-                      <div v-for="(addr, idx) in iface.address" :key="idx" :class="idx > 0 ? 'text-xs text-text-secondary' : ''">
+                      <div v-for="(addr, idx) in iface.address" :key="idx" :class="idx > 0 ? 'text-[11px] text-text-secondary' : ''">
                         {{ truncateIP(addr) }}
                       </div>
                       <div v-if="!iface.address?.length">N/A</div>

@@ -68,11 +68,15 @@ func (v *VPNMetricsCollector) CollectComprehensiveMetrics() map[string]interface
 	logger.Info("[VPNMetricsCollector] Cycle %s complete in %v - %d interfaces collected",
 		cycleID, cycleDuration, len(interfaces))
 
+	// STEP 4: Collect fragmentation stats (ICMP "need to fragment" counters)
+	fragStats := CollectFragmentationStats()
+
 	metrics := map[string]interface{}{
 		"metric_type":    "vpn_comprehensive",
 		"timestamp":      time.Now(),
 		"interfaces":     interfaces,
 		"conf_files":     confFiles,
+		"frag_stats":     fragStats,
 		"cycle_id":       cycleID,
 		"cycle_complete": true, // Indicates all data was collected synchronously
 		"cycle_duration": cycleDuration.Milliseconds(),

@@ -273,10 +273,21 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 		}
 	}
 
+	// Initialize MTU fragmentation handler (used by metrics writer callback + API routes)
+	g.mtuFragHandler = NewMTUFragmentationHandler(g)
+
 	// Register on DatabaseManager (legacy path - for backward compatibility)
 	if g.dbManager != nil {
 		g.dbManager.SetExitHealthChangeCallback(healthChangeHandler)
 		log.Printf("[INFO] Exit health callback registered on DatabaseManager")
+
+		// Register fragmentation stats callback (feeds MTU warning system + timeseries DB)
+		g.dbManager.SetFragStatsCallback(func(agentID string, stats *AgentFragStats) {
+			g.mtuFragHandler.UpdateFragStats(agentID, stats)
+			// Write to timeseries for historical tracking
+			go g.writeFragmentationTimeseries(agentID, stats)
+		})
+		log.Printf("[INFO] Fragmentation stats callback registered on DatabaseManager")
 	}
 
 	// NOTE: PeerStatusManager callback REMOVED - it handles regular peers, NOT VPN exits!

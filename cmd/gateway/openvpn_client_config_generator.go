@@ -245,6 +245,16 @@ func (g *OpenVPNConfigGenerator) buildConfig(data *ConfigGenerationData) string 
 	}
 	sb.WriteString("\n")
 
+	// MTU settings for overlay clients (double encapsulation: OpenVPN + WireGuard exit tunnel)
+	// Standard OpenVPN MTU: 1500 - OpenVPN overhead (~70) = ~1430
+	// Overlay OpenVPN MTU: 1500 - WG outer (60) - OpenVPN (70) - headroom (50) = 1320
+	if data.Interface.InterfaceRole == "overlay_clients" {
+		sb.WriteString("# MTU reduced for overlay routing (double encapsulation)\n")
+		sb.WriteString("tun-mtu 1320\n")
+		sb.WriteString("mssfix 1280\n")
+	}
+	sb.WriteString("\n")
+
 	// DNS servers (pushed to client via dhcp-option)
 	if len(data.DNSServers) > 0 {
 		sb.WriteString("# DNS servers for VPN\n")

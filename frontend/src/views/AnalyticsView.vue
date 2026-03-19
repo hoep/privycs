@@ -114,6 +114,21 @@
             </div>
           </div>
         </div>
+
+        <!-- Fragmentation Analytics Tab -->
+        <div v-show="activeTab === 'fragmentation'">
+          <FragmentationAnalyticsTab
+            v-if="selectedAgent"
+            :agent-id="selectedAgent"
+          />
+          <div v-else class="bg-surface rounded-xl shadow-sm border border-border p-8">
+            <div class="text-center">
+              <ExclamationTriangleIcon class="mx-auto h-12 w-12 text-text-tertiary" />
+              <h3 class="mt-2 text-sm font-semibold text-text">No Agent Selected</h3>
+              <p class="mt-1 text-sm text-text-secondary">Please select an agent to view fragmentation analytics</p>
+            </div>
+          </div>
+        </div>
       </template>
     </div>
   </div>
@@ -123,17 +138,18 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChartBarIcon, ArrowPathIcon, ShieldCheckIcon, GlobeAltIcon, LockClosedIcon, UserGroupIcon } from '@heroicons/vue/24/outline'
+import { ChartBarIcon, ArrowPathIcon, ShieldCheckIcon, GlobeAltIcon, LockClosedIcon, UserGroupIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import SecurityAnalyticsTab from '@/components/analytics/SecurityAnalyticsTab.vue'
 import NetworkAnalyticsTab from '@/components/analytics/NetworkAnalyticsTab.vue'
 import VpnAnalyticsTab from '@/components/analytics/VpnAnalyticsTab.vue'
 import PeerAnalyticsTab from '@/components/analytics/PeerAnalyticsTab.vue'
+import FragmentationAnalyticsTab from '@/components/analytics/FragmentationAnalyticsTab.vue'
 import { apiRequest } from '@/config/api'
 
 // Active tab (URL-synced via child route path)
 const route = useRoute()
 const router = useRouter()
-const analyticsTabs2 = ['security', 'network', 'vpn', 'peers']
+const analyticsTabs2 = ['security', 'network', 'vpn', 'peers', 'fragmentation']
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return analyticsTabs2.includes(segment) ? segment : 'security'
@@ -173,6 +189,11 @@ const analyticsTabs = [
     id: 'peers',
     name: 'Peer Analytics',
     icon: UserGroupIcon
+  },
+  {
+    id: 'fragmentation',
+    name: 'Fragmentation',
+    icon: ExclamationTriangleIcon
   }
 ]
 
