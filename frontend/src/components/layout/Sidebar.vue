@@ -35,9 +35,35 @@
     <!-- Navigation Items (scrollable, takes remaining space) -->
     <nav class="flex-1 min-h-0 px-2 py-4 space-y-1 overflow-y-auto sidebar-scrollbar">
       <template v-for="item in navigationItems" :key="item.name">
+        <!-- External link item -->
+        <a
+          v-if="item.external && !item.children"
+          :href="item.href"
+          target="_blank"
+          rel="noopener noreferrer"
+          :class="[
+            'sidebar-item group',
+            collapsed ? 'justify-center' : ''
+          ]"
+        >
+          <component
+            :is="item.icon"
+            :class="[
+              'flex-shrink-0',
+              collapsed ? 'h-6 w-6' : 'h-5 w-5',
+              'text-text-secondary'
+            ]"
+          />
+          <Transition name="fade">
+            <span v-if="!collapsed" class="ml-3">
+              {{ item.name }}
+            </span>
+          </Transition>
+        </a>
+
         <!-- Regular menu item (no children) -->
         <router-link
-          v-if="!item.children"
+          v-else-if="!item.children"
           :to="item.to"
           v-slot="{ isActive }"
           custom
@@ -867,8 +893,9 @@ const navigationItems = computed(() => [
   },
   {
     name: 'Documentation',
-    to: '/documentation',
+    href: 'https://www.privycs.com/docs/overview',
     icon: DocumentTextIcon,
+    external: true,
   },
 ])
 

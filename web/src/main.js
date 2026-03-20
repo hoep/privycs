@@ -2,27 +2,27 @@ import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import './style.css'
 import App from './App.vue'
-import LandingPage from './pages/LandingPage.vue'
-
-// Import dummy components for now to prevent build errors before they exist
-// I will create them in the next step
-import DocsLayout from './pages/DocsLayout.vue'
+import DocsView from './pages/DocsView.vue'
 
 const routes = [
-    { path: '/', component: LandingPage },
+    { path: '/', redirect: '/docs/overview' },
     {
-        path: '/docs',
-        component: DocsLayout,
-        children: [
-            { path: '', component: { template: '<div>Select a page from the sidebar</div>' } }, // Default docs page
-            // Dynamic routes can be added here
-        ]
+        path: '/docs/:slug?',
+        component: DocsView,
+        props: true
     },
+    { path: '/:pathMatch(.*)*', redirect: '/docs/overview' }
 ]
 
 const router = createRouter({
     history: createWebHistory(),
     routes,
+    scrollBehavior(to, from, savedPosition) {
+        if (to.hash) {
+            return { el: to.hash, behavior: 'smooth' }
+        }
+        return { top: 0, behavior: 'smooth' }
+    }
 })
 
 const app = createApp(App)

@@ -2,8 +2,185 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --font-sans: 'Inter', 'Roboto', 'Open Sans', system-ui, sans-serif;
+  --font-mono: 'Fira Code', 'JetBrains Mono', 'Source Code Pro', monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --text-4xl: 2.25rem;
+  --text-5xl: 3rem;
+
+  /* Light theme (default) */
+  --color-primary-50: 240 253 250;
+  --color-primary-100: 204 251 241;
+  --color-primary-200: 153 246 228;
+  --color-primary-300: 94 234 212;
+  --color-primary-400: 45 212 191;
+  --color-primary-500: 0 205 171;
+  --color-primary-600: 13 148 136;
+  --color-primary-700: 15 118 110;
+  --color-primary-800: 17 94 89;
+  --color-primary-900: 19 78 74;
+  --color-primary-950: 4 47 46;
+
+  --color-secondary-50: 239 246 255;
+  --color-secondary-100: 219 234 254;
+  --color-secondary-200: 191 219 254;
+  --color-secondary-300: 147 197 253;
+  --color-secondary-400: 96 165 250;
+  --color-secondary-500: 59 130 246;
+  --color-secondary-600: 37 99 235;
+  --color-secondary-700: 29 78 216;
+  --color-secondary-800: 30 64 175;
+  --color-secondary-900: 30 58 138;
+  --color-secondary-950: 23 37 84;
+
+  --color-warning-50: 255 251 235;
+  --color-warning-100: 254 243 199;
+  --color-warning-200: 253 230 138;
+  --color-warning-300: 252 211 77;
+  --color-warning-400: 251 191 36;
+  --color-warning-500: 245 158 11;
+  --color-warning-600: 217 119 6;
+  --color-warning-700: 180 83 9;
+  --color-warning-800: 146 64 14;
+  --color-warning-900: 120 53 15;
+  --color-warning-950: 69 26 3;
+
+  --color-danger-50: 254 242 242;
+  --color-danger-100: 254 226 226;
+  --color-danger-200: 254 202 202;
+  --color-danger-300: 252 165 165;
+  --color-danger-400: 248 113 113;
+  --color-danger-500: 239 68 68;
+  --color-danger-600: 220 38 38;
+  --color-danger-700: 185 28 28;
+  --color-danger-800: 153 27 27;
+  --color-danger-900: 127 29 29;
+  --color-danger-950: 69 10 10;
+
+  --color-background: 249 250 251;
+  --color-background-secondary: 243 244 246;
+  --color-background-tertiary: 229 231 235;
+  --color-surface: 255 255 255;
+  --color-surface-secondary: 249 250 251;
+  --color-surface-tertiary: 243 244 246;
+  --color-surface-hover: 243 244 246;
+  --color-text: 17 24 39;
+  --color-text-secondary: 107 114 128;
+  --color-text-tertiary: 156 163 175;
+  --color-text-inverse: 255 255 255;
+  --color-border: 229 231 235;
+  --color-border-secondary: 209 213 219;
+  --color-muted: 156 163 175;
+}
+
+.dark {
+  --color-background: 17 24 39;
+  --color-background-secondary: 31 41 55;
+  --color-background-tertiary: 55 65 81;
+  --color-surface: 31 41 55;
+  --color-surface-secondary: 55 65 81;
+  --color-surface-tertiary: 75 85 99;
+  --color-surface-hover: 55 65 81;
+  --color-text: 243 244 246;
+  --color-text-secondary: 156 163 175;
+  --color-text-tertiary: 107 114 128;
+  --color-text-inverse: 17 24 39;
+  --color-border: 75 85 99;
+  --color-border-secondary: 107 114 128;
+  --color-muted: 107 114 128;
+}
+
 @layer base {
   body {
-    @apply bg-background text-text;
+    @apply bg-background text-text font-sans antialiased;
   }
+}
+
+/* Markdown prose styling */
+.prose-docs {
+  @apply max-w-none;
+}
+
+.prose-docs h1 {
+  @apply text-3xl font-bold text-text mt-0 mb-6 pb-3 border-b border-border;
+}
+.prose-docs h2 {
+  @apply text-2xl font-semibold text-text mt-10 mb-4 pb-2 border-b border-border;
+}
+.prose-docs h3 {
+  @apply text-xl font-semibold text-text mt-8 mb-3;
+}
+.prose-docs h4 {
+  @apply text-lg font-medium text-text mt-6 mb-2;
+}
+
+.prose-docs p {
+  @apply text-text-secondary leading-7 mb-4;
+}
+.prose-docs a {
+  @apply text-primary-600 dark:text-primary-400 hover:underline font-medium;
+}
+.prose-docs strong {
+  @apply text-text font-semibold;
+}
+.prose-docs em {
+  @apply italic;
+}
+
+.prose-docs ul {
+  @apply list-disc pl-6 mb-4 space-y-1;
+}
+.prose-docs ol {
+  @apply list-decimal pl-6 mb-4 space-y-1;
+}
+.prose-docs li {
+  @apply text-text-secondary leading-7;
+}
+
+.prose-docs code {
+  @apply font-mono text-sm bg-surface-tertiary dark:bg-surface-secondary px-1.5 py-0.5 rounded text-primary-700 dark:text-primary-300;
+}
+.prose-docs pre {
+  @apply bg-surface-tertiary dark:bg-gray-900 rounded-lg p-4 mb-4 overflow-x-auto border border-border;
+}
+.prose-docs pre code {
+  @apply bg-transparent px-0 py-0 text-text-secondary;
+}
+
+.prose-docs table {
+  @apply w-full border-collapse mb-6 text-sm;
+}
+.prose-docs thead {
+  @apply bg-surface-secondary dark:bg-surface-secondary;
+}
+.prose-docs th {
+  @apply text-left px-4 py-3 font-semibold text-text border-b-2 border-border;
+}
+.prose-docs td {
+  @apply px-4 py-3 text-text-secondary border-b border-border;
+}
+.prose-docs tr:hover td {
+  @apply bg-surface-hover;
+}
+
+.prose-docs blockquote {
+  @apply border-l-4 border-primary-500 pl-4 py-1 my-4 bg-surface-secondary rounded-r-lg;
+}
+.prose-docs blockquote p {
+  @apply text-text-secondary mb-0;
+}
+
+.prose-docs hr {
+  @apply border-border my-8;
+}
+
+.prose-docs img {
+  @apply rounded-lg shadow-sm max-w-full;
 }

@@ -1,0 +1,188 @@
+# Site-to-Site & Unified Views
+
+[Back to Index](README.md) | [WireGuard Guide](vpn-wireguard.md) | [OpenVPN Guide](vpn-openvpn.md) | [IPSec Guide](vpn-ipsec.md)
+
+---
+
+## Quick Site-to-Site Wizard
+
+The fastest way to connect two sites. Navigate to **Connectivity** > **Site-to-Site** or use the **Site-to-Site** tab in **VPN** > **Unified** > **Connections**.
+
+### Creating a S2S Link
+
+1. Click **New Link** (or **Create First Link** if none exist)
+2. The wizard opens with 3 steps:
+
+#### Step 1: Select Sites
+
+| Field | What to enter |
+|-------|--------------|
+| **Site A** | Select the first agent from the dropdown. Shows hostname and public IP |
+| **Site B** | Select the second agent. The same agent cannot be selected for both sides |
+
+Both agents must be enrolled and online.
+
+#### Step 2: Configure Networks
+
+For each site, select which LAN networks to share across the tunnel:
+
+- Use the **Network Selector** to pick from your network catalog
+- Or enter CIDR ranges manually
+- Networks you select on Site A become accessible from Site B, and vice versa
+
+#### Step 3: Review and Deploy
+
+Review the configuration summary:
+- Site A hostname, public IP, and selected networks
+- Site B hostname, public IP, and selected networks
+- WireGuard port (auto-selected starting from 51830)
+
+Click **Deploy**. The wizard:
+1. Detects public IPs from agent configurations
+2. Finds available WireGuard ports on both agents
+3. Generates WireGuard key pairs on both agents
+4. Creates WireGuard interfaces on both sides
+5. Adds bidirectional peers with correct AllowedIPs
+6. Starts the interfaces
+7. Polls status every 2 seconds until connected
+
+### Link Status
+
+| Status | What it means |
+|--------|---------------|
+| **Pending** | Link created, deployment not started |
+| **Deploying** | Interfaces and peers being configured |
+| **Connected** | Both sides have active WireGuard handshake |
+| **Error** | Deployment failed (check error message) |
+
+### Managing S2S Links
+
+The links table shows:
+- Link name
+- Site A and Site B with hostnames and subnets
+- Status with animated indicator
+- Creation date
+- **Delete** action to remove the link and clean up interfaces
+
+### Limitations
+
+- WireGuard protocol only (fastest and simplest for S2S)
+- Requires direct IP connectivity between sites (no relay/NAT traversal)
+- Interface name limited to 15 characters
+
+---
+
+## Unified Interface View
+
+Navigate to **VPN** > **Unified** > **Interfaces** for a combined view of all VPN interfaces regardless of protocol.
+
+This view shows WireGuard, OpenVPN, and IPSec interfaces in a single table. You can:
+- **Filter by protocol**: Show only WireGuard, OpenVPN, or IPSec
+- **Filter by status**: Active, Inactive, All
+- **Search** by name
+- **Click** any interface to open its protocol-specific detail page
+
+Use this when you want a bird's-eye view of your entire VPN infrastructure.
+
+---
+
+## Unified Connection View
+
+Navigate to **VPN** > **Unified** > **Connections** for all peers/clients across protocols.
+
+### Tabs
+
+| Tab | What it shows |
+|-----|---------------|
+| **Overview** | All peer and client connections across WireGuard, OpenVPN, and IPSec |
+| **Connect** | Enrollment-based client provisioning |
+| **Templates** | Connection templates across all protocols |
+| **Site-to-Site** | S2S link management (same as Connectivity > Site-to-Site) |
+
+### Connection List
+
+Each connection shows:
+- Protocol badge (WG / OVPN / IPSec)
+- Connection name
+- Status (connected/disconnected)
+- IP addresses
+- Traffic
+- Actions (edit, delete, download config)
+
+---
+
+## Unified Exit Points
+
+Navigate to **VPN** > **Unified** > **Exit Points** for all overlay exit points across WireGuard, OpenVPN, and IPSec.
+
+Shows:
+- Exit name and protocol
+- Country/location
+- Health status (healthy/unhealthy)
+- Connected clients
+- Traffic throughput
+
+---
+
+## Unified Certificate Management
+
+Navigate to **VPN** > **Certificates** for combined OpenVPN and IPSec certificate management.
+
+### CAs Tab
+
+Lists all Certificate Authorities across both protocols:
+- CA name and type (OpenVPN / IPSec)
+- Key type and size
+- Expiration date
+- Certificate count
+- Actions (view, delete)
+
+### List Tab
+
+Shows all issued certificates:
+- Subject (Common Name)
+- Issuing CA
+- Protocol (OpenVPN / IPSec)
+- Status (valid, expired, revoked)
+- Expiration date
+- Actions (download, revoke, regenerate)
+
+---
+
+## VPN Overview Dashboard
+
+Navigate to **VPN** > **Overview** for aggregated VPN statistics.
+
+### Stat Cards
+
+| Card | What it shows |
+|------|---------------|
+| **Total Connections** | Active peers + clients across all protocols |
+| **Healthy Exit Points** | Exit points passing health checks (with progress bar) |
+| **Total Interfaces** | WG + OpenVPN + IPSec interface count |
+| **Traffic (24h)** | Total bandwidth across all VPN connections |
+
+Plus protocol breakdown showing WireGuard, OpenVPN, and IPSec counts individually.
+
+---
+
+## Active Shields
+
+Navigate to **VPN** > **Active Shields** for a real-time visualization of overlay client connections.
+
+### What You See
+
+- **Geographic Map**: Shows client locations connected to exit points with connection lines
+- **Connection Table**: Per-connection details (client, exit, latency, bandwidth, status)
+- **View Toggle**: Switch between Map Only, List Only, or Both
+
+### Stat Cards
+
+| Card | What it measures |
+|------|-----------------|
+| **Active Shields** | Number of live overlay connections |
+| **Avg Latency** | Average latency across all connections (ms) |
+| **Exit Points** | Number of unique exit servers in use |
+| **Geo Routing** | Percentage of connections using geo-based routing |
+
+This view updates every 30 seconds with fresh data from the Shield Metrics Collector.
