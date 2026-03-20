@@ -1,6 +1,6 @@
 # Competitive Analysis
 
-[Back to Index](README.md) | [Overview](overview.md) | [Architecture](architecture.md)
+[Back to Index](README.md) | [Overview](overview.md)
 
 ---
 

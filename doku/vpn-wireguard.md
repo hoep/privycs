@@ -1,0 +1,300 @@
+# WireGuard Guide
+
+[Back to Index](README.md) | [OpenVPN Guide](vpn-openvpn.md) | [IPSec Guide](vpn-ipsec.md) | [Site-to-Site](vpn-unified.md)
+
+---
+
+## Overview
+
+WireGuard is the fastest and simplest VPN protocol in Privycs. Use it for remote access, site-to-site tunnels, and privacy overlay routing.
+
+Navigate to **VPN** > **WireGuard** > **Interfaces** to manage WireGuard.
+
+---
+
+## Creating an Interface
+
+### Using the Setup Wizard (Recommended)
+
+1. Go to **VPN** > **WireGuard** > **Interfaces**
+2. Click **Create Interface** > **Setup Wizard**
+
+The wizard walks you through configuration in steps:
+
+#### Step 1: Select Use Case
+
+Choose what you want to build:
+
+| Use Case | What it creates | When to use |
+|----------|----------------|-------------|
+| **VPN Server** | Server interface accepting client connections | Standard remote access VPN |
+| **Site-to-Site** | Routing interface for inter-site connectivity | Connect office networks |
+| **Exit Node** | Overlay interface for privacy routing | Route client traffic through VPN providers |
+| **Overlay Provider** | Provider exit point connection | Connect to commercial VPN services |
+
+Your selection automatically sets the interface role and mode.
+
+#### Step 2: Network Configuration
+
+| Field | What to enter | Default | Notes |
+|-------|--------------|---------|-------|
+| **Target Agent** | Select which site to deploy on | -- | Required. Choose from your enrolled sites |
+| **Interface Name** | Name for the WireGuard interface | `wg0` | Must be unique on the agent. Max 15 characters for Linux |
+| **Listen Port** | UDP port WireGuard listens on | `51820` | Auto-suggests next available port. Must not conflict with existing interfaces |
+| **IPv4 Address (CIDR)** | Interface IP and subnet | `10.8.0.1/24` | This becomes the server's VPN IP. Peers get IPs from this subnet |
+| **IPv6 Address (CIDR)** | Optional IPv6 address | Empty | For dual-stack VPN. E.g., `fd00::1/64` |
+| **MTU** | Maximum packet size | `1420` | Optimal for WireGuard over IPv4. Lower to 1380 if you have connectivity issues |
+| **Description** | Optional note | Empty | For your reference |
+| **Auto-Start on Boot** | Start interface when agent boots | On | Disable only if you want to start manually |
+
+#### Step 3: Overlay Providers (overlay roles only)
+
+If you selected Exit Node or Overlay Provider, you configure which VPN providers to route through.
+
+#### Step 4: Routing Policy (overlay roles only)
+
+| Strategy | How it works |
+|----------|-------------|
+| **Manual** | You choose which exit to use |
+| **Lowest Latency** | Automatically selects the fastest exit |
+| **Country Preference** | Selects exits in a preferred country |
+| **Round Robin** | Rotates through exits on a timer |
+| **Random** | Random exit selection |
+
+Set **Rotation Interval** (minutes) if using Round Robin. Set to 0 to disable rotation.
+
+#### Step 5: Review and Create
+
+Review all settings and click **Create Interface**. The interface deploys to the agent immediately.
+
+### Using Expert Mode
+
+Click **Create Interface** > **Expert Mode** for manual configuration without the wizard. You get the same fields in a single form.
+
+---
+
+## Managing Interfaces
+
+### Interface List
+
+The Interfaces page shows four stat cards:
+
+| Card | What it means |
+|------|---------------|
+| **Total Interfaces** | All WireGuard interfaces across all sites |
+| **Active Interfaces** | Currently running (green means started) |
+| **Total Peers** | Sum of all peers across all interfaces |
+| **Connected Peers** | Peers with an active WireGuard handshake |
+
+### Interface Actions
+
+For each interface you can:
+- **Start/Stop/Restart**: Control the interface service
+- **Edit**: Modify interface settings
+- **View Peers**: Jump to the peers filtered for this interface
+- **Delete**: Remove the interface (stops it first)
+
+### Filters
+
+- **Agent Filter**: Show interfaces from a specific site only
+- **Status Filter**: Show only Active, Inactive, or All
+- **Search**: Filter by interface name
+
+---
+
+## Adding Peers (Clients)
+
+Navigate to **VPN** > **WireGuard** > **Peers**.
+
+### Tabs
+
+| Tab | What it shows |
+|-----|---------------|
+| **Standard Clients** | Regular VPN client connections |
+| **Connect Clients** | Clients enrolled via enrollment tokens (automated provisioning) |
+| **VPN Exit Points** | Overlay provider exit peers |
+| **Geo** | Geographic map of peer locations |
+| **Templates** | Saved peer configurations for quick reuse |
+
+### Add Simple Peer (Quick Setup)
+
+Click **Add Peer** > **Add Simple**. This is the fastest way to add a client.
+
+| Field | What to enter | Required | Notes |
+|-------|--------------|----------|-------|
+| **Peer Name** | Friendly name (e.g., "John's Laptop") | No | For your reference |
+| **Device Type** | What device this peer runs on | No | Affects the icon shown. Options: Desktop, Laptop, Phone, Tablet, Server, Router, IoT, Other |
+| **Interface** | Which WireGuard interface to add this peer to | Yes | Select from dropdown |
+| **Template** | Apply a saved template | No | Auto-fills settings from the template |
+| **Assigned User** | Link peer to a user account | No | For access control and tracking |
+| **Access Duration** | Time-limited access | No | Options: Permanent, 1h, 4h, 8h, 24h, 7d, 30d. Peer expires after duration |
+| **Public Key** | WireGuard public key | Yes | Click "Generate Key Pair" to create one, or paste an existing key |
+| **Preshared Key** | Additional symmetric encryption | No | Click "Generate" for post-quantum security enhancement |
+| **Peer IP (IPv4)** | Client's tunnel IP | Yes | Auto-suggested as next available IP from the interface subnet |
+| **Peer IP (IPv6)** | Client's IPv6 tunnel IP | No | Auto-suggested if interface has IPv6 |
+| **Tunnel Type** | Full or Split tunnel | No | Only shown for overlay_clients interfaces. Full = all traffic through VPN. Split = only specific networks |
+| **Allowed IPs** | Networks this peer can access | Auto | Auto-configured based on tunnel type |
+| **Bypass Networks** | Networks that skip the VPN | No | Only for overlay_clients. E.g., your local LAN subnet |
+
+### Add Extended Peer (Full Configuration)
+
+Click **Add Peer** > **Add Manually** for access to all fields.
+
+Additional fields beyond Simple mode:
+
+| Field | What to enter | When to use |
+|-------|--------------|-------------|
+| **Endpoint** | Peer's public IP:port | For site-to-site or provider connections where the peer has a known public address |
+| **Persistent Keepalive** | Seconds between keepalive packets | Set to `25` if the peer is behind NAT. Set to `0` to disable |
+| **Server Networks** | Networks the peer can access (via NetworkSelector) | For routing interfaces with split tunnel. Select from your network catalog |
+| **Peer Networks** | Networks behind the peer | For routing interfaces. Tells the server what subnets are reachable through this peer |
+
+### Add from Template
+
+Click **Add Peer** > **Add from Template** to start with a saved configuration. Templates pre-fill allowed IPs, tunnel type, keepalive, and other settings. You can override any field before creating.
+
+---
+
+## Editing Peers
+
+Click the **Edit** icon on any peer in the table.
+
+All fields from the Add dialogs are editable except the **Public Key** (shown read-only with a copy button).
+
+Special rules for specific interface types:
+- **Overlay Providers**: Peer name is strict (max 15 bytes, no special characters) because it becomes a Linux network namespace name
+- **Overlay Clients**: Bypass Networks section lets you add/remove networks that skip the VPN exit
+
+### Setting Persistent Keepalive
+
+If a peer is behind NAT and connections drop after idle time, edit the peer and:
+1. Set **Persistent Keepalive** to `25` seconds
+2. Or click the "Set recommended (25s)" button
+
+---
+
+## AllowedIPs Calculator
+
+When configuring which networks a peer can access, click the calculator icon to open the **AllowedIPs Generator**.
+
+### Presets
+
+| Preset | Result | Use Case |
+|--------|--------|----------|
+| **Full Tunnel** | `0.0.0.0/0, ::/0` | All traffic through VPN |
+| **Split Tunnel (Exclude Local)** | Full tunnel minus RFC1918 private ranges | VPN for internet, local LAN direct |
+| **Comprehensive Exclusion** | Full tunnel minus all private, link-local, multicast | Maximum exclusion of non-routable addresses |
+| **Server Network Only** | Just the server's subnet | Access only VPN resources, everything else direct |
+
+### Custom Exclusions
+
+You can also build custom configurations:
+1. Set **Allowed IPs** (base networks, e.g., `0.0.0.0/0`)
+2. Add **Excluded IPs** (networks to remove)
+3. Use the **Common Exclusions** dropdown for pre-defined sets:
+   - Private Networks (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)
+   - Loopback (127.0.0.0/8)
+   - Link-Local (169.254.0.0/16)
+   - Multicast (224.0.0.0/4)
+
+The calculator computes the resulting CIDR ranges and shows the result.
+
+---
+
+## Downloading Client Configuration
+
+After creating a peer, click the **download icon** to get the client configuration.
+
+### Platform Selection
+
+| Platform | What you get |
+|----------|-------------|
+| **Linux** | `.conf` file for `wg-quick` |
+| **Windows** | `.conf` file for WireGuard Windows client |
+| **Android** | QR code + `.conf` file for WireGuard app |
+| **iOS** | QR code + `.conf` file for WireGuard app |
+
+### Using the QR Code
+
+On Android or iOS, open the WireGuard app, tap the **+** button, and select "Scan from QR code". Point your camera at the QR code shown in the dialog.
+
+### Importing the Private Key
+
+If you generated the key pair on the client side (and only pasted the public key during peer creation), you will need to manually insert your private key into the downloaded `.conf` file. The dialog provides an input field for this.
+
+---
+
+## Peer Templates
+
+Templates let you save common peer configurations for reuse.
+
+### Creating a Template
+
+1. Go to **Peers** > **Templates** tab
+2. Click **Add Template**
+3. Configure the template with your desired defaults (allowed IPs, keepalive, tunnel type, etc.)
+4. Save
+
+### Using a Template
+
+When adding a new peer, select the template from the **Template** dropdown. All template values are pre-filled. You can override any field before creating the peer.
+
+---
+
+## Monitoring WireGuard
+
+### Interface Stats
+
+The Interfaces page shows real-time stats: total peers, connected peers, and per-interface status.
+
+### Peer Connection Status
+
+In the Peers table:
+- **Green dot**: Peer has completed a WireGuard handshake recently (connected)
+- **Gray dot**: No recent handshake (disconnected or idle)
+- **Last Seen**: When the last handshake occurred
+- **Traffic**: Total RX/TX bytes for this peer
+
+### Real-Time Detection
+
+Privycs uses kernel-level monitoring (`dmesg` parsing) to detect peer connections within ~5 seconds, much faster than handshake timeout polling.
+
+---
+
+## Common Use Cases
+
+### Remote Access VPN (Road Warrior)
+
+1. Create a **VPN Server** interface on your site
+2. Add peers for each user/device
+3. Set tunnel type to **Full** for all traffic through VPN, or **Split** for specific networks only
+4. Distribute `.conf` files or QR codes to users
+
+### Office-to-Office Connection
+
+1. Create a **Routing** interface on each site
+2. Add a peer on Site A pointing to Site B (and vice versa)
+3. Set **Server Networks** to networks behind each site
+4. Set **Peer Networks** to networks behind the remote site
+5. Set **Persistent Keepalive** to `25` on both sides
+
+Or use the [Quick S2S Wizard](vpn-unified.md) for automatic setup.
+
+### Privacy Routing Through VPN Provider
+
+1. Import your VPN provider's WireGuard config (see [Privacy Overlay Guide](overlay-privacy.md))
+2. Create an **Exit Node** interface
+3. Add client peers to the exit node interface
+4. Client traffic exits through the VPN provider
+
+---
+
+## Troubleshooting
+
+| Problem | Solution |
+|---------|----------|
+| Peer shows disconnected | Check client config matches server. Verify UDP port is open in firewall |
+| Handshake but no traffic | Check AllowedIPs on both sides. Verify iptables NAT/MASQUERADE rules |
+| High latency | Try lowering MTU (e.g., 1380). Check if the path has packet fragmentation |
+| Peer behind NAT disconnects | Set Persistent Keepalive to 25 seconds |
+| Port conflict on interface creation | The wizard auto-suggests available ports. If manual, check which ports are already in use |

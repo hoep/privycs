@@ -1,52 +1,68 @@
-# Privycs 2.0 - Enterprise VPN Management Platform
+# Privycs 2.0 - Administrator Guide
 
-## Complete Documentation Index
+## Documentation Index
 
-Privycs is a self-hosted, enterprise-grade VPN management platform supporting WireGuard, OpenVPN, and IPSec/IKEv2 protocols with built-in threat detection, browser-based access, multi-hop overlay routing, and Zero Trust compliance. See [Platform Overview](overview.md) for a detailed description and [Competitive Analysis](competitive-analysis.md) for comparison with alternatives.
-
----
-
-### Architecture & Technical Reference
-
-| Document | Description |
-|----------|-------------|
-| [Platform Overview](overview.md) | What Privycs is, core value propositions, feature summary |
-| [System Architecture](architecture.md) | Gateway/Agent model, WebSocket communication, database design |
-| [Competitive Analysis](competitive-analysis.md) | Feature comparison vs Pangolin, Defguard, Netmaker, Tailscale |
-
-### Backend Reference
-
-| Document | Description |
-|----------|-------------|
-| [API Reference](api-reference.md) | Complete HTTP REST API (~400 endpoints) |
-| [WebSocket Reference](websocket-reference.md) | All 67+ WebSocket message types, payloads, flow diagrams |
-| [Database Schema](database-schema.md) | All tables, migrations, retention tiers, aggregation pipeline |
-| [Agent Architecture](agent-architecture.md) | 13+ collectors, VPN protocol handlers, security services |
-
-### Frontend Reference
-
-| Document | Description |
-|----------|-------------|
-| [Frontend Pages](frontend-pages.md) | All views, routes, tabs, navigation hierarchy |
-| [Frontend Components](frontend-components.md) | All 49+ dialogs/modals, reusable components, form fields |
-
-### Feature Documentation
-
-| Document | Description |
-|----------|-------------|
-| [VPN Management](vpn-management.md) | WireGuard, OpenVPN, IPSec/IKEv2 interface and peer management |
-| [Security Features](security-features.md) | CrowdSec, Suricata IDS/IPS, Device Posture, Kill Switch |
-| [Connectivity & Routing](connectivity-routing.md) | Domain routing, overlay multi-hop, site-to-site, DNS management |
-| [Web Access](web-access.md) | Browser-based reverse proxy with Cloudflare DNS and wildcard TLS |
-| [Monitoring & Analytics](monitoring-analytics.md) | Metrics pipeline, dashboards, alerting, data retention |
-| [Settings & Configuration](settings-configuration.md) | All settings pages and configurable parameters |
+Welcome to the Privycs 2.0 administrator documentation. This guide covers everything you need to configure, manage, and operate your VPN infrastructure.
 
 ---
 
-### Quick Links
+### Getting Started
 
-- **Authentication**: `POST /api/v1/auth/login` - See [API Reference](api-reference.md#authentication--authorization)
-- **Agent Enrollment**: See [Agent Architecture](agent-architecture.md#startup-flow)
-- **VPN Setup Wizards**: See [Frontend Components](frontend-components.md#vpn-setup-wizards)
-- **Security Center**: See [Security Features](security-features.md)
-- **Data Retention**: See [Monitoring & Analytics](monitoring-analytics.md#data-retention)
+| Guide | What you will learn |
+|-------|---------------------|
+| [Platform Overview](overview.md) | What Privycs is, key features, and how it compares to alternatives |
+| [Getting Started](getting-started.md) | First login, understanding the dashboard, enrolling your first site |
+
+### VPN Configuration
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [WireGuard Guide](vpn-wireguard.md) | Create interfaces, add peers, generate keys, configure split tunnels, download client configs |
+| [OpenVPN Guide](vpn-openvpn.md) | Set up servers, manage PKI certificates, provision clients, export .ovpn profiles |
+| [IPSec/IKEv2 Guide](vpn-ipsec.md) | Configure road warrior VPN, site-to-site tunnels, create iOS/Android mobile profiles |
+| [Site-to-Site & Unified Views](vpn-unified.md) | Use the Quick S2S Wizard, work with protocol-agnostic views, manage certificates |
+
+### Privacy & Overlay Routing
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Privacy Overlay Guide](overlay-privacy.md) | Route client traffic through VPN providers, import configs, manage exit points |
+
+### Security & Compliance
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Security Center](security-center.md) | Monitor bans, investigate intrusion alerts, review audit logs, analyze threat geography |
+| [CrowdSec & Suricata](security-deployment.md) | Deploy, configure, and manage threat detection on your sites |
+| [Device Posture & Traffic Flows](compliance.md) | Create compliance policies, enforce device security, analyze network traffic |
+
+### Network & Connectivity
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Connectivity & Routing](connectivity.md) | Define networks, set up domain-based routing, configure DNS, register services |
+| [Web Access](web-access.md) | Expose internal resources through the browser without requiring a VPN client |
+
+### Users & Access Control
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Users & Access Control](users-access.md) | Manage users, groups, devices, assign access permissions, configure firewall rules |
+
+### Monitoring & Maintenance
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Monitoring & Analytics](monitoring.md) | Read dashboards, configure alerts, understand data retention, use analytics |
+
+### System Settings
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Settings Reference](settings.md) | Configure SSL, OAuth, email, DNS, data retention, threat intelligence, and more |
+
+### Reference
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Competitive Analysis](competitive-analysis.md) | How Privycs compares to Pangolin, Defguard, Netmaker, and Tailscale |

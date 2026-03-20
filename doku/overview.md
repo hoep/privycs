@@ -1,124 +1,98 @@
-# Privycs 2.0 - Platform Overview
+# Platform Overview
 
-[Back to Index](README.md) | [Architecture](architecture.md) | [Competitive Analysis](competitive-analysis.md)
+[Back to Index](README.md) | [Getting Started](getting-started.md) | [Competitive Analysis](competitive-analysis.md)
 
 ---
 
 ## What is Privycs?
 
-Privycs is a **self-hosted, enterprise-grade VPN management platform** that provides centralized control over multi-protocol VPN infrastructure with built-in security monitoring, Zero Trust compliance, and browser-based access. It runs on bare-metal Linux servers and manages VPN connections across distributed sites through a gateway-agent architecture.
+Privycs is a **self-hosted VPN management platform** that lets you manage WireGuard, OpenVPN, and IPSec/IKEv2 connections across multiple sites from a single web interface. It runs entirely on your own infrastructure -- no cloud accounts, no SaaS subscriptions, no data leaving your network.
 
-Unlike cloud-dependent solutions, Privycs gives organizations **full sovereignty** over their network infrastructure while delivering feature parity with commercial VPN management platforms.
-
----
-
-## Core Value Propositions
-
-### 1. Multi-Protocol VPN Management
-Privycs is protocol-agnostic. A single dashboard manages **WireGuard**, **OpenVPN**, and **IPSec/IKEv2** interfaces, peers, and connections. Users can deploy any protocol on any site and manage them through unified views.
-
-### 2. Privacy-First Overlay Architecture
-The **Shield/Overlay** model routes client traffic through VPN exit points (commercial VPN providers or self-hosted exits) via multi-hop tunnels. Clients connect to a Privycs gateway, which routes traffic through overlay provider namespaces -- the client's real IP is never exposed to the destination.
-
-### 3. Built-In Threat Detection
-Every site can run **CrowdSec** (behavioral threat detection with community blocklists) and **Suricata** (signature-based IDS/IPS) -- deployed, configured, and monitored from the dashboard. A unified Security Center aggregates bans, alerts, and threat intelligence across all sites.
-
-### 4. Zero Trust Compliance
-**Device Posture Checks** verify that connecting devices meet security policies (firewall enabled, disk encryption, antivirus active, required software installed). Non-compliant devices can be warned, blocked, or quarantined. **Traffic Flow Logging** provides visibility into what devices are doing on the network.
-
-### 5. Browser-Based Access (Web Access)
-Internal resources can be exposed through a **reverse proxy** with Cloudflare DNS integration, wildcard TLS certificates, and cross-subdomain authentication -- no VPN client required. Users access internal services through `service.yourdomain.com` in their browser.
-
-### 6. Self-Hosted, No Cloud Dependencies
-The entire platform runs on your infrastructure. No SaaS subscriptions, no cloud accounts, no data leaving your network. All data is stored in a local PostgreSQL database with configurable retention policies.
+You install a lightweight **agent** on each VPN site. All agents connect back to a central **gateway** over a persistent encrypted WebSocket. From the gateway's web interface, you configure VPN interfaces, manage peers, monitor security events, and enforce compliance policies across your entire infrastructure.
 
 ---
 
-## Feature Summary
+## Who Is Privycs For?
 
-### VPN Infrastructure
-- **WireGuard**: Full interface lifecycle, peer management, key generation, QR codes, client config export, overlay exit points, split/full tunnel modes
-- **OpenVPN**: Server/client management, PKI (CA, certificates, CRL), .ovpn profile generation, overlay exits, client templates
-- **IPSec/IKEv2**: Road warrior, site-to-site, overlay modes, strongSwan integration, EAP authentication, mobile profiles (iOS/Android mobileconfig)
-- **Unified Views**: Protocol-agnostic interface and connection management across all three protocols
-- **Site-to-Site Wizard**: One-click VPN tunnel between any two sites with automatic key exchange and peer configuration
+- **IT administrators** managing VPN infrastructure across multiple locations
+- **MSPs** providing managed VPN services to clients
+- **Organizations** that need multi-protocol VPN support (WireGuard + OpenVPN + IPSec)
+- **Privacy-conscious teams** that want to route traffic through VPN provider exits
+- **Compliance teams** that need device posture checks and traffic flow logging
 
-### Overlay & Multi-Hop
-- **VPN Provider Integration**: Import WireGuard or OpenVPN provider configs and route client traffic through them
-- **Network Namespace Isolation**: Each overlay exit runs in its own Linux network namespace for traffic isolation
-- **Round-Robin Exit Rotation**: Automatic rotation across multiple exit points
-- **Active Shields Visualization**: Real-time geographic map of client-to-exit connections with bandwidth and latency metrics
-- **Bypass Networks**: Configurable networks that skip the VPN tunnel (e.g., local LAN)
+---
 
-### Security
-- **CrowdSec Integration**: Automated deployment, community blocklist subscriptions, behavioral detection, IP ban management, decision history with threat domain classification
-- **Suricata IDS/IPS**: Automated deployment, ruleset management, real-time alert streaming, HOME_NET configuration
-- **Device Posture Policies**: Configurable compliance rules (OS version, firewall, encryption, antivirus, installed software), enforcement actions (warn/block/quarantine), compliance dashboard
-- **Traffic Flow Logging**: Conntrack-based connection tracking with 4-tier timeseries aggregation, per-agent filtering, protocol analysis
-- **Kill Switch**: Network isolation mode that blocks all traffic except VPN
-- **Firewall Management**: iptables rule viewing and management per site
+## Key Features at a Glance
 
-### Connectivity & Routing
-- **Domain-Based Routing**: Route traffic to specific VPN exits based on destination domain
-- **Network Catalog**: Define, group, and assign networks across your infrastructure
-- **Route Templates**: Reusable routing configurations for consistent deployment
-- **Agent Groups**: Group sites for bulk operations
-- **Service Discovery**: Register internal services with automatic DNS and health checking
-- **DNS Management**: CoreDNS integration, split DNS, DNS-over-TLS for iOS, dnsmasq forwarding
+### Multi-Protocol VPN
+Manage **WireGuard**, **OpenVPN**, and **IPSec/IKEv2** from one dashboard. Create interfaces, add peers, generate keys, export client configurations. Switch protocols per site as needed. See [WireGuard Guide](vpn-wireguard.md), [OpenVPN Guide](vpn-openvpn.md), [IPSec Guide](vpn-ipsec.md).
 
-### Web Access (Reverse Proxy)
-- **Cloudflare DNS Integration**: Automatic subdomain creation via Cloudflare API
-- **Wildcard TLS**: Automatic certificate generation for `*.yourdomain.com`
-- **Per-Resource Health Checks**: Configurable intervals and check types (TCP, HTTP, HTTPS, ICMP)
-- **Authentication**: Cross-subdomain auth supporting all login methods (password, OAuth, passkey, MFA)
-- **Resource Management**: Enable/disable, custom headers, host preservation
+### Privacy Overlay Routing
+Route client VPN traffic through external VPN providers (Mullvad, ProtonVPN, etc.) for privacy. Each provider runs in an isolated Linux network namespace. Your clients connect to your Privycs gateway, and their traffic exits through the provider -- the client's real IP is never exposed. See [Privacy Overlay Guide](overlay-privacy.md).
+
+### Threat Detection
+Deploy **CrowdSec** (behavioral analysis, community blocklists) and **Suricata** (signature-based IDS/IPS) on any site with one click. Monitor bans, alerts, and threat intelligence from a unified Security Center. See [Security Deployment](security-deployment.md) and [Security Center](security-center.md).
+
+### Device Posture Compliance
+Define policies that check whether connecting devices have their firewall enabled, disk encryption on, antivirus running, and required software installed. Non-compliant devices can be warned, blocked from VPN traffic, or quarantined to limited access. See [Device Posture & Traffic Flows](compliance.md).
+
+### Browser-Based Access (Web Access)
+Expose internal resources (GitLab, Grafana, internal tools) through `service.yourdomain.com` with automatic Cloudflare DNS and wildcard TLS -- no VPN client needed. Users authenticate once and access all authorized resources. See [Web Access](web-access.md).
+
+### Site-to-Site Connectivity
+Connect any two sites with a WireGuard tunnel in seconds using the Quick S2S Wizard. Select two agents, choose networks to share, click deploy. See [Site-to-Site](vpn-unified.md).
 
 ### Monitoring & Analytics
-- **Real-Time Dashboard**: Site health, VPN status, traffic metrics, alert counts
-- **Per-Site Monitoring**: CPU, memory, disk, network metrics with historical charts
-- **VPN Analytics**: Bandwidth, latency, packet loss, peer uptime heatmaps, handshake distribution
-- **Security Analytics**: Threat trends, ban history, IDS alert patterns, geographic distribution
-- **Fragmentation Monitoring**: IP fragmentation detection and MTU optimization
-- **4-Tier Data Retention**: Raw (6h) -> 1min (7d) -> 5min (30d) -> hourly (365d) with configurable presets
+Real-time dashboards show site health, VPN connections, bandwidth, latency, and security events. Drill into per-site metrics or analyze trends across your infrastructure. Data is automatically aggregated across 4 tiers for storage efficiency. See [Monitoring & Analytics](monitoring.md).
+
+### Network Management
+Define networks, create routing templates, configure domain-based routing (route traffic to different VPN exits based on destination domain), register internal services with automatic DNS. See [Connectivity & Routing](connectivity.md).
 
 ### User & Access Management
-- **Multi-Auth**: Email/password, OAuth (Google, GitHub, Microsoft), WebAuthn/Passkeys, TOTP MFA
-- **User Groups**: Role-based grouping with per-group access policies
-- **Device Management**: Device enrollment, tracking, and compliance
-- **Access Control Matrix**: Visual network access grants between users/groups and resources
+Manage user accounts with multiple authentication methods (password, OAuth, WebAuthn/Passkeys, TOTP MFA). Define user groups, assign access to networks and resources, manage per-site firewall rules. See [Users & Access Control](users-access.md).
 
-### Administration
-- **Agent Enrollment**: Token-based agent registration with QR codes and install commands
-- **Agent Binary Updates**: Push new agent versions from the dashboard
-- **Agent Backup/Restore**: Configuration backup and restore via WebSocket
-- **Configuration Drift Detection**: Automatic detection when agent config diverges from expected state
-- **SSL/TLS Management**: Certificate lifecycle management
-- **Data Retention Settings**: Preset-based or custom retention policies per metric type
-- **Notification System**: Configurable thresholds with Pushover and email integrations
-- **Maintenance Tools**: Database maintenance, aggregation job management, subnet calculator
+---
+
+## How It Works
+
+```
+Your Browser
+    |
+    v
+Privycs Gateway (web UI + API + WebSocket hub)
+    |               |              |
+    v               v              v
+Agent Site A    Agent Site B    Agent Site C
+(WireGuard)     (OpenVPN)      (IPSec)
+```
+
+1. **Gateway**: Central server running the web interface, API, and database (PostgreSQL)
+2. **Agents**: Lightweight binaries on each VPN site, connected via encrypted WebSocket
+3. **Configuration flows down**: You configure in the web UI, changes push to agents automatically
+4. **Metrics flow up**: Agents report health, metrics, and security events back to the gateway
+
+All agent communication is encrypted (TLS 1.3+). Agents auto-reconnect if the connection drops.
 
 ---
 
 ## Technology Stack
 
-| Layer | Technology |
-|-------|-----------|
-| **Backend (Gateway)** | Go 1.23+, gorilla/mux, gorilla/websocket, PostgreSQL |
-| **Backend (Agent)** | Go 1.23+, WireGuard (wg-quick), OpenVPN, strongSwan (swanctl), iptables, CoreDNS, dnsmasq |
-| **Frontend** | Vue 3.4+ (Composition API), TypeScript, Tailwind CSS, HeadlessUI, Heroicons, ECharts |
-| **Database** | PostgreSQL 16+ with pg_cron for scheduled jobs |
-| **Security** | CrowdSec, Suricata, Let's Encrypt/Cloudflare TLS |
-| **Protocols** | WireGuard, OpenVPN, IPSec/IKEv2 (strongSwan), DNS-over-TLS |
+| Component | Technology |
+|-----------|-----------|
+| Gateway | Go, PostgreSQL, gorilla/mux |
+| Agent | Go (single binary per site) |
+| Frontend | Vue 3, TypeScript, Tailwind CSS, HeadlessUI |
+| VPN | WireGuard, OpenVPN, strongSwan (IPSec) |
+| Security | CrowdSec, Suricata |
+| DNS | CoreDNS, dnsmasq |
 
 ---
 
-## Deployment Model
+## Self-Hosting Requirements
 
-Privycs uses a **hub-and-spoke architecture**:
+- Linux server for the gateway (Ubuntu 22.04+ or Debian 12+ recommended)
+- Linux servers for each agent/site
+- PostgreSQL 16+ database
+- Outbound internet for Cloudflare DNS (Web Access) and threat feed updates (optional)
 
-- **Gateway**: Central management server running the API, WebSocket hub, frontend, and PostgreSQL database
-- **Agents**: Lightweight Go binaries running on each VPN site, connecting to the gateway via persistent WebSocket
-
-Agents are enrolled via tokens, authenticate over TLS WebSocket, and receive all configuration remotely. They report metrics, security events, and connection state back to the gateway in real time.
-
-See [System Architecture](architecture.md) for detailed technical documentation.
+For feature comparison with alternatives, see [Competitive Analysis](competitive-analysis.md).
