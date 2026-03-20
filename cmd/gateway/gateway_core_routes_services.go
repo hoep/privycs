@@ -126,6 +126,22 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		webAccessAPI.RegisterWebAccessRoutes(router, authMiddleware)
 		log.Println("Web Access API endpoints registered")
 
+		// CrowdSec deployment progress streaming endpoints
+		g.crowdsecSessionManager = NewCrowdSecDeploySessionManager()
+		g.RegisterCrowdSecDeployRoutes(router, authMiddleware)
+
+		// Device Posture Policy API endpoints (Zero Trust verification)
+		posturePolicyAPI := NewPosturePolicyAPIHandler(g)
+		posturePolicyAPI.RegisterPosturePolicyRoutes(router, authMiddleware)
+
+		// Initialize posture report handler for WebSocket message processing
+		g.postureReportHandler = NewPostureReportHandler(g)
+		log.Println("Posture report handler initialized")
+
+		// Traffic Flow API endpoints (network flow logging)
+		trafficFlowAPI := NewTrafficFlowAPIHandler(g)
+		trafficFlowAPI.RegisterTrafficFlowRoutes(router, authMiddleware)
+
 	} else {
 		log.Println("WARNING: Database is not available - SSL/Alert/Settings endpoints NOT registered")
 	}

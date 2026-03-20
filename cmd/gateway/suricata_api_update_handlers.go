@@ -199,10 +199,13 @@ func (g *Gateway) HandleUpdateRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Send update rules command to agent
+	// Send update rules command to agent (as command type so it gets routed through handleCommand)
 	wsMessage := GatewayMessage{
-		Type: "suricata_update_rules",
-		Data: map[string]interface{}{},
+		Type: "command",
+		Data: map[string]interface{}{
+			"command":   "suricata_update_rules",
+			"arguments": map[string]interface{}{},
+		},
 	}
 
 	if err := agent.SendMessage(wsMessage); err != nil {

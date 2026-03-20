@@ -263,6 +263,8 @@ func (w *AggregationWorker) runTimeseries1MinAggregations() {
 	totalRows += w.runAggregation(ctx, db, "IPSec Traffic", "aggregate_ipsec_traffic_to_1min()")
 	// Fragmentation Metrics
 	totalRows += w.runAggregation(ctx, db, "Fragmentation", "aggregate_fragmentation_to_1min()")
+	// Traffic Flows
+	totalRows += w.runAggregation(ctx, db, "Traffic Flows", "aggregate_traffic_flows_to_1min()")
 
 	log.Printf("[AggregationWorker] Timeseries→1min completed: %d total rows aggregated", totalRows)
 }
@@ -290,6 +292,8 @@ func (w *AggregationWorker) run1Min5MinAggregations() {
 	totalRows += w.runAggregation(ctx, db, "IPSec Traffic 1min→5min", "aggregate_ipsec_traffic_1min_to_5min()")
 	// Fragmentation Metrics
 	totalRows += w.runAggregation(ctx, db, "Fragmentation 1min→5min", "aggregate_fragmentation_1min_to_5min()")
+	// Traffic Flows
+	totalRows += w.runAggregation(ctx, db, "Traffic Flows 1min→5min", "aggregate_traffic_flows_1min_to_5min()")
 
 	log.Printf("[AggregationWorker] 1min→5min completed: %d total rows aggregated", totalRows)
 }
@@ -321,6 +325,8 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 	totalRows += w.runAggregation(ctx, db, "IPSec Traffic 5min→hourly", "aggregate_ipsec_traffic_5min_to_hourly()")
 	// Fragmentation Metrics
 	totalRows += w.runAggregation(ctx, db, "Fragmentation 5min→hourly", "aggregate_fragmentation_5min_to_hourly()")
+	// Traffic Flows
+	totalRows += w.runAggregation(ctx, db, "Traffic Flows 5min→hourly", "aggregate_traffic_flows_5min_to_hourly()")
 
 	log.Printf("[AggregationWorker] 5min→hourly completed: %d total rows aggregated", totalRows)
 }

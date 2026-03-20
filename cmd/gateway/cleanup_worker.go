@@ -300,6 +300,13 @@ func (w *CleanupWorker) runCleanup() {
 		"cleanup_fragmentation_1min",
 		"cleanup_fragmentation_5min",
 		"cleanup_fragmentation_hourly",
+		// Posture Reports (1)
+		"cleanup_posture_report_history",
+		// Traffic Flows (4)
+		"cleanup_traffic_flows_raw",
+		"cleanup_traffic_flows_1min",
+		"cleanup_traffic_flows_5min",
+		"cleanup_traffic_flows_hourly",
 	}
 
 	for _, fn := range cleanupFunctions {

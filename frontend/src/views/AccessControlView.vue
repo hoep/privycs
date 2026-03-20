@@ -75,6 +75,16 @@
         <div v-show="activeTab === 'access-topology'">
           <AccessTopologyView />
         </div>
+
+        <!-- Device Posture Tab -->
+        <div v-show="activeTab === 'device-posture'">
+          <DevicePostureTab />
+        </div>
+
+        <!-- Traffic Flows Tab -->
+        <div v-show="activeTab === 'traffic-flows'">
+          <TrafficFlowsTab />
+        </div>
       </template>
     </div>
   </div>
@@ -89,16 +99,20 @@ import {
   ArrowPathIcon,
   GlobeAltIcon,
   FireIcon,
-  MapIcon
+  MapIcon,
+  DevicePhoneMobileIcon,
+  ArrowsRightLeftIcon
 } from '@heroicons/vue/24/outline'
 import NetworkAccessMatrix from '@/components/access/NetworkAccessMatrix.vue'
 import FirewallRulesView from '@/components/access/FirewallRulesView.vue'
 import AccessTopologyView from '@/components/access/AccessTopologyView.vue'
+import DevicePostureTab from '@/components/access/DevicePostureTab.vue'
+import TrafficFlowsTab from '@/components/access/TrafficFlowsTab.vue'
 
 // Active tab (URL-synced via child route path)
 const route = useRoute()
 const router = useRouter()
-const aclTabs = ['network-access', 'firewall-rules', 'access-topology']
+const aclTabs = ['network-access', 'firewall-rules', 'access-topology', 'device-posture', 'traffic-flows']
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return aclTabs.includes(segment) ? segment : 'network-access'
@@ -119,7 +133,9 @@ const isRefreshing = ref(false)
 const accessTabs = computed(() => [
   { id: 'network-access', name: 'Network Access', icon: GlobeAltIcon },
   { id: 'firewall-rules', name: 'Firewall Rules', icon: FireIcon },
-  { id: 'access-topology', name: 'Access Topology', icon: MapIcon }
+  { id: 'access-topology', name: 'Access Topology', icon: MapIcon },
+  { id: 'device-posture', name: 'Device Posture', icon: DevicePhoneMobileIcon },
+  { id: 'traffic-flows', name: 'Traffic Flows', icon: ArrowsRightLeftIcon }
 ])
 
 // Refresh all data

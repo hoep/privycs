@@ -52,6 +52,8 @@ type WebSocketAgent struct {
 	openvpnMetricsCollector   *OpenVPNMetricsCollector   // OpenVPN metrics collector via management interface
 	openvpnConfigMonitor      *OpenVPNConfigMonitor      // OpenVPN config file change monitor
 	shieldMetricsCollector    *ShieldMetricsCollector    // Shield overlay client metrics collector
+	postureCollector          *PostureCollector          // Device posture collector
+	trafficFlowCollector      *TrafficFlowCollector      // Traffic flow collector
 	// CoreDNS management
 	coreDNSManager    *CoreDNSManager // CoreDNS service lifecycle manager
 	dnsMetricsRunning bool            // Flag for DNS metrics collection
@@ -132,6 +134,16 @@ func (w *WebSocketAgent) SetMetricsCollector(collector *WSMetricsCollector) {
 // SetShieldMetricsCollector sets the shield metrics collector for this agent
 func (w *WebSocketAgent) SetShieldMetricsCollector(collector *ShieldMetricsCollector) {
 	w.shieldMetricsCollector = collector
+}
+
+// SetPostureCollector sets the posture collector for this agent
+func (w *WebSocketAgent) SetPostureCollector(collector *PostureCollector) {
+	w.postureCollector = collector
+}
+
+// SetTrafficFlowCollector sets the traffic flow collector for this agent
+func (w *WebSocketAgent) SetTrafficFlowCollector(collector *TrafficFlowCollector) {
+	w.trafficFlowCollector = collector
 }
 
 // UpdateSecurityMetricsInterval updates the security metrics collection interval

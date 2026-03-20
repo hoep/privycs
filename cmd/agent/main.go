@@ -21,6 +21,8 @@ type SecurityServices struct {
 	securityMetricsCollector *SecurityMetricsCollector
 	wireguardKernelMonitor   *WireGuardKernelMonitor
 	shieldMetricsCollector   *ShieldMetricsCollector
+	postureCollector         *PostureCollector
+	trafficFlowCollector     *TrafficFlowCollector
 }
 
 // Agent represents the Privycs Agent
@@ -182,6 +184,18 @@ func (a *Agent) startSecurityReporters(ctx context.Context) {
 	a.wsAgent.SetShieldMetricsCollector(a.security.shieldMetricsCollector)
 	go a.security.shieldMetricsCollector.Start(ctx)
 	logger.Info("Shield metrics collector started (interval: 30s, configurable via Gateway)")
+
+	// Start Posture Collector (device compliance reporting)
+	a.security.postureCollector = NewPostureCollector(a.serverID, a.wsAgent)
+	a.wsAgent.SetPostureCollector(a.security.postureCollector)
+	go a.security.postureCollector.Start(ctx)
+	logger.Info("Posture collector started (interval: 5min)")
+
+	// Start Traffic Flow Collector (network flow monitoring)
+	a.security.trafficFlowCollector = NewTrafficFlowCollector(a.serverID, a.wsAgent)
+	a.wsAgent.SetTrafficFlowCollector(a.security.trafficFlowCollector)
+	go a.security.trafficFlowCollector.Start(ctx)
+	logger.Info("Traffic flow collector started (interval: 60s)")
 }
 
 // startMonitoringServices starts metrics collection and monitoring services
@@ -256,6 +270,18 @@ func (a *Agent) Stop(ctx context.Context) error {
 		if a.security.shieldMetricsCollector != nil {
 			a.security.shieldMetricsCollector.Stop()
 			logger.Info("Shield metrics collector stopped")
+		}
+
+		// Stop Posture collector
+		if a.security.postureCollector != nil {
+			a.security.postureCollector.Stop()
+			logger.Info("Posture collector stopped")
+		}
+
+		// Stop Traffic Flow collector
+		if a.security.trafficFlowCollector != nil {
+			a.security.trafficFlowCollector.Stop()
+			logger.Info("Traffic flow collector stopped")
 		}
 
 		// Stop CrowdSec reporter

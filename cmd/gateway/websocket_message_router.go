@@ -144,12 +144,16 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleCrowdSecPerformUpdateResponse(agent, msg)
 	case "suricata_install_progress":
 		g.handleSuricataInstallProgress(agent, msg)
+	case "crowdsec_install_progress":
+		g.handleCrowdSecInstallProgress(agent, msg)
 	case "suricata_status_update":
 		g.handleSuricataStatusUpdate(agent, msg)
 	case "suricata_check_update_response":
 		g.handleSuricataCheckUpdateResponse(agent, msg)
 	case "suricata_check_ruleset_update_response":
 		g.handleSuricataCheckRulesetUpdateResponse(agent, msg)
+	case "suricata_update_rules_response":
+		g.handleSuricataUpdateRulesResponse(agent, msg)
 	case "suricata_home_net_update_result":
 		g.handleSuricataHomeNetUpdateResponse(agent, msg)
 	case "suricata_alert":
@@ -346,6 +350,19 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 	case "agent_backup_delete_result":
 		logger.Debug("Received agent_backup_delete_result from agent %s", agent.ID)
 		g.handleAgentBackupDeleteResponse(agent, msg)
+
+	// Device Posture and Traffic Flow reports
+	case "posture_report":
+		logger.Debug("Received posture_report from agent %s", agent.ID)
+		if g.postureReportHandler != nil {
+			g.postureReportHandler.HandlePostureReport(agent, msg)
+		}
+
+	case "traffic_flow_report":
+		logger.Debug("Received traffic_flow_report from agent %s", agent.ID)
+		if flows, ok := msg.Data["flows"].([]interface{}); ok {
+			go g.writeTrafficFlows(agent.ID, flows)
+		}
 
 	default:
 		if msg.Type == "overlay_shield_metrics" {

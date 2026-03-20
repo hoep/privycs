@@ -460,6 +460,23 @@ func (g *Gateway) handleSuricataCheckRulesetUpdateResponse(agent *AgentConnectio
 	g.BroadcastToFrontendClients(broadcastData)
 }
 
+// handleSuricataUpdateRulesResponse handles ruleset update response from agent
+func (g *Gateway) handleSuricataUpdateRulesResponse(agent *AgentConnection, msg GatewayMessage) {
+	agentID := agent.ID
+
+	log.Printf("[INFO] Received ruleset update response from agent %s", agentID)
+
+	broadcastData := map[string]interface{}{
+		"type": "suricata_update_rules_result",
+		"data": map[string]interface{}{
+			"agent_id": agentID,
+			"result":   msg.Data,
+		},
+	}
+
+	g.BroadcastToFrontendClients(broadcastData)
+}
+
 // handleSuricataHomeNetUpdateResponse handles HOME_NET update response from agent
 func (g *Gateway) handleSuricataHomeNetUpdateResponse(agent *AgentConnection, msg GatewayMessage) {
 	agentID := agent.ID

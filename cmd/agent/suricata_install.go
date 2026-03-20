@@ -196,6 +196,13 @@ func (w *WebSocketAgent) detectDistribution() (string, error) {
 	return "", fmt.Errorf("unsupported distribution")
 }
 
+// aptCommand creates an apt-get command with DEBIAN_FRONTEND=noninteractive set
+func aptCommand(args ...string) *exec.Cmd {
+	cmd := execCommand("apt-get", args...)
+	cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+	return cmd
+}
+
 // installSuricataPackages installs Suricata via package manager
 func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 	if err := security.ValidateCommand("sudo"); err != nil {
@@ -208,7 +215,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 	case "debian":
 		// Debian: Use standard repositories (no PPA needed)
 		w.sendProgress("packages", 26, "Updating package lists", "in_progress")
-		cmd = execCommand("apt-get", "update", "-qq") // #nosec G204
+		cmd = aptCommand("update", "-qq") // #nosec G204
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("apt-get update failed: %v, output: %s", err, string(output))
@@ -217,7 +224,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 
 		// Install Suricata from standard Debian repositories
 		w.sendProgress("packages", 30, "Installing Suricata from Debian repositories", "in_progress")
-		cmd = execCommand("apt-get", "install", "-y", "-qq", "suricata", "jq") // #nosec G204
+		cmd = aptCommand("install", "-y", "-qq", "suricata", "jq") // #nosec G204
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("Failed to install Suricata: %v, output: %s", err, string(output))
@@ -227,7 +234,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 	case "ubuntu":
 		// Ubuntu: Try PPA for latest version, fallback to standard repos
 		w.sendProgress("packages", 26, "Updating package lists", "in_progress")
-		cmd = execCommand("apt-get", "update", "-qq") // #nosec G204
+		cmd = aptCommand("update", "-qq") // #nosec G204
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("apt-get update failed: %v, output: %s", err, string(output))
@@ -236,7 +243,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 
 		// Install software-properties-common for PPA support
 		w.sendProgress("packages", 28, "Installing prerequisites", "in_progress")
-		cmd = execCommand("apt-get", "install", "-y", "-qq", "software-properties-common") // #nosec G204
+		cmd = aptCommand("install", "-y", "-qq", "software-properties-common") // #nosec G204
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			logger.Warning("Failed to install prerequisites: %v, output: %s", err, string(output))
@@ -251,13 +258,13 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 			w.sendProgress("packages", 30, "PPA unavailable, using standard repositories", "in_progress")
 		} else {
 			// Update after PPA
-			cmd = execCommand("apt-get", "update", "-qq") // #nosec G204
+			cmd = aptCommand("update", "-qq") // #nosec G204
 			_, _ = cmd.CombinedOutput()
 		}
 
 		// Install Suricata (from PPA or standard repos)
 		w.sendProgress("packages", 35, "Installing Suricata", "in_progress")
-		cmd = execCommand("apt-get", "install", "-y", "-qq", "suricata", "jq") // #nosec G204
+		cmd = aptCommand("install", "-y", "-qq", "suricata", "jq") // #nosec G204
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("Failed to install Suricata: %v, output: %s", err, string(output))

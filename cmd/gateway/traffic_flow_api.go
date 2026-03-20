@@ -1,0 +1,480 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"log"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gorilla/mux"
+)
+
+// TrafficFlowAPIHandler handles traffic flow API endpoints
+type TrafficFlowAPIHandler struct {
+	gateway *Gateway
+}
+
+// NewTrafficFlowAPIHandler creates a new traffic flow API handler
+func NewTrafficFlowAPIHandler(gateway *Gateway) *TrafficFlowAPIHandler {
+	return &TrafficFlowAPIHandler{gateway: gateway}
+}
+
+// RegisterTrafficFlowRoutes registers all traffic flow routes
+func (h *TrafficFlowAPIHandler) RegisterTrafficFlowRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
+	router.Handle("/api/v1/traffic-flows", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleListFlows))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows/top-destinations", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleTopDestinations))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows/top-sources", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleTopSources))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows/by-agent/{agent_id}", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleFlowsByAgent))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows/summary", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleFlowSummary))).Methods("GET")
+	router.Handle("/api/v1/traffic-flows/config/interval", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSetTrafficFlowInterval))).Methods("PUT")
+
+	log.Println("Traffic flow API endpoints registered")
+}
+
+func (h *TrafficFlowAPIHandler) sendJSON(w http.ResponseWriter, status int, data interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(data); err != nil {
+		log.Printf("[TrafficFlowAPI] Failed to encode JSON: %v", err)
+	}
+}
+
+func (h *TrafficFlowAPIHandler) sendError(w http.ResponseWriter, status int, message string) {
+	h.sendJSON(w, status, map[string]interface{}{
+		"success": false,
+		"error":   message,
+	})
+}
+
+func (h *TrafficFlowAPIHandler) getDB() *sql.DB {
+	return h.gateway.connectionPool.GetDB()
+}
+
+// selectTable picks the right aggregation table based on time range
+func (h *TrafficFlowAPIHandler) selectTable(since time.Time) string {
+	duration := time.Since(since)
+	switch {
+	case duration <= 1*time.Hour:
+		return "traffic_flows_1min"
+	case duration <= 24*time.Hour:
+		return "traffic_flows_5min"
+	default:
+		return "traffic_flows_hourly"
+	}
+}
+
+func (h *TrafficFlowAPIHandler) parseTimeRange(r *http.Request) (time.Time, time.Time) {
+	now := time.Now()
+	sinceStr := r.URL.Query().Get("since")
+	untilStr := r.URL.Query().Get("until")
+	timeRange := r.URL.Query().Get("time_range")
+
+	var since, until time.Time
+	until = now
+
+	if timeRange != "" {
+		switch timeRange {
+		case "15m":
+			since = now.Add(-15 * time.Minute)
+		case "1h":
+			since = now.Add(-1 * time.Hour)
+		case "6h":
+			since = now.Add(-6 * time.Hour)
+		case "24h":
+			since = now.Add(-24 * time.Hour)
+		case "7d":
+			since = now.Add(-7 * 24 * time.Hour)
+		default:
+			since = now.Add(-1 * time.Hour)
+		}
+	} else if sinceStr != "" {
+		parsed, err := time.Parse(time.RFC3339, sinceStr)
+		if err == nil {
+			since = parsed
+		} else {
+			since = now.Add(-1 * time.Hour)
+		}
+	} else {
+		since = now.Add(-1 * time.Hour)
+	}
+
+	if untilStr != "" {
+		parsed, err := time.Parse(time.RFC3339, untilStr)
+		if err == nil {
+			until = parsed
+		}
+	}
+
+	return since, until
+}
+
+func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.Request) {
+	since, until := h.parseTimeRange(r)
+	tableName := h.selectTable(since)
+
+	agentID := r.URL.Query().Get("agent_id")
+	protocol := r.URL.Query().Get("protocol")
+	dstPort := r.URL.Query().Get("dst_port")
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	limit := 50
+	offset := (page - 1) * limit
+
+	// Build query dynamically
+	query := `SELECT time, agent_id, protocol, dst_ip::text, dst_port, interface_name, process_name, rx_bytes_sum, tx_bytes_sum, connection_count
+		 FROM ` + tableName + ` WHERE time >= $1 AND time <= $2`
+	args := []interface{}{since, until}
+	argIdx := 3
+
+	if agentID != "" {
+		query += ` AND agent_id = $` + strconv.Itoa(argIdx)
+		args = append(args, agentID)
+		argIdx++
+	}
+	if protocol != "" {
+		query += ` AND protocol = $` + strconv.Itoa(argIdx)
+		args = append(args, protocol)
+		argIdx++
+	}
+	if dstPort != "" {
+		port, err := strconv.Atoi(dstPort)
+		if err == nil {
+			query += ` AND dst_port = $` + strconv.Itoa(argIdx)
+			args = append(args, port)
+			argIdx++
+		}
+	}
+
+	query += ` ORDER BY time DESC LIMIT $` + strconv.Itoa(argIdx) + ` OFFSET $` + strconv.Itoa(argIdx+1)
+	args = append(args, limit, offset)
+
+	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
+	rows, err := h.getDB().QueryContext(r.Context(), query, args...)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query flows: "+err.Error())
+		return
+	}
+	defer rows.Close()
+
+	var flows []map[string]interface{}
+	for rows.Next() {
+		var t, agID, proto, dstIP, ifName, procName string
+		var dPort, connCount int
+		var rxBytes, txBytes int64
+		if err := rows.Scan(&t, &agID, &proto, &dstIP, &dPort, &ifName, &procName, &rxBytes, &txBytes, &connCount); err != nil {
+			continue
+		}
+		flows = append(flows, map[string]interface{}{
+			"time":             t,
+			"agent_id":         agID,
+			"protocol":         proto,
+			"dst_ip":           dstIP,
+			"dst_port":         dPort,
+			"interface_name":   ifName,
+			"process_name":     procName,
+			"rx_bytes":         rxBytes,
+			"tx_bytes":         txBytes,
+			"connection_count": connCount,
+		})
+	}
+	if flows == nil {
+		flows = []map[string]interface{}{}
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"flows":   flows,
+		"page":    page,
+		"table":   tableName,
+	})
+}
+
+func (h *TrafficFlowAPIHandler) handleTopDestinations(w http.ResponseWriter, r *http.Request) {
+	since, until := h.parseTimeRange(r)
+	tableName := h.selectTable(since)
+
+	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
+	query := `SELECT dst_ip::text, dst_port, SUM(connection_count) as total_connections,
+	          SUM(rx_bytes_sum) as total_rx, SUM(tx_bytes_sum) as total_tx
+	          FROM ` + tableName + ` WHERE time >= $1 AND time <= $2
+	          GROUP BY dst_ip, dst_port ORDER BY total_connections DESC LIMIT 10`
+
+	rows, err := h.getDB().QueryContext(r.Context(), query, since, until)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query top destinations: "+err.Error())
+		return
+	}
+	defer rows.Close()
+
+	var destinations []map[string]interface{}
+	for rows.Next() {
+		var dstIP string
+		var dstPort int
+		var totalConn int64
+		var totalRx, totalTx int64
+		if err := rows.Scan(&dstIP, &dstPort, &totalConn, &totalRx, &totalTx); err != nil {
+			continue
+		}
+		destinations = append(destinations, map[string]interface{}{
+			"dst_ip":           dstIP,
+			"dst_port":         dstPort,
+			"connection_count": totalConn,
+			"rx_bytes":         totalRx,
+			"tx_bytes":         totalTx,
+		})
+	}
+	if destinations == nil {
+		destinations = []map[string]interface{}{}
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success":      true,
+		"destinations": destinations,
+	})
+}
+
+func (h *TrafficFlowAPIHandler) handleTopSources(w http.ResponseWriter, r *http.Request) {
+	since, until := h.parseTimeRange(r)
+
+	// Source IP only available in raw timeseries
+	tableName := "traffic_flows_timeseries"
+	if time.Since(since) > 6*time.Hour {
+		// Raw data may be cleaned up, but still try
+		tableName = "traffic_flows_timeseries"
+	}
+
+	// #nosec G201 -- tableName is from hardcoded value, not user input
+	query := `SELECT src_ip::text, COUNT(*) as total_flows,
+	          SUM(rx_bytes) as total_rx, SUM(tx_bytes) as total_tx
+	          FROM ` + tableName + ` WHERE time >= $1 AND time <= $2
+	          GROUP BY src_ip ORDER BY total_flows DESC LIMIT 10`
+
+	rows, err := h.getDB().QueryContext(r.Context(), query, since, until)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query top sources: "+err.Error())
+		return
+	}
+	defer rows.Close()
+
+	var sources []map[string]interface{}
+	for rows.Next() {
+		var srcIP string
+		var totalFlows, totalRx, totalTx int64
+		if err := rows.Scan(&srcIP, &totalFlows, &totalRx, &totalTx); err != nil {
+			continue
+		}
+		sources = append(sources, map[string]interface{}{
+			"src_ip":    srcIP,
+			"flows":     totalFlows,
+			"rx_bytes":  totalRx,
+			"tx_bytes":  totalTx,
+		})
+	}
+	if sources == nil {
+		sources = []map[string]interface{}{}
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"sources": sources,
+	})
+}
+
+func (h *TrafficFlowAPIHandler) handleFlowsByAgent(w http.ResponseWriter, r *http.Request) {
+	agentID := mux.Vars(r)["agent_id"]
+	since, until := h.parseTimeRange(r)
+	tableName := h.selectTable(since)
+
+	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
+	query := `SELECT time, protocol, dst_ip::text, dst_port, interface_name, process_name,
+	          rx_bytes_sum, tx_bytes_sum, connection_count
+	          FROM ` + tableName + ` WHERE agent_id = $1 AND time >= $2 AND time <= $3
+	          ORDER BY time DESC LIMIT 100`
+
+	rows, err := h.getDB().QueryContext(r.Context(), query, agentID, since, until)
+	if err != nil {
+		h.sendError(w, http.StatusInternalServerError, "Failed to query agent flows: "+err.Error())
+		return
+	}
+	defer rows.Close()
+
+	var flows []map[string]interface{}
+	for rows.Next() {
+		var t, proto, dstIP, ifName, procName string
+		var dPort, connCount int
+		var rxBytes, txBytes int64
+		if err := rows.Scan(&t, &proto, &dstIP, &dPort, &ifName, &procName, &rxBytes, &txBytes, &connCount); err != nil {
+			continue
+		}
+		flows = append(flows, map[string]interface{}{
+			"time":             t,
+			"protocol":         proto,
+			"dst_ip":           dstIP,
+			"dst_port":         dPort,
+			"interface_name":   ifName,
+			"process_name":     procName,
+			"rx_bytes":         rxBytes,
+			"tx_bytes":         txBytes,
+			"connection_count": connCount,
+		})
+	}
+	if flows == nil {
+		flows = []map[string]interface{}{}
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success":  true,
+		"agent_id": agentID,
+		"flows":    flows,
+		"table":    tableName,
+	})
+}
+
+func (h *TrafficFlowAPIHandler) handleFlowSummary(w http.ResponseWriter, r *http.Request) {
+	since, until := h.parseTimeRange(r)
+	tableName := h.selectTable(since)
+
+	var totalFlows, totalRx, totalTx, uniqueDests int64
+
+	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
+	_ = h.getDB().QueryRowContext(r.Context(),
+		`SELECT COALESCE(SUM(connection_count), 0), COALESCE(SUM(rx_bytes_sum), 0), COALESCE(SUM(tx_bytes_sum), 0)
+		 FROM `+tableName+` WHERE time >= $1 AND time <= $2`, since, until).Scan(&totalFlows, &totalRx, &totalTx)
+
+	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
+	_ = h.getDB().QueryRowContext(r.Context(),
+		`SELECT COUNT(DISTINCT dst_ip) FROM `+tableName+` WHERE time >= $1 AND time <= $2`,
+		since, until).Scan(&uniqueDests)
+
+	// Protocol breakdown
+	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
+	protoRows, err := h.getDB().QueryContext(r.Context(),
+		`SELECT protocol, SUM(connection_count) as total
+		 FROM `+tableName+` WHERE time >= $1 AND time <= $2
+		 GROUP BY protocol ORDER BY total DESC`, since, until)
+
+	protocols := make(map[string]int64)
+	if err == nil {
+		defer protoRows.Close()
+		for protoRows.Next() {
+			var proto string
+			var total int64
+			if err := protoRows.Scan(&proto, &total); err == nil {
+				protocols[proto] = total
+			}
+		}
+	}
+
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"summary": map[string]interface{}{
+			"total_flows":         totalFlows,
+			"unique_destinations": uniqueDests,
+			"total_rx_bytes":      totalRx,
+			"total_tx_bytes":      totalTx,
+			"protocols":           protocols,
+			"table":               tableName,
+		},
+	})
+}
+
+func (h *TrafficFlowAPIHandler) handleSetTrafficFlowInterval(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		IntervalSeconds int `json:"interval_seconds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		h.sendError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
+		return
+	}
+	if req.IntervalSeconds < 10 || req.IntervalSeconds > 3600 {
+		h.sendError(w, http.StatusBadRequest, "interval_seconds must be between 10 and 3600")
+		return
+	}
+
+	h.gateway.agentsMutex.RLock()
+	agents := make([]*AgentConnection, 0, len(h.gateway.agents))
+	for _, agent := range h.gateway.agents {
+		agents = append(agents, agent)
+	}
+	h.gateway.agentsMutex.RUnlock()
+
+	msg := GatewayMessage{
+		Type:      "traffic_flow_config",
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"interval_seconds": req.IntervalSeconds,
+		},
+	}
+
+	sent := 0
+	for _, agent := range agents {
+		msg.AgentID = agent.ID
+		if err := agent.SendMessage(msg); err == nil {
+			sent++
+		}
+	}
+
+	log.Printf("[TrafficFlowAPI] Traffic flow interval set to %ds, sent to %d agents", req.IntervalSeconds, sent)
+	h.sendJSON(w, http.StatusOK, map[string]interface{}{
+		"success":     true,
+		"interval":    req.IntervalSeconds,
+		"agents_sent": sent,
+	})
+}
+
+// WriteTrafficFlows writes traffic flow data to the timeseries database
+func (g *Gateway) writeTrafficFlows(agentID string, flows []interface{}) {
+	if g.connectionPool == nil {
+		return
+	}
+
+	db := g.connectionPool.GetDB()
+	ctx := context.Background()
+
+	for _, flowRaw := range flows {
+		flow, ok := flowRaw.(map[string]interface{})
+		if !ok {
+			continue
+		}
+
+		protocol, _ := flow["protocol"].(string)
+		srcIP, _ := flow["src_ip"].(string)
+		dstIP, _ := flow["dst_ip"].(string)
+		dstPort := int(getTrafficFlowFloat64(flow, "dst_port", 0))
+		ifName, _ := flow["interface_name"].(string)
+		state, _ := flow["state"].(string)
+		procName, _ := flow["process_name"].(string)
+		rxBytes := int64(getTrafficFlowFloat64(flow, "rx_bytes", 0))
+		txBytes := int64(getTrafficFlowFloat64(flow, "tx_bytes", 0))
+		connCount := int(getTrafficFlowFloat64(flow, "connection_count", 1))
+
+		if srcIP == "" || dstIP == "" {
+			continue
+		}
+
+		_, err := db.ExecContext(ctx,
+			`INSERT INTO traffic_flows_timeseries
+			 (time, agent_id, protocol, src_ip, dst_ip, dst_port, interface_name, state, process_name, rx_bytes, tx_bytes, connection_count)
+			 VALUES (NOW(), $1, $2, $3::inet, $4::inet, $5, $6, $7, $8, $9, $10, $11)
+			 ON CONFLICT (time, agent_id, protocol, src_ip, dst_ip, dst_port) DO UPDATE SET
+			   rx_bytes = traffic_flows_timeseries.rx_bytes + EXCLUDED.rx_bytes,
+			   tx_bytes = traffic_flows_timeseries.tx_bytes + EXCLUDED.tx_bytes,
+			   connection_count = traffic_flows_timeseries.connection_count + EXCLUDED.connection_count`,
+			agentID, protocol, srcIP, dstIP, dstPort, ifName, state, procName, rxBytes, txBytes, connCount)
+		if err != nil {
+			log.Printf("[TrafficFlows] Failed to write flow for agent %s: %v", agentID, err)
+		}
+	}
+}
+
+func getTrafficFlowFloat64(m map[string]interface{}, key string, def float64) float64 {
+	if v, ok := m[key].(float64); ok {
+		return v
+	}
+	return def
+}

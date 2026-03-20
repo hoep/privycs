@@ -117,7 +117,7 @@ func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandRes
 
 	// Update package cache first
 	logger.Info("Updating package cache")
-	cmd := execCommand("apt-get", "update") // #nosec G204
+	cmd := aptCommand("update", "-qq") // #nosec G204
 	if output, err := cmd.CombinedOutput(); err != nil {
 		logger.Error("Failed to update package cache: %v, output: %s", err, string(output))
 		return &CommandResult{
@@ -129,7 +129,7 @@ func (w *WebSocketAgent) suricataUpdate(args map[string]interface{}) *CommandRes
 
 	// Upgrade Suricata package
 	logger.Info("Upgrading Suricata package")
-	cmd = execCommand("apt-get", "install", "--only-upgrade", "-y", "suricata") // #nosec G204
+	cmd = aptCommand("install", "--only-upgrade", "-y", "suricata") // #nosec G204
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		logger.Error("Failed to upgrade Suricata: %v, output: %s", err, string(output))

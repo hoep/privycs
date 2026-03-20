@@ -395,6 +395,15 @@ func (w *WebSocketAgent) messageHandler() {
 			w.handleTCPTunnelConfigSync(msg)
 		case "tcp_tunnels_sync":
 			w.handleTCPTunnelsSync(msg)
+		// Device Posture and Traffic Flow
+		case "posture_sync":
+			go w.handlePostureSync(msg)
+		case "posture_config":
+			go w.handlePostureConfig(msg)
+		case "posture_enforcement":
+			go w.handlePostureEnforcement(msg)
+		case "traffic_flow_config":
+			go w.handleTrafficFlowConfig(msg)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

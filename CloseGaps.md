@@ -3,7 +3,7 @@
 **Datum:** 17. Maerz 2026
 **Vergleich:** Privycs vs. Pangolin (Reverse Proxy) vs. Netmaker (Mesh VPN)
 **Status:** Strategische Planung — Priorisierte Gaps mit konkreten Implementierungsanweisungen
-**Letztes Update:** 19. Maerz 2026
+**Letztes Update:** 20. Maerz 2026
 
 ---
 
@@ -31,6 +31,28 @@ Privycs hat starke Alleinstellungsmerkmale (Multi-Protocol, Overlay Shield Routi
 - Analytics Tab unter /analytics/fragmentation mit ECharts
 **Neu implementiert (19.03.2026):** CoreDNS Fix fuer Shielded/Overlay Clients:
 - Forward-Plugin im catch-all :5353 Block (fehlte, verursachte SERVFAIL fuer externe Domains)
+**Neu implementiert (20.03.2026):** Device Posture Checks (Prioritaet 7) — Zero Trust Verification:
+- Agent PostureCollector (5min konfigurierbar): 13 Check-Types (OS, Firewall, Disk Encryption, CrowdSec, Suricata, WireGuard, OpenVPN, strongSwan, Auto-Updates, Antivirus, Kernel, Client Version)
+- Posture Policies mit Rules Engine (6 Operatoren: equals, not_equals, gte, lte, contains, regex)
+- Enforcement Actions: warn (Notification), block (iptables FORWARD DROP), quarantine (restricted traffic)
+- Compliance Dashboard unter /access-control/device-posture mit HeadlessUI Stat Cards, sortierbare Tabellen, Pagination
+- Manual Posture Check Trigger per Agent, konfigurierbares Intervall unter /settings/compliance
+- Posture Report History als Audit Trail (90 Tage Retention)
+**Neu implementiert (20.03.2026):** Traffic Flow Logging (Prioritaet 8) — Network Flow Monitoring:
+- Agent TrafficFlowCollector (60s konfigurierbar): liest /proc/net/nf_conntrack, Fallback auf ss
+- 4-Tier Timeseries (raw 6h, 1min 7d, 5min 30d, hourly 365d) mit Aggregation und Cleanup
+- 5 API Endpoints: paginated list, top-destinations, top-sources, by-agent, summary
+- Adaptive Table Selection (1min/5min/hourly basierend auf Zeitraum)
+- Frontend unter /access-control/traffic-flows mit Summary Cards, Filter Bar, Flows Table, Top Destinations Chart
+**Neu implementiert (20.03.2026):** CrowdSec Deployment Progress Streaming:
+- CrowdSecDeploymentModal.vue mit 7-Step Progress Tracker, Live Log Console, WebSocket Streaming
+- Gateway CrowdSecDeploySessionManager mit Session-basiertem Message Routing
+- Hub Update + 4 Essential Collections Auto-Install (linux, sshd, iptables, base-http-scenarios)
+- Fix: apt DEBIAN_FRONTEND=noninteractive, double-sudo Bug, dangerous-chars in bash -c Pipe-Commands
+**Neu implementiert (20.03.2026):** Suricata Ruleset Update Fix:
+- Command Routing Fix: suricata_update_rules wurde nicht an Agent zugestellt (falscher Message-Type)
+- Ruleset Version Fix: zeigte "1" statt korrekter Version (YAML Parser Bug)
+- Frontend WebSocket Listener fuer Update-Result mit spezifischem Feedback Toast
 
 ---
 
@@ -401,12 +423,11 @@ Auth-Flow:
 
 ---
 
-## PRIORITAET 7: Device Posture Checks
+## PRIORITAET 7: Device Posture Checks -- IMPLEMENTIERT
 
 **Gap:** Keine Geraete-Compliance-Pruefung vor VPN-Zugang.
 **Referenz:** Netmaker Enterprise — "Posture checks"
-**Aufwand:** 2-3 Wochen
-**Impact:** Mittel — Enterprise Security
+**Status:** IMPLEMENTIERT (20. Maerz 2026)
 
 ### Implementierung
 
@@ -457,12 +478,11 @@ Bei "quarantine": Peer bekommt eingeschraenkte AllowedIPs (nur Update-Server).
 
 ---
 
-## PRIORITAET 8: Traffic Flow Logging
+## PRIORITAET 8: Traffic Flow Logging -- IMPLEMENTIERT
 
 **Gap:** Kein detailliertes Traffic-Logging (welcher Peer kontaktiert welche Ziel-IPs).
 **Referenz:** Netmaker Enterprise — "Traffic logs"
-**Aufwand:** 2 Wochen
-**Impact:** Mittel — Compliance, Forensik
+**Status:** IMPLEMENTIERT (20. Maerz 2026)
 
 ### Implementierung
 
@@ -593,8 +613,8 @@ Diese Features hat WEDER Pangolin NOCH Netmaker:
 |---|---|---|---|---|
 | Phase A | ~~Exit-Failover~~ + ~~Temporary Access~~ + ~~Prometheus~~ | 2 Wochen | Sofort | KOMPLETT ERLEDIGT |
 | Phase B | ~~Peer-to-Peer ACLs~~ (existiert bereits) | 0 | - | BEREITS IMPLEMENTIERT |
-| Phase C | **Browser-Zugang (Reverse Proxy)** | 3-4 Wochen | NAECHSTE PHASE | Offen — hoechste Prioritaet |
-| Phase D | Device Posture + Traffic Logging | 4-5 Wochen | Nach Phase C | Offen |
+| Phase C | ~~Browser-Zugang (Reverse Proxy)~~ + ~~MTU/Fragmentation~~ + ~~CoreDNS Fix~~ | 3-4 Wochen | 19. Maerz 2026 | KOMPLETT ERLEDIGT |
+| Phase D | ~~Device Posture~~ + ~~Traffic Logging~~ + ~~CrowdSec Deploy~~ + ~~Suricata Ruleset Fix~~ | 1 Tag | 20. Maerz 2026 | KOMPLETT ERLEDIGT |
 | Phase E | Auto-Mesh + Desktop GUI + K8s Operator | 9-13 Wochen | Spaeter | Offen — Mesh umpriorisiert |
 
 ---

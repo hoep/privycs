@@ -38,13 +38,12 @@
                 <!-- Deploy Button - only show when CrowdSec is not installed -->
                 <button
                   v-if="!isCrowdSecInstalled"
-                  @click="deployCrowdSec"
-                  :disabled="isDeploying"
-                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-md transition-all"
+                  @click="showDeployModal = true"
+                  class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-lg shadow-md transition-all"
                   title="Install and configure CrowdSec with ipset mode"
                 >
-                  <ArrowPathIcon :class="['h-5 w-5 mr-2', isDeploying && 'animate-spin']" />
-                  {{ isDeploying ? 'Deploying...' : 'Deploy CrowdSec' }}
+                  <ArrowPathIcon class="h-5 w-5 mr-2" />
+                  Deploy CrowdSec
                 </button>
 
                 <!-- Service Control Buttons - only show when CrowdSec is installed -->
@@ -882,11 +881,19 @@
         </div>
       </Dialog>
     </TransitionRoot>
+    <!-- CrowdSec Deployment Modal -->
+    <CrowdSecDeploymentModal
+      :is-open="showDeployModal"
+      :server-id="props.serverId"
+      @close="showDeployModal = false"
+      @deployed="onDeployCompleted"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import CrowdSecDeploymentModal from '@/components/security/CrowdSecDeploymentModal.vue'
 import {
   ShieldCheckIcon,
   ExclamationTriangleIcon,
@@ -922,6 +929,7 @@ const isRefreshing = ref(false)
 const isSubmitting = ref(false)
 const isServiceControlling = ref(false)
 const isDeploying = ref(false)
+const showDeployModal = ref(false)
 const showAddBanModal = ref(false)
 const showRemoveModal = ref(false)
 const selectedDecision = ref(null)
@@ -1440,41 +1448,13 @@ const serviceRestart = async () => {
   }
 }
 
-// Deploy CrowdSec (install and configure)
-const deployCrowdSec = async () => {
-  isDeploying.value = true
-  try {
-    showToast('Deployment Started', 'Installing CrowdSec on agent...', 'info')
-
-    const data = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/deploy`, {
-      method: 'POST',
-      body: JSON.stringify({
-        configure_ipset: true,
-        start_service: true
-      })
-    })
-
-    if (data.success) {
-      showToast('Deployment Successful', 'CrowdSec installed and configured with ipset mode', 'success')
-      // Wait 3 seconds for agent to finish installation, then refresh
-      setTimeout(async () => {
-        await loadStats()
-        // Check if service is now running
-        if (stats.value.serviceRunning && stats.value.bouncerMode === 'ipset') {
-          showToast('Service Active', 'CrowdSec is now running with ipset bouncer', 'success')
-        } else {
-          showToast('Verification Needed', 'Installation completed, please verify service status', 'warning')
-        }
-      }, 3000)
-    } else {
-      throw new Error(data.message || 'Failed to deploy CrowdSec')
-    }
-  } catch (error) {
-    console.error('Failed to deploy CrowdSec:', error)
-    showToast('Deployment Failed', error.message || 'Could not deploy CrowdSec', 'error')
-  } finally {
-    isDeploying.value = false
-  }
+// Handle deployment completed from modal
+const onDeployCompleted = async () => {
+  showToast('Deployment Successful', 'CrowdSec installed and configured', 'success')
+  // Refresh stats after deployment
+  setTimeout(async () => {
+    await loadStats()
+  }, 2000)
 }
 
 // ============================================================================

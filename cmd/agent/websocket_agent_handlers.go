@@ -99,6 +99,10 @@ func (w *WebSocketAgent) handleCommand(msg GatewayMessage) {
 		responseType = "crowdsec_check_update_response"
 	case "crowdsec_perform_update":
 		responseType = "crowdsec_perform_update_response"
+	case "suricata_update_rules":
+		responseType = "suricata_update_rules_response"
+	case "suricata_reload_rules":
+		responseType = "suricata_reload_rules_response"
 	}
 
 	response := GatewayMessage{

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
+	"fmt"
 	"os"
 	"regexp"
 	"strconv"
@@ -125,43 +127,61 @@ func getRulesetVersion() string {
 	// Check if rules directory exists
 	rulesDir := "/var/lib/suricata/rules"
 	if _, err := os.Stat(rulesDir); os.IsNotExist(err) {
-		logger.Debug("getRulesetVersion: rules directory not found, returning 'not-installed'")
 		return "not-installed"
 	}
 
-	// Read suricata-update cache for version info
+	// Primary: use rules file modification date + rule count as version identifier
+	rulesFile := "/var/lib/suricata/rules/suricata.rules"
+	if info, err := os.Stat(rulesFile); err == nil {
+		// Count active rules (lines starting with "alert" or "drop")
+		ruleCount := countActiveRules(rulesFile)
+		version := info.ModTime().Format("2006-01-02") + fmt.Sprintf(" (%d rules)", ruleCount)
+		return version
+	}
+
+	// Fallback: check ET Open cache for version
 	cachePath := "/var/lib/suricata/update/cache/index.yaml"
 	if _, err := os.Stat(cachePath); err == nil {
 		content, err := os.ReadFile(cachePath)
 		if err == nil {
-			// Parse for version/timestamp
 			lines := strings.Split(string(content), "\n")
 			for _, line := range lines {
-				if strings.Contains(line, "version:") {
-					parts := strings.Split(line, ":")
-					if len(parts) > 1 {
-						version := strings.TrimSpace(parts[1])
-						logger.Debug("getRulesetVersion: found version in cache: %s", version)
-						return version
+				trimmed := strings.TrimSpace(line)
+				// Look for a real version string (not just a YAML sequence number)
+				if strings.HasPrefix(trimmed, "version:") {
+					val := strings.TrimSpace(strings.TrimPrefix(trimmed, "version:"))
+					// Only use if it looks like a real version (contains dots or is longer than 2 chars)
+					if len(val) > 2 || strings.Contains(val, ".") {
+						return val
 					}
 				}
 			}
 		}
 	}
 
-	// Fallback: check rules file modification time as version indicator
-	rulesFile := "/var/lib/suricata/rules/suricata.rules"
-	if info, err := os.Stat(rulesFile); err == nil {
-		// Use modification date as version
-		version := info.ModTime().Format("2006-01-02")
-		logger.Debug("getRulesetVersion: using file mtime as version: %s", version)
-		return version
-	} else {
-		logger.Debug("getRulesetVersion: failed to stat rules file: %v", err)
-	}
-
-	logger.Debug("getRulesetVersion: all checks failed, returning 'unknown'")
 	return "unknown"
+}
+
+// countActiveRules counts active rules in the Suricata rules file
+func countActiveRules(path string) int {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+
+	count := 0
+	scanner := bufio.NewScanner(f)
+	buf := make([]byte, 1024*1024) // 1MB buffer for long rule lines
+	scanner.Buffer(buf, len(buf))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, "alert ") || strings.HasPrefix(line, "drop ") ||
+			strings.HasPrefix(line, "reject ") || strings.HasPrefix(line, "pass ") {
+			count++
+		}
+	}
+	return count
 }
 
 // Global variables for rate calculation

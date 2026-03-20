@@ -43,7 +43,8 @@ import {
   ArrowUpCircleIcon,
   GlobeAltIcon,
   SignalIcon,
-  ComputerDesktopIcon
+  ComputerDesktopIcon,
+  ClipboardDocumentCheckIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -118,6 +119,12 @@ const sections = [
     name: 'Web Access',
     icon: ComputerDesktopIcon,
     to: '/settings/web-access'
+  },
+  {
+    id: 'compliance',
+    name: 'Compliance Reporting',
+    icon: ClipboardDocumentCheckIcon,
+    to: '/settings/compliance'
   }
 ]
 </script>

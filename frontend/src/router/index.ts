@@ -591,7 +591,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/access-control/network-access'
   },
   {
-    path: '/access-control/:tab(network-access|firewall-rules|access-topology)',
+    path: '/access-control/:tab(network-access|firewall-rules|access-topology|device-posture|traffic-flows)',
     name: 'AccessControl',
     component: () => import('@/views/AccessControlView.vue'),
     meta: {
@@ -848,6 +848,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settings-web-access',
             component: () => import('@/views/settings/WebAccessSettings.vue'),
             meta: { requiresAuth: true, title: 'Web Access' }
+          },
+          {
+            path: 'compliance',
+            name: 'settings-compliance',
+            component: () => import('@/views/settings/ComplianceReporting.vue'),
+            meta: { requiresAuth: true, title: 'Compliance Reporting' }
           }
         ]
       }

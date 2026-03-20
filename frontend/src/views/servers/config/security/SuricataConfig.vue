@@ -581,11 +581,36 @@ export default {
         }
       })
 
+      const unsubscribeRulesetUpdate = on('suricata_update_rules_result', (data) => {
+        if (data.agent_id !== props.serverId) return
+
+        isUpdatingRuleset.value = false
+        const result = data.result || {}
+
+        if (result.success === false) {
+          showToast(result.error || 'Failed to update rulesets', 'error')
+          return
+        }
+
+        const updateResult = result.result || {}
+        if (updateResult.files_updated) {
+          showToast(`Rulesets updated: ${updateResult.old_version || '?'} → ${updateResult.new_version || '?'} (rules reloaded)`, 'success')
+        } else {
+          showToast(`Rulesets already up to date (${updateResult.new_version || 'latest'})`, 'success')
+        }
+
+        // Refresh status to show new version
+        setTimeout(async () => {
+          await fetchStatus()
+        }, 2000)
+      })
+
       // Store unsubscribe functions for cleanup
       window._suricataUnsubscribers = {
         status: unsubscribeStatus,
         engineCheck: unsubscribeEngineCheck,
-        rulesetCheck: unsubscribeRulesetCheck
+        rulesetCheck: unsubscribeRulesetCheck,
+        rulesetUpdate: unsubscribeRulesetUpdate
       }
     })
 
@@ -658,18 +683,13 @@ export default {
           body: JSON.stringify({ agent_id: props.serverId })
         })
         if (response.status === 'success') {
-          showToast('Downloading latest ET Open rulesets', 'success')
-          // Reset update info
+          showToast('Downloading rulesets and reloading Suricata...', 'info')
           updateInfo.value.ruleset.updateAvailable = false
-          // Refresh status after delay
-          setTimeout(async () => {
-            await refreshStatus()
-          }, 8000)
+          // isUpdatingRuleset will be reset by WebSocket suricata_update_rules_result handler
         }
       } catch (error) {
         console.error('Failed to update rulesets:', error)
         showToast(`Failed to download rulesets: ${error.message}`, 'error')
-      } finally {
         isUpdatingRuleset.value = false
       }
     }

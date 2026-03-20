@@ -145,6 +145,10 @@ type Gateway struct {
 	serviceHealthScheduler *ServiceHealthScheduler
 	// NAT Traversal STUN/TURN relay server
 	natTraversalServer *NATTraversalServer
+	// Device Posture and Traffic Flow (Zero Trust Verification)
+	postureReportHandler *PostureReportHandler
+	// CrowdSec deployment session manager (progress streaming)
+	crowdsecSessionManager *CrowdSecDeploySessionManager
 }
 
 // ipsecPendingDisconnect tracks a pending routing teardown with the VIPs that routing was set up for

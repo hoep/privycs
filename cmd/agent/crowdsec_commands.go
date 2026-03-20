@@ -1,8 +1,9 @@
 package main
 
 import (
-	"os/exec"
 	"fmt"
+	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -637,6 +638,24 @@ func (w *WebSocketAgent) sendCrowdSecStatusUpdate(action string) {
 // DEPLOYMENT FUNCTIONS
 // ============================================================================
 
+// sendCrowdSecDeployProgress sends real-time progress updates for CrowdSec deployment
+func (w *WebSocketAgent) sendCrowdSecDeployProgress(step string, progress int, message string, status string) {
+	progressMsg := GatewayMessage{
+		Type:      "crowdsec_install_progress",
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"step":     step,
+			"progress": progress,
+			"log":      message,
+			"status":   status,
+		},
+	}
+	if err := w.SendMessage(progressMsg); err != nil {
+		logger.Error("Failed to send CrowdSec deploy progress: %v", err)
+	}
+}
+
 // crowdsecDeploy installs and configures CrowdSec with ipset mode
 func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandResult {
 	logger.Info("CrowdSec: Starting deployment")
@@ -644,6 +663,7 @@ func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandRes
 	// Check if CrowdSec is already installed
 	if isCrowdSecInstalled() {
 		logger.Warning("CrowdSec is already installed")
+		w.sendCrowdSecDeployProgress("check", 0, "CrowdSec is already installed", "error")
 		return &CommandResult{
 			Success: false,
 			Error:   "CrowdSec is already installed on this agent",
@@ -654,58 +674,95 @@ func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandRes
 	configureIPSet, _ := args["configure_ipset"].(bool)
 	startService, _ := args["start_service"].(bool)
 
-	// Step 1: Add CrowdSec repository and install
-	logger.Info("Step 1/5: Installing CrowdSec package")
+	// Step 1: System check
+	w.sendCrowdSecDeployProgress("check", 5, "Checking system requirements", "in_progress")
+	distro := detectDistribution()
+	w.sendCrowdSecDeployProgress("check", 10, fmt.Sprintf("Detected distribution: %s", distro), "in_progress")
+
+	// Step 2: Add CrowdSec repository and install
+	w.sendCrowdSecDeployProgress("packages", 15, "Installing CrowdSec package", "in_progress")
 	if err := installCrowdSecPackage(); err != nil {
 		logger.Error("Failed to install CrowdSec package: %v", err)
+		w.sendCrowdSecDeployProgress("packages", 15, fmt.Sprintf("Package installation failed: %v", err), "error")
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to install CrowdSec package: %v", err),
 		}
 	}
-	logger.Info("CrowdSec package installed")
+	w.sendCrowdSecDeployProgress("packages", 30, "CrowdSec package installed", "in_progress")
 
-	// Step 2: Install firewall bouncer
-	logger.Info("Step 2/5: Installing firewall bouncer")
+	// Step 3: Install firewall bouncer
+	w.sendCrowdSecDeployProgress("bouncer", 35, "Installing firewall bouncer (iptables)", "in_progress")
 	if err := installCrowdSecBouncer(); err != nil {
 		logger.Error("Failed to install firewall bouncer: %v", err)
+		w.sendCrowdSecDeployProgress("bouncer", 35, fmt.Sprintf("Bouncer installation failed: %v", err), "error")
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to install firewall bouncer: %v", err),
 		}
 	}
-	logger.Info("Firewall bouncer installed")
+	w.sendCrowdSecDeployProgress("bouncer", 45, "Firewall bouncer installed", "in_progress")
 
-	// Step 3: Configure ipset mode if requested
+	// Step 4: Configure ipset mode if requested
 	if configureIPSet {
-		logger.Info("Step 3/5: Configuring ipset mode")
+		w.sendCrowdSecDeployProgress("config", 50, "Configuring ipset mode", "in_progress")
 		if err := configureCrowdSecIPSetMode(); err != nil {
 			logger.Error("Failed to configure ipset mode: %v", err)
+			w.sendCrowdSecDeployProgress("config", 50, fmt.Sprintf("IPSet configuration failed: %v", err), "error")
 			return &CommandResult{
 				Success: false,
 				Error:   fmt.Sprintf("Failed to configure ipset mode: %v", err),
 			}
 		}
-		logger.Info("IPSet mode configured")
+		w.sendCrowdSecDeployProgress("config", 55, "IPSet mode configured", "in_progress")
 	} else {
-		logger.Info("Step 3/5: Skipping ipset configuration (not requested)")
+		w.sendCrowdSecDeployProgress("config", 55, "Skipping ipset configuration", "in_progress")
 	}
 
-	// Step 4: Enable service on boot
-	logger.Info("Step 4/5: Enabling CrowdSec service")
-	cmd := execCommand("systemctl", "enable", "crowdsec")
+	// Step 5: Update hub and install collections
+	w.sendCrowdSecDeployProgress("collections", 58, "Updating CrowdSec hub", "in_progress")
+	cmd := execCommand("cscli", "hub", "update")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to update CrowdSec hub: %v - %s", err, string(output))
+		w.sendCrowdSecDeployProgress("collections", 60, "Hub update warning (continuing)", "in_progress")
+	} else {
+		w.sendCrowdSecDeployProgress("collections", 62, "CrowdSec hub updated", "in_progress")
+	}
+
+	// Install essential collections
+	essentialCollections := []string{
+		"crowdsecurity/linux",
+		"crowdsecurity/sshd",
+		"crowdsecurity/iptables",
+		"crowdsecurity/base-http-scenarios",
+	}
+	for i, collection := range essentialCollections {
+		progress := 65 + (i * 5)
+		w.sendCrowdSecDeployProgress("collections", progress, fmt.Sprintf("Installing collection: %s", collection), "in_progress")
+		cmd = execCommand("cscli", "collections", "install", collection)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to install collection %s: %v - %s", collection, err, string(output))
+			w.sendCrowdSecDeployProgress("collections", progress, fmt.Sprintf("Warning: %s install failed (non-critical)", collection), "in_progress")
+		} else {
+			logger.Info("Installed CrowdSec collection: %s", collection)
+		}
+	}
+	w.sendCrowdSecDeployProgress("collections", 82, "Collections installed", "in_progress")
+
+	// Step 6: Enable service on boot
+	w.sendCrowdSecDeployProgress("service", 85, "Enabling CrowdSec service", "in_progress")
+	cmd = execCommand("systemctl", "enable", "crowdsec")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		logger.Warning("Failed to enable CrowdSec service: %v - %s", err, string(output))
-	} else {
-		logger.Info("CrowdSec service enabled")
 	}
 
-	// Step 5: Start service if requested
+	// Step 7: Start service
 	if startService {
-		logger.Info("Step 5/5: Starting CrowdSec service")
+		w.sendCrowdSecDeployProgress("service", 88, "Starting CrowdSec service", "in_progress")
 		cmd := execCommand("systemctl", "start", "crowdsec")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			logger.Error("Failed to start CrowdSec service: %v - %s", err, string(output))
+			w.sendCrowdSecDeployProgress("service", 88, fmt.Sprintf("Service start failed: %v", err), "error")
 			return &CommandResult{
 				Success: false,
 				Error:   fmt.Sprintf("Failed to start CrowdSec service: %v - %s", err, string(output)),
@@ -713,13 +770,23 @@ func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandRes
 		}
 		logger.Info("CrowdSec service started")
 
-		// Wait a moment for service to initialize
+		// Wait for service to initialize
 		time.Sleep(2 * time.Second)
 
 		// Ensure ipset infrastructure is created
 		w.ensureCrowdSecInfrastructure()
+		w.sendCrowdSecDeployProgress("service", 95, "CrowdSec service running", "in_progress")
 	} else {
-		logger.Info("Step 5/5: Skipping service start (not requested)")
+		w.sendCrowdSecDeployProgress("service", 95, "Skipping service start", "in_progress")
+	}
+
+	// Step 8: Verify installation
+	w.sendCrowdSecDeployProgress("verify", 98, "Verifying installation", "in_progress")
+	verifyCmd := execCommand("cscli", "version")
+	if output, err := verifyCmd.CombinedOutput(); err == nil {
+		w.sendCrowdSecDeployProgress("verify", 100, fmt.Sprintf("CrowdSec installed: %s", strings.TrimSpace(string(output))), "success")
+	} else {
+		w.sendCrowdSecDeployProgress("verify", 100, "CrowdSec deployment completed", "success")
 	}
 
 	logger.Info("CrowdSec deployment completed successfully")
@@ -755,61 +822,75 @@ func installCrowdSecPackage() error {
 
 // installCrowdSecDebian installs CrowdSec on Debian/Ubuntu
 func installCrowdSecDebian() error {
-	// Add CrowdSec repository
-	commands := [][]string{
-		{"sudo", "apt-get", "update"},
-		{"sudo", "apt-get", "install", "-y", "curl", "gnupg"},
-		{"sudo", "bash", "-c", "curl -fsSL https://packagecloud.io/crowdsec/crowdsec/gpgkey | gpg --dearmor -o /usr/share/keyrings/crowdsec-archive-keyring.gpg"},
-		{"sudo", "bash", "-c", "echo 'deb [signed-by=/usr/share/keyrings/crowdsec-archive-keyring.gpg] https://packagecloud.io/crowdsec/crowdsec/any/ any main' > /etc/apt/sources.list.d/crowdsec.list"},
-		{"sudo", "apt-get", "update"},
-		{"sudo", "apt-get", "install", "-y", "crowdsec"},
+	// Step 1: Update packages and install prerequisites
+	cmd := aptCommand("update", "-qq")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("apt-get update failed: %v - %s", err, string(output))
 	}
 
-	for _, cmdArgs := range commands {
-		// Validate command
-		if err := security.ValidateCommand(cmdArgs[0]); err != nil {
-			return fmt.Errorf("command validation failed for %s: %w", cmdArgs[0], err)
-		}
-
-		// Validate arguments
-		if err := security.ValidateArguments(cmdArgs); err != nil {
-			return fmt.Errorf("argument validation failed: %w", err)
-		}
-
-		cmd := execCommand(cmdArgs[0], cmdArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
-		if output, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("command failed: %v - %s", err, string(output))
-		}
+	cmd = aptCommand("install", "-y", "-qq", "curl", "gnupg")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to install prerequisites: %v - %s", err, string(output))
 	}
+
+	// Step 2: Download GPG key (curl) then dearmor (gpg) as separate steps
+	curlCmd := execCommand("curl", "-fsSL", "-o", "/tmp/crowdsec-gpgkey.asc", "https://packagecloud.io/crowdsec/crowdsec/gpgkey")
+	if output, err := curlCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to download CrowdSec GPG key: %v - %s", err, string(output))
+	}
+
+	gpgCmd := execCommand("gpg", "--batch", "--yes", "--dearmor", "-o", "/usr/share/keyrings/crowdsec-archive-keyring.gpg", "/tmp/crowdsec-gpgkey.asc")
+	if output, err := gpgCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to dearmor CrowdSec GPG key: %v - %s", err, string(output))
+	}
+
+	// Step 3: Write repo file directly (no shell pipe needed)
+	repoLine := "deb [signed-by=/usr/share/keyrings/crowdsec-archive-keyring.gpg] https://packagecloud.io/crowdsec/crowdsec/any/ any main\n"
+	if err := writeFileWithSudo("/etc/apt/sources.list.d/crowdsec.list", []byte(repoLine), 0644); err != nil {
+		return fmt.Errorf("failed to write CrowdSec repo file: %v", err)
+	}
+
+	// Step 4: Update and install CrowdSec
+	cmd = aptCommand("update", "-qq")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("apt-get update after repo add failed: %v - %s", err, string(output))
+	}
+
+	cmd = aptCommand("install", "-y", "-qq", "crowdsec")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to install CrowdSec: %v - %s", err, string(output))
+	}
+
+	// Cleanup temp file
+	_ = os.Remove("/tmp/crowdsec-gpgkey.asc")
 
 	return nil
 }
 
 // installCrowdSecRedHat installs CrowdSec on RedHat/CentOS/Rocky/Alma
 func installCrowdSecRedHat() error {
-	// Add CrowdSec repository
-	commands := [][]string{
-		{"sudo", "yum", "install", "-y", "yum-utils"},
-		{"sudo", "yum-config-manager", "--add-repo", "https://packagecloud.io/crowdsec/crowdsec/el/8/$basearch"},
-		{"sudo", "bash", "-c", "curl -fsSL https://packagecloud.io/crowdsec/crowdsec/gpgkey | tee /etc/pki/rpm-gpg/RPM-GPG-KEY-crowdsec"},
-		{"sudo", "yum", "install", "-y", "crowdsec"},
+	// Step 1: Install yum-utils
+	cmd := execCommand("yum", "install", "-y", "yum-utils")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to install yum-utils: %v - %s", err, string(output))
 	}
 
-	for _, cmdArgs := range commands {
-		// Validate command
-		if err := security.ValidateCommand(cmdArgs[0]); err != nil {
-			return fmt.Errorf("command validation failed for %s: %w", cmdArgs[0], err)
-		}
+	// Step 2: Add CrowdSec repo
+	cmd = execCommand("yum-config-manager", "--add-repo", "https://packagecloud.io/crowdsec/crowdsec/el/8/x86_64")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to add CrowdSec repo: %v - %s", err, string(output))
+	}
 
-		// Validate arguments
-		if err := security.ValidateArguments(cmdArgs); err != nil {
-			return fmt.Errorf("argument validation failed: %w", err)
-		}
+	// Step 3: Download GPG key
+	curlCmd := execCommand("curl", "-fsSL", "-o", "/etc/pki/rpm-gpg/RPM-GPG-KEY-crowdsec", "https://packagecloud.io/crowdsec/crowdsec/gpgkey")
+	if output, err := curlCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to download CrowdSec GPG key: %v - %s", err, string(output))
+	}
 
-		cmd := execCommand(cmdArgs[0], cmdArgs[1:]...) // #nosec G204 -- arguments validated by security.ValidateArguments
-		if output, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("command failed: %v - %s", err, string(output))
-		}
+	// Step 4: Install CrowdSec
+	cmd = execCommand("yum", "install", "-y", "crowdsec")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to install CrowdSec: %v - %s", err, string(output))
 	}
 
 	return nil
@@ -821,7 +902,7 @@ func installCrowdSecBouncer() error {
 
 	switch distro {
 	case "debian", "ubuntu":
-		cmd := execCommand("apt-get", "install", "-y", "crowdsec-firewall-bouncer-iptables")
+		cmd := aptCommand("install", "-y", "-qq", "crowdsec-firewall-bouncer-iptables")
 		if output, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("failed to install bouncer: %v - %s", err, string(output))
 		}
@@ -1055,7 +1136,7 @@ func (w *WebSocketAgent) crowdsecPerformUpdate(args map[string]interface{}) *Com
 	switch distro {
 	case "debian":
 		// Update CrowdSec on Debian/Ubuntu
-		cmd = execCommand("apt-get", "update")
+		cmd = aptCommand("update", "-qq")
 		if err := cmd.Run(); err != nil {
 			return &CommandResult{
 				Success: false,
@@ -1063,7 +1144,7 @@ func (w *WebSocketAgent) crowdsecPerformUpdate(args map[string]interface{}) *Com
 			}
 		}
 
-		cmd = execCommand("apt-get", "install", "--only-upgrade", "-y", "crowdsec", "crowdsec-firewall-bouncer-iptables")
+		cmd = aptCommand("install", "--only-upgrade", "-y", "crowdsec", "crowdsec-firewall-bouncer-iptables")
 		output, err := cmd.CombinedOutput()
 		if err != nil {
 			return &CommandResult{
