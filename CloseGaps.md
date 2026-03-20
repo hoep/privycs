@@ -53,6 +53,13 @@ Privycs hat starke Alleinstellungsmerkmale (Multi-Protocol, Overlay Shield Routi
 - Command Routing Fix: suricata_update_rules wurde nicht an Agent zugestellt (falscher Message-Type)
 - Ruleset Version Fix: zeigte "1" statt korrekter Version (YAML Parser Bug)
 - Frontend WebSocket Listener fuer Update-Result mit spezifischem Feedback Toast
+**Neu implementiert (20.03.2026):** Quick Site-to-Site Wizard (ersetzt Auto-Mesh, Prioritaet 5):
+- 3-Step Wizard Modal: Agent-Auswahl, Netzwerk-Konfiguration mit NetworkSelector, Review und Deploy
+- Gateway orchestriert vollstaendig: Endpoint-Detection, Port-Suche, WireGuard Key-Generierung,
+  Interface-Deployment (role=routing), bidirektionale Peers, Handshake-Verifizierung
+- DB: site_to_site_links Tracking-Tabelle fuer Lifecycle Management
+- Frontend: Tab unter /vpn/unified/connections/site-to-site, Sidebar-Eintrag unter VPN mit Badge
+- Link-Cards mit visuellem Site-A <-> Site-B Diagramm, Status-Badge, Delete mit Cleanup auf beiden Agents
 
 ---
 
@@ -304,12 +311,26 @@ Oeffnen via: Button in Interface-Detail-View "Manage ACLs"
 
 ---
 
-## PRIORITAET 5: Auto-Mesh Mode
+## PRIORITAET 5: Auto-Mesh Mode -- ERSETZT DURCH QUICK SITE-TO-SITE WIZARD
 
 **Gap:** Kein automatisches Full-Mesh wo jeder Peer direkt mit jedem anderen kommunizieren kann.
 **Referenz:** Netmaker Kernfeature — "Mesh Network", automatische Peer-Discovery
-**Aufwand:** 2-3 Wochen
-**Impact:** Hoch — Wettbewerb mit Netmaker
+**Status:** ERSETZT (20. Maerz 2026) -- Quick Site-to-Site Wizard implementiert statt Full-Mesh.
+
+**Analyse (20.03.2026):** Auto-Mesh ist architektonisch inkompatibel mit Privycs' Staerken
+(Shield/Overlay Privacy, Cross-Protocol Routing, Zero-Trust ACLs). Full-Mesh skaliert O(n^2)
+und widerspricht dem hierarchischen Routing-Modell. Stattdessen: Quick Site-to-Site Wizard
+der den einzigen echten Mehrwert von Mesh (vereinfachte Multi-Site-Vernetzung) liefert
+mit 10% des Aufwands.
+
+**Quick Site-to-Site Wizard (implementiert):**
+- 3-Step Modal: Select Sites -> Configure Networks -> Review & Deploy
+- Gateway orchestriert: Endpoint-Detection, Port-Suche, Key-Generierung, Interface-Deployment,
+  bidirektionale Peers, Handshake-Verifizierung -- alles in einem API-Call
+- NetworkSelector Integration: Networks aus dem Connectivity-Katalog waehlen statt CIDRs tippen
+- Frontend: Tab unter /vpn/unified/connections/site-to-site + Sidebar-Eintrag unter VPN
+- Link Management: Erstellen, Status-Monitoring, Loeschen (entfernt Interfaces auf beiden Agents)
+- WireGuard-basiert (optimale Performance fuer S2S, keine PKI noetig)
 
 ### Implementierung
 
@@ -615,7 +636,8 @@ Diese Features hat WEDER Pangolin NOCH Netmaker:
 | Phase B | ~~Peer-to-Peer ACLs~~ (existiert bereits) | 0 | - | BEREITS IMPLEMENTIERT |
 | Phase C | ~~Browser-Zugang (Reverse Proxy)~~ + ~~MTU/Fragmentation~~ + ~~CoreDNS Fix~~ | 3-4 Wochen | 19. Maerz 2026 | KOMPLETT ERLEDIGT |
 | Phase D | ~~Device Posture~~ + ~~Traffic Logging~~ + ~~CrowdSec Deploy~~ + ~~Suricata Ruleset Fix~~ | 1 Tag | 20. Maerz 2026 | KOMPLETT ERLEDIGT |
-| Phase E | Auto-Mesh + Desktop GUI + K8s Operator | 9-13 Wochen | Spaeter | Offen — Mesh umpriorisiert |
+| Phase D+ | ~~Quick Site-to-Site Wizard~~ (ersetzt Auto-Mesh Prio 5) | 0.5 Tage | 20. Maerz 2026 | KOMPLETT ERLEDIGT |
+| Phase E | Desktop GUI + K8s Operator | 7-10 Wochen | Spaeter | Offen |
 
 ---
 

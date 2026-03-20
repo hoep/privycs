@@ -494,7 +494,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/vpn/unified/connections/overview'
   },
   {
-    path: '/vpn/unified/connections/:tab(overview|connect|templates)',
+    path: '/vpn/unified/connections/:tab(overview|connect|templates|site-to-site)',
     name: 'UnifiedConnections',
     component: () => import('@/views/vpn/unified/UnifiedConnectionsView.vue'),
     meta: {
@@ -711,6 +711,15 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       title: 'Service Discovery'
+    }
+  },
+  {
+    path: '/connectivity/site-to-site',
+    name: 'SiteToSite',
+    component: () => import('@/views/connectivity/SiteToSiteView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Site-to-Site'
     }
   },
   // Legacy redirect - access control moved to /access-control

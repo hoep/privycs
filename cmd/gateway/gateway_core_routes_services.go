@@ -126,6 +126,10 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		webAccessAPI.RegisterWebAccessRoutes(router, authMiddleware)
 		log.Println("Web Access API endpoints registered")
 
+		// Site-to-Site Quick Link Wizard endpoints
+		s2sWizard := NewSiteToSiteWizardHandler(g)
+		s2sWizard.RegisterSiteToSiteRoutes(router, authMiddleware)
+
 		// CrowdSec deployment progress streaming endpoints
 		g.crowdsecSessionManager = NewCrowdSecDeploySessionManager()
 		g.RegisterCrowdSecDeployRoutes(router, authMiddleware)

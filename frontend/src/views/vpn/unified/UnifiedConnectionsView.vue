@@ -91,6 +91,25 @@
             Templates
             <span v-if="totalTemplates > 0" class="ml-2 rounded-full bg-primary-100 dark:bg-primary-900/30 px-2 py-0.5 text-xs font-medium text-primary-600 dark:text-primary-400">{{ totalTemplates }}</span>
           </button>
+          <button
+            @click="activeTab = 'site-to-site'"
+            :class="[
+              activeTab === 'site-to-site'
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-text-secondary hover:border-border hover:text-text',
+              'whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors'
+            ]"
+          >
+            Site-to-Site
+            <span v-if="s2sLinkCount > 0" :class="[
+              activeTab === 'site-to-site'
+                ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'
+                : 'bg-surface-tertiary text-text',
+              'ml-3 rounded-full py-0.5 px-2.5 text-xs font-medium'
+            ]">
+              {{ s2sLinkCount }}
+            </span>
+          </button>
         </nav>
       </div>
 
@@ -1353,6 +1372,11 @@
         </div>
       </div>
       <!-- End Templates Tab Content -->
+
+      <!-- Site-to-Site Tab Content -->
+      <div v-show="activeTab === 'site-to-site'">
+        <SiteToSiteTab ref="s2sTabRef" @count-updated="s2sLinkCount = $event" />
+      </div>
     </div>
 
     <!-- Geolocation Tooltip with Map -->
@@ -1909,6 +1933,7 @@ import AddExtendedIPSecConnectionModal from '@/components/ipsec/AddExtendedIPSec
 import ClientConfigDownloadModal from '@/components/peers/ClientConfigDownloadModal.vue'
 import ConnectClientSetupModal from '@/components/peers/ConnectClientSetupModal.vue'
 import ConnectClientsTab from '@/components/peers/ConnectClientsTab.vue'
+import SiteToSiteTab from '@/components/connectivity/SiteToSiteTab.vue'
 import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import OpenVPNClientEditModal from '@/components/vpn/openvpn/OpenVPNClientEditModal.vue'
 import IPSecClientEditModal from '@/components/vpn/ipsec/IPSecClientEditModal.vue'
@@ -1965,8 +1990,8 @@ const tooltipTargetElement = ref(null)
 
 // Active tab (URL-synced via child route path)
 const route = useRoute()
-const connPathToTab = { 'overview': 'connections', 'connect': 'connect', 'templates': 'templates' }
-const connTabToPath = { 'connections': 'overview', 'connect': 'connect', 'templates': 'templates' }
+const connPathToTab = { 'overview': 'connections', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site' }
+const connTabToPath = { 'connections': 'overview', 'connect': 'connect', 'templates': 'templates', 'site-to-site': 'site-to-site' }
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return connPathToTab[segment] || 'connections'
@@ -2093,6 +2118,8 @@ const viewMode = ref('table')
 
 // Connect Clients tab
 const connectTabRef = ref(null)
+const s2sTabRef = ref(null)
+const s2sLinkCount = ref(0)
 const gatewayUrl = computed(() => window.location.origin)
 
 // Connect client peers mapped from unified connections

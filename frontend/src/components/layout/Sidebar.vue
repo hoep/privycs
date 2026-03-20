@@ -273,6 +273,7 @@ import {
   Bars3Icon,
   ChevronLeftIcon,
   ArrowsRightLeftIcon,
+  LinkIcon,
   LockClosedIcon,
   CalculatorIcon,
   ComputerDesktopIcon,
@@ -329,6 +330,8 @@ const unifiedExitPointCount = ref(0)
 // IPSec counts
 const ipsecInterfaceCount = ref(0)
 const ipsecConnectionCount = ref(0)
+// Site-to-Site link count
+const s2sLinkCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -713,6 +716,18 @@ const loadIPSecConnectionCount = async () => {
   }
 }
 
+// Load Site-to-Site link count from API
+const loadS2SLinkCount = async () => {
+  if (!authStore.isAuthenticated) return
+  try {
+    const response = await apiRequest('/api/v1/site-to-site/links')
+    const links = response.links || []
+    s2sLinkCount.value = links.length
+  } catch (error) {
+    // S2S may not be available yet
+  }
+}
+
 const navigationItems = computed(() => [
   {
     name: 'Dashboard',
@@ -747,6 +762,12 @@ const navigationItems = computed(() => [
         to: '/vpn/unified/exits',
         icon: GlobeAltIcon,
         badge: unifiedExitPointCount.value > 0 ? unifiedExitPointCount.value.toString() : null,
+      },
+      {
+        name: 'Site-to-Site',
+        to: '/vpn/unified/connections/site-to-site',
+        icon: LinkIcon,
+        badge: s2sLinkCount.value > 0 ? s2sLinkCount.value.toString() : null,
       },
       {
         name: 'Certificates',
@@ -968,6 +989,7 @@ onMounted(() => {
   loadUnifiedVPNCounts()
   loadIPSecInterfaceCount()
   loadIPSecConnectionCount()
+  loadS2SLinkCount()
   loadWebAccessCount()
 
   // Subscribe to real-time updates via WebSocket
@@ -1066,6 +1088,7 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     unifiedExitPointCount.value = 0
     ipsecInterfaceCount.value = 0
     ipsecConnectionCount.value = 0
+    s2sLinkCount.value = 0
     webAccessCount.value = 0
   }
 })
