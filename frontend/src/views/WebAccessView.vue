@@ -292,9 +292,6 @@
                         </span>
                         <span class="text-sm text-text-secondary capitalize">{{ editingResource.health_status || 'unknown' }}</span>
                       </template>
-                      <button @click="showResourceDialog = false" class="ml-3 text-text-tertiary hover:text-text">
-                        <XMarkIcon class="h-5 w-5" />
-                      </button>
                     </div>
                   </div>
                 </div>
@@ -738,6 +735,7 @@ const handleSaveResource = async () => {
     }
     showResourceDialog.value = false
     await loadData()
+    window.dispatchEvent(new CustomEvent('web-access-changed'))
   } catch (error) {
     console.error('Failed to save resource:', error)
   } finally {
@@ -764,6 +762,7 @@ const handleDeleteResource = async () => {
     showDeleteConfirm.value = false
     resourceToDelete.value = null
     await loadData()
+    window.dispatchEvent(new CustomEvent('web-access-changed'))
   } catch (error) {
     console.error('Failed to delete resource:', error)
   }

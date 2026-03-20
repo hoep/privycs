@@ -1014,6 +1014,10 @@ onMounted(() => {
     }
   })
 
+  // Listen for web-access-changed custom event (fired after resource create/delete)
+  const handleWebAccessChanged = () => loadWebAccessCount()
+  window.addEventListener('web-access-changed', handleWebAccessChanged)
+
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribeBanCount()
@@ -1021,6 +1025,7 @@ onMounted(() => {
     unsubscribeAccessControlCount()
     unsubscribeNetworksCount()
     unsubscribeServerCount()
+    window.removeEventListener('web-access-changed', handleWebAccessChanged)
   })
 })
 

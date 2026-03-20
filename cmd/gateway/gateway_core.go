@@ -21,8 +21,14 @@ func (g *Gateway) Start() error {
 	router := mux.NewRouter()
 	authMiddleware := NewAuthMiddleware(g)
 
-	// Register all API routes
+	// Register all API routes (sets webAccessRepo etc.)
 	g.registerAllRoutes(router, authMiddleware)
+
+	// Start web access health checker AFTER routes are registered (webAccessRepo is set in registerServiceRoutes)
+	if g.webAccessRepo != nil {
+		g.webAccessHealthChecker = NewWebAccessHealthChecker(g.webAccessRepo, g.connectionPool.GetDB())
+		go g.webAccessHealthChecker.Start()
+	}
 
 	// Log registered endpoints
 	logRegisteredEndpoints()
@@ -88,11 +94,7 @@ func (g *Gateway) startBackgroundServices() {
 		g.serviceHealthScheduler.Start()
 	}
 
-	// Start web access health checker (browser-based reverse proxy)
-	if g.webAccessRepo != nil {
-		g.webAccessHealthChecker = NewWebAccessHealthChecker(g.webAccessRepo, g.connectionPool.GetDB())
-		go g.webAccessHealthChecker.Start()
-	}
+	// NOTE: Web access health checker starts in Start() after registerAllRoutes (webAccessRepo must be set first)
 
 	// Start NAT traversal STUN/TURN server if configured
 	go func() {

@@ -10,34 +10,36 @@ import (
 )
 
 // WebAccessHealthChecker performs periodic health checks on all web access resources
+// respecting per-resource health_check_interval_seconds
 type WebAccessHealthChecker struct {
-	repo     *WebAccessRepository
-	db       *sql.DB
-	interval time.Duration
-	stopCh   chan struct{}
+	repo       *WebAccessRepository
+	db         *sql.DB
+	stopCh     chan struct{}
+	lastCheck  map[int]time.Time // key: resource ID -> last check time
 }
 
 // NewWebAccessHealthChecker creates a new health checker
 func NewWebAccessHealthChecker(repo *WebAccessRepository, db *sql.DB) *WebAccessHealthChecker {
 	return &WebAccessHealthChecker{
-		repo:     repo,
-		db:       db,
-		interval: 30 * time.Second,
-		stopCh:   make(chan struct{}),
+		repo:      repo,
+		db:        db,
+		stopCh:    make(chan struct{}),
+		lastCheck: make(map[int]time.Time),
 	}
 }
 
-// Start begins the periodic health check loop
+// Start begins the periodic health check loop.
+// Ticks every 5 seconds but only checks resources whose interval has elapsed.
 func (hc *WebAccessHealthChecker) Start() {
-	log.Printf("[WebAccess] Health checker started (interval: %s)", hc.interval)
+	log.Printf("[WebAccess] Health checker started (per-resource intervals)")
 
-	ticker := time.NewTicker(hc.interval)
+	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 
 	for {
 		select {
 		case <-ticker.C:
-			hc.checkAll()
+			hc.checkDue()
 		case <-hc.stopCh:
 			log.Printf("[WebAccess] Health checker stopped")
 			return
@@ -50,26 +52,41 @@ func (hc *WebAccessHealthChecker) Stop() {
 	close(hc.stopCh)
 }
 
-// checkAll runs health checks on all cached resources
-func (hc *WebAccessHealthChecker) checkAll() {
+// checkDue runs health checks only on resources whose interval has elapsed
+func (hc *WebAccessHealthChecker) checkDue() {
 	resources := hc.repo.GetAllCachedResources()
 	if len(resources) == 0 {
 		return
 	}
 
+	now := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
+	checked := 0
 	for _, res := range resources {
+		interval := time.Duration(res.HealthCheckIntervalSeconds) * time.Second
+		if interval < 15*time.Second {
+			interval = 30 * time.Second
+		}
+
+		last, exists := hc.lastCheck[res.ID]
+		if exists && now.Sub(last) < interval {
+			continue // not due yet
+		}
+
 		status, responseMs, errMsg := checkResourceHealthDetailed(res)
 		if err := hc.repo.UpdateHealthStatus(ctx, res.ID, status); err != nil {
 			log.Printf("[WebAccess] Failed to update health for %s: %v", res.Name, err)
 		}
-		// Record health history
 		hc.recordHealthHistory(ctx, res.ID, status, responseMs, errMsg)
+		hc.lastCheck[res.ID] = now
+		checked++
 	}
 
-	hc.repo.RefreshCache()
+	if checked > 0 {
+		hc.repo.RefreshCache()
+	}
 }
 
 // recordHealthHistory saves a health check result to the history table
