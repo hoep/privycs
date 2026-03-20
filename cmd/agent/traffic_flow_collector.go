@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"strconv"
@@ -136,26 +137,44 @@ func (c *TrafficFlowCollector) collectAndSend() {
 }
 
 func (c *TrafficFlowCollector) collectFlows() []TrafficFlow {
-	// Primary: read /proc/net/nf_conntrack (kernel conntrack, no tool install needed)
+	// Ensure conntrack accounting is enabled (required for byte counters)
+	c.ensureConntrackAccounting()
+
+	// Primary: conntrack -L command (works on all modern kernels)
 	flows := c.readConntrack()
 	if len(flows) > 0 {
 		return flows
 	}
 
-	// Fallback: ss -tnpH (no byte counters but still useful)
+	// Fallback: ss -tnpH (no byte counters but still connection tracking)
 	return c.readSS()
 }
 
-func (c *TrafficFlowCollector) readConntrack() []TrafficFlow {
-	f, err := os.Open("/proc/net/nf_conntrack")
-	if err != nil {
-		logger.Debug("nf_conntrack not available: %v", err)
-		return nil
+// ensureConntrackAccounting enables conntrack byte/packet counters in the kernel
+func (c *TrafficFlowCollector) ensureConntrackAccounting() {
+	cmd := execCommand("sysctl", "-w", "net.netfilter.nf_conntrack_acct=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		logger.Debug("Failed to enable conntrack accounting: %v (%s)", err, string(out))
 	}
-	defer f.Close()
+}
+
+func (c *TrafficFlowCollector) readConntrack() []TrafficFlow {
+	// Use conntrack CLI tool (works when /proc/net/nf_conntrack doesn't exist)
+	cmd := execCommand("conntrack", "-L", "-o", "extended")
+	out, err := cmd.Output()
+	if err != nil {
+		// Fallback: try /proc/net/nf_conntrack
+		f, ferr := os.Open("/proc/net/nf_conntrack")
+		if ferr != nil {
+			logger.Debug("conntrack not available: %v", err)
+			return nil
+		}
+		defer f.Close()
+		out, _ = io.ReadAll(f)
+	}
 
 	var flows []TrafficFlow
-	scanner := bufio.NewScanner(f)
+	scanner := bufio.NewScanner(strings.NewReader(string(out)))
 	for scanner.Scan() {
 		line := scanner.Text()
 		flow := c.parseConntrackLine(line)
@@ -195,11 +214,11 @@ func (c *TrafficFlowCollector) parseConntrackLine(line string) *TrafficFlow {
 	for _, field := range fields {
 		if strings.HasPrefix(field, "src=") {
 			if flow.SrcIP == "" {
-				flow.SrcIP = strings.TrimPrefix(field, "src=")
+				flow.SrcIP = normalizeIP(strings.TrimPrefix(field, "src="))
 			}
 		} else if strings.HasPrefix(field, "dst=") {
 			if flow.DstIP == "" {
-				flow.DstIP = strings.TrimPrefix(field, "dst=")
+				flow.DstIP = normalizeIP(strings.TrimPrefix(field, "dst="))
 			}
 		} else if strings.HasPrefix(field, "dport=") {
 			if flow.DstPort == 0 {
@@ -308,6 +327,14 @@ func parseSSAddress(addr string) (string, int, error) {
 	host := addr[:lastColon]
 	port, _ := strconv.Atoi(addr[lastColon+1:])
 	return host, port, nil
+}
+
+// normalizeIP strips IPv4-mapped IPv6 prefix (::ffff:10.100.10.5 -> 10.100.10.5)
+func normalizeIP(ip string) string {
+	if strings.HasPrefix(ip, "::ffff:") {
+		return strings.TrimPrefix(ip, "::ffff:")
+	}
+	return ip
 }
 
 // isVPNRelevant filters to VPN-relevant subnets (10.x.x.x private ranges)

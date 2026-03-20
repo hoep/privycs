@@ -43,7 +43,9 @@ Privycs hat starke Alleinstellungsmerkmale (Multi-Protocol, Overlay Shield Routi
 - 4-Tier Timeseries (raw 6h, 1min 7d, 5min 30d, hourly 365d) mit Aggregation und Cleanup
 - 5 API Endpoints: paginated list, top-destinations, top-sources, by-agent, summary
 - Adaptive Table Selection (1min/5min/hourly basierend auf Zeitraum)
-- Frontend unter /access-control/traffic-flows mit Summary Cards, Filter Bar, Flows Table, Top Destinations Chart
+- Frontend unter /access-control/traffic-flows mit Summary Cards, HeadlessUI Filter Dropdowns, sortierbare Tabelle mit
+  Pagination (20/Seite), Zeitfilter (1H/1D/1W/1M/1Y), Agent/Protocol/ICMP Filter, Raw Data/Aggregated Badge,
+  Source IP Spalte, conntrack Accounting fuer echte Byte-Counter
 **Neu implementiert (20.03.2026):** CrowdSec Deployment Progress Streaming:
 - CrowdSecDeploymentModal.vue mit 7-Step Progress Tracker, Live Log Console, WebSocket Streaming
 - Gateway CrowdSecDeploySessionManager mit Session-basiertem Message Routing
@@ -60,6 +62,15 @@ Privycs hat starke Alleinstellungsmerkmale (Multi-Protocol, Overlay Shield Routi
 - DB: site_to_site_links Tracking-Tabelle fuer Lifecycle Management
 - Frontend: Tab unter /vpn/unified/connections/site-to-site, Sidebar-Eintrag unter VPN mit Badge
 - Link-Cards mit visuellem Site-A <-> Site-B Diagramm, Status-Badge, Delete mit Cleanup auf beiden Agents
+**Neu implementiert (20.03.2026):** Security Center UX Ueberarbeitung:
+- Globaler Agent-Filter (HeadlessUI Dropdown) im /security Header, wirkt auf alle 6 Tabs
+  (Metrics, Bans, Intrusion, Analytics, Audit, Geo)
+- Severity-basiertes Farbschema: Critical=error(rot), High=warning(orange), Medium=info(blau),
+  Low=neutral(grau) -- konsistent ueber /security und /alerts
+- Standard-Card-Design fuer Blocklist/Banlist Detail-Cards (kein farbiger Rand, nur farbige Schrift/Icons)
+- /alerts Tabelle: 7 Spalten auf 5 komprimiert (Agent+IP merged, Scenario+Category merged, 2-zeilig)
+- Backend: CrowdSec decisions/history API unterstuetzt jetzt agent_id Filter
+- GeoMap: selectedAgentId Prop mit Watch fuer automatisches Reload bei Filterwechsel
 
 ---
 

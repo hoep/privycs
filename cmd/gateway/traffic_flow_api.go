@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -57,14 +58,15 @@ func (h *TrafficFlowAPIHandler) getDB() *sql.DB {
 func (h *TrafficFlowAPIHandler) selectTable(since time.Time) string {
 	duration := time.Since(since)
 	switch {
-	case duration <= 1*time.Hour:
-		return "traffic_flows_1min"
-	case duration <= 24*time.Hour:
+	case duration <= 2*time.Hour:
+		return "traffic_flows_timeseries"
+	case duration <= 7*24*time.Hour:
 		return "traffic_flows_5min"
 	default:
 		return "traffic_flows_hourly"
 	}
 }
+
 
 func (h *TrafficFlowAPIHandler) parseTimeRange(r *http.Request) (time.Time, time.Time) {
 	now := time.Now()
@@ -87,6 +89,10 @@ func (h *TrafficFlowAPIHandler) parseTimeRange(r *http.Request) (time.Time, time
 			since = now.Add(-24 * time.Hour)
 		case "7d":
 			since = now.Add(-7 * 24 * time.Hour)
+		case "30d":
+			since = now.Add(-30 * 24 * time.Hour)
+		case "365d":
+			since = now.Add(-365 * 24 * time.Hour)
 		default:
 			since = now.Add(-1 * time.Hour)
 		}
@@ -118,16 +124,25 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 	agentID := r.URL.Query().Get("agent_id")
 	protocol := r.URL.Query().Get("protocol")
 	dstPort := r.URL.Query().Get("dst_port")
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	if page < 1 {
-		page = 1
-	}
-	limit := 50
-	offset := (page - 1) * limit
 
-	// Build query dynamically
-	query := `SELECT time, agent_id, protocol, dst_ip::text, dst_port, interface_name, process_name, rx_bytes_sum, tx_bytes_sum, connection_count
-		 FROM ` + tableName + ` WHERE time >= $1 AND time <= $2`
+	// Use raw timeseries for short ranges (has src_ip + real byte counters)
+	// Use aggregated tables for longer ranges (better performance, less rows)
+	isRaw := tableName == "traffic_flows_timeseries"
+	var selectCols string
+	if isRaw {
+		selectCols = `time, agent_id, protocol,
+			REGEXP_REPLACE(host(src_ip), '^::ffff:', '') as src_ip,
+			REGEXP_REPLACE(host(dst_ip), '^::ffff:', '') as dst_ip,
+			dst_port, interface_name, process_name, rx_bytes, tx_bytes, connection_count`
+	} else {
+		selectCols = `time, agent_id, protocol,
+			''::text as src_ip,
+			REGEXP_REPLACE(host(dst_ip), '^::ffff:', '') as dst_ip,
+			dst_port, interface_name, process_name, rx_bytes_sum, tx_bytes_sum, connection_count`
+	}
+
+	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
+	query := `SELECT ` + selectCols + ` FROM ` + tableName + ` WHERE time >= $1 AND time <= $2`
 	args := []interface{}{since, until}
 	argIdx := 3
 
@@ -150,8 +165,8 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 		}
 	}
 
-	query += ` ORDER BY time DESC LIMIT $` + strconv.Itoa(argIdx) + ` OFFSET $` + strconv.Itoa(argIdx+1)
-	args = append(args, limit, offset)
+	// No server-side limit -- client handles pagination (tables are bounded by retention)
+	query += ` ORDER BY time DESC`
 
 	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
 	rows, err := h.getDB().QueryContext(r.Context(), query, args...)
@@ -163,16 +178,17 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 
 	var flows []map[string]interface{}
 	for rows.Next() {
-		var t, agID, proto, dstIP, ifName, procName string
+		var t, agID, proto, srcIP, dstIP, ifName, procName string
 		var dPort, connCount int
 		var rxBytes, txBytes int64
-		if err := rows.Scan(&t, &agID, &proto, &dstIP, &dPort, &ifName, &procName, &rxBytes, &txBytes, &connCount); err != nil {
+		if err := rows.Scan(&t, &agID, &proto, &srcIP, &dstIP, &dPort, &ifName, &procName, &rxBytes, &txBytes, &connCount); err != nil {
 			continue
 		}
 		flows = append(flows, map[string]interface{}{
 			"time":             t,
 			"agent_id":         agID,
 			"protocol":         proto,
+			"src_ip":           srcIP,
 			"dst_ip":           dstIP,
 			"dst_port":         dPort,
 			"interface_name":   ifName,
@@ -189,7 +205,6 @@ func (h *TrafficFlowAPIHandler) handleListFlows(w http.ResponseWriter, r *http.R
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"flows":   flows,
-		"page":    page,
 		"table":   tableName,
 	})
 }
@@ -198,13 +213,33 @@ func (h *TrafficFlowAPIHandler) handleTopDestinations(w http.ResponseWriter, r *
 	since, until := h.parseTimeRange(r)
 	tableName := h.selectTable(since)
 
-	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
-	query := `SELECT dst_ip::text, dst_port, SUM(connection_count) as total_connections,
-	          SUM(rx_bytes_sum) as total_rx, SUM(tx_bytes_sum) as total_tx
-	          FROM ` + tableName + ` WHERE time >= $1 AND time <= $2
-	          GROUP BY dst_ip, dst_port ORDER BY total_connections DESC LIMIT 10`
+	rxCol, txCol := "rx_bytes_sum", "tx_bytes_sum"
+	if tableName == "traffic_flows_timeseries" {
+		rxCol, txCol = "rx_bytes", "tx_bytes"
+	}
 
-	rows, err := h.getDB().QueryContext(r.Context(), query, since, until)
+	agentID := r.URL.Query().Get("agent_id")
+	protocol := r.URL.Query().Get("protocol")
+
+	// #nosec G201 -- tableName and column names are from hardcoded values, not user input
+	query := `SELECT REGEXP_REPLACE(host(dst_ip), '^::ffff:', ''), dst_port, SUM(connection_count) as total_connections,
+	          SUM(` + rxCol + `) as total_rx, SUM(` + txCol + `) as total_tx
+	          FROM ` + tableName + ` WHERE time >= $1 AND time <= $2`
+	args := []interface{}{since, until}
+	argIdx := 3
+	if agentID != "" {
+		query += fmt.Sprintf(` AND agent_id = $%d`, argIdx)
+		args = append(args, agentID)
+		argIdx++
+	}
+	if protocol != "" {
+		query += fmt.Sprintf(` AND protocol = $%d`, argIdx)
+		args = append(args, protocol)
+		argIdx++
+	}
+	query += ` GROUP BY dst_ip, dst_port ORDER BY total_connections DESC LIMIT 10`
+
+	rows, err := h.getDB().QueryContext(r.Context(), query, args...)
 	if err != nil {
 		h.sendError(w, http.StatusInternalServerError, "Failed to query top destinations: "+err.Error())
 		return
@@ -249,7 +284,7 @@ func (h *TrafficFlowAPIHandler) handleTopSources(w http.ResponseWriter, r *http.
 	}
 
 	// #nosec G201 -- tableName is from hardcoded value, not user input
-	query := `SELECT src_ip::text, COUNT(*) as total_flows,
+	query := `SELECT REGEXP_REPLACE(host(src_ip), '^::ffff:', ''), COUNT(*) as total_flows,
 	          SUM(rx_bytes) as total_rx, SUM(tx_bytes) as total_tx
 	          FROM ` + tableName + ` WHERE time >= $1 AND time <= $2
 	          GROUP BY src_ip ORDER BY total_flows DESC LIMIT 10`
@@ -290,9 +325,14 @@ func (h *TrafficFlowAPIHandler) handleFlowsByAgent(w http.ResponseWriter, r *htt
 	since, until := h.parseTimeRange(r)
 	tableName := h.selectTable(since)
 
-	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
-	query := `SELECT time, protocol, dst_ip::text, dst_port, interface_name, process_name,
-	          rx_bytes_sum, tx_bytes_sum, connection_count
+	rxCol, txCol := "rx_bytes_sum", "tx_bytes_sum"
+	if tableName == "traffic_flows_timeseries" {
+		rxCol, txCol = "rx_bytes", "tx_bytes"
+	}
+
+	// #nosec G201 -- tableName and column names are from hardcoded values, not user input
+	query := `SELECT time, protocol, REGEXP_REPLACE(host(dst_ip), '^::ffff:', ''), dst_port, interface_name, process_name,
+	          ` + rxCol + `, ` + txCol + `, connection_count
 	          FROM ` + tableName + ` WHERE agent_id = $1 AND time >= $2 AND time <= $3
 	          ORDER BY time DESC LIMIT 100`
 
@@ -339,24 +379,44 @@ func (h *TrafficFlowAPIHandler) handleFlowSummary(w http.ResponseWriter, r *http
 	since, until := h.parseTimeRange(r)
 	tableName := h.selectTable(since)
 
+	rxCol, txCol := "rx_bytes_sum", "tx_bytes_sum"
+	if tableName == "traffic_flows_timeseries" {
+		rxCol, txCol = "rx_bytes", "tx_bytes"
+	}
+
+	agentID := r.URL.Query().Get("agent_id")
+	protocol := r.URL.Query().Get("protocol")
+	extraFilter := ""
+	var summaryArgs []interface{}
+	summaryArgs = append(summaryArgs, since, until)
+	argIdx := 3
+	if agentID != "" {
+		extraFilter += fmt.Sprintf(" AND agent_id = $%d", argIdx)
+		summaryArgs = append(summaryArgs, agentID)
+		argIdx++
+	}
+	if protocol != "" {
+		extraFilter += fmt.Sprintf(" AND protocol = $%d", argIdx)
+		summaryArgs = append(summaryArgs, protocol)
+		argIdx++
+	}
+
 	var totalFlows, totalRx, totalTx, uniqueDests int64
 
-	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
+	// #nosec G201 -- tableName, column names, agentFilter are from hardcoded/validated values
 	_ = h.getDB().QueryRowContext(r.Context(),
-		`SELECT COALESCE(SUM(connection_count), 0), COALESCE(SUM(rx_bytes_sum), 0), COALESCE(SUM(tx_bytes_sum), 0)
-		 FROM `+tableName+` WHERE time >= $1 AND time <= $2`, since, until).Scan(&totalFlows, &totalRx, &totalTx)
+		`SELECT COALESCE(SUM(connection_count), 0), COALESCE(SUM(`+rxCol+`), 0), COALESCE(SUM(`+txCol+`), 0)
+		 FROM `+tableName+` WHERE time >= $1 AND time <= $2`+extraFilter, summaryArgs...).Scan(&totalFlows, &totalRx, &totalTx)
 
-	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
 	_ = h.getDB().QueryRowContext(r.Context(),
-		`SELECT COUNT(DISTINCT dst_ip) FROM `+tableName+` WHERE time >= $1 AND time <= $2`,
-		since, until).Scan(&uniqueDests)
+		`SELECT COUNT(DISTINCT dst_ip) FROM `+tableName+` WHERE time >= $1 AND time <= $2`+extraFilter,
+		summaryArgs...).Scan(&uniqueDests)
 
 	// Protocol breakdown
-	// #nosec G201 -- tableName is from hardcoded selectTable(), not user input
 	protoRows, err := h.getDB().QueryContext(r.Context(),
 		`SELECT protocol, SUM(connection_count) as total
-		 FROM `+tableName+` WHERE time >= $1 AND time <= $2
-		 GROUP BY protocol ORDER BY total DESC`, since, until)
+		 FROM `+tableName+` WHERE time >= $1 AND time <= $2`+extraFilter+`
+		 GROUP BY protocol ORDER BY total DESC`, summaryArgs...)
 
 	protocols := make(map[string]int64)
 	if err == nil {

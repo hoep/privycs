@@ -14,22 +14,31 @@ import (
 //   - from, to: Time range
 //   - interval: Time bucket size (1h, 1d, 1W, etc.)
 //   - origin: Filter by origin (crowdsec, suricata, or empty for all)
-func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, interval, origin string) ([]map[string]interface{}, error) {
+func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, interval, origin, agentID string) ([]map[string]interface{}, error) {
 	// Build the time interval string for PostgreSQL generate_series
 	pgInterval := convertIntervalToPostgreSQLInterval(interval)
 
-	log.Printf("[DEBUG] GetDecisionsHistoryByOrigin: from=%v, to=%v, interval=%s, origin='%s', pgInterval=%s",
-		from.Format(time.RFC3339), to.Format(time.RFC3339), interval, origin, pgInterval)
+	log.Printf("[DEBUG] GetDecisionsHistoryByOrigin: from=%v, to=%v, interval=%s, origin='%s', agent='%s', pgInterval=%s",
+		from.Format(time.RFC3339), to.Format(time.RFC3339), interval, origin, agentID, pgInterval)
 
 	// Build optimized query with separate subqueries for active_bans and new_bans
 	// This avoids the expensive nested loop joins
 	args := []interface{}{from, to, pgInterval}
+	argIdx := 4
 
 	var originFilter string
 	if origin != "" {
-		originFilter = " AND origin = $4"
+		originFilter = fmt.Sprintf(" AND origin = $%d", argIdx)
 		args = append(args, origin)
+		argIdx++
 	}
+	var agentFilter string
+	if agentID != "" {
+		agentFilter = fmt.Sprintf(" AND agent_id = $%d", argIdx)
+		args = append(args, agentID)
+		argIdx++
+	}
+	originFilter += agentFilter
 
 	query := fmt.Sprintf(`
 		WITH time_series AS (

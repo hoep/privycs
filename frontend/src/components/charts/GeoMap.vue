@@ -251,6 +251,7 @@ interface AttackVector {
 
 const props = defineProps<{
   serverId?: string // Optional - if provided, shows data for single server, otherwise all servers
+  selectedAgentId?: string // Optional - if provided, filters to this agent only
 }>()
 
 const { isDark } = useTheme()
@@ -406,10 +407,12 @@ const loadBanData = async () => {
       return
     }
 
-    // Filter servers if serverId is provided
-    const targetServers = props.serverId
-      ? servers.filter(s => s.id === props.serverId)
-      : servers
+    // Filter servers if serverId or selectedAgentId is provided
+    const targetServers = props.selectedAgentId
+      ? servers.filter(s => s.id === props.selectedAgentId)
+      : props.serverId
+        ? servers.filter(s => s.id === props.serverId)
+        : servers
 
     // Collect all IPs from all agents with their counts
     const ipCounts = new Map<string, number>()
@@ -871,6 +874,11 @@ const selectAttackVectorTimeRange = async (range: string) => {
 
 // Handle theme changes
 watch(isDark, async () => {
+  await createChart()
+})
+
+watch(() => props.selectedAgentId, async () => {
+  await loadBanData()
   await createChart()
 })
 

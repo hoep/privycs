@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-error-600 rounded-lg flex items-center justify-center">
                 <ShieldCheckIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -20,6 +20,34 @@
             </div>
           </div>
           <div class="flex items-center space-x-2">
+            <!-- Agent Filter -->
+            <Menu as="div" class="relative inline-block">
+              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-xs font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+                {{ selectedAgentId ? selectedAgentId : 'All Agents' }}
+                <ChevronDownIcon class="-mr-1 size-4 text-text-tertiary" />
+              </MenuButton>
+              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button @click="selectedAgentId = ''; refreshAll()"
+                        :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                        All Agents
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                      <button @click="selectedAgentId = agent.id; refreshAll()"
+                        :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                        {{ agent.id }}
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
+
             <button
               @click="refreshAll"
               :disabled="isRefreshing"
@@ -73,17 +101,17 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Bans</p>
-                      <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.totalBans || 0 }}</p>
+                      <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums leading-tight">{{ stats.totalBans || 0 }}</p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 bg-surface-secondary rounded-lg">
+                        <ExclamationTriangleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-text-secondary truncate">Across all agents</p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1 bg-error-500"></div>
               </div>
 
               <!-- Protected Agents -->
@@ -92,17 +120,17 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Protected Agents</p>
-                      <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.totalAgents }}</p>
+                      <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.totalAgents }}</p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <ServerIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 bg-surface-secondary rounded-lg">
+                        <ServerIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-text-secondary truncate">Active CrowdSec agents</p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1 bg-success-500"></div>
               </div>
 
               <!-- Total Alerts -->
@@ -111,17 +139,17 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Alerts</p>
-                      <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.recentAlerts }}</p>
+                      <p class="mt-3 text-4xl font-bold text-warning-600 dark:text-warning-400 tabular-nums leading-tight">{{ stats.recentAlerts }}</p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <BellIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 bg-surface-secondary rounded-lg">
+                        <BellIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-text-secondary truncate">Recent security events</p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1 bg-warning-500"></div>
               </div>
 
               <!-- Blocked IPs -->
@@ -130,17 +158,17 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Blocked IPs</p>
-                      <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatNumber(stats.blockedIPs) }}</p>
+                      <p class="mt-3 text-4xl font-bold text-info-600 dark:text-info-400 tabular-nums leading-tight">{{ formatNumber(stats.blockedIPs) }}</p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <ShieldCheckIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 bg-surface-secondary rounded-lg">
+                        <ShieldCheckIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-text-secondary truncate">IPv4 + IPv6 combined</p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1 bg-info-500"></div>
               </div>
             </div>
           </div>
@@ -150,29 +178,27 @@
             <h3 class="text-sm font-semibold text-text uppercase tracking-wider mb-4">Blocklist Details</h3>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <!-- IPv4 Blocklist -->
-              <div class="bg-surface rounded-xl shadow-sm border-2 border-primary-200 dark:border-primary-800 overflow-hidden">
-                <div class="bg-surface-secondary px-6 py-4 border-b border-info-200 dark:border-info-700">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                      <div class="p-2 bg-primary-600 rounded-lg">
-                        <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h4 class="text-lg font-bold text-text">IPv4 Blocklist</h4>
-                        <p class="text-sm text-text-secondary">Internet Protocol version 4</p>
-                      </div>
+              <div class="card rounded-xl shadow-sm overflow-hidden">
+                <div class="bg-surface-secondary px-6 py-4 border-b border-border">
+                  <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-surface-tertiary rounded-lg">
+                      <svg class="h-6 w-6 text-info-600 dark:text-info-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h4 class="text-lg font-bold text-text">IPv4 Blocklist</h4>
+                      <p class="text-sm text-text-secondary">Internet Protocol version 4</p>
                     </div>
                   </div>
                 </div>
                 <div class="p-8">
                   <div class="text-center">
-                    <p class="text-6xl font-extrabold text-primary-600 dark:text-primary-400">{{ formatNumber(stats.ipv4Count) }}</p>
+                    <p class="text-6xl font-extrabold text-info-600 dark:text-info-400">{{ formatNumber(stats.ipv4Count) }}</p>
                     <p class="mt-3 text-sm font-medium text-text-secondary uppercase tracking-wide">Blocked IPv4 Addresses</p>
                     <div class="mt-6 pt-6 border-t border-border">
                       <div class="flex items-center justify-center space-x-2 text-sm text-text-secondary">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 font-medium">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-secondary text-text-secondary font-medium">
                           {{ ((stats.ipv4Count / (stats.ipv4Count + stats.ipv6Count || 1)) * 100).toFixed(1) }}% of total
                         </span>
                       </div>
@@ -182,29 +208,27 @@
               </div>
 
               <!-- IPv6 Blocklist -->
-              <div class="bg-surface rounded-xl shadow-sm border-2 border-primary-200 dark:border-primary-800 overflow-hidden">
-                <div class="bg-surface-secondary px-6 py-4 border-b border-secondary-200 dark:border-secondary-700">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                      <div class="p-2 bg-primary-600 rounded-lg">
-                        <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h4 class="text-lg font-bold text-text">IPv6 Blocklist</h4>
-                        <p class="text-sm text-text-secondary">Internet Protocol version 6</p>
-                      </div>
+              <div class="card rounded-xl shadow-sm overflow-hidden">
+                <div class="bg-surface-secondary px-6 py-4 border-b border-border">
+                  <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-surface-tertiary rounded-lg">
+                      <svg class="h-6 w-6 text-info-600 dark:text-info-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h4 class="text-lg font-bold text-text">IPv6 Blocklist</h4>
+                      <p class="text-sm text-text-secondary">Internet Protocol version 6</p>
                     </div>
                   </div>
                 </div>
                 <div class="p-8">
                   <div class="text-center">
-                    <p class="text-6xl font-extrabold text-primary-600 dark:text-primary-400">{{ formatNumber(stats.ipv6Count) }}</p>
+                    <p class="text-6xl font-extrabold text-info-600 dark:text-info-400">{{ formatNumber(stats.ipv6Count) }}</p>
                     <p class="mt-3 text-sm font-medium text-text-secondary uppercase tracking-wide">Blocked IPv6 Addresses</p>
                     <div class="mt-6 pt-6 border-t border-border">
                       <div class="flex items-center justify-center space-x-2 text-sm text-text-secondary">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 font-medium">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-secondary text-text-secondary font-medium">
                           {{ ((stats.ipv6Count / (stats.ipv4Count + stats.ipv6Count || 1)) * 100).toFixed(1) }}% of total
                         </span>
                       </div>
@@ -220,29 +244,27 @@
             <h3 class="text-sm font-semibold text-text uppercase tracking-wider mb-4">Banlist Details</h3>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <!-- IPv4 Banlist -->
-              <div class="bg-surface rounded-xl shadow-sm border-2 border-primary-200 dark:border-primary-800 overflow-hidden">
-                <div class="bg-surface-secondary px-6 py-4 border-b border-primary-200 dark:border-primary-700">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                      <div class="p-2 bg-primary-600 rounded-lg">
-                        <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h4 class="text-lg font-bold text-text">IPv4 Banlist</h4>
-                        <p class="text-sm text-text-secondary">Active IPv4 bans</p>
-                      </div>
+              <div class="card rounded-xl shadow-sm overflow-hidden">
+                <div class="bg-surface-secondary px-6 py-4 border-b border-border">
+                  <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-surface-tertiary rounded-lg">
+                      <svg class="h-6 w-6 text-error-600 dark:text-error-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h4 class="text-lg font-bold text-text">IPv4 Banlist</h4>
+                      <p class="text-sm text-text-secondary">Active IPv4 bans</p>
                     </div>
                   </div>
                 </div>
                 <div class="p-8">
                   <div class="text-center">
-                    <p class="text-6xl font-extrabold text-primary-600 dark:text-primary-400">{{ formatNumber(stats.ipv4BanCount) }}</p>
+                    <p class="text-6xl font-extrabold text-error-600 dark:text-error-400">{{ formatNumber(stats.ipv4BanCount) }}</p>
                     <p class="mt-3 text-sm font-medium text-text-secondary uppercase tracking-wide">Banned IPv4 Addresses</p>
                     <div class="mt-6 pt-6 border-t border-border">
                       <div class="flex items-center justify-center space-x-2 text-sm text-text-secondary">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 font-medium">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-secondary text-text-secondary font-medium">
                           {{ ((stats.ipv4BanCount / (stats.ipv4BanCount + stats.ipv6BanCount || 1)) * 100).toFixed(1) }}% of total bans
                         </span>
                       </div>
@@ -252,29 +274,27 @@
               </div>
 
               <!-- IPv6 Banlist -->
-              <div class="bg-surface rounded-xl shadow-sm border-2 border-primary-200 dark:border-primary-800 overflow-hidden">
-                <div class="bg-surface-secondary px-6 py-4 border-b border-primary-200 dark:border-primary-700">
-                  <div class="flex items-center justify-between">
-                    <div class="flex items-center space-x-3">
-                      <div class="p-2 bg-primary-600 rounded-lg">
-                        <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                        </svg>
-                      </div>
-                      <div>
-                        <h4 class="text-lg font-bold text-text">IPv6 Banlist</h4>
-                        <p class="text-sm text-text-secondary">Active IPv6 bans</p>
-                      </div>
+              <div class="card rounded-xl shadow-sm overflow-hidden">
+                <div class="bg-surface-secondary px-6 py-4 border-b border-border">
+                  <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-surface-tertiary rounded-lg">
+                      <svg class="h-6 w-6 text-error-600 dark:text-error-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h4 class="text-lg font-bold text-text">IPv6 Banlist</h4>
+                      <p class="text-sm text-text-secondary">Active IPv6 bans</p>
                     </div>
                   </div>
                 </div>
                 <div class="p-8">
                   <div class="text-center">
-                    <p class="text-6xl font-extrabold text-primary-600 dark:text-primary-400">{{ formatNumber(stats.ipv6BanCount) }}</p>
+                    <p class="text-6xl font-extrabold text-error-600 dark:text-error-400">{{ formatNumber(stats.ipv6BanCount) }}</p>
                     <p class="mt-3 text-sm font-medium text-text-secondary uppercase tracking-wide">Banned IPv6 Addresses</p>
                     <div class="mt-6 pt-6 border-t border-border">
                       <div class="flex items-center justify-center space-x-2 text-sm text-text-secondary">
-                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-300 font-medium">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-secondary text-text-secondary font-medium">
                           {{ ((stats.ipv6BanCount / (stats.ipv4BanCount + stats.ipv6BanCount || 1)) * 100).toFixed(1) }}% of total bans
                         </span>
                       </div>
@@ -722,19 +742,19 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Critical</p>
-                      <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
+                      <p class="mt-3 text-4xl font-bold text-error-600 dark:text-error-400 tabular-nums">
                         {{ computedSuricataStats.alerts_critical }}
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 bg-surface-secondary rounded-lg">
+                        <ExclamationTriangleIcon class="h-7 w-7 text-error-600 dark:text-error-400" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-text-secondary truncate">Highest severity threats</p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1 bg-error-500"></div>
               </div>
 
               <!-- High Severity Alerts -->
@@ -743,19 +763,19 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">High</p>
-                      <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
+                      <p class="mt-3 text-4xl font-bold text-warning-600 dark:text-warning-400 tabular-nums leading-tight">
                         {{ computedSuricataStats.alerts_high }}
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 bg-surface-secondary rounded-lg">
+                        <ExclamationTriangleIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-text-secondary truncate">High priority threats</p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1 bg-warning-500"></div>
               </div>
 
               <!-- Medium Severity Alerts -->
@@ -764,19 +784,19 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Medium</p>
-                      <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
+                      <p class="mt-3 text-4xl font-bold text-info-600 dark:text-info-400 tabular-nums leading-tight">
                         {{ computedSuricataStats.alerts_medium }}
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <BellIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 bg-surface-secondary rounded-lg">
+                        <BellIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-text-secondary truncate">Moderate threats</p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1 bg-info-500"></div>
               </div>
 
               <!-- Low Severity Alerts -->
@@ -785,19 +805,19 @@
                   <div class="flex items-start justify-between">
                     <div class="flex-1 min-w-0">
                       <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Low</p>
-                      <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums">
+                      <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">
                         {{ computedSuricataStats.alerts_low }}
                       </p>
                     </div>
                     <div class="flex-shrink-0 ml-4">
-                      <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                        <BellIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                      <div class="p-2.5 bg-surface-secondary rounded-lg">
+                        <BellIcon class="h-7 w-7 text-text-secondary" />
                       </div>
                     </div>
                   </div>
                   <p class="text-xs text-text-secondary truncate">Low priority events</p>
                 </div>
-                <div class="h-1 bg-primary-500"></div>
+                <div class="h-1 bg-surface-tertiary"></div>
               </div>
             </div>
           </div>
@@ -1895,7 +1915,7 @@
 
         <!-- Geo Tab -->
         <div v-show="activeTab === 'geo'">
-          <GeoMap />
+          <GeoMap :selectedAgentId="selectedAgentId" />
         </div>
       </template>
     </div>
@@ -2341,6 +2361,13 @@ const tooltipTargetElement = ref(null)
 
 const isLoading = ref(true)
 const isRefreshing = ref(false)
+
+// Global agent filter (agent_id based)
+const selectedAgentId = ref('')
+const filteredAgents = computed(() => {
+  if (!selectedAgentId.value) return agents.value
+  return agents.value.filter(a => a.id === selectedAgentId.value)
+})
 const isLoadingHistory = ref(false)
 const isSubmitting = ref(false)
 const showAddBanModal = ref(false)
@@ -2452,9 +2479,11 @@ const isLoadingCategories = ref(false)
 
 // Filtered Suricata alerts based on selected severities (time range handled by backend API)
 const filteredSuricataAlerts = computed(() => {
-  // Backend now handles time filtering via API parameter
-  // Only apply severity filter client-side
   return suricataAlerts.value.filter(alert => {
+    // Agent filter
+    if (selectedAgentId.value && alert.agent_id !== selectedAgentId.value) {
+      return false
+    }
     // Severity filter
     if (selectedSeverities.value.length > 0) {
       const severity = alert.severity?.toLowerCase() || 'unknown'
@@ -2462,7 +2491,6 @@ const filteredSuricataAlerts = computed(() => {
         return false
       }
     }
-
     return true
   })
 })
@@ -2489,9 +2517,8 @@ const computedSuricataStats = computed(() => {
     total_alerts: 0
   }
 
-  // Count alerts by severity from ALL loaded alerts
-  // Backend already filtered by time range, so no client-side time filtering needed
-  suricataAlerts.value.forEach(alert => {
+  // Count alerts by severity from filtered alerts (respects agent filter)
+  filteredSuricataAlerts.value.forEach(alert => {
     const severity = alert.severity?.toLowerCase() || 'unknown'
     if (severity === 'critical') stats.alerts_critical++
     else if (severity === 'high') stats.alerts_high++
@@ -2865,10 +2892,21 @@ const hideTooltip = () => {
 // Load ONLY quick aggregated stats (fast DB queries) - no alerts/decisions
 const loadQuickStats = async () => {
   try {
-    // Load agents/servers
-    const serversData = await apiRequest('/api/servers')
-    agents.value = serversData || []
-    stats.value.totalAgents = agents.value.length
+    // Load agents/servers (only reload if not already loaded -- filter change doesn't need to reload agents)
+    if (agents.value.length === 0) {
+      const serversData = await apiRequest('/api/servers')
+      agents.value = serversData || []
+    }
+    stats.value.totalAgents = filteredAgents.value.length
+
+    // Reset stats before re-aggregation
+    stats.value.totalBans = 0
+    stats.value.blockedIPs = 0
+    stats.value.ipv4Count = 0
+    stats.value.ipv6Count = 0
+    stats.value.ipv4BanCount = 0
+    stats.value.ipv6BanCount = 0
+    stats.value.recentAlerts = 0
 
     // Use lightweight COUNT APIs for instant metrics display
     let totalBans = 0
@@ -2877,7 +2915,7 @@ const loadQuickStats = async () => {
     let totalIPv6 = 0
     let totalSuricataAlerts = 0
 
-    const statsPromises = agents.value.map(async (agent) => {
+    const statsPromises = filteredAgents.value.map(async (agent) => {
       try {
         // Parallel COUNT-only queries (ultra-fast <50ms each)
         const [crowdsecStats, decisionsStats, suricataStats] = await Promise.all([
@@ -2939,11 +2977,14 @@ const loadQuickStats = async () => {
 // Load detailed data (alerts, decisions) - LAZY after quick stats
 const loadDetailedSecurityData = async () => {
   try {
+    // Reset before re-loading
+    alerts.value = []
+    decisions.value = []
     const allAlerts = []
     const allDecisions = []
 
     // Load alerts and decisions in parallel
-    const detailDataPromises = agents.value.map(async (agent) => {
+    const detailDataPromises = filteredAgents.value.map(async (agent) => {
       try {
         const [alertsData, decisionsData] = await Promise.all([
           apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=0`),
@@ -3026,7 +3067,7 @@ const loadSecurityData = async () => {
 // Load Suricata/IDS data from all agents using Web Worker
 const loadSuricataData = async () => {
   try {
-    if (agents.value.length === 0) {
+    if (filteredAgents.value.length === 0) {
       console.error('[DEBUG] loadSuricataData: EXITING EARLY - No agents loaded!')
       return
     }
@@ -3046,8 +3087,8 @@ const loadSuricataData = async () => {
 
     // Use Web Worker for background loading (non-blocking)
     const apiTimeRange = mapTimeRangeToAPI(selectedTimeRangeIntrusion.value)
-    console.log('[SecurityView] Loading Suricata alerts via Web Worker for', agents.value.length, 'agents', 'with time range:', selectedTimeRangeIntrusion.value, '(API:', apiTimeRange + ')')
-    await loadSuricataAlertsForAgents(agents.value, token, apiUrl, 0, apiTimeRange)
+    console.log('[SecurityView] Loading Suricata alerts via Web Worker for', filteredAgents.value.length, 'agents', 'with time range:', selectedTimeRangeIntrusion.value, '(API:', apiTimeRange + ')')
+    await loadSuricataAlertsForAgents(filteredAgents.value, token, apiUrl, 0, apiTimeRange)
 
     // Web Worker populates workerSuricataAlerts - copy to local suricataAlerts
     // Add agent_name to each alert for display
@@ -3077,14 +3118,14 @@ const loadSuricataData = async () => {
 
 // Load Top Categories
 const loadTopCategories = async () => {
-  if (!agents.value || agents.value.length === 0) {
+  if (!filteredAgents.value || filteredAgents.value.length === 0) {
     return
   }
 
   isLoadingCategories.value = true
   try {
-    // Use first agent for now - API endpoint requires agent_id
-    const agentId = agents.value[0].id
+    // Use first filtered agent - API endpoint requires agent_id
+    const agentId = filteredAgents.value[0].id
     const response = await apiRequest(
       `/api/v1/admin/agent/${agentId}/taxonomy/top-categories?source=${selectedCategorySource.value}`
     )
@@ -3108,8 +3149,12 @@ const calculateTopScenarios = (alertsList) => {
   const now = new Date()
   const timeRangeMs = getTimeRangeMs(selectedTimeRange.value)
 
-  // Filter decisions based on time range and data source
+  // Filter decisions based on agent, time range and data source
   const filteredDecisions = decisions.value.filter(d => {
+    // Agent filter
+    if (selectedAgentId.value && d.agent_id !== selectedAgentId.value) {
+      return false
+    }
     // Apply time filter
     if (d.created_at) {
       const createdAt = new Date(d.created_at)
@@ -3174,7 +3219,7 @@ const calculateTopScenarios = (alertsList) => {
 
 // Load CrowdSec history data (aggregate from all agents)
 const loadCrowdSecHistory = async () => {
-  if (agents.value.length === 0) {
+  if (filteredAgents.value.length === 0) {
     historyData.value = []
     return
   }
@@ -3190,9 +3235,10 @@ const loadCrowdSecHistory = async () => {
     }
 
     // Use new endpoint that queries crowdsec_decisions table directly with origin filter
-    // This endpoint aggregates across ALL agents automatically
+    // Aggregated decisions history with optional agent filter
+    const agentParam = selectedAgentId.value ? `&agent_id=${selectedAgentId.value}` : ''
     const data = await apiRequest(
-      `/api/v1/admin/crowdsec/decisions/history?range=${selectedTimeRange.value}&origin=${originFilter}`,
+      `/api/v1/admin/crowdsec/decisions/history?range=${selectedTimeRange.value}&origin=${originFilter}${agentParam}`,
       { method: 'GET' }
     )
 
@@ -3253,14 +3299,14 @@ const loadCrowdSecHistory = async () => {
 
 // Load Suricata statistics/history data (aggregate from all agents)
 const loadSuricataHistory = async () => {
-  if (agents.value.length === 0) {
+  if (filteredAgents.value.length === 0) {
     suricataHistoryData.value = []
     return
   }
 
   try {
-    // Use ALL agents - query all and let API return empty if Suricata not available
-    const agentsWithSuricata = agents.value
+    // Use filtered agents - query and let API return empty if Suricata not available
+    const agentsWithSuricata = filteredAgents.value
 
     if (agentsWithSuricata.length === 0) {
       suricataHistoryData.value = []
@@ -3507,11 +3553,14 @@ const timeGranularityLabel = computed(() => {
 // Refresh all data
 const refreshAll = async () => {
   isRefreshing.value = true
+  // Force spinner stop after 5s regardless of what happens
+  const spinnerTimeout = setTimeout(() => { isRefreshing.value = false }, 5000)
   try {
-    await Promise.all([loadSecurityData(), loadSuricataData(), loadHistory()])
+    await Promise.allSettled([loadSecurityData(), loadSuricataData(), loadHistory()])
   } catch (error) {
     console.error('Failed to refresh security data:', error)
   } finally {
+    clearTimeout(spinnerTimeout)
     isRefreshing.value = false
   }
 }
@@ -3880,8 +3929,8 @@ const runSecurityAudit = async () => {
     let criticalAlerts = 0
     let highAlerts = 0
 
-    // Fetch Suricata statistics for 7 days from all agents
-    for (const agent of agents.value) {
+    // Fetch Suricata statistics for 7 days from filtered agents
+    for (const agent of filteredAgents.value) {
       try {
         const statsResponse = await apiRequest(
           `/api/v1/admin/suricata/alert-statistics?agent_id=${agent.id}&time_range=7d`
@@ -3940,10 +3989,16 @@ const runSecurityAudit = async () => {
     // 1c. Response Rate - How many attackers got banned? (+50 points max)
     checksPerformed++
     const activeBans = stats.value.totalBans || 0
-    const suricataBans = crowdsecBans.value.filter(b => b.origin === 'suricata').length
+    const agentFilteredBans = selectedAgentId.value
+      ? crowdsecBans.value.filter(b => b.origin === 'suricata' && b.agent_id === selectedAgentId.value)
+      : crowdsecBans.value.filter(b => b.origin === 'suricata')
+    const suricataBans = agentFilteredBans.length
 
-    // Get unique attacker IPs from loaded alerts (use existing suricataAlerts for efficiency)
-    const uniqueAttackerIPs = new Set(suricataAlerts.value.map(a => a.src_ip)).size
+    // Get unique attacker IPs from filtered alerts
+    const agentFilteredAlerts = selectedAgentId.value
+      ? suricataAlerts.value.filter(a => a.agent_id === selectedAgentId.value)
+      : suricataAlerts.value
+    const uniqueAttackerIPs = new Set(agentFilteredAlerts.map(a => a.src_ip)).size
     const responseRate = uniqueAttackerIPs > 0
       ? Math.min(100, Math.round((activeBans / uniqueAttackerIPs) * 100))
       : (activeBans > 0 ? 100 : 0)

@@ -67,16 +67,19 @@ export async function listFlows(params?: {
   }
 }
 
-export async function getTopDestinations(timeRange?: string): Promise<TopDestination[]> {
+export async function getTopDestinations(timeRange?: string, agentId?: string, protocol?: string): Promise<TopDestination[]> {
   const params: Record<string, string> = {}
   if (timeRange) params.time_range = timeRange
+  if (agentId) params.agent_id = agentId
+  if (protocol) params.protocol = protocol
   const response = await apiRequest(`${BASE}/top-destinations`, { params })
   return response.destinations || []
 }
 
-export async function getTopSources(timeRange?: string): Promise<TopSource[]> {
+export async function getTopSources(timeRange?: string, agentId?: string): Promise<TopSource[]> {
   const params: Record<string, string> = {}
   if (timeRange) params.time_range = timeRange
+  if (agentId) params.agent_id = agentId
   const response = await apiRequest(`${BASE}/top-sources`, { params })
   return response.sources || []
 }
@@ -88,9 +91,11 @@ export async function getFlowsByAgent(agentId: string, timeRange?: string): Prom
   return response.flows || []
 }
 
-export async function getFlowSummary(timeRange?: string): Promise<FlowSummary> {
+export async function getFlowSummary(timeRange?: string, agentId?: string, protocol?: string): Promise<FlowSummary> {
   const params: Record<string, string> = {}
   if (timeRange) params.time_range = timeRange
+  if (agentId) params.agent_id = agentId
+  if (protocol) params.protocol = protocol
   const response = await apiRequest(`${BASE}/summary`, { params })
   return response.summary
 }

@@ -261,11 +261,12 @@ func (g *Gateway) handleGetDecisionsHistory(w http.ResponseWriter, r *http.Reque
 
 	// Parse origin filter (crowdsec, suricata, or empty for all)
 	origin := r.URL.Query().Get("origin")
+	agentID := r.URL.Query().Get("agent_id")
 
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 
 	// Get time-series counts from crowdsec_decisions table
-	history, err := repo.GetDecisionsHistoryByOrigin(timeRange.from, timeRange.to, timeRange.interval, origin)
+	history, err := repo.GetDecisionsHistoryByOrigin(timeRange.from, timeRange.to, timeRange.interval, origin, agentID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get decisions history: %v", err)
 		http.Error(w, "Failed to get decisions history", http.StatusInternalServerError)
