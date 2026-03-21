@@ -8,10 +8,10 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connect Clients</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
+              <p class="mt-3 text-4xl font-bold text-primary-600 dark:text-primary-400 tabular-nums leading-tight">{{ stats.total }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+              <div class="p-2.5 bg-surface-secondary rounded-lg">
                 <DevicePhoneMobileIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
               </div>
             </div>
@@ -27,17 +27,17 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Connected</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.connected }}</p>
+              <p class="mt-3 text-4xl font-bold text-success-600 dark:text-success-400 tabular-nums leading-tight">{{ stats.connected }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+              <div class="p-2.5 bg-surface-secondary rounded-lg">
+                <CheckCircleIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Active connections</p>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="h-1 bg-success-500"></div>
       </div>
 
       <!-- Disconnected -->
@@ -46,17 +46,17 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Disconnected</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.disconnected }}</p>
+              <p class="mt-3 text-4xl font-bold text-danger-600 dark:text-danger-400 tabular-nums leading-tight">{{ stats.disconnected }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <XCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+              <div class="p-2.5 bg-surface-secondary rounded-lg">
+                <XCircleIcon class="h-7 w-7 text-danger-600 dark:text-danger-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">Offline devices</p>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="h-1 bg-danger-500"></div>
       </div>
 
       <!-- Enrollment Tokens -->
@@ -65,17 +65,17 @@
           <div class="flex items-start justify-between">
             <div class="flex-1 min-w-0">
               <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Enrollment Tokens</p>
-              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ tokenStats.active }}</p>
+              <p class="mt-3 text-4xl font-bold text-secondary-600 dark:text-secondary-400 tabular-nums leading-tight">{{ tokenStats.active }}</p>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
-                <KeyIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+              <div class="p-2.5 bg-surface-secondary rounded-lg">
+                <KeyIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
               </div>
             </div>
           </div>
           <p class="text-xs text-text-secondary truncate">{{ tokenStats.total }} total, {{ tokenStats.used }} used</p>
         </div>
-        <div class="h-1 bg-primary-500"></div>
+        <div class="h-1 bg-secondary-500"></div>
       </div>
     </div>
 
@@ -396,9 +396,12 @@
                   <code class="text-sm font-mono text-text">{{ extractPeerIP(peer) || '-' }}</code>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div v-if="peer.endpoint" class="flex items-center space-x-2">
+                  <div v-if="peer.endpoint" class="flex items-center space-x-2 cursor-pointer"
+                    @mouseenter="showTooltip($event, peer.endpoint)"
+                    @mouseleave="hideTooltip"
+                  >
                     <FlagIcon
-                      v-if="geolocationAvailable && getGeoData(peer.endpoint)"
+                      v-if="(props.geolocationAvailable || geolocationAvailable) && getGeoData(peer.endpoint)"
                       :country-code="getGeoData(peer.endpoint)?.country_code"
                       :show-tooltip="false"
                       size="lg"
@@ -498,9 +501,12 @@
                 </div>
               </dd>
               <dd class="mt-3 text-xs text-text-secondary">
-                <div v-if="peer.endpoint" class="flex items-center justify-center space-x-2">
+                <div v-if="peer.endpoint" class="flex items-center justify-center space-x-2 cursor-pointer"
+                  @mouseenter="showTooltip($event, peer.endpoint)"
+                  @mouseleave="hideTooltip"
+                >
                   <FlagIcon
-                    v-if="geolocationAvailable && getGeoData(peer.endpoint)"
+                    v-if="(props.geolocationAvailable || geolocationAvailable) && getGeoData(peer.endpoint)"
                     :country-code="getGeoData(peer.endpoint)?.country_code"
                     :show-tooltip="false"
                     size="md"
@@ -1062,6 +1068,13 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Geolocation Tooltip -->
+    <GeolocationTooltip
+      :geo-data="tooltipGeoData"
+      :target-element="tooltipTargetElement"
+      :is-visible="tooltipVisible"
+    />
   </div>
 </template>
 
@@ -1092,6 +1105,7 @@ import { ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
+import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { useToast } from '@/composables/useToast'
 import { useDialog } from '@/composables/useDialog'
@@ -1140,11 +1154,13 @@ const props = defineProps<{
   interfaces: InterfaceInfo[]
   loading: boolean
   gatewayUrl: string
+  geoDataCache?: Map<string, any>
+  geolocationAvailable?: boolean
 }>()
 
 const emit = defineEmits(['edit-peer', 'delete-peer', 'manage-routing'])
 
-const { geolocationAvailable, lookupIP, batchLookupIPs } = useGeolocation()
+const { geolocationAvailable, lookupIP, batchLookupIPs, checkGeolocationStatus } = useGeolocation()
 const { showToast } = useToast()
 const { showConfirm } = useDialog()
 
@@ -1392,8 +1408,27 @@ const formatTimeRemaining = (expiresAt: string): string => {
 }
 
 // Get geolocation data for an endpoint IP
+// Tooltip state
+const tooltipVisible = ref(false)
+const tooltipGeoData = ref<any>(null)
+const tooltipTargetElement = ref<any>(null)
+
+const showTooltip = (event: MouseEvent, endpoint: string | null) => {
+  const geoData = getGeoData(endpoint)
+  if (!geoData) return
+  tooltipGeoData.value = geoData
+  tooltipTargetElement.value = event.currentTarget
+  tooltipVisible.value = true
+}
+
+const hideTooltip = () => {
+  tooltipVisible.value = false
+  tooltipGeoData.value = null
+  tooltipTargetElement.value = null
+}
+
 const getGeoData = (endpoint: string | null) => {
-  if (!endpoint || !geolocationAvailable.value) return null
+  if (!endpoint) return null
   let ip = endpoint
   if (ip.startsWith('[')) {
     const match = ip.match(/^\[([^\]]+)\]/)
@@ -1401,6 +1436,10 @@ const getGeoData = (endpoint: string | null) => {
   } else {
     const lastColon = ip.lastIndexOf(':')
     if (lastColon !== -1) ip = ip.substring(0, lastColon)
+  }
+  // Use parent's geo cache if provided (more reliable - already loaded)
+  if (props.geoDataCache) {
+    return props.geoDataCache.get(ip) || null
   }
   return geolocationData.value.get(ip) || null
 }
@@ -1448,6 +1487,7 @@ const createToken = async () => {
     createdToken.value = result
     tokens.value.unshift(result)
     showToast('Enrollment token created', 'success')
+    window.dispatchEvent(new CustomEvent('connect-clients-changed'))
   } catch (e: any) {
     showToast(e.message || 'Failed to create token', 'error')
   }
@@ -1554,9 +1594,22 @@ const copyInstallCommand = (tokenValue: string) => {
 }
 
 // Load tokens and geo data on mount
-onMounted(() => {
+onMounted(async () => {
   loadTokens()
-  loadGeoData()
+  await checkGeolocationStatus()
+  if (connectPeers.value.length > 0) {
+    loadGeoData()
+  }
+})
+
+// Reload geo data when peers arrive or change
+watch(() => connectPeers.value.length, async (newLen) => {
+  if (newLen > 0) {
+    if (!geolocationAvailable.value) {
+      await checkGeolocationStatus()
+    }
+    loadGeoData()
+  }
 })
 
 // Expose methods for parent component

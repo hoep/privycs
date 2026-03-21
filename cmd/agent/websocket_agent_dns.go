@@ -95,6 +95,11 @@ func (w *WebSocketAgent) handleDNSConfigSync(msg *GatewayMessage) {
 	// it has no physical interface (uses xfrm), so routes must be added explicitly.
 	w.ensureVPNSubnetRoutesInTable100()
 
+	// Ensure dnsmasq has sufficient file descriptors. With bind-dynamic and many
+	// overlay namespaces (124+ VETH interfaces), dnsmasq opens 294+ sockets.
+	// The default LimitNOFILE=1024 causes DNS failures under load.
+	ensureDnsmasqFDLimit()
+
 	// Block external DNS queries to dnsmasq on port 53. Without this, dnsmasq
 	// is exposed as an open resolver on the public IP and gets abused for DNS
 	// amplification attacks, overwhelming upstream DNS and causing VPN DNS failures.

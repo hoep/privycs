@@ -1,96 +1,546 @@
-# Connectivity & DNS API
+# Connectivity and DNS API
 
-## Networks
-`GET /api/v1/networks` (Auth) - List networks
-`POST /api/v1/networks` (Admin) - Create: {"name": "string", "cidr": "10.0.0.0/24", "type": "datacenter|office|cloud_vpc|vpn_subnet|...", "location": "string", "description": "string", "vlan_id": 1-4094, "active": bool}
-`PUT /api/v1/networks/{id}` (Admin)
-`DELETE /api/v1/networks/{id}` (Admin)
+Endpoints for managing networks, services, site-to-site links, and web access resources.
 
-## Network Groups
-`GET/POST /api/v1/network-groups` (Auth/Admin)
-`PUT/DELETE /api/v1/network-groups/{id}` (Admin)
+---
 
-## Domain Routing
+## List Networks
 
-### List Groups
-`GET /api/v1/domain-routing/agents/{agentId}/groups` (Auth)
+Retrieve all configured networks.
 
-### Create Group
-`POST /api/v1/domain-routing/agents/{agentId}/groups` (Admin)
-Request: {"group_name": "string (required)", "description": "string", "exit_protocol": "string (required)", "exit_id": int (required), "enabled": bool, "dns_intercept_enabled": bool, "auto_resolve_enabled": bool, "conntrack_discovery_enabled": bool}
+`GET /api/v1/networks` **Auth**
 
-### Add Rule
-`POST /api/v1/domain-routing/groups/{id}/rules` (Admin)
-Request: {"domain_pattern": "*.netflix.com", "rule_type": "string"}
+```bash
+curl -X GET "YOUR_API_URL/api/v1/networks" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/networks',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+curl_close($ch);
 
-### Update/Delete Group
-`PUT/DELETE /api/v1/domain-routing/groups/{id}` (Admin)
+$networks = json_decode($response, true);
+foreach ($networks as $net) {
+    echo $net['name'] . ' - ' . $net['cidr'] . "\n";
+}
+```
+```perl
+use LWP::UserAgent;
+use JSON;
 
-### Delete Rule
-`DELETE /api/v1/domain-routing/groups/{groupId}/rules/{ruleId}` (Admin)
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    GET => 'YOUR_API_URL/api/v1/networks'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
 
-### Presets
-`GET /api/v1/domain-routing/presets` (Auth)
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $networks = decode_json($res->content);
+    for my $net (@$networks) {
+        print "$net->{name} - $net->{cidr}\n";
+    }
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/networks`, {
+  headers: {
+    Authorization: "Bearer YOUR_TOKEN",
+  },
+});
+const networks = await response.json();
+networks.forEach((net) => console.log(net.name, net.cidr));
+```
 
-### Create From Preset
-`POST /api/v1/domain-routing/agents/{agentId}/from-preset` (Admin)
-Request: {"preset": "string", "template_id": int, "exit_protocol": "string", "exit_id": int}
+---
 
-### Test Routing
-`POST /api/v1/domain-routing/test` (Admin)
+## Create Network
 
-## Service Discovery
-`GET /api/v1/services` (Auth) - Query: network_id, status (healthy/unhealthy/unknown), search
-`POST /api/v1/services` (Admin) - Create: {"network_id": "string (required)", "service_name": "string (required)", "dns_name": "string", "protocol": "tcp|udp|http|https|grpc (required)", "port": 1-65535 (required), "internal_ip": "string (required)", "health_check_type": "none|http|tcp|udp", "health_check_path": "/healthz", "health_check_interval_seconds": 30, "health_check_timeout_seconds": 5, "description": "string", "tags": ["string"]}
-`GET/PUT/DELETE /api/v1/services/{id}` (Auth/Admin)
+Create a new network definition.
 
-## Route Templates
-`GET/POST /api/v1/route-templates` (Auth/Admin)
-`GET/PUT/DELETE /api/v1/route-templates/{id}` (Auth/Admin)
+`POST /api/v1/networks` **Admin**
 
-## Route Assignments
-`GET/POST /api/v1/route-assignments` (Auth/Admin)
-`PUT/DELETE /api/v1/route-assignments/{id}` (Admin)
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | string | Network name |
+| `cidr` | string | Network CIDR block, e.g. `10.50.0.0/24` |
+| `type` | string | Network type |
+| `description` | string | Network description |
 
-## Site-to-Site
-`POST /api/v1/site-to-site/quick-link` (Admin)
-Request: {"site_a": {"agent_id": "string", "subnet": "CIDR", "lan_networks": ["CIDR"]}, "site_b": {...}, "link_name": "string", "persistent_keepalive": 25, "mtu": 1420}
-`GET /api/v1/site-to-site/links` (Auth)
-`GET /api/v1/site-to-site/links/{id}` (Auth)
-`DELETE /api/v1/site-to-site/links/{id}` (Admin)
-`GET /api/v1/site-to-site/links/{id}/status` (Auth)
-`GET /api/v1/site-to-site/available-agents` (Auth)
+```bash
+curl -X POST "YOUR_API_URL/api/v1/networks" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Office LAN",
+    "cidr": "10.50.0.0/24",
+    "type": "lan",
+    "description": "Main office local network"
+  }'
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/networks',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS     => json_encode([
+        'name'        => 'Office LAN',
+        'cidr'        => '10.50.0.0/24',
+        'type'        => 'lan',
+        'description' => 'Main office local network',
+    ]),
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
 
-## Web Access
-`GET /api/v1/web-access/stats` (Auth) - Dashboard stats
-`GET/POST /api/v1/web-access/domains` (Auth/Admin)
-`PUT/DELETE /api/v1/web-access/domains/{id}` (Admin)
-`GET/POST /api/v1/web-access/resources` (Auth/Admin) - Create: {"name": "string", "subdomain": "string", "target_host": "string", "target_port": int, "target_protocol": "http|https", "health_check_path": "string", "health_check_interval": int, "domain_id": int}
-`PUT/DELETE /api/v1/web-access/resources/{id}` (Admin)
-`POST /api/v1/web-access/resources/{id}/toggle` (Admin)
-`POST /api/v1/web-access/resources/{id}/health-check` (Admin)
+echo "HTTP $httpCode\n";
+$network = json_decode($response, true);
+echo "Created network: " . $network['id'] . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
 
-## DNS Settings
-`GET /api/v1/settings/dns` (Admin)
-Response: coredns_port, bind_mode (all/private/localhost), domain_suffix, internal_dns_records [{domain, ip_address}]
-`PUT /api/v1/settings/dns` (Admin)
-Same fields as response.
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => 'YOUR_API_URL/api/v1/networks'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+$req->header('Content-Type'  => 'application/json');
+$req->content(encode_json({
+    name        => 'Office LAN',
+    cidr        => '10.50.0.0/24',
+    type        => 'lan',
+    description => 'Main office local network',
+}));
 
-## Per-Agent DNS
-`GET /api/v1/sites/{agent_id}/dns` (Admin)
-`POST /api/v1/sites/{agent_id}/dns` (Admin) - {"upstream_servers": ["IP (required)"], "enable_dnssec": bool, "enable_caching": bool, "cache_ttl": int}
-`PUT /api/v1/sites/{agent_id}/dns` (Admin)
-`DELETE /api/v1/sites/{agent_id}/dns` (Admin)
-`POST /api/v1/sites/{agent_id}/dns/sync` (Admin) - Trigger sync
-`GET /api/v1/sites/{agent_id}/dns/metrics` (Admin)
-`GET /api/v1/sites/{agent_id}/dns/audit` (Admin)
-`GET /api/v1/dns/configs` (Admin) - All agents
-`GET /api/v1/dns/metrics` (Admin)
-`GET /api/v1/dns/lookup` (Admin) - Query: domain
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $network = decode_json($res->content);
+    print "Created network: $network->{id}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/networks`, {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer YOUR_TOKEN",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    name: "Office LAN",
+    cidr: "10.50.0.0/24",
+    type: "lan",
+    description: "Main office local network",
+  }),
+});
+const network = await response.json();
+console.log("Created network:", network.id);
+```
 
-## NAT Traversal
-`GET /api/v1/nat-traversal/config` (Admin) - stun_enabled, stun_port, turn_enabled, turn details
-`PUT /api/v1/nat-traversal/config` (Admin) - Update config. Ports 1-65535, min < max.
-`GET /api/v1/nat-traversal/status` (Admin) - server_running, active_allocations, total_bytes_relayed, uptime_seconds
-`POST /api/v1/nat-traversal/credentials` (Admin) - Generate TURN credential: {"agent_id": "string"} -> {username, password, expires_at}
-`GET /api/v1/nat-traversal/sessions` (Admin) - Query: agent_id
+---
+
+## Create Service
+
+Register a new network service for monitoring and access control.
+
+`POST /api/v1/services` **Admin**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `network_id` | integer | Parent network ID |
+| `service_name` | string | Service display name |
+| `protocol` | string | Protocol, e.g. `tcp`, `udp` |
+| `port` | integer | Service port number |
+| `internal_ip` | string | Internal IP of the service host |
+| `health_check_type` | string | Health check method, e.g. `tcp`, `http`, `icmp` |
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/services" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "network_id": 1,
+    "service_name": "Web Server",
+    "protocol": "tcp",
+    "port": 443,
+    "internal_ip": "10.50.0.10",
+    "health_check_type": "http"
+  }'
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/services',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS     => json_encode([
+        'network_id'        => 1,
+        'service_name'      => 'Web Server',
+        'protocol'          => 'tcp',
+        'port'              => 443,
+        'internal_ip'       => '10.50.0.10',
+        'health_check_type' => 'http',
+    ]),
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+echo "HTTP $httpCode\n";
+$service = json_decode($response, true);
+echo "Created service: " . $service['id'] . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => 'YOUR_API_URL/api/v1/services'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+$req->header('Content-Type'  => 'application/json');
+$req->content(encode_json({
+    network_id        => 1,
+    service_name      => 'Web Server',
+    protocol          => 'tcp',
+    port              => 443,
+    internal_ip       => '10.50.0.10',
+    health_check_type => 'http',
+}));
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $service = decode_json($res->content);
+    print "Created service: $service->{id}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/services`, {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer YOUR_TOKEN",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    network_id: 1,
+    service_name: "Web Server",
+    protocol: "tcp",
+    port: 443,
+    internal_ip: "10.50.0.10",
+    health_check_type: "http",
+  }),
+});
+const service = await response.json();
+console.log("Created service:", service.id);
+```
+
+---
+
+## Create Quick Site-to-Site Link
+
+Establish a site-to-site VPN link between two agents with a single request.
+
+`POST /api/v1/site-to-site/quick-link` **Admin**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `site_a` | object | First site configuration |
+| `site_a.agent_id` | string | Agent ID for site A |
+| `site_a.lan_networks` | array | LAN CIDRs to route at site A |
+| `site_b` | object | Second site configuration |
+| `site_b.agent_id` | string | Agent ID for site B |
+| `site_b.lan_networks` | array | LAN CIDRs to route at site B |
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/site-to-site/quick-link" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "site_a": {
+      "agent_id": "agent-001",
+      "lan_networks": ["192.168.1.0/24", "10.10.0.0/16"]
+    },
+    "site_b": {
+      "agent_id": "agent-002",
+      "lan_networks": ["192.168.2.0/24"]
+    }
+  }'
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/site-to-site/quick-link',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS     => json_encode([
+        'site_a' => [
+            'agent_id'     => 'agent-001',
+            'lan_networks' => ['192.168.1.0/24', '10.10.0.0/16'],
+        ],
+        'site_b' => [
+            'agent_id'     => 'agent-002',
+            'lan_networks' => ['192.168.2.0/24'],
+        ],
+    ]),
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+echo "HTTP $httpCode\n";
+$link = json_decode($response, true);
+echo "Link ID: " . $link['id'] . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => 'YOUR_API_URL/api/v1/site-to-site/quick-link'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+$req->header('Content-Type'  => 'application/json');
+$req->content(encode_json({
+    site_a => {
+        agent_id     => 'agent-001',
+        lan_networks => ['192.168.1.0/24', '10.10.0.0/16'],
+    },
+    site_b => {
+        agent_id     => 'agent-002',
+        lan_networks => ['192.168.2.0/24'],
+    },
+}));
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $link = decode_json($res->content);
+    print "Link ID: $link->{id}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(
+  `YOUR_API_URL/api/v1/site-to-site/quick-link`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer YOUR_TOKEN",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      site_a: {
+        agent_id: "agent-001",
+        lan_networks: ["192.168.1.0/24", "10.10.0.0/16"],
+      },
+      site_b: {
+        agent_id: "agent-002",
+        lan_networks: ["192.168.2.0/24"],
+      },
+    }),
+  }
+);
+const link = await response.json();
+console.log("Link ID:", link.id);
+```
+
+---
+
+## Web Access Resources
+
+List all web access (reverse proxy) resources available to the authenticated user.
+
+`GET /api/v1/web-access/resources` **Auth**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/web-access/resources" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/web-access/resources',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+curl_close($ch);
+
+$resources = json_decode($response, true);
+foreach ($resources as $r) {
+    echo $r['name'] . ' -> ' . $r['target_host'] . ':' . $r['target_port'] . "\n";
+}
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    GET => 'YOUR_API_URL/api/v1/web-access/resources'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $resources = decode_json($res->content);
+    for my $r (@$resources) {
+        print "$r->{name} -> $r->{target_host}:$r->{target_port}\n";
+    }
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/web-access/resources`, {
+  headers: {
+    Authorization: "Bearer YOUR_TOKEN",
+  },
+});
+const resources = await response.json();
+resources.forEach((r) =>
+  console.log(`${r.name} -> ${r.target_host}:${r.target_port}`)
+);
+```
+
+---
+
+## Create Web Access Resource
+
+Create a new web access reverse proxy resource with subdomain routing.
+
+`POST /api/v1/web-access/resources` **Admin**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | string | Resource display name |
+| `subdomain` | string | Subdomain prefix for routing |
+| `domain_id` | integer | Parent domain ID |
+| `target_host` | string | Backend host IP or hostname |
+| `target_port` | integer | Backend port |
+| `target_protocol` | string | Backend protocol: `http` or `https` |
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/web-access/resources" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Internal Wiki",
+    "subdomain": "wiki",
+    "domain_id": 1,
+    "target_host": "10.50.0.20",
+    "target_port": 8080,
+    "target_protocol": "http"
+  }'
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/web-access/resources',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS     => json_encode([
+        'name'            => 'Internal Wiki',
+        'subdomain'       => 'wiki',
+        'domain_id'       => 1,
+        'target_host'     => '10.50.0.20',
+        'target_port'     => 8080,
+        'target_protocol' => 'http',
+    ]),
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+echo "HTTP $httpCode\n";
+$resource = json_decode($response, true);
+echo "Created resource: " . $resource['name'] . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => 'YOUR_API_URL/api/v1/web-access/resources'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+$req->header('Content-Type'  => 'application/json');
+$req->content(encode_json({
+    name            => 'Internal Wiki',
+    subdomain       => 'wiki',
+    domain_id       => 1,
+    target_host     => '10.50.0.20',
+    target_port     => 8080,
+    target_protocol => 'http',
+}));
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $resource = decode_json($res->content);
+    print "Created resource: $resource->{name}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/web-access/resources`, {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer YOUR_TOKEN",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    name: "Internal Wiki",
+    subdomain: "wiki",
+    domain_id: 1,
+    target_host: "10.50.0.20",
+    target_port: 8080,
+    target_protocol: "http",
+  }),
+});
+const resource = await response.json();
+console.log("Created resource:", resource.name);
+```

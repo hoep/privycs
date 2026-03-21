@@ -1,135 +1,551 @@
 # WireGuard API
 
-## Interfaces
+Manage WireGuard VPN interfaces, peers, and key pairs. All endpoints require authentication. Endpoints marked **(Admin)** require an administrative role.
 
-### List Interfaces
-`GET /api/v1/interfaces` (Auth)
-Query: `agent_id`, `type`, `status`
-Returns array of interfaces with peer counts.
+---
 
-### Get Interface
-`GET /api/v1/interfaces/{id}` (Auth)
-Returns interface with full peers array.
+## List Interfaces
 
-### Create Interface
-`POST /api/v1/interfaces` (Admin)
-Request body fields (with json tags, types, and descriptions):
-- agent_id (string, required) - Target agent
-- interface_name (string, required) - e.g. "wg0", max 15 chars
-- interface_role (string) - server, routing, overlay, overlay_providers, overlay_clients
-- interface_mode (string) - server, client, hybrid
-- listen_port (int, required) - UDP port (1-65535)
-- private_key (string) - Auto-generated if omitted
-- public_key (string) - Derived from private_key if omitted
-- address (string[], required) - CIDR addresses e.g. ["10.8.0.1/24"]
-- dns (string[]) - DNS servers pushed to peers
-- mtu (int) - Default 1420
-- fw_mark (int) - Firewall mark for policy routing
-- table (string) - Routing table name or number
-- pre_up, post_up, pre_down, post_down (string) - Shell commands
-- description (string) - Human-readable note
-- autostart (bool) - Start on agent boot
-- overlay_provider_interface_id (int) - Parent overlay interface
-- overlay_routing_policy (string) - manual, geo, lowest_latency, round_robin
+Returns all WireGuard interfaces across all agents, including peer counts and current status.
 
-### Update Interface
-`PUT /api/v1/interfaces/{id}` (Admin)
-Same fields as create (all optional).
+**`GET /api/v1/interfaces`** &mdash; Requires Authentication
 
-### Delete Interface
-`DELETE /api/v1/interfaces/{id}` (Admin)
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/interfaces" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
 
-### Start/Stop/Restart
-`POST /api/v1/interfaces/{id}/start` (Admin)
-`POST /api/v1/interfaces/{id}/stop` (Admin)
-`POST /api/v1/interfaces/{id}/restart` (Admin)
+```php
+<?php
+$ch = curl_init('YOUR_API_URL/api/v1/interfaces');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
 
-### Interface Status
-`GET /api/v1/wireguard/interfaces/{interface_id}/status` (Admin)
+```perl
+use LWP::UserAgent;
+use JSON;
 
-### Interface Stats
-`GET /api/v1/vpn/interfaces/stats` (Auth)
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
 
-### Sync Peers
-`POST /api/v1/wireguard/interfaces/{interface_id}/sync` (Admin)
+my $res = $ua->get('YOUR_API_URL/api/v1/interfaces');
+my $data = decode_json($res->decoded_content);
+print $data;
+```
 
-## Peers
+```javascript
+const response = await fetch('YOUR_API_URL/api/v1/interfaces', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+});
+const data = await response.json();
+console.log(data);
+```
 
-### List Peers
-`GET /api/v1/interfaces/{id}/peers` (Auth)
+---
 
-### Create Peer
-`POST /api/v1/interfaces/{id}/peers` (Admin)
-Request body fields:
-- peer_name (string) - Display name
-- peer_type (string) - desktop, laptop, phone, tablet, server, router, iot, other
-- public_key (string, required) - WireGuard public key (44 chars base64)
-- private_key (string) - Stored encrypted (AES-256-GCM)
-- wg_interface_ip (string) - Client IPv4 with CIDR e.g. "10.8.0.2/32"
-- wg_interface_ipv6 (string) - Client IPv6
-- tunnel_type (string) - "full" or "split"
-- server_networks (string) - Comma-separated CIDRs for split tunnel
-- peer_networks (string) - Networks behind this peer
-- endpoint (string) - hostname:port for S2S/provider
-- persistent_keepalive (int) - Seconds, 25 recommended for NAT
-- preshared_key (string) - Optional symmetric key
-- user_id (string) - Assign to user
-- allowed_ips (string[]) - Legacy format
-- provider_country_code (string) - ISO for overlay providers
-- provider_city (string)
-- overlay_autostart (bool)
-- bypass_networks (string) - For overlay_clients
-- routing_policy (string) - manual, geo, lowest_latency, round_robin
-- round_robin_interval (int) - Minutes
-- expires_at (ISO8601) - Time-limited access
+## Create Interface
 
-### Update Peer
-`PUT /api/v1/peers/{id}` (Admin)
-Same fields as create (all optional).
+Creates a new WireGuard interface on the specified agent.
 
-### Delete Peer
-`DELETE /api/v1/peers/{id}` (Admin)
+**`POST /api/v1/interfaces`** &mdash; Requires Admin
 
-### Next Free IP
-`GET /api/v1/interfaces/{id}/next-free-ip` (Admin)
-Returns: `{"ipv4": "10.8.0.2/32", "ipv6": "fd42::2/128"}`
+| Field | Type | Description |
+|---|---|---|
+| `agent_id` | string | Target agent ID |
+| `interface_name` | string | Interface name (e.g. `wg0`), max 15 characters |
+| `listen_port` | integer | UDP listen port (1-65535) |
+| `address` | string[] | CIDR addresses for the interface |
+| `mtu` | integer | MTU value (default 1420) |
+| `autostart` | boolean | Start interface on agent boot |
 
-### Generate Key Pair
-`POST /api/v1/wireguard/keypair` (Admin)
-Returns: `{"private_key": "base64", "public_key": "base64"}`
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/interfaces" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "agent_id": "YOUR_AGENT_ID",
+    "interface_name": "wg0",
+    "listen_port": 51820,
+    "address": ["10.0.0.1/24"],
+    "mtu": 1420,
+    "autostart": true
+  }'
+```
 
-### Lookup Peer by Key
-`GET /api/v1/vpn/peers/lookup` (System/Admin)
-Query: `public_key=base64key`
+```php
+<?php
+$ch = curl_init('YOUR_API_URL/api/v1/interfaces');
+$payload = json_encode([
+    'agent_id'       => 'YOUR_AGENT_ID',
+    'interface_name' => 'wg0',
+    'listen_port'    => 51820,
+    'address'        => ['10.0.0.1/24'],
+    'mtu'            => 1420,
+    'autostart'      => true,
+]);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_POSTFIELDS     => $payload,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
 
-## Peer Templates
+```perl
+use LWP::UserAgent;
+use JSON;
 
-### List Templates
-`GET /api/v1/vpn/peer-templates` (Auth)
-`GET /api/v1/vpn/interfaces/{id}/templates` (Auth)
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
 
-### Create Template
-`POST /api/v1/vpn/peer-templates` (Admin)
-Request: `{"template_name": "string", "interface_id": int, "tunnel_type": "full|split", "server_networks": ["CIDR"], "peer_networks": ["CIDR"]}`
+my $payload = encode_json({
+    agent_id       => 'YOUR_AGENT_ID',
+    interface_name => 'wg0',
+    listen_port    => 51820,
+    address        => ['10.0.0.1/24'],
+    mtu            => 1420,
+    autostart      => JSON::true,
+});
 
-### Update Template
-`PUT /api/v1/vpn/peer-templates/{id}` (Admin)
+my $res = $ua->post('YOUR_API_URL/api/v1/interfaces', Content => $payload);
+my $data = decode_json($res->decoded_content);
+print $data;
+```
 
-### Delete Template
-`DELETE /api/v1/vpn/peer-templates/{id}` (Admin)
+```javascript
+const response = await fetch('YOUR_API_URL/api/v1/interfaces', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    agent_id: 'YOUR_AGENT_ID',
+    interface_name: 'wg0',
+    listen_port: 51820,
+    address: ['10.0.0.1/24'],
+    mtu: 1420,
+    autostart: true,
+  }),
+});
+const data = await response.json();
+console.log(data);
+```
 
-## Bypass Networks
+---
 
-### List
-`GET /api/v1/peers/{id}/bypass-networks` (Auth)
+## Get Interface
 
-### Add
-`POST /api/v1/peers/{id}/bypass-networks` (Admin)
-Request: `{"network": "CIDR"}`
+Returns full details for a single WireGuard interface, including its peer list and current status.
 
-### Delete
-`DELETE /api/v1/peers/{id}/bypass-networks/{networkId}` (Admin)
+**`GET /api/v1/interfaces/{id}`** &mdash; Requires Authentication
 
-## Bulk Operations
-`POST /api/v1/vpn/interfaces/{id}/peers/bulk` (Admin)
-`GET /api/v1/vpn/bulk-operations/{operation_id}/progress` (Admin)
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/interfaces/{id}" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+```php
+<?php
+$interfaceId = '{id}';
+$ch = curl_init("YOUR_API_URL/api/v1/interfaces/{$interfaceId}");
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
+
+my $id = '{id}';
+my $res = $ua->get("YOUR_API_URL/api/v1/interfaces/$id");
+my $data = decode_json($res->decoded_content);
+print $data;
+```
+
+```javascript
+const interfaceId = '{id}';
+const response = await fetch(`YOUR_API_URL/api/v1/interfaces/${interfaceId}`, {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+});
+const data = await response.json();
+console.log(data);
+```
+
+---
+
+## Start Interface
+
+Brings up a WireGuard interface on the agent. The interface must already exist.
+
+**`POST /api/v1/interfaces/{id}/start`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/interfaces/{id}/start" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+```php
+<?php
+$interfaceId = '{id}';
+$ch = curl_init("YOUR_API_URL/api/v1/interfaces/{$interfaceId}/start");
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_POSTFIELDS     => '',
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
+
+my $id = '{id}';
+my $res = $ua->post("YOUR_API_URL/api/v1/interfaces/$id/start");
+my $data = decode_json($res->decoded_content);
+print $data;
+```
+
+```javascript
+const interfaceId = '{id}';
+const response = await fetch(`YOUR_API_URL/api/v1/interfaces/${interfaceId}/start`, {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+});
+const data = await response.json();
+console.log(data);
+```
+
+---
+
+## List Peers
+
+Returns all peers configured on a specific WireGuard interface.
+
+**`GET /api/v1/interfaces/{id}/peers`** &mdash; Requires Authentication
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/interfaces/{id}/peers" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+```php
+<?php
+$interfaceId = '{id}';
+$ch = curl_init("YOUR_API_URL/api/v1/interfaces/{$interfaceId}/peers");
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
+
+my $id = '{id}';
+my $res = $ua->get("YOUR_API_URL/api/v1/interfaces/$id/peers");
+my $data = decode_json($res->decoded_content);
+print $data;
+```
+
+```javascript
+const interfaceId = '{id}';
+const response = await fetch(`YOUR_API_URL/api/v1/interfaces/${interfaceId}/peers`, {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+});
+const data = await response.json();
+console.log(data);
+```
+
+---
+
+## Create Peer
+
+Adds a new peer to a WireGuard interface.
+
+**`POST /api/v1/interfaces/{id}/peers`** &mdash; Requires Admin
+
+| Field | Type | Description |
+|---|---|---|
+| `peer_name` | string | Display name for the peer |
+| `public_key` | string | WireGuard public key (44-character base64) |
+| `wg_interface_ip` | string | IP address assigned to the peer (e.g. `10.0.0.2/32`) |
+| `tunnel_type` | string | Tunnel type: `full` or `split` |
+| `persistent_keepalive` | integer | Keepalive interval in seconds (25 recommended for NAT) |
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/interfaces/{id}/peers" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "peer_name": "laptop-alice",
+    "public_key": "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789+abc=",
+    "wg_interface_ip": "10.0.0.2/32",
+    "tunnel_type": "full",
+    "persistent_keepalive": 25
+  }'
+```
+
+```php
+<?php
+$interfaceId = '{id}';
+$ch = curl_init("YOUR_API_URL/api/v1/interfaces/{$interfaceId}/peers");
+$payload = json_encode([
+    'peer_name'            => 'laptop-alice',
+    'public_key'           => 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789+abc=',
+    'wg_interface_ip'      => '10.0.0.2/32',
+    'tunnel_type'          => 'full',
+    'persistent_keepalive' => 25,
+]);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_POSTFIELDS     => $payload,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
+
+my $id = '{id}';
+my $payload = encode_json({
+    peer_name            => 'laptop-alice',
+    public_key           => 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789+abc=',
+    wg_interface_ip      => '10.0.0.2/32',
+    tunnel_type          => 'full',
+    persistent_keepalive => 25,
+});
+
+my $res = $ua->post("YOUR_API_URL/api/v1/interfaces/$id/peers", Content => $payload);
+my $data = decode_json($res->decoded_content);
+print $data;
+```
+
+```javascript
+const interfaceId = '{id}';
+const response = await fetch(`YOUR_API_URL/api/v1/interfaces/${interfaceId}/peers`, {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    peer_name: 'laptop-alice',
+    public_key: 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789+abc=',
+    wg_interface_ip: '10.0.0.2/32',
+    tunnel_type: 'full',
+    persistent_keepalive: 25,
+  }),
+});
+const data = await response.json();
+console.log(data);
+```
+
+---
+
+## Generate Key Pair
+
+Generates a new WireGuard private/public key pair on the server. The private key is returned once and is not stored.
+
+**`POST /api/v1/wireguard/keypair`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/wireguard/keypair" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+```php
+<?php
+$ch = curl_init('YOUR_API_URL/api/v1/wireguard/keypair');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_POSTFIELDS     => '',
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+// Returns: {"private_key": "base64...", "public_key": "base64..."}
+print_r($data);
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
+
+my $res = $ua->post('YOUR_API_URL/api/v1/wireguard/keypair');
+my $data = decode_json($res->decoded_content);
+# Returns: {"private_key": "base64...", "public_key": "base64..."}
+print $data;
+```
+
+```javascript
+const response = await fetch('YOUR_API_URL/api/v1/wireguard/keypair', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+});
+const data = await response.json();
+// Returns: { private_key: "base64...", public_key: "base64..." }
+console.log(data);
+```
+
+---
+
+## Delete Peer
+
+Permanently removes a peer and its configuration from the interface.
+
+**`DELETE /api/v1/peers/{id}`** &mdash; Requires Admin
+
+```bash
+curl -s -X DELETE "YOUR_API_URL/api/v1/peers/{id}" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+```php
+<?php
+$peerId = '{id}';
+$ch = curl_init("YOUR_API_URL/api/v1/peers/{$peerId}");
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_CUSTOMREQUEST  => 'DELETE',
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
+
+```perl
+use LWP::UserAgent;
+use HTTP::Request;
+use JSON;
+
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
+
+my $id = '{id}';
+my $req = HTTP::Request->new('DELETE', "YOUR_API_URL/api/v1/peers/$id");
+my $res = $ua->request($req);
+my $data = decode_json($res->decoded_content);
+print $data;
+```
+
+```javascript
+const peerId = '{id}';
+const response = await fetch(`YOUR_API_URL/api/v1/peers/${peerId}`, {
+  method: 'DELETE',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+});
+const data = await response.json();
+console.log(data);
+```

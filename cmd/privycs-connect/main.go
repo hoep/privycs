@@ -46,6 +46,8 @@ func main() {
 		cmdService(os.Args[2:])
 	case "proxy":
 		cmdProxy(os.Args[2:])
+	case "update":
+		cmdUpdate(os.Args[2:])
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown command: %s\n\n", command)
 		printUsage()
@@ -63,6 +65,7 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  sudo privycs-connect unenroll                      Remove enrollment and config\n")
 	fmt.Fprintf(os.Stderr, "  sudo privycs-connect service <action>              Manage systemd service\n")
 	fmt.Fprintf(os.Stderr, "  privycs-connect proxy [flags]                      Run as NAT traversal proxy (advanced)\n")
+	fmt.Fprintf(os.Stderr, "  sudo privycs-connect update                         Check for and install updates\n")
 	fmt.Fprintf(os.Stderr, "  privycs-connect version                            Show version\n")
 	fmt.Fprintf(os.Stderr, "\nService actions:\n")
 	fmt.Fprintf(os.Stderr, "  install   Create systemd service unit\n")

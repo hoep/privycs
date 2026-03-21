@@ -1,138 +1,407 @@
 # OpenVPN API
 
-## Interfaces
+Manage OpenVPN interfaces, clients, certificates, and configurations. All endpoints require authentication. Endpoints marked **(Admin)** require an administrative role.
 
-### List
-`GET /api/v1/openvpn/interfaces` (Auth)
-Query: agent_id, status, type, role, limit, offset
+---
 
-### Get
-`GET /api/v1/openvpn/interfaces/{id}` (Auth)
+## List Interfaces
 
-### Create
-`POST /api/v1/openvpn/interfaces` (Admin)
-Request fields:
-- agent_id (string, required)
-- interface_name (string, required)
-- interface_type (string) - server, client, p2p
-- interface_role, interface_mode (string)
-- listen_address (string) - Bind address
-- listen_port (int, required) - Default 1194
-- protocol (string, required) - udp, tcp, udp6, tcp6
-- device_type (string) - tun or tap
-- topology (string) - subnet or net30
-- server_network (string, required) - e.g. "10.8.0.0/24"
-- server_network_ipv6 (string)
-- push_routes (string[]) - Networks pushed to clients
-- push_dns (string[]) - DNS servers
-- push_options (string[]) - Additional push directives
-- ca_id (int) - Certificate Authority ID
-- auth_type (string)
-- cipher (string) - e.g. "AES-256-GCM"
-- auth_digest (string) - e.g. "SHA256"
-- tls_version_min (string) - e.g. "1.2"
-- keepalive_interval, keepalive_timeout (int) - Seconds
-- max_clients (int)
-- duplicate_cn (bool) - Allow same CN
-- client_to_client (bool) - Inter-client routing
-- compress (string) - lzo, lz4, or empty
-- tun_mtu (int)
-- description (string)
-- log_verbosity (int) - 0-11
-- management_port (int) - TCP management interface
-- autostart (bool)
-- overlay_provider_interface_id (int)
-- overlay_routing_policy (string)
+Returns all OpenVPN interfaces across all agents.
 
-### Update
-`PUT /api/v1/openvpn/interfaces/{id}` (Admin)
+**`GET /api/v1/openvpn/interfaces`** &mdash; Requires Authentication
 
-### Delete
-`DELETE /api/v1/openvpn/interfaces/{id}` (Admin)
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/openvpn/interfaces" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
 
-### Start/Stop/Restart/Reload
-`POST /api/v1/openvpn/interfaces/{id}/start|stop|restart|reload` (Admin)
+```php
+<?php
+$ch = curl_init('YOUR_API_URL/api/v1/openvpn/interfaces');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
 
-### Status
-`GET /api/v1/openvpn/interfaces/{id}/status` (Admin)
+```perl
+use LWP::UserAgent;
+use JSON;
 
-### Set Autostart
-`PUT /api/v1/openvpn/interfaces/{id}/autostart` (Admin)
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
 
-## Clients
+my $res = $ua->get('YOUR_API_URL/api/v1/openvpn/interfaces');
+my $data = decode_json($res->decoded_content);
+print $data;
+```
 
-### List
-`GET /api/v1/openvpn/clients` (Auth)
-Query: interface_id, user_id, limit, offset
+```javascript
+const response = await fetch('YOUR_API_URL/api/v1/openvpn/interfaces', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+});
+const data = await response.json();
+console.log(data);
+```
 
-### Get
-`GET /api/v1/openvpn/clients/{id}` (Auth)
+---
 
-### Create
-`POST /api/v1/openvpn/interfaces/{id}/clients` (Admin)
-Request: client_name (required), client_type, user_id, static_ip, static_ip_ipv6, push_routes[], iroutes[], persistent_tunnel (bool), certificate_days_valid (int)
+## Create Interface
 
-### Update
-`PUT /api/v1/openvpn/clients/{id}` (Admin)
+Creates a new OpenVPN server interface on the specified agent.
 
-### Delete
-`DELETE /api/v1/openvpn/clients/{id}` (Admin)
+**`POST /api/v1/openvpn/interfaces`** &mdash; Requires Admin
 
-### Disconnect
-`POST /api/v1/openvpn/clients/{id}/disconnect` (Admin)
+| Field | Type | Description |
+|---|---|---|
+| `agent_id` | string | Target agent ID |
+| `interface_name` | string | Interface name (e.g. `tun0`) |
+| `listen_port` | integer | Listen port (default 1194) |
+| `protocol` | string | Protocol: `udp`, `tcp`, `udp6`, `tcp6` |
+| `server_network` | string | Server subnet (e.g. `10.8.0.0/24`) |
+| `cipher` | string | Encryption cipher (e.g. `AES-256-GCM`) |
 
-### Revoke Certificate
-`POST /api/v1/openvpn/clients/{id}/revoke` (Admin)
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/openvpn/interfaces" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "agent_id": "YOUR_AGENT_ID",
+    "interface_name": "tun0",
+    "listen_port": 1194,
+    "protocol": "udp",
+    "server_network": "10.8.0.0/24",
+    "cipher": "AES-256-GCM"
+  }'
+```
 
-### Regenerate Certificate
-`POST /api/v1/openvpn/clients/{id}/regenerate-cert` (Admin)
+```php
+<?php
+$ch = curl_init('YOUR_API_URL/api/v1/openvpn/interfaces');
+$payload = json_encode([
+    'agent_id'       => 'YOUR_AGENT_ID',
+    'interface_name' => 'tun0',
+    'listen_port'    => 1194,
+    'protocol'       => 'udp',
+    'server_network' => '10.8.0.0/24',
+    'cipher'         => 'AES-256-GCM',
+]);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_POSTFIELDS     => $payload,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
 
-### Download Config
-`GET /api/v1/openvpn/clients/{id}/config` (Auth)
-Returns .ovpn file (text/plain)
+```perl
+use LWP::UserAgent;
+use JSON;
 
-### Preview Config
-`GET /api/v1/openvpn/clients/{id}/config/preview` (Auth)
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
 
-### QR Code
-`GET /api/v1/openvpn/clients/{id}/qrcode` (Auth)
-Returns QR code image.
+my $payload = encode_json({
+    agent_id       => 'YOUR_AGENT_ID',
+    interface_name => 'tun0',
+    listen_port    => 1194,
+    protocol       => 'udp',
+    server_network => '10.8.0.0/24',
+    cipher         => 'AES-256-GCM',
+});
 
-## PKI (Certificate Authorities)
+my $res = $ua->post('YOUR_API_URL/api/v1/openvpn/interfaces', Content => $payload);
+my $data = decode_json($res->decoded_content);
+print $data;
+```
 
-### List CAs
-`GET /api/v1/openvpn/cas` (Auth)
+```javascript
+const response = await fetch('YOUR_API_URL/api/v1/openvpn/interfaces', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    agent_id: 'YOUR_AGENT_ID',
+    interface_name: 'tun0',
+    listen_port: 1194,
+    protocol: 'udp',
+    server_network: '10.8.0.0/24',
+    cipher: 'AES-256-GCM',
+  }),
+});
+const data = await response.json();
+console.log(data);
+```
 
-### Create CA
-`POST /api/v1/openvpn/cas` (Admin)
+---
 
-### Get CA
-`GET /api/v1/openvpn/cas/{id}` (Auth)
+## List Clients
 
-### Delete CA
-`DELETE /api/v1/openvpn/cas/{id}` (Admin)
+Returns all OpenVPN clients. Supports filtering by interface and user.
 
-### Rename CA
-`PATCH /api/v1/openvpn/cas/{id}/rename` (Admin)
+**`GET /api/v1/openvpn/clients`** &mdash; Requires Authentication
 
-### Update CRL
-`POST /api/v1/openvpn/cas/{id}/update-crl` (Admin)
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/openvpn/clients" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
 
-### Get CRL
-`GET /api/v1/openvpn/cas/{id}/crl` (Auth)
+```php
+<?php
+$ch = curl_init('YOUR_API_URL/api/v1/openvpn/clients');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
 
-### Generate DH Parameters
-`POST /api/v1/openvpn/cas/{id}/generate-dh` (Admin)
+```perl
+use LWP::UserAgent;
+use JSON;
 
-### Generate TLS Auth Key
-`POST /api/v1/openvpn/cas/{id}/generate-tls-auth` (Admin)
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
 
-## Client Templates
-CRUD at /api/v1/openvpn/client-templates and /api/v1/openvpn/interfaces/{id}/templates
+my $res = $ua->get('YOUR_API_URL/api/v1/openvpn/clients');
+my $data = decode_json($res->decoded_content);
+print $data;
+```
 
-## Analytics
-`GET /api/v1/openvpn/metrics` (Auth)
-`GET /api/v1/openvpn/clients/{id}/stats` (Auth)
-`GET /api/v1/openvpn/interfaces/{id}/stats` (Auth)
-`GET /api/v1/openvpn/interfaces/{id}/top-clients` (Auth)
-`GET /api/v1/openvpn/interfaces/{id}/connection-history` (Auth)
+```javascript
+const response = await fetch('YOUR_API_URL/api/v1/openvpn/clients', {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+});
+const data = await response.json();
+console.log(data);
+```
+
+---
+
+## Create Client
+
+Creates a new OpenVPN client on the specified interface. A certificate is automatically issued.
+
+**`POST /api/v1/openvpn/interfaces/{id}/clients`** &mdash; Requires Admin
+
+| Field | Type | Description |
+|---|---|---|
+| `client_name` | string | Display name for the client (required) |
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/openvpn/interfaces/{id}/clients" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "client_name": "laptop-bob"
+  }'
+```
+
+```php
+<?php
+$interfaceId = '{id}';
+$ch = curl_init("YOUR_API_URL/api/v1/openvpn/interfaces/{$interfaceId}/clients");
+$payload = json_encode([
+    'client_name' => 'laptop-bob',
+]);
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_POSTFIELDS     => $payload,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
+
+my $id = '{id}';
+my $payload = encode_json({
+    client_name => 'laptop-bob',
+});
+
+my $res = $ua->post("YOUR_API_URL/api/v1/openvpn/interfaces/$id/clients", Content => $payload);
+my $data = decode_json($res->decoded_content);
+print $data;
+```
+
+```javascript
+const interfaceId = '{id}';
+const response = await fetch(`YOUR_API_URL/api/v1/openvpn/interfaces/${interfaceId}/clients`, {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    client_name: 'laptop-bob',
+  }),
+});
+const data = await response.json();
+console.log(data);
+```
+
+---
+
+## Download Client Config
+
+Downloads the `.ovpn` configuration file for a client. The response is returned as `text/plain`.
+
+**`GET /api/v1/openvpn/clients/{id}/config`** &mdash; Requires Authentication
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/openvpn/clients/{id}/config" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -o client.ovpn
+```
+
+```php
+<?php
+$clientId = '{id}';
+$ch = curl_init("YOUR_API_URL/api/v1/openvpn/clients/{$clientId}/config");
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$ovpnConfig = curl_exec($ch);
+curl_close($ch);
+file_put_contents('client.ovpn', $ovpnConfig);
+echo "Config saved to client.ovpn\n";
+```
+
+```perl
+use LWP::UserAgent;
+
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+
+my $id = '{id}';
+my $res = $ua->get("YOUR_API_URL/api/v1/openvpn/clients/$id/config");
+
+open(my $fh, '>', 'client.ovpn') or die "Cannot open file: $!";
+print $fh $res->decoded_content;
+close($fh);
+print "Config saved to client.ovpn\n";
+```
+
+```javascript
+const clientId = '{id}';
+const response = await fetch(`YOUR_API_URL/api/v1/openvpn/clients/${clientId}/config`, {
+  method: 'GET',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+  },
+});
+const ovpnConfig = await response.text();
+// Save or use the .ovpn configuration
+console.log(ovpnConfig);
+```
+
+---
+
+## Revoke Certificate
+
+Revokes the client certificate and disconnects the client. This action is irreversible.
+
+**`POST /api/v1/openvpn/clients/{id}/revoke`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/openvpn/clients/{id}/revoke" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+```php
+<?php
+$clientId = '{id}';
+$ch = curl_init("YOUR_API_URL/api/v1/openvpn/clients/{$clientId}/revoke");
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_POSTFIELDS     => '',
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+]);
+$response = curl_exec($ch);
+$data = json_decode($response, true);
+curl_close($ch);
+print_r($data);
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua = LWP::UserAgent->new;
+$ua->default_header('Authorization' => 'Bearer YOUR_TOKEN');
+$ua->default_header('Content-Type'  => 'application/json');
+
+my $id = '{id}';
+my $res = $ua->post("YOUR_API_URL/api/v1/openvpn/clients/$id/revoke");
+my $data = decode_json($res->decoded_content);
+print $data;
+```
+
+```javascript
+const clientId = '{id}';
+const response = await fetch(`YOUR_API_URL/api/v1/openvpn/clients/${clientId}/revoke`, {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer YOUR_TOKEN',
+    'Content-Type': 'application/json',
+  },
+});
+const data = await response.json();
+console.log(data);
+```

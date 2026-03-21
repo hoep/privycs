@@ -53,6 +53,11 @@ func (w *WebSocketAgent) handleAgentBinaryUpdate(msg GatewayMessage) {
 		return
 	}
 
+	// Send completed status BEFORE restart so the frontend can close the spinner
+	w.sendBinaryUpdateStatus("completed", 100, "")
+	// Brief delay to ensure the status message is sent before connection drops
+	time.Sleep(500 * time.Millisecond)
+
 	// Restart -- systemd Restart=always will bring us back with the new binary
 	w.restartSelf()
 }

@@ -892,6 +892,8 @@
           :interfaces="wireguardInterfaces"
           :loading="loading"
           :gateway-url="gatewayUrl"
+          :geo-data-cache="geoDataCache"
+          :geolocation-available="geolocationAvailable"
           @edit-peer="handleConnectClientEdit"
           @delete-peer="handleConnectClientDelete"
           @manage-routing="openRoutingConfig"

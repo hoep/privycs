@@ -1,404 +1,604 @@
-# Authentication, MFA & OAuth API
+# Authentication, MFA and OAuth API
 
-## Overview
-Base URL: `/api/v1`. Authentication via JWT Bearer token in `Authorization` header. All responses are JSON.
+Base URL: `https://YOUR_API_URL/api/v1`
 
-## Login
-`POST /api/v1/auth/login` (Public)
+Endpoints for user authentication, token management, multi-factor authentication and OAuth provider integration.
 
-**Request:**
+---
+
+### Login
+
+Authenticate with email and password. Returns JWT tokens for API access, or an MFA challenge if multi-factor authentication is enabled.
+
+`POST /api/v1/auth/login` -- Public
+
+**Request Body:**
 ```json
 {"email": "string", "password": "string"}
 ```
 
-**Response (No MFA):**
-```json
-{
-  "success": true,
-  "token": "jwt-access-token",
-  "refresh_token": "jwt-refresh-token",
-  "user": {
-    "id": "string",
-    "email": "string",
-    "first_name": "string",
-    "last_name": "string",
-    "avatar": "string",
-    "role": "admin|manager|user|viewer",
-    "is_active": true,
-    "mfa_enabled": true,
-    "totp_enabled": true,
-    "passkey_enabled": true,
-    "created_at": "ISO8601",
-    "updated_at": "ISO8601"
-  }
-}
+**Examples:**
+
+```curl
+curl -X POST https://YOUR_API_URL/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email": "your@email.com", "password": "your-password"}'
 ```
 
-**Response (MFA Required):**
-```json
-{
-  "success": true,
-  "token": "intermediate-token",
-  "requires_mfa": true,
-  "available_methods": ["passkey", "totp"],
-  "preferred_method": "passkey"
-}
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/auth/login');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode([
+        'email' => 'your@email.com',
+        'password' => 'your-password'
+    ])
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+$token = $response['token'];
+echo "Token: $token\n";
 ```
 
-**Status Codes:**
-- 200: Success
-- 401: Invalid credentials
-- 400: Missing fields
-
-Also sets cross-domain cookie `auth-token` (HttpOnly, Secure, SameSite=Lax, MaxAge=86400).
-
-## Logout
-`POST /api/v1/auth/logout` (Auth Required)
-
-No request body.
-
-**Response:**
-```json
-{"success": true, "message": "Logged out successfully"}
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->post(
+    'https://YOUR_API_URL/api/v1/auth/login',
+    'Content-Type' => 'application/json',
+    Content => encode_json({email => 'your@email.com', password => 'your-password'})
+);
+my $data = decode_json($res->decoded_content);
+my $token = $data->{token};
+print "Token: $token\n";
 ```
 
-## Refresh Token
-`POST /api/v1/auth/refresh` (Public)
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/auth/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ email: 'your@email.com', password: 'your-password' })
+});
+const { token, refresh_token } = await response.json();
+console.log('Token:', token);
+```
 
-**Request:**
+---
+
+### Logout
+
+Invalidate the current session and revoke the active token.
+
+`POST /api/v1/auth/logout` -- Auth Required
+
+**Examples:**
+
+```curl
+curl -X POST https://YOUR_API_URL/api/v1/auth/logout \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/auth/logout');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN'
+    ]
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+echo "Logged out successfully\n";
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->post(
+    'https://YOUR_API_URL/api/v1/auth/logout',
+    'Authorization' => 'Bearer YOUR_TOKEN'
+);
+my $data = decode_json($res->decoded_content);
+print "Logged out successfully\n";
+```
+
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/auth/logout', {
+  method: 'POST',
+  headers: { 'Authorization': 'Bearer YOUR_TOKEN' }
+});
+const data = await response.json();
+console.log('Logged out successfully');
+```
+
+---
+
+### Refresh Token
+
+Exchange a refresh token for a new access token without re-authenticating.
+
+`POST /api/v1/auth/refresh` -- Public
+
+**Request Body:**
 ```json
 {"refresh_token": "string"}
 ```
 
-**Response:** Same as login response with new tokens.
+**Examples:**
 
-## Register
-`POST /api/v1/auth/register` (Public)
-
-**Request:**
-```json
-{
-  "email": "string",
-  "password": "string",
-  "first_name": "string",
-  "last_name": "string"
-}
+```curl
+curl -X POST https://YOUR_API_URL/api/v1/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{"refresh_token": "your-refresh-token"}'
 ```
 
-All 4 fields required. User created as inactive (requires admin activation).
-
-**Response:**
-```json
-{"success": true, "message": "Account created successfully!"}
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/auth/refresh');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode([
+        'refresh_token' => 'your-refresh-token'
+    ])
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+$newToken = $response['token'];
+echo "New token: $newToken\n";
 ```
 
-**Status Codes:**
-- 201: Created
-- 409: Email exists
-
-## Profile
-`GET /api/v1/auth/profile` (Auth Required)
-
-Returns full user object.
-
-## Auth Status
-`GET /api/v1/auth/status` (Optional Auth)
-
-**Response:**
-```json
-{
-  "authenticated": true,
-  "user": {...},
-  "security_level": "basic|enhanced|maximum"
-}
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->post(
+    'https://YOUR_API_URL/api/v1/auth/refresh',
+    'Content-Type' => 'application/json',
+    Content => encode_json({refresh_token => 'your-refresh-token'})
+);
+my $data = decode_json($res->decoded_content);
+my $newToken = $data->{token};
+print "New token: $newToken\n";
 ```
 
-- `basic`: Password-only authentication
-- `enhanced`: TOTP MFA verified
-- `maximum`: Passkey (WebAuthn) verified
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/auth/refresh', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ refresh_token: 'your-refresh-token' })
+});
+const { token, refresh_token } = await response.json();
+console.log('New token:', token);
+```
 
-## Change Password
-`POST /api/v1/auth/change-password` (Auth Required)
+---
 
-**Request:**
+### Register
+
+Create a new user account. Returns a confirmation message upon success.
+
+`POST /api/v1/auth/register` -- Public
+
+**Request Body:**
+```json
+{"email": "string", "password": "string", "first_name": "string", "last_name": "string"}
+```
+
+**Examples:**
+
+```curl
+curl -X POST https://YOUR_API_URL/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email": "your@email.com", "password": "your-password", "first_name": "John", "last_name": "Doe"}'
+```
+
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/auth/register');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode([
+        'email' => 'your@email.com',
+        'password' => 'your-password',
+        'first_name' => 'John',
+        'last_name' => 'Doe'
+    ])
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+echo "User created: " . $response['message'] . "\n";
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->post(
+    'https://YOUR_API_URL/api/v1/auth/register',
+    'Content-Type' => 'application/json',
+    Content => encode_json({
+        email => 'your@email.com',
+        password => 'your-password',
+        first_name => 'John',
+        last_name => 'Doe'
+    })
+);
+my $data = decode_json($res->decoded_content);
+print "User created: " . $data->{message} . "\n";
+```
+
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/auth/register', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    email: 'your@email.com',
+    password: 'your-password',
+    first_name: 'John',
+    last_name: 'Doe'
+  })
+});
+const data = await response.json();
+console.log('User created:', data.message);
+```
+
+---
+
+### Get Profile
+
+Retrieve the authenticated user's profile information including role, MFA status and account details.
+
+`GET /api/v1/auth/profile` -- Auth Required
+
+**Examples:**
+
+```curl
+curl -X GET https://YOUR_API_URL/api/v1/auth/profile \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/auth/profile');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN'
+    ]
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+echo "Email: " . $response['user']['email'] . "\n";
+echo "Name: " . $response['user']['first_name'] . " " . $response['user']['last_name'] . "\n";
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->get(
+    'https://YOUR_API_URL/api/v1/auth/profile',
+    'Authorization' => 'Bearer YOUR_TOKEN'
+);
+my $data = decode_json($res->decoded_content);
+print "Email: " . $data->{user}{email} . "\n";
+print "Name: " . $data->{user}{first_name} . " " . $data->{user}{last_name} . "\n";
+```
+
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/auth/profile', {
+  headers: { 'Authorization': 'Bearer YOUR_TOKEN' }
+});
+const { user } = await response.json();
+console.log('Email:', user.email);
+console.log('Name:', user.first_name, user.last_name);
+```
+
+---
+
+### Change Password
+
+Update the password for the authenticated user. Requires the current password for verification and revokes all other sessions on success.
+
+`POST /api/v1/auth/change-password` -- Auth Required
+
+**Request Body:**
 ```json
 {"current_password": "string", "new_password": "string"}
 ```
 
-Minimum 8 characters. Revokes all other sessions on success.
+**Examples:**
 
-## Auth Health
-`GET /api/v1/auth/health` (Public)
+```curl
+curl -X POST https://YOUR_API_URL/api/v1/auth/change-password \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -d '{"current_password": "your-password", "new_password": "new-secure-password"}'
+```
 
-Returns auth system health status.
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/auth/change-password');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Content-Type: application/json',
+        'Authorization: Bearer YOUR_TOKEN'
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        'current_password' => 'your-password',
+        'new_password' => 'new-secure-password'
+    ])
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+echo "Password changed successfully\n";
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->post(
+    'https://YOUR_API_URL/api/v1/auth/change-password',
+    'Content-Type' => 'application/json',
+    'Authorization' => 'Bearer YOUR_TOKEN',
+    Content => encode_json({
+        current_password => 'your-password',
+        new_password => 'new-secure-password'
+    })
+);
+my $data = decode_json($res->decoded_content);
+print "Password changed successfully\n";
+```
+
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/auth/change-password', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer YOUR_TOKEN'
+  },
+  body: JSON.stringify({
+    current_password: 'your-password',
+    new_password: 'new-secure-password'
+  })
+});
+const data = await response.json();
+console.log('Password changed successfully');
+```
 
 ---
 
-## TOTP MFA
+### Auth Status
 
-### Setup TOTP
-`POST /api/v1/user/mfa/totp/setup` (Auth Required)
+Check the current authentication status. Returns session info and security level if authenticated, or anonymous status if no token is provided.
 
-**Response:**
-```json
-{
-  "qr_code_url": "otpauth://totp/Privycs:user@example.com?secret=BASE32KEY&issuer=Privycs",
-  "manual_entry_key": "BASE32KEY",
-  "backup_codes": ["code1", "code2", "code3", "code4", "code5"]
-}
+`GET /api/v1/auth/status` -- Optional Auth
+
+**Examples:**
+
+```curl
+curl -X GET https://YOUR_API_URL/api/v1/auth/status \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
-### Verify Setup
-`POST /api/v1/user/mfa/totp/verify` (Auth Required)
-
-**Request:**
-```json
-{"code": "123456"}
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/auth/status');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN'
+    ]
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+echo "Authenticated: " . ($response['authenticated'] ? 'yes' : 'no') . "\n";
+echo "Security level: " . $response['security_level'] . "\n";
 ```
 
-Confirms TOTP setup by validating a code from the authenticator app.
-
-### Disable TOTP
-`POST /api/v1/user/mfa/totp/disable` (Auth Required)
-
-**Request:**
-```json
-{"code": "123456"}
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->get(
+    'https://YOUR_API_URL/api/v1/auth/status',
+    'Authorization' => 'Bearer YOUR_TOKEN'
+);
+my $data = decode_json($res->decoded_content);
+print "Authenticated: " . ($data->{authenticated} ? 'yes' : 'no') . "\n";
+print "Security level: " . $data->{security_level} . "\n";
 ```
 
-Requires a valid TOTP code to disable.
-
-### TOTP Status
-`GET /api/v1/user/mfa/totp/status` (Auth Required)
-
-**Response:**
-```json
-{
-  "totp_enabled": true,
-  "mfa_enabled": true,
-  "has_backup_codes": true
-}
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/auth/status', {
+  headers: { 'Authorization': 'Bearer YOUR_TOKEN' }
+});
+const data = await response.json();
+console.log('Authenticated:', data.authenticated);
+console.log('Security level:', data.security_level);
 ```
-
-### Backup Codes
-`GET /api/v1/user/mfa/backup-codes` (Auth Required)
-
-**Response:**
-```json
-{"backup_codes": ["code1", "code2", "code3", "code4", "code5"]}
-```
-
-### TOTP Login Challenge
-`POST /api/v1/auth/mfa/totp` (Intermediate Token Required)
-
-**Request:**
-```json
-{"code": "123456"}
-```
-
-**Response:** Full login response with additional fields:
-- `mfa_verified`: true
-- `security_level`: "enhanced"
-
-### Backup Code Challenge
-`POST /api/v1/auth/mfa/backup-code` (Intermediate Token Required)
-
-**Request:**
-```json
-{"code": "backup-code-value"}
-```
-
-Same response format as TOTP challenge.
 
 ---
 
-## WebAuthn / Passkeys
+### TOTP MFA Setup
 
-### Begin Registration
-`POST /api/v1/user/passkey/register/begin` (Auth Required)
+Initialize TOTP-based multi-factor authentication for the authenticated user. Returns a shared secret, provisioning URI for authenticator apps and one-time backup codes.
 
-**Response:** WebAuthn `options` object containing:
-- `challenge`: Base64URL-encoded challenge
-- `rp`: Relying party (id, name)
-- `user`: User entity (id, name, displayName)
-- `pubKeyCredParams`: Supported algorithms
-- `authenticatorSelection`: Platform/cross-platform preferences
-- `timeout`: Ceremony timeout in milliseconds
-- `attestation`: Attestation conveyance preference
+`POST /api/v1/user/mfa/totp/setup` -- Auth Required
 
-### Finish Registration
-`POST /api/v1/user/passkey/register/finish` (Auth Required)
+**Examples:**
 
-**Request:**
-```json
-{
-  "session_id": "string",
-  "name": "iPhone",
-  "credential": {
-    "id": "base64url-credential-id",
-    "rawId": "base64url-raw-id",
-    "type": "public-key",
-    "response": {
-      "attestationObject": "base64url",
-      "clientDataJSON": "base64url"
-    }
-  }
-}
+```curl
+curl -X POST https://YOUR_API_URL/api/v1/user/mfa/totp/setup \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
-### Begin Login
-`POST /api/v1/auth/passkey/login/begin` (Public)
-
-**Request:**
-```json
-{"user_id": "string", "usernameless": false}
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/user/mfa/totp/setup');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_TOKEN'
+    ]
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+echo "Secret: " . $response['manual_entry_key'] . "\n";
+echo "QR URI: " . $response['qr_code_url'] . "\n";
+echo "Backup codes: " . implode(', ', $response['backup_codes']) . "\n";
 ```
 
-For discoverable credentials (usernameless/resident keys):
-```json
-{"usernameless": true}
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->post(
+    'https://YOUR_API_URL/api/v1/user/mfa/totp/setup',
+    'Authorization' => 'Bearer YOUR_TOKEN'
+);
+my $data = decode_json($res->decoded_content);
+print "Secret: " . $data->{manual_entry_key} . "\n";
+print "QR URI: " . $data->{qr_code_url} . "\n";
+print "Backup codes: " . join(', ', @{$data->{backup_codes}}) . "\n";
 ```
 
-### Finish Login
-`POST /api/v1/auth/passkey/login/finish` (Public)
-
-**Response:** Full login response with additional fields:
-- `security_level`: "maximum"
-- `passkey_used`: true
-
-### List Passkeys
-`GET /api/v1/user/passkey/list` (Auth Required)
-
-**Response:**
-```json
-{
-  "passkeys": [
-    {
-      "id": "string",
-      "name": "iPhone",
-      "credential_id": "base64url",
-      "sign_count": 42,
-      "created_at": "ISO8601",
-      "last_used": "ISO8601"
-    }
-  ]
-}
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/user/mfa/totp/setup', {
+  method: 'POST',
+  headers: { 'Authorization': 'Bearer YOUR_TOKEN' }
+});
+const { manual_entry_key, qr_code_url, backup_codes } = await response.json();
+console.log('Secret:', manual_entry_key);
+console.log('QR URI:', qr_code_url);
+console.log('Backup codes:', backup_codes);
 ```
-
-### Delete Passkey
-`DELETE /api/v1/user/passkey/{id}` (Auth Required)
 
 ---
 
-## OAuth Providers
+### TOTP Verify
 
-### List Providers (Login Page)
-`GET /api/v1/oauth/providers` (Public)
+Complete the MFA challenge by submitting a 6-digit TOTP code. Uses the intermediate token received from the login response when MFA is required.
 
-**Query Parameters:**
-- `enabled_only`: true (default) - Only return enabled providers
+`POST /api/v1/auth/mfa/totp` -- Intermediate Token
 
-**Response:** Array of providers with `button_text`, `button_color`, `icon_url`. The `client_secret` field is excluded from public responses.
-
-### Start OAuth Flow
-`GET /api/v1/oauth/authorize/{provider}` (Public)
-
-**Query Parameters:**
-- `redirect_uri`: Frontend callback URL
-- `mode`: `signup` (optional, for new account creation)
-
-**Response:** 307 redirect to provider authorization URL with CSRF state parameter.
-
-### OAuth Callback
-`GET /api/v1/oauth/callback/{provider}` (Public)
-
-**Query Parameters:**
-- `code`: Authorization code from provider
-- `state`: CSRF state token
-
-Validates CSRF state, exchanges code for token, fetches user info, creates or links account, sets `auth-token` cookie, and redirects to frontend.
-
-### Admin: CRUD Providers
-
-**List Full Configs:**
-`GET /api/v1/oauth/providers/config` (Admin)
-
-Returns full provider configurations including secrets.
-
-**Create Provider:**
-`POST /api/v1/oauth/providers` (Admin)
-
-**Request:**
+**Request Body:**
 ```json
-{
-  "name": "Google",
-  "provider_type": "google|github|microsoft|custom",
-  "client_id": "string",
-  "client_secret": "string",
-  "auth_url": "https://accounts.google.com/o/oauth2/auth",
-  "token_url": "https://oauth2.googleapis.com/token",
-  "user_info_url": "https://www.googleapis.com/oauth2/v2/userinfo",
-  "scopes": ["openid", "email", "profile"],
-  "button_text": "Sign in with Google",
-  "button_color": "#4285F4",
-  "enabled": true,
-  "pkce_enabled": true
-}
+{"code": "string"}
 ```
 
-**Update Provider:**
-`PUT /api/v1/oauth/providers/{id}` (Admin)
+**Examples:**
 
-Same request body as create. All fields optional.
+```curl
+curl -X POST https://YOUR_API_URL/api/v1/auth/mfa/totp \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -d '{"code": "123456"}'
+```
 
-**Delete Provider:**
-`DELETE /api/v1/oauth/providers/{id}` (Admin)
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/auth/mfa/totp');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Content-Type: application/json',
+        'Authorization: Bearer YOUR_TOKEN'
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        'code' => '123456'
+    ])
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+$token = $response['token'];
+echo "Authenticated token: $token\n";
+```
 
-**Test Provider Connectivity:**
-`POST /api/v1/oauth/providers/{id}/test` (Admin)
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->post(
+    'https://YOUR_API_URL/api/v1/auth/mfa/totp',
+    'Content-Type' => 'application/json',
+    'Authorization' => 'Bearer YOUR_TOKEN',
+    Content => encode_json({code => '123456'})
+);
+my $data = decode_json($res->decoded_content);
+my $token = $data->{token};
+print "Authenticated token: $token\n";
+```
 
-Tests that the provider's auth_url, token_url, and user_info_url are reachable.
-
-### User OAuth Accounts
-
-**List Linked Accounts:**
-`GET /api/v1/oauth/accounts` (Auth)
-
-Returns all OAuth accounts linked to the authenticated user.
-
-**Unlink Account:**
-`DELETE /api/v1/oauth/accounts/{account_id}` (Auth)
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/auth/mfa/totp', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer YOUR_TOKEN'
+  },
+  body: JSON.stringify({ code: '123456' })
+});
+const { token, refresh_token } = await response.json();
+console.log('Authenticated token:', token);
+```
 
 ---
 
-## JWT Token Structure
+### OAuth Providers List
 
-**Claims:**
+Retrieve the list of configured OAuth providers available for authentication. Returns provider names, button styling and authorization URLs.
 
-| Claim | Type | Description |
-|-------|------|-------------|
-| `user_id` | string | User UUID |
-| `email` | string | User email address |
-| `role` | string | User role (admin/manager/user/viewer) |
-| `session_id` | string | Unique session identifier |
-| `mfa_verified` | bool | Whether MFA was completed |
-| `mfa_methods` | string[] | Available MFA methods |
-| `passkey_used` | bool | Whether passkey was used for login |
-| `security_level` | string | "basic", "enhanced", or "maximum" |
-| `ip_address` | string | Client IP at login time |
-| `user_agent` | string | Client user agent at login time |
-| `exp` | int | Token expiration (Unix timestamp) |
-| `iat` | int | Token issued at (Unix timestamp) |
-| `iss` | string | Token issuer |
+`GET /api/v1/oauth/providers` -- Public
 
-## Error Response Format
+**Examples:**
 
-All error responses follow this structure:
+```curl
+curl -X GET https://YOUR_API_URL/api/v1/oauth/providers
+```
 
-```json
-{
-  "success": false,
-  "error": "error_code",
-  "message": "Human-readable message"
+```php
+<?php
+$ch = curl_init('https://YOUR_API_URL/api/v1/oauth/providers');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true
+]);
+$response = json_decode(curl_exec($ch), true);
+curl_close($ch);
+foreach ($response['providers'] as $provider) {
+    echo "Provider: " . $provider['name'] . " (" . $provider['provider_type'] . ")\n";
 }
+```
+
+```perl
+use LWP::UserAgent;
+use JSON;
+my $ua = LWP::UserAgent->new;
+my $res = $ua->get('https://YOUR_API_URL/api/v1/oauth/providers');
+my $data = decode_json($res->decoded_content);
+for my $provider (@{$data->{providers}}) {
+    print "Provider: " . $provider->{name} . " (" . $provider->{provider_type} . ")\n";
+}
+```
+
+```javascript
+const response = await fetch('https://YOUR_API_URL/api/v1/oauth/providers');
+const { providers } = await response.json();
+providers.forEach(p => console.log('Provider:', p.name, `(${p.provider_type})`));
 ```

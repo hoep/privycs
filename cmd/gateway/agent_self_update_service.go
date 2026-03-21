@@ -108,20 +108,19 @@ func (g *Gateway) getAgentBinaryChecksum() (string, int64, error) {
 // Agents call this endpoint to check if a newer binary is available.
 // Authentication is via JWT query parameter (same per-agent HMAC key used for WebSocket auth).
 func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request) {
+	// Version check is public -- version info is not sensitive and
+	// connect clients may have expired JWTs that prevent updating.
+	// Optional token for logging/tracking purposes only.
 	token := r.URL.Query().Get("token")
-	if token == "" {
-		http.Error(w, "missing token parameter", http.StatusUnauthorized)
-		return
+	agentID := "unknown"
+	if token != "" {
+		if enrollSvc := NewEnrollmentService(g.dbManager.GetDB()); enrollSvc != nil {
+			if id, err := enrollSvc.ValidateAgentJWT(r.Context(), token); err == nil {
+				agentID = id
+			}
+		}
 	}
-
-	// Validate agent JWT
-	enrollSvc := NewEnrollmentService(g.dbManager.GetDB())
-	agentID, err := enrollSvc.ValidateAgentJWT(r.Context(), token)
-	if err != nil {
-		log.Printf("WARNING: Agent version-check failed JWT validation: %v", err)
-		http.Error(w, "invalid token", http.StatusUnauthorized)
-		return
-	}
+	_ = agentID // Used for logging only
 
 	agentVersion := r.URL.Query().Get("agent_version")
 	agentBuild := r.URL.Query().Get("agent_build")

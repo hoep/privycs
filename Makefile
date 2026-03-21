@@ -50,7 +50,7 @@ $(BIN_DIR)/doh-proxy: cmd/doh-proxy/main.go
 	@go build -o $(BIN_DIR)/doh-proxy cmd/doh-proxy/main.go
 
 privycs-connect: $(BIN_DIR)/privycs-connect ## Build privycs-connect NAT traversal proxy (native platform)
-$(BIN_DIR)/privycs-connect: cmd/privycs-connect/main.go cmd/privycs-connect/proxy.go cmd/privycs-connect/config.go
+$(BIN_DIR)/privycs-connect: $(wildcard cmd/privycs-connect/*.go)
 	@mkdir -p $(BIN_DIR)
 	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
 	$(eval BUILD_NUMBER := $(shell ./scripts/increment-build-number.sh privycs-connect))

@@ -187,10 +187,10 @@
                         isActive ? 'text-primary-500' : 'text-text-secondary'
                       ]"
                     />
-                    <span class="ml-3">{{ child.name }}</span>
+                    <span class="ml-3 truncate">{{ child.name }}</span>
                     <span
                       v-if="child.badge"
-                      :class="['ml-auto', 'badge', 'text-xs', child.badgeClass || 'badge-primary']"
+                      :class="['ml-auto flex-shrink-0', 'badge', 'text-xs', child.badgeClass || 'badge-primary']"
                     >
                       {{ child.badge }}
                     </span>
@@ -300,6 +300,7 @@ import {
   ChevronLeftIcon,
   ArrowsRightLeftIcon,
   LinkIcon,
+  DevicePhoneMobileIcon,
   LockClosedIcon,
   CalculatorIcon,
   ComputerDesktopIcon,
@@ -358,6 +359,7 @@ const ipsecInterfaceCount = ref(0)
 const ipsecConnectionCount = ref(0)
 // Site-to-Site link count
 const s2sLinkCount = ref(0)
+const connectClientCount = ref(0)
 
 // Load server count from API
 const loadServerCount = async () => {
@@ -754,6 +756,20 @@ const loadS2SLinkCount = async () => {
   }
 }
 
+// Load Connect Client count
+const loadConnectClientCount = async () => {
+  if (!authStore.isAuthenticated) return
+  try {
+    const r = await apiRequest('/api/v1/vpn/connections', { params: { page: 1, page_size: 500 } })
+    const conns = r?.connections || []
+    const count = conns.filter(c => c.peer_type === 'connect_client').length
+    connectClientCount.value = count
+    console.log('[Sidebar] Connect client count:', count)
+  } catch (e) {
+    console.error('[Sidebar] loadConnectClientCount error:', e)
+  }
+}
+
 const navigationItems = computed(() => [
   {
     name: 'Dashboard',
@@ -794,6 +810,12 @@ const navigationItems = computed(() => [
         to: '/vpn/unified/connections/site-to-site',
         icon: LinkIcon,
         badge: s2sLinkCount.value > 0 ? s2sLinkCount.value.toString() : null,
+      },
+      {
+        name: 'Connect Clients',
+        to: '/vpn/connect-clients',
+        icon: DevicePhoneMobileIcon,
+        badge: connectClientCount.value > 0 ? connectClientCount.value.toString() : null,
       },
       {
         name: 'Certificates',
@@ -1017,6 +1039,7 @@ onMounted(() => {
   loadIPSecInterfaceCount()
   loadIPSecConnectionCount()
   loadS2SLinkCount()
+  loadConnectClientCount()
   loadWebAccessCount()
 
   // Subscribe to real-time updates via WebSocket
@@ -1067,6 +1090,10 @@ onMounted(() => {
   const handleWebAccessChanged = () => loadWebAccessCount()
   window.addEventListener('web-access-changed', handleWebAccessChanged)
 
+  // Listen for connect-clients-changed custom event (fired after enrollment)
+  const handleConnectChanged = () => loadConnectClientCount()
+  window.addEventListener('connect-clients-changed', handleConnectChanged)
+
   // Cleanup on unmount
   onUnmounted(() => {
     unsubscribeBanCount()
@@ -1075,6 +1102,7 @@ onMounted(() => {
     unsubscribeNetworksCount()
     unsubscribeServerCount()
     window.removeEventListener('web-access-changed', handleWebAccessChanged)
+    window.removeEventListener('connect-clients-changed', handleConnectChanged)
   })
 })
 
@@ -1096,6 +1124,8 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     loadUnifiedVPNCounts()
     loadIPSecInterfaceCount()
     loadIPSecConnectionCount()
+    loadS2SLinkCount()
+    loadConnectClientCount()
     loadWebAccessCount()
   } else {
     serverCount.value = 0

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, computed, onMounted, nextTick } from 'vue'
+import { ref, watch, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { marked } from 'marked'
 import mermaid from 'mermaid'
@@ -199,52 +199,75 @@ async function renderMermaidDiagrams() {
       errorBkgColor: '#7f1d1d',
       errorTextColor: '#fca5a5',
     } : {
-      // -- LIGHT MODE --
+      // -- LIGHT MODE -- (maximum readability: very light fills, near-black text)
       fontFamily: 'Inter, system-ui, sans-serif',
       fontSize: '13px',
       background: '#ffffff',
-      // Nodes - white bg, dark text, teal border
-      primaryColor: '#ffffff',
+      // Primary nodes - light teal
+      primaryColor: '#f0fdfa',
       primaryTextColor: '#0f172a',
       primaryBorderColor: '#0d9488',
-      secondaryColor: '#ffffff',
+      // Secondary nodes - light blue
+      secondaryColor: '#f0f9ff',
       secondaryTextColor: '#0f172a',
-      secondaryBorderColor: '#0d9488',
-      tertiaryColor: '#ffffff',
+      secondaryBorderColor: '#0ea5e9',
+      // Tertiary nodes - light violet
+      tertiaryColor: '#faf5ff',
       tertiaryTextColor: '#0f172a',
-      tertiaryBorderColor: '#0d9488',
-      // Lines - darker for contrast
-      lineColor: '#64748b',
+      tertiaryBorderColor: '#8b5cf6',
+      // Lines and text
+      lineColor: '#475569',
       textColor: '#0f172a',
-      // Flowchart nodes
-      mainBkg: '#ffffff',
+      // Flowchart
+      mainBkg: '#f0fdfa',
       nodeBorder: '#0d9488',
       nodeTextColor: '#0f172a',
+      // ALL derived backgrounds forced light (prevents Mermaid darkening)
+      nodeBkg: '#f0fdfa',
+      defaultLinkColor: '#475569',
+      edgeLabelBackground: '#ffffff',
       // Clusters
       clusterBkg: '#f8fafc',
-      clusterBorder: '#cbd5e1',
+      clusterBorder: '#94a3b8',
       titleColor: '#0f172a',
       // Sequence
       actorBkg: '#0d9488',
       actorTextColor: '#ffffff',
       actorBorder: '#0d9488',
-      actorLineColor: '#64748b',
-      signalColor: '#475569',
+      actorLineColor: '#475569',
+      signalColor: '#334155',
       signalTextColor: '#0f172a',
-      labelBoxBkgColor: '#ffffff',
-      labelBoxBorderColor: '#e2e8f0',
+      labelBoxBkgColor: '#f8fafc',
+      labelBoxBorderColor: '#cbd5e1',
       labelTextColor: '#0f172a',
       loopTextColor: '#0d9488',
-      noteBkgColor: '#f0fdfa',
+      noteBkgColor: '#f0f9ff',
       noteTextColor: '#0f172a',
-      noteBorderColor: '#0d9488',
+      noteBorderColor: '#0ea5e9',
       activationBkgColor: '#f0fdfa',
       activationBorderColor: '#0d9488',
       sequenceNumberColor: '#ffffff',
+      // Critical: force all composite/state backgrounds light
+      compositeBackground: '#ffffff',
+      compositeTitleBackground: '#f8fafc',
+      compositeBorder: '#94a3b8',
+      altBackground: '#f8fafc',
+      fillType0: '#f0fdfa',
+      fillType1: '#f0f9ff',
+      fillType2: '#faf5ff',
+      fillType3: '#fefce8',
+      fillType4: '#fdf2f8',
+      fillType5: '#f0fdf4',
+      fillType6: '#fff7ed',
+      fillType7: '#f8fafc',
       // Other
       labelColor: '#0f172a',
       errorBkgColor: '#fef2f2',
       errorTextColor: '#991b1b',
+      // Relation/class diagrams
+      classText: '#0f172a',
+      relationColor: '#475569',
+      relationLabelBackground: '#ffffff',
     }
   })
 
@@ -268,6 +291,79 @@ async function renderMermaidDiagrams() {
       el.innerHTML = `<pre class="text-text-tertiary text-sm p-4">${code.replace(/</g, '&lt;')}</pre>`
     }
   }
+}
+
+// Tab languages that get grouped into tabbed code blocks
+const TAB_LANGS = { curl: 'cURL', php: 'PHP', perl: 'Perl', javascript: 'JavaScript' }
+
+// Post-process HTML: group consecutive code blocks with tab languages into tab containers
+function groupCodeBlocksIntoTabs(html) {
+  // Split HTML by <pre> blocks while preserving them
+  const preRegex = /<pre><code class="language-(curl|php|perl|javascript)">([\s\S]*?)<\/code><\/pre>/g
+  const parts = []
+  let lastIndex = 0
+  let match
+
+  // Collect all code block positions
+  const blocks = []
+  while ((match = preRegex.exec(html)) !== null) {
+    blocks.push({
+      start: match.index,
+      end: match.index + match[0].length,
+      lang: match[1],
+      code: match[2],
+      full: match[0]
+    })
+  }
+
+  if (blocks.length < 2) return html // Need at least 2 to group
+
+  // Find consecutive groups (blocks within 10 chars of each other = only whitespace between)
+  const groups = []
+  let currentGroup = [blocks[0]]
+
+  for (let i = 1; i < blocks.length; i++) {
+    const gap = html.substring(blocks[i-1].end, blocks[i].start).trim()
+    if (gap === '' && TAB_LANGS[blocks[i].lang]) {
+      currentGroup.push(blocks[i])
+    } else {
+      if (currentGroup.length >= 2) groups.push([...currentGroup])
+      currentGroup = [blocks[i]]
+    }
+  }
+  if (currentGroup.length >= 2) groups.push(currentGroup)
+
+  if (groups.length === 0) return html
+
+  // Replace groups with tab containers (process from end to preserve indices)
+  let result = html
+  for (let g = groups.length - 1; g >= 0; g--) {
+    const group = groups[g]
+    const tabId = `codetab-${g}-${Date.now()}`
+
+    // Build tab buttons
+    let buttons = '<div class="code-tab-buttons">'
+    group.forEach((block, i) => {
+      const label = TAB_LANGS[block.lang] || block.lang
+      buttons += `<button class="code-tab-btn${i === 0 ? ' active' : ''}" data-tab="${tabId}-${i}" onclick="this.parentElement.querySelectorAll('.code-tab-btn').forEach(b=>b.classList.remove('active'));this.classList.add('active');this.closest('.code-tabs').querySelectorAll('.code-tab-panel').forEach(p=>p.classList.add('hidden'));this.closest('.code-tabs').querySelector('[data-panel=&quot;${tabId}-${i}&quot;]').classList.remove('hidden')">${label}</button>`
+    })
+    buttons += '</div>'
+
+    // Build tab panels
+    let panels = ''
+    group.forEach((block, i) => {
+      panels += `<div class="code-tab-panel${i > 0 ? ' hidden' : ''}" data-panel="${tabId}-${i}"><pre><code class="language-${block.lang}">${block.code}</code></pre></div>`
+    })
+
+    const tabContainer = `<div class="code-tabs">${buttons}${panels}</div>`
+
+    // Replace the group in the HTML
+    const groupStart = group[0].start
+    const groupEnd = group[group.length - 1].end
+    result = result.substring(0, groupStart) + tabContainer + result.substring(groupEnd)
+  }
+
+  return result
 }
 
 async function loadContent() {
@@ -299,7 +395,9 @@ async function loadContent() {
     const cleanedMarkdown = lines.slice(startIdx).join('\n')
 
     tocItems.value = extractToc(cleanedMarkdown)
-    content.value = marked.parse(cleanedMarkdown)
+    let html = marked.parse(cleanedMarkdown)
+    html = groupCodeBlocksIntoTabs(html)
+    content.value = html
     loading.value = false
 
     await nextTick()
@@ -327,6 +425,26 @@ const currentDoc = computed(() => docsBySlug[props.slug])
 
 watch(() => props.slug, loadContent)
 onMounted(loadContent)
+
+// Re-render mermaid diagrams when dark/light mode toggles
+let themeObserver = null
+onMounted(() => {
+  themeObserver = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.attributeName === 'class') {
+        // Dark mode toggled - re-render mermaids with new theme
+        const hasMermaids = document.querySelectorAll('.mermaid-rendered').length > 0
+        if (hasMermaids) {
+          renderMermaidDiagrams()
+        }
+      }
+    }
+  })
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+})
+onUnmounted(() => {
+  if (themeObserver) themeObserver.disconnect()
+})
 </script>
 
 <template>

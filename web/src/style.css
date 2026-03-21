@@ -185,6 +185,30 @@
   @apply rounded-lg shadow-sm max-w-full;
 }
 
+/* Code tabs for API examples (curl/php/perl/javascript) */
+.code-tabs {
+  @apply my-6 rounded-xl border border-border bg-surface overflow-hidden;
+}
+.code-tab-buttons {
+  @apply flex border-b border-border bg-surface-secondary/50 px-2 pt-2 gap-1;
+}
+.code-tab-btn {
+  @apply px-4 py-2 text-xs font-medium rounded-t-lg transition-colors cursor-pointer;
+  @apply text-text-tertiary hover:text-text-secondary bg-transparent;
+}
+.code-tab-btn.active {
+  @apply text-primary-600 dark:text-primary-400 bg-surface border-t border-x border-border -mb-px;
+}
+.code-tab-panel pre {
+  @apply m-0 rounded-none border-0 bg-transparent;
+}
+.code-tab-panel code {
+  @apply text-xs leading-relaxed;
+}
+.code-tab-panel.hidden {
+  display: none;
+}
+
 /* Mermaid diagram card containers */
 .mermaid-container {
   @apply my-8 rounded-2xl border border-border bg-surface shadow-sm overflow-hidden;
@@ -207,15 +231,133 @@
   background: transparent !important;
 }
 
-/* Node styling */
+/* ============================================================
+   LIGHT MODE: Force all mermaid fills light, all text dark
+   ============================================================ */
+
+/* Flowchart nodes: light teal background, dark text, teal border */
 .mermaid-rendered .node rect,
 .mermaid-rendered .node circle,
 .mermaid-rendered .node polygon {
+  fill: #f0fdfa !important;
+  stroke: #0d9488 !important;
   rx: 8px;
   ry: 8px;
 }
+.mermaid-rendered .node .label,
+.mermaid-rendered .node text,
+.mermaid-rendered .node foreignObject div,
+.mermaid-rendered .nodeLabel {
+  color: #0f172a !important;
+  fill: #0f172a !important;
+}
 
-/* Fix multi-line label clipping: ensure foreignObject and div expand to fit content */
+/* Rhombus/diamond (decision) nodes */
+.mermaid-rendered .node polygon {
+  fill: #fefce8 !important;
+  stroke: #ca8a04 !important;
+}
+
+/* Edge labels */
+.mermaid-rendered .edgeLabel rect,
+.mermaid-rendered .edgeLabel span,
+.mermaid-rendered .edgeLabel {
+  background-color: #ffffff !important;
+  fill: #ffffff !important;
+  color: #334155 !important;
+}
+.mermaid-rendered .edgeLabel text {
+  fill: #334155 !important;
+}
+
+/* Cluster/subgraph backgrounds */
+.mermaid-rendered .cluster rect {
+  fill: #f8fafc !important;
+  stroke: #94a3b8 !important;
+}
+.mermaid-rendered .cluster text {
+  fill: #0f172a !important;
+}
+
+/* Sequence diagram: actors stay teal (good contrast with white text) */
+.mermaid-rendered .actor {
+  rx: 8px;
+  ry: 8px;
+}
+/* Sequence notes: light blue */
+.mermaid-rendered .note {
+  fill: #f0f9ff !important;
+  stroke: #0ea5e9 !important;
+}
+.mermaid-rendered .noteText {
+  fill: #0f172a !important;
+  color: #0f172a !important;
+}
+/* Sequence activation bars */
+.mermaid-rendered .activation0,
+.mermaid-rendered .activation1,
+.mermaid-rendered .activation2 {
+  fill: #f0fdfa !important;
+  stroke: #0d9488 !important;
+}
+/* Sequence loop/alt boxes */
+.mermaid-rendered .loopLine {
+  stroke: #94a3b8 !important;
+}
+.mermaid-rendered .labelBox {
+  fill: #f8fafc !important;
+  stroke: #cbd5e1 !important;
+}
+.mermaid-rendered .loopText tspan,
+.mermaid-rendered .loopText {
+  fill: #0d9488 !important;
+}
+/* Sequence message lines and text */
+.mermaid-rendered .messageLine0,
+.mermaid-rendered .messageLine1 {
+  stroke: #475569 !important;
+  stroke-width: 1.5px;
+}
+.mermaid-rendered .messageText {
+  fill: #0f172a !important;
+}
+/* Sequence signal text */
+.mermaid-rendered .signalTextColor {
+  fill: #0f172a !important;
+}
+
+/* All generic text elements: dark */
+.mermaid-rendered text {
+  fill: #0f172a !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
+}
+.mermaid-rendered tspan {
+  font-family: 'Inter', system-ui, sans-serif !important;
+}
+/* Exception: actor text stays white (dark teal background) */
+.mermaid-rendered .actor-man text,
+.mermaid-rendered text.actor {
+  fill: #ffffff !important;
+}
+
+/* Font sizes - larger for readability */
+.mermaid-rendered text,
+.mermaid-rendered .nodeLabel {
+  font-size: 15px !important;
+}
+.mermaid-rendered .messageText,
+.mermaid-rendered .noteText,
+.mermaid-rendered .loopText,
+.mermaid-rendered .edgeLabel {
+  font-size: 14px !important;
+}
+
+/* Flowchart edges */
+.mermaid-rendered .flowchart-link {
+  stroke-width: 1.5px;
+}
+
+/* Fix multi-line label clipping */
 .mermaid-rendered .node foreignObject {
   overflow: visible !important;
 }
@@ -227,39 +369,79 @@
   line-height: 1.4 !important;
 }
 
-/* Font consistency */
-.mermaid-rendered text,
-.mermaid-rendered .messageText,
-.mermaid-rendered .noteText,
-.mermaid-rendered .loopText,
-.mermaid-rendered .labelText,
-.mermaid-rendered .edgeLabel,
-.mermaid-rendered .actor-man text,
-.mermaid-rendered tspan {
-  font-family: 'Inter', system-ui, sans-serif !important;
+/* ============================================================
+   DARK MODE: Override light-mode CSS forced colors
+   ============================================================ */
+.dark .mermaid-rendered .node rect,
+.dark .mermaid-rendered .node circle,
+.dark .mermaid-rendered .node polygon {
+  fill: #1e293b !important;
+  stroke: #0d9488 !important;
 }
-.mermaid-rendered text,
-.mermaid-rendered .nodeLabel {
-  font-size: 13px !important;
+.dark .mermaid-rendered .node .label,
+.dark .mermaid-rendered .node text,
+.dark .mermaid-rendered .node foreignObject div,
+.dark .mermaid-rendered .nodeLabel {
+  color: #e2e8f0 !important;
+  fill: #e2e8f0 !important;
 }
-.mermaid-rendered .messageText,
-.mermaid-rendered .noteText,
-.mermaid-rendered .loopText,
-.mermaid-rendered .edgeLabel {
-  font-size: 12px !important;
+.dark .mermaid-rendered .node polygon {
+  fill: #1e293b !important;
+  stroke: #ca8a04 !important;
 }
-
-/* Sequence diagram */
-.mermaid-rendered .actor {
-  rx: 8px;
-  ry: 8px;
+.dark .mermaid-rendered .edgeLabel rect,
+.dark .mermaid-rendered .edgeLabel span,
+.dark .mermaid-rendered .edgeLabel {
+  background-color: #0f172a !important;
+  fill: #0f172a !important;
+  color: #94a3b8 !important;
 }
-.mermaid-rendered .messageLine0,
-.mermaid-rendered .messageLine1 {
-  stroke-width: 1.5px;
+.dark .mermaid-rendered .edgeLabel text {
+  fill: #94a3b8 !important;
 }
-
-/* Edge styling */
-.mermaid-rendered .flowchart-link {
-  stroke-width: 1.5px;
+.dark .mermaid-rendered .cluster rect {
+  fill: #0f172a !important;
+  stroke: #334155 !important;
+}
+.dark .mermaid-rendered .cluster text {
+  fill: #e2e8f0 !important;
+}
+.dark .mermaid-rendered .note {
+  fill: #1e3a5f !important;
+  stroke: #3b82f6 !important;
+}
+.dark .mermaid-rendered .noteText {
+  fill: #e2e8f0 !important;
+  color: #e2e8f0 !important;
+}
+.dark .mermaid-rendered .activation0,
+.dark .mermaid-rendered .activation1,
+.dark .mermaid-rendered .activation2 {
+  fill: #1e293b !important;
+  stroke: #0d9488 !important;
+}
+.dark .mermaid-rendered .labelBox {
+  fill: #1e293b !important;
+  stroke: #334155 !important;
+}
+.dark .mermaid-rendered .loopText tspan,
+.dark .mermaid-rendered .loopText {
+  fill: #5eead4 !important;
+}
+.dark .mermaid-rendered .loopLine {
+  stroke: #475569 !important;
+}
+.dark .mermaid-rendered .messageLine0,
+.dark .mermaid-rendered .messageLine1 {
+  stroke: #64748b !important;
+}
+.dark .mermaid-rendered .messageText {
+  fill: #e2e8f0 !important;
+}
+.dark .mermaid-rendered text {
+  fill: #e2e8f0 !important;
+}
+.dark .mermaid-rendered .actor-man text,
+.dark .mermaid-rendered text.actor {
+  fill: #ffffff !important;
 }

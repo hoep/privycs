@@ -1,159 +1,655 @@
-# Security & Compliance API
+# Security and Compliance API
 
-## CrowdSec (Admin Required)
+Endpoints for CrowdSec integration, Suricata IDS, device posture policies, and network traffic flow analysis.
 
-### Status
-`GET /api/v1/admin/agent/{agent_id}/crowdsec/status`
-Returns: agent_id, statistics, latest_metrics, service_running, bouncer_mode
+---
 
-### Install/Deploy
-`POST /api/v1/admin/crowdsec/deploy`
-Request: {"agent_id": "string", "configure_ipset": bool, "start_service": bool}
-Returns: {"session_id": "string"} for progress streaming
+## CrowdSec Status
 
-### Deploy Progress Stream
-`GET /api/v1/admin/crowdsec/stream/{session_id}` (WebSocket)
-Streams install steps: check, packages, bouncer, config, collections, service, verify
+Retrieve the current CrowdSec status and active decisions for an agent.
 
-### Service Control
-`POST /api/v1/admin/agent/{agent_id}/crowdsec/start|stop|restart`
+`GET /api/v1/admin/agent/{agent_id}/crowdsec/status` **Admin**
 
-### Decisions (Bans)
-`GET /api/v1/admin/agent/{agent_id}/crowdsec/decisions`
-Query: limit (1-500, default 100), offset (default 0), timeRange (1h/1d/1w/1m/1y)
-Returns: {decisions: [], total_count, limit, offset, time_range}
+```bash
+curl -X GET "YOUR_API_URL/api/v1/admin/agent/YOUR_AGENT_ID/crowdsec/status" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/admin/agent/YOUR_AGENT_ID/crowdsec/status',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
 
-### Decision History (Time Series)
-`GET /api/v1/admin/crowdsec/decisions/history`
-Query: from (ISO8601), to (ISO8601), interval (1h/1d/1W/1M/1Y), origin (crowdsec/suricata/all), agent_id
-Returns time-series with: active_bans, new_bans, expired_bans, per-threat-domain breakdown (reconnaissance, unauthorized_access, execution_exploitation, command_control, exfiltration_impact, policy_reputation)
+$data = json_decode($response, true);
+print_r($data);
+```
+```perl
+use LWP::UserAgent;
+use JSON;
 
-### Statistics
-`GET /api/v1/admin/agent/{agent_id}/crowdsec/statistics`
-Returns: active_bans, total_alerts, total_decisions
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    GET => 'YOUR_API_URL/api/v1/admin/agent/YOUR_AGENT_ID/crowdsec/status'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
 
-### Alert Statistics
-`GET /api/v1/admin/agent/{agent_id}/crowdsec/alert-statistics`
-Query: time_range
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $data = decode_json($res->content);
+    print $data->{status}, "\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(
+  `YOUR_API_URL/api/v1/admin/agent/YOUR_AGENT_ID/crowdsec/status`,
+  {
+    headers: {
+      Authorization: "Bearer YOUR_TOKEN",
+    },
+  }
+);
+const data = await response.json();
+console.log(data);
+```
 
-### Block IP
-`POST /api/v1/admin/agent/{agent_id}/crowdsec/block`
-Request: {"ip_address": "IP or CIDR", "decision_type": "ban", "duration": "4h"}
-Returns: {success, decision_id, is_cidr, already_banned}
+---
 
-### Unblock IP
-`DELETE /api/v1/admin/agent/{agent_id}/crowdsec/unblock`
-Request: {"ip_address": "string"}
+## Block IP
 
-### Whitelist
-`POST /api/v1/admin/agent/{agent_id}/crowdsec/whitelist`
+Add a CrowdSec decision to block a specific IP address on an agent.
 
-## Suricata IDS/IPS (Admin Required)
+`POST /api/v1/admin/agent/{agent_id}/crowdsec/block` **Admin**
 
-### Status
-`GET /api/v1/admin/suricata/status`
-Query: agent_id (required)
-Returns: installed, service_running, version, ruleset_version, mode (IDS/IPS), interface, home_net, rules_loaded, rules_enabled, alerts by severity
+| Field | Type | Description |
+|-------|------|-------------|
+| `ip_address` | string | IP address to block |
+| `decision_type` | string | Decision type, e.g. `ban` |
+| `duration` | string | Block duration, e.g. `4h` |
 
-### Service Control
-`POST /api/v1/admin/suricata/{action}` (action: start/stop/restart)
-Request: {"agent_id": "string", "action": "start|stop|restart"}
+```bash
+curl -X POST "YOUR_API_URL/api/v1/admin/agent/YOUR_AGENT_ID/crowdsec/block" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "ip_address": "203.0.113.50",
+    "decision_type": "ban",
+    "duration": "4h"
+  }'
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/admin/agent/YOUR_AGENT_ID/crowdsec/block',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS     => json_encode([
+        'ip_address'    => '203.0.113.50',
+        'decision_type' => 'ban',
+        'duration'      => '4h',
+    ]),
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
 
-### Alerts
-`GET /api/v1/admin/suricata/alerts`
-All agents aggregated.
+echo "HTTP $httpCode\n";
+echo $response . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
 
-### Check/Perform Update
-`GET /api/v1/admin/suricata/check-update` Query: agent_id
-`POST /api/v1/admin/suricata/update` Request: {"agent_id": "string"}
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => 'YOUR_API_URL/api/v1/admin/agent/YOUR_AGENT_ID/crowdsec/block'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+$req->header('Content-Type'  => 'application/json');
+$req->content(encode_json({
+    ip_address    => '203.0.113.50',
+    decision_type => 'ban',
+    duration      => '4h',
+}));
 
-### Update Rules
-`POST /api/v1/admin/agent/{agent_id}/suricata/update-rules`
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $data = decode_json($res->content);
+    print "Blocked: $data->{ip_address}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(
+  `YOUR_API_URL/api/v1/admin/agent/YOUR_AGENT_ID/crowdsec/block`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer YOUR_TOKEN",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      ip_address: "203.0.113.50",
+      decision_type: "ban",
+      duration: "4h",
+    }),
+  }
+);
+const data = await response.json();
+console.log(data);
+```
 
-### Reload Rules
-`POST /api/v1/admin/agent/{agent_id}/suricata/reload-rules`
+---
 
-### Update HOME_NET
-`POST /api/v1/admin/agent/{agent_id}/suricata/home-net`
+## Decision History
 
-## Device Posture (Admin Required)
+Query historical CrowdSec decisions with time range and interval grouping.
 
-### Policies CRUD
-`GET /api/v1/posture/policies` - List all policies (returns with rule_count)
-`POST /api/v1/posture/policies` - Create: {"name": "string (required)", "description": "string", "action": "warn|block|quarantine", "enabled": bool, "priority": int (0-100)}
-`GET /api/v1/posture/policies/{id}` - Get policy
-`PUT /api/v1/posture/policies/{id}` - Update
-`DELETE /api/v1/posture/policies/{id}` - Delete
+`GET /api/v1/admin/crowdsec/decisions/history` **Admin**
 
-### Policy Rules
-`GET /api/v1/posture/policies/{id}/rules` - List rules
-`POST /api/v1/posture/policies/{id}/rules` - Add rule: {"check_type": "string", "operator": "string", "expected_value": "string"}
-check_type values: os_version, os_name, firewall_enabled, disk_encryption, antivirus_active, kernel_version, client_version, crowdsec_enabled, suricata_enabled, wireguard_installed, openvpn_installed, strongswan_installed, auto_updates_enabled
-operator values: equals, not_equals, gte, lte, contains, regex
-`DELETE /api/v1/posture/policies/{id}/rules/{rule_id}` - Delete rule
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `from` | string | Start time in ISO 8601 format |
+| `to` | string | End time in ISO 8601 format |
+| `interval` | string | Aggregation interval, e.g. `1h` |
+| `agent_id` | string | Filter by agent ID |
 
-### Reports
-`GET /api/v1/posture/reports` - All agent reports (with compliance_status, violations, report_data JSONB)
-`GET /api/v1/posture/reports/{agent_id}` - Single agent
+```bash
+curl -X GET "YOUR_API_URL/api/v1/admin/crowdsec/decisions/history?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&interval=1h&agent_id=YOUR_AGENT_ID" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$params = http_build_query([
+    'from'     => '2026-01-01T00:00:00Z',
+    'to'       => '2026-01-02T00:00:00Z',
+    'interval' => '1h',
+    'agent_id' => 'YOUR_AGENT_ID',
+]);
 
-### Compliance Summary
-`GET /api/v1/posture/compliance/summary` - Returns compliant/non_compliant/unknown counts
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => "YOUR_API_URL/api/v1/admin/crowdsec/decisions/history?$params",
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+curl_close($ch);
 
-### Manual Check
-`POST /api/v1/posture/check/{agent_id}` - Trigger immediate posture collection
+$data = json_decode($response, true);
+foreach ($data['decisions'] as $decision) {
+    echo $decision['ip'] . ' - ' . $decision['type'] . "\n";
+}
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+use URI;
 
-### Set Interval
-`PUT /api/v1/posture/config/interval` - Set check frequency
+my $uri = URI->new('YOUR_API_URL/api/v1/admin/crowdsec/decisions/history');
+$uri->query_form(
+    from     => '2026-01-01T00:00:00Z',
+    to       => '2026-01-02T00:00:00Z',
+    interval => '1h',
+    agent_id => 'YOUR_AGENT_ID',
+);
 
-## Traffic Flows (Admin Required)
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(GET => $uri->as_string);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
 
-### List Flows
-`GET /api/v1/traffic-flows`
-Query: since (ISO8601), until (ISO8601), time_range (15m/1h/6h/24h/7d/30d/365d), agent_id, protocol (tcp/udp/icmp), dst_port (int)
-Adaptive table: <=2h uses raw (columns: rx_bytes, tx_bytes), <=7d uses 5min (rx_bytes_sum, tx_bytes_sum), >7d uses hourly.
-Returns: flows array + table indicator
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $data = decode_json($res->content);
+    for my $d (@{$data->{decisions}}) {
+        print "$d->{ip} - $d->{type}\n";
+    }
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const params = new URLSearchParams({
+  from: "2026-01-01T00:00:00Z",
+  to: "2026-01-02T00:00:00Z",
+  interval: "1h",
+  agent_id: "YOUR_AGENT_ID",
+});
 
-### Top Destinations
-`GET /api/v1/traffic-flows/top-destinations`
-Same query params. Returns top 10 by connection count.
+const response = await fetch(
+  `YOUR_API_URL/api/v1/admin/crowdsec/decisions/history?${params}`,
+  {
+    headers: {
+      Authorization: "Bearer YOUR_TOKEN",
+    },
+  }
+);
+const data = await response.json();
+data.decisions.forEach((d) => console.log(d.ip, d.type));
+```
 
-### Top Sources
-`GET /api/v1/traffic-flows/top-sources`
+---
 
-### By Agent
-`GET /api/v1/traffic-flows/by-agent/{agent_id}`
+## Suricata Status
 
-### Summary
-`GET /api/v1/traffic-flows/summary`
-Returns: total flows, unique destinations, protocol breakdown (tcp/udp/icmp counts)
+Retrieve the Suricata IDS engine status for an agent.
 
-### Set Interval
-`PUT /api/v1/traffic-flows/config/interval`
+`GET /api/v1/admin/suricata/status` **Admin**
 
-## Firewall (Admin Required)
-`POST /api/v1/firewall/sync/{user_id}` - Sync rules. Request: {"interface_id": int}
-`GET /api/v1/firewall/rules/{user_id}` - Get rules
-`POST /api/v1/firewall/test` - Test access: {"user_id": "string", "destination_ip": "string", "protocol": "tcp", "port": int}
-`GET /api/v1/firewall/status` (Auth)
-`DELETE /api/v1/firewall/rules/{user_id}` - Clear rules
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `agent_id` | string | Target agent ID |
 
-## Access Control
-`GET/POST/PUT/DELETE /api/v1/access-control/rules` (Admin)
+```bash
+curl -X GET "YOUR_API_URL/api/v1/admin/suricata/status?agent_id=YOUR_AGENT_ID" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/admin/suricata/status?agent_id=YOUR_AGENT_ID',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+curl_close($ch);
 
-## Alerts
-`POST /api/v1/alerts/create` - Request: {alert_type, title, message, severity, category, hostname, metadata}
-`GET /api/v1/alerts/active` - Active alerts
-`GET /api/v1/alerts/history` - Query: hours, category, severity
-`GET /api/v1/alerts/statistics` - Alert stats
-`POST /api/v1/alerts/acknowledge` - Request: {alert_id, acknowledged_by}
-`POST /api/v1/alerts/resolve` - Request: {alert_id, method, resolved_by}
-`POST /api/v1/alerts/auto-resolve` - Resolve old alerts
+$data = json_decode($response, true);
+echo "Suricata running: " . ($data['running'] ? 'yes' : 'no') . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
 
-## Threat Intelligence (Admin Required)
-`GET /api/v1/admin/threat-intel/lookup` Query: ip (required) - Single IP lookup
-`POST /api/v1/admin/threat-intel/batch-lookup` - Request: {"ips": ["ip1","ip2",...]} (1-100 IPs)
-Returns per-IP: is_malicious, threat_level, reputation. Plus from_cache/from_api/rate_limited counts.
-`GET /api/v1/admin/threat-intel/settings` - Get config (enabled, cache_ttl_hours, api_provider)
-`PUT /api/v1/admin/threat-intel/settings` - Update: {"cache_ttl_hours": 1-168}
-`GET /api/v1/admin/threat-intel/status` - operational, cache_size, last_update
-`DELETE /api/v1/admin/threat-intel/cache` - Clear cache
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    GET => 'YOUR_API_URL/api/v1/admin/suricata/status?agent_id=YOUR_AGENT_ID'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $data = decode_json($res->content);
+    print "Running: ", $data->{running} ? "yes" : "no", "\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(
+  `YOUR_API_URL/api/v1/admin/suricata/status?agent_id=YOUR_AGENT_ID`,
+  {
+    headers: {
+      Authorization: "Bearer YOUR_TOKEN",
+    },
+  }
+);
+const data = await response.json();
+console.log("Suricata running:", data.running);
+```
+
+---
+
+## List Posture Policies
+
+Retrieve all device posture policies.
+
+`GET /api/v1/posture/policies` **Admin**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/posture/policies" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/posture/policies',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+curl_close($ch);
+
+$policies = json_decode($response, true);
+foreach ($policies as $policy) {
+    echo $policy['name'] . ' (' . $policy['action'] . ")\n";
+}
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    GET => 'YOUR_API_URL/api/v1/posture/policies'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $policies = decode_json($res->content);
+    for my $p (@$policies) {
+        print "$p->{name} ($p->{action})\n";
+    }
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/posture/policies`, {
+  headers: {
+    Authorization: "Bearer YOUR_TOKEN",
+  },
+});
+const policies = await response.json();
+policies.forEach((p) => console.log(p.name, p.action));
+```
+
+---
+
+## Create Posture Policy
+
+Create a new device posture policy with an enforcement action.
+
+`POST /api/v1/posture/policies` **Admin**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | string | Policy name |
+| `description` | string | Policy description |
+| `action` | string | Enforcement action: `warn`, `block`, or `quarantine` |
+| `enabled` | boolean | Whether the policy is active |
+| `priority` | integer | Evaluation priority (lower = higher priority) |
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/posture/policies" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Require Firewall",
+    "description": "Ensure host firewall is enabled on all endpoints",
+    "action": "block",
+    "enabled": true,
+    "priority": 50
+  }'
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/posture/policies',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS     => json_encode([
+        'name'        => 'Require Firewall',
+        'description' => 'Ensure host firewall is enabled on all endpoints',
+        'action'      => 'block',
+        'enabled'     => true,
+        'priority'    => 50,
+    ]),
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+echo "HTTP $httpCode\n";
+$policy = json_decode($response, true);
+echo "Created policy: " . $policy['id'] . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => 'YOUR_API_URL/api/v1/posture/policies'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+$req->header('Content-Type'  => 'application/json');
+$req->content(encode_json({
+    name        => 'Require Firewall',
+    description => 'Ensure host firewall is enabled on all endpoints',
+    action      => 'block',
+    enabled     => JSON::true,
+    priority    => 50,
+}));
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $policy = decode_json($res->content);
+    print "Created policy: $policy->{id}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/posture/policies`, {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer YOUR_TOKEN",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    name: "Require Firewall",
+    description: "Ensure host firewall is enabled on all endpoints",
+    action: "block",
+    enabled: true,
+    priority: 50,
+  }),
+});
+const policy = await response.json();
+console.log("Created policy:", policy.id);
+```
+
+---
+
+## Add Policy Rule
+
+Add a compliance check rule to an existing posture policy.
+
+`POST /api/v1/posture/policies/{id}/rules` **Admin**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `check_type` | string | Type of check, e.g. `firewall_enabled`, `os_version`, `disk_encrypted` |
+| `operator` | string | Comparison operator, e.g. `equals`, `greater_than`, `contains` |
+| `expected_value` | string | Expected value for the check |
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/posture/policies/1/rules" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "check_type": "firewall_enabled",
+    "operator": "equals",
+    "expected_value": "true"
+  }'
+```
+```php
+<?php
+$policyId = 1;
+
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => "YOUR_API_URL/api/v1/posture/policies/$policyId/rules",
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS     => json_encode([
+        'check_type'     => 'firewall_enabled',
+        'operator'       => 'equals',
+        'expected_value' => 'true',
+    ]),
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+echo "HTTP $httpCode\n";
+echo $response . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $policy_id = 1;
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => "YOUR_API_URL/api/v1/posture/policies/$policy_id/rules"
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+$req->header('Content-Type'  => 'application/json');
+$req->content(encode_json({
+    check_type     => 'firewall_enabled',
+    operator       => 'equals',
+    expected_value => 'true',
+}));
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $rule = decode_json($res->content);
+    print "Added rule: $rule->{id}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const policyId = 1;
+
+const response = await fetch(
+  `YOUR_API_URL/api/v1/posture/policies/${policyId}/rules`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer YOUR_TOKEN",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      check_type: "firewall_enabled",
+      operator: "equals",
+      expected_value: "true",
+    }),
+  }
+);
+const rule = await response.json();
+console.log("Added rule:", rule.id);
+```
+
+---
+
+## List Traffic Flows
+
+Query network traffic flows with filtering by agent, protocol, and time range.
+
+`GET /api/v1/traffic-flows` **Admin**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `agent_id` | string | Filter by agent ID |
+| `protocol` | string | Filter by protocol, e.g. `tcp`, `udp` |
+| `time_range` | string | Time window, e.g. `1h`, `24h`, `7d` |
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/traffic-flows?agent_id=YOUR_AGENT_ID&protocol=tcp&time_range=1h" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$params = http_build_query([
+    'agent_id'   => 'YOUR_AGENT_ID',
+    'protocol'   => 'tcp',
+    'time_range' => '1h',
+]);
+
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => "YOUR_API_URL/api/v1/traffic-flows?$params",
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+curl_close($ch);
+
+$flows = json_decode($response, true);
+foreach ($flows['data'] as $flow) {
+    echo $flow['src_ip'] . ' -> ' . $flow['dst_ip'] . ':' . $flow['dst_port'] . "\n";
+}
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+use URI;
+
+my $uri = URI->new('YOUR_API_URL/api/v1/traffic-flows');
+$uri->query_form(
+    agent_id   => 'YOUR_AGENT_ID',
+    protocol   => 'tcp',
+    time_range => '1h',
+);
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(GET => $uri->as_string);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $flows = decode_json($res->content);
+    for my $f (@{$flows->{data}}) {
+        print "$f->{src_ip} -> $f->{dst_ip}:$f->{dst_port}\n";
+    }
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const params = new URLSearchParams({
+  agent_id: "YOUR_AGENT_ID",
+  protocol: "tcp",
+  time_range: "1h",
+});
+
+const response = await fetch(
+  `YOUR_API_URL/api/v1/traffic-flows?${params}`,
+  {
+    headers: {
+      Authorization: "Bearer YOUR_TOKEN",
+    },
+  }
+);
+const flows = await response.json();
+flows.data.forEach((f) =>
+  console.log(`${f.src_ip} -> ${f.dst_ip}:${f.dst_port}`)
+);
+```

@@ -1,118 +1,362 @@
-# System & Settings API
+# System and Settings API
 
-## Health & Metrics
-`GET /health` (Public) - Basic health check
-`GET /api/health` (Public) - API health check
-`GET /metrics` (Public) - Prometheus exposition format
-`GET /api/v1/latency` (Optional Auth) - Latency API
+Endpoints for health checks, metrics, data retention, agent updates, SSL certificates, and kill switch.
 
-## Agent Binary
-`GET /downloads/privycs-agent-{arch}` (Public) - Download agent binary. arch: amd64, arm64
-`GET /api/v1/agent/version-check` (Public) - Check for updates
+---
 
-## Dashboard
-`GET /api/dashboard/stats` (Auth) - Aggregated dashboard statistics
-`GET /api/v1/activity` (Auth) - Activity log
+## Health Check
 
-## Metrics History (Admin)
-`GET /api/v1/admin/agent/{id}/metrics/system` - System metrics
-`GET /api/v1/admin/agent/{id}/metrics/vpn` - VPN metrics
-`GET /api/v1/admin/agent/{id}/metrics/network` - Network metrics
-`GET /api/v1/admin/agent/{id}/metrics/security` - Security metrics
-`GET /api/v1/admin/agent/{id}/metrics/latency` - Latency
+Public endpoint to verify the gateway service is running.
 
-## Data Retention
-`GET /api/v1/data-retention/policy` (Auth) - Current policy
-`POST /api/v1/data-retention/policy` (Admin) - Update policy
-`POST /api/v1/data-retention/cleanup` (Admin) - Execute cleanup
+`GET /health` **Public**
 
-## SSL Certificates
-`GET /api/v1/ssl/config` (Auth) - Default config
-`GET /api/v1/ssl/config/{domain}` (Auth) - Domain config
-`POST /api/v1/ssl/config` (Admin) - Save: {"domain": "string", "dns_provider": "cloudflare|route53|digitalocean", "dns_credentials": {...}}
-`PUT /api/v1/ssl/config/{domain}` (Admin)
-`POST /api/v1/ssl/config/test` (Admin) - Test DNS config
-`GET /api/v1/ssl/certificate/{domain}/status` - Cert status
-`POST /api/v1/ssl/certificate/{domain}/generate` - Generate: {"force": bool, "dryRun": bool}
-`POST /api/v1/ssl/certificate/{domain}/renew` - Renew
-`POST /api/v1/ssl/certificate/{domain}/deploy` - Deploy
-`GET /api/v1/ssl/certificate/{domain}/export` - Export
-`GET /api/v1/ssl/auto-renewal/{domain}/status` - Renewal status
-`POST /api/v1/ssl/auto-renewal/configure` - Configure
-`GET /api/v1/ssl/services/{domain}/status` - Service status
-`POST /api/v1/ssl/services/reload` - Reload services
-`GET /api/v1/ssl/logs/{domain}` - Get logs
-`GET /api/v1/ssl/logs/{domain}/stream` - Stream logs
-`DELETE /api/v1/ssl/logs/{domain}` - Clear logs
-`GET /api/v1/ssl/health/dashboard` - Health dashboard
-`POST /api/v1/ssl/health/{domain}/check` - Run check
+```bash
+curl -X GET "YOUR_API_URL/health"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/health',
+    CURLOPT_RETURNTRANSFER => true,
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
 
-## Email / SMTP
-`GET /api/v1/email/configs` (Admin) - List configs
-`GET /api/v1/email/configs/{id}` (Admin)
-`POST /api/v1/email/configs` (Admin) - Create: {"name": "string", "smtp_host": "string", "smtp_port": int, "from_email": "string", "username": "string", "password": "string", "use_tls": bool}
-`PUT /api/v1/email/configs/{id}` (Admin)
-`POST /api/v1/email/test` (Admin) - Test email
+echo "Status: HTTP $httpCode\n";
+$data = json_decode($response, true);
+print_r($data);
+```
+```perl
+use LWP::UserAgent;
+use JSON;
 
-## Notifications
-`GET /api/v1/user/notifications/thresholds` (Auth) - cpu/memory/disk/network thresholds
-`PUT /api/v1/user/notifications/thresholds` (Auth) - Update
-`GET /api/v1/user/notifications/thresholds/presets` (Auth) - Available presets
-`POST /api/v1/user/notifications/thresholds/apply-preset` (Auth) - {"preset_name": "string"}
-`POST /api/v1/user/notifications/thresholds/reset` (Auth) - Reset defaults
+my $ua  = LWP::UserAgent->new();
+my $res = $ua->get('YOUR_API_URL/health');
 
-## Pushover
-`GET /api/v1/notification/pushover/config` (Auth)
-`POST /api/v1/notification/pushover/config` (Admin)
-`POST /api/v1/notification/pushover/test` (Admin)
+if ($res->is_success) {
+    my $data = decode_json($res->content);
+    print "Status: $data->{status}\n";
+} else {
+    die "Health check failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/health`);
+const data = await response.json();
+console.log("Status:", data.status);
+```
 
-## Server Settings
-`GET /api/v1/server/settings` (Auth)
-`POST /api/v1/server/settings` (Admin) - Save all
-`POST /api/v1/server/settings/system` (Admin) - System settings
-`POST /api/v1/server/settings/network` (Admin) - Network settings
-`POST /api/v1/server/settings/security` (Admin) - Security settings
+---
 
-## System Config
-`GET /api/v1/config/privycs` (Auth) - Platform config
-`POST /api/v1/config/privycs/system` (Admin) - Update system
-`POST /api/v1/config/privycs/database` (Admin) - Update database
+## Prometheus Metrics
 
-## System Updates
-`GET /api/v1/admin/system/updates/check` (Admin) - Check for updates. Returns packages[] with name, current_version, new_version, arch.
-`POST /api/v1/admin/system/updates/upgrade` (Admin) - Streaming NDJSON: {type: "progress|completed|error", message, progress}
+Public endpoint exposing Prometheus-compatible metrics for scraping.
 
-## Agent Operations
-`POST /api/v1/admin/agent/{id}/update` (Admin) - Push binary update
-`POST /api/v1/admin/agent/{id}/backup` (Admin) - Trigger backup
-`GET /api/v1/admin/agent/{id}/backups` (Admin) - List backups
-`POST /api/v1/admin/agent/{id}/backup/{bid}/restore` (Admin) - Restore
+`GET /metrics` **Public**
 
-## TLS Certificate Management
-`POST /api/v1/admin/reload-certs` (Admin) - Reload TLS certs
-`GET /api/v1/admin/cert-status` (Admin) - Certificate status
+```bash
+curl -X GET "YOUR_API_URL/metrics"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/metrics',
+    CURLOPT_RETURNTRANSFER => true,
+]);
+$response = curl_exec($ch);
+curl_close($ch);
 
-## Overlay Exit Pools
-CRUD at /api/v1/exit-pools and /api/v1/exit-pools/{id}/members
-`GET /api/v1/exit-pools/{id}/stats` - Pool statistics
-`GET /api/v1/exit-pools/visualization/{interfaceId}/{vpnType}` - Visualization
+echo $response;
+```
+```perl
+use LWP::UserAgent;
 
-## Security Rotation
-`POST /api/v1/security/rotate-secrets` (Admin) - Rotate secrets
-`GET /api/v1/security/rotation-status` (Admin)
+my $ua  = LWP::UserAgent->new();
+my $res = $ua->get('YOUR_API_URL/metrics');
 
-## Kill Switch
-`GET /api/v1/killswitch/status` (Auth)
-`POST /api/v1/killswitch/enable|disable` (Admin)
+if ($res->is_success) {
+    print $res->content;
+} else {
+    die "Metrics fetch failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/metrics`);
+const text = await response.text();
+console.log(text);
+```
 
-## MTU / Fragmentation
-`GET /api/v1/mtu/fragmentation/warnings` (Auth)
-`GET /api/v1/mtu/fragmentation/analytics` (Auth)
+---
 
-## WebSocket Endpoints
-`WS /ws/agent` - Agent real-time connection (67+ message types)
-`WS /ws/metrics` - Browser metrics streaming
+## Data Retention Config
 
-## Geolocation
-`GET /api/v1/geolocation/lookup` (Auth) - IP geolocation lookup
-`GET /api/v1/geolocation/map` (Auth) - Location map data
+Retrieve the current data retention policy configuration.
+
+`GET /api/v1/data-retention/policy` **Auth**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/data-retention/policy" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/data-retention/policy',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+curl_close($ch);
+
+$policy = json_decode($response, true);
+echo "Retention: " . $policy['retention_days'] . " days\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    GET => 'YOUR_API_URL/api/v1/data-retention/policy'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $policy = decode_json($res->content);
+    print "Retention: $policy->{retention_days} days\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/data-retention/policy`, {
+  headers: {
+    Authorization: "Bearer YOUR_TOKEN",
+  },
+});
+const policy = await response.json();
+console.log("Retention:", policy.retention_days, "days");
+```
+
+---
+
+## Agent Binary Update
+
+Trigger a remote binary update for a specific agent. The gateway pushes the new binary over the WebSocket connection.
+
+`POST /api/v1/admin/agents/{agent_id}/binary-update` **Admin**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/admin/agents/YOUR_AGENT_ID/binary-update" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/admin/agents/YOUR_AGENT_ID/binary-update',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+echo "HTTP $httpCode\n";
+$result = json_decode($response, true);
+echo "Update status: " . $result['status'] . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => 'YOUR_API_URL/api/v1/admin/agents/YOUR_AGENT_ID/binary-update'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $result = decode_json($res->content);
+    print "Update status: $result->{status}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(
+  `YOUR_API_URL/api/v1/admin/agents/YOUR_AGENT_ID/binary-update`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer YOUR_TOKEN",
+    },
+  }
+);
+const result = await response.json();
+console.log("Update status:", result.status);
+```
+
+---
+
+## SSL Certificate Generate
+
+Generate or renew an SSL certificate for a domain using the integrated ACME client.
+
+`POST /api/v1/ssl/certificate/{domain}/generate` **Admin**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `force` | boolean | Force regeneration even if certificate is still valid |
+| `dryRun` | boolean | Validate without issuing a certificate |
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/ssl/certificate/example.com/generate" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "force": false,
+    "dryRun": false
+  }'
+```
+```php
+<?php
+$domain = 'example.com';
+
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => "YOUR_API_URL/api/v1/ssl/certificate/$domain/generate",
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+        'Content-Type: application/json',
+    ],
+    CURLOPT_POSTFIELDS     => json_encode([
+        'force'  => false,
+        'dryRun' => false,
+    ]),
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+echo "HTTP $httpCode\n";
+$cert = json_decode($response, true);
+echo "Certificate expires: " . $cert['expires_at'] . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $domain = 'example.com';
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => "YOUR_API_URL/api/v1/ssl/certificate/$domain/generate"
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+$req->header('Content-Type'  => 'application/json');
+$req->content(encode_json({
+    force  => JSON::false,
+    dryRun => JSON::false,
+}));
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $cert = decode_json($res->content);
+    print "Certificate expires: $cert->{expires_at}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const domain = "example.com";
+
+const response = await fetch(
+  `YOUR_API_URL/api/v1/ssl/certificate/${domain}/generate`,
+  {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer YOUR_TOKEN",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      force: false,
+      dryRun: false,
+    }),
+  }
+);
+const cert = await response.json();
+console.log("Certificate expires:", cert.expires_at);
+```
+
+---
+
+## Kill Switch Enable
+
+Activate the network kill switch. When enabled, all VPN traffic is blocked if the VPN connection drops, preventing data leaks outside the tunnel.
+
+`POST /api/v1/killswitch/enable` **Admin**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/killswitch/enable" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+```php
+<?php
+$ch = curl_init();
+curl_setopt_array($ch, [
+    CURLOPT_URL            => 'YOUR_API_URL/api/v1/killswitch/enable',
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST           => true,
+    CURLOPT_HTTPHEADER     => [
+        'Authorization: Bearer YOUR_TOKEN',
+    ],
+]);
+$response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+curl_close($ch);
+
+echo "HTTP $httpCode\n";
+$result = json_decode($response, true);
+echo "Kill switch: " . $result['status'] . "\n";
+```
+```perl
+use LWP::UserAgent;
+use JSON;
+
+my $ua  = LWP::UserAgent->new();
+my $req = HTTP::Request->new(
+    POST => 'YOUR_API_URL/api/v1/killswitch/enable'
+);
+$req->header('Authorization' => 'Bearer YOUR_TOKEN');
+
+my $res = $ua->request($req);
+if ($res->is_success) {
+    my $result = decode_json($res->content);
+    print "Kill switch: $result->{status}\n";
+} else {
+    die "Request failed: " . $res->status_line;
+}
+```
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/killswitch/enable`, {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer YOUR_TOKEN",
+  },
+});
+const result = await response.json();
+console.log("Kill switch:", result.status);
+```

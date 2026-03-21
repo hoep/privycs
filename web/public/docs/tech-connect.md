@@ -8,23 +8,15 @@ Zero-touch VPN client for automated device enrollment and WireGuard tunnel manag
 
 ## Architecture
 
-```
-privycs-connect enroll <gateway> <token>
-    |
-    v
-POST /api/v1/connect/enroll
-    |
-    v
-Gateway: validate token -> allocate IP -> generate keys -> create peer -> issue JWT
-    |
-    v
-Client saves: /etc/privycs/connect/{connect.json, wg-config.json, privycs0.conf}
-    |
-    v
-privycs-connect up
-    |
-    v
-wg-quick up /etc/privycs/connect/privycs0.conf
+```mermaid
+graph TD
+    A["privycs-connect enroll"] --> B["POST /connect/enroll"]
+    B --> C["Gateway validates token"]
+    C --> D["Allocate IP + Generate Keys"]
+    D --> E["Create Peer + Issue JWT"]
+    E --> F["Client saves config files"]
+    F --> G["privycs-connect up"]
+    G --> H["wg-quick up privycs0.conf"]
 ```
 
 ---

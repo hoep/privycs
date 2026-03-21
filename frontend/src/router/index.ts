@@ -259,6 +259,16 @@ const routes: RouteRecordRaw[] = [
     }
   },
 
+  {
+    path: '/vpn/connect-clients',
+    name: 'ConnectClients',
+    component: () => import('@/views/vpn/ConnectClientsView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Connect Clients'
+    }
+  },
+
   // WireGuard Management
   {
     path: '/vpn/wireguard',

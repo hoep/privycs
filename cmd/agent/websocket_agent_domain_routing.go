@@ -1623,6 +1623,47 @@ local=/_dns.resolver.arpa/
 	}
 }
 
+// ensureDnsmasqFDLimit creates a systemd override for dnsmasq to increase the file descriptor limit.
+// With bind-dynamic and many overlay namespaces (124+ VETH interfaces), dnsmasq opens 294+ sockets.
+// The default LimitNOFILE=1024 causes DNS query failures under load when FDs are exhausted.
+// This is idempotent -- only writes the override if it doesn't already exist or has wrong value.
+func ensureDnsmasqFDLimit() {
+	overrideDir := "/etc/systemd/system/dnsmasq.service.d"
+	overridePath := overrideDir + "/fd-limit.conf"
+	desiredContent := "[Service]\nLimitNOFILE=65535\n"
+
+	// Check if override already exists with correct content
+	existing, err := readFileWithSudo(overridePath)
+	if err == nil && strings.TrimSpace(string(existing)) == strings.TrimSpace(desiredContent) {
+		return // Already configured
+	}
+
+	logger.Info("Setting dnsmasq LimitNOFILE=65535 (preventing FD exhaustion with many VETH interfaces)")
+
+	// Create override directory
+	mkdirWithSudo(overrideDir, 0755)
+
+	// Write override file
+	if err := writeFileWithSudo(overridePath, []byte(desiredContent), 0644); err != nil {
+		logger.Warning("Failed to write dnsmasq FD limit override: %v", err)
+		return
+	}
+
+	// Reload systemd and restart dnsmasq
+	cmd := execCommand("systemctl", "daemon-reload")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to reload systemd after dnsmasq override: %v (%s)", err, strings.TrimSpace(string(output)))
+		return
+	}
+
+	cmd = execCommand("systemctl", "restart", "dnsmasq")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to restart dnsmasq after FD limit change: %v (%s)", err, strings.TrimSpace(string(output)))
+	} else {
+		logger.Info("dnsmasq restarted with LimitNOFILE=65535")
+	}
+}
+
 // cleanupLegacyDNSInterceptionRules removes old DNS interception rules from previous approaches:
 //   - Old REDIRECT rules (subnet-based, port 53) from the WG/OVPN approach
 //   - Old ip rules (from <subnet> ipproto <proto> dport 53 lookup dns_intercept)
