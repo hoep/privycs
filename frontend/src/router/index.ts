@@ -1,4 +1,4 @@
-// Router Configuration - Privycs 2.0
+// Router Configuration - Privycs
 // Structured routing with authentication guards
 
 import { createRouter, createWebHistory, RouteRecordRaw } from 'vue-router'

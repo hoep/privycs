@@ -6,7 +6,7 @@
 
 ## Overview
 
-Privycs 2.0 supports comprehensive WireGuard peer configuration for multiple use cases:
+Privycs supports comprehensive WireGuard peer configuration for multiple use cases:
 - **Site-to-Site VPN** (router peers connecting entire networks)
 - **Road Warrior Full Tunnel** (client peers routing all traffic through VPN)
 - **Road Warrior Split Tunnel** (client peers routing only specific networks through VPN)

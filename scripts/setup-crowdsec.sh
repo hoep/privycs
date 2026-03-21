@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# CrowdSec Setup Script for Privycs 2.0
+# CrowdSec Setup Script for Privycs
 # This script installs and configures CrowdSec with ipset mode for optimal integration
 #
 # CRITICAL: This fixes the design flaw where CrowdSec bouncer in ipset mode does NOT
@@ -40,7 +40,7 @@ if [[ $EUID -ne 0 ]]; then
    exit 1
 fi
 
-log_info "Starting CrowdSec setup for Privycs 2.0..."
+log_info "Starting CrowdSec setup for Privycs..."
 
 # Detect OS
 if [ -f /etc/os-release ]; then

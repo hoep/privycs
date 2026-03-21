@@ -1,6 +1,6 @@
 # AGENT CONFIGURATION MANAGEMENT CONCEPT
 
-**Projekt:** Privycs 2.0 - Enterprise VPN Management Platform
+**Projekt:** Privycs - Enterprise VPN Management Platform
 **Version:** 1.0.0
 **Datum:** 03. Oktober 2025
 **Status:** APPROVED ARCHITECTURE

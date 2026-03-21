@@ -1,6 +1,6 @@
 # Nginx Configuration for Privycs
 
-This directory contains the production nginx configuration for Privycs 2.0.
+This directory contains the production nginx configuration for Privycs.
 
 ## Configuration File
 

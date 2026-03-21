@@ -1,4 +1,4 @@
-# Privycs 2.0 Service Management
+# Privycs Service Management
 
 ## Quick Start
 

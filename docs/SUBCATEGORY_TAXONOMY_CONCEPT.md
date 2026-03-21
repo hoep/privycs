@@ -1,6 +1,6 @@
 # UNIFIED THREAT TAXONOMY - SUBCATEGORY CONCEPT
 
-**Projekt:** Privycs 2.0 - Enterprise VPN Management Platform
+**Projekt:** Privycs - Enterprise VPN Management Platform
 **Feature:** Subcategory Taxonomy Extension
 **Datum:** 2025-10-21
 **Status:** CONCEPT DESIGN

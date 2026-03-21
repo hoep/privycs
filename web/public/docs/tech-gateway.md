@@ -1,0 +1,369 @@
+# Gateway Internals
+
+## Overview
+
+The gateway is the central coordination point of the Privycs architecture. It is a single Go binary (`cmd/gateway/`) that manages all API traffic, agent WebSocket connections, background processing, and frontend serving. This document covers the internal structure, key data types, message routing, background workers, route registration, and common operational patterns.
+
+---
+
+## GatewayCore Struct
+
+The central struct managing all gateway state, defined in `gateway_core_types.go`. All map fields are protected by their respective `sync.RWMutex` to ensure concurrent safety.
+
+### Connection State
+
+- **`agents`** (`map[string]*AgentConnection`): Active agent WebSocket connections keyed by agent ID. RWMutex protected. Each `AgentConnection` holds the WebSocket conn, agent metadata, send channel, and health state.
+- **`browserClients`** (`map[*BrowserClient]bool`): Frontend WebSocket connections for real-time UI updates. Each browser client receives broadcasts of agent events.
+- **`pendingCommands`** (`map[string]chan *GatewayMessage`): Correlates command `request_id` with response channels for synchronous request-response patterns. RWMutex protected. Entries are created when sending a command and cleaned up on response receipt or timeout.
+- **`pendingConfigUpdates`** (`map[string]*ConfigUpdateContext`): Tracks two-phase commit lifecycle for configuration changes pushed to agents. Contains the original request context, timestamp, and completion status.
+
+### Service Components
+
+- **`dbManager`** (`*DatabaseManager`): PostgreSQL connection pool management. Handles prepared statements, transaction support, and connection health monitoring.
+- **`httpServer`** (`*http.Server`): HTTP/HTTPS server instance. Configured with timeouts, TLS settings, and graceful shutdown support.
+- **`authManager`** (`*AuthManager`): Authentication orchestration. Coordinates JWT validation, MFA verification, and session management.
+- **`jwtManager`** (`*JWTManager`): JWT token creation and validation. Manages access token and refresh token lifecycles, token blacklisting on logout.
+- **`passkeyService`** (`*PasskeyService`): WebAuthn/FIDO2 passkey registration and authentication. Manages credential storage and challenge generation.
+- **`oauthService`** (`*OAuthProviderService`): OAuth2/OIDC integration for external identity providers (Google, GitHub, Microsoft, custom OIDC).
+- **`emailService`** (`*EmailService`): SMTP notification delivery. Handles template rendering and send queuing.
+- **`agentKeyManager`** (`*AgentKeyManager`): Per-agent AES-256-GCM encryption key management. Each agent has a unique encryption key used to encrypt VPN private keys stored in the database.
+- **`connectionPool`** (`*ConnectionPoolManager`): WebSocket connection rotation and lifecycle management. Handles connection upgrades and cleanup.
+- **`firewallService`** (`*FirewallService`): iptables rule management. Translates high-level firewall policies into iptables commands sent to agents.
+- **`unifiedRoutingEngine`** (`*UnifiedRoutingEngine`): Cross-protocol routing coordination. Manages routing table synchronization across WireGuard, OpenVPN, and IPSec interfaces.
+
+### Monitoring and Security Components
+
+- **`healthMonitor`**: Tracks last message timestamp per agent for health determination.
+- **`systemMetricsChecker`** (`*SystemMetricsChecker`): Evaluates system health metrics against configured thresholds.
+- **`alertsGenerator`** (`*SystemAlertsGenerator`): Generates alerts based on metric threshold violations and system events.
+- **`latencyMonitor`** (`*LatencyMonitor`): Tracks and records latency measurements from agent ICMP probes.
+- **`suricataSessionManager`** (`*SuricataSessionManager`): Manages streaming WebSocket sessions for Suricata deployment progress. Bridges agent deployment events to browser clients watching the deployment.
+- **`crowdsecSessionManager`** (`*CrowdSecDeploySessionManager`): Same pattern as Suricata for CrowdSec deployment streaming.
+- **`postureReportHandler`** (`*PostureReportHandler`): Device compliance evaluation engine. Processes posture reports from agents, evaluates against cached policies, and dispatches enforcement actions.
+- **`networkAccessRepo`** (`*NetworkAccessRepository`): Data access layer for network ACL rules. Provides CRUD operations for access control lists.
+
+### Metrics State
+
+- **`throughputHistory`** (`map[string]*ThroughputData`): Per-peer rate calculation cache. Stores previous counter values and timestamps to compute bytes/second throughput rates.
+- **`peerConnectionStates`** (`map[string]bool`): Tracks current peer connection status (connected/disconnected) for deduplication of connection events.
+- **`lastBroadcastTimes`** (`map[string]time.Time`): Deduplication timestamps to prevent flooding browser clients with rapid repeated events.
+
+---
+
+## Message Router
+
+The message router is implemented in `processAgentMessage()` within `websocket_message_router.go`. It is the core dispatch mechanism for all agent-to-gateway communication.
+
+### Pre-Processing (Every Message)
+
+Before the type-based switch, every incoming message undergoes:
+
+1. **Health monitor update**: `g.healthMonitor.UpdateLastMessageAt(agent.agentID)` -- records the timestamp of the last received message for health determination.
+2. **Metrics timestamp update**: Updates internal tracking of when the last metric was received from this agent.
+3. **Rate-limited DB update**: Calls `UpdateAgentLastSeen()` at most once per 30 seconds per agent to avoid excessive database writes from high-frequency messages.
+
+### Routing (80+ Cases)
+
+The switch statement on `msg.Type` dispatches to handler functions. Each case typically follows this pattern:
+
+1. Log message receipt with agent ID for traceability
+2. Extract data from `msg.Data` (typed as `map[string]interface{}`)
+3. Call the appropriate handler function
+4. Handler validates the data structure
+5. Handler processes the business logic
+6. Handler stores results in the database
+7. Handler optionally broadcasts to browser clients for real-time UI updates
+
+### Key Message Groups
+
+#### VPN Events
+- `wireguard_interface_sync` - Full interface state synchronization from agent
+- `peer_traffic` - Per-peer bandwidth counter updates
+- `peer_connected` / `peer_disconnected` - Real-time peer connection state changes
+- `wireguard_metrics` - Aggregated WireGuard interface metrics
+
+#### OpenVPN Events
+- `openvpn_status_update` - Server status with connected client list
+- `openvpn_client_connect` / `openvpn_client_disconnect` - Client lifecycle events
+- `openvpn_client_stats` - Per-client traffic statistics
+- `openvpn_config_sync` - Configuration state report
+
+#### IPSec Events
+- `ipsec_client_connected` / `ipsec_client_disconnected` - SA establishment/teardown
+- `ipsec_metrics` - Security Association metrics and counters
+- `ipsec_sa_status` - Current SA table state
+
+#### Security Events
+- `crowdsec_status` - CrowdSec daemon health and configuration
+- `crowdsec_metrics` - CrowdSec decision/alert counters
+- `crowdsec_alert` - New alert from CrowdSec
+- `crowdsec_decision` - New ban/captcha decision
+- `suricata_alert` - IDS/IPS alert from Suricata EVE
+- `suricata_status` - Suricata daemon health
+
+#### System Events
+- `metrics` - System metrics (CPU, memory, disk, load)
+- `status` - Agent status report
+- `heartbeat` - Keep-alive signal
+- `agent_log` / `agent_log_batch` - Log entries from agent
+- `drift_detected` - Configuration drift alert
+
+#### Compliance Events
+- `posture_report` - Device compliance data from agent
+- `system_activity_event` - User/system activity audit events
+
+#### Configuration Acknowledgments
+- `routing_sync` (ack response) - Route table sync confirmation
+- `dns_config_ack` - DNS configuration applied confirmation
+- `domain_routing_ack` - Domain routing rules applied confirmation
+
+---
+
+## Background Workers
+
+### Cleanup Worker (`cleanup_worker.go`)
+
+Responsible for enforcing data retention policies by deleting expired records.
+
+**Operation**:
+1. Reads retention policy from `data_retention_config` table (global defaults)
+2. Reads per-table overrides from `data_retention_table_config`
+3. Runs on a configurable interval (default varies by deployment)
+4. Executes cleanup functions for each metric family and tier:
+
+| Cleanup Target | Tiers |
+|---------------|-------|
+| peer_traffic | raw, 1min, 5min, hourly |
+| wireguard_metrics | raw, 1min, 5min, hourly |
+| network_metrics | raw, 5min, hourly |
+| system_metrics | raw, 5min, hourly |
+| security_metrics | raw, 5min, hourly |
+| fragmentation_metrics | raw, 1min, 5min, hourly |
+| traffic_flows | raw, 1min, 5min, hourly |
+| posture_report_history | single tier |
+
+5. Monitors config changes every 30 seconds for dynamic policy updates without restart
+
+### Aggregation Worker (`aggregation_worker.go`)
+
+Performs the 3-tier rollup that compresses raw telemetry into time buckets.
+
+**Tier Architecture**:
+- **Tier 1** (raw -> 1min): Runs at exact minute boundaries. Aggregates all raw data points within each 1-minute window.
+- **Tier 2** (1min -> 5min): Runs every 5 minutes on the boundary. Aggregates twelve 1-minute buckets into one 5-minute bucket.
+- **Tier 3** (5min -> hourly): Runs every hour on the boundary. Aggregates twelve 5-minute buckets into one hourly bucket.
+
+**Alignment Mechanism**:
+On startup, the worker calculates the delay needed to fire at exact boundaries. For example, if the process starts at 14:03:27, Tier 1 will first fire at 14:04:00, Tier 2 at 14:05:00, and Tier 3 at 15:00:00.
+
+**Crash resilience**: All tier goroutines are wrapped with `runWithPanicRecovery()`. A panic in one tier does not crash the process; the goroutine is restarted.
+
+**Metric families aggregated**: peer_traffic, wireguard_metrics, network_metrics, system_metrics, security_metrics, fragmentation_metrics, traffic_flows.
+
+### Metric Writer (`database_metrics_writer.go`)
+
+Handles efficient database insertion of incoming agent metrics.
+
+**Design**:
+- Separate methods for each metric type: `WriteSystemMetrics()`, `WriteVPNMetrics()`, `WriteTrafficFlows()`, `WriteSecurityMetrics()`, etc.
+- Uses prepared statements for performance (avoid repeated query parsing)
+- Batches multiple data points into single INSERT statements where possible
+- Handles backpressure gracefully when DB write throughput is exceeded
+
+### Notification Dispatcher
+
+Evaluates metric values against configured thresholds and sends alerts.
+
+**Threshold evaluation**:
+- Reads thresholds from `notification_thresholds` database table via `getEffectiveConfig()`
+- DB values override any code-level defaults (always check DB first when debugging)
+- Supports comparison operators: greater_than, less_than, equals, not_equals
+
+**Flap suppression**:
+- `FlappingDetector` tracks rapid state changes to suppress notification storms
+- Use case: agent rapidly connecting/disconnecting would generate excessive alerts
+- Cooldown keys use format `agent_status:{ID}` for both connect and disconnect events
+- `shouldSuppressFlapping()` wired into disconnect/reconnect dispatch
+
+**Notification channels**:
+- **Pushover**: Push notifications to mobile devices and desktops
+- **Email**: SMTP-based notifications with configurable templates
+
+### Posture Report Handler (`posture_report_handler.go`)
+
+Evaluates device compliance against organizational policies.
+
+**Processing flow**:
+1. Receives `posture_report` message from agent containing device state (OS version, disk encryption status, firewall state, antivirus status, etc.)
+2. Loads enabled policies from cache (30-second TTL) or database
+3. Evaluates report against each active policy's rules
+4. Each rule specifies: field path (dot-notation into JSON), operator, expected value
+5. Six operators supported: `equals`, `not_equals`, `gte`, `lte`, `contains`, `regex`
+6. Determines highest-severity violation across all rules: `block` > `quarantine` > `warn`
+7. For `block`/`quarantine`: sends `posture_enforcement` message to agent with enforcement details
+8. For all violations: sends notification via dispatcher to alert administrators
+
+---
+
+## Route Registration
+
+Routes are organized across multiple files for maintainability. Each file registers routes on the appropriate subrouter with the correct middleware stack.
+
+### Public Routes (`gateway_core_routes_public.go`)
+
+No authentication required:
+- **WebSocket endpoints**: `/ws/agent` (agent connections), `/ws/metrics` (browser real-time updates)
+- **Health checks**: `/health`, `/ready` for load balancer probes
+- **Prometheus metrics**: `/metrics` in Prometheus exposition format
+- **Agent downloads**: Binary download endpoints for agent installation
+- **Version checks**: Agent version compatibility verification
+
+### Auth Routes (`gateway_core_routes_auth.go`, `auth_endpoints.go`)
+
+Handle authentication lifecycle:
+- **Login**: `POST /api/v1/auth/login` - Credential validation, JWT issuance
+- **Register**: `POST /api/v1/auth/register` - New user registration
+- **Logout**: `POST /api/v1/auth/logout` - Token blacklisting
+- **Refresh**: `POST /api/v1/auth/refresh` - Access token renewal via refresh token
+- **MFA TOTP**: Enrollment, verification, disable endpoints
+- **MFA Passkey**: WebAuthn registration begin/finish, authentication begin/finish
+- **OAuth**: Authorization URL generation, callback handling, token exchange
+- **Password**: Change, reset request, reset confirmation
+
+### Service Routes (`gateway_core_routes_services.go`)
+
+Protected endpoints requiring authentication (RequireAuth middleware):
+- **VPN Management**: CRUD for WireGuard interfaces/peers, OpenVPN servers/clients, IPSec tunnels/certificates
+- **Security Operations**: CrowdSec management, Suricata deployment, firewall rules, network ACLs
+- **Monitoring**: Metrics queries, alert configuration, health status
+- **Settings**: System configuration, DNS settings, data retention policies
+- **Web Access**: Reverse proxy resource management, domain configuration, PKI operations
+
+### Admin Routes (`gateway_core_routes_admin.go`)
+
+Require admin role (RequireAdmin middleware):
+- **Certificate Management**: CA operations, certificate issuance and revocation
+- **Email Configuration**: SMTP settings, test email sending
+- **OAuth Admin**: Provider configuration, client ID/secret management
+- **Configuration API**: System-wide settings, feature flags
+
+---
+
+## Key Patterns
+
+### Command Tracking (Request-Response)
+
+Used when the gateway needs a synchronous response from an agent (e.g., API handler needs to return agent data to the frontend):
+
+1. Gateway generates a unique `request_id` (UUID)
+2. Creates a buffered channel: `ch := make(chan *GatewayMessage, 1)`
+3. Stores in map: `g.pendingCommands[request_id] = ch`
+4. Sends command message to agent via WebSocket with the `request_id` in the message
+5. Agent receives, processes, sends response with the same `request_id`
+6. Gateway's message router detects the `request_id`, writes response to the channel
+7. Original HTTP handler reads from channel with a timeout (typically 10-30 seconds)
+8. On receive or timeout, cleans up: `delete(g.pendingCommands, request_id)`
+
+**Timeout handling**: If the agent does not respond within the deadline, the HTTP handler returns a 504 Gateway Timeout to the frontend. The pending command entry is cleaned up to prevent memory leaks.
+
+### Two-Phase Config Commit
+
+Used for configuration changes that must be confirmed as applied before being marked complete:
+
+1. Gateway prepares configuration payload and generates `request_id`
+2. Stores context in `pendingConfigUpdates[request_id]` with timestamp and metadata
+3. Sends configuration to agent via WebSocket
+4. Agent receives and begins applying configuration
+5. Agent sends `config_applied` message with the same `request_id` on success
+6. Gateway receives acknowledgment, marks config as complete in database
+7. If no acknowledgment within timeout, config is marked as failed and may trigger retry
+
+**Use cases**: DNS configuration updates, routing table synchronization, firewall rule changes -- any operation where the gateway needs confirmation that the agent successfully applied the change.
+
+### Browser Broadcast
+
+Enables real-time UI updates without polling:
+
+1. Agent sends an event (e.g., `peer_connected`) via WebSocket to gateway
+2. Gateway message router dispatches to the appropriate handler
+3. Handler processes the event: validates data, updates database
+4. Handler calls broadcast function to send event to all `browserClients`
+5. Each connected browser client receives the event via its WebSocket connection
+6. Frontend Vue 3 application receives the message and updates reactive UI state
+
+**Deduplication**: `lastBroadcastTimes` map prevents flooding browser clients with rapid repeated events of the same type for the same entity.
+
+### Agent Key Management
+
+Protects VPN private keys at rest in the database:
+
+1. When an agent first connects, `AgentKeyManager` generates or retrieves the agent's unique AES-256-GCM encryption key
+2. When storing a VPN private key (WireGuard, IPSec), the key is encrypted with the agent's encryption key before database insertion
+3. When the agent needs the private key (e.g., interface configuration generation), it is decrypted from the database
+4. Encryption keys are stored separately from encrypted data
+
+### Error Handling
+
+Gateway follows consistent error handling patterns:
+
+- **HTTP handlers**: Return structured JSON error responses with appropriate HTTP status codes
+- **WebSocket handlers**: Log errors with agent context, do not crash the connection
+- **Background workers**: Wrapped with panic recovery, log errors and continue processing
+- **Database operations**: Retry transient errors, log and alert on persistent failures
+
+---
+
+## Startup Sequence
+
+The gateway startup follows this sequence:
+
+1. **Configuration loading**: Read config from file and environment variables
+2. **Database initialization**: Connect to PostgreSQL, run pending migrations
+3. **Service initialization**: Create all service instances (auth, email, firewall, etc.)
+4. **Agent key manager**: Initialize encryption key management
+5. **Background workers**: Start cleanup, aggregation, metric writer, notification dispatcher
+6. **HTTP server**: Register routes, apply middleware, start listening
+7. **WebSocket hub**: Begin accepting agent and browser connections
+8. **Health monitoring**: Start health check routines
+
+### Graceful Shutdown
+
+On SIGTERM/SIGINT:
+1. Stop accepting new connections
+2. Close all agent WebSocket connections (agents will reconnect)
+3. Drain background worker queues
+4. Flush pending metric writes to database
+5. Close database connections
+6. Exit process
+
+---
+
+## Concurrency Model
+
+The gateway uses Go's goroutine-based concurrency throughout:
+
+- **Per-agent goroutines**: Each agent connection spawns read and write goroutines
+- **Per-browser goroutines**: Each browser WebSocket has dedicated read/write goroutines
+- **Worker goroutines**: Each background worker runs in its own goroutine
+- **Map access**: All shared maps protected by `sync.RWMutex` with read locks for lookups and write locks for mutations
+- **Channel-based coordination**: `pendingCommands` uses channels for cross-goroutine response delivery
+- **Context propagation**: `context.Context` used throughout for cancellation and timeout propagation
+
+---
+
+## Debugging and Operations
+
+### Common Diagnostic Approaches
+
+- **Agent not responding**: Check `healthMonitor` last message timestamp. If stale beyond read deadline (45s), connection is likely dead.
+- **Metrics not appearing**: Verify collector is running on agent (check agent logs), verify message type is handled in router switch, verify metric writer is processing the data.
+- **Notification not firing**: Check `notification_thresholds` table in DB (overrides code defaults). Check flapping detector state. Check cooldown expiry.
+- **Config sync failures**: Check `pendingConfigUpdates` for timeout entries. Review agent logs for application errors.
+
+### Performance Considerations
+
+- **UpdateAgentLastSeen** rate-limited to 1 call per 30 seconds per agent to reduce DB load
+- **Posture policy cache** with 30-second TTL avoids repeated DB queries for every posture report
+- **Prepared statements** in metric writer avoid query parsing overhead on high-frequency inserts
+- **Time-aligned aggregation** ensures clean bucket boundaries and prevents data overlap
+- **Broadcast deduplication** prevents UI flooding from rapid agent events

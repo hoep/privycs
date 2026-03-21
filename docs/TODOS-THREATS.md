@@ -1,6 +1,6 @@
 # UNIFIED THREAT TAXONOMY - IMPLEMENTATION TODOS
 
-**Projekt:** Privycs 2.0 - Enterprise VPN Management Platform
+**Projekt:** Privycs - Enterprise VPN Management Platform
 **Feature:** Unified Threat Taxonomy System
 **Datum:** 2025-10-21
 **Last Updated:** 2025-10-21 20:30 CEST

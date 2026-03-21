@@ -8,7 +8,7 @@
 
 Privycs is compared against four major alternatives in the self-hosted VPN management space:
 
-| Feature | Privycs 2.0 | Pangolin | Defguard | Netmaker | Tailscale |
+| Feature | Privycs | Pangolin | Defguard | Netmaker | Tailscale |
 |---------|:-----------:|:--------:|:--------:|:--------:|:---------:|
 | **VPN Protocols** | | | | | |
 | WireGuard | Yes | Yes | Yes | Yes | Yes (modified) |

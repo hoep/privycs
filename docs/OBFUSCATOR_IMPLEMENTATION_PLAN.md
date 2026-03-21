@@ -1,6 +1,6 @@
 # TLS-Obfuscator Implementierungsplan (Shadowrocket-Kompatibel)
 
-**Projekt:** Privycs 2.0 - WireGuard TLS Obfuscation
+**Projekt:** Privycs - WireGuard TLS Obfuscation
 **Erstellt:** 21. Dezember 2025
 **Aktualisiert:** 22. Dezember 2025
 **Status:** Geplant - Angepasst fuer Shadowrocket-Kompatibilitaet

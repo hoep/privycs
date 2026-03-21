@@ -17,7 +17,7 @@ import { registerDynamicTheme } from '@/utils/echarts-theme'
 // Available chart themes with semantic color mappings
 // Each theme defines which of its 6 colors maps to semantic roles
 export const CHART_THEMES = {
-  // Original Privycs 2.0 brand colors (default theme)
+  // Original Privycs brand colors (default theme)
   privycs: {
     id: 'privycs',
     name: 'Privycs',

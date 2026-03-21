@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Privycs 2.0 - Service Shutdown Script
+# Privycs - Service Shutdown Script
 # Stops agent and gateway services only
 
 set -euo pipefail
@@ -20,7 +20,7 @@ LOG_DIR="$SCRIPT_DIR/logs"
 PID_DIR="$SCRIPT_DIR/pids"
 BIN_DIR="$SCRIPT_DIR/bin"
 
-echo -e "${PURPLE}Stopping Privycs 2.0 Services${NC}"
+echo -e "${PURPLE}Stopping Privycs Services${NC}"
 echo -e "${BLUE}======================================${NC}"
 echo "Stopping at: $(date)"
 echo ""
@@ -163,7 +163,7 @@ else
 fi
 
 echo ""
-echo -e "${GREEN}Privycs 2.0 Services Stopped${NC}"
+echo -e "${GREEN}Privycs Services Stopped${NC}"
 echo -e "${CYAN}To restart:${NC} ./privycs-start.sh"
 echo ""
 echo "Stopped at: $(date)"

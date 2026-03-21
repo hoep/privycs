@@ -37,7 +37,7 @@
 ## STRATEGIC POSITIONING: "SWISS ARMY KNIFE FOR VPN"
 
 ### VISION
-Privycs 2.0 as comprehensive VPN platform supporting multiple protocols:
+Privycs as comprehensive VPN platform supporting multiple protocols:
 - ✅ WireGuard (modern, fast, mobile-first) - **PRIMARY**
 - ⏸️ IPsec/IKEv2 (enterprise, Cisco/corporate compatibility) - **FUTURE**
 - ⚠️ OpenVPN DCO (high compatibility, kernel-based) - **SELECTIVE USE**
@@ -211,7 +211,7 @@ Dependencies: ip6_udp_tunnel, udp_tunnel
 
 | Provider | WireGuard | IPsec | OpenVPN | Multi-Protocol | Overlay Namespaces |
 |----------|-----------|-------|---------|----------------|-------------------|
-| Privycs 2.0 | ✅ | ⏸️ Ready | ⚠️ Selective | 🎯 YES | ✅ 62 active |
+| Privycs | ✅ | ⏸️ Ready | ⚠️ Selective | 🎯 YES | ✅ 62 active |
 | Mullvad | ✅ | ❌ | ✅ | Partial | ❌ |
 | ProtonVPN | ✅ | ❌ | ✅ | Partial | ❌ |
 | NordVPN | ✅ | ❌ | ✅ (legacy) | Partial | ❌ |

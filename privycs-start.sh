@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Privycs 2.0 - RELIABLE System Startup Script
+# Privycs - RELIABLE System Startup Script
 # Based on systematic testing - implements proper WebSocket restart dependencies
 
 set -euo pipefail
@@ -25,7 +25,7 @@ FRONTEND_DIR="$SCRIPT_DIR/frontend"
 # Create directories
 mkdir -p "$LOG_DIR" "$PID_DIR"
 
-echo -e "${PURPLE}Starting Privycs 2.0 - RELIABLE WebSocket-Aware Startup${NC}"
+echo -e "${PURPLE}Starting Privycs - RELIABLE WebSocket-Aware Startup${NC}"
 echo -e "${BLUE}========================================================${NC}"
 echo "Starting at: $(date)"
 echo "Script location: $SCRIPT_DIR"
@@ -459,7 +459,7 @@ echo ""
 
 # Phase 8: System Summary
 echo -e "${PURPLE}Phase 8: System Status Summary${NC}"
-echo -e "${GREEN}Privycs 2.0 RELIABLE Startup Completed!${NC}"
+echo -e "${GREEN}Privycs RELIABLE Startup Completed!${NC}"
 echo ""
 echo -e "${CYAN}WebSocket Architecture (Verified Sequence):${NC}"
 echo "  1. Gateway started first  (WebSocket server on :8090)"
@@ -486,7 +486,7 @@ echo ""
 
 # Write status file
 cat > "$SCRIPT_DIR/privycs-status.txt" << EOF
-Privycs 2.0 RELIABLE WebSocket Platform Status
+Privycs RELIABLE WebSocket Platform Status
 ===============================================
 
 Started at: $(date)

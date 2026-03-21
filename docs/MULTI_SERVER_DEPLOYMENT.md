@@ -260,4 +260,4 @@ curl -s http://localhost:8083/api/v1/servers | jq '.servers[] | select(.id=="hos
 
 ---
 
-*This guide represents the successful implementation of conflict-free multi-server architecture for Privycs 2.0 Enterprise VPN Management Platform.*
+*This guide represents the successful implementation of conflict-free multi-server architecture for Privycs Enterprise VPN Management Platform.*

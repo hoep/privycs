@@ -1,6 +1,6 @@
 # Active Shields Visualization - Implementation Specification
 
-**Project:** Privycs 2.0 - Enterprise VPN Management Platform
+**Project:** Privycs - Enterprise VPN Management Platform
 **Feature:** Real-time Overlay Client → Exit Point Visualization
 **Version:** 1.0.0
 **Date:** December 1, 2025
@@ -2129,7 +2129,7 @@ curl https://app.privycs.com/vpn/overview
 
 ## Conclusion
 
-This specification provides a complete, enterprise-grade implementation plan for the Active Shields visualization feature, fully compliant with CLAUDE.md standards and Privycs 2.0 architecture.
+This specification provides a complete, enterprise-grade implementation plan for the Active Shields visualization feature, fully compliant with CLAUDE.md standards and Privycs architecture.
 
 **Key Highlights:**
 - Real-time visualization with WebSocket updates

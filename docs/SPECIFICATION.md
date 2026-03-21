@@ -10,7 +10,7 @@
 ## 📋 **DOCUMENT OVERVIEW**
 
 ### **PURPOSE & SCOPE**
-This Software Requirements Specification defines the comprehensive requirements for Privycs 2.0 - a next-generation enterprise VPN management, monitoring, and automation platform that combines advanced WireGuard management with integrated firewall solutions, comprehensive IPv6 support, Zero Trust networking, and enterprise-grade security features.
+This Software Requirements Specification defines the comprehensive requirements for Privycs - a next-generation enterprise VPN management, monitoring, and automation platform that combines advanced WireGuard management with integrated firewall solutions, comprehensive IPv6 support, Zero Trust networking, and enterprise-grade security features.
 
 ### **INTENDED AUDIENCE**
 - Development Team & Technical Leads
@@ -24,7 +24,7 @@ This Software Requirements Specification defines the comprehensive requirements 
 ## 🎯 **EXECUTIVE SUMMARY**
 
 ### **VISION STATEMENT**
-Privycs 2.0 shall be the definitive enterprise-grade VPN management platform, providing zero-trust networking, comprehensive automation, real-time monitoring, and unparalleled security for organizations requiring advanced network infrastructure management.
+Privycs shall be the definitive enterprise-grade VPN management platform, providing zero-trust networking, comprehensive automation, real-time monitoring, and unparalleled security for organizations requiring advanced network infrastructure management.
 
 ### **KEY OBJECTIVES**
 - **Enterprise-Grade Security**: A+ security rating with zero-trust architecture
@@ -1806,7 +1806,7 @@ func (ss *SecurityService) evaluateOPAPolicies(ctx context.Context, accessCtx *A
 ```yaml
 openapi: 3.1.0
 info:
-  title: "Privycs 2.0 - Enterprise VPN Management API"
+  title: "Privycs - Enterprise VPN Management API"
   version: "2.0.0"
   description: "Complete API specification for cloud-native VPN management platform"
   contact:

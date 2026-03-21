@@ -1,4 +1,4 @@
-// Theme Type Definitions - Privycs 2.0
+// Theme Type Definitions - Privycs
 // Type-safe theme management
 
 export interface ColorShade {

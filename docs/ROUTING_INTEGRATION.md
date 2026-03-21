@@ -18,7 +18,7 @@
 
 ## Overview
 
-The Routing Integration System is a critical component of Privycs 2.0 that automatically synchronizes Route Assignments with WireGuard Peer AllowedIPs. This ensures that when administrators create or modify route assignments through the UI or API, the underlying WireGuard configuration is automatically updated without manual intervention.
+The Routing Integration System is a critical component of Privycs that automatically synchronizes Route Assignments with WireGuard Peer AllowedIPs. This ensures that when administrators create or modify route assignments through the UI or API, the underlying WireGuard configuration is automatically updated without manual intervention.
 
 ### Key Features
 

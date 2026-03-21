@@ -23,7 +23,7 @@
 
 ## Overview
 
-Privycs 2.0 integrates Suricata IDS/IPS for advanced Layer 7 network security monitoring, complementing CrowdSec's Layer 3/4 protection with deep packet inspection capabilities.
+Privycs integrates Suricata IDS/IPS for advanced Layer 7 network security monitoring, complementing CrowdSec's Layer 3/4 protection with deep packet inspection capabilities.
 
 ### Key Features
 

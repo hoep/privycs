@@ -1,6 +1,6 @@
 # CLAUDE CODE - VERBINDLICHE ENTWICKLUNGSRICHTLINIEN
 
-**Projekt:** Privycs 2.0 - Enterprise VPN Management Platform
+**Projekt:** Privycs - Enterprise VPN Management Platform
 **Version:** 1.0.0
 **Datum:** 26. August 2025
 **Letztes Update:** 09. September 2025 - Marketing-Begriff Verbot implementiert
@@ -326,7 +326,7 @@ git commit -n -m "feat: implement feature"
 
 **KEINE AUSNAHMEN. KEINE KOMPROMISSE.**
 
-Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivitäten im Privycs 2.0 Projekt.
+Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivitäten im Privycs Projekt.
 
 ---
 
@@ -402,7 +402,7 @@ Die Einhaltung dieser Richtlinien ist OBLIGATORISCH für alle Entwicklungsaktivi
 - Vollständige Katalogisierung aller 300+ Tailwind Plus Components
 - UI Quick Reference für sofortige Entwickler-Zugänglichkeit
 - .gitignore Konfiguration zum Schutz kommerzieller Lizenzen
-- Privycs 2.0-spezifische Nutzungsmuster dokumentiert
+- Privycs-spezifische Nutzungsmuster dokumentiert
 
 ### **NÄCHSTE PHASE - PHASE 3: ECHTE SYSTEM-INTEGRATION (28. August 2025)**
 

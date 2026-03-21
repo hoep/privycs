@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Privycs 2.0 - Build All Binaries Script
+# Privycs - Build All Binaries Script
 # Efficient binary compilation
 
 set -euo pipefail

@@ -1,7 +1,7 @@
 # Clean Commit Hürden - Detaillierte Analyse
 
 **Datum:** 2025-10-13
-**Projekt:** Privycs 2.0
+**Projekt:** Privycs
 **Status:** v0.6.1.124 erfolgreich committed (mit --no-verify)
 
 ---

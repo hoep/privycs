@@ -1,6 +1,6 @@
 # Shield Metrics Collector - Implementation Summary
 
-**Project:** Privycs 2.0 - Enterprise VPN Management Platform
+**Project:** Privycs - Enterprise VPN Management Platform
 **Feature:** Agent-side Shield Metrics Collector for Active Shields Visualization
 **Date:** December 2, 2025
 **Status:** IMPLEMENTED - Ready for Testing
@@ -494,5 +494,5 @@ The collector:
 ---
 
 **Implementation Date:** December 2, 2025
-**Agent Version:** Privycs 2.0 Agent
+**Agent Version:** Privycs Agent
 **Status:** ✅ READY FOR GATEWAY INTEGRATION & FRONTEND VISUALIZATION

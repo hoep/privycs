@@ -23,7 +23,7 @@
 
 ## Overview
 
-This guide covers production deployment of Suricata IDS/IPS integration in Privycs 2.0 platform.
+This guide covers production deployment of Suricata IDS/IPS integration in Privycs platform.
 
 ### Deployment Architecture
 

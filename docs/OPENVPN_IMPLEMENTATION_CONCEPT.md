@@ -1,6 +1,6 @@
 # OpenVPN Implementation Concept
 
-**Project:** Privycs 2.0 - Enterprise VPN Management Platform
+**Project:** Privycs - Enterprise VPN Management Platform
 **Version:** 1.0.0
 **Date:** 28. November 2025
 **Status:** IMPLEMENTATION CONCEPT
@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-This document defines the implementation concept for adding OpenVPN support to Privycs 2.0, providing feature parity with the existing WireGuard implementation. The goal is to enable users to deploy, manage, and monitor OpenVPN interfaces and clients alongside WireGuard.
+This document defines the implementation concept for adding OpenVPN support to Privycs, providing feature parity with the existing WireGuard implementation. The goal is to enable users to deploy, manage, and monitor OpenVPN interfaces and clients alongside WireGuard.
 
 ---
 

@@ -31,7 +31,7 @@ const darkAxisBase = {
 
 // Theme color palettes - synchronized with chartTheme.js store
 const THEME_COLORS = {
-  // Original Privycs 2.0 brand colors (default theme)
+  // Original Privycs brand colors (default theme)
   privycs: ['#00cdab', '#1f8efa', '#00a389', '#ffc107', '#ee423d', '#7bd9a5'],
   // Custom user-defined theme
   custom: ['#6366f1', '#8b5cf6', '#22c55e', '#ef4444', '#f59e0b', '#3b82f6'],

@@ -1,6 +1,6 @@
 # OpenVPN Implementation - Detailed TODO List
 
-**Project:** Privycs 2.0 - Enterprise VPN Management Platform
+**Project:** Privycs - Enterprise VPN Management Platform
 **Version:** 1.0.0
 **Date:** 28. November 2025
 **Status:** IMPLEMENTATION ROADMAP

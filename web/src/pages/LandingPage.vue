@@ -1,0 +1,410 @@
+<script setup>
+import { SunIcon, MoonIcon } from '@heroicons/vue/24/outline'
+import {
+  ShieldCheckIcon,
+  GlobeAltIcon,
+  ServerIcon,
+  LockClosedIcon,
+  EyeSlashIcon,
+  BoltIcon,
+  ChartBarIcon,
+  DevicePhoneMobileIcon,
+  WifiIcon,
+  CommandLineIcon,
+  CheckIcon,
+  XMarkIcon,
+  ArrowRightIcon,
+  ComputerDesktopIcon,
+  CpuChipIcon,
+  FingerPrintIcon,
+  CloudIcon,
+} from '@heroicons/vue/24/outline'
+
+const props = defineProps({
+  isDark: { type: Boolean, default: false }
+})
+const emit = defineEmits(['toggleTheme'])
+
+function scrollTo(id) {
+  const el = document.getElementById(id)
+  if (el) el.scrollIntoView({ behavior: 'smooth' })
+}
+
+const features = [
+  {
+    icon: WifiIcon,
+    title: 'Multi-Protocol VPN',
+    description: 'Manage WireGuard, OpenVPN, and IPSec/IKEv2 from one dashboard. Create interfaces, add peers, export client configs. Switch protocols per site as needed.',
+    color: 'text-primary-500',
+    bgColor: 'bg-primary-500/10',
+  },
+  {
+    icon: EyeSlashIcon,
+    title: 'Privacy Overlay Routing',
+    description: 'Route client traffic through external VPN providers in isolated Linux network namespaces. Your clients connect to your gateway -- their real IP is never exposed.',
+    color: 'text-purple-500',
+    bgColor: 'bg-purple-500/10',
+  },
+  {
+    icon: ShieldCheckIcon,
+    title: 'Built-In Threat Detection',
+    description: 'Deploy CrowdSec and Suricata IDS/IPS on any site with one click. Community blocklists, behavioral detection, signature-based intrusion prevention.',
+    color: 'text-red-500',
+    bgColor: 'bg-red-500/10',
+  },
+  {
+    icon: FingerPrintIcon,
+    title: 'Zero Trust Compliance',
+    description: 'Device Posture Checks verify firewall, encryption, antivirus, and installed software. Non-compliant devices are warned, blocked, or quarantined automatically.',
+    color: 'text-amber-500',
+    bgColor: 'bg-amber-500/10',
+  },
+  {
+    icon: ComputerDesktopIcon,
+    title: 'Browser-Based Access',
+    description: 'Expose internal resources via reverse proxy at service.yourdomain.com. Automatic Cloudflare DNS, wildcard TLS, cross-subdomain auth. No VPN client needed.',
+    color: 'text-blue-500',
+    bgColor: 'bg-blue-500/10',
+  },
+  {
+    icon: GlobeAltIcon,
+    title: 'Site-to-Site in Seconds',
+    description: 'Connect any two sites with a WireGuard tunnel using the Quick Wizard. Select agents, choose networks, click deploy. Automatic key exchange and peer configuration.',
+    color: 'text-emerald-500',
+    bgColor: 'bg-emerald-500/10',
+  },
+  {
+    icon: ChartBarIcon,
+    title: 'Real-Time Monitoring',
+    description: 'Dashboards for site health, VPN connections, bandwidth, latency, and security events. 4-tier data retention with 98% storage efficiency over 365 days.',
+    color: 'text-cyan-500',
+    bgColor: 'bg-cyan-500/10',
+  },
+  {
+    icon: CpuChipIcon,
+    title: 'Domain-Based Routing',
+    description: 'Route traffic to different VPN exits based on destination domain. Geo-routing for streaming, banking, or compliance. DNS resolution refreshes every 60 seconds.',
+    color: 'text-orange-500',
+    bgColor: 'bg-orange-500/10',
+  },
+  {
+    icon: DevicePhoneMobileIcon,
+    title: 'Privycs Connect Client',
+    description: 'Zero-touch VPN client with one-liner enrollment. NAT traversal (STUN/TURN/TCP), systemd service, automatic route preservation. Linux, macOS, Windows.',
+    color: 'text-indigo-500',
+    bgColor: 'bg-indigo-500/10',
+  },
+]
+
+const competitors = [
+  { feature: 'WireGuard', privycs: true, pangolin: true, defguard: true, netmaker: true, tailscale: true },
+  { feature: 'OpenVPN', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'IPSec / IKEv2', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'Multi-Hop Overlay', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'CrowdSec + Suricata IDS', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'Device Posture Checks', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: 'paid' },
+  { feature: 'Traffic Flow Logging', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: 'paid' },
+  { feature: 'Browser-Based Access', privycs: true, pangolin: true, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'Domain-Based Routing', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'Fully Self-Hosted', privycs: true, pangolin: true, defguard: true, netmaker: true, tailscale: false },
+  { feature: '4-Tier Data Retention', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'Prometheus Endpoint', privycs: true, pangolin: false, defguard: true, netmaker: true, tailscale: false },
+]
+
+const stats = [
+  { value: '400+', label: 'API Endpoints' },
+  { value: '140+', label: 'WebSocket Messages' },
+  { value: '3', label: 'VPN Protocols' },
+  { value: '98%', label: 'Storage Reduction' },
+]
+</script>
+
+<template>
+  <div class="min-h-screen">
+    <!-- Landing Nav -->
+    <nav class="fixed top-0 left-0 right-0 z-50 bg-surface/80 backdrop-blur-md border-b border-border/50">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+          <div class="flex items-center gap-3">
+            <img src="/privycs.png" alt="Privycs" class="w-9 h-9 rounded-lg" />
+            <span class="font-bold text-xl text-text">Privycs</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <a href="#features" @click.prevent="scrollTo('features')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Features</a>
+            <a href="#comparison" @click.prevent="scrollTo('comparison')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Compare</a>
+            <router-link
+              to="/docs/overview"
+              class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors"
+            >
+              Documentation
+            </router-link>
+            <button
+              @click="emit('toggleTheme')"
+              class="p-2 rounded-lg text-text-secondary hover:bg-surface-hover transition-colors"
+            >
+              <MoonIcon v-if="!isDark" class="w-5 h-5" />
+              <SunIcon v-else class="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="pt-16">
+      <div class="relative overflow-hidden">
+        <!-- Background gradient (pointer-events-none so it doesn't block clicks) -->
+        <div class="absolute inset-0 bg-gradient-to-b from-primary-950/20 via-transparent to-transparent dark:from-primary-950/40 pointer-events-none"></div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-8 lg:pt-24 lg:pb-16">
+          <div class="grid lg:grid-cols-2 gap-12 items-center">
+            <!-- Left: Text -->
+            <div class="text-center lg:text-left">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-600/10 text-primary-600 dark:text-primary-400 text-sm font-medium mb-6">
+                <LockClosedIcon class="w-4 h-4" />
+                Self-Hosted. Open Source. Zero Cloud Dependencies.
+              </div>
+              <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold text-text leading-tight mb-6">
+                Enterprise VPN
+                <span class="text-primary-600 dark:text-primary-400">Management</span>
+                Platform
+              </h1>
+              <p class="text-lg sm:text-xl text-text-secondary max-w-xl mx-auto lg:mx-0 mb-8 leading-relaxed">
+                Manage WireGuard, OpenVPN, and IPSec across all your sites from one dashboard.
+                Built-in threat detection, privacy routing, device compliance, and browser-based access.
+              </p>
+              <div class="flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
+                <router-link
+                  to="/docs/getting-started"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl transition-all shadow-lg shadow-primary-600/20 hover:shadow-primary-600/30"
+                >
+                  Get Started
+                  <ArrowRightIcon class="w-5 h-5" />
+                </router-link>
+                <router-link
+                  to="/docs/tech-architecture"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-base font-medium text-text border border-border hover:bg-surface-hover rounded-xl transition-colors"
+                >
+                  <CommandLineIcon class="w-5 h-5" />
+                  Technical Docs
+                </router-link>
+              </div>
+            </div>
+
+            <!-- Right: Hero Image -->
+            <div class="relative">
+              <div class="relative rounded-2xl overflow-hidden shadow-2xl shadow-primary-900/20 dark:shadow-primary-400/10 border border-border/50">
+                <img
+                  src="/privycs-2.png"
+                  alt="Privycs - Secure. Private. Simple."
+                  class="w-full h-auto"
+                />
+              </div>
+              <!-- Decorative glow -->
+              <div class="absolute -inset-4 bg-primary-500/5 dark:bg-primary-500/10 rounded-3xl blur-3xl -z-10"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats Bar -->
+    <section class="border-y border-border bg-surface-secondary/50">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-8">
+          <div v-for="stat in stats" :key="stat.label" class="text-center">
+            <div class="text-3xl sm:text-4xl font-bold text-primary-600 dark:text-primary-400">{{ stat.value }}</div>
+            <div class="text-sm text-text-secondary mt-1">{{ stat.label }}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Grid -->
+    <section id="features" class="py-20 lg:py-28">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-16">
+          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">Everything You Need</h2>
+          <p class="text-lg text-text-secondary max-w-2xl mx-auto">
+            One platform for multi-protocol VPN management, security monitoring, compliance enforcement, and network access control.
+          </p>
+        </div>
+
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+          <div
+            v-for="feature in features"
+            :key="feature.title"
+            class="group rounded-2xl border border-border bg-surface p-6 hover:border-primary-500/30 hover:shadow-lg hover:shadow-primary-500/5 transition-all duration-300"
+          >
+            <div :class="[feature.bgColor, 'w-12 h-12 rounded-xl flex items-center justify-center mb-4']">
+              <component :is="feature.icon" :class="[feature.color, 'w-6 h-6']" />
+            </div>
+            <h3 class="text-lg font-semibold text-text mb-2">{{ feature.title }}</h3>
+            <p class="text-sm text-text-secondary leading-relaxed">{{ feature.description }}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison Table -->
+    <section id="comparison" class="py-20 lg:py-28 bg-surface-secondary/30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-16">
+          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">How Privycs Compares</h2>
+          <p class="text-lg text-text-secondary max-w-2xl mx-auto">
+            Feature comparison with leading VPN management platforms.
+          </p>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-border bg-surface shadow-sm">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-border bg-surface-secondary">
+                <th class="text-left px-4 py-4 font-semibold text-text min-w-[180px]">Feature</th>
+                <th class="px-4 py-4 font-semibold text-primary-600 dark:text-primary-400 text-center">Privycs</th>
+                <th class="px-4 py-4 font-medium text-text-secondary text-center">Pangolin</th>
+                <th class="px-4 py-4 font-medium text-text-secondary text-center">Defguard</th>
+                <th class="px-4 py-4 font-medium text-text-secondary text-center hidden md:table-cell">Netmaker</th>
+                <th class="px-4 py-4 font-medium text-text-secondary text-center hidden md:table-cell">Tailscale</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(row, idx) in competitors"
+                :key="row.feature"
+                :class="idx % 2 === 0 ? '' : 'bg-surface-secondary/50'"
+                class="border-b border-border/50 last:border-0"
+              >
+                <td class="px-4 py-3 font-medium text-text">{{ row.feature }}</td>
+                <td class="px-4 py-3 text-center">
+                  <CheckIcon class="w-5 h-5 text-emerald-500 mx-auto" />
+                </td>
+                <td class="px-4 py-3 text-center">
+                  <CheckIcon v-if="row.pangolin === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
+                  <XMarkIcon v-else class="w-5 h-5 text-text-tertiary/40 mx-auto" />
+                </td>
+                <td class="px-4 py-3 text-center">
+                  <CheckIcon v-if="row.defguard === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
+                  <XMarkIcon v-else class="w-5 h-5 text-text-tertiary/40 mx-auto" />
+                </td>
+                <td class="px-4 py-3 text-center hidden md:table-cell">
+                  <CheckIcon v-if="row.netmaker === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
+                  <XMarkIcon v-else class="w-5 h-5 text-text-tertiary/40 mx-auto" />
+                </td>
+                <td class="px-4 py-3 text-center hidden md:table-cell">
+                  <CheckIcon v-if="row.tailscale === true" class="w-5 h-5 text-emerald-500/60 mx-auto" />
+                  <span v-else-if="row.tailscale === 'paid'" class="text-xs text-amber-500 font-medium">Paid</span>
+                  <XMarkIcon v-else class="w-5 h-5 text-text-tertiary/40 mx-auto" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-center text-xs text-text-tertiary mt-4">
+          See the full
+          <router-link to="/docs/competitive-analysis" class="text-primary-600 dark:text-primary-400 hover:underline">competitive analysis</router-link>
+          for detailed comparisons.
+        </p>
+      </div>
+    </section>
+
+    <!-- Architecture Overview -->
+    <section class="py-20 lg:py-28">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-16">
+          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">How It Works</h2>
+          <p class="text-lg text-text-secondary max-w-2xl mx-auto">
+            A central gateway manages distributed agents on your VPN sites via encrypted WebSocket.
+          </p>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-8">
+          <!-- Gateway -->
+          <div class="text-center p-8 rounded-2xl border border-border bg-surface">
+            <div class="w-16 h-16 rounded-2xl bg-primary-500/10 flex items-center justify-center mx-auto mb-5">
+              <ServerIcon class="w-8 h-8 text-primary-500" />
+            </div>
+            <h3 class="text-xl font-semibold text-text mb-3">Gateway</h3>
+            <p class="text-sm text-text-secondary leading-relaxed">
+              Central management server. Web UI, REST API, WebSocket hub, PostgreSQL database. Everything configurable from your browser.
+            </p>
+          </div>
+
+          <!-- Connection -->
+          <div class="text-center p-8 rounded-2xl border border-border bg-surface">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center mx-auto mb-5">
+              <BoltIcon class="w-8 h-8 text-emerald-500" />
+            </div>
+            <h3 class="text-xl font-semibold text-text mb-3">TLS WebSocket</h3>
+            <p class="text-sm text-text-secondary leading-relaxed">
+              Persistent encrypted connections between gateway and agents. Config pushes down, metrics and events flow up. Auto-reconnect on failure.
+            </p>
+          </div>
+
+          <!-- Agents -->
+          <div class="text-center p-8 rounded-2xl border border-border bg-surface">
+            <div class="w-16 h-16 rounded-2xl bg-blue-500/10 flex items-center justify-center mx-auto mb-5">
+              <CloudIcon class="w-8 h-8 text-blue-500" />
+            </div>
+            <h3 class="text-xl font-semibold text-text mb-3">Agents</h3>
+            <p class="text-sm text-text-secondary leading-relaxed">
+              Lightweight Go binaries on each VPN site. Manage WireGuard, OpenVPN, IPSec, iptables, CoreDNS, CrowdSec, and Suricata locally.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="py-20 lg:py-28 bg-gradient-to-b from-primary-950/10 to-primary-950/30 dark:from-primary-950/30 dark:to-primary-950/50">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <h2 class="text-3xl sm:text-4xl font-bold text-text mb-6">Ready to Get Started?</h2>
+        <p class="text-lg text-text-secondary mb-10 max-w-xl mx-auto">
+          Explore the documentation to set up your first site, configure VPN interfaces, and deploy security monitoring.
+        </p>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <router-link
+            to="/docs/overview"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-lg font-semibold text-white bg-primary-600 hover:bg-primary-700 rounded-xl transition-all shadow-lg shadow-primary-600/25"
+          >
+            Read the Admin Guide
+            <ArrowRightIcon class="w-5 h-5" />
+          </router-link>
+          <router-link
+            to="/docs/tech-architecture"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-lg font-medium text-text border border-border hover:bg-surface-hover rounded-xl transition-colors"
+          >
+            <CodeBracketIcon class="w-5 h-5" />
+            Technical Reference
+          </router-link>
+          <router-link
+            to="/docs/api-authentication"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-lg font-medium text-text border border-border hover:bg-surface-hover rounded-xl transition-colors"
+          >
+            <CommandLineIcon class="w-5 h-5" />
+            API Reference
+          </router-link>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-border bg-surface py-8">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="flex items-center gap-2">
+            <img src="/privycs.png" alt="Privycs" class="w-6 h-6 rounded" />
+            <span class="text-sm text-text-secondary">Privycs -- Secure. Private. Simple.</span>
+          </div>
+          <div class="flex items-center gap-6 text-sm text-text-tertiary">
+            <router-link to="/docs/overview" class="hover:text-primary-600 transition-colors">Admin Guide</router-link>
+            <router-link to="/docs/tech-architecture" class="hover:text-primary-600 transition-colors">Tech Docs</router-link>
+            <router-link to="/docs/api-authentication" class="hover:text-primary-600 transition-colors">API Reference</router-link>
+            <router-link to="/docs/competitive-analysis" class="hover:text-primary-600 transition-colors">Compare</router-link>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+</template>

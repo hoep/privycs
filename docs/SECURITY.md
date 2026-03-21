@@ -1,8 +1,8 @@
-# Security Policy - Privycs 2.0
+# Security Policy - Privycs
 
 ## Security Overview
 
-Privycs 2.0 implements enterprise-grade security with **A+ Security Grade** targeting, Zero-Trust architecture, and comprehensive compliance with GDPR, SOC 2 Type II, and ISO 27001 standards.
+Privycs implements enterprise-grade security with **A+ Security Grade** targeting, Zero-Trust architecture, and comprehensive compliance with GDPR, SOC 2 Type II, and ISO 27001 standards.
 
 ## Supported Versions
 

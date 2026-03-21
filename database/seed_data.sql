@@ -1,4 +1,4 @@
--- Privycs 2.0 Demo Data
+-- Privycs Demo Data
 -- Enterprise seed data for development
 
 -- Demo users with realistic data

@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { docsNav } from '../docs.js'
+import { getGuideType, getNavForGuide } from '../docs.js'
 import {
   BookOpenIcon,
   RocketLaunchIcon,
@@ -11,8 +11,16 @@ import {
   ChartBarIcon,
   Cog6ToothIcon,
   WifiIcon,
-  LockClosedIcon,
   EyeSlashIcon,
+  CpuChipIcon,
+  ServerIcon,
+  CommandLineIcon,
+  CircleStackIcon,
+  CodeBracketIcon,
+  DevicePhoneMobileIcon,
+  LockClosedIcon,
+  KeyIcon,
+  WrenchScrewdriverIcon,
 } from '@heroicons/vue/24/outline'
 
 const props = defineProps({
@@ -23,6 +31,8 @@ const emit = defineEmits(['navigate'])
 const route = useRoute()
 
 const currentSlug = computed(() => route.params.slug || 'overview')
+const currentGuide = computed(() => getGuideType(currentSlug.value))
+const navSections = computed(() => getNavForGuide(currentGuide.value))
 
 const groupIcons = {
   'Getting Started': RocketLaunchIcon,
@@ -33,6 +43,16 @@ const groupIcons = {
   'Users & Access': UserGroupIcon,
   'Monitoring': ChartBarIcon,
   'Administration': Cog6ToothIcon,
+  'Architecture': CpuChipIcon,
+  'API Reference': CodeBracketIcon,
+  'WebSocket Protocol': CommandLineIcon,
+  'Privycs Connect': DevicePhoneMobileIcon,
+  'Frontend': BookOpenIcon,
+  'Database': CircleStackIcon,
+  'VPN Management': WifiIcon,
+  'Security': LockClosedIcon,
+  'Infrastructure': WrenchScrewdriverIcon,
+  'Authentication': KeyIcon,
 }
 
 function handleClick() {
@@ -44,8 +64,7 @@ function handleClick() {
 
 <template>
   <nav class="py-4 px-3 space-y-6">
-    <div v-for="group in docsNav" :key="group.title">
-      <!-- Group header -->
+    <div v-for="group in navSections" :key="group.title">
       <div class="flex items-center gap-2 px-3 mb-2">
         <component
           :is="groupIcons[group.title] || BookOpenIcon"
@@ -55,8 +74,6 @@ function handleClick() {
           {{ group.title }}
         </span>
       </div>
-
-      <!-- Group items -->
       <ul class="space-y-0.5">
         <li v-for="item in group.items" :key="item.slug">
           <router-link

@@ -1,4 +1,4 @@
-// Privycs 2.0 - Main Application Entry
+// Privycs - Main Application Entry
 // Clean initialization with theme support
 
 import { createApp } from 'vue'

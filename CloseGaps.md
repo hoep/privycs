@@ -1,4 +1,4 @@
-# Privycs 2.0 — Competitive Gap Analysis & Implementation Roadmap
+# Privycs — Competitive Gap Analysis & Implementation Roadmap
 
 **Datum:** 17. Maerz 2026
 **Vergleich:** Privycs vs. Pangolin (Reverse Proxy) vs. Netmaker (Mesh VPN)

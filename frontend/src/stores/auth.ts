@@ -1,4 +1,4 @@
-// Auth Store - Privycs 2.0
+// Auth Store - Privycs
 // Centralized authentication state management
 
 import { defineStore } from 'pinia'

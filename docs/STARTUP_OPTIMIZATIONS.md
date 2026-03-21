@@ -1,4 +1,4 @@
-# Privycs 2.0 - Startup Script Optimizations
+# Privycs - Startup Script Optimizations
 
 ## Performance Improvements
 
@@ -274,4 +274,4 @@ run: ./privycs-start.sh
 
 ---
 
-**🚀 Privycs 2.0 - Enterprise Performance, Optimized Startup!**
+**🚀 Privycs - Enterprise Performance, Optimized Startup!**

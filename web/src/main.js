@@ -2,16 +2,17 @@ import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import './style.css'
 import App from './App.vue'
+import LandingPage from './pages/LandingPage.vue'
 import DocsView from './pages/DocsView.vue'
 
 const routes = [
-    { path: '/', redirect: '/docs/overview' },
+    { path: '/', component: LandingPage },
     {
         path: '/docs/:slug?',
         component: DocsView,
         props: true
     },
-    { path: '/:pathMatch(.*)*', redirect: '/docs/overview' }
+    { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
 const router = createRouter({

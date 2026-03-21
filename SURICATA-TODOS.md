@@ -1,6 +1,6 @@
 # SURICATA INTEGRATION - IMPLEMENTATION TODO LIST
 
-**Projekt:** Privycs 2.0 - Enterprise VPN Management Platform
+**Projekt:** Privycs - Enterprise VPN Management Platform
 **Feature:** Suricata IDS/IPS Integration with CrowdSec Auto-Ban
 **Version:** 1.0.0
 **Datum:** 14. Oktober 2025

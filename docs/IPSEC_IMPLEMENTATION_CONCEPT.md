@@ -1,4 +1,4 @@
-# IPSec/strongSwan Implementation Concept for Privycs 2.0
+# IPSec/strongSwan Implementation Concept for Privycs
 
 **Document Version:** 1.0
 **Date:** 2026-01-30

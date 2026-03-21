@@ -1,6 +1,6 @@
-# Privycs 2.0 - Administrator Help (English)
+# Privycs - Administrator Help (English)
 
-Welcome to the English documentation for Privycs 2.0 Enterprise VPN Management Platform.
+Welcome to the English documentation for Privycs Enterprise VPN Management Platform.
 
 ## Overview
 
@@ -84,7 +84,7 @@ This documentation contains 13 comprehensive help documents for administrators:
 - **English**: All documents in clear, technical English
 - **Practical**: Step-by-step guides with examples
 - **Comprehensive**: From basics to advanced topics
-- **Current**: Based on Privycs 2.0 (October 2025)
+- **Current**: Based on Privycs (October 2025)
 - **User-friendly**: "Why is this important?" explanations
 - **Troubleshooting**: Common problems and solutions
 - **Best Practices**: Enterprise-grade recommendations
@@ -207,7 +207,7 @@ This documentation is part of the Privycs repository:
 ## Credits
 
 **Created:** October 2025
-**For:** Privycs 2.0 Enterprise VPN Management Platform
+**For:** Privycs Enterprise VPN Management Platform
 **Language:** English
 **Target audience:** System administrators, IT operators, network engineers
 

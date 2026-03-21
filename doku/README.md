@@ -1,8 +1,8 @@
-# Privycs 2.0 - Administrator Guide
+# Privycs - Administrator Guide
 
 ## Documentation Index
 
-Welcome to the Privycs 2.0 administrator documentation. This guide covers everything you need to configure, manage, and operate your VPN infrastructure.
+Welcome to the Privycs administrator documentation. This guide covers everything you need to configure, manage, and operate your VPN infrastructure.
 
 ---
 

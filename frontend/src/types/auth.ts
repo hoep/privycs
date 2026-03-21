@@ -1,4 +1,4 @@
-// Authentication Types - Privycs 2.0
+// Authentication Types - Privycs
 // Type-safe authentication system
 
 export interface User {

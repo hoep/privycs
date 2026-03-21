@@ -1,4 +1,4 @@
-// Auth Service - Privycs 2.0
+// Auth Service - Privycs
 // gRPC-based authentication service
 
 import type {

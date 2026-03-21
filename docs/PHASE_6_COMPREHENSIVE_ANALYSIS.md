@@ -8,7 +8,7 @@
 
 ## EXECUTIVE SUMMARY
 
-Diese Analyse untersucht die Integration von **Phase 6 Enterprise Command & Control** mit der **bestehenden komplexen Business Logic** in Privycs 2.0. Die Untersuchung zeigt kritische Anforderungen und Abhängigkeiten auf, die vor der Implementierung berücksichtigt werden müssen.
+Diese Analyse untersucht die Integration von **Phase 6 Enterprise Command & Control** mit der **bestehenden komplexen Business Logic** in Privycs. Die Untersuchung zeigt kritische Anforderungen und Abhängigkeiten auf, die vor der Implementierung berücksichtigt werden müssen.
 
 **Kernerkenntnisse:**
 1. iptables Business Logic MUSS im Gateway bleiben (Domain-driven Design)

@@ -1,4 +1,4 @@
-# Welcome to Privycs 2.0
+# Welcome to Privycs
 
 ## What is Privycs?
 
@@ -466,6 +466,6 @@ These help documents are organized as follows:
 
 **Version:** 1.0
 **Date:** October 2025
-**For:** Privycs 2.0 Enterprise VPN Management Platform
+**For:** Privycs Enterprise VPN Management Platform
 
 **Copyright © 2025 Privycs. All rights reserved.**

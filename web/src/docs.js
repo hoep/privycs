@@ -1,5 +1,6 @@
-// Documentation structure - maps slugs to markdown files and navigation
-export const docsNav = [
+// Documentation structure with Admin Guide, Technical Guide, and API Reference sections
+
+export const adminNav = [
     {
         title: 'Getting Started',
         items: [
@@ -58,20 +59,116 @@ export const docsNav = [
     },
 ]
 
-// Flat lookup: slug -> item
-export const docsBySlug = {}
-docsNav.forEach(group => {
-    group.items.forEach(item => {
-        docsBySlug[item.slug] = item
-    })
-})
+export const techNav = [
+    {
+        title: 'Architecture',
+        items: [
+            { slug: 'tech-architecture', title: 'System Architecture', file: 'tech-architecture.md' },
+        ]
+    },
+    {
+        title: 'Backend',
+        items: [
+            { slug: 'tech-gateway', title: 'Gateway Internals', file: 'tech-gateway.md' },
+            { slug: 'tech-agent', title: 'Agent Internals', file: 'tech-agent.md' },
+            { slug: 'tech-connect', title: 'Privycs Connect Client', file: 'tech-connect.md' },
+        ]
+    },
+    {
+        title: 'Protocols',
+        items: [
+            { slug: 'tech-websocket', title: 'WebSocket Protocol', file: 'tech-websocket.md' },
+        ]
+    },
+    {
+        title: 'Frontend',
+        items: [
+            { slug: 'tech-frontend', title: 'Frontend Architecture', file: 'tech-frontend.md' },
+        ]
+    },
+    {
+        title: 'Database',
+        items: [
+            { slug: 'tech-database', title: 'Schema & Retention', file: 'tech-database.md' },
+        ]
+    },
+]
 
-// Build prev/next navigation
-const allItems = docsNav.flatMap(g => g.items)
+export const apiNav = [
+    {
+        title: 'Authentication',
+        items: [
+            { slug: 'api-authentication', title: 'Auth, MFA & OAuth', file: 'api-authentication.md' },
+            { slug: 'api-users', title: 'Users & Agents', file: 'api-users.md' },
+        ]
+    },
+    {
+        title: 'VPN Management',
+        items: [
+            { slug: 'api-wireguard', title: 'WireGuard API', file: 'api-wireguard.md' },
+            { slug: 'api-openvpn', title: 'OpenVPN API', file: 'api-openvpn.md' },
+            { slug: 'api-ipsec', title: 'IPSec / IKEv2 API', file: 'api-ipsec.md' },
+        ]
+    },
+    {
+        title: 'Security',
+        items: [
+            { slug: 'api-security', title: 'Security & Compliance', file: 'api-security.md' },
+        ]
+    },
+    {
+        title: 'Infrastructure',
+        items: [
+            { slug: 'api-connectivity', title: 'Connectivity & DNS', file: 'api-connectivity.md' },
+            { slug: 'api-system', title: 'System & Settings', file: 'api-system.md' },
+        ]
+    },
+]
+
+// Build flat lookups and navigation helpers
+function buildIndex(sections) {
+    const bySlug = {}
+    const allItems = sections.flatMap(g => g.items)
+    sections.forEach(group => {
+        group.items.forEach(item => {
+            bySlug[item.slug] = item
+        })
+    })
+    return { bySlug, allItems }
+}
+
+const adminIndex = buildIndex(adminNav)
+const techIndex = buildIndex(techNav)
+const apiIndex = buildIndex(apiNav)
+
+// Combined slug lookup
+export const docsBySlug = { ...adminIndex.bySlug, ...techIndex.bySlug, ...apiIndex.bySlug }
+
+// Determine which guide a slug belongs to
+export function getGuideType(slug) {
+    if (adminIndex.bySlug[slug]) return 'admin'
+    if (techIndex.bySlug[slug]) return 'tech'
+    if (apiIndex.bySlug[slug]) return 'api'
+    return 'admin'
+}
+
+// Get navigation for current guide
+export function getNavForGuide(type) {
+    if (type === 'tech') return techNav
+    if (type === 'api') return apiNav
+    return adminNav
+}
+
+// Build prev/next within same guide
 export function getPrevNext(slug) {
-    const idx = allItems.findIndex(i => i.slug === slug)
+    const guideType = getGuideType(slug)
+    let items
+    if (guideType === 'tech') items = techIndex.allItems
+    else if (guideType === 'api') items = apiIndex.allItems
+    else items = adminIndex.allItems
+    const idx = items.findIndex(i => i.slug === slug)
     return {
-        prev: idx > 0 ? allItems[idx - 1] : null,
-        next: idx < allItems.length - 1 ? allItems[idx + 1] : null
+        prev: idx > 0 ? items[idx - 1] : null,
+        next: idx < items.length - 1 ? items[idx + 1] : null
     }
 }

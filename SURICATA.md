@@ -1,6 +1,6 @@
 # SURICATA INTEGRATION - IMPLEMENTATION KONZEPT
 
-**Projekt:** Privycs 2.0 - Enterprise VPN Management Platform
+**Projekt:** Privycs - Enterprise VPN Management Platform
 **Version:** 1.0.0
 **Datum:** 14. Oktober 2025
 **Status:** DESIGN PHASE - IMPLEMENTATION PENDING
@@ -3109,7 +3109,7 @@ Before deploying Suricata integration to production:
 
 ## CONCLUSION
 
-Suricata Integration bietet **Defense in Depth** für Privycs 2.0 durch:
+Suricata Integration bietet **Defense in Depth** für Privycs durch:
 
 ✅ **Layer 7 Deep Packet Inspection** - Erkennt Angriffe, die CrowdSec nicht sieht
 ✅ **Zero-Day Protection** - Signatur-basierte Erkennung von unbekannten Exploits

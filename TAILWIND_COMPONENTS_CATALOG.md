@@ -4,7 +4,7 @@
 **Status:** PRIVATE - DO NOT COMMIT TO REPOSITORY
 **Location:** `/ui-templates/` (Excluded from Git via .gitignore)
 **License:** Commercial Tailwind Plus Templates
-**Usage:** Internal development only for Privycs 2.0 Enterprise Platform
+**Usage:** Internal development only for Privycs Enterprise Platform
 
 ---
 

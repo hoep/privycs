@@ -200,7 +200,7 @@ sudo privycs setup --interactive
 
 **Main Configuration (`/etc/privycs/config.yaml`):**
 ```yaml
-# Privycs 2.0 Main Configuration
+# Privycs Main Configuration
 server:
   domain: "vpn.company.com"
   bind_address: "0.0.0.0"
@@ -433,4 +433,4 @@ After successful installation:
 5. **Monitor Performance:** Use the built-in dashboard
 6. **Set Up Alerts:** Configure monitoring and notifications
 
-**Welcome to Privycs 2.0 - Enterprise VPN Management Made Simple!**
+**Welcome to Privycs - Enterprise VPN Management Made Simple!**
