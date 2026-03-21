@@ -27,6 +27,7 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 		          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
 		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
 		-o $(BIN_DIR)/agent cmd/agent/*.go
+	@if [ -d /var/www/privycs/downloads ]; then cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null && echo "Agent published to downloads"; fi
 
 gateway: $(BIN_DIR)/gateway ## Build gateway binary (HTTP + WebSocket hub)
 $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
@@ -42,6 +43,7 @@ $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
 		          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
 		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
 		-o $(BIN_DIR)/gateway cmd/gateway/*.go
+	@if [ -d /var/www/privycs/downloads ]; then cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-amd64 2>/dev/null && echo "Gateway published to downloads"; fi
 
 doh-proxy: $(BIN_DIR)/doh-proxy ## Build DoH proxy binary (DNS-over-HTTPS for iOS domain routing)
 $(BIN_DIR)/doh-proxy: cmd/doh-proxy/main.go
@@ -90,6 +92,33 @@ privycs-connect-release: ## Cross-compile privycs-connect for all platforms (Lin
 	done
 	@echo "Release binaries:"
 	@ls -lh $(DIST_DIR)/privycs-connect-*
+	@# Auto-publish to web server and connect-releases
+	@$(MAKE) --no-print-directory publish-downloads
+
+publish-downloads: ## Copy release binaries to web server and connect-releases directory
+	@echo "Publishing downloads to www.privycs.com/downloads/ ..."
+	@mkdir -p $(BIN_DIR)/connect-releases
+	@cp -f $(DIST_DIR)/privycs-connect-* $(BIN_DIR)/connect-releases/ 2>/dev/null || true
+	@if [ -d /var/www/privycs/downloads ]; then \
+		cp -f $(DIST_DIR)/privycs-connect-* /var/www/privycs/downloads/ 2>/dev/null || true; \
+		cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null || true; \
+		cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-amd64 2>/dev/null || true; \
+		echo "Published local binaries to /var/www/privycs/downloads/"; \
+	else \
+		echo "Web server directory /var/www/privycs/downloads/ not found (skipping web publish)"; \
+	fi
+
+publish-github-release: ## Download latest GitHub release assets and publish to web server
+	@TAG=$$(gh release list --repo hoep/privycs --limit 1 | awk '{print $$3}'); \
+	echo "Downloading GitHub release $$TAG assets..."; \
+	rm -rf /tmp/gh-release-download; \
+	mkdir -p /tmp/gh-release-download; \
+	cd /tmp/gh-release-download && gh release download "$$TAG" --repo hoep/privycs --skip-existing; \
+	if [ -d /var/www/privycs/downloads ]; then \
+		cp -f /tmp/gh-release-download/* /var/www/privycs/downloads/ 2>/dev/null || true; \
+		echo "Published $$(ls /tmp/gh-release-download | wc -l) GitHub release assets to /var/www/privycs/downloads/"; \
+	fi; \
+	rm -rf /tmp/gh-release-download
 
 # Legacy latency-monitor removed - integrated into gateway
 latency-monitor: ## DEPRECATED: Latency monitoring integrated into gateway
