@@ -5,10 +5,21 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 )
+
+// validSQLIdentifier checks that a string is a safe SQL identifier (table/column name).
+// Only allows alphanumeric, underscore, and dot (for schema-qualified names).
+var validSQLIdentifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_.]*$`)
+
+func assertValidIdentifier(name string) {
+	if !validSQLIdentifier.MatchString(name) {
+		panic(fmt.Sprintf("SECURITY: invalid SQL identifier rejected: %q", name))
+	}
+}
 
 // checkTierStatus checks the health of a specific aggregation tier
 func (g *Gateway) checkTierStatus(ctx context.Context, db *sql.DB, tierName, sourceTable, targetTable string, intervalMinutes int) TierStatus {
@@ -21,6 +32,7 @@ func (g *Gateway) checkTierStatus(ctx context.Context, db *sql.DB, tierName, sou
 	}
 
 	// Get last aggregation time
+	assertValidIdentifier(targetTable)
 	var lastAgg sql.NullTime
 	err := db.QueryRowContext(ctx, fmt.Sprintf("SELECT MAX(time) FROM %s", targetTable)).Scan(&lastAgg)
 	if err != nil || !lastAgg.Valid {
@@ -264,7 +276,8 @@ func getTableTimeRange(ctx context.Context, db *sql.DB, tableName string) (time.
 	var firstTime, lastTime sql.NullTime
 	timeColumn := getTimeColumnForTable(tableName)
 
-	// #nosec G202 -- tableName and timeColumn are from validated table list in analyzeAllTables(), not user input
+	assertValidIdentifier(tableName)
+	assertValidIdentifier(timeColumn)
 	err := db.QueryRowContext(ctx, fmt.Sprintf("SELECT MIN(%s), MAX(%s) FROM %s", timeColumn, timeColumn, tableName)).Scan(&firstTime, &lastTime)
 	if err != nil || !firstTime.Valid || !lastTime.Valid {
 		return time.Time{}, time.Time{}

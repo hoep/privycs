@@ -46,7 +46,7 @@ func (ts *TOTPService) GenerateTOTPSecret(userID, email string) (*TOTPSecret, er
 		AccountName: email,
 		Period:      30,
 		Digits:      otp.DigitsSix,
-		Algorithm:   otp.AlgorithmSHA1,
+		Algorithm:   otp.AlgorithmSHA256,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate TOTP key: %w", err)

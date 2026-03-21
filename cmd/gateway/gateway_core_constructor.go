@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
+	"os"
 	"sync"
 	"time"
 
@@ -24,6 +27,28 @@ var wsBufferPool = &sync.Pool{
 
 // NewGateway creates a new gateway instance
 func NewGateway(config *GatewayConfig) (*Gateway, error) {
+	// Set WebSocket allowed origins from config CORS origins
+	if data, err := os.ReadFile("config/privycs.json"); err == nil {
+		var raw map[string]interface{}
+		if json.Unmarshal(data, &raw) == nil {
+			if gw, ok := raw["gateway"].(map[string]interface{}); ok {
+				if origins, ok := gw["cors_origins"].([]interface{}); ok {
+					for _, o := range origins {
+						if s, ok := o.(string); ok {
+							allowedWSOrigins = append(allowedWSOrigins, s)
+						}
+					}
+				}
+			}
+		}
+	}
+	if len(allowedWSOrigins) == 0 {
+		// Fallback: allow common origins
+		allowedWSOrigins = []string{"https://app.privycs.com", "https://gateway.privycs.com"}
+		log.Println("WARNING: No CORS origins configured, using defaults for WebSocket origin check")
+	}
+	log.Printf("WebSocket allowed origins: %v", allowedWSOrigins)
+
 	// Initialize connection pool manager first for centralized database access
 	dbConfig, err := extractDatabaseConfigFromURL(config.DatabaseURL)
 	if err != nil {
@@ -51,7 +76,13 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize agent key manager with master encryption key using connection pool
 	masterKey := config.AgentEncryptionMasterKey
 	if masterKey == "" {
-		masterKey = "default-master-key-privycs-2024-production" // TODO: Load from secure config
+		log.Println("WARNING: PRIVYCS_MASTER_KEY not set. Using auto-generated key (agent keys will not survive gateway restart).")
+		// Generate a random key for this session -- agents will need to re-enroll after restart
+		b := make([]byte, 32)
+		if _, err := rand.Read(b); err != nil {
+			log.Fatalf("FATAL: Cannot generate random master key: %v", err)
+		}
+		masterKey = fmt.Sprintf("%x", b)
 	}
 	agentKeyManager := NewAgentKeyManager(func() *sql.DB { return connectionPool.GetDB() }, masterKey)
 
@@ -117,7 +148,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		dbManager: dbManager,
 		config:    config,
 		upgrader: websocket.Upgrader{
-			CheckOrigin:     checkOrigin,
+			CheckOrigin: checkOrigin,
 			ReadBufferSize:  65536,       // 64KB for large VPN metrics (169+ interfaces)
 			WriteBufferSize: 65536,       // 64KB for large VPN metrics (169+ interfaces)
 			WriteBufferPool: wsBufferPool, // Reuse buffers across connections to reduce GC

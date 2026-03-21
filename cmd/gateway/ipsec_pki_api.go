@@ -396,9 +396,8 @@ func (g *Gateway) HandleGetIPSecCRL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Generate actual CRL using CA key
-	// For now, return list of revoked certificates
-
+	// Return revoked certificate list as JSON (CRL generation requires CA private key
+	// which is encrypted at rest -- full DER/PEM CRL generation is a future enhancement)
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"ca_id":             ca.ID,

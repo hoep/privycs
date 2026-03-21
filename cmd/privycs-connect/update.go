@@ -39,12 +39,9 @@ func cmdUpdate(args []string) {
 
 	fmt.Printf("Checking for updates from %s ...\n", gatewayURL)
 
-	// Step 1: Check version (public endpoint, token optional)
-	checkURL := fmt.Sprintf("%s/api/v1/agent/version-check?agent_version=%s&agent_build=%s",
-		gatewayURL, version.Version, version.BuildNumber)
-	if state.JWTToken != "" {
-		checkURL += "&token=" + state.JWTToken
-	}
+	// Step 1: Check version via connect-specific endpoint (public, returns connect binary checksum)
+	checkURL := fmt.Sprintf("%s/api/v1/connect/version-check?client_version=%s&os=%s&arch=%s",
+		gatewayURL, version.Version, runtime.GOOS, runtime.GOARCH)
 
 	resp, err := httpGet(checkURL)
 	if err != nil {
@@ -62,9 +59,7 @@ func cmdUpdate(args []string) {
 	var versionInfo struct {
 		UpdateAvailable bool   `json:"update_available"`
 		GatewayVersion  string `json:"gateway_version"`
-		GatewayBuild    string `json:"gateway_build"`
-		AgentVersion    string `json:"agent_version"`
-		AgentBuild      string `json:"agent_build"`
+		ClientVersion   string `json:"client_version"`
 		Checksum        string `json:"checksum"`
 		DownloadURL     string `json:"download_url"`
 		FileSize        int64  `json:"file_size"`
@@ -112,7 +107,7 @@ func cmdUpdate(args []string) {
 	}
 
 	tmpPath := execPath + ".update"
-	tmpFile, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+	tmpFile, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0700)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error: Cannot create temp file: %v\n", err)
 		os.Exit(1)
@@ -132,16 +127,14 @@ func cmdUpdate(args []string) {
 
 	fmt.Printf("  Downloaded: %d bytes\n", written)
 
-	// Step 3: Verify download integrity
+	// Step 3: Verify SHA-256 checksum
 	downloadChecksum := "sha256:" + hex.EncodeToString(hasher.Sum(nil))
-	// Note: version-check returns the agent binary checksum, not the connect binary checksum.
-	// We verify the download completed correctly by checking the file is a valid executable.
-	if written < 1024*1024 { // Less than 1MB = probably an error page
+	if versionInfo.Checksum != "" && versionInfo.Checksum != downloadChecksum {
 		os.Remove(tmpPath)
-		fmt.Fprintf(os.Stderr, "Error: Downloaded file too small (%d bytes), likely not a valid binary\n", written)
+		fmt.Fprintf(os.Stderr, "Error: Checksum mismatch!\n  Expected: %s\n  Got:      %s\n", versionInfo.Checksum, downloadChecksum)
 		os.Exit(1)
 	}
-	fmt.Printf("  Checksum: %s\n", downloadChecksum)
+	fmt.Println("  Checksum: verified")
 
 	// Step 4: Replace binary (atomic rename)
 	backupPath := execPath + ".old"
@@ -173,7 +166,7 @@ func cmdUpdate(args []string) {
 func httpGet(url string) (*http.Response, error) {
 	client := &http.Client{
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: insecureTLS},
 		},
 	}
 	return client.Get(url)

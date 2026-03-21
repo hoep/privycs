@@ -121,7 +121,8 @@ func DefaultAuthConfig() *AuthConfig {
 func (as *AuthService) HashPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), as.config.BcryptCost)
 	if err != nil {
-		return "", fmt.Errorf("failed to hash password: %w", err)
+		log.Printf("ERROR: bcrypt hash generation failed: %v", err)
+		return "", fmt.Errorf("internal error during password processing")
 	}
 	return string(hash), nil
 }

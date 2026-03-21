@@ -9,12 +9,33 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// validClientName validates that a client/interface name is safe for file paths.
+// Prevents path traversal via "../" in names.
+var validClientNameRegex = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._@-]*$`)
+
+func validateClientName(name string) error {
+	if name == "" {
+		return fmt.Errorf("name cannot be empty")
+	}
+	if len(name) > 64 {
+		return fmt.Errorf("name too long (max 64 chars)")
+	}
+	if !validClientNameRegex.MatchString(name) {
+		return fmt.Errorf("name contains invalid characters: %q", name)
+	}
+	if strings.Contains(name, "..") {
+		return fmt.Errorf("name contains path traversal: %q", name)
+	}
+	return nil
+}
 
 // ============================================================================
 // OPENVPN CLIENT COMMAND HANDLERS - PHASE 4.2
@@ -595,6 +616,12 @@ func (w *WebSocketAgent) deleteOpenVPNClientCommand(args map[string]interface{})
 	interfaceName, _ := args["interface_name"].(string)
 	clientName, _ := args["client_name"].(string)
 
+	if err := validateClientName(interfaceName); err != nil {
+		return &CommandResult{Success: false, Error: "invalid interface name: " + err.Error()}
+	}
+	if err := validateClientName(clientName); err != nil {
+		return &CommandResult{Success: false, Error: "invalid client name: " + err.Error()}
+	}
 	if interfaceName == "" || clientName == "" {
 		return &CommandResult{
 			Success: false,

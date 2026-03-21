@@ -165,6 +165,14 @@ else
     echo -e "${GREEN}Go installed: $GO_VERSION${NC}"
 fi
 
+# Load secrets from environment file (if exists)
+if [ -f /etc/privycs/secrets.env ]; then
+    set -a
+    source /etc/privycs/secrets.env
+    set +a
+    echo -e "${GREEN}Loaded secrets from /etc/privycs/secrets.env${NC}"
+fi
+
 # Load database configuration from privycs.json
 echo -e "${CYAN}Loading database configuration from privycs.json...${NC}"
 PRIVYCS_CONFIG="$SCRIPT_DIR/cmd/gateway/config/privycs.json"

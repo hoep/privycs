@@ -109,50 +109,6 @@
     <!-- CHART FIXES CACHE BUST v3.0 -->
     <script type="module" src="/src/main.ts"></script>
 
-    <script>
-      // Remove loading screen when app is ready
-      window.addEventListener('load', () => {
-        setTimeout(() => {
-          const loading = document.getElementById('app-loading');
-          if (loading) {
-            loading.style.opacity = '0';
-            loading.style.transition = 'opacity 0.3s ease';
-            setTimeout(() => {
-              loading.remove();
-            }, 300);
-          }
-          document.documentElement.style.visibility = 'visible';
-        }, 500);
-      });
-
-      // Initialize theme from localStorage or system preference
-      // MUST use 'privycs-ui-mode' to match uiTheme.js store
-      (function initTheme() {
-        try {
-          // Check if user has saved mode preference (dark/light/system)
-          const savedMode = localStorage.getItem('privycs-ui-mode');
-
-          if (savedMode) {
-            // Direct mode value: 'dark', 'light', or 'system'
-            if (savedMode === 'dark') {
-              document.documentElement.classList.add('dark');
-            } else if (savedMode === 'system') {
-              // System mode: check system preference
-              if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                document.documentElement.classList.add('dark');
-              }
-            }
-            // 'light' mode: do nothing (no .dark class)
-          } else {
-            // No stored preference - default to dark mode for consistency
-            document.documentElement.classList.add('dark');
-          }
-        } catch (error) {
-          // Fallback: default to dark mode
-          document.documentElement.classList.add('dark');
-          console.error('Theme initialization error:', error);
-        }
-      })();
-    </script>
+    <script src="/init.js"></script>
   </body>
 </html>

@@ -371,8 +371,13 @@ const showImportKeyForm = ref(false)
 const importPrivateKey = ref('')
 const importPresharedKey = ref('')
 
-console.log('=== ClientConfigDownloadModal.vue LOADED ===')
-console.log('Props:', props)
+// Clear sensitive data when modal closes
+watch(() => props.open, (isOpen) => {
+  if (!isOpen) {
+    importPrivateKey.value = ''
+    importPresharedKey.value = ''
+  }
+})
 
 const platforms = [
   { value: 'linux', label: 'Linux', icon: ComputerDesktopIcon },

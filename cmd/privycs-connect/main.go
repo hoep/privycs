@@ -13,13 +13,26 @@ import (
 	"github.com/hoep/privycs/internal/version"
 )
 
+// insecureTLS disables TLS certificate verification (for self-signed certs)
+var insecureTLS bool
+
 func main() {
-	if len(os.Args) < 2 {
+	// Check for global --insecure flag before command
+	args := os.Args[1:]
+	for i, arg := range args {
+		if arg == "--insecure" || arg == "-k" {
+			insecureTLS = true
+			args = append(args[:i], args[i+1:]...)
+			break
+		}
+	}
+
+	if len(args) < 1 {
 		printUsage()
 		os.Exit(1)
 	}
 
-	command := os.Args[1]
+	command := args[0]
 
 	// Handle global flags that can appear as first arg
 	switch command {
@@ -31,23 +44,24 @@ func main() {
 		os.Exit(0)
 	}
 
+	cmdArgs := args[1:]
 	switch command {
 	case "enroll":
-		cmdEnroll(os.Args[2:])
+		cmdEnroll(cmdArgs)
 	case "up":
-		cmdUp(os.Args[2:])
+		cmdUp(cmdArgs)
 	case "down":
-		cmdDown(os.Args[2:])
+		cmdDown(cmdArgs)
 	case "status":
-		cmdStatus(os.Args[2:])
+		cmdStatus(cmdArgs)
 	case "unenroll":
-		cmdUnenroll(os.Args[2:])
+		cmdUnenroll(cmdArgs)
 	case "service":
-		cmdService(os.Args[2:])
+		cmdService(cmdArgs)
 	case "proxy":
-		cmdProxy(os.Args[2:])
+		cmdProxy(cmdArgs)
 	case "update":
-		cmdUpdate(os.Args[2:])
+		cmdUpdate(cmdArgs)
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown command: %s\n\n", command)
 		printUsage()
@@ -67,6 +81,8 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  privycs-connect proxy [flags]                      Run as NAT traversal proxy (advanced)\n")
 	fmt.Fprintf(os.Stderr, "  sudo privycs-connect update                         Check for and install updates\n")
 	fmt.Fprintf(os.Stderr, "  privycs-connect version                            Show version\n")
+	fmt.Fprintf(os.Stderr, "\nGlobal flags:\n")
+	fmt.Fprintf(os.Stderr, "  --insecure, -k  Skip TLS certificate verification (for self-signed certs)\n")
 	fmt.Fprintf(os.Stderr, "\nService actions:\n")
 	fmt.Fprintf(os.Stderr, "  install   Create systemd service unit\n")
 	fmt.Fprintf(os.Stderr, "  uninstall Remove systemd service unit\n")

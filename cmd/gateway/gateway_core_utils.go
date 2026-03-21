@@ -30,10 +30,25 @@ func configureTLS(config *GatewayConfig) *tls.Config {
 	return tlsConfig
 }
 
-// checkOrigin validates WebSocket origin
+// allowedWSOrigins is set during gateway initialization from config.CORSOrigins
+var allowedWSOrigins []string
+
+// checkOrigin validates WebSocket origin against configured CORS origins.
+// Agent WebSocket connections (no Origin header) are always allowed.
 func checkOrigin(r *http.Request) bool {
-	// TODO: Implement proper origin checking
-	return true
+	origin := r.Header.Get("Origin")
+	// No Origin header = non-browser client (agent, curl, etc.) -- allow
+	if origin == "" {
+		return true
+	}
+	// Check against configured allowed origins
+	for _, allowed := range allowedWSOrigins {
+		if origin == allowed {
+			return true
+		}
+	}
+	log.Printf("WARNING: WebSocket connection rejected - origin %s not in allowed list", origin)
+	return false
 }
 
 // extractDatabaseConfigFromURL parses a PostgreSQL connection URL and returns DatabaseConfig

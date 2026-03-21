@@ -196,10 +196,12 @@ export const apiRequest = async (url, options = {}) => {
       }
     }
 
-    // Add JWT token if available
+    // Authentication: prefer httpOnly cookies (automatic via credentials: 'include')
+    // Fallback: Bearer token from localStorage for backward compatibility during migration
     const token = localStorage.getItem('auth-token')
     const headers = {
       'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest', // CSRF protection: browsers enforce CORS preflight for custom headers
       ...options.headers
     }
 
@@ -212,7 +214,8 @@ export const apiRequest = async (url, options = {}) => {
     const { headers: optionsHeaders, data: requestData, params, responseType, ...restOptions } = options
     const fetchOptions = {
       ...restOptions,
-      headers
+      headers,
+      credentials: 'include', // Send httpOnly cookies with every request
     }
 
     // If data is provided, stringify it to body

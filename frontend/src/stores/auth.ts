@@ -217,14 +217,22 @@ export const useAuthStore = defineStore('auth', () => {
     // Setting token.value triggers Vue watchers which can navigate the page away
     // before window.location.replace has a chance to execute.
     const redirect = router.currentRoute.value.query.redirect as string
-    if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
-      // Save token to localStorage (needed for the cookie -- backend sets HttpOnly cookie on login)
+    // Security: only allow same-origin redirects to prevent open redirect attacks
+    if (redirect && redirect.startsWith('/') && !redirect.startsWith('//')) {
+      // Store credentials then navigate to internal path
       localStorage.setItem('auth-token', response.token)
       if (response.refresh_token) localStorage.setItem('refresh-token', response.refresh_token)
       if (response.user) localStorage.setItem('user', JSON.stringify(response.user))
-      // Navigate to external URL immediately -- do NOT set Vue reactive refs
+      router.push(redirect)
+      return
+    }
+    // Allow same-origin absolute URLs only
+    if (redirect && redirect.startsWith(window.location.origin)) {
+      localStorage.setItem('auth-token', response.token)
+      if (response.refresh_token) localStorage.setItem('refresh-token', response.refresh_token)
+      if (response.user) localStorage.setItem('user', JSON.stringify(response.user))
       window.location.replace(redirect)
-      await new Promise(() => {}) // Block forever until browser navigates away
+      await new Promise(() => {})
     }
 
     // Store tokens (triggers Vue reactivity -- only for internal redirects)

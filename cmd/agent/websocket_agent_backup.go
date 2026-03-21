@@ -96,17 +96,11 @@ func (w *WebSocketAgent) handleAgentBackupCreate(data map[string]interface{}) {
 		}
 	}
 
-	// Expand glob patterns using sudo bash
+	// Expand glob patterns using filepath.Glob (no shell injection risk)
 	for _, pattern := range agentBackupGlobs {
-		expandCmd := execCommand("bash", "-c", fmt.Sprintf("ls -1 %s 2>/dev/null", pattern))
-		output, err := expandCmd.CombinedOutput()
+		matches, err := filepath.Glob(pattern)
 		if err == nil {
-			for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
-				line = strings.TrimSpace(line)
-				if line != "" {
-					tarPaths = append(tarPaths, line)
-				}
-			}
+			tarPaths = append(tarPaths, matches...)
 		}
 	}
 

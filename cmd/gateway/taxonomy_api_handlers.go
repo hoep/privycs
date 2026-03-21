@@ -79,9 +79,6 @@ func (h *TaxonomyAPIHandler) HandleGetDomains(w http.ResponseWriter, r *http.Req
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 
 	if err := json.NewEncoder(w).Encode(map[string]interface{}{
 		"domains": domains,
@@ -132,9 +129,6 @@ func (h *TaxonomyAPIHandler) HandleGetDomainStatistics(w http.ResponseWriter, r 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 
 	if err := json.NewEncoder(w).Encode(stats); err != nil {
 		log.Printf("[ERROR] Failed to encode domain statistics response: %v", err)
@@ -172,9 +166,6 @@ func (h *TaxonomyAPIHandler) HandleGetCategories(w http.ResponseWriter, r *http.
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 
 	if err := json.NewEncoder(w).Encode(map[string]interface{}{
 		"domain":     domain,
@@ -214,9 +205,6 @@ func (h *TaxonomyAPIHandler) HandleGetDomainCategories(w http.ResponseWriter, r 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 
 	if err := json.NewEncoder(w).Encode(map[string]interface{}{
 		"domain":     domain,
@@ -309,9 +297,6 @@ func (h *TaxonomyAPIHandler) classifyThreatBySource(ctx context.Context, req Cla
 // writeTaxonomyResponse writes taxonomy mapping to response with headers
 func (h *TaxonomyAPIHandler) writeTaxonomyResponse(w http.ResponseWriter, mapping *TaxonomyMapping) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 
 	if err := json.NewEncoder(w).Encode(mapping); err != nil {
 		log.Printf("[ERROR] Failed to encode classification response: %v", err)

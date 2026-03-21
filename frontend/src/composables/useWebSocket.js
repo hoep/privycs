@@ -34,6 +34,12 @@ const connect = () => {
     connected.value = true
     isConnecting = false
 
+    // Send auth token as first message for explicit WebSocket authentication
+    const token = localStorage.getItem('auth-token')
+    if (token && ws.value) {
+      ws.value.send(JSON.stringify({ type: 'auth', token }))
+    }
+
     // Start heartbeat ping every 30 seconds
     if (pingInterval) {
       clearInterval(pingInterval)

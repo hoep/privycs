@@ -123,6 +123,7 @@ func (s *NATTraversalCredentialService) generateAndStoreSharedSecret(ctx context
 
 // computeTURNCredential generates HMAC-SHA1 credential per RFC 5766
 func computeTURNCredential(username, sharedSecret string) string {
+	// RFC 5766 requires HMAC-SHA1 for TURN credential mechanism (not upgradeable)
 	mac := hmac.New(sha1.New, []byte(sharedSecret))
 	mac.Write([]byte(username))
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil))

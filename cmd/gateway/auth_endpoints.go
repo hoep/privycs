@@ -53,19 +53,33 @@ func (ae *AuthEndpoints) HandleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set cross-subdomain auth cookie for web access proxy
+	// Set httpOnly cookies for browser authentication (secure, cross-subdomain)
 	if loginResp.Success && loginResp.Token != "" {
 		cookieDomain := ae.getCookieDomain(r)
+		isSecure := r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 		http.SetCookie(w, &http.Cookie{
 			Name:     "auth-token",
 			Value:    loginResp.Token,
 			Domain:   cookieDomain,
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https",
+			Secure:   isSecure,
 			SameSite: http.SameSiteLaxMode,
 			MaxAge:   86400, // 24 hours
 		})
+		// Also set refresh token as httpOnly cookie
+		if loginResp.RefreshToken != "" {
+			http.SetCookie(w, &http.Cookie{
+				Name:     "refresh-token",
+				Value:    loginResp.RefreshToken,
+				Domain:   cookieDomain,
+				Path:     "/api/v1/auth/refresh",
+				HttpOnly: true,
+				Secure:   isSecure,
+				SameSite: http.SameSiteStrictMode,
+				MaxAge:   604800, // 7 days
+			})
+		}
 	}
 
 	// Return login response
@@ -413,16 +427,18 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 	// Create authentication middleware
 	authMiddleware := NewAuthMiddleware(ae.gateway)
 
-	// Public endpoints (no authentication required)
+	// Public endpoints (no authentication required, rate-limited against brute force)
 	router.HandleFunc("/api/v1/auth/login",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(ae.HandleLogin)))).Methods("POST", "OPTIONS")
+			authMiddleware.AuthRateLimitMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(ae.HandleLogin))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/auth/refresh",
 		authMiddleware.CORSMiddleware(
-			authMiddleware.SecurityHeadersMiddleware(
-				authMiddleware.LoggingMiddleware(ae.HandleRefreshToken)))).Methods("POST", "OPTIONS")
+			authMiddleware.AuthRateLimitMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(ae.HandleRefreshToken))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/auth/register",
 		authMiddleware.CORSMiddleware(

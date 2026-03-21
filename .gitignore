@@ -5,9 +5,21 @@
 *.p12
 *.pfx
 secrets/
+secrets.env
 .env
 .env.*
 !.env.example
+
+# Sensitive config files (contain credentials - use .example templates)
+config/privycs.json
+cmd/gateway/config/privycs.json
+scripts/ssl/config/cloudflare.ini
+
+# ACME/Let's Encrypt account keys (NEVER commit private keys)
+scripts/ssl/certbot/config/accounts/
+
+# Obsolete files archive
+.obsolete/
 
 # Go
 *.so

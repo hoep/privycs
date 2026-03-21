@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 )
 
 // AuthMiddleware handles JWT Bearer token authentication for API endpoints
@@ -39,24 +42,31 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 			return
 		}
 
-		// Extract Bearer token from Authorization header
+		// Extract token from: 1) Authorization header (API clients), 2) httpOnly cookie (browser)
+		var token string
 		authHeader := r.Header.Get("Authorization")
-
-		if authHeader == "" {
-			am.sendUnauthorized(w, "Missing Authorization header")
-			return
+		if authHeader != "" && strings.HasPrefix(authHeader, "Bearer ") {
+			token = strings.TrimPrefix(authHeader, "Bearer ")
 		}
 
-		// Validate Bearer token format
-		if !strings.HasPrefix(authHeader, "Bearer ") {
-			am.sendUnauthorized(w, "Invalid Authorization header format. Use: Bearer <token>")
-			return
-		}
-
-		// Extract token
-		token := strings.TrimPrefix(authHeader, "Bearer ")
+		// Fallback: read from httpOnly cookie (browser clients)
 		if token == "" {
-			am.sendUnauthorized(w, "Empty Bearer token")
+			if cookie, err := r.Cookie("auth-token"); err == nil && cookie.Value != "" {
+				token = cookie.Value
+				// CSRF protection: cookie-based auth requires X-Requested-With header
+				// on state-changing requests (POST/PUT/DELETE). Browsers enforce CORS
+				// preflight for custom headers, preventing cross-origin CSRF.
+				if r.Method != "GET" && r.Method != "HEAD" && r.Method != "OPTIONS" {
+					if r.Header.Get("X-Requested-With") == "" {
+						am.sendUnauthorized(w, "Missing X-Requested-With header (CSRF protection)")
+						return
+					}
+				}
+			}
+		}
+
+		if token == "" {
+			am.sendUnauthorized(w, "Missing authentication (no Bearer token or auth cookie)")
 			return
 		}
 
@@ -229,11 +239,50 @@ func (am *AuthMiddleware) CORSMiddleware(next http.HandlerFunc) http.HandlerFunc
 	}
 }
 
-// RateLimitMiddleware implements basic rate limiting per IP
+// rateLimitBuckets tracks request counts per IP for rate limiting
+var rateLimitBuckets sync.Map // map[string]*rateBucket
+
+type rateBucket struct {
+	count    int
+	resetAt  time.Time
+}
+
+// RateLimitMiddleware implements per-IP rate limiting.
+// Default: 100 req/min. Auth endpoints should use AuthRateLimitMiddleware (stricter).
 func (am *AuthMiddleware) RateLimitMiddleware(next http.HandlerFunc) http.HandlerFunc {
+	return am.rateLimitHandler(next, 100, time.Minute)
+}
+
+// AuthRateLimitMiddleware implements stricter rate limiting for auth endpoints.
+// 15 requests per minute per IP to prevent brute force attacks.
+func (am *AuthMiddleware) AuthRateLimitMiddleware(next http.HandlerFunc) http.HandlerFunc {
+	return am.rateLimitHandler(next, 15, time.Minute)
+}
+
+func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, window time.Duration) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		// TODO: Implement Redis-based rate limiting
-		// For now, just pass through - rate limiting will be added in security hardening phase
+		ip := r.RemoteAddr
+		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
+			ip = strings.Split(fwd, ",")[0]
+		}
+		ip = strings.TrimSpace(ip)
+
+		now := time.Now()
+		val, _ := rateLimitBuckets.LoadOrStore(ip, &rateBucket{count: 0, resetAt: now.Add(window)})
+		bucket := val.(*rateBucket)
+
+		if now.After(bucket.resetAt) {
+			bucket.count = 0
+			bucket.resetAt = now.Add(window)
+		}
+
+		bucket.count++
+		if bucket.count > maxReqs {
+			w.Header().Set("Retry-After", fmt.Sprintf("%d", int(bucket.resetAt.Sub(now).Seconds())))
+			http.Error(w, "Rate limit exceeded", http.StatusTooManyRequests)
+			return
+		}
+
 		next.ServeHTTP(w, r)
 	}
 }

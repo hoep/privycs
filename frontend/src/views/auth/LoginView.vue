@@ -412,7 +412,7 @@ onMounted(async () => {
   // Chrome's credential manager reloaded the page following a successful passkey login),
   // redirect immediately. The HttpOnly auth-token cookie was set by the backend.
   const redirect = route.query.redirect as string
-  if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
+  if (redirect && (redirect.startsWith(window.location.origin))) {
     // Check if we're authenticated by calling the /auth/status endpoint
     // (can't read HttpOnly cookie from JS, but we can check localStorage OR cookie via API)
     const hasToken = !!localStorage.getItem('auth-token')
@@ -482,8 +482,8 @@ const validateForm = () => {
     return false
   }
 
-  if (!form.email.includes('@')) {
-    errors.email = 'Please enter a valid email'
+  if (!form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+    errors.email = 'Please enter a valid email address'
     return false
   }
 
@@ -492,8 +492,8 @@ const validateForm = () => {
     return false
   }
 
-  if (form.password.length < 6) {
-    errors.password = 'Password must be at least 6 characters'
+  if (form.password.length < 8) {
+    errors.password = 'Password must be at least 8 characters'
     return false
   }
 
@@ -509,7 +509,7 @@ const handleSubmit = async () => {
     // If login returned (no MFA needed) and there's an external redirect,
     // the completeLogin in auth store handles it. But as a safety net:
     const redirect = route.query.redirect as string
-    if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
+    if (redirect && (redirect.startsWith(window.location.origin))) {
       window.location.href = redirect
     }
   } catch (error) {
@@ -523,7 +523,7 @@ const handleMFASubmit = async (payload: { method: string; code: string }) => {
     const mfaResponse = await authStore.verifyMFA(payload.method, payload.code)
     // External redirect check (same pattern as passkey)
     const redirect = route.query.redirect as string
-    if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
+    if (redirect && (redirect.startsWith(window.location.origin))) {
       window.location.replace(redirect)
     }
   } catch (error) {
@@ -557,7 +557,7 @@ const handleUsernamelessPasskey = async (event) => {
       // The backend sets the HttpOnly auth-token cookie on the passkey/login/finish response.
       // That cookie (Domain=.privycs.com) is all the proxy needs.
       const redirect = route.query.redirect as string
-      if (redirect && (redirect.startsWith('http://') || redirect.startsWith('https://'))) {
+      if (redirect && (redirect.startsWith(window.location.origin))) {
         window.location.href = redirect
         return
       }

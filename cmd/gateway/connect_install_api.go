@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -8,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/version"
 	"github.com/hoep/privycs/pkg/logger"
 )
 
@@ -29,6 +33,51 @@ func (g *Gateway) HandleConnectInstallScript(w http.ResponseWriter, r *http.Requ
 	w.Header().Set("Content-Disposition", "inline; filename=install.sh")
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(script))
+}
+
+// HandleConnectVersionCheck returns version and SHA-256 checksum for the connect binary.
+// GET /api/v1/connect/version-check?os=linux&arch=amd64&client_version=0.7.6.149 (NO AUTH)
+func (g *Gateway) HandleConnectVersionCheck(w http.ResponseWriter, r *http.Request) {
+	clientVersion := r.URL.Query().Get("client_version")
+	targetOS := r.URL.Query().Get("os")
+	targetArch := r.URL.Query().Get("arch")
+	if targetOS == "" {
+		targetOS = "linux"
+	}
+	if targetArch == "" {
+		targetArch = "amd64"
+	}
+
+	// Build filename and compute checksum
+	filename := fmt.Sprintf("privycs-connect-%s-%s", targetOS, targetArch)
+	if targetOS == "windows" {
+		filename += ".exe"
+	}
+
+	releasesDir := g.getConnectReleasesDir()
+	binaryPath := filepath.Join(releasesDir, filename)
+
+	var checksum string
+	var fileSize int64
+	if data, err := os.ReadFile(binaryPath); err == nil {
+		h := sha256.Sum256(data)
+		checksum = "sha256:" + hex.EncodeToString(h[:])
+		fileSize = int64(len(data))
+	}
+
+	// Gateway version = connect version (same release cycle)
+	gatewayVersion := version.Version
+	updateAvailable := clientVersion != gatewayVersion
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"update_available": updateAvailable,
+		"gateway_version":  gatewayVersion,
+		"client_version":   clientVersion,
+		"checksum":         checksum,
+		"file_size":        fileSize,
+		"download_url":     fmt.Sprintf("/api/v1/connect/download/%s/%s", targetOS, targetArch),
+	})
 }
 
 // HandleConnectBinaryDownload serves the privycs-connect binary for a given OS/arch

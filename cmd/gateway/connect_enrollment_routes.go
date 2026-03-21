@@ -36,5 +36,9 @@ func (g *Gateway) registerConnectEnrollmentRoutes(router *mux.Router, authMiddle
 	router.HandleFunc("/api/v1/connect/download/{os}/{arch}",
 		g.HandleConnectBinaryDownload).Methods(http.MethodGet, http.MethodOptions)
 
+	// Connect version check (public - returns version + SHA-256 checksum)
+	router.HandleFunc("/api/v1/connect/version-check",
+		g.HandleConnectVersionCheck).Methods(http.MethodGet, http.MethodOptions)
+
 	log.Println("Connect enrollment API routes registered")
 }

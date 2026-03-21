@@ -71,10 +71,25 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 		log.Printf("Warning: Failed to set initial read deadline for agent %s: %v", agent.ID, err)
 	}
 
+	// WebSocket rate limiting: max 500 messages per second per agent
+	var wsRateCount int
+	wsRateReset := time.Now().Add(time.Second)
+
 	for {
 		// Reset read deadline for each message (24 hours to match nginx proxy timeout)
 		if err := agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour)); err != nil {
 			log.Printf("Warning: Failed to set read deadline for agent %s: %v", agent.ID, err)
+		}
+
+		// Rate limit check
+		now := time.Now()
+		if now.After(wsRateReset) {
+			wsRateCount = 0
+			wsRateReset = now.Add(time.Second)
+		}
+		wsRateCount++
+		if wsRateCount > 500 {
+			time.Sleep(10 * time.Millisecond) // Throttle instead of drop
 		}
 
 		// Read raw bytes from WebSocket (fast I/O only, no JSON parsing yet)

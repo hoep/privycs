@@ -34,12 +34,37 @@ func detectEnvironment(jsonConfig map[string]interface{}) string {
 func LoadConfig() (*GatewayConfig, error) {
 	// Try to load from config file
 	config, err := loadConfigFromFile()
-	if err == nil {
-		return config, nil
+	if err != nil {
+		// Fallback to environment variables only
+		config = loadEnvFallbackConfig()
 	}
 
-	// Fallback to environment variables
-	return loadEnvFallbackConfig(), nil
+	// Always apply environment variable overrides for secrets
+	// (env vars take precedence over config file for sensitive values)
+	applySecretOverrides(config)
+
+	return config, nil
+}
+
+// applySecretOverrides reads sensitive values from environment variables.
+// Environment variables always take precedence over config file values.
+// This ensures secrets are never committed to Git.
+func applySecretOverrides(config *GatewayConfig) {
+	if v := os.Getenv("PRIVYCS_DB_PASSWORD"); v != "" {
+		// Replace password in DATABASE_URL if present
+		if config.DatabaseURL != "" {
+			if u, err := url.Parse(config.DatabaseURL); err == nil {
+				u.User = url.UserPassword(u.User.Username(), v)
+				config.DatabaseURL = u.String()
+			}
+		}
+	}
+	if v := os.Getenv("PRIVYCS_JWT_SECRET"); v != "" {
+		config.JWTSecret = v
+	}
+	if v := os.Getenv("PRIVYCS_MASTER_KEY"); v != "" {
+		config.AgentEncryptionMasterKey = v
+	}
 }
 
 // loadConfigFromFile loads configuration from JSON file
