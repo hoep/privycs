@@ -149,4 +149,11 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 	} else {
 		log.Println("WARNING: Database is not available - SSL/Alert/Settings endpoints NOT registered")
 	}
+
+	// Agent log config endpoints (works without DB - sends via WebSocket)
+	router.HandleFunc("/api/v1/admin/agent/log-config",
+		authMiddleware.RequireAdmin(g.handleLogConfigUpdate)).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/admin/agent/log-config",
+		authMiddleware.RequireAuthentication(g.handleGetLogConfig)).Methods("GET")
+	log.Println("Agent log config endpoints registered")
 }

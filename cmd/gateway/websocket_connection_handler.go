@@ -1,9 +1,14 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"io"
 	"log"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -67,22 +72,18 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 	}
 
 	for {
-		var msg GatewayMessage
-
 		// Reset read deadline for each message (24 hours to match nginx proxy timeout)
 		if err := agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour)); err != nil {
 			log.Printf("Warning: Failed to set read deadline for agent %s: %v", agent.ID, err)
 		}
 
-		err := agent.Conn.ReadJSON(&msg)
+		// Read raw bytes from WebSocket (fast I/O only, no JSON parsing yet)
+		messageType, rawData, err := agent.Conn.ReadMessage()
 		if err != nil {
-
 			// Check if it's a timeout error
 			if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
 				continue
 			}
-
-			// Check for expected close errors
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure, websocket.CloseNormalClosure) {
 				log.Printf("WebSocket unexpected close from agent %s: %v", agent.ID, err)
 			} else {
@@ -91,24 +92,43 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 			break
 		}
 
-		// Received message from agent - enqueue for async processing
-		// Debug log for overlay_shield_metrics
-		if msg.Type == "overlay_shield_metrics" {
-			log.Printf("[DEBUG] Received overlay_shield_metrics message from agent %s, enqueueing...", agent.ID)
-		}
-		select {
-		case agent.messageQueue <- msg:
-			// Message enqueued successfully
-			if msg.Type == "overlay_shield_metrics" {
-				log.Printf("[DEBUG] overlay_shield_metrics successfully enqueued for agent %s", agent.ID)
-			}
-		default:
-			// Queue full - log warning but don't block
-			log.Printf("Warning: Message queue full for agent %s (buffer: 10000), dropping message type: %s", agent.ID, msg.Type)
-		}
-
-		// Update last heartbeat time
+		// Update last heartbeat time immediately (before JSON parsing)
 		agent.LastHeartbeat = time.Now()
+
+		// Parse and enqueue in a goroutine so the read loop is NEVER blocked by
+		// JSON parsing or gzip decompression of large VPN payloads.
+		// This allows the next WebSocket frame to be read immediately.
+		agentRef := agent
+		go func(data []byte, mt int) {
+			// Handle gzip-compressed messages (detected by magic bytes 0x1f 0x8b)
+			jsonData := data
+			if len(data) >= 2 && data[0] == 0x1f && data[1] == 0x8b {
+				gz, gzErr := gzip.NewReader(bytes.NewReader(data))
+				if gzErr != nil {
+					log.Printf("Warning: Failed to decompress gzip from agent %s: %v", agentRef.ID, gzErr)
+					return
+				}
+				decompressed, readErr := io.ReadAll(gz)
+				gz.Close()
+				if readErr != nil {
+					log.Printf("Warning: Failed to read decompressed from agent %s: %v", agentRef.ID, readErr)
+					return
+				}
+				jsonData = decompressed
+			}
+
+			var msg GatewayMessage
+			if err := json.Unmarshal(jsonData, &msg); err != nil {
+				log.Printf("Warning: Failed to unmarshal from agent %s: %v", agentRef.ID, err)
+				return
+			}
+
+			select {
+			case agentRef.messageQueue <- msg:
+			default:
+				log.Printf("Warning: Message queue full for agent %s, dropping type: %s", agentRef.ID, msg.Type)
+			}
+		}(rawData, messageType)
 	}
 }
 
@@ -134,21 +154,24 @@ func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 	}
 }
 
-// processMessageQueue processes incoming messages from agent asynchronously
-// This prevents blocking the WebSocket read loop during message processing
+// processMessageQueue processes incoming messages from agent with parallel workers.
+// Multiple goroutines process messages concurrently to prevent queue backup
+// from large VPN metrics blocking small time-critical messages.
 func (g *Gateway) processMessageQueue(agent *AgentConnection) {
-	for msg := range agent.messageQueue {
-		// Debug log for overlay_shield_metrics
-		if msg.Type == "overlay_shield_metrics" {
-			log.Printf("[QUEUE] Processing overlay_shield_metrics from queue for agent %s", agent.ID)
-		}
-		// Process message based on type (non-blocking)
-		g.processAgentMessage(agent, msg)
-		if msg.Type == "overlay_shield_metrics" {
-			log.Printf("[QUEUE] Finished processing overlay_shield_metrics for agent %s", agent.ID)
-		}
+	// Use 4 worker goroutines to process messages in parallel
+	const numWorkers = 4
+	var wg sync.WaitGroup
+	for i := 0; i < numWorkers; i++ {
+		wg.Add(1)
+		go func(workerID int) {
+			defer wg.Done()
+			for msg := range agent.messageQueue {
+				g.processAgentMessage(agent, msg)
+			}
+		}(i)
 	}
-	log.Printf("Message queue processor stopped for agent %s", agent.ID)
+	wg.Wait()
+	log.Printf("Message queue processor stopped for agent %s (%d workers)", agent.ID, numWorkers)
 }
 
 // monitorAgentHeartbeat monitors agent heartbeat and removes dead connections

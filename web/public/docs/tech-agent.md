@@ -6,6 +6,31 @@ Comprehensive technical reference for the Privycs agent binary, covering startup
 
 ## Startup Flow
 
+```mermaid
+graph TD
+    Start["main()"] --> Config["Load Config"]
+    Config --> Log["Init Logging"]
+    Log --> Create["Create Agent"]
+    Create --> WS["Start WebSocket"]
+    WS --> Mon["Start Monitoring"]
+    Mon --> Sec["Start Security Reporters"]
+    Sec --> CS["CrowdSec 5min"]
+    Sec --> Sur["Suricata realtime"]
+    Sec --> SecM["Security 10s"]
+    Sec --> WGK["WG Kernel 5s"]
+    Sec --> Shield["Shield 30s"]
+    Sec --> Posture["Posture 5min"]
+    Sec --> Traffic["Traffic 60s"]
+    CS --> Wait["Wait SIGINT/SIGTERM"]
+    Sur --> Wait
+    SecM --> Wait
+    WGK --> Wait
+    Shield --> Wait
+    Posture --> Wait
+    Traffic --> Wait
+    Wait --> Shutdown["Graceful Shutdown"]
+```
+
 The agent binary (`cmd/agent/main.go`) follows a deterministic initialization sequence:
 
 1. **`main()` entry point**

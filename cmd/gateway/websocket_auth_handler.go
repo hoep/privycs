@@ -117,6 +117,7 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 
 // sendLogLevelConfig sends current log level configuration to agent
 func (g *Gateway) sendLogLevelConfig(agent *AgentConnection) {
+	// First send gateway-global config
 	configMsg := GatewayMessage{
 		Type:      MessageTypeConfig,
 		Timestamp: time.Now(),
@@ -132,6 +133,9 @@ func (g *Gateway) sendLogLevelConfig(agent *AgentConnection) {
 	if err := agent.SendMessage(configMsg); err != nil {
 		logger.Error("Failed to send log level config to agent %s: %v", agent.ID, err)
 	}
+
+	// Then push agent-specific persisted log config (overrides global if set)
+	g.pushLogConfigToAgent(agent)
 }
 
 // sendSystemConfig sends system configuration to agent (intervals, etc.)

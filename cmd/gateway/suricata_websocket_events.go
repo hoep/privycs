@@ -110,6 +110,8 @@ func (g *Gateway) handleSuricataStatusUpdate(agent *AgentConnection, msg Gateway
 				BanDurationHigh:          "24h",
 				BanDurationMedium:        "4h",
 				BanDurationLow:           "1h",
+				ThresholdCount:           3,
+				ThresholdWindow:          "5m",
 				RespectCrowdSecWhitelist: true,
 			}
 			if err := repo.UpsertConfig(ctx, defaultConfig); err != nil {

@@ -2,8 +2,12 @@
 import { ref, watch, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { marked } from 'marked'
+import mermaid from 'mermaid'
 import { docsBySlug, getPrevNext } from '../docs.js'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
+
+// Initialize mermaid (reconfigured per render for dark/light)
+mermaid.initialize({ startOnLoad: false })
 
 const props = defineProps({
   slug: { type: String, default: 'overview' }
@@ -48,6 +52,28 @@ renderer.link = function(href, title, text) {
   return `<a href="${href}">${text}</a>`
 }
 
+// Handle mermaid code blocks
+renderer.code = function(code, language) {
+  // Handle object form (marked v14+)
+  if (typeof code === 'object') {
+    const token = code
+    code = token.text
+    language = token.lang
+  }
+  if (language === 'mermaid') {
+    // Store raw mermaid source as data attribute to avoid HTML escaping issues
+    // Use a placeholder div that we'll populate with raw text in renderMermaidDiagrams
+    const encoded = btoa(unescape(encodeURIComponent(code)))
+    return `<div class="mermaid-container"><pre class="mermaid" data-source="${encoded}"></pre></div>\n`
+  }
+  // Default code block rendering
+  const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  if (language) {
+    return `<pre><code class="language-${language}">${escaped}</code></pre>\n`
+  }
+  return `<pre><code>${escaped}</code></pre>\n`
+}
+
 renderer.heading = function(text, level) {
   // Handle object form
   if (typeof text === 'object') {
@@ -83,6 +109,165 @@ function extractToc(markdown) {
     }
   }
   return headings
+}
+
+async function renderMermaidDiagrams() {
+  const isDark = document.documentElement.classList.contains('dark')
+
+  // Privycs color tokens
+  const primary = '#0d9488'       // teal-600
+  const primaryLight = '#5eead4'  // teal-300
+  const textDark = '#f3f4f6'      // gray-100
+  const textLight = '#111827'     // gray-900
+  const surfaceDark = '#1e293b'   // slate-800
+  const surfaceLight = '#ffffff'  // white
+  const borderDark = '#475569'    // slate-600
+  const borderLight = '#cbd5e1'   // slate-300
+  const bgDark = '#0f172a'        // slate-900
+  const bgLight = '#f8fafc'       // slate-50
+
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'base',
+    securityLevel: 'loose',
+    fontFamily: 'Inter, system-ui, sans-serif',
+    flowchart: {
+      useMaxWidth: true,
+      htmlLabels: true,
+      curve: 'basis',
+      padding: 24,
+      nodeSpacing: 30,
+      rankSpacing: 40,
+      defaultRenderer: 'dagre-wrapper',
+    },
+    sequence: {
+      useMaxWidth: true,
+      actorMargin: 60,
+      mirrorActors: false,
+      bottomMarginAdj: 10,
+      messageMargin: 40,
+      boxMargin: 8,
+      noteMargin: 12,
+      messageAlign: 'center',
+      width: 180,
+    },
+    themeVariables: isDark ? {
+      // -- DARK MODE --
+      fontFamily: 'Inter, system-ui, sans-serif',
+      fontSize: '13px',
+      background: bgDark,
+      // Nodes
+      primaryColor: '#1e293b',
+      primaryTextColor: '#e2e8f0',
+      primaryBorderColor: '#0d9488',
+      secondaryColor: '#1e293b',
+      secondaryTextColor: '#e2e8f0',
+      secondaryBorderColor: '#0d9488',
+      tertiaryColor: '#1e293b',
+      tertiaryTextColor: '#e2e8f0',
+      tertiaryBorderColor: '#0d9488',
+      // Lines
+      lineColor: '#64748b',
+      textColor: '#e2e8f0',
+      // Flowchart nodes
+      mainBkg: '#1e293b',
+      nodeBorder: '#0d9488',
+      nodeTextColor: '#e2e8f0',
+      // Clusters
+      clusterBkg: '#0f172a',
+      clusterBorder: '#334155',
+      titleColor: '#e2e8f0',
+      // Sequence
+      actorBkg: '#0d9488',
+      actorTextColor: '#ffffff',
+      actorBorder: '#0d9488',
+      actorLineColor: '#475569',
+      signalColor: '#64748b',
+      signalTextColor: '#e2e8f0',
+      labelBoxBkgColor: '#1e293b',
+      labelBoxBorderColor: '#334155',
+      labelTextColor: '#e2e8f0',
+      loopTextColor: '#5eead4',
+      noteBkgColor: '#1e3a5f',
+      noteTextColor: '#e2e8f0',
+      noteBorderColor: '#3b82f6',
+      activationBkgColor: '#1e293b',
+      activationBorderColor: '#0d9488',
+      sequenceNumberColor: '#ffffff',
+      // Other
+      labelColor: '#e2e8f0',
+      errorBkgColor: '#7f1d1d',
+      errorTextColor: '#fca5a5',
+    } : {
+      // -- LIGHT MODE --
+      fontFamily: 'Inter, system-ui, sans-serif',
+      fontSize: '13px',
+      background: '#ffffff',
+      // Nodes - white bg, dark text, teal border
+      primaryColor: '#ffffff',
+      primaryTextColor: '#0f172a',
+      primaryBorderColor: '#0d9488',
+      secondaryColor: '#ffffff',
+      secondaryTextColor: '#0f172a',
+      secondaryBorderColor: '#0d9488',
+      tertiaryColor: '#ffffff',
+      tertiaryTextColor: '#0f172a',
+      tertiaryBorderColor: '#0d9488',
+      // Lines - darker for contrast
+      lineColor: '#64748b',
+      textColor: '#0f172a',
+      // Flowchart nodes
+      mainBkg: '#ffffff',
+      nodeBorder: '#0d9488',
+      nodeTextColor: '#0f172a',
+      // Clusters
+      clusterBkg: '#f8fafc',
+      clusterBorder: '#cbd5e1',
+      titleColor: '#0f172a',
+      // Sequence
+      actorBkg: '#0d9488',
+      actorTextColor: '#ffffff',
+      actorBorder: '#0d9488',
+      actorLineColor: '#64748b',
+      signalColor: '#475569',
+      signalTextColor: '#0f172a',
+      labelBoxBkgColor: '#ffffff',
+      labelBoxBorderColor: '#e2e8f0',
+      labelTextColor: '#0f172a',
+      loopTextColor: '#0d9488',
+      noteBkgColor: '#f0fdfa',
+      noteTextColor: '#0f172a',
+      noteBorderColor: '#0d9488',
+      activationBkgColor: '#f0fdfa',
+      activationBorderColor: '#0d9488',
+      sequenceNumberColor: '#ffffff',
+      // Other
+      labelColor: '#0f172a',
+      errorBkgColor: '#fef2f2',
+      errorTextColor: '#991b1b',
+    }
+  })
+
+  const elements = document.querySelectorAll('.mermaid')
+  if (elements.length === 0) return
+
+  for (let i = 0; i < elements.length; i++) {
+    const el = elements[i]
+    // Decode from base64 data attribute (preserves <br/> and special chars)
+    const encoded = el.getAttribute('data-source')
+    const code = encoded
+      ? decodeURIComponent(escape(atob(encoded)))
+      : el.textContent
+    const id = `mermaid-${Date.now()}-${i}`
+    try {
+      const { svg } = await mermaid.render(id, code)
+      el.innerHTML = svg
+      el.classList.add('mermaid-rendered')
+    } catch (e) {
+      console.warn('Mermaid render error:', e)
+      el.innerHTML = `<pre class="text-text-tertiary text-sm p-4">${code.replace(/</g, '&lt;')}</pre>`
+    }
+  }
 }
 
 async function loadContent() {
@@ -129,6 +314,8 @@ async function loadContent() {
         })
       })
     }
+    // Render mermaid diagrams
+    await renderMermaidDiagrams()
   } catch (err) {
     error.value = err.message
     loading.value = false

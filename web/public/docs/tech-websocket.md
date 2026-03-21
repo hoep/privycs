@@ -24,6 +24,34 @@ Comprehensive reference for the Privycs WebSocket protocol used for real-time co
 
 ## Authentication
 
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant G as Gateway
+    participant DB as PostgreSQL
+
+    A->>G: WebSocket Connect (TLS 1.3)
+    G-->>A: Connection Upgraded
+    A->>G: {type:"auth", agent_id, token, version}
+    G->>DB: Validate agent credentials
+    DB-->>G: Agent found
+    G-->>A: {type:"auth", authenticated:true}
+    A->>G: Route discovery
+    G->>A: routing_sync (push routes)
+    G->>A: dns_config_sync (push DNS)
+    G->>A: domain_routing_sync (push domain rules)
+
+    loop Every 20 seconds
+        A->>G: WebSocket Ping
+        G-->>A: WebSocket Pong
+    end
+
+    loop Every 30-60 seconds
+        A->>G: metrics (system/VPN data)
+        G->>DB: Store metrics
+    end
+```
+
 ### Agent Authentication
 
 Agent sends immediately after WebSocket upgrade:

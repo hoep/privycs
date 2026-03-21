@@ -184,3 +184,82 @@
 .prose-docs img {
   @apply rounded-lg shadow-sm max-w-full;
 }
+
+/* Mermaid diagram card containers */
+.mermaid-container {
+  @apply my-8 rounded-2xl border border-border bg-surface shadow-sm overflow-hidden;
+}
+.dark .mermaid-container {
+  @apply bg-surface-secondary;
+}
+.mermaid-container .mermaid {
+  @apply flex justify-center items-center px-8 py-10;
+  min-height: 200px;
+}
+.mermaid-container .mermaid svg {
+  max-width: 100%;
+  height: auto;
+  font-family: 'Inter', system-ui, sans-serif !important;
+}
+
+/* Override mermaid internal styles for consistency */
+.mermaid-rendered {
+  background: transparent !important;
+}
+
+/* Node styling */
+.mermaid-rendered .node rect,
+.mermaid-rendered .node circle,
+.mermaid-rendered .node polygon {
+  rx: 8px;
+  ry: 8px;
+}
+
+/* Fix multi-line label clipping: ensure foreignObject and div expand to fit content */
+.mermaid-rendered .node foreignObject {
+  overflow: visible !important;
+}
+.mermaid-rendered .node foreignObject > div {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 4px 8px !important;
+  line-height: 1.4 !important;
+}
+
+/* Font consistency */
+.mermaid-rendered text,
+.mermaid-rendered .messageText,
+.mermaid-rendered .noteText,
+.mermaid-rendered .loopText,
+.mermaid-rendered .labelText,
+.mermaid-rendered .edgeLabel,
+.mermaid-rendered .actor-man text,
+.mermaid-rendered tspan {
+  font-family: 'Inter', system-ui, sans-serif !important;
+}
+.mermaid-rendered text,
+.mermaid-rendered .nodeLabel {
+  font-size: 13px !important;
+}
+.mermaid-rendered .messageText,
+.mermaid-rendered .noteText,
+.mermaid-rendered .loopText,
+.mermaid-rendered .edgeLabel {
+  font-size: 12px !important;
+}
+
+/* Sequence diagram */
+.mermaid-rendered .actor {
+  rx: 8px;
+  ry: 8px;
+}
+.mermaid-rendered .messageLine0,
+.mermaid-rendered .messageLine1 {
+  stroke-width: 1.5px;
+}
+
+/* Edge styling */
+.mermaid-rendered .flowchart-link {
+  stroke-width: 1.5px;
+}

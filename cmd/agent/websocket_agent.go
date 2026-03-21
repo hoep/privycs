@@ -17,6 +17,8 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		stopCh:         make(chan bool),
 		metricsCh:      make(chan interface{}, 100),
 		statusCh:       make(chan interface{}, 10),
+		prioritySendCh: make(chan []byte, 50),  // Small critical messages (system metrics, latency, commands)
+		bulkSendCh:     make(chan []byte, 200), // Large payloads (VPN metrics, CrowdSec sync, shield)
 		runtimeConfig: &AgentRuntimeConfig{
 			// Initial values from config file, runtime values sent by Gateway via WebSocket
 			MetricsCollectionInterval:  getMetricsCollectionInterval(),
@@ -242,7 +244,10 @@ func (w *WebSocketAgent) Start() error {
 	// Start connection manager
 	go w.connectionManager()
 
-	// Start metrics sender
+	// Start priority writer loop (single goroutine that writes to WebSocket)
+	go w.writerLoop()
+
+	// Start metrics sender (routes metrics to priority/bulk channels)
 	go w.metricsSender()
 
 	// Start heartbeat

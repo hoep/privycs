@@ -713,91 +713,86 @@ func (v *VPNMetricsCollector) collectNamespaceLatenciesSync() {
 
 	logger.Debug("[VPNMetricsCollector] Starting SYNC latency collection for %d namespaces", len(namespaces))
 
-	// Create context with timeout for all pings
-	ctx, cancel := context.WithTimeout(context.Background(), LatencyCollectionTimeout)
-	defer cancel()
+	// OPTIMIZATION: Use batch ping (ONE sudo process for ALL namespaces)
+	// instead of 124 individual sudo+ping process spawns
+	batchResults := v.batchPingNamespaces(namespaces)
 
-	// Collect latencies in parallel with WaitGroup for synchronization
-	type latencyResult struct {
-		namespace string
-		latency   float64
-	}
-	results := make(chan latencyResult, len(namespaces))
-
-	// Use semaphore to limit concurrency (max 20 concurrent pings)
-	sem := make(chan struct{}, 20)
-
-	var wg sync.WaitGroup
-
-	for _, ns := range namespaces {
-		wg.Add(1)
-		go func(namespace string) {
-			defer wg.Done()
-
-			// Check context before starting
-			select {
-			case <-ctx.Done():
-				results <- latencyResult{namespace: namespace, latency: -1} // -1 = timeout
-				return
-			default:
-			}
-
-			sem <- struct{}{}        // acquire
-			defer func() { <-sem }() // release
-
-			latency := v.pingNamespaceWithContext(ctx, namespace)
-			results <- latencyResult{namespace: namespace, latency: latency}
-		}(ns)
-	}
-
-	// Wait for all goroutines to complete (or context timeout)
-	done := make(chan struct{})
-	go func() {
-		wg.Wait()
-		close(done)
-	}()
-
-	select {
-	case <-done:
-		// All goroutines completed
-	case <-ctx.Done():
-		logger.Warning("[VPNMetricsCollector] Latency collection timeout after %v", LatencyCollectionTimeout)
-	}
-
-	// Collect ALL results with mutex protection
 	v.latencyMutex.Lock()
 	successCount := 0
 	failCount := 0
-	timeoutCount := 0
 
-	// Drain the results channel
-	close(results)
-	for result := range results {
-		if result.latency > 0 {
-			v.namespaceLatencies[result.namespace] = result.latency
-			successCount++
-		} else if result.latency == -1 {
-			// Timeout - keep previous value if exists, otherwise mark as 0
-			if _, exists := v.namespaceLatencies[result.namespace]; !exists {
-				v.namespaceLatencies[result.namespace] = 0
+	if batchResults != nil {
+		// Batch ping succeeded - use results directly
+		for _, ns := range namespaces {
+			if latency, ok := batchResults[ns]; ok && latency > 0 {
+				v.namespaceLatencies[ns] = latency
+				successCount++
+			} else {
+				v.namespaceLatencies[ns] = 0
+				failCount++
 			}
-			timeoutCount++
-		} else {
-			// Ping failed (latency = 0)
-			v.namespaceLatencies[result.namespace] = 0
-			failCount++
+		}
+	} else {
+		// Batch ping failed - fallback to individual pings (original method)
+		logger.Warning("[VPNMetricsCollector] Batch ping failed, using individual pings")
+		v.latencyMutex.Unlock()
+
+		ctx, cancel := context.WithTimeout(context.Background(), LatencyCollectionTimeout)
+		defer cancel()
+
+		type latencyResult struct {
+			namespace string
+			latency   float64
+		}
+		results := make(chan latencyResult, len(namespaces))
+		sem := make(chan struct{}, 20)
+		var wg sync.WaitGroup
+
+		for _, ns := range namespaces {
+			wg.Add(1)
+			go func(namespace string) {
+				defer wg.Done()
+				select {
+				case <-ctx.Done():
+					results <- latencyResult{namespace: namespace, latency: -1}
+					return
+				default:
+				}
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				latency := v.pingNamespaceWithContext(ctx, namespace)
+				results <- latencyResult{namespace: namespace, latency: latency}
+			}(ns)
+		}
+
+		done := make(chan struct{})
+		go func() { wg.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-ctx.Done():
+		}
+
+		v.latencyMutex.Lock()
+		close(results)
+		for result := range results {
+			if result.latency > 0 {
+				v.namespaceLatencies[result.namespace] = result.latency
+				successCount++
+			} else {
+				v.namespaceLatencies[result.namespace] = 0
+				failCount++
+			}
 		}
 	}
 	v.latencyMutex.Unlock()
 
 	duration := time.Since(startTime)
-	logger.Info("[VPNMetricsCollector] SYNC latency collection complete in %v: %d success, %d failed, %d timeout, %d total",
-		duration, successCount, failCount, timeoutCount, len(namespaces))
+	logger.Info("[VPNMetricsCollector] SYNC latency collection complete in %v: %d success, %d failed, %d total",
+		duration, successCount, failCount, len(namespaces))
 }
 
-// pingNamespaceWithContext pings with context for timeout support
+// pingNamespaceWithContext pings with context for timeout support (single namespace fallback)
 func (v *VPNMetricsCollector) pingNamespaceWithContext(ctx context.Context, namespace string) float64 {
-	// Use shorter timeout that respects context
 	pingTimeout := 2 * time.Second
 	deadline, hasDeadline := ctx.Deadline()
 	if hasDeadline {
@@ -806,28 +801,28 @@ func (v *VPNMetricsCollector) pingNamespaceWithContext(ctx context.Context, name
 			pingTimeout = remaining
 		}
 	}
-
 	if pingTimeout <= 0 {
-		return -1 // Context already expired
+		return -1
 	}
 
 	pingCtx, cancel := context.WithTimeout(ctx, pingTimeout)
 	defer cancel()
 
-	// Use single ping with minimal output parsing (-c 1 = one ping, -W 1 = 1 sec timeout, -q = quiet)
-	// #nosec G204 -- namespace is validated internal identifier
 	cmd := exec.CommandContext(pingCtx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "-q", "1.1.1.1")
 	output, err := cmd.Output()
 	if err != nil {
 		if ctx.Err() != nil {
-			return -1 // Context timeout
+			return -1
 		}
-		return 0 // Ping failed
+		return 0
 	}
 
-	// Parse minimal output: "rtt min/avg/max/mdev = 5.123/5.123/5.123/0.000 ms"
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
+	return v.parseRttFromPingOutput(string(output))
+}
+
+// parseRttFromPingOutput extracts avg latency from ping -q output
+func (v *VPNMetricsCollector) parseRttFromPingOutput(output string) float64 {
+	for _, line := range strings.Split(output, "\n") {
 		if strings.Contains(line, "rtt min/avg/max") {
 			parts := strings.Split(line, "=")
 			if len(parts) >= 2 {
@@ -840,8 +835,69 @@ func (v *VPNMetricsCollector) pingNamespaceWithContext(ctx context.Context, name
 			}
 		}
 	}
-
 	return 0
+}
+
+// batchPingNamespaces pings all namespaces using ONE sudo call with a shell loop.
+// This eliminates 124 individual sudo process spawns (the #1 CPU cost).
+// Returns map[namespace]latency_ms.
+func (v *VPNMetricsCollector) batchPingNamespaces(namespaces []string) map[string]float64 {
+	if len(namespaces) == 0 {
+		return nil
+	}
+
+	// Build a shell script that pings ALL namespaces in PARALLEL using background jobs.
+	// Each ping runs as a background process (&), then we wait for all to complete.
+	// This ensures all 124 namespaces are pinged within the timeout, not sequentially.
+	var script strings.Builder
+	script.WriteString("#!/bin/bash\n")
+
+	// Create a temp dir for results (faster than stdout serialization)
+	script.WriteString(`TD=$(mktemp -d);trap "rm -rf $TD" EXIT;`)
+
+	for _, ns := range namespaces {
+		// Each ping runs in background, writes result to temp file
+		script.WriteString(fmt.Sprintf(
+			`(R=$(ip netns exec %s ping -c 1 -W 1 -q 1.1.1.1 2>/dev/null | grep 'rtt min/avg' | cut -d'/' -f5);echo "${R:-FAIL}" > "$TD/%s") &`,
+			ns, ns))
+	}
+
+	// Wait for all background pings, then output results
+	script.WriteString("\nwait\n")
+	for _, ns := range namespaces {
+		script.WriteString(fmt.Sprintf(`echo "%s $(cat "$TD/%s" 2>/dev/null || echo FAIL)";`, ns, ns))
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), LatencyCollectionTimeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "sudo", "bash", "-c", script.String())
+	output, err := cmd.Output()
+	if err != nil {
+		logger.Warning("[VPNMetricsCollector] Batch ping failed, falling back: %v", err)
+		return nil // Caller falls back to individual pings
+	}
+
+	results := make(map[string]float64, len(namespaces))
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		parts := strings.Fields(line)
+		if len(parts) != 2 {
+			continue
+		}
+		ns := parts[0]
+		if parts[1] == "FAIL" {
+			results[ns] = 0
+		} else if latency, err := strconv.ParseFloat(parts[1], 64); err == nil {
+			results[ns] = latency
+		} else {
+			results[ns] = 0
+		}
+	}
+	return results
 }
 
 // parseBytes converts byte string to int64

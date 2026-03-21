@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // WireGuardPeerData represents peer data from wg show dump
@@ -132,72 +134,102 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 		return ""
 	}
 
-	// Parallel execution with worker pool (max 50 concurrent)
+	// OPTIMIZATION: Use ONE sudo call with a shell loop for ALL namespaces
+	// instead of 124 individual sudo+ip+netns+exec+wg process spawns.
+	// This reduces process spawns from ~500/cycle to ~5/cycle.
+
+	// Build shell script: for each namespace, print "NS:nsname" header then wg dump
+	var script strings.Builder
+	for _, ns := range namespaces {
+		script.WriteString(fmt.Sprintf(`echo "NS:%s";ip netns exec %s wg show all dump 2>/dev/null;`, ns, ns))
+	}
+
+	batchCmd := execCommand("bash", "-c", script.String())
+	batchOutput, batchErr := batchCmd.Output()
+	if batchErr != nil {
+		logger.Warning("Batch namespace wg show failed, falling back to individual: %v", batchErr)
+		return c.collectNamespaceWireGuardDumpFallback(namespaces)
+	}
+
+	// Parse output: sections separated by "NS:nsname" headers
+	var allOutput strings.Builder
+	currentNS := ""
+	for _, line := range strings.Split(string(batchOutput), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "NS:") {
+			currentNS = line[3:]
+			continue
+		}
+		if currentNS == "" {
+			continue
+		}
+
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+
+		// Tag the interface name with namespace
+		fields[0] = fields[0] + "@" + currentNS
+		allOutput.WriteString(strings.Join(fields, "\t"))
+		allOutput.WriteString("\n")
+	}
+
+	return allOutput.String()
+}
+
+// collectNamespaceWireGuardDumpFallback uses the original per-namespace approach
+func (c *WSMetricsCollector) collectNamespaceWireGuardDumpFallback(namespaces []string) string {
 	type nsResult struct {
-		nsName string
 		output string
 	}
 
 	resultChan := make(chan nsResult, len(namespaces))
-	semaphore := make(chan struct{}, 50) // Limit concurrent goroutines
+	semaphore := make(chan struct{}, 50)
 
 	var wg sync.WaitGroup
 	for _, nsName := range namespaces {
 		wg.Add(1)
 		go func(ns string) {
 			defer wg.Done()
-			semaphore <- struct{}{}        // Acquire
-			defer func() { <-semaphore }() // Release
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
 
-			// Run wg show all dump inside namespace (execCommand already adds sudo)
 			nsCmd := execCommand("ip", "netns", "exec", ns, "wg", "show", "all", "dump")
 			output, err := nsCmd.Output()
 			if err != nil || len(strings.TrimSpace(string(output))) == 0 {
 				return
 			}
 
-			// Tag interface names with namespace for gateway identification
 			var taggedOutput strings.Builder
-			outputLines := strings.Split(string(output), "\n")
-			for _, outputLine := range outputLines {
+			for _, outputLine := range strings.Split(string(output), "\n") {
 				outputLine = strings.TrimSpace(outputLine)
 				if outputLine == "" {
 					continue
 				}
-
 				outputFields := strings.Fields(outputLine)
 				if len(outputFields) < 2 {
 					continue
 				}
-
-				// Tag the interface name with namespace
-				originalIfaceName := outputFields[0]
-				taggedIfaceName := originalIfaceName + "@" + ns
-				outputFields[0] = taggedIfaceName
-
-				// Reconstruct line with tagged interface name
+				outputFields[0] = outputFields[0] + "@" + ns
 				taggedOutput.WriteString(strings.Join(outputFields, "\t"))
 				taggedOutput.WriteString("\n")
 			}
-
 			if taggedOutput.Len() > 0 {
-				resultChan <- nsResult{nsName: ns, output: taggedOutput.String()}
+				resultChan <- nsResult{output: taggedOutput.String()}
 			}
 		}(nsName)
 	}
 
-	// Wait for all goroutines to complete
-	go func() {
-		wg.Wait()
-		close(resultChan)
-	}()
+	go func() { wg.Wait(); close(resultChan) }()
 
-	// Collect results
 	var allOutput strings.Builder
 	for result := range resultChan {
 		allOutput.WriteString(result.output)
 	}
-
 	return allOutput.String()
 }
 

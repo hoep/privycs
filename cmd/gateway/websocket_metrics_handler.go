@@ -138,10 +138,14 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 	// Store metrics in agent buffer
 	agent.AddMetric(msg)
 
-	// Write VPN metrics immediately (every 2s) for real-time bandwidth charts
-	// Don't wait for buffer to fill - VPN metrics need high-frequency updates
+	// Write metrics to database asynchronously so the WebSocket reader is not blocked.
+	// This is critical for agents with 100+ interfaces where DB writes take >1s.
+	// The reader can immediately process the next message while the DB write runs in background.
 	metrics := agent.GetAndClearMetrics()
-	log.Printf("[DEBUG] Writing %d metrics to database for agent %s", len(metrics), agent.ID)
-	g.flushMetrics(agent.ID, metrics)
-	log.Printf("[DEBUG] Database write completed for agent %s", agent.ID)
+	agentID := agent.ID
+	log.Printf("[DEBUG] Writing %d metrics to database for agent %s (async)", len(metrics), agentID)
+	go func() {
+		g.flushMetrics(agentID, metrics)
+		log.Printf("[DEBUG] Database write completed for agent %s", agentID)
+	}()
 }

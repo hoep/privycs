@@ -52,6 +52,25 @@ The central struct managing all gateway state, defined in `gateway_core_types.go
 
 ## Message Router
 
+```mermaid
+flowchart LR
+    Agent["Agent WebSocket"] --> Pre["Pre-Processing"]
+    Pre --> Switch{"msg.Type switch"}
+    Switch -->|metrics| MW["Metric Writer"]
+    Switch -->|peer_connected| PH["Peer Handler"]
+    Switch -->|crowdsec_alert| SH["Security Handler"]
+    Switch -->|posture_report| PostH["Posture Handler"]
+    Switch -->|routing_sync| RH["Routing Handler"]
+    Switch -->|"75+ more"| Other["Other Handlers"]
+
+    MW --> DB[(PostgreSQL)]
+    PH --> DB
+    PH --> BC["Browser Clients"]
+    SH --> DB
+    SH --> ND["Notifications"]
+    PostH --> DB
+```
+
 The message router is implemented in `processAgentMessage()` within `websocket_message_router.go`. It is the core dispatch mechanism for all agent-to-gateway communication.
 
 ### Pre-Processing (Every Message)

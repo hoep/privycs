@@ -31,6 +31,37 @@ wg-quick up /etc/privycs/connect/privycs0.conf
 
 ## Enrollment Flow (Detailed)
 
+```mermaid
+sequenceDiagram
+    participant Admin as Admin (Browser)
+    participant GW as Gateway
+    participant DB as PostgreSQL
+    participant Agent as Agent (Site)
+    participant Client as Connect Client
+
+    Admin->>GW: POST /connect/enrollment-tokens
+    GW->>DB: Create token (64 hex chars)
+    GW-->>Admin: Token value
+
+    Note over Admin,Client: Admin shares token with user
+
+    Client->>GW: POST /connect/enroll {token, hostname}
+    GW->>DB: Validate token (atomic)
+    GW->>DB: Allocate next IP
+    GW->>Agent: generate_wireguard_keypair
+    Agent-->>GW: {private_key, public_key}
+    GW->>DB: Create peer (encrypted key)
+    GW->>Agent: peer.add (wg set)
+    Agent-->>GW: Success
+    GW->>DB: Create JWT credential
+    GW-->>Client: Config + JWT
+
+    Note over Client: Saves to /etc/privycs/connect/
+
+    Client->>Agent: wg-quick up (WireGuard UDP)
+    Agent-->>Client: VPN Tunnel Active
+```
+
 ### Step 1: Admin Creates Enrollment Token
 
 Admin calls `POST /api/v1/connect/enrollment-tokens` with parameters:

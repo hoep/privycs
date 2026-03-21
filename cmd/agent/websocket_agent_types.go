@@ -20,6 +20,8 @@ type WebSocketAgent struct {
 	stopCh                   chan bool
 	metricsCh                chan interface{}
 	statusCh                 chan interface{}
+	prioritySendCh           chan []byte              // High-priority: system metrics, latency, heartbeat, commands
+	bulkSendCh               chan []byte              // Normal-priority: VPN metrics, CrowdSec sync, shield
 	mutex                    sync.RWMutex
 	writeMutex               sync.Mutex
 	connectMutex             sync.Mutex                // Prevents concurrent reconnection attempts

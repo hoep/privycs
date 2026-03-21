@@ -187,6 +187,12 @@ const routes: RouteRecordRaw[] = [
             name: 'server-config-nat-traversal',
             component: () => import('@/views/servers/config/NatTraversalConfig.vue'),
             meta: { requiresAuth: true, title: 'NAT Traversal' }
+          },
+          {
+            path: 'logging',
+            name: 'server-config-logging',
+            component: () => import('@/views/servers/config/LoggingConfig.vue'),
+            meta: { requiresAuth: true, title: 'Logging & Debug' }
           }
         ]
       },

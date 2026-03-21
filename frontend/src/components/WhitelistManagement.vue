@@ -14,8 +14,56 @@
               class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors"
             >
               <PlusIcon class="h-5 w-5 mr-2" />
-              Add Whitelist Entry
+              Add Entry
             </button>
+
+            <!-- Export/Import Menu -->
+            <Menu as="div" class="relative">
+              <MenuButton class="inline-flex items-center px-4 py-2 bg-surface border border-border text-text text-sm font-medium rounded-lg hover:bg-surface-tertiary transition-colors">
+                <ArrowsRightLeftIcon class="h-5 w-5 mr-2" />
+                Import / Export
+              </MenuButton>
+              <transition
+                enter-active-class="transition ease-out duration-100"
+                enter-from-class="transform opacity-0 scale-95"
+                enter-to-class="transform opacity-100 scale-100"
+                leave-active-class="transition ease-in duration-75"
+                leave-from-class="transform opacity-100 scale-100"
+                leave-to-class="transform opacity-0 scale-95"
+              >
+                <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-lg bg-surface border border-border shadow-lg">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="exportWhitelist"
+                        :class="[active ? 'bg-surface-hover' : '', 'group flex w-full items-center gap-3 px-4 py-2.5 text-sm text-text']"
+                      >
+                        <ArrowDownTrayIcon class="h-4 w-4 text-text-secondary" />
+                        Export Whitelist (JSON)
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-slot="{ active }">
+                      <button
+                        @click="triggerImport"
+                        :class="[active ? 'bg-surface-hover' : '', 'group flex w-full items-center gap-3 px-4 py-2.5 text-sm text-text']"
+                      >
+                        <ArrowUpTrayIcon class="h-4 w-4 text-text-secondary" />
+                        Import Whitelist (JSON)
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
+
+            <input
+              ref="fileInput"
+              type="file"
+              accept=".json"
+              class="hidden"
+              @change="importWhitelist"
+            />
+
             <button
               @click="refreshData"
               :disabled="loading"
@@ -405,6 +453,9 @@ import {
   PencilIcon,
   TrashIcon,
   ArrowPathIcon,
+  ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
+  ArrowsRightLeftIcon,
   ShieldCheckIcon,
   ServerIcon,
   XMarkIcon,
@@ -674,6 +725,86 @@ async function confirmDelete() {
     addToast('Error', error.message, 'error')
   } finally {
     deleting.value = false
+  }
+}
+
+// Export/Import
+const fileInput = ref(null)
+
+function triggerImport() {
+  fileInput.value?.click()
+}
+
+function exportWhitelist() {
+  const exportData = {
+    version: '1.0',
+    exported_at: new Date().toISOString(),
+    agent_id: props.agentFilter || 'all',
+    entries: sortedEntries.value.map(e => ({
+      cidr_notation: e.cidr_notation,
+      whitelist_type: e.whitelist_type,
+      reason: e.reason || '',
+      is_active: e.is_active,
+    }))
+  }
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `whitelist-${props.agentFilter || 'all'}-${new Date().toISOString().slice(0, 10)}.json`
+  a.click()
+  URL.revokeObjectURL(url)
+  addToast('Exported', `${exportData.entries.length} whitelist entries exported`, 'success')
+}
+
+async function importWhitelist(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+
+  try {
+    const text = await file.text()
+    const data = JSON.parse(text)
+
+    if (!data.entries || !Array.isArray(data.entries)) {
+      addToast('Import failed', 'Invalid whitelist JSON format (missing entries array)', 'error')
+      return
+    }
+
+    const agentId = props.agentFilter
+    if (!agentId) {
+      addToast('Import failed', 'No agent selected for import', 'error')
+      return
+    }
+
+    let imported = 0
+    let skipped = 0
+    const existingCIDRs = new Set(allEntries.value.map(e => e.cidr_notation))
+
+    for (const entry of data.entries) {
+      if (!entry.cidr_notation) continue
+      if (existingCIDRs.has(entry.cidr_notation)) {
+        skipped++
+        continue
+      }
+      try {
+        await addWhitelistEntry(agentId, {
+          cidr_notation: entry.cidr_notation,
+          reason: entry.reason || `Imported from ${file.name}`,
+        })
+        imported++
+        existingCIDRs.add(entry.cidr_notation)
+      } catch (e) {
+        console.error(`Failed to import ${entry.cidr_notation}:`, e)
+      }
+    }
+
+    addToast('Import complete', `${imported} entries imported, ${skipped} skipped (duplicates)`, 'success')
+    await refreshData()
+  } catch (e) {
+    addToast('Import failed', `Invalid JSON file: ${e.message}`, 'error')
+  } finally {
+    // Reset file input
+    if (fileInput.value) fileInput.value.value = ''
   }
 }
 

@@ -34,6 +34,9 @@ type AgentConnection struct {
 	// Version information
 	Version     string // semantic version (e.g., "0.6.3.75")
 	BuildNumber string // build number (e.g., "dev" or "163")
+	// Logging configuration (set via log_config_update, default: info)
+	LogLevel      string // current log level (debug/info/warning/error)
+	RemoteLogging bool   // whether remote logging is enabled
 }
 
 // NewAgentConnection creates a new agent connection

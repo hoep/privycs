@@ -7,7 +7,8 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
-// SendMetrics sends metrics to gateway
+// SendMetrics sends metrics to gateway via the metricsCh buffer.
+// metricsSender goroutine will route to priority or bulk channel based on content.
 func (w *WebSocketAgent) SendMetrics(metrics interface{}) error {
 	w.mutex.RLock()
 	authenticated := w.authenticated
@@ -43,7 +44,8 @@ func (w *WebSocketAgent) SendStatus(status interface{}) error {
 	}
 }
 
-// SendMessage sends a custom message to the gateway (for WireGuard sync)
+// SendMessage sends a custom message to the gateway (for WireGuard sync, etc.)
+// Routes to priority channel (these are small control/event messages).
 func (w *WebSocketAgent) SendMessage(msg GatewayMessage) error {
 	w.mutex.RLock()
 	authenticated := w.authenticated
@@ -53,12 +55,9 @@ func (w *WebSocketAgent) SendMessage(msg GatewayMessage) error {
 		return fmt.Errorf("not authenticated with gateway")
 	}
 
-	// Set agent ID if not already set
 	if msg.AgentID == "" {
 		msg.AgentID = w.config.AgentID
 	}
-
-	// Set timestamp if not already set
 	if msg.Timestamp.IsZero() {
 		msg.Timestamp = time.Now()
 	}
@@ -66,7 +65,9 @@ func (w *WebSocketAgent) SendMessage(msg GatewayMessage) error {
 	return w.sendMessage(msg)
 }
 
-// metricsSender handles sending metrics to gateway
+// metricsSender reads from metricsCh and routes to priority or bulk channel.
+// VPN metrics (large, contains "vpn" key) -> bulkSendCh
+// System/security metrics (small) -> prioritySendCh
 func (w *WebSocketAgent) metricsSender() {
 	for {
 		select {
@@ -75,34 +76,37 @@ func (w *WebSocketAgent) metricsSender() {
 			authenticated := w.authenticated
 			w.mutex.RUnlock()
 
-			if authenticated {
-				// Convert metrics to map[string]interface{} safely
-				var metricsData map[string]interface{}
-				if data, ok := metrics.(map[string]interface{}); ok {
-					metricsData = data
-				} else {
-					// log.Printf("ERROR: Unable to convert metrics to map, got type %T", metrics)
-					continue
-				}
+			if !authenticated {
+				continue
+			}
 
-				msg := GatewayMessage{
-					Type:      "metrics",
-					AgentID:   w.config.AgentID,
-					Timestamp: time.Now(),
-					Data:      metricsData,
-				}
+			var metricsData map[string]interface{}
+			if data, ok := metrics.(map[string]interface{}); ok {
+				metricsData = data
+			} else {
+				continue
+			}
 
-				if err := w.sendMessage(msg); err != nil {
-					logger.Debug("Failed to send metrics: %v", err)
-					// Non-blocking reconnect signal - prevents goroutine leak
-					select {
-					case w.reconnectCh <- true:
-					default:
-						// Reconnect already pending
-					}
+			msg := GatewayMessage{
+				Type:      "metrics",
+				AgentID:   w.config.AgentID,
+				Timestamp: time.Now(),
+				Data:      metricsData,
+			}
+
+			// Route based on content: VPN metrics are large -> bulk channel
+			_, hasVPN := metricsData["vpn"]
+			if hasVPN {
+				if err := w.sendMessageBulk(msg); err != nil {
+					logger.Debug("Failed to enqueue VPN metrics to bulk: %v", err)
 				}
 			} else {
+				// System/security/other metrics are small -> priority channel
+				if err := w.sendMessage(msg); err != nil {
+					logger.Debug("Failed to enqueue metrics to priority: %v", err)
+				}
 			}
+
 		case status := <-w.statusCh:
 			w.mutex.RLock()
 			authenticated := w.authenticated
@@ -115,11 +119,11 @@ func (w *WebSocketAgent) metricsSender() {
 					Timestamp: time.Now(),
 					Data:      map[string]interface{}{"status": status},
 				}
-
 				if err := w.sendMessage(msg); err != nil {
-					// log.Printf("Failed to send status: %v", err)
+					logger.Debug("Failed to send status: %v", err)
 				}
 			}
+
 		case <-w.stopCh:
 			return
 		}
@@ -147,9 +151,8 @@ func (w *WebSocketAgent) heartbeatSender() {
 						"status": "alive",
 					},
 				}
-
 				if err := w.sendMessage(msg); err != nil {
-					// log.Printf("Failed to send heartbeat: %v", err)
+					logger.Debug("Failed to send heartbeat: %v", err)
 				}
 			}
 		case <-w.stopCh:

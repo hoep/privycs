@@ -16,23 +16,18 @@ Navigate to **Overlay** > **Providers** in the sidebar.
 
 ## How It Works
 
-```
-Client Device
-    |
-    | WireGuard Tunnel to your Privycs Agent
-    v
-Privycs Agent (overlay_clients interface)
-    |
-    | Policy-Based Routing
-    v
-Network Namespace (isolated from host)
-    |
-    | WireGuard or OpenVPN Tunnel to VPN Provider
-    v
-VPN Provider Server (Mullvad, ProtonVPN, etc.)
-    |
-    v
-Internet / Destination
+```mermaid
+graph TD
+    Client["Client Device"]
+    Agent["Privycs Agent"]
+    NS["Network Namespace"]
+    Provider["VPN Provider Exit"]
+    Internet["Destination"]
+
+    Client -->|"WireGuard Tunnel"| Agent
+    Agent -->|"Policy Routing"| NS
+    NS -->|"Provider Tunnel"| Provider
+    Provider -->|"Provider IP"| Internet
 ```
 
 The client sees your Privycs gateway as its VPN server. The destination sees the VPN provider's IP. Your gateway acts as a transparent relay.

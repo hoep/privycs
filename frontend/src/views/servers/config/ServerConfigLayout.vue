@@ -44,7 +44,8 @@ import {
   ChartBarIcon,
   ShareIcon,
   SignalIcon,
-  WrenchScrewdriverIcon
+  WrenchScrewdriverIcon,
+  CommandLineIcon
 } from '@heroicons/vue/24/outline'
 
 const route = useRoute()
@@ -116,6 +117,12 @@ const sections = computed(() => [
     name: 'Overlay',
     icon: ShareIcon,
     to: `/sites/${serverId.value}/config/overlay`
+  },
+  {
+    id: 'logging',
+    name: 'Logging & Debug',
+    icon: CommandLineIcon,
+    to: `/sites/${serverId.value}/config/logging`
   }
 ])
 </script>

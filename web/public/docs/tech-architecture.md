@@ -6,6 +6,26 @@ Privycs uses a hub-and-spoke gateway-agent architecture for centralized VPN infr
 
 All communication between gateway and agents occurs over persistent TLS 1.3+ WebSocket connections. The gateway maintains a PostgreSQL database for configuration, metrics storage, and audit logging. A multi-tier aggregation pipeline compresses raw telemetry into progressively coarser time buckets for long-term retention with minimal storage overhead.
 
+```mermaid
+graph TB
+    Browser["Browser - Vue 3 SPA"]
+    Gateway["Gateway"]
+    DB[(PostgreSQL)]
+    AgentA["Agent A - WireGuard"]
+    AgentB["Agent B - OpenVPN"]
+    AgentC["Agent C - IPSec"]
+    Connect["Privycs Connect"]
+
+    Browser -->|"HTTPS API"| Gateway
+    Browser -->|"WebSocket"| Gateway
+    Gateway -->|"SQL"| DB
+    Gateway <-->|"TLS WebSocket"| AgentA
+    Gateway <-->|"TLS WebSocket"| AgentB
+    Gateway <-->|"TLS WebSocket"| AgentC
+    Connect -->|"WireGuard"| AgentA
+    Connect -->|"Enroll"| Gateway
+```
+
 ---
 
 ## Components
@@ -148,6 +168,34 @@ Zero-touch VPN client for automated enrollment. Designed for end-user devices th
 
 ## Communication Patterns
 
+```mermaid
+sequenceDiagram
+    participant G as Gateway
+    participant A as Agent
+
+    Note over G,A: Request-Response Pattern
+    G->>A: command (request_id=abc)
+    A-->>G: response (request_id=abc)
+
+    Note over G,A: Enterprise C&C Pattern
+    G->>A: command (command_id=uuid)
+    A-->>G: command_ack
+    A-->>G: command_start
+    A-->>G: command_complete
+
+    Note over G,A: Event Streaming
+    A->>G: peer_connected
+    A->>G: crowdsec_alert
+    A->>G: posture_report
+    A->>G: traffic_flow_report
+
+    Note over G,A: Config Push
+    G->>A: routing_sync
+    A-->>G: routing_sync (ack)
+    G->>A: dns_config_sync
+    A-->>G: dns_config_ack
+```
+
 ### Request-Response (Legacy Pattern)
 
 Used for synchronous operations where the gateway needs an immediate answer:
@@ -206,17 +254,16 @@ PostgreSQL 16+ with `pg_cron` extension for scheduled database maintenance jobs.
 
 The aggregation pipeline progressively compresses raw telemetry data:
 
-```
-Raw Data (6-24h retention)
-    |
-    v
-1-Minute Buckets (7 days retention)
-    |
-    v
-5-Minute Buckets (30 days retention)
-    |
-    v
-Hourly Buckets (365 days retention)
+```mermaid
+graph TD
+    Raw["Raw Data - 6 to 24h retention"]
+    M1["1-Minute Buckets - 7 days retention"]
+    M5["5-Minute Buckets - 30 days retention"]
+    H["Hourly Buckets - 365 days retention"]
+
+    Raw -->|"SUM / AVG / MAX"| M1
+    M1 -->|"Further aggregation"| M5
+    M5 -->|"Further aggregation"| H
 ```
 
 **Aggregation math per metric type**:

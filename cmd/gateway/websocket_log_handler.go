@@ -318,6 +318,17 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 
 	select {
 	case agent.commandChannel <- msg:
+		// Store on agent connection
+		agent.LogLevel = req.GlobalLevel
+		agent.RemoteLogging = req.EnableRemote
+
+		// Persist to DB so it survives gateway restarts
+		if g.dbManager != nil {
+			_, _ = g.dbManager.GetDB().Exec(
+				`UPDATE agent_configurations SET log_level = $1, remote_logging_enabled = $2, updated_at = NOW() WHERE agent_id = $3`,
+				req.GlobalLevel, req.EnableRemote, req.AgentID)
+		}
+
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]string{
 			"status":  "success",
@@ -325,6 +336,107 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 		})
 	default:
 		http.Error(w, "Failed to send config to agent", http.StatusInternalServerError)
+	}
+}
+
+// handleGetLogConfig returns the current log config for an agent
+func (g *Gateway) handleGetLogConfig(w http.ResponseWriter, r *http.Request) {
+	agentID := r.URL.Query().Get("agent_id")
+	if agentID == "" {
+		http.Error(w, "agent_id required", http.StatusBadRequest)
+		return
+	}
+
+	level := "info"
+	remoteLogging := true
+	connected := false
+
+	// Check in-memory first (most current)
+	g.agentsMutex.RLock()
+	agent, exists := g.agents[agentID]
+	g.agentsMutex.RUnlock()
+
+	if exists {
+		connected = true
+		if agent.LogLevel != "" {
+			level = agent.LogLevel
+		}
+		remoteLogging = agent.RemoteLogging
+	}
+
+	// Fall back to DB if agent has no in-memory config (fresh connect)
+	if level == "info" && g.dbManager != nil {
+		var dbLevel sql.NullString
+		var dbRemote sql.NullBool
+		err := g.dbManager.GetDB().QueryRow(
+			`SELECT log_level, remote_logging_enabled FROM agent_configurations WHERE agent_id = $1`, agentID,
+		).Scan(&dbLevel, &dbRemote)
+		if err == nil {
+			if dbLevel.Valid && dbLevel.String != "" {
+				level = dbLevel.String
+			}
+			if dbRemote.Valid {
+				remoteLogging = dbRemote.Bool
+			}
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"agent_id":              agentID,
+		"global_level":          level,
+		"enable_remote_logging": remoteLogging,
+		"agent_connected":       connected,
+	})
+}
+
+// pushLogConfigToAgent sends the persisted log config to an agent after it connects.
+// Called from the auth handler after successful agent authentication.
+func (g *Gateway) pushLogConfigToAgent(agent *AgentConnection) {
+	if g.dbManager == nil {
+		return
+	}
+
+	var dbLevel sql.NullString
+	var dbRemote sql.NullBool
+	err := g.dbManager.GetDB().QueryRow(
+		`SELECT log_level, remote_logging_enabled FROM agent_configurations WHERE agent_id = $1`, agent.ID,
+	).Scan(&dbLevel, &dbRemote)
+	if err != nil || !dbLevel.Valid {
+		return // No custom config, use agent defaults
+	}
+
+	level := dbLevel.String
+	remoteLogging := true
+	if dbRemote.Valid {
+		remoteLogging = dbRemote.Bool
+	}
+
+	// Skip if default (no need to push)
+	if level == "info" && remoteLogging {
+		return
+	}
+
+	// Store on connection
+	agent.LogLevel = level
+	agent.RemoteLogging = remoteLogging
+
+	// Push to agent
+	msg := GatewayMessage{
+		Type:      "log_config_update",
+		AgentID:   agent.ID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"global_level":          level,
+			"enable_remote_logging": remoteLogging,
+		},
+	}
+
+	select {
+	case agent.commandChannel <- msg:
+		log.Printf("[INFO] Pushed persisted log config to agent %s: level=%s, remote=%v", agent.ID, level, remoteLogging)
+	default:
+		log.Printf("[WARN] Failed to push log config to agent %s: command channel full", agent.ID)
 	}
 }
 

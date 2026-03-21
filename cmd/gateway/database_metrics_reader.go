@@ -409,7 +409,7 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, 
 				agent_id,
 				MAX(time) as last_seen
 			FROM system_metrics_timeseries
-			WHERE time >= NOW() - INTERVAL '2 minutes'
+			WHERE time >= NOW() - INTERVAL '5 minutes'
 			GROUP BY agent_id
 		),
 		agent_vpn_metrics AS (
