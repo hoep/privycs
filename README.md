@@ -1,137 +1,102 @@
 # Privycs - Enterprise VPN Management Platform
 
-**Version:** 0.1.0
-**Status:** Development Phase 1
-**Architecture:** Microservices with Agent-based Management
+Self-hosted, multi-protocol VPN management with built-in threat detection, privacy overlay routing, browser-based access, and Zero Trust compliance.
 
-## Overview
+## Features
 
-Privycs is an enterprise-grade VPN management platform built with Go microservices and Vue.js frontend. It provides centralized management of multiple VPN servers with multi-protocol support (WireGuard, OpenVPN), comprehensive security controls, and compliance frameworks (GDPR, SOC 2, ISO 27001).
+- **Multi-Protocol VPN** -- WireGuard, OpenVPN, and IPSec/IKEv2 from one dashboard
+- **Privacy Overlay** -- Route client traffic through VPN providers in isolated network namespaces
+- **Threat Detection** -- CrowdSec + Suricata IDS/IPS, deployed and managed from the UI
+- **Zero Trust** -- Device posture checks, traffic flow logging, compliance enforcement
+- **Browser Access** -- Reverse proxy for internal resources with Cloudflare DNS and wildcard TLS
+- **Site-to-Site** -- One-click VPN tunnels between sites with automatic key exchange
+- **Real-Time Monitoring** -- Per-site dashboards, 4-tier data retention, Prometheus metrics
+- **Connect Client** -- Zero-touch VPN client with one-liner enrollment and self-update
+
+## Quick Install
+
+```bash
+curl -sL https://www.privycs.com/downloads/install.sh | sudo bash
+```
+
+The installer supports Debian 12+, Ubuntu 22.04+, RHEL 9+, CentOS Stream 9+, and Rocky 9+. It handles all dependencies, database setup, nginx configuration, SSL certificates, and service creation.
 
 ## Architecture
 
-### Control Plane Services
-- **api-gateway** - API Gateway & Load Balancer
-- **user-service** - Authentication, MFA, User Management
-- **orchestrator-service** - Multi-Server VPN Orchestration
-- **agent-registry** - Agent Registration & Health
-- **security-service** - Zero-Trust, Firewall, ACL
-- **monitoring-service** - Real-time Monitoring & Analytics
-- **analytics-service** - Traffic Analysis & Reporting
-- **notification-service** - Alerts & Communication
-- **worker-service** - Background Job Processing
+```
+Browser (Vue 3 SPA)
+    |
+    v
+Gateway (Go binary) <---> PostgreSQL
+    |
+    +-- TLS WebSocket --> Agent A (WireGuard + CrowdSec)
+    +-- TLS WebSocket --> Agent B (OpenVPN + Suricata)
+    +-- TLS WebSocket --> Agent C (IPSec + CrowdSec)
+```
 
-### Agent Architecture
-- **privycs-agent** - Lightweight Go binary deployed per physical server
-- WebSocket/gRPC connection to Control Plane
-- Local system command execution (WireGuard, iptables, nftables)
-- System metrics collection and health reporting
+- **Gateway**: Central API server, WebSocket hub, background workers, frontend serving
+- **Agent**: Lightweight binary per VPN site, manages local VPN/DNS/firewall/security
+- **Connect Client**: Zero-touch VPN client for end-user devices
 
 ## Technology Stack
 
-### Backend
-- **Language:** Go 1.21+ with generics
-- **Framework:** Fiber v3 (high-performance)
-- **API:** OpenAPI 3.1 with automatic code generation
-- **Inter-Service:** gRPC with Protocol Buffers
-- **Database:** PostgreSQL 16+ with native JSON
-- **Cache:** Redis Cluster
-- **Message Queue:** NATS JetStream
+| Component | Technology |
+|-----------|-----------|
+| Backend | Go 1.24+, gorilla/mux, gorilla/websocket, PostgreSQL 16+ |
+| Agent | Go (static binary), WireGuard, OpenVPN, strongSwan, iptables, CoreDNS |
+| Frontend | Vue 3.4+, TypeScript, Tailwind CSS, HeadlessUI, ECharts |
+| Security | CrowdSec, Suricata, Let's Encrypt, bcrypt, AES-256-GCM |
 
-### Frontend
-- **Framework:** Vue 3.4+ with Composition API
-- **Language:** TypeScript (strict mode)
-- **Styling:** Tailwind CSS
-- **State Management:** Pinia
-- **Build Tool:** Vite
+## Downloads
 
-### Infrastructure
-- **Containerization:** Docker with multi-stage builds
-- **Orchestration:** Kubernetes with Helm charts
-- **Service Mesh:** Istio/Linkerd for mTLS
-- **Monitoring:** Prometheus + Grafana + Jaeger
-- **Secrets:** HashiCorp Vault
+All binaries available at [www.privycs.com/downloads/](https://www.privycs.com/downloads/):
 
-## Development
+| Package | Formats |
+|---------|---------|
+| Gateway | .deb, .rpm, .tar.gz (linux/amd64, linux/arm64) |
+| Agent | .deb, .rpm, .tar.gz (linux/amd64, linux/arm64) |
+| Connect Client | Binary, .tar.gz, .zip (linux, macOS, Windows, amd64/arm64) |
+| Frontend | .tar.gz |
 
-### Prerequisites
-- Go 1.21+
-- Node.js 20+
-- Docker & Docker Compose
-- PostgreSQL 16+
-- Redis 7+
+## Documentation
 
-### Quick Start
+- **Admin Guide**: [www.privycs.com/docs/overview](https://www.privycs.com/docs/overview)
+- **Technical Guide**: [www.privycs.com/docs/tech-architecture](https://www.privycs.com/docs/tech-architecture)
+- **API Reference**: [www.privycs.com/docs/api-authentication](https://www.privycs.com/docs/api-authentication)
+
+## Build from Source
+
 ```bash
-# Clone repository
-git clone https://github.com/privycs/privycs.git
-cd privycs
+# Prerequisites: Go 1.24+, Node.js 18+, PostgreSQL 16+
 
-# Start development environment
-docker-compose up -d
+# Build binaries
+make gateway          # Gateway binary
+make agent            # Agent binary
+make privycs-connect  # Connect client (native platform)
+make privycs-connect-release  # Cross-compile all platforms
 
-# Run services
-make dev
+# Deploy frontend
+./deploy-frontend.sh
+
+# Start services
+./privycs-start.sh
+
+# Stop services
+./privycs-stop.sh
 ```
-
-### Project Structure
-```
-privycs/
-├── services/          # Microservices
-│   ├── api-gateway/
-│   ├── user-service/
-│   ├── orchestrator-service/
-│   ├── security-service/
-│   └── ...
-├── agent/             # Privycs Agent
-├── frontend/          # Vue.js Frontend
-├── docs/              # Documentation
-├── deployments/       # Kubernetes manifests
-├── scripts/           # Build and deployment scripts
-└── tools/             # Development tools
-```
-
-## Quality Standards
-
-### Code Quality
-- **Test Coverage:** 80%+ mandatory
-- **Security Scanning:** Zero HIGH/CRITICAL vulnerabilities
-- **Performance:** API P95 < 100ms
-- **Documentation:** All public APIs documented
-
-### Compliance
-- **GDPR:** Data protection by design and default
-- **SOC 2 Type II:** Security, Availability, Processing Integrity
-- **ISO 27001:** Information Security Management System
 
 ## Security
 
-### Authentication & Authorization
-- JWT + mTLS + API keys for all services
-- Multi-factor authentication (TOTP/WebAuthn)
-- Role-based access control (RBAC)
-- Zero-trust architecture
+See [SECURITY.md](SECURITY.md) for the security audit report and [SECURITY-FIXPLAN.md](SECURITY-FIXPLAN.md) for the remediation plan.
 
-### Encryption
-- **Symmetric:** AES-256-GCM for field-level encryption
-- **Asymmetric:** ECDH P-384, RSA-4096
-- **Transport:** TLS 1.3 minimum
-- **Key Management:** HashiCorp Vault with HSM
+- Secrets managed via environment variables (`/etc/privycs/secrets.env`)
+- WebSocket origin validation against configured CORS origins
+- httpOnly cookies for browser authentication with CSRF protection
+- Database connections encrypted (SSL required)
+- Gateway bound to localhost (nginx handles external TLS)
+- Per-IP rate limiting on authentication endpoints
+- Content Security Policy headers
 
 ## License
 
-Enterprise License - All rights reserved.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines and [CLAUDE.md](CLAUDE.md) for mandatory coding standards.
-
-## Support
-
-- Documentation: [docs/](docs/)
-- Issues: GitHub Issues
-- Security: security@privycs.com
-
----
-
-**Built with ULTRATHINK principles - Enterprise-grade, Security-first, Performance-optimized**# Pre-commit test comment
+Proprietary. All rights reserved.
