@@ -47,7 +47,6 @@ export const SYSCTL_PROFILES = {
       'net.ipv4.conf.all.accept_redirects': '0',
       'net.ipv4.conf.all.send_redirects': '0',
       'net.ipv4.conf.all.accept_source_route': '0',
-      'net.ipv4.route.gc_thresh': '32768',
 
       // IPv6 Settings
       'net.ipv6.conf.all.forwarding': '1',
@@ -125,7 +124,6 @@ export const SYSCTL_PROFILES = {
       'net.ipv4.conf.all.accept_redirects': '0',
       'net.ipv4.conf.all.send_redirects': '0',
       'net.ipv4.conf.all.accept_source_route': '0',
-      'net.ipv4.route.gc_thresh': '65536',
 
       // IPv6 Settings
       'net.ipv6.conf.all.forwarding': '1',
@@ -203,7 +201,6 @@ export const SYSCTL_PROFILES = {
       'net.ipv4.conf.all.accept_redirects': '0',
       'net.ipv4.conf.all.send_redirects': '0',
       'net.ipv4.conf.all.accept_source_route': '0',
-      'net.ipv4.route.gc_thresh': '131072',
 
       // IPv6 Settings
       'net.ipv6.conf.all.forwarding': '1',

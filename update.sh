@@ -11,7 +11,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.0.0"
+UPDATE_SCRIPT_VERSION="1.0.1"
 
 set -e
 
@@ -200,8 +200,18 @@ if [ "$SKIP_FRONTEND" = false ]; then
     if curl -fsSL $CURL_AUTH -o /tmp/frontend-latest.tar.gz "$DOWNLOAD_BASE/frontend-latest.tar.gz" 2>/dev/null; then
         ARCHIVE_SIZE=$(stat -c%s /tmp/frontend-latest.tar.gz 2>/dev/null || stat -f%z /tmp/frontend-latest.tar.gz 2>/dev/null)
         if [ "$ARCHIVE_SIZE" -gt 100000 ]; then
+            # Preserve server-specific config files before overwriting
+            if [ -d "$FRONTEND_DIR/config" ]; then
+                cp -r "$FRONTEND_DIR/config" /tmp/privycs-frontend-config-backup
+            fi
             rm -rf "$FRONTEND_DIR"/*
             tar xzf /tmp/frontend-latest.tar.gz -C "$FRONTEND_DIR"
+            # Restore server-specific config
+            if [ -d /tmp/privycs-frontend-config-backup ]; then
+                mkdir -p "$FRONTEND_DIR/config"
+                cp -f /tmp/privycs-frontend-config-backup/* "$FRONTEND_DIR/config/" 2>/dev/null || true
+                rm -rf /tmp/privycs-frontend-config-backup
+            fi
             chown -R www-data:www-data "$FRONTEND_DIR" 2>/dev/null || chown -R nginx:nginx "$FRONTEND_DIR" 2>/dev/null || true
             rm -f /tmp/frontend-latest.tar.gz
             log_ok "Frontend updated ($(numfmt --to=iec $ARCHIVE_SIZE 2>/dev/null || echo "${ARCHIVE_SIZE} bytes"))"

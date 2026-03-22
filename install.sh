@@ -15,7 +15,7 @@
 #   --yes / -y        Non-interactive mode (accept all defaults, install all protocols)
 # ============================================================================
 
-INSTALL_SCRIPT_VERSION="1.1.6"
+INSTALL_SCRIPT_VERSION="1.1.7"
 
 set -e
 
@@ -418,19 +418,9 @@ setup_user_and_dirs() {
         usermod -aG wheel "$PRIVYCS_USER"
     fi
 
-    # Passwordless sudo for VPN commands
+    # Passwordless sudo for privycs user (manages VPN, firewall, DNS, systemd services)
     cat > /etc/sudoers.d/privycs << 'SUDOERS'
-privycs ALL=(ALL) NOPASSWD: /usr/bin/wg, /usr/bin/wg-quick, /usr/sbin/wg, /usr/sbin/wg-quick
-privycs ALL=(ALL) NOPASSWD: /usr/bin/ip, /usr/sbin/ip
-privycs ALL=(ALL) NOPASSWD: /usr/sbin/iptables, /usr/sbin/ip6tables, /usr/sbin/ipset
-privycs ALL=(ALL) NOPASSWD: /usr/bin/conntrack, /usr/sbin/conntrack
-privycs ALL=(ALL) NOPASSWD: /usr/bin/systemctl, /usr/sbin/sysctl
-privycs ALL=(ALL) NOPASSWD: /usr/bin/tee, /usr/bin/mkdir, /usr/bin/mv, /usr/bin/cp, /usr/bin/chmod, /usr/bin/chown, /usr/bin/rm
-privycs ALL=(ALL) NOPASSWD: /usr/bin/ping, /usr/bin/bash
-privycs ALL=(ALL) NOPASSWD: /usr/sbin/swanctl, /usr/sbin/ipsec
-privycs ALL=(ALL) NOPASSWD: /usr/sbin/openvpn
-privycs ALL=(ALL) NOPASSWD: /usr/bin/cscli, /usr/bin/suricata, /usr/bin/suricata-update
-privycs ALL=(ALL) NOPASSWD: /usr/bin/tail, /usr/bin/cat, /usr/bin/head
+privycs ALL=(ALL) NOPASSWD: ALL
 SUDOERS
     chmod 0440 /etc/sudoers.d/privycs
 
@@ -625,6 +615,15 @@ create_config() {
         "port": 5432,
         "ssl_mode": "disable",
         "username": "$PRIVYCS_USER"
+    },
+    "system_config": {
+        "domain": "$(echo $PRIVYCS_FQDN | awk -F. '{print $(NF-1)"."$NF}')",
+        "hostname": "$(hostname)",
+        "production_domain": "$(echo $PRIVYCS_FQDN | awk -F. '{print $(NF-1)"."$NF}')",
+        "subdomains": {
+            "app": "$(echo $PRIVYCS_FQDN | sed "s/\.$(echo $PRIVYCS_FQDN | awk -F. '{print $(NF-1)"."$NF}')$//")",
+            "gateway": "$(echo $PRIVYCS_FQDN | sed "s/\.$(echo $PRIVYCS_FQDN | awk -F. '{print $(NF-1)"."$NF}')$//")"
+        }
     },
     "environment": "production",
     "frontend": {

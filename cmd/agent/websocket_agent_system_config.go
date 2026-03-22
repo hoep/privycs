@@ -361,7 +361,11 @@ func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (m
 	}
 
 	if len(errors) > 0 {
-		return applied, fmt.Errorf("failed to apply some parameters: %s", strings.Join(errors, "; "))
+		logger.Warning("Some sysctl parameters failed (%d/%d): %s", len(errors), len(params), strings.Join(errors, "; "))
+		// Only return error if ALL parameters failed (partial success is OK)
+		if len(applied) == 0 {
+			return applied, fmt.Errorf("all parameters failed: %s", strings.Join(errors, "; "))
+		}
 	}
 
 	return applied, nil
