@@ -127,15 +127,15 @@ if [ ! -d "$DEPLOY_DIR" ]; then
     echo ""
 fi
 
-# Copy built files to deployment directory
+# Copy built files to deployment directory (preserve /downloads/ directory)
 echo -e "${YELLOW}Deploying to $DEPLOY_DIR...${NC}"
-sudo rm -rf "$DEPLOY_DIR"/*
+sudo find "$DEPLOY_DIR" -maxdepth 1 -not -name downloads -not -name "$(basename "$DEPLOY_DIR")" -exec rm -rf {} + 2>/dev/null || true
 sudo cp -r "$BUILD_DIR"/* "$DEPLOY_DIR"/
 if [ $? -ne 0 ]; then
     echo -e "${RED}ERROR: Deployment failed${NC}"
     if [ -d "$BACKUP_DIR" ]; then
         echo -e "${YELLOW}Restoring backup...${NC}"
-        sudo rm -rf "$DEPLOY_DIR"/*
+        sudo find "$DEPLOY_DIR" -maxdepth 1 -not -name downloads -not -name "$(basename "$DEPLOY_DIR")" -exec rm -rf {} + 2>/dev/null || true
         sudo cp -r "$BACKUP_DIR"/* "$DEPLOY_DIR"/
         echo -e "${GREEN}Backup restored${NC}"
     fi

@@ -95,12 +95,24 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 	@mkdir -p $(BIN_DIR)/connect-releases
 	@cp -f $(DIST_DIR)/privycs-connect-* $(BIN_DIR)/connect-releases/ 2>/dev/null || true
 	@if [ -d /var/www/privycs/downloads ]; then \
-		cp -f $(DIST_DIR)/privycs-connect-* /var/www/privycs/downloads/ 2>/dev/null || true; \
-		cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null || true; \
-		cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-amd64 2>/dev/null || true; \
-		tar czf /var/www/privycs/downloads/migrations-latest.tar.gz -C . migrations/ database/seed_data.sql 2>/dev/null || true; \
-		cp -f install.sh /var/www/privycs/downloads/install.sh 2>/dev/null || true; \
-		echo "Published local binaries + migrations + installer to /var/www/privycs/downloads/"; \
+		sudo mkdir -p /var/www/privycs/downloads; \
+		sudo cp -f $(DIST_DIR)/privycs-connect-* /var/www/privycs/downloads/ 2>/dev/null || true; \
+		sudo cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null || true; \
+		sudo cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-amd64 2>/dev/null || true; \
+		sudo cp -f install.sh /var/www/privycs/downloads/install.sh 2>/dev/null || true; \
+		sudo cp -f update.sh /var/www/privycs/downloads/update.sh 2>/dev/null || true; \
+		sudo cp -f database/schema.sql /var/www/privycs/downloads/schema.sql 2>/dev/null || true; \
+		sudo cp -f database/seed_data.sql /var/www/privycs/downloads/seed_data.sql 2>/dev/null || true; \
+		tar czf /tmp/migrations-latest.tar.gz -C . migrations/ database/seed_data.sql 2>/dev/null && \
+			sudo cp -f /tmp/migrations-latest.tar.gz /var/www/privycs/downloads/migrations-latest.tar.gz && \
+			rm -f /tmp/migrations-latest.tar.gz || true; \
+		if [ -f /var/www/html/index.html ]; then \
+			tar czf /tmp/frontend-latest.tar.gz -C /var/www/html --exclude='*.tar.gz' . 2>/dev/null && \
+				sudo cp -f /tmp/frontend-latest.tar.gz /var/www/privycs/downloads/frontend-latest.tar.gz && \
+				rm -f /tmp/frontend-latest.tar.gz || true; \
+		fi; \
+		sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true; \
+		echo "Published all downloads (binaries + scripts + schema + migrations + frontend)"; \
 	else \
 		echo "Web server directory /var/www/privycs/downloads/ not found (skipping web publish)"; \
 	fi

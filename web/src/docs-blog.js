@@ -1,6 +1,23 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'interface-migration-clone',
+    title: 'Clone or Move Any VPN Interface Between Servers in One Click',
+    date: '2026-03-22',
+    category: 'Infrastructure',
+    readTime: '6 min',
+    excerpt: 'Move a WireGuard server with 100 peers, 124 overlay providers, and connect-clients to a different server. Preview, execute, automatic rollback. All protocols, all interface types.',
+    image: '/privycs-2.png',
+  },
+  {
+    slug: 'split-tunnel-dns-routing',
+    title: 'Smart DNS Routing: Stream From Home While Browsing Through a VPN Exit',
+    date: '2026-03-21',
+    category: 'Privacy',
+    readTime: '7 min',
+    excerpt: 'Route Netflix through your home IP while everything else goes through Mullvad. Domain-based, not IP-based. All traffic encrypted. No split tunnel compromises.',
+  },
+  {
     slug: 'data-retention-prometheus',
     title: 'Metrics That Scale: 4-Tier Aggregation, Automatic Retention, and Prometheus',
     date: '2026-03-20',
