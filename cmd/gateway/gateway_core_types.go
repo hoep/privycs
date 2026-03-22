@@ -149,13 +149,15 @@ type Gateway struct {
 	postureReportHandler *PostureReportHandler
 	// CrowdSec deployment session manager (progress streaming)
 	crowdsecSessionManager *CrowdSecDeploySessionManager
+	// Interface migration/clone service
+	migrationService *MigrationService
 }
 
 // ipsecPendingDisconnect tracks a pending routing teardown with the VIPs that routing was set up for
 type ipsecPendingDisconnect struct {
-	Timer  *time.Timer
-	VIP    string // IPv4 VIP that current routing rules are configured for
-	VIPv6  string // IPv6 VIP for dual-stack routing teardown
+	Timer *time.Timer
+	VIP   string // IPv4 VIP that current routing rules are configured for
+	VIPv6 string // IPv6 VIP for dual-stack routing teardown
 }
 
 // PendingPeerStateChange tracks a peer connection state change waiting for stabilization

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict M9IkyvYb9EvUHwXzpWDFuFOdh0ljiTqyRncKCayHpb5SbEPKRDRh0ctXhxxWWdu
+\restrict Gpk6mGYh4L2igHKaDkjQxA3L00uPYvrM3EK4zMx4QR08or4dAbGXWLD2uoaRgcE
 
 -- Dumped from database version 17.9 (Debian 17.9-0+deb13u1)
 -- Dumped by pg_dump version 17.9 (Debian 17.9-0+deb13u1)
@@ -27,10 +27,24 @@ CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
 
 
 --
+-- Name: EXTENSION pg_cron; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION pg_cron IS 'Job scheduler for PostgreSQL';
+
+
+--
 -- Name: pg_repack; Type: EXTENSION; Schema: -; Owner: -
 --
 
 CREATE EXTENSION IF NOT EXISTS pg_repack WITH SCHEMA public;
+
+
+--
+-- Name: EXTENSION pg_repack; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION pg_repack IS 'Reorganize tables in PostgreSQL databases with minimal locks';
 
 
 --
@@ -41,7 +55,14 @@ CREATE EXTENSION IF NOT EXISTS pgstattuple WITH SCHEMA public;
 
 
 --
--- Name: assignment_target_type; Type: TYPE; Schema: public; Owner: -
+-- Name: EXTENSION pgstattuple; Type: COMMENT; Schema: -; Owner: 
+--
+
+COMMENT ON EXTENSION pgstattuple IS 'show tuple-level statistics';
+
+
+--
+-- Name: assignment_target_type; Type: TYPE; Schema: public; Owner: privycs
 --
 
 CREATE TYPE public.assignment_target_type AS ENUM (
@@ -50,8 +71,10 @@ CREATE TYPE public.assignment_target_type AS ENUM (
 );
 
 
+ALTER TYPE public.assignment_target_type OWNER TO privycs;
+
 --
--- Name: aggregate_all_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_all_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_all_1min_to_5min() RETURNS TABLE(metric_type text, rows_aggregated bigint, execution_time_ms numeric)
@@ -70,8 +93,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_all_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_all_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_all_1min_to_5min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_all_1min_to_5min() IS 'Master function: Aggregates ALL metrics from 1min to 5min. Run every 6 minutes.';
+
+
+--
+-- Name: aggregate_all_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_all_5min_to_hourly() RETURNS TABLE(metric_type text, rows_aggregated bigint, execution_time_ms numeric)
@@ -90,8 +122,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_all_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_all_metrics_to_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_all_5min_to_hourly(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_all_5min_to_hourly() IS 'Master function: Aggregates ALL metrics from 5min to hourly. Run every hour at xx:10.';
+
+
+--
+-- Name: aggregate_all_metrics_to_daily(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_all_metrics_to_daily() RETURNS void
@@ -129,8 +170,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_all_metrics_to_daily() OWNER TO postgres;
+
 --
--- Name: aggregate_all_metrics_to_daily_backfill(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_all_metrics_to_daily(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.aggregate_all_metrics_to_daily() IS 'Aggregates all metrics types from hourly to daily tier. Run daily via cron at midnight.';
+
+
+--
+-- Name: aggregate_all_metrics_to_daily_backfill(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_all_metrics_to_daily_backfill() RETURNS void
@@ -215,8 +265,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_all_metrics_to_daily_backfill() OWNER TO privycs;
+
 --
--- Name: aggregate_all_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_all_metrics_to_daily_backfill(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_all_metrics_to_daily_backfill() IS 'Aggregates ALL missing daily data (Network + Security) from hourly tables. Auto-backfills gaps. Run daily via cron at 00:05.';
+
+
+--
+-- Name: aggregate_all_to_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_all_to_1min() RETURNS TABLE(metric_type text, rows_aggregated bigint, execution_time_ms numeric)
@@ -235,8 +294,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_all_to_1min() OWNER TO privycs;
+
 --
--- Name: aggregate_all_to_daily(date); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_all_to_1min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_all_to_1min() IS 'Master function: Aggregates ALL metrics from timeseries to 1min. Run every 2 minutes.';
+
+
+--
+-- Name: aggregate_all_to_daily(date); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_all_to_daily(target_date date) RETURNS void
@@ -493,8 +561,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_all_to_daily(target_date date) OWNER TO privycs;
+
 --
--- Name: aggregate_complete_day_to_daily(date); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_complete_day_to_daily(date); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_complete_day_to_daily(target_date date) RETURNS void
@@ -562,8 +632,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_complete_day_to_daily(target_date date) OWNER TO privycs;
+
 --
--- Name: aggregate_connected_clients_hourly_to_12hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_connected_clients_hourly_to_12hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_connected_clients_hourly_to_12hourly() RETURNS TABLE(rows_affected bigint, window_start timestamp with time zone, window_end timestamp with time zone, exec_time_ms double precision)
@@ -597,8 +669,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_connected_clients_hourly_to_12hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_connected_clients_hourly_to_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_connected_clients_hourly_to_daily(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_connected_clients_hourly_to_daily() RETURNS TABLE(rows_affected bigint, window_start timestamp with time zone, window_end timestamp with time zone, exec_time_ms double precision)
@@ -643,8 +717,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_connected_clients_hourly_to_daily() OWNER TO privycs;
+
 --
--- Name: aggregate_connected_clients_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_connected_clients_hourly_to_daily(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_connected_clients_hourly_to_daily() IS 'Aggregates hourly connected clients data to daily. Automatically detects missing days since last aggregation and fills gaps. Safe to run multiple times - uses ON CONFLICT to prevent duplicates.';
+
+
+--
+-- Name: aggregate_connected_clients_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_connected_clients_to_hourly() RETURNS TABLE(rows_affected bigint, window_start timestamp with time zone, window_end timestamp with time zone, exec_time_ms double precision)
@@ -686,8 +769,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_connected_clients_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_crowdsec_metrics_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_crowdsec_metrics_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_crowdsec_metrics_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -792,8 +877,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_crowdsec_metrics_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_crowdsec_metrics_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_crowdsec_metrics_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_crowdsec_metrics_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -896,8 +983,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_crowdsec_metrics_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_crowdsec_metrics_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_crowdsec_metrics_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_crowdsec_metrics_5min_to_hourly_force() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -938,8 +1027,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_crowdsec_metrics_5min_to_hourly_force() OWNER TO privycs;
+
 --
--- Name: aggregate_crowdsec_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_crowdsec_to_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_crowdsec_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1042,8 +1133,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_crowdsec_to_1min() OWNER TO privycs;
+
 --
--- Name: aggregate_day_to_daily(date); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_day_to_daily(date); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_day_to_daily(target_date date) RETURNS void
@@ -1120,8 +1213,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_day_to_daily(target_date date) OWNER TO privycs;
+
 --
--- Name: aggregate_fragmentation_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_fragmentation_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_fragmentation_1min_to_5min() RETURNS TABLE(rows_inserted integer, time_taken interval)
@@ -1156,8 +1251,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_fragmentation_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_fragmentation_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_fragmentation_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_fragmentation_5min_to_hourly() RETURNS TABLE(rows_inserted integer, time_taken interval)
@@ -1192,8 +1289,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_fragmentation_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_fragmentation_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_fragmentation_to_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_fragmentation_to_1min() RETURNS TABLE(rows_inserted integer, time_taken interval)
@@ -1228,8 +1327,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_fragmentation_to_1min() OWNER TO privycs;
+
 --
--- Name: aggregate_ipsec_traffic_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_ipsec_traffic_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_ipsec_traffic_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1285,8 +1386,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_ipsec_traffic_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_ipsec_traffic_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_ipsec_traffic_1min_to_5min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_ipsec_traffic_1min_to_5min() IS 'Aggregates IPSec 1-minute traffic metrics to 5-minute intervals.
+Sums traffic deltas within each 5-minute window.
+Non-blocking: processes only completed time windows.';
+
+
+--
+-- Name: aggregate_ipsec_traffic_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_ipsec_traffic_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1340,8 +1452,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_ipsec_traffic_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_ipsec_traffic_hourly_to_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_ipsec_traffic_5min_to_hourly(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_ipsec_traffic_5min_to_hourly() IS 'Aggregates IPSec 5-minute traffic metrics to hourly intervals.
+Sums traffic deltas within each hour.
+Non-blocking: processes only completed time windows.';
+
+
+--
+-- Name: aggregate_ipsec_traffic_hourly_to_daily(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_ipsec_traffic_hourly_to_daily() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1395,8 +1518,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_ipsec_traffic_hourly_to_daily() OWNER TO privycs;
+
 --
--- Name: aggregate_ipsec_traffic_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_ipsec_traffic_hourly_to_daily(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_ipsec_traffic_hourly_to_daily() IS 'Aggregates IPSec hourly traffic metrics to daily intervals.
+Sums traffic deltas for each day.
+Non-blocking: processes only completed time windows.';
+
+
+--
+-- Name: aggregate_ipsec_traffic_to_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_ipsec_traffic_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1451,8 +1585,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_ipsec_traffic_to_1min() OWNER TO privycs;
+
 --
--- Name: aggregate_network_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_ipsec_traffic_to_1min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_ipsec_traffic_to_1min() IS 'Aggregates IPSec raw timeseries traffic data to 1-minute intervals.
+Converts cumulative byte counters to deltas (traffic per minute).
+Non-blocking: processes only completed time windows.';
+
+
+--
+-- Name: aggregate_network_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_network_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1509,8 +1654,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_network_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_network_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_network_1min_to_5min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_network_1min_to_5min() IS 'Aggregates network metrics from 1min to 5min using DELTA calculation (MAX-MIN) to handle counter resets';
+
+
+--
+-- Name: aggregate_network_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_network_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1563,8 +1717,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_network_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_network_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_network_5min_to_hourly(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_network_5min_to_hourly() IS 'Aggregates 5min deltas to hourly using SUM (5min table contains deltas, not cumulative counters)';
+
+
+--
+-- Name: aggregate_network_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_network_5min_to_hourly_force() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1617,8 +1780,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_network_5min_to_hourly_force() OWNER TO privycs;
+
 --
--- Name: aggregate_network_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_network_to_1min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_network_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1692,8 +1857,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_network_to_1min() OWNER TO postgres;
+
 --
--- Name: aggregate_openvpn_interface_metrics_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_network_to_1min(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.aggregate_network_to_1min() IS 'Non-blocking time-window aggregation for network metrics (timeseries → 1min).
+Uses 1-minute safety buffer to avoid concurrent write conflicts.
+Aggregates rx/tx bytes and packets with SUM for traffic counters.';
+
+
+--
+-- Name: aggregate_openvpn_interface_metrics_to_1min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_openvpn_interface_metrics_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1739,8 +1915,18 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_openvpn_interface_metrics_to_1min() OWNER TO postgres;
+
 --
--- Name: aggregate_openvpn_traffic_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_openvpn_interface_metrics_to_1min(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.aggregate_openvpn_interface_metrics_to_1min() IS 'Aggregates OpenVPN interface-level metrics (connected clients, total traffic).
+Provides overview stats per interface without client-level detail.';
+
+
+--
+-- Name: aggregate_openvpn_traffic_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_openvpn_traffic_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1797,8 +1983,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_openvpn_traffic_1min_to_5min() OWNER TO postgres;
+
 --
--- Name: aggregate_openvpn_traffic_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_openvpn_traffic_1min_to_5min(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.aggregate_openvpn_traffic_1min_to_5min() IS 'Aggregates OpenVPN 1-minute traffic metrics to 5-minute intervals.
+Sums traffic deltas within each 5-minute window.
+Non-blocking: processes only completed time windows.';
+
+
+--
+-- Name: aggregate_openvpn_traffic_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_openvpn_traffic_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1853,8 +2050,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_openvpn_traffic_5min_to_hourly() OWNER TO postgres;
+
 --
--- Name: aggregate_openvpn_traffic_hourly_to_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_openvpn_traffic_5min_to_hourly(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.aggregate_openvpn_traffic_5min_to_hourly() IS 'Aggregates OpenVPN 5-minute traffic metrics to hourly intervals.
+Sums traffic deltas within each hour.
+Non-blocking: processes only completed time windows.';
+
+
+--
+-- Name: aggregate_openvpn_traffic_hourly_to_daily(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_openvpn_traffic_hourly_to_daily() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1909,8 +2117,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_openvpn_traffic_hourly_to_daily() OWNER TO postgres;
+
 --
--- Name: aggregate_openvpn_traffic_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_openvpn_traffic_hourly_to_daily(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.aggregate_openvpn_traffic_hourly_to_daily() IS 'Aggregates OpenVPN hourly traffic metrics to daily intervals.
+Sums traffic deltas for each day.
+Non-blocking: processes only completed time windows.';
+
+
+--
+-- Name: aggregate_openvpn_traffic_to_1min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_openvpn_traffic_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -1966,8 +2185,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_openvpn_traffic_to_1min() OWNER TO postgres;
+
 --
--- Name: aggregate_peer_traffic_metrics_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_openvpn_traffic_to_1min(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.aggregate_openvpn_traffic_to_1min() IS 'Aggregates OpenVPN raw timeseries traffic data to 1-minute intervals.
+Converts cumulative byte counters to deltas (traffic per minute).
+Non-blocking: processes only completed time windows.';
+
+
+--
+-- Name: aggregate_peer_traffic_metrics_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_peer_traffic_metrics_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2025,8 +2255,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_peer_traffic_metrics_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_peer_traffic_metrics_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_peer_traffic_metrics_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_peer_traffic_metrics_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2082,8 +2314,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_peer_traffic_metrics_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_peer_traffic_metrics_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_peer_traffic_metrics_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_peer_traffic_metrics_5min_to_hourly_force() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2124,8 +2358,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_peer_traffic_metrics_5min_to_hourly_force() OWNER TO privycs;
+
 --
--- Name: aggregate_peer_traffic_metrics_hourly_to_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_peer_traffic_metrics_hourly_to_daily(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_peer_traffic_metrics_hourly_to_daily() RETURNS TABLE(rows_aggregated bigint, window_start timestamp without time zone, window_end timestamp without time zone, execution_time_ms double precision)
@@ -2185,8 +2421,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_peer_traffic_metrics_hourly_to_daily() OWNER TO postgres;
+
 --
--- Name: aggregate_peer_traffic_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_peer_traffic_to_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_peer_traffic_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2277,8 +2515,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_peer_traffic_to_1min() OWNER TO privycs;
+
 --
--- Name: aggregate_security_common_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_security_common_to_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_security_common_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2404,8 +2644,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_security_common_to_1min() OWNER TO privycs;
+
 --
--- Name: aggregate_security_metrics_common_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_security_metrics_common_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_security_metrics_common_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2472,8 +2714,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_security_metrics_common_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_security_metrics_common_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_security_metrics_common_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_security_metrics_common_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2540,8 +2784,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_security_metrics_common_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_security_metrics_common_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_security_metrics_common_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_security_metrics_common_5min_to_hourly_force() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2582,8 +2828,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_security_metrics_common_5min_to_hourly_force() OWNER TO privycs;
+
 --
--- Name: aggregate_security_metrics_common_to_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_security_metrics_common_to_daily(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_security_metrics_common_to_daily() RETURNS void
@@ -2629,8 +2877,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_security_metrics_common_to_daily() OWNER TO postgres;
+
 --
--- Name: aggregate_security_metrics_source_specific_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_security_metrics_source_specific_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_security_metrics_source_specific_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2675,8 +2925,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_security_metrics_source_specific_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_security_metrics_source_specific_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_security_metrics_source_specific_1min_to_5min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_security_metrics_source_specific_1min_to_5min() IS 'Non-blocking time-window aggregation for security source-specific metrics (1min → 5min). Perfect schema consistency.';
+
+
+--
+-- Name: aggregate_security_metrics_source_specific_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_security_metrics_source_specific_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2719,8 +2978,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_security_metrics_source_specific_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_security_metrics_source_specific_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_security_metrics_source_specific_5min_to_hourly(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_security_metrics_source_specific_5min_to_hourly() IS 'Non-blocking time-window aggregation for security source-specific metrics (5min → hourly). Perfect schema consistency.';
+
+
+--
+-- Name: aggregate_security_metrics_source_specific_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_security_metrics_source_specific_5min_to_hourly_force() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2759,8 +3027,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_security_metrics_source_specific_5min_to_hourly_force() OWNER TO privycs;
+
 --
--- Name: aggregate_security_source_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_security_source_to_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_security_source_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2822,8 +3092,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_security_source_to_1min() OWNER TO privycs;
+
 --
--- Name: aggregate_server_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_server_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_server_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -2919,8 +3191,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_server_1min_to_5min() OWNER TO postgres;
+
 --
--- Name: aggregate_server_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_server_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_server_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -3015,8 +3289,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_server_5min_to_hourly() OWNER TO postgres;
+
 --
--- Name: aggregate_server_metrics_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_server_metrics_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_server_metrics_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -3070,8 +3346,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_server_metrics_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_server_metrics_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_server_metrics_1min_to_5min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_server_metrics_1min_to_5min() IS 'Non-blocking time-window aggregation for server metrics (1min → 5min). Perfect schema consistency.';
+
+
+--
+-- Name: aggregate_server_metrics_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_server_metrics_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -3124,8 +3409,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_server_metrics_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_server_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_server_metrics_5min_to_hourly(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_server_metrics_5min_to_hourly() IS 'Non-blocking time-window aggregation for server metrics (5min → hourly). Perfect schema consistency.';
+
+
+--
+-- Name: aggregate_server_to_1min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_server_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -3245,8 +3539,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_server_to_1min() OWNER TO postgres;
+
 --
--- Name: aggregate_site_latency_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_site_latency_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_site_latency_1min() RETURNS void
@@ -3321,8 +3617,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_site_latency_1min() OWNER TO privycs;
+
 --
--- Name: aggregate_site_latency_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_site_latency_1min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_site_latency_1min() IS 'Aggregates raw site_gateway_latency data into 1-minute buckets with statistical metrics';
+
+
+--
+-- Name: aggregate_site_latency_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_site_latency_5min() RETURNS void
@@ -3392,8 +3697,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_site_latency_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_site_latency_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_site_latency_5min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_site_latency_5min() IS 'Aggregates 1-minute site latency data into 5-minute buckets';
+
+
+--
+-- Name: aggregate_site_latency_daily(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_site_latency_daily() RETURNS void
@@ -3483,8 +3797,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_site_latency_daily() OWNER TO privycs;
+
 --
--- Name: aggregate_site_latency_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_site_latency_daily(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_site_latency_daily() IS 'Aggregates hourly site latency data into daily buckets with uptime and incident tracking';
+
+
+--
+-- Name: aggregate_site_latency_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_site_latency_hourly() RETURNS void
@@ -3566,8 +3889,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_site_latency_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_system_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_site_latency_hourly(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_site_latency_hourly() IS 'Aggregates 5-minute site latency data into hourly buckets with SLA compliance metrics';
+
+
+--
+-- Name: aggregate_system_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_system_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -3667,8 +3999,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_system_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_system_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_system_1min_to_5min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_system_1min_to_5min() IS 'Aggregates system metrics from 1-minute to 5-minute intervals';
+
+
+--
+-- Name: aggregate_system_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_system_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -3767,8 +4108,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_system_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_system_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_system_5min_to_hourly(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_system_5min_to_hourly() IS 'Aggregates system metrics from 5-minute to hourly intervals';
+
+
+--
+-- Name: aggregate_system_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_system_5min_to_hourly_force() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -3812,8 +4162,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_system_5min_to_hourly_force() OWNER TO privycs;
+
 --
--- Name: aggregate_system_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_system_to_1min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_system_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -3899,8 +4251,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_system_to_1min() OWNER TO postgres;
+
 --
--- Name: aggregate_traffic_flows_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_system_to_1min(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.aggregate_system_to_1min() IS 'Non-blocking time-window aggregation for system metrics (timeseries → 1min).
+Uses 1-minute safety buffer to avoid concurrent write conflicts.
+Aggregates CPU, memory, and disk usage with weighted averages.';
+
+
+--
+-- Name: aggregate_traffic_flows_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_traffic_flows_1min_to_5min() RETURNS TABLE(rows_inserted integer, window_start timestamp with time zone, window_end timestamp with time zone, exec_time_ms double precision)
@@ -3937,8 +4300,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_traffic_flows_1min_to_5min() OWNER TO postgres;
+
 --
--- Name: aggregate_traffic_flows_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_traffic_flows_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_traffic_flows_5min_to_hourly() RETURNS TABLE(rows_inserted integer, window_start timestamp with time zone, window_end timestamp with time zone, exec_time_ms double precision)
@@ -3975,8 +4340,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_traffic_flows_5min_to_hourly() OWNER TO postgres;
+
 --
--- Name: aggregate_traffic_flows_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_traffic_flows_to_1min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_traffic_flows_to_1min() RETURNS TABLE(rows_inserted integer, window_start timestamp with time zone, window_end timestamp with time zone, exec_time_ms double precision)
@@ -4013,8 +4380,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_traffic_flows_to_1min() OWNER TO postgres;
+
 --
--- Name: aggregate_wireguard_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_wireguard_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_wireguard_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -4073,8 +4442,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_wireguard_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: aggregate_wireguard_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_wireguard_1min_to_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_wireguard_1min_to_5min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -4154,8 +4525,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_wireguard_1min_to_5min() OWNER TO privycs;
+
 --
--- Name: aggregate_wireguard_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_wireguard_1min_to_5min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_wireguard_1min_to_5min() IS 'Aggregates WireGuard metrics from 1-minute to 5-minute intervals';
+
+
+--
+-- Name: aggregate_wireguard_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_wireguard_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -4220,8 +4600,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_wireguard_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: aggregate_wireguard_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_wireguard_5min_to_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_wireguard_5min_to_hourly() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -4300,8 +4682,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_wireguard_5min_to_hourly() OWNER TO privycs;
+
 --
--- Name: aggregate_wireguard_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_wireguard_5min_to_hourly(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_wireguard_5min_to_hourly() IS 'Aggregates WireGuard metrics from 5-minute to hourly intervals';
+
+
+--
+-- Name: aggregate_wireguard_5min_to_hourly_force(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_wireguard_5min_to_hourly_force() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -4344,8 +4735,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_wireguard_5min_to_hourly_force() OWNER TO privycs;
+
 --
--- Name: aggregate_wireguard_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_wireguard_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.aggregate_wireguard_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -4404,8 +4797,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_wireguard_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: aggregate_wireguard_to_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: aggregate_wireguard_to_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.aggregate_wireguard_to_1min() RETURNS TABLE(rows_aggregated bigint, window_start timestamp with time zone, window_end timestamp with time zone, execution_time_ms numeric)
@@ -4466,8 +4861,18 @@ END;
 $$;
 
 
+ALTER FUNCTION public.aggregate_wireguard_to_1min() OWNER TO privycs;
+
 --
--- Name: apply_notification_preset(character varying, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION aggregate_wireguard_to_1min(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.aggregate_wireguard_to_1min() IS 'Non-blocking time-window aggregation for WireGuard metrics (timeseries → 1min).
+Updated to remove allowed_ips column.';
+
+
+--
+-- Name: apply_notification_preset(character varying, text); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.apply_notification_preset(p_user_id character varying, p_preset text) RETURNS void
@@ -4532,8 +4937,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.apply_notification_preset(p_user_id character varying, p_preset text) OWNER TO privycs;
+
 --
--- Name: audit_dns_config_changes(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: audit_dns_config_changes(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.audit_dns_config_changes() RETURNS trigger
@@ -4565,8 +4972,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.audit_dns_config_changes() OWNER TO postgres;
+
 --
--- Name: audit_route_assignment_changes(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: audit_route_assignment_changes(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.audit_route_assignment_changes() RETURNS trigger
@@ -4623,8 +5032,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.audit_route_assignment_changes() OWNER TO privycs;
+
 --
--- Name: backfill_all_daily_aggregations(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_all_daily_aggregations(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_all_daily_aggregations() RETURNS TABLE(day date, status text)
@@ -4668,8 +5079,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_all_daily_aggregations() OWNER TO privycs;
+
 --
--- Name: backfill_gap_crowdsec_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_crowdsec_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_crowdsec_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -4748,8 +5161,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_crowdsec_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_crowdsec_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_crowdsec_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_crowdsec_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -4828,8 +5243,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_crowdsec_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_crowdsec_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_crowdsec_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_crowdsec_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -4905,8 +5322,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_crowdsec_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_crowdsec_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_crowdsec_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_crowdsec_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -4985,8 +5404,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_crowdsec_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_ipsec_traffic_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_ipsec_traffic_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_gap_ipsec_traffic_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5037,8 +5458,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_ipsec_traffic_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_gap_ipsec_traffic_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_ipsec_traffic_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_gap_ipsec_traffic_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5089,8 +5512,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_ipsec_traffic_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_gap_ipsec_traffic_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_ipsec_traffic_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_gap_ipsec_traffic_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5140,8 +5565,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_ipsec_traffic_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_gap_ipsec_traffic_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_ipsec_traffic_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_gap_ipsec_traffic_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5191,8 +5618,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_ipsec_traffic_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_gap_network_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_network_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_network_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5238,8 +5667,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_network_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_network_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_network_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_network_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5286,8 +5717,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_network_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_network_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_network_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_network_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5333,8 +5766,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_network_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_network_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_network_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_network_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5380,8 +5815,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_network_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_openvpn_traffic_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_openvpn_traffic_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_gap_openvpn_traffic_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5433,8 +5870,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_openvpn_traffic_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_gap_openvpn_traffic_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_openvpn_traffic_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_gap_openvpn_traffic_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5486,8 +5925,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_openvpn_traffic_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_gap_openvpn_traffic_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_openvpn_traffic_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_gap_openvpn_traffic_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5538,8 +5979,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_openvpn_traffic_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_gap_openvpn_traffic_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_openvpn_traffic_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_gap_openvpn_traffic_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5590,8 +6033,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_openvpn_traffic_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_gap_peer_traffic_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_peer_traffic_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_peer_traffic_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5635,8 +6080,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_peer_traffic_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_peer_traffic_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_peer_traffic_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_peer_traffic_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5681,8 +6128,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_peer_traffic_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_peer_traffic_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_peer_traffic_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_peer_traffic_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5719,8 +6168,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_peer_traffic_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_peer_traffic_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_peer_traffic_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_peer_traffic_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5764,8 +6215,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_peer_traffic_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_server_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_server_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_server_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5873,8 +6326,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_server_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_server_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_server_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_server_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -5982,8 +6437,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_server_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_server_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_server_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_server_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6091,8 +6548,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_server_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_server_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_server_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_server_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6200,8 +6659,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_server_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_site_gateway_latency_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_site_gateway_latency_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_site_gateway_latency_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6285,8 +6746,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_site_gateway_latency_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_site_gateway_latency_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION backfill_gap_site_gateway_latency_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.backfill_gap_site_gateway_latency_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) IS 'Backfill gaps in site_gateway_latency_1min aggregations from raw data for specified time range';
+
+
+--
+-- Name: backfill_gap_site_gateway_latency_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_site_gateway_latency_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6365,8 +6835,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_site_gateway_latency_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_site_gateway_latency_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION backfill_gap_site_gateway_latency_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.backfill_gap_site_gateway_latency_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) IS 'Backfill gaps in site_gateway_latency_5min aggregations from 1-minute data for specified time range';
+
+
+--
+-- Name: backfill_gap_site_gateway_latency_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_site_gateway_latency_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6465,8 +6944,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_site_gateway_latency_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_site_gateway_latency_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION backfill_gap_site_gateway_latency_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.backfill_gap_site_gateway_latency_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) IS 'Backfill gaps in site_gateway_latency_daily aggregations from hourly data with uptime and incident tracking';
+
+
+--
+-- Name: backfill_gap_site_gateway_latency_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_site_gateway_latency_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6557,8 +7045,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_site_gateway_latency_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_system_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION backfill_gap_site_gateway_latency_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.backfill_gap_site_gateway_latency_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) IS 'Backfill gaps in site_gateway_latency_hourly aggregations from 5-minute data with SLA compliance metrics';
+
+
+--
+-- Name: backfill_gap_system_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_system_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6652,8 +7149,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_system_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_system_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_system_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_system_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6747,8 +7246,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_system_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_system_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_system_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_system_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6843,8 +7344,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_system_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_system_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION backfill_gap_system_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.backfill_gap_system_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) IS 'Backfill gaps in system_metrics_daily aggregations from hourly data - Fixed column names to match table structure';
+
+
+--
+-- Name: backfill_gap_system_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_system_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -6938,8 +7448,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_system_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_wireguard_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_wireguard_metrics_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_wireguard_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7006,8 +7518,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_wireguard_metrics_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_wireguard_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_wireguard_metrics_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_wireguard_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7074,8 +7588,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_wireguard_metrics_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_wireguard_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_wireguard_metrics_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_wireguard_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7142,8 +7658,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_wireguard_metrics_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_gap_wireguard_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_gap_wireguard_metrics_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_gap_wireguard_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7210,8 +7728,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_gap_wireguard_metrics_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_network_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_network_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7262,8 +7782,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_network_1min_to_5min_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_1min_to_5min_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_network_1min_to_5min_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -7304,8 +7826,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_1min_to_5min_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_network_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_network_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7353,8 +7877,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_network_5min_to_hourly_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_5min_to_hourly_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_network_5min_to_hourly_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -7393,8 +7919,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_5min_to_hourly_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_network_full_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_full_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_network_full_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -7434,8 +7962,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_full_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_network_gap_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_gap_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_network_gap_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7483,8 +8013,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_gap_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_network_gap_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_gap_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_network_gap_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7531,8 +8063,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_gap_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_network_gap_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_gap_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_network_gap_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7579,8 +8113,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_gap_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_network_hourly_to_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_hourly_to_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_network_hourly_to_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7628,8 +8164,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_hourly_to_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_network_hourly_to_daily_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_hourly_to_daily_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_network_hourly_to_daily_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -7666,8 +8204,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_hourly_to_daily_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_network_timeseries_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_network_timeseries_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_network_timeseries_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7741,8 +8281,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_network_timeseries_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_peer_traffic_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_peer_traffic_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_peer_traffic_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7789,8 +8331,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_peer_traffic_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_peer_traffic_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_peer_traffic_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_peer_traffic_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7835,8 +8379,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_peer_traffic_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_peer_traffic_full_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_peer_traffic_full_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_peer_traffic_full_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -7873,8 +8419,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_peer_traffic_full_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_peer_traffic_hourly_to_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_peer_traffic_hourly_to_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_peer_traffic_hourly_to_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7919,8 +8467,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_peer_traffic_hourly_to_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_peer_traffic_timeseries_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_peer_traffic_timeseries_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_peer_traffic_timeseries_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -7979,8 +8529,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_peer_traffic_timeseries_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_system_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_system_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_system_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -8062,8 +8614,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_system_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_system_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_system_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_system_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -8143,8 +8697,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_system_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_system_full_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_system_full_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_system_full_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -8209,8 +8765,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_system_full_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_system_hourly_to_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_system_hourly_to_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_system_hourly_to_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -8290,8 +8848,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_system_hourly_to_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_system_timeseries_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_system_timeseries_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_system_timeseries_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -8387,8 +8947,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_system_timeseries_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_wireguard_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_wireguard_1min_to_5min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_wireguard_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -8445,8 +9007,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_wireguard_1min_to_5min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_wireguard_1min_to_5min_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_wireguard_1min_to_5min_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_wireguard_1min_to_5min_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -8487,8 +9051,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_wireguard_1min_to_5min_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_wireguard_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_wireguard_5min_to_hourly(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_wireguard_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -8543,8 +9109,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_wireguard_5min_to_hourly(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_wireguard_5min_to_hourly_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_wireguard_5min_to_hourly_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_wireguard_5min_to_hourly_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -8583,8 +9151,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_wireguard_5min_to_hourly_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_wireguard_full_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_wireguard_full_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_wireguard_full_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -8627,8 +9197,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_wireguard_full_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_wireguard_hourly_to_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_wireguard_hourly_to_daily(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_wireguard_hourly_to_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -8683,8 +9255,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_wireguard_hourly_to_daily(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: backfill_wireguard_hourly_to_daily_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_wireguard_hourly_to_daily_range(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.backfill_wireguard_hourly_to_daily_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS bigint
@@ -8723,8 +9297,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_wireguard_hourly_to_daily_range(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO postgres;
+
 --
--- Name: backfill_wireguard_timeseries_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: backfill_wireguard_timeseries_to_1min(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.backfill_wireguard_timeseries_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) RETURNS TABLE(rows_aggregated bigint, execution_time_ms numeric)
@@ -8793,8 +9369,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.backfill_wireguard_timeseries_to_1min(p_start_time timestamp with time zone, p_end_time timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: calculate_data_quality_score(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: calculate_data_quality_score(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.calculate_data_quality_score() RETURNS trigger
@@ -8821,8 +9399,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.calculate_data_quality_score() OWNER TO postgres;
+
 --
--- Name: calculate_database_size_breakdown(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: calculate_database_size_breakdown(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.calculate_database_size_breakdown() RETURNS TABLE(table_name character varying, total_size_bytes bigint, total_size_mb integer, tier character varying)
@@ -8851,8 +9431,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.calculate_database_size_breakdown() OWNER TO privycs;
+
 --
--- Name: can_user_access_network(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: can_user_access_network(uuid, uuid); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.can_user_access_network(p_user_id uuid, p_network_id uuid) RETURNS boolean
@@ -8883,8 +9465,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.can_user_access_network(p_user_id uuid, p_network_id uuid) OWNER TO privycs;
+
 --
--- Name: can_user_access_network(character varying, uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: can_user_access_network(character varying, uuid); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.can_user_access_network(p_user_id character varying, p_network_id uuid) RETURNS boolean
@@ -8915,8 +9499,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.can_user_access_network(p_user_id character varying, p_network_id uuid) OWNER TO privycs;
+
 --
--- Name: check_single_active_overlay_provider(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: check_single_active_overlay_provider(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.check_single_active_overlay_provider() RETURNS trigger
@@ -8938,8 +9524,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.check_single_active_overlay_provider() OWNER TO privycs;
+
 --
--- Name: cleanup_agent_health_status(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_agent_health_status(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_agent_health_status() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -8984,8 +9572,18 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_agent_health_status() OWNER TO privycs;
+
 --
--- Name: cleanup_agent_logs(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION cleanup_agent_health_status(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.cleanup_agent_health_status() IS 'Deletes agent_health_status records older than non_aggregated_retention_days from config.
+Respects dry_run setting. Default: 90 days if config not found (aligned with 5-minute metrics).';
+
+
+--
+-- Name: cleanup_agent_logs(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_agent_logs() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9045,8 +9643,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_agent_logs() OWNER TO postgres;
+
 --
--- Name: cleanup_crowdsec_decisions(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_crowdsec_decisions(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_crowdsec_decisions() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9090,8 +9690,18 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_crowdsec_decisions() OWNER TO privycs;
+
 --
--- Name: cleanup_empty_partitions(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION cleanup_crowdsec_decisions(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.cleanup_crowdsec_decisions() IS 'Deletes crowdsec_decisions records older than non_aggregated_retention_days from config.
+Respects dry_run setting. Default: 730 days (2 years) if config not found.';
+
+
+--
+-- Name: cleanup_empty_partitions(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_empty_partitions() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9154,8 +9764,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_empty_partitions() OWNER TO postgres;
+
 --
--- Name: cleanup_expired_audit_events(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_expired_audit_events(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_expired_audit_events() RETURNS integer
@@ -9176,8 +9788,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_expired_audit_events() OWNER TO postgres;
+
 --
--- Name: cleanup_expired_oauth_states(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_expired_oauth_states(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_expired_oauth_states() RETURNS integer
@@ -9196,8 +9810,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_expired_oauth_states() OWNER TO privycs;
+
 --
--- Name: cleanup_fragmentation_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION cleanup_expired_oauth_states(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.cleanup_expired_oauth_states() IS 'Removes expired OAuth state entries for security and performance';
+
+
+--
+-- Name: cleanup_fragmentation_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_fragmentation_1min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9222,8 +9845,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_fragmentation_1min() OWNER TO privycs;
+
 --
--- Name: cleanup_fragmentation_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_fragmentation_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_fragmentation_5min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9248,8 +9873,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_fragmentation_5min() OWNER TO privycs;
+
 --
--- Name: cleanup_fragmentation_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_fragmentation_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_fragmentation_hourly() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9274,8 +9901,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_fragmentation_hourly() OWNER TO privycs;
+
 --
--- Name: cleanup_fragmentation_raw(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_fragmentation_raw(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_fragmentation_raw() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9302,8 +9931,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_fragmentation_raw() OWNER TO privycs;
+
 --
--- Name: cleanup_ipsec_connection_events(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_ipsec_connection_events(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_ipsec_connection_events() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9341,8 +9972,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_ipsec_connection_events() OWNER TO postgres;
+
 --
--- Name: cleanup_ipsec_interface_metrics_timeseries(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_ipsec_interface_metrics_timeseries(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_ipsec_interface_metrics_timeseries() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9380,8 +10013,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_ipsec_interface_metrics_timeseries() OWNER TO postgres;
+
 --
--- Name: cleanup_ipsec_traffic_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_ipsec_traffic_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_ipsec_traffic_1min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9399,8 +10034,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_ipsec_traffic_1min() OWNER TO privycs;
+
 --
--- Name: cleanup_ipsec_traffic_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_ipsec_traffic_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_ipsec_traffic_5min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9418,8 +10055,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_ipsec_traffic_5min() OWNER TO privycs;
+
 --
--- Name: cleanup_ipsec_traffic_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_ipsec_traffic_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_ipsec_traffic_hourly() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9437,8 +10076,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_ipsec_traffic_hourly() OWNER TO privycs;
+
 --
--- Name: cleanup_ipsec_traffic_timeseries(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_ipsec_traffic_timeseries(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_ipsec_traffic_timeseries() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9456,8 +10097,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_ipsec_traffic_timeseries() OWNER TO privycs;
+
 --
--- Name: cleanup_network_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_network_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_network_1min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9495,8 +10138,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_network_1min() OWNER TO privycs;
+
 --
--- Name: cleanup_network_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_network_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_network_5min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9534,8 +10179,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_network_5min() OWNER TO privycs;
+
 --
--- Name: cleanup_network_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_network_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_network_hourly() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9573,8 +10220,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_network_hourly() OWNER TO privycs;
+
 --
--- Name: cleanup_network_raw(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_network_raw(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_network_raw() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9612,8 +10261,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_network_raw() OWNER TO postgres;
+
 --
--- Name: cleanup_notification_event_history(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_notification_event_history(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_notification_event_history() RETURNS integer
@@ -9635,8 +10286,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_notification_event_history() OWNER TO privycs;
+
 --
--- Name: cleanup_old_dns_audit(integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_old_dns_audit(integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_old_dns_audit(retention_days integer DEFAULT 90) RETURNS integer
@@ -9654,8 +10307,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_old_dns_audit(retention_days integer) OWNER TO postgres;
+
 --
--- Name: cleanup_old_dns_metrics(integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION cleanup_old_dns_audit(retention_days integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.cleanup_old_dns_audit(retention_days integer) IS 'Cleanup function for DNS audit log retention policy';
+
+
+--
+-- Name: cleanup_old_dns_metrics(integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_old_dns_metrics(retention_days integer DEFAULT 30) RETURNS integer
@@ -9673,8 +10335,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_old_dns_metrics(retention_days integer) OWNER TO postgres;
+
 --
--- Name: cleanup_old_security_metrics(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION cleanup_old_dns_metrics(retention_days integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.cleanup_old_dns_metrics(retention_days integer) IS 'Cleanup function for DNS metrics retention policy';
+
+
+--
+-- Name: cleanup_old_security_metrics(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_old_security_metrics() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9733,8 +10404,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_old_security_metrics() OWNER TO postgres;
+
 --
--- Name: cleanup_old_server_metrics(integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_old_server_metrics(integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_old_server_metrics(retention_days integer DEFAULT 30) RETURNS integer
@@ -9754,8 +10427,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_old_server_metrics(retention_days integer) OWNER TO postgres;
+
 --
--- Name: cleanup_openvpn_client_events(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION cleanup_old_server_metrics(retention_days integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.cleanup_old_server_metrics(retention_days integer) IS 'Maintenance function to clean old metrics data (default: 30 days retention)';
+
+
+--
+-- Name: cleanup_openvpn_client_events(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_openvpn_client_events() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9793,8 +10475,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_openvpn_client_events() OWNER TO postgres;
+
 --
--- Name: cleanup_openvpn_interface_metrics_timeseries(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_openvpn_interface_metrics_timeseries(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_openvpn_interface_metrics_timeseries() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9832,8 +10516,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_openvpn_interface_metrics_timeseries() OWNER TO postgres;
+
 --
--- Name: cleanup_openvpn_traffic_1min(integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_openvpn_traffic_1min(integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_openvpn_traffic_1min(retention_days integer DEFAULT 7) RETURNS integer
@@ -9850,8 +10536,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_openvpn_traffic_1min(retention_days integer) OWNER TO postgres;
+
 --
--- Name: cleanup_openvpn_traffic_5min(integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_openvpn_traffic_5min(integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_openvpn_traffic_5min(retention_days integer DEFAULT 30) RETURNS integer
@@ -9868,8 +10556,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_openvpn_traffic_5min(retention_days integer) OWNER TO postgres;
+
 --
--- Name: cleanup_openvpn_traffic_hourly(integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_openvpn_traffic_hourly(integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_openvpn_traffic_hourly(retention_days integer DEFAULT 90) RETURNS integer
@@ -9886,8 +10576,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_openvpn_traffic_hourly(retention_days integer) OWNER TO postgres;
+
 --
--- Name: cleanup_openvpn_traffic_timeseries(integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_openvpn_traffic_timeseries(integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_openvpn_traffic_timeseries(retention_hours integer DEFAULT 24) RETURNS integer
@@ -9904,8 +10596,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_openvpn_traffic_timeseries(retention_hours integer) OWNER TO postgres;
+
 --
--- Name: cleanup_peer_traffic_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_peer_traffic_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_peer_traffic_1min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9943,8 +10637,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_peer_traffic_1min() OWNER TO privycs;
+
 --
--- Name: cleanup_peer_traffic_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_peer_traffic_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_peer_traffic_5min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -9982,8 +10678,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_peer_traffic_5min() OWNER TO privycs;
+
 --
--- Name: cleanup_peer_traffic_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_peer_traffic_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_peer_traffic_hourly() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10021,8 +10719,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_peer_traffic_hourly() OWNER TO privycs;
+
 --
--- Name: cleanup_peer_traffic_raw(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_peer_traffic_raw(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_peer_traffic_raw() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10064,8 +10764,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_peer_traffic_raw() OWNER TO privycs;
+
 --
--- Name: cleanup_posture_report_history(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_posture_report_history(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_posture_report_history() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10093,8 +10795,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_posture_report_history() OWNER TO postgres;
+
 --
--- Name: cleanup_security_metrics_common_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_security_metrics_common_daily(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_security_metrics_common_daily() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10132,8 +10836,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_security_metrics_common_daily() OWNER TO postgres;
+
 --
--- Name: cleanup_security_metrics_source_specific_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_security_metrics_source_specific_daily(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_security_metrics_source_specific_daily() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10171,8 +10877,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_security_metrics_source_specific_daily() OWNER TO postgres;
+
 --
--- Name: cleanup_site_gateway_latency_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_site_gateway_latency_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_site_gateway_latency_1min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10207,8 +10915,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_site_gateway_latency_1min() OWNER TO privycs;
+
 --
--- Name: cleanup_site_gateway_latency_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_site_gateway_latency_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_site_gateway_latency_5min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10243,8 +10953,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_site_gateway_latency_5min() OWNER TO privycs;
+
 --
--- Name: cleanup_site_gateway_latency_daily(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_site_gateway_latency_daily(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_site_gateway_latency_daily() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10279,8 +10991,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_site_gateway_latency_daily() OWNER TO privycs;
+
 --
--- Name: cleanup_site_gateway_latency_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_site_gateway_latency_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_site_gateway_latency_hourly() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10315,8 +11029,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_site_gateway_latency_hourly() OWNER TO privycs;
+
 --
--- Name: cleanup_site_gateway_latency_raw(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_site_gateway_latency_raw(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_site_gateway_latency_raw() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10352,8 +11068,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_site_gateway_latency_raw() OWNER TO privycs;
+
 --
--- Name: cleanup_stale_agent_routes(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_stale_agent_routes(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_stale_agent_routes() RETURNS integer
@@ -10371,8 +11089,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_stale_agent_routes() OWNER TO postgres;
+
 --
--- Name: cleanup_stale_shield_connections(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_stale_shield_connections(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_stale_shield_connections() RETURNS integer
@@ -10396,8 +11116,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_stale_shield_connections() OWNER TO privycs;
+
 --
--- Name: cleanup_suricata_alerts(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION cleanup_stale_shield_connections(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.cleanup_stale_shield_connections() IS 'Removes stale shield connections that have not been updated in over 10 minutes - should be called periodically (e.g., hourly via cron job)';
+
+
+--
+-- Name: cleanup_suricata_alerts(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_suricata_alerts() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10441,8 +11170,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_suricata_alerts() OWNER TO privycs;
+
 --
--- Name: cleanup_suricata_auto_bans(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION cleanup_suricata_alerts(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.cleanup_suricata_alerts() IS 'Deletes suricata_alerts records older than non_aggregated_retention_days from config.
+Respects dry_run setting from data_retention_config.
+Default: 730 days (2 years) if config not found.';
+
+
+--
+-- Name: cleanup_suricata_auto_bans(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_suricata_auto_bans() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10486,8 +11226,18 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_suricata_auto_bans() OWNER TO privycs;
+
 --
--- Name: cleanup_system_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION cleanup_suricata_auto_bans(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.cleanup_suricata_auto_bans() IS 'Deletes suricata_auto_bans records older than non_aggregated_retention_days from config.
+Respects dry_run setting. Default: 730 days (2 years) if config not found.';
+
+
+--
+-- Name: cleanup_system_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_system_1min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10525,8 +11275,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_system_1min() OWNER TO privycs;
+
 --
--- Name: cleanup_system_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_system_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_system_5min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10564,8 +11316,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_system_5min() OWNER TO privycs;
+
 --
--- Name: cleanup_system_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_system_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_system_hourly() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10603,8 +11357,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_system_hourly() OWNER TO privycs;
+
 --
--- Name: cleanup_system_raw(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_system_raw(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_system_raw() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10642,8 +11398,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_system_raw() OWNER TO postgres;
+
 --
--- Name: cleanup_traffic_flows_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_traffic_flows_1min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_traffic_flows_1min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10671,8 +11429,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_traffic_flows_1min() OWNER TO postgres;
+
 --
--- Name: cleanup_traffic_flows_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_traffic_flows_5min(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_traffic_flows_5min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10700,8 +11460,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_traffic_flows_5min() OWNER TO postgres;
+
 --
--- Name: cleanup_traffic_flows_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_traffic_flows_hourly(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_traffic_flows_hourly() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10729,8 +11491,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_traffic_flows_hourly() OWNER TO postgres;
+
 --
--- Name: cleanup_traffic_flows_raw(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_traffic_flows_raw(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_traffic_flows_raw() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10758,8 +11522,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_traffic_flows_raw() OWNER TO postgres;
+
 --
--- Name: cleanup_wireguard_1min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_wireguard_1min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_wireguard_1min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10797,8 +11563,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_wireguard_1min() OWNER TO privycs;
+
 --
--- Name: cleanup_wireguard_5min(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_wireguard_5min(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_wireguard_5min() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10836,8 +11604,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_wireguard_5min() OWNER TO privycs;
+
 --
--- Name: cleanup_wireguard_hourly(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_wireguard_hourly(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.cleanup_wireguard_hourly() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10875,8 +11645,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_wireguard_hourly() OWNER TO privycs;
+
 --
--- Name: cleanup_wireguard_peer_events(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_wireguard_peer_events(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_wireguard_peer_events() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10914,8 +11686,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_wireguard_peer_events() OWNER TO postgres;
+
 --
--- Name: cleanup_wireguard_raw(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cleanup_wireguard_raw(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.cleanup_wireguard_raw() RETURNS TABLE(rows_deleted integer, time_taken interval)
@@ -10953,8 +11727,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.cleanup_wireguard_raw() OWNER TO postgres;
+
 --
--- Name: create_agent_logs_partition(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: create_agent_logs_partition(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.create_agent_logs_partition() RETURNS void
@@ -10990,8 +11766,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.create_agent_logs_partition() OWNER TO privycs;
+
 --
--- Name: create_overlay_endpoint_history_partition(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: create_overlay_endpoint_history_partition(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.create_overlay_endpoint_history_partition() RETURNS void
@@ -11027,8 +11805,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.create_overlay_endpoint_history_partition() OWNER TO privycs;
+
 --
--- Name: create_storage_snapshot(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: create_storage_snapshot(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.create_storage_snapshot() RETURNS TABLE(result_date date, result_size_mb integer, result_tables_captured integer)
@@ -11120,8 +11900,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.create_storage_snapshot() OWNER TO privycs;
+
 --
--- Name: delete_old_agent_logs_tiered(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: delete_old_agent_logs_tiered(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.delete_old_agent_logs_tiered() RETURNS TABLE(level character varying, deleted_count bigint)
@@ -11166,8 +11948,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.delete_old_agent_logs_tiered() OWNER TO privycs;
+
 --
--- Name: delete_old_interface_config_imports(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: delete_old_interface_config_imports(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.delete_old_interface_config_imports() RETURNS TABLE(status character varying, deleted_count bigint)
@@ -11196,8 +11980,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.delete_old_interface_config_imports() OWNER TO privycs;
+
 --
--- Name: delete_old_overlay_endpoint_history(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: delete_old_overlay_endpoint_history(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.delete_old_overlay_endpoint_history() RETURNS TABLE(retention_period text, deleted_count bigint)
@@ -11217,8 +12003,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.delete_old_overlay_endpoint_history() OWNER TO privycs;
+
 --
--- Name: ensure_single_default_smtp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: ensure_single_default_smtp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.ensure_single_default_smtp() RETURNS trigger
@@ -11238,8 +12026,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.ensure_single_default_smtp() OWNER TO privycs;
+
 --
--- Name: expire_crowdsec_decisions(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: expire_crowdsec_decisions(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.expire_crowdsec_decisions() RETURNS void
@@ -11256,8 +12046,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.expire_crowdsec_decisions() OWNER TO privycs;
+
 --
--- Name: find_clients_on_unhealthy_exits(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: find_clients_on_unhealthy_exits(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.find_clients_on_unhealthy_exits() RETURNS TABLE(client_protocol character varying, client_id integer, client_name character varying, agent_id character varying, current_exit_protocol character varying, current_exit_id integer, current_exit_name character varying, routing_policy character varying, protocol_preference character varying)
@@ -11461,8 +12253,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.find_clients_on_unhealthy_exits() OWNER TO privycs;
+
 --
--- Name: get_active_aggregation_config(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION find_clients_on_unhealthy_exits(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.find_clients_on_unhealthy_exits() IS 'Finds all clients (WG/OVPN/IPSec) currently routed through unhealthy exits';
+
+
+--
+-- Name: get_active_aggregation_config(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.get_active_aggregation_config() RETURNS TABLE(id integer, enabled boolean, timeseries_1min_interval_minutes integer, one_min_5min_interval_minutes integer, five_min_hourly_interval_minutes integer)
@@ -11484,8 +12285,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_active_aggregation_config() OWNER TO postgres;
+
 --
--- Name: get_active_retention_config(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: get_active_retention_config(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_active_retention_config() RETURNS TABLE(preset character varying, raw_retention_hours integer, one_min_retention_days integer, five_min_retention_days integer, hourly_retention_days integer, enabled boolean, updated_at timestamp with time zone, updated_by character varying)
@@ -11510,8 +12313,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_active_retention_config() OWNER TO privycs;
+
 --
--- Name: get_active_snapshot_config(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: get_active_snapshot_config(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.get_active_snapshot_config() RETURNS TABLE(interval_minutes integer, enabled boolean, updated_at timestamp with time zone, updated_by character varying)
@@ -11532,8 +12337,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_active_snapshot_config() OWNER TO postgres;
+
 --
--- Name: get_best_provider_peer(integer, character varying, character varying); Type: FUNCTION; Schema: public; Owner: -
+-- Name: get_best_provider_peer(integer, character varying, character varying); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.get_best_provider_peer(p_provider_interface_id integer, p_policy character varying, p_country_code character varying DEFAULT NULL::character varying) RETURNS integer
@@ -11596,8 +12403,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_best_provider_peer(p_provider_interface_id integer, p_policy character varying, p_country_code character varying) OWNER TO postgres;
+
 --
--- Name: get_best_unified_exit(character varying, character varying, character varying, character varying, character varying); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION get_best_provider_peer(p_provider_interface_id integer, p_policy character varying, p_country_code character varying); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.get_best_provider_peer(p_provider_interface_id integer, p_policy character varying, p_country_code character varying) IS 'Returns the best provider peer ID based on routing policy';
+
+
+--
+-- Name: get_best_unified_exit(character varying, character varying, character varying, character varying, character varying); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_best_unified_exit(p_agent_id character varying, p_policy character varying, p_preferred_type character varying DEFAULT 'any'::character varying, p_country_code character varying DEFAULT NULL::character varying, p_region_code character varying DEFAULT NULL::character varying) RETURNS TABLE(exit_type character varying, exit_id integer, exit_name character varying, country_code character varying, latency_ms integer)
@@ -11651,8 +12467,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_best_unified_exit(p_agent_id character varying, p_policy character varying, p_preferred_type character varying, p_country_code character varying, p_region_code character varying) OWNER TO privycs;
+
 --
--- Name: get_client_routing_assignment(integer, character varying); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION get_best_unified_exit(p_agent_id character varying, p_policy character varying, p_preferred_type character varying, p_country_code character varying, p_region_code character varying); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.get_best_unified_exit(p_agent_id character varying, p_policy character varying, p_preferred_type character varying, p_country_code character varying, p_region_code character varying) IS 'Returns optimal exit based on routing policy, supporting both WireGuard and OpenVPN';
+
+
+--
+-- Name: get_client_routing_assignment(integer, character varying); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_client_routing_assignment(p_client_id integer, p_client_protocol character varying) RETURNS TABLE(exit_protocol character varying, exit_id integer, exit_name character varying, routing_policy character varying, namespace character varying, veth_host character varying, veth_ns character varying)
@@ -11700,8 +12525,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_client_routing_assignment(p_client_id integer, p_client_protocol character varying) OWNER TO privycs;
+
 --
--- Name: get_exit_provider_interfaces(character varying, character varying); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION get_client_routing_assignment(p_client_id integer, p_client_protocol character varying); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.get_client_routing_assignment(p_client_id integer, p_client_protocol character varying) IS 'Returns current routing assignment for a client (WireGuard, OpenVPN, or IPSec)';
+
+
+--
+-- Name: get_exit_provider_interfaces(character varying, character varying); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_exit_provider_interfaces(p_exit_id character varying, p_exit_vpn_type character varying) RETURNS TABLE(interface_id integer, interface_vpn_type character varying, interface_name character varying, agent_id character varying, priority integer, weight integer, enabled boolean)
@@ -11733,8 +12567,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_exit_provider_interfaces(p_exit_id character varying, p_exit_vpn_type character varying) OWNER TO privycs;
+
 --
--- Name: get_kill_switch_for_interface(integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION get_exit_provider_interfaces(p_exit_id character varying, p_exit_vpn_type character varying); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.get_exit_provider_interfaces(p_exit_id character varying, p_exit_vpn_type character varying) IS 'Returns all provider interfaces that have a specific exit assigned';
+
+
+--
+-- Name: get_kill_switch_for_interface(integer); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_kill_switch_for_interface(p_interface_id integer) RETURNS TABLE(id uuid, enabled boolean, mode character varying, allow_lan boolean, allow_loopback boolean, allowed_subnets jsonb, blocked_subnets jsonb, leak_protection boolean, ipv6_protection boolean, dns_leak_protection boolean, active boolean)
@@ -11762,8 +12605,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_kill_switch_for_interface(p_interface_id integer) OWNER TO privycs;
+
 --
--- Name: get_next_routing_table_number(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: get_next_routing_table_number(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_next_routing_table_number() RETURNS integer
@@ -11781,8 +12626,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_next_routing_table_number() OWNER TO privycs;
+
 --
--- Name: get_provider_interface_exits(integer, character varying, boolean, boolean); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION get_next_routing_table_number(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.get_next_routing_table_number() IS 'Returns next available routing table number in 6000-6999 range';
+
+
+--
+-- Name: get_provider_interface_exits(integer, character varying, boolean, boolean); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_provider_interface_exits(p_interface_id integer, p_interface_vpn_type character varying, p_only_enabled boolean DEFAULT true, p_only_healthy boolean DEFAULT false) RETURNS TABLE(exit_id character varying, exit_vpn_type character varying, exit_name character varying, country_code character varying, endpoint character varying, health_status character varying, latency_ms integer, priority integer, weight integer, network_namespace character varying)
@@ -11836,8 +12690,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_provider_interface_exits(p_interface_id integer, p_interface_vpn_type character varying, p_only_enabled boolean, p_only_healthy boolean) OWNER TO privycs;
+
 --
--- Name: get_retention_policy_compliance(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION get_provider_interface_exits(p_interface_id integer, p_interface_vpn_type character varying, p_only_enabled boolean, p_only_healthy boolean); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.get_provider_interface_exits(p_interface_id integer, p_interface_vpn_type character varying, p_only_enabled boolean, p_only_healthy boolean) IS 'Returns all exits assigned to a provider interface. WireGuard exits are from wireguard_peers table.';
+
+
+--
+-- Name: get_retention_policy_compliance(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_retention_policy_compliance() RETURNS TABLE(table_name text, retention_days integer, aggregation_tier text, total_rows bigint, rows_to_cleanup bigint, cleanup_percentage numeric, oldest_record timestamp with time zone, newest_record timestamp with time zone, last_cleanup_at timestamp with time zone, enabled boolean)
@@ -11979,8 +12842,19 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_retention_policy_compliance() OWNER TO privycs;
+
 --
--- Name: get_threshold_preset_defaults(text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION get_retention_policy_compliance(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.get_retention_policy_compliance() IS 'Dynamically queries all enabled retention policy tables to calculate compliance metrics.
+Handles both raw tables (timestamp column) and aggregated tables (time column).
+Returns compliance data including total rows, rows to cleanup, oldest/newest records.';
+
+
+--
+-- Name: get_threshold_preset_defaults(text); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_threshold_preset_defaults(preset text) RETURNS jsonb
@@ -12053,8 +12927,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_threshold_preset_defaults(preset text) OWNER TO privycs;
+
 --
--- Name: get_unified_vpn_interface_stats(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: get_unified_vpn_interface_stats(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.get_unified_vpn_interface_stats() RETURNS TABLE(total_interfaces bigint, active_interfaces bigint, wireguard_count bigint, openvpn_count bigint, ipsec_count bigint, total_connections bigint, connected_connections bigint)
@@ -12074,8 +12950,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_unified_vpn_interface_stats() OWNER TO postgres;
+
 --
--- Name: get_user_network_access_combined(character varying); Type: FUNCTION; Schema: public; Owner: -
+-- Name: get_user_network_access_combined(character varying); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_user_network_access_combined(p_user_id character varying) RETURNS TABLE(network_id uuid, network_name character varying, network_cidr cidr, access_type character varying, allowed_protocols text[], allowed_ports integer[], denied_ports integer[], expires_at timestamp with time zone, priority_level integer, source_type character varying, source_id uuid)
@@ -12144,8 +13022,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_user_network_access_combined(p_user_id character varying) OWNER TO privycs;
+
 --
--- Name: get_user_settings(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION get_user_network_access_combined(p_user_id character varying); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.get_user_network_access_combined(p_user_id character varying) IS 'Get combined network access for user (direct grants take precedence over group grants)';
+
+
+--
+-- Name: get_user_settings(uuid); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_user_settings(p_user_id uuid) RETURNS TABLE(theme character varying, language character varying, date_format character varying, time_format character varying, timezone character varying, week_start character varying, session_timeout integer, two_factor_enabled boolean, login_notifications boolean, email_notifications jsonb, desktop_notifications boolean, sound_enabled boolean, sidebar_collapsed boolean, dashboard_layout character varying, table_density character varying, items_per_page integer, default_vpn_protocol character varying, auto_connect boolean, kill_switch boolean, telemetry_enabled boolean, analytics_enabled boolean, color_theme character varying, user_color_themes jsonb, ui_theme_dark character varying, ui_theme_light character varying, ui_mode character varying, ui_custom_colors jsonb, user_ui_themes jsonb)
@@ -12195,8 +13082,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_user_settings(p_user_id uuid) OWNER TO privycs;
+
 --
--- Name: get_user_settings_v2(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: get_user_settings_v2(uuid); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.get_user_settings_v2(p_user_id uuid) RETURNS TABLE(theme character varying, language character varying, date_format character varying, time_format character varying, timezone character varying, week_start character varying, session_timeout integer, two_factor_enabled boolean, login_notifications boolean, email_notifications jsonb, desktop_notifications boolean, sound_enabled boolean, sidebar_collapsed boolean, dashboard_layout character varying, table_density character varying, items_per_page integer, default_vpn_protocol character varying, auto_connect boolean, kill_switch boolean, telemetry_enabled boolean, analytics_enabled boolean, pushover_enabled boolean, pushover_device character varying, pushover_priority integer, pushover_sound character varying, pushover_verified_at timestamp with time zone, pushover_notifications jsonb)
@@ -12252,8 +13141,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.get_user_settings_v2(p_user_id uuid) OWNER TO privycs;
+
 --
--- Name: rebuild_peer_traffic_aggregations(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: rebuild_peer_traffic_aggregations(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.rebuild_peer_traffic_aggregations() RETURNS void
@@ -12378,8 +13269,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.rebuild_peer_traffic_aggregations() OWNER TO privycs;
+
 --
--- Name: resolve_user_access(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: resolve_user_access(uuid, uuid); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.resolve_user_access(p_user_id uuid, p_network_id uuid) RETURNS TABLE(grant_id uuid, access_type character varying, allowed_protocols text[], allowed_ports integer[], denied_ports integer[], priority integer, source character varying)
@@ -12427,8 +13320,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.resolve_user_access(p_user_id uuid, p_network_id uuid) OWNER TO privycs;
+
 --
--- Name: resolve_user_access(character varying, uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: resolve_user_access(character varying, uuid); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.resolve_user_access(p_user_id character varying, p_network_id uuid) RETURNS TABLE(grant_id uuid, access_type character varying, allowed_protocols text[], allowed_ports integer[], denied_ports integer[], priority integer, source character varying)
@@ -12476,8 +13371,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.resolve_user_access(p_user_id character varying, p_network_id uuid) OWNER TO privycs;
+
 --
--- Name: set_audit_retention(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: set_audit_retention(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.set_audit_retention() RETURNS trigger
@@ -12492,8 +13389,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.set_audit_retention() OWNER TO postgres;
+
 --
--- Name: time_bucket(interval, timestamp without time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: time_bucket(interval, timestamp without time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.time_bucket(bucket_width interval, ts timestamp without time zone) RETURNS timestamp without time zone
@@ -12512,8 +13411,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.time_bucket(bucket_width interval, ts timestamp without time zone) OWNER TO privycs;
+
 --
--- Name: time_bucket(interval, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+-- Name: time_bucket(interval, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.time_bucket(bucket_width interval, ts timestamp with time zone) RETURNS timestamp with time zone
@@ -12532,8 +13433,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.time_bucket(bucket_width interval, ts timestamp with time zone) OWNER TO privycs;
+
 --
--- Name: update_access_control_matrix_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION time_bucket(bucket_width interval, ts timestamp with time zone); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.time_bucket(bucket_width interval, ts timestamp with time zone) IS 'Bucket timestamps into specified intervals - PostgreSQL native implementation compatible with TimescaleDB API';
+
+
+--
+-- Name: update_access_control_matrix_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_access_control_matrix_updated_at() RETURNS trigger
@@ -12546,8 +13456,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_access_control_matrix_updated_at() OWNER TO privycs;
+
 --
--- Name: update_aggregation_config_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_aggregation_config_timestamp(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_aggregation_config_timestamp() RETURNS trigger
@@ -12560,8 +13472,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_aggregation_config_timestamp() OWNER TO postgres;
+
 --
--- Name: update_aggregation_worker_status(boolean, character varying, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_aggregation_worker_status(boolean, character varying, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_aggregation_worker_status(p_enabled boolean, p_updated_by character varying, p_change_reason text) RETURNS integer
@@ -12598,8 +13512,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_aggregation_worker_status(p_enabled boolean, p_updated_by character varying, p_change_reason text) OWNER TO postgres;
+
 --
--- Name: update_commands_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_commands_updated_at(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_commands_updated_at() RETURNS trigger
@@ -12612,8 +13528,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_commands_updated_at() OWNER TO postgres;
+
 --
--- Name: update_dns_config_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_dns_config_timestamp(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_dns_config_timestamp() RETURNS trigger
@@ -12627,8 +13545,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_dns_config_timestamp() OWNER TO postgres;
+
 --
--- Name: update_exit_pool_member_count(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_exit_pool_member_count(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_exit_pool_member_count() RETURNS trigger
@@ -12657,8 +13577,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_exit_pool_member_count() OWNER TO privycs;
+
 --
--- Name: update_exit_pool_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_exit_pool_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_exit_pool_updated_at() RETURNS trigger
@@ -12671,8 +13593,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_exit_pool_updated_at() OWNER TO privycs;
+
 --
--- Name: update_global_dns_settings_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_global_dns_settings_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_global_dns_settings_updated_at() RETURNS trigger
@@ -12685,8 +13609,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_global_dns_settings_updated_at() OWNER TO privycs;
+
 --
--- Name: update_ipsec_conn_templates_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_ipsec_conn_templates_timestamp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_ipsec_conn_templates_timestamp() RETURNS trigger
@@ -12699,8 +13625,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_ipsec_conn_templates_timestamp() OWNER TO privycs;
+
 --
--- Name: update_ipsec_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_ipsec_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_ipsec_updated_at() RETURNS trigger
@@ -12713,8 +13641,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_ipsec_updated_at() OWNER TO privycs;
+
 --
--- Name: update_network_groups_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_network_groups_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_network_groups_updated_at() RETURNS trigger
@@ -12727,8 +13657,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_network_groups_updated_at() OWNER TO privycs;
+
 --
--- Name: update_notification_thresholds_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_notification_thresholds_timestamp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_notification_thresholds_timestamp() RETURNS trigger
@@ -12741,8 +13673,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_notification_thresholds_timestamp() OWNER TO privycs;
+
 --
--- Name: update_oauth_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_oauth_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_oauth_updated_at() RETURNS trigger
@@ -12755,8 +13689,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_oauth_updated_at() OWNER TO privycs;
+
 --
--- Name: update_openvpn_exit_template_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_openvpn_exit_template_updated_at(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_openvpn_exit_template_updated_at() RETURNS trigger
@@ -12769,8 +13705,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_openvpn_exit_template_updated_at() OWNER TO postgres;
+
 --
--- Name: update_openvpn_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_openvpn_updated_at(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_openvpn_updated_at() RETURNS trigger
@@ -12783,8 +13721,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_openvpn_updated_at() OWNER TO postgres;
+
 --
--- Name: update_overlay_bypass_networks_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_overlay_bypass_networks_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_overlay_bypass_networks_updated_at() RETURNS trigger
@@ -12797,8 +13737,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_overlay_bypass_networks_updated_at() OWNER TO privycs;
+
 --
--- Name: update_overlay_provider_interface_exits_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_overlay_provider_interface_exits_timestamp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_overlay_provider_interface_exits_timestamp() RETURNS trigger
@@ -12811,8 +13753,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_overlay_provider_interface_exits_timestamp() OWNER TO privycs;
+
 --
--- Name: update_overlay_providers_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_overlay_providers_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_overlay_providers_updated_at() RETURNS trigger
@@ -12825,8 +13769,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_overlay_providers_updated_at() OWNER TO privycs;
+
 --
--- Name: update_overlay_routing_policies_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_overlay_routing_policies_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_overlay_routing_policies_updated_at() RETURNS trigger
@@ -12839,8 +13785,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_overlay_routing_policies_updated_at() OWNER TO privycs;
+
 --
--- Name: update_overlay_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_overlay_timestamp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_overlay_timestamp() RETURNS trigger
@@ -12853,8 +13801,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_overlay_timestamp() OWNER TO privycs;
+
 --
--- Name: update_overlay_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_overlay_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_overlay_updated_at() RETURNS trigger
@@ -12867,8 +13817,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_overlay_updated_at() OWNER TO privycs;
+
 --
--- Name: update_peer_routing_rules_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_peer_routing_rules_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_peer_routing_rules_updated_at() RETURNS trigger
@@ -12881,8 +13833,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_peer_routing_rules_updated_at() OWNER TO privycs;
+
 --
--- Name: update_retention_config_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_retention_config_timestamp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_retention_config_timestamp() RETURNS trigger
@@ -12895,8 +13849,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_retention_config_timestamp() OWNER TO privycs;
+
 --
--- Name: update_retention_policy_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_retention_policy_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_retention_policy_updated_at() RETURNS trigger
@@ -12909,8 +13865,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_retention_policy_updated_at() OWNER TO privycs;
+
 --
--- Name: update_routing_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION update_retention_policy_updated_at(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.update_retention_policy_updated_at() IS 'Automatically updates the updated_at timestamp when retention policy is modified';
+
+
+--
+-- Name: update_routing_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_routing_updated_at() RETURNS trigger
@@ -12923,8 +13888,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_routing_updated_at() OWNER TO privycs;
+
 --
--- Name: update_shield_connection_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_shield_connection_timestamp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_shield_connection_timestamp() RETURNS trigger
@@ -12937,8 +13904,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_shield_connection_timestamp() OWNER TO privycs;
+
 --
--- Name: update_shield_provider_link_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION update_shield_connection_timestamp(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.update_shield_connection_timestamp() IS 'Automatically updates updated_at timestamp on shield connection modifications';
+
+
+--
+-- Name: update_shield_provider_link_timestamp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_shield_provider_link_timestamp() RETURNS trigger
@@ -12951,8 +13927,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_shield_provider_link_timestamp() OWNER TO privycs;
+
 --
--- Name: update_sla_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_sla_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_sla_updated_at() RETURNS trigger
@@ -12965,8 +13943,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_sla_updated_at() OWNER TO privycs;
+
 --
--- Name: update_smtp_configurations_updated_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_smtp_configurations_updated_at(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_smtp_configurations_updated_at() RETURNS trigger
@@ -12979,8 +13959,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_smtp_configurations_updated_at() OWNER TO privycs;
+
 --
--- Name: update_snapshot_applied_at(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_snapshot_applied_at(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_snapshot_applied_at() RETURNS trigger
@@ -12998,8 +13980,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_snapshot_applied_at() OWNER TO postgres;
+
 --
--- Name: update_snapshot_interval(integer, character varying, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_snapshot_interval(integer, character varying, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_snapshot_interval(p_interval_minutes integer, p_updated_by character varying, p_change_reason text DEFAULT NULL::text) RETURNS TABLE(success boolean, message text, old_interval integer, new_interval integer)
@@ -13071,8 +14055,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_snapshot_interval(p_interval_minutes integer, p_updated_by character varying, p_change_reason text) OWNER TO postgres;
+
 --
--- Name: update_threat_intel_settings_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_threat_intel_settings_timestamp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_threat_intel_settings_timestamp() RETURNS trigger
@@ -13085,8 +14071,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_threat_intel_settings_timestamp() OWNER TO privycs;
+
 --
--- Name: update_timestamp(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_timestamp(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_timestamp() RETURNS trigger
@@ -13099,8 +14087,17 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_timestamp() OWNER TO privycs;
+
 --
--- Name: update_updated_at_column(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: FUNCTION update_timestamp(); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.update_timestamp() IS 'Automatically update updated_at timestamp on row modification';
+
+
+--
+-- Name: update_updated_at_column(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_updated_at_column() RETURNS trigger
@@ -13113,8 +14110,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_updated_at_column() OWNER TO postgres;
+
 --
--- Name: update_user_settings(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_user_settings(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.update_user_settings(p_user_id uuid, p_settings jsonb) RETURNS boolean
@@ -13163,8 +14162,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_user_settings(p_user_id uuid, p_settings jsonb) OWNER TO privycs;
+
 --
--- Name: update_user_settings(character varying, jsonb); Type: FUNCTION; Schema: public; Owner: -
+-- Name: update_user_settings(character varying, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
 CREATE FUNCTION public.update_user_settings(p_user_id character varying, p_settings jsonb) RETURNS boolean
@@ -13207,8 +14208,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.update_user_settings(p_user_id character varying, p_settings jsonb) OWNER TO postgres;
+
 --
--- Name: validate_config_import_fields(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: validate_config_import_fields(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.validate_config_import_fields() RETURNS trigger
@@ -13235,8 +14238,10 @@ END;
 $$;
 
 
+ALTER FUNCTION public.validate_config_import_fields() OWNER TO privycs;
+
 --
--- Name: validate_country_codes_in_policy(); Type: FUNCTION; Schema: public; Owner: -
+-- Name: validate_country_codes_in_policy(); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.validate_country_codes_in_policy() RETURNS trigger
@@ -13271,8 +14276,10 @@ END;
 $_$;
 
 
+ALTER FUNCTION public.validate_country_codes_in_policy() OWNER TO privycs;
+
 --
--- Name: validate_shield_provider_link(character varying, integer, character varying, integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: validate_shield_provider_link(character varying, integer, character varying, integer); Type: FUNCTION; Schema: public; Owner: privycs
 --
 
 CREATE FUNCTION public.validate_shield_provider_link(p_shield_type character varying, p_shield_id integer, p_provider_type character varying, p_provider_id integer) RETURNS TABLE(is_valid boolean, error_message text, shield_subnet character varying, provider_namespace character varying)
@@ -13330,12 +14337,21 @@ END;
 $$;
 
 
+ALTER FUNCTION public.validate_shield_provider_link(p_shield_type character varying, p_shield_id integer, p_provider_type character varying, p_provider_id integer) OWNER TO privycs;
+
+--
+-- Name: FUNCTION validate_shield_provider_link(p_shield_type character varying, p_shield_id integer, p_provider_type character varying, p_provider_id integer); Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON FUNCTION public.validate_shield_provider_link(p_shield_type character varying, p_shield_id integer, p_provider_type character varying, p_provider_id integer) IS 'Validates shield-provider link configuration before creation';
+
+
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
 
 --
--- Name: access_control_matrix; Type: TABLE; Schema: public; Owner: -
+-- Name: access_control_matrix; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.access_control_matrix (
@@ -13367,8 +14383,10 @@ CREATE TABLE public.access_control_matrix (
 );
 
 
+ALTER TABLE public.access_control_matrix OWNER TO privycs;
+
 --
--- Name: agent_apply_actions; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_apply_actions; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_apply_actions (
@@ -13387,8 +14405,17 @@ CREATE TABLE public.agent_apply_actions (
 );
 
 
+ALTER TABLE public.agent_apply_actions OWNER TO postgres;
+
 --
--- Name: agent_apply_actions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE agent_apply_actions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.agent_apply_actions IS 'Operational audit log of agent apply actions';
+
+
+--
+-- Name: agent_apply_actions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.agent_apply_actions_id_seq
@@ -13400,15 +14427,17 @@ CREATE SEQUENCE public.agent_apply_actions_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_apply_actions_id_seq OWNER TO postgres;
+
 --
--- Name: agent_apply_actions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_apply_actions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.agent_apply_actions_id_seq OWNED BY public.agent_apply_actions.id;
 
 
 --
--- Name: agent_config_drift; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_config_drift; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_config_drift (
@@ -13429,8 +14458,17 @@ CREATE TABLE public.agent_config_drift (
 );
 
 
+ALTER TABLE public.agent_config_drift OWNER TO postgres;
+
 --
--- Name: agent_config_drift_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE agent_config_drift; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.agent_config_drift IS 'Drift detection tracking with resolution workflow';
+
+
+--
+-- Name: agent_config_drift_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.agent_config_drift_id_seq
@@ -13442,15 +14480,17 @@ CREATE SEQUENCE public.agent_config_drift_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_config_drift_id_seq OWNER TO postgres;
+
 --
--- Name: agent_config_drift_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_config_drift_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.agent_config_drift_id_seq OWNED BY public.agent_config_drift.id;
 
 
 --
--- Name: agent_config_history; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_config_history; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_config_history (
@@ -13468,8 +14508,17 @@ CREATE TABLE public.agent_config_history (
 );
 
 
+ALTER TABLE public.agent_config_history OWNER TO postgres;
+
 --
--- Name: agent_config_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE agent_config_history; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.agent_config_history IS 'Audit trail and rollback capability for configuration changes';
+
+
+--
+-- Name: agent_config_history_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.agent_config_history_id_seq
@@ -13481,15 +14530,17 @@ CREATE SEQUENCE public.agent_config_history_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_config_history_id_seq OWNER TO postgres;
+
 --
--- Name: agent_config_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_config_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.agent_config_history_id_seq OWNED BY public.agent_config_history.id;
 
 
 --
--- Name: agent_config_modules; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_config_modules; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_config_modules (
@@ -13511,8 +14562,17 @@ CREATE TABLE public.agent_config_modules (
 );
 
 
+ALTER TABLE public.agent_config_modules OWNER TO postgres;
+
 --
--- Name: agent_config_modules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE agent_config_modules; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.agent_config_modules IS 'Modular configuration storage with desired/actual/pending states';
+
+
+--
+-- Name: agent_config_modules_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.agent_config_modules_id_seq
@@ -13524,15 +14584,17 @@ CREATE SEQUENCE public.agent_config_modules_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_config_modules_id_seq OWNER TO postgres;
+
 --
--- Name: agent_config_modules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_config_modules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.agent_config_modules_id_seq OWNED BY public.agent_config_modules.id;
 
 
 --
--- Name: agent_configurations; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_configurations; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_configurations (
@@ -13572,8 +14634,101 @@ CREATE TABLE public.agent_configurations (
 );
 
 
+ALTER TABLE public.agent_configurations OWNER TO postgres;
+
 --
--- Name: agent_configurations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE agent_configurations; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.agent_configurations IS 'Central agent configuration reference with global settings';
+
+
+--
+-- Name: COLUMN agent_configurations.public_ipv4; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.public_ipv4 IS 'Public IPv4 address for WireGuard endpoint configuration';
+
+
+--
+-- Name: COLUMN agent_configurations.public_ipv6; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.public_ipv6 IS 'Public IPv6 address for WireGuard endpoint configuration';
+
+
+--
+-- Name: COLUMN agent_configurations.public_fqdn; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.public_fqdn IS 'Public FQDN for WireGuard endpoint configuration';
+
+
+--
+-- Name: COLUMN agent_configurations.endpoint_preference; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.endpoint_preference IS 'Preferred endpoint type: auto, ipv4, ipv6, fqdn';
+
+
+--
+-- Name: COLUMN agent_configurations.metrics_collection_interval; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.metrics_collection_interval IS 'Interval for collecting system metrics (CPU, RAM, disk). Default: 2s';
+
+
+--
+-- Name: COLUMN agent_configurations.vpn_monitor_interval; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.vpn_monitor_interval IS 'VPN config change detection interval (WireGuard + OpenVPN). Detects manual changes to config files and syncs with database.';
+
+
+--
+-- Name: COLUMN agent_configurations.crowdsec_report_interval; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.crowdsec_report_interval IS 'Interval for reporting CrowdSec alerts and decisions to gateway. Default: 5m';
+
+
+--
+-- Name: COLUMN agent_configurations.firewall_drift_check_interval; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.firewall_drift_check_interval IS 'Interval for checking firewall configuration drift. Default: 30s';
+
+
+--
+-- Name: COLUMN agent_configurations.overlay_veth_base_subnet; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.overlay_veth_base_subnet IS 'Base subnet for overlay namespace veth pairs (default: 10.200.0.0/16)';
+
+
+--
+-- Name: COLUMN agent_configurations.overlay_veth_prefix_length; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.overlay_veth_prefix_length IS 'Prefix length for individual veth subnets (default: 30 = /30 subnets)';
+
+
+--
+-- Name: COLUMN agent_configurations.vpn_traffic_metrics_interval; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.vpn_traffic_metrics_interval IS 'VPN traffic metrics collection interval. Collects TransferRX/TX for WireGuard Shield and bytes_sent/received for OpenVPN clients.';
+
+
+--
+-- Name: COLUMN agent_configurations.overlay_health_check_interval; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.agent_configurations.overlay_health_check_interval IS 'Overlay exit health check and recovery interval. Monitors WireGuard and OpenVPN overlay exits, collects latency and traffic metrics, triggers auto-recovery.';
+
+
+--
+-- Name: agent_configurations_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.agent_configurations_id_seq
@@ -13585,15 +14740,17 @@ CREATE SEQUENCE public.agent_configurations_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_configurations_id_seq OWNER TO postgres;
+
 --
--- Name: agent_configurations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_configurations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.agent_configurations_id_seq OWNED BY public.agent_configurations.id;
 
 
 --
--- Name: agent_credentials; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_credentials; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_credentials (
@@ -13608,8 +14765,10 @@ CREATE TABLE public.agent_credentials (
 );
 
 
+ALTER TABLE public.agent_credentials OWNER TO postgres;
+
 --
--- Name: agent_credentials_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: agent_credentials_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.agent_credentials_id_seq
@@ -13621,15 +14780,17 @@ CREATE SEQUENCE public.agent_credentials_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_credentials_id_seq OWNER TO postgres;
+
 --
--- Name: agent_credentials_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_credentials_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.agent_credentials_id_seq OWNED BY public.agent_credentials.id;
 
 
 --
--- Name: agent_encryption_key_audit; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_encryption_key_audit; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.agent_encryption_key_audit (
@@ -13642,8 +14803,10 @@ CREATE TABLE public.agent_encryption_key_audit (
 );
 
 
+ALTER TABLE public.agent_encryption_key_audit OWNER TO privycs;
+
 --
--- Name: agent_encryption_key_audit_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: agent_encryption_key_audit_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.agent_encryption_key_audit_id_seq
@@ -13655,15 +14818,17 @@ CREATE SEQUENCE public.agent_encryption_key_audit_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_encryption_key_audit_id_seq OWNER TO privycs;
+
 --
--- Name: agent_encryption_key_audit_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_encryption_key_audit_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.agent_encryption_key_audit_id_seq OWNED BY public.agent_encryption_key_audit.id;
 
 
 --
--- Name: agent_encryption_keys; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_encryption_keys; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.agent_encryption_keys (
@@ -13680,8 +14845,10 @@ CREATE TABLE public.agent_encryption_keys (
 );
 
 
+ALTER TABLE public.agent_encryption_keys OWNER TO privycs;
+
 --
--- Name: agent_encryption_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: agent_encryption_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.agent_encryption_keys_id_seq
@@ -13693,15 +14860,17 @@ CREATE SEQUENCE public.agent_encryption_keys_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_encryption_keys_id_seq OWNER TO privycs;
+
 --
--- Name: agent_encryption_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_encryption_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.agent_encryption_keys_id_seq OWNED BY public.agent_encryption_keys.id;
 
 
 --
--- Name: agent_enrollment_tokens; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_enrollment_tokens; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_enrollment_tokens (
@@ -13722,8 +14891,10 @@ CREATE TABLE public.agent_enrollment_tokens (
 );
 
 
+ALTER TABLE public.agent_enrollment_tokens OWNER TO postgres;
+
 --
--- Name: agent_enrollment_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: agent_enrollment_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.agent_enrollment_tokens_id_seq
@@ -13735,15 +14906,17 @@ CREATE SEQUENCE public.agent_enrollment_tokens_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_enrollment_tokens_id_seq OWNER TO postgres;
+
 --
--- Name: agent_enrollment_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_enrollment_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.agent_enrollment_tokens_id_seq OWNED BY public.agent_enrollment_tokens.id;
 
 
 --
--- Name: agent_group_members; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_group_members; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.agent_group_members (
@@ -13756,8 +14929,17 @@ CREATE TABLE public.agent_group_members (
 );
 
 
+ALTER TABLE public.agent_group_members OWNER TO privycs;
+
 --
--- Name: agent_groups; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE agent_group_members; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.agent_group_members IS 'Many-to-many relationship between groups and agents';
+
+
+--
+-- Name: agent_groups; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.agent_groups (
@@ -13774,8 +14956,24 @@ CREATE TABLE public.agent_groups (
 );
 
 
+ALTER TABLE public.agent_groups OWNER TO privycs;
+
 --
--- Name: agent_health_status; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE agent_groups; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.agent_groups IS 'Agent grouping for bulk route assignments';
+
+
+--
+-- Name: COLUMN agent_groups.group_name; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.agent_groups.group_name IS 'Unique group name (e.g., Production-Servers, Development-Env)';
+
+
+--
+-- Name: agent_health_status; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.agent_health_status (
@@ -13789,8 +14987,66 @@ CREATE TABLE public.agent_health_status (
 );
 
 
+ALTER TABLE public.agent_health_status OWNER TO privycs;
+
 --
--- Name: agent_logs; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE agent_health_status; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.agent_health_status IS 'Stores agent health status metrics over time';
+
+
+--
+-- Name: COLUMN agent_health_status."time"; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.agent_health_status."time" IS 'Timestamp of health status measurement';
+
+
+--
+-- Name: COLUMN agent_health_status.agent_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.agent_health_status.agent_id IS 'Unique identifier for the agent';
+
+
+--
+-- Name: COLUMN agent_health_status.healthy_services; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.agent_health_status.healthy_services IS 'Number of healthy services';
+
+
+--
+-- Name: COLUMN agent_health_status.total_services; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.agent_health_status.total_services IS 'Total number of monitored services';
+
+
+--
+-- Name: COLUMN agent_health_status.health_percentage; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.agent_health_status.health_percentage IS 'Overall health percentage (0-100)';
+
+
+--
+-- Name: COLUMN agent_health_status.deployment_state; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.agent_health_status.deployment_state IS 'Overall deployment state (active, inactive, etc)';
+
+
+--
+-- Name: COLUMN agent_health_status.unhealthy_services; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.agent_health_status.unhealthy_services IS 'Array of service names that are unhealthy';
+
+
+--
+-- Name: agent_logs; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.agent_logs (
@@ -13809,8 +15065,10 @@ CREATE TABLE public.agent_logs (
 PARTITION BY RANGE ("timestamp");
 
 
+ALTER TABLE public.agent_logs OWNER TO privycs;
+
 --
--- Name: agent_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: agent_logs_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.agent_logs_id_seq
@@ -13821,15 +15079,17 @@ CREATE SEQUENCE public.agent_logs_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.agent_logs_id_seq OWNER TO privycs;
+
 --
--- Name: agent_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: agent_logs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.agent_logs_id_seq OWNED BY public.agent_logs.id;
 
 
 --
--- Name: agent_logs_2026_02; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_logs_2026_02; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.agent_logs_2026_02 (
@@ -13847,8 +15107,10 @@ CREATE TABLE public.agent_logs_2026_02 (
 );
 
 
+ALTER TABLE public.agent_logs_2026_02 OWNER TO privycs;
+
 --
--- Name: agent_logs_2026_03; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_logs_2026_03; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_logs_2026_03 (
@@ -13866,8 +15128,10 @@ CREATE TABLE public.agent_logs_2026_03 (
 );
 
 
+ALTER TABLE public.agent_logs_2026_03 OWNER TO postgres;
+
 --
--- Name: agent_logs_2026_04; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_logs_2026_04; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_logs_2026_04 (
@@ -13885,8 +15149,10 @@ CREATE TABLE public.agent_logs_2026_04 (
 );
 
 
+ALTER TABLE public.agent_logs_2026_04 OWNER TO postgres;
+
 --
--- Name: agent_logs_2026_05; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_logs_2026_05; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_logs_2026_05 (
@@ -13904,8 +15170,10 @@ CREATE TABLE public.agent_logs_2026_05 (
 );
 
 
+ALTER TABLE public.agent_logs_2026_05 OWNER TO postgres;
+
 --
--- Name: agent_logs_2026_06; Type: TABLE; Schema: public; Owner: -
+-- Name: agent_logs_2026_06; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.agent_logs_2026_06 (
@@ -13923,8 +15191,10 @@ CREATE TABLE public.agent_logs_2026_06 (
 );
 
 
+ALTER TABLE public.agent_logs_2026_06 OWNER TO postgres;
+
 --
--- Name: agent_logs_stats; Type: VIEW; Schema: public; Owner: -
+-- Name: agent_logs_stats; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.agent_logs_stats AS
@@ -13940,8 +15210,10 @@ CREATE VIEW public.agent_logs_stats AS
   GROUP BY agent_id, level, component, (date_trunc('hour'::text, "timestamp"));
 
 
+ALTER VIEW public.agent_logs_stats OWNER TO privycs;
+
 --
--- Name: networks; Type: TABLE; Schema: public; Owner: -
+-- Name: networks; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.networks (
@@ -13965,8 +15237,52 @@ CREATE TABLE public.networks (
 );
 
 
+ALTER TABLE public.networks OWNER TO privycs;
+
 --
--- Name: route_assignments; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE networks; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.networks IS 'Central catalog of all networks in infrastructure - Define Once, Assign Many';
+
+
+--
+-- Name: COLUMN networks.network_name; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.networks.network_name IS 'Unique human-readable network name (e.g., HQ-Office-LAN, AWS-VPC-Production)';
+
+
+--
+-- Name: COLUMN networks.network_cidr; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.networks.network_cidr IS 'Network CIDR notation (e.g., 10.0.0.0/8, 192.168.1.0/24)';
+
+
+--
+-- Name: COLUMN networks.network_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.networks.network_type IS 'Network category for filtering and reporting';
+
+
+--
+-- Name: COLUMN networks.tags; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.networks.tags IS 'Array of tags for filtering and bulk operations';
+
+
+--
+-- Name: COLUMN networks.is_active; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.networks.is_active IS 'Soft delete flag - inactive networks hidden from UI but preserved for audit';
+
+
+--
+-- Name: route_assignments; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.route_assignments (
@@ -13991,8 +15307,45 @@ CREATE TABLE public.route_assignments (
 );
 
 
+ALTER TABLE public.route_assignments OWNER TO privycs;
+
 --
--- Name: route_templates; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE route_assignments; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.route_assignments IS 'Assigns route templates to agents or agent groups with optional overrides';
+
+
+--
+-- Name: COLUMN route_assignments.target_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_assignments.target_type IS 'Assignment target: individual agent or entire group';
+
+
+--
+-- Name: COLUMN route_assignments.override_gateway; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_assignments.override_gateway IS 'Per-assignment gateway override (overrides template default)';
+
+
+--
+-- Name: COLUMN route_assignments.override_metric; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_assignments.override_metric IS 'Per-assignment metric override (overrides template default)';
+
+
+--
+-- Name: COLUMN route_assignments.enabled; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_assignments.enabled IS 'Enable/disable assignment without deletion (preserves audit trail)';
+
+
+--
+-- Name: route_templates; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.route_templates (
@@ -14025,8 +15378,73 @@ CREATE TABLE public.route_templates (
 );
 
 
+ALTER TABLE public.route_templates OWNER TO privycs;
+
 --
--- Name: agent_routes_expanded; Type: VIEW; Schema: public; Owner: -
+-- Name: TABLE route_templates; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.route_templates IS 'Reusable route definitions - Define Once, Assign Many';
+
+
+--
+-- Name: COLUMN route_templates.template_name; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_templates.template_name IS 'Unique template name (e.g., HQ-to-AWS, Office-VPN-Route)';
+
+
+--
+-- Name: COLUMN route_templates.destination_network_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_templates.destination_network_id IS 'Reference to network catalog (mutually exclusive with destination_cidr)';
+
+
+--
+-- Name: COLUMN route_templates.destination_cidr; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_templates.destination_cidr IS 'Custom CIDR for routes not in catalog (mutually exclusive with destination_network_id)';
+
+
+--
+-- Name: COLUMN route_templates.gateway; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_templates.gateway IS 'Next hop IP address (optional if interface is directly connected)';
+
+
+--
+-- Name: COLUMN route_templates.metric; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_templates.metric IS 'Route preference (0-4294967295, lower is preferred)';
+
+
+--
+-- Name: COLUMN route_templates.routing_table_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_templates.routing_table_id IS 'Linux routing table ID (0-252 custom, 254=main, 255=local)';
+
+
+--
+-- Name: COLUMN route_templates.failover_enabled; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_templates.failover_enabled IS 'Enable automatic failover to failover_gateway on primary failure';
+
+
+--
+-- Name: COLUMN route_templates.health_check_enabled; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_templates.health_check_enabled IS 'Enable continuous gateway health monitoring';
+
+
+--
+-- Name: agent_routes_expanded; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.agent_routes_expanded AS
@@ -14064,8 +15482,17 @@ CREATE VIEW public.agent_routes_expanded AS
   WHERE (ra.enabled = true);
 
 
+ALTER VIEW public.agent_routes_expanded OWNER TO privycs;
+
 --
--- Name: alert_statistics; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW agent_routes_expanded; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.agent_routes_expanded IS 'Pre-calculated route expansion for efficient agent synchronization - combines templates, assignments, and overrides';
+
+
+--
+-- Name: alert_statistics; Type: VIEW; Schema: public; Owner: postgres
 --
 
 CREATE VIEW public.alert_statistics AS
@@ -14078,8 +15505,10 @@ CREATE VIEW public.alert_statistics AS
     0 AS active_alerts;
 
 
+ALTER VIEW public.alert_statistics OWNER TO postgres;
+
 --
--- Name: audit_events; Type: TABLE; Schema: public; Owner: -
+-- Name: audit_events; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.audit_events (
@@ -14112,8 +15541,66 @@ CREATE TABLE public.audit_events (
 );
 
 
+ALTER TABLE public.audit_events OWNER TO postgres;
+
 --
--- Name: auth_audit_log; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE audit_events; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.audit_events IS 'Structured audit events table\nRetention policy: 90 days default (configurable per event)\nCleanup: Manual via cleanup_expired_audit_events() function\nSIEM Integration: Ready for export via API endpoints';
+
+
+--
+-- Name: COLUMN audit_events.event_category; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.audit_events.event_category IS 'Event category: command_execution, authentication, authorization, configuration_change, system_event, security_event';
+
+
+--
+-- Name: COLUMN audit_events.severity; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.audit_events.severity IS 'Severity level for SIEM: debug, info, warning, error, critical';
+
+
+--
+-- Name: COLUMN audit_events.state_before; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.audit_events.state_before IS 'Configuration state before event (for rollback/compliance)';
+
+
+--
+-- Name: COLUMN audit_events.state_after; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.audit_events.state_after IS 'Configuration state after event (for verification)';
+
+
+--
+-- Name: COLUMN audit_events.metadata; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.audit_events.metadata IS 'Additional structured metadata for SIEM integration';
+
+
+--
+-- Name: COLUMN audit_events.tags; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.audit_events.tags IS 'Array of tags for categorization and filtering';
+
+
+--
+-- Name: COLUMN audit_events.retention_until; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.audit_events.retention_until IS 'Retention deadline (default: 90 days from creation)';
+
+
+--
+-- Name: auth_audit_log; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.auth_audit_log (
@@ -14131,8 +15618,10 @@ CREATE TABLE public.auth_audit_log (
 );
 
 
+ALTER TABLE public.auth_audit_log OWNER TO privycs;
+
 --
--- Name: blocklist_taxonomy_mapping; Type: TABLE; Schema: public; Owner: -
+-- Name: blocklist_taxonomy_mapping; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.blocklist_taxonomy_mapping (
@@ -14153,8 +15642,24 @@ CREATE TABLE public.blocklist_taxonomy_mapping (
 );
 
 
+ALTER TABLE public.blocklist_taxonomy_mapping OWNER TO postgres;
+
 --
--- Name: blocklist_taxonomy_mapping_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE blocklist_taxonomy_mapping; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.blocklist_taxonomy_mapping IS 'Maps threat intelligence blocklists (Spamhaus, Dshield, etc.) to unified threat taxonomy';
+
+
+--
+-- Name: COLUMN blocklist_taxonomy_mapping.confidence_score; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.blocklist_taxonomy_mapping.confidence_score IS 'Blocklist reputation score: 1.0 = verified malicious, 0.5 = suspicious';
+
+
+--
+-- Name: blocklist_taxonomy_mapping_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.blocklist_taxonomy_mapping_id_seq
@@ -14166,15 +15671,17 @@ CREATE SEQUENCE public.blocklist_taxonomy_mapping_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.blocklist_taxonomy_mapping_id_seq OWNER TO postgres;
+
 --
--- Name: blocklist_taxonomy_mapping_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: blocklist_taxonomy_mapping_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.blocklist_taxonomy_mapping_id_seq OWNED BY public.blocklist_taxonomy_mapping.id;
 
 
 --
--- Name: commands; Type: TABLE; Schema: public; Owner: -
+-- Name: commands; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.commands (
@@ -14208,8 +15715,68 @@ CREATE TABLE public.commands (
 );
 
 
+ALTER TABLE public.commands OWNER TO postgres;
+
 --
--- Name: compliance_violations; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE commands; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.commands IS 'Enterprise command tracking table
+Retention policy: 90 days for completed commands
+Cleanup: Automated via application cron job';
+
+
+--
+-- Name: COLUMN commands.state; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.commands.state IS 'Command state: pending → acknowledged → executing → success/failed/timed_out';
+
+
+--
+-- Name: COLUMN commands.acknowledgment_timeout_ms; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.commands.acknowledgment_timeout_ms IS 'Maximum time (ms) for agent to acknowledge command receipt (default: 500ms)';
+
+
+--
+-- Name: COLUMN commands.execution_timeout_ms; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.commands.execution_timeout_ms IS 'Maximum time (ms) for command execution (default: 30s)';
+
+
+--
+-- Name: COLUMN commands.pre_state; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.commands.pre_state IS 'Configuration state before command execution (for rollback)';
+
+
+--
+-- Name: COLUMN commands.post_state; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.commands.post_state IS 'Configuration state after command execution (for audit)';
+
+
+--
+-- Name: COLUMN commands.retry_count; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.commands.retry_count IS 'Number of retry attempts for failed commands';
+
+
+--
+-- Name: COLUMN commands.parent_command_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.commands.parent_command_id IS 'Original command ID if this is a retry attempt';
+
+
+--
+-- Name: compliance_violations; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.compliance_violations (
@@ -14223,8 +15790,10 @@ CREATE TABLE public.compliance_violations (
 );
 
 
+ALTER TABLE public.compliance_violations OWNER TO postgres;
+
 --
--- Name: compliance_violations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: compliance_violations_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.compliance_violations_id_seq
@@ -14235,15 +15804,17 @@ CREATE SEQUENCE public.compliance_violations_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.compliance_violations_id_seq OWNER TO postgres;
+
 --
--- Name: compliance_violations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: compliance_violations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.compliance_violations_id_seq OWNED BY public.compliance_violations.id;
 
 
 --
--- Name: config_snapshots; Type: TABLE; Schema: public; Owner: -
+-- Name: config_snapshots; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.config_snapshots (
@@ -14270,8 +15841,52 @@ CREATE TABLE public.config_snapshots (
 );
 
 
+ALTER TABLE public.config_snapshots OWNER TO postgres;
+
 --
--- Name: connect_client_credentials; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE config_snapshots; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.config_snapshots IS 'Configuration snapshots table\nRetention policy: 90 days for applied/rolled_back snapshots\nCleanup: Automated via application cron job';
+
+
+--
+-- Name: COLUMN config_snapshots.snapshot_type; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.config_snapshots.snapshot_type IS 'Type of resource: wireguard_interface, wireguard_peer, firewall_rule, system_config';
+
+
+--
+-- Name: COLUMN config_snapshots.config_before; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.config_snapshots.config_before IS 'Configuration state before command execution (for rollback)';
+
+
+--
+-- Name: COLUMN config_snapshots.config_after; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.config_snapshots.config_after IS 'Expected configuration state after command execution (for validation)';
+
+
+--
+-- Name: COLUMN config_snapshots.rollback_status; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.config_snapshots.rollback_status IS 'Rollback status: pending, applied, rolled_back, failed';
+
+
+--
+-- Name: COLUMN config_snapshots.rollback_reason; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.config_snapshots.rollback_reason IS 'Reason for rollback (e.g., command failed, timeout, user request)';
+
+
+--
+-- Name: connect_client_credentials; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.connect_client_credentials (
@@ -14288,8 +15903,10 @@ CREATE TABLE public.connect_client_credentials (
 );
 
 
+ALTER TABLE public.connect_client_credentials OWNER TO privycs;
+
 --
--- Name: connect_client_credentials_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: connect_client_credentials_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.connect_client_credentials_id_seq
@@ -14301,15 +15918,17 @@ CREATE SEQUENCE public.connect_client_credentials_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.connect_client_credentials_id_seq OWNER TO privycs;
+
 --
--- Name: connect_client_credentials_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: connect_client_credentials_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.connect_client_credentials_id_seq OWNED BY public.connect_client_credentials.id;
 
 
 --
--- Name: connect_enrollment_tokens; Type: TABLE; Schema: public; Owner: -
+-- Name: connect_enrollment_tokens; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.connect_enrollment_tokens (
@@ -14331,8 +15950,10 @@ CREATE TABLE public.connect_enrollment_tokens (
 );
 
 
+ALTER TABLE public.connect_enrollment_tokens OWNER TO privycs;
+
 --
--- Name: connect_enrollment_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: connect_enrollment_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.connect_enrollment_tokens_id_seq
@@ -14344,15 +15965,17 @@ CREATE SEQUENCE public.connect_enrollment_tokens_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.connect_enrollment_tokens_id_seq OWNER TO privycs;
+
 --
--- Name: connect_enrollment_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: connect_enrollment_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.connect_enrollment_tokens_id_seq OWNED BY public.connect_enrollment_tokens.id;
 
 
 --
--- Name: connected_clients_12hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: connected_clients_12hourly; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.connected_clients_12hourly (
@@ -14362,8 +15985,10 @@ CREATE TABLE public.connected_clients_12hourly (
 );
 
 
+ALTER TABLE public.connected_clients_12hourly OWNER TO postgres;
+
 --
--- Name: connected_clients_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: connected_clients_daily; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.connected_clients_daily (
@@ -14373,8 +15998,10 @@ CREATE TABLE public.connected_clients_daily (
 );
 
 
+ALTER TABLE public.connected_clients_daily OWNER TO postgres;
+
 --
--- Name: wireguard_metrics_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: wireguard_metrics_timeseries; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.wireguard_metrics_timeseries (
@@ -14394,8 +16021,10 @@ CREATE TABLE public.wireguard_metrics_timeseries (
 );
 
 
+ALTER TABLE public.wireguard_metrics_timeseries OWNER TO privycs;
+
 --
--- Name: connected_clients_hourly; Type: MATERIALIZED VIEW; Schema: public; Owner: -
+-- Name: connected_clients_hourly; Type: MATERIALIZED VIEW; Schema: public; Owner: privycs
 --
 
 CREATE MATERIALIZED VIEW public.connected_clients_hourly AS
@@ -14410,8 +16039,10 @@ CREATE MATERIALIZED VIEW public.connected_clients_hourly AS
   WITH NO DATA;
 
 
+ALTER MATERIALIZED VIEW public.connected_clients_hourly OWNER TO privycs;
+
 --
--- Name: connected_clients_hourly_v2; Type: TABLE; Schema: public; Owner: -
+-- Name: connected_clients_hourly_v2; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.connected_clients_hourly_v2 (
@@ -14421,8 +16052,10 @@ CREATE TABLE public.connected_clients_hourly_v2 (
 );
 
 
+ALTER TABLE public.connected_clients_hourly_v2 OWNER TO postgres;
+
 --
--- Name: crowdsec_alerts; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_alerts; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.crowdsec_alerts (
@@ -14454,8 +16087,38 @@ CREATE TABLE public.crowdsec_alerts (
 );
 
 
+ALTER TABLE public.crowdsec_alerts OWNER TO privycs;
+
 --
--- Name: crowdsec_alerts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE crowdsec_alerts; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.crowdsec_alerts IS 'CrowdSec security alerts that may trigger decisions';
+
+
+--
+-- Name: COLUMN crowdsec_alerts.scenario; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_alerts.scenario IS 'Security scenario that triggered the alert';
+
+
+--
+-- Name: COLUMN crowdsec_alerts.events_count; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_alerts.events_count IS 'Number of events that triggered this alert';
+
+
+--
+-- Name: COLUMN crowdsec_alerts.simulated; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_alerts.simulated IS 'Whether this alert was in simulation mode';
+
+
+--
+-- Name: crowdsec_alerts_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.crowdsec_alerts_id_seq
@@ -14467,15 +16130,17 @@ CREATE SEQUENCE public.crowdsec_alerts_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.crowdsec_alerts_id_seq OWNER TO privycs;
+
 --
--- Name: crowdsec_alerts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: crowdsec_alerts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.crowdsec_alerts_id_seq OWNED BY public.crowdsec_alerts.id;
 
 
 --
--- Name: crowdsec_decisions; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_decisions; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.crowdsec_decisions (
@@ -14511,8 +16176,94 @@ CREATE TABLE public.crowdsec_decisions (
 );
 
 
+ALTER TABLE public.crowdsec_decisions OWNER TO privycs;
+
 --
--- Name: crowdsec_decisions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE crowdsec_decisions; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.crowdsec_decisions IS 'Stores CrowdSec security decisions (blocks, bans) with historical tracking';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.decision_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.decision_id IS 'CrowdSec-generated decision ID';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.decision_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.decision_type IS 'Type of decision: ban, captcha, throttle';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.origin; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.origin IS 'Origin of decision: crowdsec, manual, capi, list';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.scenario; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.scenario IS 'Attack scenario that triggered the decision';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.deleted_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.deleted_at IS 'Soft delete timestamp for historical tracking';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.is_active; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.is_active IS 'Whether decision is currently active';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.metadata; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.metadata IS 'Additional metadata from CrowdSec in JSON format';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.cidr_range; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.cidr_range IS 'Original CIDR notation input (e.g., 192.168.1.0/24)';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.threat_domain; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.threat_domain IS 'Unified threat taxonomy domain';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.threat_category_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.threat_category_id IS 'Unified category ID';
+
+
+--
+-- Name: COLUMN crowdsec_decisions.classification_confidence; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_decisions.classification_confidence IS 'Classification confidence score (0.0 to 1.0)';
+
+
+--
+-- Name: crowdsec_decisions_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.crowdsec_decisions_id_seq
@@ -14524,15 +16275,17 @@ CREATE SEQUENCE public.crowdsec_decisions_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.crowdsec_decisions_id_seq OWNER TO privycs;
+
 --
--- Name: crowdsec_decisions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: crowdsec_decisions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.crowdsec_decisions_id_seq OWNED BY public.crowdsec_decisions.id;
 
 
 --
--- Name: crowdsec_metrics; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_metrics; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.crowdsec_metrics (
@@ -14562,8 +16315,59 @@ CREATE TABLE public.crowdsec_metrics (
 );
 
 
+ALTER TABLE public.crowdsec_metrics OWNER TO privycs;
+
 --
--- Name: crowdsec_metrics_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE crowdsec_metrics; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.crowdsec_metrics IS 'Time-series CrowdSec metrics with 90-day retention (TimescaleDB hypertable)';
+
+
+--
+-- Name: COLUMN crowdsec_metrics.total_decisions; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_metrics.total_decisions IS 'Total number of decisions at this time';
+
+
+--
+-- Name: COLUMN crowdsec_metrics.bouncer_mode; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_metrics.bouncer_mode IS 'Firewall bouncer mode: iptables, ipset, nftables';
+
+
+--
+-- Name: COLUMN crowdsec_metrics.collections_count; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_metrics.collections_count IS 'Number of installed CrowdSec collections';
+
+
+--
+-- Name: COLUMN crowdsec_metrics.scenarios_count; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_metrics.scenarios_count IS 'Number of installed CrowdSec scenarios';
+
+
+--
+-- Name: COLUMN crowdsec_metrics.collections_list; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_metrics.collections_list IS 'Full list of installed CrowdSec collections with metadata';
+
+
+--
+-- Name: COLUMN crowdsec_metrics.scenarios_list; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_metrics.scenarios_list IS 'Full list of installed CrowdSec scenarios with metadata';
+
+
+--
+-- Name: crowdsec_metrics_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.crowdsec_metrics_1min (
@@ -14593,8 +16397,10 @@ CREATE TABLE public.crowdsec_metrics_1min (
 );
 
 
+ALTER TABLE public.crowdsec_metrics_1min OWNER TO privycs;
+
 --
--- Name: crowdsec_metrics_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_metrics_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.crowdsec_metrics_5min (
@@ -14624,8 +16430,10 @@ CREATE TABLE public.crowdsec_metrics_5min (
 );
 
 
+ALTER TABLE public.crowdsec_metrics_5min OWNER TO privycs;
+
 --
--- Name: crowdsec_metrics_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_metrics_daily; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.crowdsec_metrics_daily (
@@ -14655,8 +16463,10 @@ CREATE TABLE public.crowdsec_metrics_daily (
 );
 
 
+ALTER TABLE public.crowdsec_metrics_daily OWNER TO postgres;
+
 --
--- Name: crowdsec_metrics_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_metrics_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.crowdsec_metrics_hourly (
@@ -14686,8 +16496,10 @@ CREATE TABLE public.crowdsec_metrics_hourly (
 );
 
 
+ALTER TABLE public.crowdsec_metrics_hourly OWNER TO privycs;
+
 --
--- Name: crowdsec_settings; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_settings; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.crowdsec_settings (
@@ -14702,8 +16514,10 @@ CREATE TABLE public.crowdsec_settings (
 );
 
 
+ALTER TABLE public.crowdsec_settings OWNER TO privycs;
+
 --
--- Name: crowdsec_settings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: crowdsec_settings_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.crowdsec_settings_id_seq
@@ -14715,15 +16529,17 @@ CREATE SEQUENCE public.crowdsec_settings_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.crowdsec_settings_id_seq OWNER TO privycs;
+
 --
--- Name: crowdsec_settings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: crowdsec_settings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.crowdsec_settings_id_seq OWNED BY public.crowdsec_settings.id;
 
 
 --
--- Name: crowdsec_taxonomy_mapping; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_taxonomy_mapping; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.crowdsec_taxonomy_mapping (
@@ -14744,8 +16560,24 @@ CREATE TABLE public.crowdsec_taxonomy_mapping (
 );
 
 
+ALTER TABLE public.crowdsec_taxonomy_mapping OWNER TO postgres;
+
 --
--- Name: crowdsec_taxonomy_mapping_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE crowdsec_taxonomy_mapping; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.crowdsec_taxonomy_mapping IS 'Maps CrowdSec scenarios to unified threat taxonomy';
+
+
+--
+-- Name: COLUMN crowdsec_taxonomy_mapping.scenario_type; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.crowdsec_taxonomy_mapping.scenario_type IS 'CrowdSec decision type: ban, captcha, throttle';
+
+
+--
+-- Name: crowdsec_taxonomy_mapping_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.crowdsec_taxonomy_mapping_id_seq
@@ -14757,15 +16589,17 @@ CREATE SEQUENCE public.crowdsec_taxonomy_mapping_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.crowdsec_taxonomy_mapping_id_seq OWNER TO postgres;
+
 --
--- Name: crowdsec_taxonomy_mapping_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: crowdsec_taxonomy_mapping_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.crowdsec_taxonomy_mapping_id_seq OWNED BY public.crowdsec_taxonomy_mapping.id;
 
 
 --
--- Name: crowdsec_whitelist; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_whitelist; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.crowdsec_whitelist (
@@ -14784,8 +16618,66 @@ CREATE TABLE public.crowdsec_whitelist (
 );
 
 
+ALTER TABLE public.crowdsec_whitelist OWNER TO privycs;
+
 --
--- Name: crowdsec_whitelist_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE crowdsec_whitelist; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.crowdsec_whitelist IS 'CrowdSec whitelist entries per agent with CIDR support';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist.agent_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist.agent_id IS 'Agent ID this whitelist entry belongs to';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist.ip_address; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist.ip_address IS 'IP address in INET format (parsed from CIDR)';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist.cidr_notation; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist.cidr_notation IS 'Original CIDR notation (e.g., 192.168.1.0/24 or 10.0.0.5/32)';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist.whitelist_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist.whitelist_type IS 'Type: ip (single IP) or cidr (subnet range)';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist.reason; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist.reason IS 'Admin-provided reason for whitelisting';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist.created_by; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist.created_by IS 'Username/email of admin who created entry';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist.is_active; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist.is_active IS 'Soft delete flag: false = deleted, true = active';
+
+
+--
+-- Name: crowdsec_whitelist_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.crowdsec_whitelist_id_seq
@@ -14797,15 +16689,17 @@ CREATE SEQUENCE public.crowdsec_whitelist_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.crowdsec_whitelist_id_seq OWNER TO privycs;
+
 --
--- Name: crowdsec_whitelist_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: crowdsec_whitelist_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.crowdsec_whitelist_id_seq OWNED BY public.crowdsec_whitelist.id;
 
 
 --
--- Name: crowdsec_whitelist_sync; Type: TABLE; Schema: public; Owner: -
+-- Name: crowdsec_whitelist_sync; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.crowdsec_whitelist_sync (
@@ -14821,8 +16715,59 @@ CREATE TABLE public.crowdsec_whitelist_sync (
 );
 
 
+ALTER TABLE public.crowdsec_whitelist_sync OWNER TO privycs;
+
 --
--- Name: crowdsec_whitelist_sync_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE crowdsec_whitelist_sync; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.crowdsec_whitelist_sync IS 'Synchronization state tracking for parser file deployment';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist_sync.agent_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist_sync.agent_id IS 'Agent ID this sync status belongs to';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist_sync.last_sync_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist_sync.last_sync_at IS 'Last successful synchronization timestamp';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist_sync.sync_status; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist_sync.sync_status IS 'Status: pending, syncing, synced, failed';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist_sync.sync_error; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist_sync.sync_error IS 'Error message if sync failed';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist_sync.entries_count; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist_sync.entries_count IS 'Number of whitelist entries in last sync';
+
+
+--
+-- Name: COLUMN crowdsec_whitelist_sync.parser_verified; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.crowdsec_whitelist_sync.parser_verified IS 'True if CrowdSec parser file verified successfully';
+
+
+--
+-- Name: crowdsec_whitelist_sync_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.crowdsec_whitelist_sync_id_seq
@@ -14834,15 +16779,17 @@ CREATE SEQUENCE public.crowdsec_whitelist_sync_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.crowdsec_whitelist_sync_id_seq OWNER TO privycs;
+
 --
--- Name: crowdsec_whitelist_sync_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: crowdsec_whitelist_sync_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.crowdsec_whitelist_sync_id_seq OWNED BY public.crowdsec_whitelist_sync.id;
 
 
 --
--- Name: data_retention_aggregation_config; Type: TABLE; Schema: public; Owner: -
+-- Name: data_retention_aggregation_config; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.data_retention_aggregation_config (
@@ -14858,8 +16805,10 @@ CREATE TABLE public.data_retention_aggregation_config (
 );
 
 
+ALTER TABLE public.data_retention_aggregation_config OWNER TO postgres;
+
 --
--- Name: data_retention_aggregation_config_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: data_retention_aggregation_config_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.data_retention_aggregation_config_id_seq
@@ -14871,15 +16820,17 @@ CREATE SEQUENCE public.data_retention_aggregation_config_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.data_retention_aggregation_config_id_seq OWNER TO postgres;
+
 --
--- Name: data_retention_aggregation_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: data_retention_aggregation_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.data_retention_aggregation_config_id_seq OWNED BY public.data_retention_aggregation_config.id;
 
 
 --
--- Name: data_retention_config; Type: TABLE; Schema: public; Owner: -
+-- Name: data_retention_config; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.data_retention_config (
@@ -14911,8 +16862,33 @@ CREATE TABLE public.data_retention_config (
 );
 
 
+ALTER TABLE public.data_retention_config OWNER TO privycs;
+
 --
--- Name: data_retention_config_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: COLUMN data_retention_config.cleanup_enabled; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_config.cleanup_enabled IS 'Enable automatic cleanup worker to delete old metrics based on retention periods';
+
+
+--
+-- Name: COLUMN data_retention_config.cleanup_interval_hours; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_config.cleanup_interval_hours IS 'How often to run cleanup worker (1-168 hours, default 6)';
+
+
+--
+-- Name: COLUMN data_retention_config.non_aggregated_retention_days; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_config.non_aggregated_retention_days IS 'Retention period for tables WITHOUT aggregation (event logs, security alerts).
+Default: 730 days (2 years) aligned with hourly metrics retention.
+Range: 30-2555 days (1 month to 7 years for compliance requirements).';
+
+
+--
+-- Name: data_retention_config_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.data_retention_config_id_seq
@@ -14924,15 +16900,17 @@ CREATE SEQUENCE public.data_retention_config_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.data_retention_config_id_seq OWNER TO privycs;
+
 --
--- Name: data_retention_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: data_retention_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.data_retention_config_id_seq OWNED BY public.data_retention_config.id;
 
 
 --
--- Name: data_retention_job_log; Type: TABLE; Schema: public; Owner: -
+-- Name: data_retention_job_log; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.data_retention_job_log (
@@ -14961,8 +16939,10 @@ CREATE TABLE public.data_retention_job_log (
 );
 
 
+ALTER TABLE public.data_retention_job_log OWNER TO privycs;
+
 --
--- Name: data_retention_job_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: data_retention_job_log_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.data_retention_job_log_id_seq
@@ -14973,15 +16953,17 @@ CREATE SEQUENCE public.data_retention_job_log_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.data_retention_job_log_id_seq OWNER TO privycs;
+
 --
--- Name: data_retention_job_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: data_retention_job_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.data_retention_job_log_id_seq OWNED BY public.data_retention_job_log.id;
 
 
 --
--- Name: data_retention_policies; Type: TABLE; Schema: public; Owner: -
+-- Name: data_retention_policies; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.data_retention_policies (
@@ -14999,8 +16981,73 @@ CREATE TABLE public.data_retention_policies (
 );
 
 
+ALTER TABLE public.data_retention_policies OWNER TO privycs;
+
 --
--- Name: data_retention_policies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE data_retention_policies; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.data_retention_policies IS 'Configurable retention policies for time-series data tables';
+
+
+--
+-- Name: COLUMN data_retention_policies.table_name; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_policies.table_name IS 'Name of the database table this policy applies to';
+
+
+--
+-- Name: COLUMN data_retention_policies.retention_days; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_policies.retention_days IS 'Number of days to retain data before cleanup';
+
+
+--
+-- Name: COLUMN data_retention_policies.aggregation_tier; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_policies.aggregation_tier IS 'Data aggregation level: raw, 1min, 5min, hourly, daily, weekly, monthly';
+
+
+--
+-- Name: COLUMN data_retention_policies.enabled; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_policies.enabled IS 'Whether this retention policy is active';
+
+
+--
+-- Name: COLUMN data_retention_policies.description; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_policies.description IS 'Human-readable description of what data this table stores';
+
+
+--
+-- Name: COLUMN data_retention_policies.last_cleanup_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_policies.last_cleanup_at IS 'Timestamp of last cleanup execution';
+
+
+--
+-- Name: COLUMN data_retention_policies.created_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_policies.created_at IS 'Timestamp when policy was created';
+
+
+--
+-- Name: COLUMN data_retention_policies.updated_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.data_retention_policies.updated_at IS 'Timestamp when policy was last updated';
+
+
+--
+-- Name: data_retention_policies_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.data_retention_policies_id_seq
@@ -15012,15 +17059,17 @@ CREATE SEQUENCE public.data_retention_policies_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.data_retention_policies_id_seq OWNER TO privycs;
+
 --
--- Name: data_retention_policies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: data_retention_policies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.data_retention_policies_id_seq OWNED BY public.data_retention_policies.id;
 
 
 --
--- Name: data_retention_snapshot_config; Type: TABLE; Schema: public; Owner: -
+-- Name: data_retention_snapshot_config; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.data_retention_snapshot_config (
@@ -15035,8 +17084,10 @@ CREATE TABLE public.data_retention_snapshot_config (
 );
 
 
+ALTER TABLE public.data_retention_snapshot_config OWNER TO postgres;
+
 --
--- Name: data_retention_snapshot_config_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: data_retention_snapshot_config_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.data_retention_snapshot_config_id_seq
@@ -15048,15 +17099,17 @@ CREATE SEQUENCE public.data_retention_snapshot_config_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.data_retention_snapshot_config_id_seq OWNER TO postgres;
+
 --
--- Name: data_retention_snapshot_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: data_retention_snapshot_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.data_retention_snapshot_config_id_seq OWNED BY public.data_retention_snapshot_config.id;
 
 
 --
--- Name: data_retention_storage_history; Type: TABLE; Schema: public; Owner: -
+-- Name: data_retention_storage_history; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.data_retention_storage_history (
@@ -15076,8 +17129,10 @@ CREATE TABLE public.data_retention_storage_history (
 );
 
 
+ALTER TABLE public.data_retention_storage_history OWNER TO privycs;
+
 --
--- Name: data_retention_storage_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: data_retention_storage_history_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.data_retention_storage_history_id_seq
@@ -15089,15 +17144,17 @@ CREATE SEQUENCE public.data_retention_storage_history_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.data_retention_storage_history_id_seq OWNER TO privycs;
+
 --
--- Name: data_retention_storage_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: data_retention_storage_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.data_retention_storage_history_id_seq OWNED BY public.data_retention_storage_history.id;
 
 
 --
--- Name: data_retention_table_config; Type: TABLE; Schema: public; Owner: -
+-- Name: data_retention_table_config; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.data_retention_table_config (
@@ -15122,8 +17179,10 @@ CREATE TABLE public.data_retention_table_config (
 );
 
 
+ALTER TABLE public.data_retention_table_config OWNER TO privycs;
+
 --
--- Name: data_retention_table_config_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: data_retention_table_config_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.data_retention_table_config_id_seq
@@ -15135,15 +17194,17 @@ CREATE SEQUENCE public.data_retention_table_config_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.data_retention_table_config_id_seq OWNER TO privycs;
+
 --
--- Name: data_retention_table_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: data_retention_table_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.data_retention_table_config_id_seq OWNED BY public.data_retention_table_config.id;
 
 
 --
--- Name: dns_config_audit; Type: TABLE; Schema: public; Owner: -
+-- Name: dns_config_audit; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.dns_config_audit (
@@ -15163,8 +17224,17 @@ CREATE TABLE public.dns_config_audit (
 );
 
 
+ALTER TABLE public.dns_config_audit OWNER TO postgres;
+
 --
--- Name: dns_config_audit_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE dns_config_audit; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.dns_config_audit IS 'Audit trail for DNS configuration changes (compliance)';
+
+
+--
+-- Name: dns_config_audit_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.dns_config_audit_id_seq
@@ -15176,15 +17246,17 @@ CREATE SEQUENCE public.dns_config_audit_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.dns_config_audit_id_seq OWNER TO postgres;
+
 --
--- Name: dns_config_audit_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: dns_config_audit_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.dns_config_audit_id_seq OWNED BY public.dns_config_audit.id;
 
 
 --
--- Name: dns_configurations; Type: TABLE; Schema: public; Owner: -
+-- Name: dns_configurations; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.dns_configurations (
@@ -15218,8 +17290,52 @@ CREATE TABLE public.dns_configurations (
 );
 
 
+ALTER TABLE public.dns_configurations OWNER TO postgres;
+
 --
--- Name: dns_configurations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE dns_configurations; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.dns_configurations IS 'DNS configuration per Agent/Site - Gateway stores, Agent executes via CoreDNS';
+
+
+--
+-- Name: COLUMN dns_configurations.upstream_servers; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.dns_configurations.upstream_servers IS 'JSONB array of upstream DNS server IPs, site-specific';
+
+
+--
+-- Name: COLUMN dns_configurations.custom_zones; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.dns_configurations.custom_zones IS 'JSONB array of custom DNS zones with records';
+
+
+--
+-- Name: COLUMN dns_configurations.bind_mode; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.dns_configurations.bind_mode IS 'CoreDNS bind mode: all (0.0.0.0), localhost (127.0.0.1), veth (gateway IPs)';
+
+
+--
+-- Name: COLUMN dns_configurations.sync_status; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.dns_configurations.sync_status IS 'pending, syncing, synced, failed';
+
+
+--
+-- Name: COLUMN dns_configurations.config_version; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.dns_configurations.config_version IS 'Auto-incremented on each update for sync tracking';
+
+
+--
+-- Name: dns_configurations_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.dns_configurations_id_seq
@@ -15231,15 +17347,17 @@ CREATE SEQUENCE public.dns_configurations_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.dns_configurations_id_seq OWNER TO postgres;
+
 --
--- Name: dns_configurations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: dns_configurations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.dns_configurations_id_seq OWNED BY public.dns_configurations.id;
 
 
 --
--- Name: dns_metrics; Type: TABLE; Schema: public; Owner: -
+-- Name: dns_metrics; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.dns_metrics (
@@ -15270,8 +17388,31 @@ CREATE TABLE public.dns_metrics (
 );
 
 
+ALTER TABLE public.dns_metrics OWNER TO postgres;
+
 --
--- Name: dns_metrics_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE dns_metrics; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.dns_metrics IS 'DNS metrics reported by Agents for monitoring dashboards';
+
+
+--
+-- Name: COLUMN dns_metrics.query_types; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.dns_metrics.query_types IS 'JSONB object with query type counts {"A": 1000, "AAAA": 500}';
+
+
+--
+-- Name: COLUMN dns_metrics.top_domains; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.dns_metrics.top_domains IS 'JSONB array of top queried domains in the last interval';
+
+
+--
+-- Name: dns_metrics_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.dns_metrics_id_seq
@@ -15283,15 +17424,17 @@ CREATE SEQUENCE public.dns_metrics_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.dns_metrics_id_seq OWNER TO postgres;
+
 --
--- Name: dns_metrics_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: dns_metrics_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.dns_metrics_id_seq OWNED BY public.dns_metrics.id;
 
 
 --
--- Name: doh_providers; Type: TABLE; Schema: public; Owner: -
+-- Name: doh_providers; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.doh_providers (
@@ -15309,8 +17452,10 @@ CREATE TABLE public.doh_providers (
 );
 
 
+ALTER TABLE public.doh_providers OWNER TO privycs;
+
 --
--- Name: doh_providers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: doh_providers_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.doh_providers_id_seq
@@ -15322,15 +17467,17 @@ CREATE SEQUENCE public.doh_providers_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.doh_providers_id_seq OWNER TO privycs;
+
 --
--- Name: doh_providers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: doh_providers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.doh_providers_id_seq OWNED BY public.doh_providers.id;
 
 
 --
--- Name: domain_routing_groups; Type: TABLE; Schema: public; Owner: -
+-- Name: domain_routing_groups; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.domain_routing_groups (
@@ -15350,8 +17497,10 @@ CREATE TABLE public.domain_routing_groups (
 );
 
 
+ALTER TABLE public.domain_routing_groups OWNER TO privycs;
+
 --
--- Name: domain_routing_groups_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: domain_routing_groups_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.domain_routing_groups_id_seq
@@ -15363,15 +17512,17 @@ CREATE SEQUENCE public.domain_routing_groups_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.domain_routing_groups_id_seq OWNER TO privycs;
+
 --
--- Name: domain_routing_groups_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: domain_routing_groups_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.domain_routing_groups_id_seq OWNED BY public.domain_routing_groups.id;
 
 
 --
--- Name: domain_routing_rules; Type: TABLE; Schema: public; Owner: -
+-- Name: domain_routing_rules; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.domain_routing_rules (
@@ -15384,8 +17535,10 @@ CREATE TABLE public.domain_routing_rules (
 );
 
 
+ALTER TABLE public.domain_routing_rules OWNER TO privycs;
+
 --
--- Name: domain_routing_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: domain_routing_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.domain_routing_rules_id_seq
@@ -15397,15 +17550,17 @@ CREATE SEQUENCE public.domain_routing_rules_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.domain_routing_rules_id_seq OWNER TO privycs;
+
 --
--- Name: domain_routing_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: domain_routing_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.domain_routing_rules_id_seq OWNED BY public.domain_routing_rules.id;
 
 
 --
--- Name: domain_service_template_domains; Type: TABLE; Schema: public; Owner: -
+-- Name: domain_service_template_domains; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.domain_service_template_domains (
@@ -15417,8 +17572,10 @@ CREATE TABLE public.domain_service_template_domains (
 );
 
 
+ALTER TABLE public.domain_service_template_domains OWNER TO privycs;
+
 --
--- Name: domain_service_template_domains_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: domain_service_template_domains_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.domain_service_template_domains_id_seq
@@ -15430,15 +17587,17 @@ CREATE SEQUENCE public.domain_service_template_domains_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.domain_service_template_domains_id_seq OWNER TO privycs;
+
 --
--- Name: domain_service_template_domains_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: domain_service_template_domains_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.domain_service_template_domains_id_seq OWNED BY public.domain_service_template_domains.id;
 
 
 --
--- Name: domain_service_templates; Type: TABLE; Schema: public; Owner: -
+-- Name: domain_service_templates; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.domain_service_templates (
@@ -15454,8 +17613,10 @@ CREATE TABLE public.domain_service_templates (
 );
 
 
+ALTER TABLE public.domain_service_templates OWNER TO privycs;
+
 --
--- Name: domain_service_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: domain_service_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.domain_service_templates_id_seq
@@ -15467,15 +17628,17 @@ CREATE SEQUENCE public.domain_service_templates_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.domain_service_templates_id_seq OWNER TO privycs;
+
 --
--- Name: domain_service_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: domain_service_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.domain_service_templates_id_seq OWNED BY public.domain_service_templates.id;
 
 
 --
--- Name: exit_pool_members; Type: TABLE; Schema: public; Owner: -
+-- Name: exit_pool_members; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.exit_pool_members (
@@ -15512,8 +17675,31 @@ CREATE TABLE public.exit_pool_members (
 );
 
 
+ALTER TABLE public.exit_pool_members OWNER TO privycs;
+
 --
--- Name: exit_pools; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE exit_pool_members; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.exit_pool_members IS 'Junction table linking exit points to pools (cross-protocol)';
+
+
+--
+-- Name: COLUMN exit_pool_members.exit_vpn_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.exit_pool_members.exit_vpn_type IS 'Protocol of the exit point: wireguard or openvpn';
+
+
+--
+-- Name: COLUMN exit_pool_members.provider_interface_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.exit_pool_members.provider_interface_type IS 'Protocol of the provider interface: wireguard or openvpn';
+
+
+--
+-- Name: exit_pools; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.exit_pools (
@@ -15548,8 +17734,31 @@ CREATE TABLE public.exit_pools (
 );
 
 
+ALTER TABLE public.exit_pools OWNER TO privycs;
+
 --
--- Name: firewall_rules_cache; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE exit_pools; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.exit_pools IS 'Logical groupings of VPN exit points for routing purposes';
+
+
+--
+-- Name: COLUMN exit_pools.pool_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.exit_pools.pool_type IS 'regional=by country, custom=manual, provider=single provider, global=all exits';
+
+
+--
+-- Name: COLUMN exit_pools.routing_strategy; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.exit_pools.routing_strategy IS 'How exits are selected: lowest_latency, round_robin, weighted, random, failover, manual';
+
+
+--
+-- Name: firewall_rules_cache; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.firewall_rules_cache (
@@ -15576,8 +17785,45 @@ CREATE TABLE public.firewall_rules_cache (
 );
 
 
+ALTER TABLE public.firewall_rules_cache OWNER TO privycs;
+
 --
--- Name: fragmentation_metrics_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE firewall_rules_cache; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.firewall_rules_cache IS 'Cache of generated firewall rules';
+
+
+--
+-- Name: COLUMN firewall_rules_cache.agent_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.firewall_rules_cache.agent_id IS 'Agent that should apply this rule (NULL = gateway)';
+
+
+--
+-- Name: COLUMN firewall_rules_cache.rule_chain; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.firewall_rules_cache.rule_chain IS 'iptables chain (FORWARD, INPUT, OUTPUT)';
+
+
+--
+-- Name: COLUMN firewall_rules_cache.rule_content; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.firewall_rules_cache.rule_content IS 'Complete iptables/nftables command';
+
+
+--
+-- Name: COLUMN firewall_rules_cache.is_applied; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.firewall_rules_cache.is_applied IS 'Whether rule has been successfully applied';
+
+
+--
+-- Name: fragmentation_metrics_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.fragmentation_metrics_1min (
@@ -15594,8 +17840,10 @@ CREATE TABLE public.fragmentation_metrics_1min (
 );
 
 
+ALTER TABLE public.fragmentation_metrics_1min OWNER TO privycs;
+
 --
--- Name: fragmentation_metrics_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: fragmentation_metrics_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.fragmentation_metrics_5min (
@@ -15612,8 +17860,10 @@ CREATE TABLE public.fragmentation_metrics_5min (
 );
 
 
+ALTER TABLE public.fragmentation_metrics_5min OWNER TO privycs;
+
 --
--- Name: fragmentation_metrics_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: fragmentation_metrics_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.fragmentation_metrics_hourly (
@@ -15630,8 +17880,10 @@ CREATE TABLE public.fragmentation_metrics_hourly (
 );
 
 
+ALTER TABLE public.fragmentation_metrics_hourly OWNER TO privycs;
+
 --
--- Name: fragmentation_metrics_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: fragmentation_metrics_timeseries; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.fragmentation_metrics_timeseries (
@@ -15648,8 +17900,10 @@ CREATE TABLE public.fragmentation_metrics_timeseries (
 );
 
 
+ALTER TABLE public.fragmentation_metrics_timeseries OWNER TO privycs;
+
 --
--- Name: global_dns_settings; Type: TABLE; Schema: public; Owner: -
+-- Name: global_dns_settings; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.global_dns_settings (
@@ -15667,8 +17921,10 @@ CREATE TABLE public.global_dns_settings (
 );
 
 
+ALTER TABLE public.global_dns_settings OWNER TO privycs;
+
 --
--- Name: group_network_access; Type: TABLE; Schema: public; Owner: -
+-- Name: group_network_access; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.group_network_access (
@@ -15692,8 +17948,66 @@ CREATE TABLE public.group_network_access (
 );
 
 
+ALTER TABLE public.group_network_access OWNER TO privycs;
+
 --
--- Name: interface_config_imports; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE group_network_access; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.group_network_access IS 'Network access grants for user groups';
+
+
+--
+-- Name: COLUMN group_network_access.access_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.group_network_access.access_type IS 'Type of access: full, ssh_only, web_only, rdp_only, custom';
+
+
+--
+-- Name: COLUMN group_network_access.allowed_protocols; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.group_network_access.allowed_protocols IS 'Array of allowed protocols (tcp, udp, icmp) for custom access';
+
+
+--
+-- Name: COLUMN group_network_access.allowed_ports; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.group_network_access.allowed_ports IS 'Array of allowed ports for custom access';
+
+
+--
+-- Name: COLUMN group_network_access.denied_ports; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.group_network_access.denied_ports IS 'Array of explicitly denied ports';
+
+
+--
+-- Name: COLUMN group_network_access.priority; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.group_network_access.priority IS 'Priority for conflict resolution (lower = higher priority)';
+
+
+--
+-- Name: COLUMN group_network_access.starts_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.group_network_access.starts_at IS 'Optional delayed activation timestamp';
+
+
+--
+-- Name: COLUMN group_network_access.expires_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.group_network_access.expires_at IS 'Optional expiration timestamp';
+
+
+--
+-- Name: interface_config_imports; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.interface_config_imports (
@@ -15716,8 +18030,17 @@ CREATE TABLE public.interface_config_imports (
 );
 
 
+ALTER TABLE public.interface_config_imports OWNER TO privycs;
+
 --
--- Name: interface_config_imports_recent; Type: VIEW; Schema: public; Owner: -
+-- Name: COLUMN interface_config_imports.created_provider_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.interface_config_imports.created_provider_id IS 'DEPRECATED: Previously referenced overlay_providers. Now unused.';
+
+
+--
+-- Name: interface_config_imports_recent; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.interface_config_imports_recent AS
@@ -15736,8 +18059,10 @@ CREATE VIEW public.interface_config_imports_recent AS
   ORDER BY created_at DESC;
 
 
+ALTER VIEW public.interface_config_imports_recent OWNER TO privycs;
+
 --
--- Name: interface_config_imports_stats; Type: VIEW; Schema: public; Owner: -
+-- Name: interface_config_imports_stats; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.interface_config_imports_stats AS
@@ -15752,8 +18077,10 @@ CREATE VIEW public.interface_config_imports_stats AS
   GROUP BY import_type, import_status, (date_trunc('day'::text, created_at));
 
 
+ALTER VIEW public.interface_config_imports_stats OWNER TO privycs;
+
 --
--- Name: interface_control_events; Type: TABLE; Schema: public; Owner: -
+-- Name: interface_control_events; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.interface_control_events (
@@ -15777,8 +18104,45 @@ CREATE TABLE public.interface_control_events (
 );
 
 
+ALTER TABLE public.interface_control_events OWNER TO privycs;
+
 --
--- Name: interface_control_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE interface_control_events; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.interface_control_events IS 'Audit log for interface control operations (start/stop/restart)';
+
+
+--
+-- Name: COLUMN interface_control_events.event_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.interface_control_events.event_id IS 'Unique identifier for the event';
+
+
+--
+-- Name: COLUMN interface_control_events.triggered_by; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.interface_control_events.triggered_by IS 'Who triggered the event (user/system/api)';
+
+
+--
+-- Name: COLUMN interface_control_events.command_sent; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.interface_control_events.command_sent IS 'Command details sent to agent';
+
+
+--
+-- Name: COLUMN interface_control_events.response_received; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.interface_control_events.response_received IS 'Response from agent';
+
+
+--
+-- Name: interface_control_events_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.interface_control_events_id_seq
@@ -15789,15 +18153,50 @@ CREATE SEQUENCE public.interface_control_events_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.interface_control_events_id_seq OWNER TO privycs;
+
 --
--- Name: interface_control_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: interface_control_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.interface_control_events_id_seq OWNED BY public.interface_control_events.id;
 
 
 --
--- Name: interface_pool_assignments; Type: TABLE; Schema: public; Owner: -
+-- Name: interface_migration_jobs; Type: TABLE; Schema: public; Owner: privycs
+--
+
+CREATE TABLE public.interface_migration_jobs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    source_agent_id character varying(255) NOT NULL,
+    target_agent_id character varying(255) NOT NULL,
+    protocol character varying(20) NOT NULL,
+    source_interface_id integer NOT NULL,
+    target_interface_id integer,
+    migration_mode character varying(10) NOT NULL,
+    status character varying(20) DEFAULT 'pending'::character varying NOT NULL,
+    options jsonb DEFAULT '{}'::jsonb,
+    progress integer DEFAULT 0,
+    progress_detail text,
+    error_message text,
+    items_total integer DEFAULT 0,
+    items_completed integer DEFAULT 0,
+    rollback_data jsonb,
+    created_by character varying(255),
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    started_at timestamp without time zone,
+    completed_at timestamp without time zone,
+    CONSTRAINT interface_migration_jobs_migration_mode_check CHECK (((migration_mode)::text = ANY ((ARRAY['clone'::character varying, 'move'::character varying])::text[]))),
+    CONSTRAINT interface_migration_jobs_progress_check CHECK (((progress >= 0) AND (progress <= 100))),
+    CONSTRAINT interface_migration_jobs_protocol_check CHECK (((protocol)::text = ANY ((ARRAY['wireguard'::character varying, 'openvpn'::character varying, 'ipsec'::character varying])::text[]))),
+    CONSTRAINT interface_migration_jobs_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'in_progress'::character varying, 'deploying'::character varying, 'completed'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[])))
+);
+
+
+ALTER TABLE public.interface_migration_jobs OWNER TO privycs;
+
+--
+-- Name: interface_pool_assignments; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.interface_pool_assignments (
@@ -15825,8 +18224,24 @@ CREATE TABLE public.interface_pool_assignments (
 );
 
 
+ALTER TABLE public.interface_pool_assignments OWNER TO privycs;
+
 --
--- Name: ipsec_bypass_networks; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE interface_pool_assignments; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.interface_pool_assignments IS 'Links overlay_clients interfaces to exit pools';
+
+
+--
+-- Name: COLUMN interface_pool_assignments.match_source_nets; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.interface_pool_assignments.match_source_nets IS 'Source CIDRs to match for policy-based routing';
+
+
+--
+-- Name: ipsec_bypass_networks; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_bypass_networks (
@@ -15840,8 +18255,17 @@ CREATE TABLE public.ipsec_bypass_networks (
 );
 
 
+ALTER TABLE public.ipsec_bypass_networks OWNER TO privycs;
+
 --
--- Name: ipsec_bypass_networks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE ipsec_bypass_networks; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_bypass_networks IS 'Per-connection bypass networks for IPSec split tunneling';
+
+
+--
+-- Name: ipsec_bypass_networks_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ipsec_bypass_networks_id_seq
@@ -15853,15 +18277,17 @@ CREATE SEQUENCE public.ipsec_bypass_networks_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_bypass_networks_id_seq OWNER TO privycs;
+
 --
--- Name: ipsec_bypass_networks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_bypass_networks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ipsec_bypass_networks_id_seq OWNED BY public.ipsec_bypass_networks.id;
 
 
 --
--- Name: ipsec_certificate_authorities; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_certificate_authorities; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_certificate_authorities (
@@ -15901,8 +18327,24 @@ CREATE TABLE public.ipsec_certificate_authorities (
 );
 
 
+ALTER TABLE public.ipsec_certificate_authorities OWNER TO privycs;
+
 --
--- Name: ipsec_certificate_authorities_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE ipsec_certificate_authorities; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_certificate_authorities IS 'IPSec Certificate Authorities for IKEv2 certificate authentication';
+
+
+--
+-- Name: COLUMN ipsec_certificate_authorities.ca_key_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_certificate_authorities.ca_key_encrypted IS 'CA private key encrypted with AES-256-GCM';
+
+
+--
+-- Name: ipsec_certificate_authorities_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ipsec_certificate_authorities_id_seq
@@ -15914,15 +18356,17 @@ CREATE SEQUENCE public.ipsec_certificate_authorities_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_certificate_authorities_id_seq OWNER TO privycs;
+
 --
--- Name: ipsec_certificate_authorities_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_certificate_authorities_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ipsec_certificate_authorities_id_seq OWNED BY public.ipsec_certificate_authorities.id;
 
 
 --
--- Name: ipsec_certificates; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_certificates; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_certificates (
@@ -15947,8 +18391,24 @@ CREATE TABLE public.ipsec_certificates (
 );
 
 
+ALTER TABLE public.ipsec_certificates OWNER TO privycs;
+
 --
--- Name: ipsec_certificates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE ipsec_certificates; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_certificates IS 'IPSec certificates issued by CAs for IKEv2 authentication';
+
+
+--
+-- Name: COLUMN ipsec_certificates.private_key_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_certificates.private_key_encrypted IS 'Private key encrypted with AES-256-GCM';
+
+
+--
+-- Name: ipsec_certificates_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ipsec_certificates_id_seq
@@ -15960,15 +18420,17 @@ CREATE SEQUENCE public.ipsec_certificates_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_certificates_id_seq OWNER TO privycs;
+
 --
--- Name: ipsec_certificates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_certificates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ipsec_certificates_id_seq OWNED BY public.ipsec_certificates.id;
 
 
 --
--- Name: ipsec_connection_events; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_connection_events; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.ipsec_connection_events (
@@ -15994,8 +18456,10 @@ CREATE TABLE public.ipsec_connection_events (
 );
 
 
+ALTER TABLE public.ipsec_connection_events OWNER TO postgres;
+
 --
--- Name: ipsec_connection_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: ipsec_connection_events_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.ipsec_connection_events_id_seq
@@ -16007,15 +18471,17 @@ CREATE SEQUENCE public.ipsec_connection_events_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_connection_events_id_seq OWNER TO postgres;
+
 --
--- Name: ipsec_connection_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_connection_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.ipsec_connection_events_id_seq OWNED BY public.ipsec_connection_events.id;
 
 
 --
--- Name: ipsec_connection_templates; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_connection_templates; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_connection_templates (
@@ -16056,8 +18522,66 @@ CREATE TABLE public.ipsec_connection_templates (
 );
 
 
+ALTER TABLE public.ipsec_connection_templates OWNER TO privycs;
+
 --
--- Name: ipsec_connection_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE ipsec_connection_templates; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_connection_templates IS 'IPSec connection templates for reusable configurations. Similar to WireGuard peer templates.';
+
+
+--
+-- Name: COLUMN ipsec_connection_templates.template_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_connection_templates.template_type IS 'Classification: site-to-site, roadwarrior, hub-spoke, mesh, custom';
+
+
+--
+-- Name: COLUMN ipsec_connection_templates.local_ts; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_connection_templates.local_ts IS 'Local traffic selectors in CIDR notation. Equivalent to WireGuard server_networks.';
+
+
+--
+-- Name: COLUMN ipsec_connection_templates.remote_ts; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_connection_templates.remote_ts IS 'Remote traffic selectors in CIDR notation. Equivalent to WireGuard peer_networks.';
+
+
+--
+-- Name: COLUMN ipsec_connection_templates.ike_proposals; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_connection_templates.ike_proposals IS 'IKE Phase 1 proposals in format: encryption-integrity-dhgroup';
+
+
+--
+-- Name: COLUMN ipsec_connection_templates.esp_proposals; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_connection_templates.esp_proposals IS 'ESP/Child SA proposals in format: encryption-integrity';
+
+
+--
+-- Name: COLUMN ipsec_connection_templates.start_action; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_connection_templates.start_action IS 'Action on daemon start: none=wait, trap=on-demand, start=immediate';
+
+
+--
+-- Name: COLUMN ipsec_connection_templates.close_action; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_connection_templates.close_action IS 'Action on connection close: none=stay down, trap=on-demand, restart=reconnect';
+
+
+--
+-- Name: ipsec_connection_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ipsec_connection_templates_id_seq
@@ -16069,15 +18593,17 @@ CREATE SEQUENCE public.ipsec_connection_templates_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_connection_templates_id_seq OWNER TO privycs;
+
 --
--- Name: ipsec_connection_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_connection_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ipsec_connection_templates_id_seq OWNED BY public.ipsec_connection_templates.id;
 
 
 --
--- Name: ipsec_connections; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_connections; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_connections (
@@ -16137,8 +18663,31 @@ CREATE TABLE public.ipsec_connections (
 );
 
 
+ALTER TABLE public.ipsec_connections OWNER TO privycs;
+
 --
--- Name: ipsec_connections_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE ipsec_connections; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_connections IS 'IPSec connections (Child SAs) for peers/clients';
+
+
+--
+-- Name: COLUMN ipsec_connections.local_ts; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_connections.local_ts IS 'Local traffic selectors (CIDR notation)';
+
+
+--
+-- Name: COLUMN ipsec_connections.remote_ts; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_connections.remote_ts IS 'Remote traffic selectors (CIDR notation)';
+
+
+--
+-- Name: ipsec_connections_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ipsec_connections_id_seq
@@ -16150,15 +18699,17 @@ CREATE SEQUENCE public.ipsec_connections_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_connections_id_seq OWNER TO privycs;
+
 --
--- Name: ipsec_connections_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_connections_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ipsec_connections_id_seq OWNED BY public.ipsec_connections.id;
 
 
 --
--- Name: ipsec_control_events; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_control_events; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_control_events (
@@ -16179,8 +18730,17 @@ CREATE TABLE public.ipsec_control_events (
 );
 
 
+ALTER TABLE public.ipsec_control_events OWNER TO privycs;
+
 --
--- Name: ipsec_control_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE ipsec_control_events; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_control_events IS 'IPSec control events audit log';
+
+
+--
+-- Name: ipsec_control_events_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ipsec_control_events_id_seq
@@ -16192,15 +18752,17 @@ CREATE SEQUENCE public.ipsec_control_events_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_control_events_id_seq OWNER TO privycs;
+
 --
--- Name: ipsec_control_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_control_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ipsec_control_events_id_seq OWNED BY public.ipsec_control_events.id;
 
 
 --
--- Name: ipsec_eap_users; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_eap_users; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.ipsec_eap_users (
@@ -16214,8 +18776,10 @@ CREATE TABLE public.ipsec_eap_users (
 );
 
 
+ALTER TABLE public.ipsec_eap_users OWNER TO postgres;
+
 --
--- Name: ipsec_eap_users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: ipsec_eap_users_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.ipsec_eap_users_id_seq
@@ -16227,15 +18791,17 @@ CREATE SEQUENCE public.ipsec_eap_users_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_eap_users_id_seq OWNER TO postgres;
+
 --
--- Name: ipsec_eap_users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_eap_users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.ipsec_eap_users_id_seq OWNED BY public.ipsec_eap_users.id;
 
 
 --
--- Name: ipsec_interface_metrics_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_interface_metrics_timeseries; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.ipsec_interface_metrics_timeseries (
@@ -16251,8 +18817,10 @@ CREATE TABLE public.ipsec_interface_metrics_timeseries (
 );
 
 
+ALTER TABLE public.ipsec_interface_metrics_timeseries OWNER TO postgres;
+
 --
--- Name: ipsec_interfaces; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_interfaces; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_interfaces (
@@ -16335,8 +18903,52 @@ CREATE TABLE public.ipsec_interfaces (
 );
 
 
+ALTER TABLE public.ipsec_interfaces OWNER TO privycs;
+
 --
--- Name: ipsec_interfaces_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE ipsec_interfaces; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_interfaces IS 'IPSec/IKEv2 interfaces managed by strongSwan/charon';
+
+
+--
+-- Name: COLUMN ipsec_interfaces.ike_proposals; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_interfaces.ike_proposals IS 'IKE Phase 1 proposals: encryption-integrity-dh_group';
+
+
+--
+-- Name: COLUMN ipsec_interfaces.esp_proposals; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_interfaces.esp_proposals IS 'ESP Phase 2 proposals: encryption-integrity';
+
+
+--
+-- Name: COLUMN ipsec_interfaces.mobike; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_interfaces.mobike IS 'Enable MOBIKE (RFC 4555) for IKEv2 connections. Allows SA to survive IP address changes.';
+
+
+--
+-- Name: COLUMN ipsec_interfaces.address; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_interfaces.address IS 'Server VPN address in CIDR notation (e.g., 10.100.125.254/24), defines gateway IP and network range';
+
+
+--
+-- Name: COLUMN ipsec_interfaces.encap; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_interfaces.encap IS 'Force UDP encapsulation (NAT-T on port 4500) even without NAT detection. Sends keepalive packets every ~20s.';
+
+
+--
+-- Name: ipsec_interfaces_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ipsec_interfaces_id_seq
@@ -16348,15 +18960,17 @@ CREATE SEQUENCE public.ipsec_interfaces_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_interfaces_id_seq OWNER TO privycs;
+
 --
--- Name: ipsec_interfaces_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_interfaces_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ipsec_interfaces_id_seq OWNED BY public.ipsec_interfaces.id;
 
 
 --
--- Name: ipsec_overlay_exits; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_overlay_exits; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_overlay_exits (
@@ -16409,8 +19023,31 @@ CREATE TABLE public.ipsec_overlay_exits (
 );
 
 
+ALTER TABLE public.ipsec_overlay_exits OWNER TO privycs;
+
 --
--- Name: ipsec_overlay_exits_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE ipsec_overlay_exits; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_overlay_exits IS 'IPSec overlay exit points (provider server endpoints)';
+
+
+--
+-- Name: COLUMN ipsec_overlay_exits.veth_subnet; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_overlay_exits.veth_subnet IS 'Veth pair subnet from 10.202.0.0/16 pool';
+
+
+--
+-- Name: COLUMN ipsec_overlay_exits.interface_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.ipsec_overlay_exits.interface_id IS 'FK to ipsec_interfaces with interface_role=overlay_providers. Auto-resolved from provider agent_id on creation.';
+
+
+--
+-- Name: ipsec_overlay_exits_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ipsec_overlay_exits_id_seq
@@ -16422,15 +19059,17 @@ CREATE SEQUENCE public.ipsec_overlay_exits_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_overlay_exits_id_seq OWNER TO privycs;
+
 --
--- Name: ipsec_overlay_exits_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_overlay_exits_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ipsec_overlay_exits_id_seq OWNED BY public.ipsec_overlay_exits.id;
 
 
 --
--- Name: ipsec_overlay_providers; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_overlay_providers; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_overlay_providers (
@@ -16469,8 +19108,17 @@ CREATE TABLE public.ipsec_overlay_providers (
 );
 
 
+ALTER TABLE public.ipsec_overlay_providers OWNER TO privycs;
+
 --
--- Name: ipsec_overlay_providers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE ipsec_overlay_providers; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_overlay_providers IS 'IPSec overlay providers (commercial VPN services)';
+
+
+--
+-- Name: ipsec_overlay_providers_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ipsec_overlay_providers_id_seq
@@ -16482,15 +19130,17 @@ CREATE SEQUENCE public.ipsec_overlay_providers_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ipsec_overlay_providers_id_seq OWNER TO privycs;
+
 --
--- Name: ipsec_overlay_providers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ipsec_overlay_providers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ipsec_overlay_providers_id_seq OWNED BY public.ipsec_overlay_providers.id;
 
 
 --
--- Name: ipsec_traffic_metrics_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: ipsec_traffic_metrics_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_traffic_metrics_1min (
@@ -16510,8 +19160,17 @@ CREATE TABLE public.ipsec_traffic_metrics_1min (
 );
 
 
+ALTER TABLE public.ipsec_traffic_metrics_1min OWNER TO privycs;
+
 --
--- Name: ipsec_traffic_metrics_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE ipsec_traffic_metrics_1min; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_traffic_metrics_1min IS 'IPSec traffic deltas aggregated per minute';
+
+
+--
+-- Name: ipsec_traffic_metrics_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_traffic_metrics_5min (
@@ -16531,8 +19190,17 @@ CREATE TABLE public.ipsec_traffic_metrics_5min (
 );
 
 
+ALTER TABLE public.ipsec_traffic_metrics_5min OWNER TO privycs;
+
 --
--- Name: ipsec_traffic_metrics_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE ipsec_traffic_metrics_5min; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_traffic_metrics_5min IS 'IPSec traffic deltas aggregated per 5 minutes';
+
+
+--
+-- Name: ipsec_traffic_metrics_daily; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_traffic_metrics_daily (
@@ -16552,8 +19220,17 @@ CREATE TABLE public.ipsec_traffic_metrics_daily (
 );
 
 
+ALTER TABLE public.ipsec_traffic_metrics_daily OWNER TO privycs;
+
 --
--- Name: ipsec_traffic_metrics_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE ipsec_traffic_metrics_daily; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_traffic_metrics_daily IS 'IPSec traffic deltas aggregated per day';
+
+
+--
+-- Name: ipsec_traffic_metrics_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_traffic_metrics_hourly (
@@ -16573,8 +19250,17 @@ CREATE TABLE public.ipsec_traffic_metrics_hourly (
 );
 
 
+ALTER TABLE public.ipsec_traffic_metrics_hourly OWNER TO privycs;
+
 --
--- Name: ipsec_traffic_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE ipsec_traffic_metrics_hourly; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_traffic_metrics_hourly IS 'IPSec traffic deltas aggregated per hour';
+
+
+--
+-- Name: ipsec_traffic_timeseries; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ipsec_traffic_timeseries (
@@ -16593,8 +19279,17 @@ CREATE TABLE public.ipsec_traffic_timeseries (
 );
 
 
+ALTER TABLE public.ipsec_traffic_timeseries OWNER TO privycs;
+
 --
--- Name: nat_traversal_agent_config; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE ipsec_traffic_timeseries; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.ipsec_traffic_timeseries IS 'Raw IPSec traffic metrics collected every ~10 seconds from swanctl --list-sas';
+
+
+--
+-- Name: nat_traversal_agent_config; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.nat_traversal_agent_config (
@@ -16607,8 +19302,10 @@ CREATE TABLE public.nat_traversal_agent_config (
 );
 
 
+ALTER TABLE public.nat_traversal_agent_config OWNER TO privycs;
+
 --
--- Name: nat_traversal_agent_config_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: nat_traversal_agent_config_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.nat_traversal_agent_config_id_seq
@@ -16620,15 +19317,17 @@ CREATE SEQUENCE public.nat_traversal_agent_config_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.nat_traversal_agent_config_id_seq OWNER TO privycs;
+
 --
--- Name: nat_traversal_agent_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: nat_traversal_agent_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.nat_traversal_agent_config_id_seq OWNED BY public.nat_traversal_agent_config.id;
 
 
 --
--- Name: nat_traversal_config; Type: TABLE; Schema: public; Owner: -
+-- Name: nat_traversal_config; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.nat_traversal_config (
@@ -16651,8 +19350,10 @@ CREATE TABLE public.nat_traversal_config (
 );
 
 
+ALTER TABLE public.nat_traversal_config OWNER TO privycs;
+
 --
--- Name: nat_traversal_config_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: nat_traversal_config_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.nat_traversal_config_id_seq
@@ -16664,15 +19365,17 @@ CREATE SEQUENCE public.nat_traversal_config_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.nat_traversal_config_id_seq OWNER TO privycs;
+
 --
--- Name: nat_traversal_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: nat_traversal_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.nat_traversal_config_id_seq OWNED BY public.nat_traversal_config.id;
 
 
 --
--- Name: nat_traversal_credentials; Type: TABLE; Schema: public; Owner: -
+-- Name: nat_traversal_credentials; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.nat_traversal_credentials (
@@ -16688,8 +19391,10 @@ CREATE TABLE public.nat_traversal_credentials (
 );
 
 
+ALTER TABLE public.nat_traversal_credentials OWNER TO privycs;
+
 --
--- Name: nat_traversal_credentials_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: nat_traversal_credentials_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.nat_traversal_credentials_id_seq
@@ -16701,15 +19406,17 @@ CREATE SEQUENCE public.nat_traversal_credentials_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.nat_traversal_credentials_id_seq OWNER TO privycs;
+
 --
--- Name: nat_traversal_credentials_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: nat_traversal_credentials_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.nat_traversal_credentials_id_seq OWNED BY public.nat_traversal_credentials.id;
 
 
 --
--- Name: nat_traversal_sessions; Type: TABLE; Schema: public; Owner: -
+-- Name: nat_traversal_sessions; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.nat_traversal_sessions (
@@ -16732,8 +19439,10 @@ CREATE TABLE public.nat_traversal_sessions (
 );
 
 
+ALTER TABLE public.nat_traversal_sessions OWNER TO privycs;
+
 --
--- Name: nat_traversal_sessions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: nat_traversal_sessions_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.nat_traversal_sessions_id_seq
@@ -16745,15 +19454,17 @@ CREATE SEQUENCE public.nat_traversal_sessions_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.nat_traversal_sessions_id_seq OWNER TO privycs;
+
 --
--- Name: nat_traversal_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: nat_traversal_sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.nat_traversal_sessions_id_seq OWNED BY public.nat_traversal_sessions.id;
 
 
 --
--- Name: network_access_audit_log; Type: TABLE; Schema: public; Owner: -
+-- Name: network_access_audit_log; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.network_access_audit_log (
@@ -16777,8 +19488,45 @@ CREATE TABLE public.network_access_audit_log (
 );
 
 
+ALTER TABLE public.network_access_audit_log OWNER TO privycs;
+
 --
--- Name: network_group_members; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE network_access_audit_log; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.network_access_audit_log IS 'Audit trail for network access attempts';
+
+
+--
+-- Name: COLUMN network_access_audit_log.user_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.network_access_audit_log.user_id IS 'User who attempted access (nullable for GDPR compliance)';
+
+
+--
+-- Name: COLUMN network_access_audit_log.agent_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.network_access_audit_log.agent_id IS 'Agent that logged this event';
+
+
+--
+-- Name: COLUMN network_access_audit_log.action; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.network_access_audit_log.action IS 'Firewall decision (ACCEPT, DROP, REJECT)';
+
+
+--
+-- Name: COLUMN network_access_audit_log.connection_duration; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.network_access_audit_log.connection_duration IS 'Connection duration in seconds';
+
+
+--
+-- Name: network_group_members; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.network_group_members (
@@ -16790,8 +19538,10 @@ CREATE TABLE public.network_group_members (
 );
 
 
+ALTER TABLE public.network_group_members OWNER TO privycs;
+
 --
--- Name: network_groups; Type: TABLE; Schema: public; Owner: -
+-- Name: network_groups; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.network_groups (
@@ -16808,8 +19558,10 @@ CREATE TABLE public.network_groups (
 );
 
 
+ALTER TABLE public.network_groups OWNER TO privycs;
+
 --
--- Name: network_metrics_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: network_metrics_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.network_metrics_1min (
@@ -16826,8 +19578,10 @@ CREATE TABLE public.network_metrics_1min (
 );
 
 
+ALTER TABLE public.network_metrics_1min OWNER TO privycs;
+
 --
--- Name: network_metrics_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: network_metrics_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.network_metrics_5min (
@@ -16844,8 +19598,10 @@ CREATE TABLE public.network_metrics_5min (
 );
 
 
+ALTER TABLE public.network_metrics_5min OWNER TO privycs;
+
 --
--- Name: network_metrics_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: network_metrics_daily; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.network_metrics_daily (
@@ -16862,8 +19618,10 @@ CREATE TABLE public.network_metrics_daily (
 );
 
 
+ALTER TABLE public.network_metrics_daily OWNER TO postgres;
+
 --
--- Name: network_metrics_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: network_metrics_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.network_metrics_hourly (
@@ -16880,8 +19638,10 @@ CREATE TABLE public.network_metrics_hourly (
 );
 
 
+ALTER TABLE public.network_metrics_hourly OWNER TO privycs;
+
 --
--- Name: network_metrics_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: network_metrics_timeseries; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.network_metrics_timeseries (
@@ -16898,8 +19658,17 @@ CREATE TABLE public.network_metrics_timeseries (
 );
 
 
+ALTER TABLE public.network_metrics_timeseries OWNER TO privycs;
+
 --
--- Name: notification_event_history; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE network_metrics_timeseries; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.network_metrics_timeseries IS 'Time-series data for network interface metrics, enables real throughput calculations via deltas';
+
+
+--
+-- Name: notification_event_history; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.notification_event_history (
@@ -16915,8 +19684,10 @@ CREATE TABLE public.notification_event_history (
 );
 
 
+ALTER TABLE public.notification_event_history OWNER TO privycs;
+
 --
--- Name: notification_event_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: notification_event_history_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.notification_event_history_id_seq
@@ -16928,15 +19699,17 @@ CREATE SEQUENCE public.notification_event_history_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.notification_event_history_id_seq OWNER TO privycs;
+
 --
--- Name: notification_event_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: notification_event_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.notification_event_history_id_seq OWNED BY public.notification_event_history.id;
 
 
 --
--- Name: notification_flap_tracker; Type: TABLE; Schema: public; Owner: -
+-- Name: notification_flap_tracker; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.notification_flap_tracker (
@@ -16953,8 +19726,10 @@ CREATE TABLE public.notification_flap_tracker (
 );
 
 
+ALTER TABLE public.notification_flap_tracker OWNER TO privycs;
+
 --
--- Name: notification_flap_tracker_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: notification_flap_tracker_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.notification_flap_tracker_id_seq
@@ -16966,15 +19741,17 @@ CREATE SEQUENCE public.notification_flap_tracker_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.notification_flap_tracker_id_seq OWNER TO privycs;
+
 --
--- Name: notification_flap_tracker_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: notification_flap_tracker_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.notification_flap_tracker_id_seq OWNED BY public.notification_flap_tracker.id;
 
 
 --
--- Name: notification_logs; Type: TABLE; Schema: public; Owner: -
+-- Name: notification_logs; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.notification_logs (
@@ -16996,8 +19773,10 @@ CREATE TABLE public.notification_logs (
 );
 
 
+ALTER TABLE public.notification_logs OWNER TO privycs;
+
 --
--- Name: notification_thresholds; Type: TABLE; Schema: public; Owner: -
+-- Name: notification_thresholds; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.notification_thresholds (
@@ -17036,8 +19815,10 @@ CREATE TABLE public.notification_thresholds (
 );
 
 
+ALTER TABLE public.notification_thresholds OWNER TO privycs;
+
 --
--- Name: notification_thresholds_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: notification_thresholds_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.notification_thresholds_id_seq
@@ -17049,15 +19830,17 @@ CREATE SEQUENCE public.notification_thresholds_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.notification_thresholds_id_seq OWNER TO privycs;
+
 --
--- Name: notification_thresholds_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: notification_thresholds_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.notification_thresholds_id_seq OWNED BY public.notification_thresholds.id;
 
 
 --
--- Name: oauth_providers; Type: TABLE; Schema: public; Owner: -
+-- Name: oauth_providers; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.oauth_providers (
@@ -17094,8 +19877,38 @@ CREATE TABLE public.oauth_providers (
 );
 
 
+ALTER TABLE public.oauth_providers OWNER TO privycs;
+
 --
--- Name: oauth_states; Type: TABLE; Schema: public; Owner: -
+-- Name: COLUMN oauth_providers.button_opacity; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.oauth_providers.button_opacity IS 'Button background opacity (0-100, where 100 is fully opaque)';
+
+
+--
+-- Name: COLUMN oauth_providers.icon_dark_url; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.oauth_providers.icon_dark_url IS 'URL to provider icon for dark mode (optional, falls back to icon_url if not set)';
+
+
+--
+-- Name: COLUMN oauth_providers.button_text_color; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.oauth_providers.button_text_color IS 'Button text color for light mode (hex format, e.g., #000000)';
+
+
+--
+-- Name: COLUMN oauth_providers.button_text_color_dark; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.oauth_providers.button_text_color_dark IS 'Button text color for dark mode (hex format, e.g., #FFFFFF)';
+
+
+--
+-- Name: oauth_states; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.oauth_states (
@@ -17114,8 +19927,10 @@ CREATE TABLE public.oauth_states (
 );
 
 
+ALTER TABLE public.oauth_states OWNER TO privycs;
+
 --
--- Name: openvpn_certificate_authorities; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_certificate_authorities; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_certificate_authorities (
@@ -17143,8 +19958,24 @@ CREATE TABLE public.openvpn_certificate_authorities (
 );
 
 
+ALTER TABLE public.openvpn_certificate_authorities OWNER TO privycs;
+
 --
--- Name: openvpn_certificate_authorities_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_certificate_authorities; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_certificate_authorities IS 'OpenVPN Certificate Authorities for PKI management';
+
+
+--
+-- Name: COLUMN openvpn_certificate_authorities.ca_key_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_certificate_authorities.ca_key_encrypted IS 'CA private key encrypted with AES-256-GCM';
+
+
+--
+-- Name: openvpn_certificate_authorities_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_certificate_authorities_id_seq
@@ -17156,15 +19987,17 @@ CREATE SEQUENCE public.openvpn_certificate_authorities_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_certificate_authorities_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_certificate_authorities_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_certificate_authorities_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_certificate_authorities_id_seq OWNED BY public.openvpn_certificate_authorities.id;
 
 
 --
--- Name: openvpn_client_events; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_client_events; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_client_events (
@@ -17188,8 +20021,17 @@ CREATE TABLE public.openvpn_client_events (
 );
 
 
+ALTER TABLE public.openvpn_client_events OWNER TO privycs;
+
 --
--- Name: openvpn_client_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_client_events; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_client_events IS 'OpenVPN client connection/disconnection events';
+
+
+--
+-- Name: openvpn_client_events_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_client_events_id_seq
@@ -17201,15 +20043,17 @@ CREATE SEQUENCE public.openvpn_client_events_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_client_events_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_client_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_client_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_client_events_id_seq OWNED BY public.openvpn_client_events.id;
 
 
 --
--- Name: openvpn_client_templates; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_client_templates; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.openvpn_client_templates (
@@ -17240,8 +20084,80 @@ CREATE TABLE public.openvpn_client_templates (
 );
 
 
+ALTER TABLE public.openvpn_client_templates OWNER TO postgres;
+
 --
--- Name: openvpn_client_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_client_templates; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.openvpn_client_templates IS 'Reusable configuration templates for OpenVPN client provisioning (analog to WireGuard peer_templates)';
+
+
+--
+-- Name: COLUMN openvpn_client_templates.tunnel_type; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_client_templates.tunnel_type IS 'full = route all traffic via redirect-gateway, split = route specific networks only';
+
+
+--
+-- Name: COLUMN openvpn_client_templates.push_routes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_client_templates.push_routes IS 'Networks accessible through the VPN server - pushed to client as "push route x.x.x.x"';
+
+
+--
+-- Name: COLUMN openvpn_client_templates.iroute; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_client_templates.iroute IS 'Networks behind the client that should be routed through it (internal routing)';
+
+
+--
+-- Name: COLUMN openvpn_client_templates.push_dns; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_client_templates.push_dns IS 'DNS servers to push to client as "push dhcp-option DNS x.x.x.x"';
+
+
+--
+-- Name: COLUMN openvpn_client_templates.push_options; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_client_templates.push_options IS 'Additional push directives for advanced configurations';
+
+
+--
+-- Name: COLUMN openvpn_client_templates.client_type; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_client_templates.client_type IS 'Type of client: standard (remote access), site-to-site (branch office), mobile (nomadic), server (p2p server role), router (routing node)';
+
+
+--
+-- Name: COLUMN openvpn_client_templates.push_reset; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_client_templates.push_reset IS 'If true, reset all server push options for this client (clean slate)';
+
+
+--
+-- Name: COLUMN openvpn_client_templates.default_username; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_client_templates.default_username IS 'Default VPN provider username for overlay_providers interfaces - pre-filled when creating exit points';
+
+
+--
+-- Name: COLUMN openvpn_client_templates.default_password; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_client_templates.default_password IS 'Default VPN provider password for overlay_providers interfaces - pre-filled when creating exit points';
+
+
+--
+-- Name: openvpn_client_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.openvpn_client_templates_id_seq
@@ -17253,15 +20169,17 @@ CREATE SEQUENCE public.openvpn_client_templates_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_client_templates_id_seq OWNER TO postgres;
+
 --
--- Name: openvpn_client_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_client_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.openvpn_client_templates_id_seq OWNED BY public.openvpn_client_templates.id;
 
 
 --
--- Name: openvpn_clients; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_clients; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_clients (
@@ -17315,8 +20233,24 @@ CREATE TABLE public.openvpn_clients (
 );
 
 
+ALTER TABLE public.openvpn_clients OWNER TO privycs;
+
 --
--- Name: openvpn_clients_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_clients; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_clients IS 'OpenVPN client configurations and certificates';
+
+
+--
+-- Name: COLUMN openvpn_clients.persistent_tunnel; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_clients.persistent_tunnel IS 'When true, client config includes ping-restart 0 to prevent timeout during device sleep';
+
+
+--
+-- Name: openvpn_clients_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_clients_id_seq
@@ -17328,15 +20262,17 @@ CREATE SEQUENCE public.openvpn_clients_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_clients_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_clients_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_clients_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_clients_id_seq OWNED BY public.openvpn_clients.id;
 
 
 --
--- Name: openvpn_connections; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_connections; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_connections (
@@ -17352,8 +20288,17 @@ CREATE TABLE public.openvpn_connections (
 );
 
 
+ALTER TABLE public.openvpn_connections OWNER TO privycs;
+
 --
--- Name: openvpn_connections_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_connections; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_connections IS 'OpenVPN connection history and statistics';
+
+
+--
+-- Name: openvpn_connections_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_connections_id_seq
@@ -17365,15 +20310,17 @@ CREATE SEQUENCE public.openvpn_connections_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_connections_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_connections_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_connections_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_connections_id_seq OWNED BY public.openvpn_connections.id;
 
 
 --
--- Name: openvpn_control_events; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_control_events; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_control_events (
@@ -17393,8 +20340,17 @@ CREATE TABLE public.openvpn_control_events (
 );
 
 
+ALTER TABLE public.openvpn_control_events OWNER TO privycs;
+
 --
--- Name: openvpn_control_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_control_events; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_control_events IS 'Audit log for OpenVPN control operations';
+
+
+--
+-- Name: openvpn_control_events_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_control_events_id_seq
@@ -17406,15 +20362,17 @@ CREATE SEQUENCE public.openvpn_control_events_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_control_events_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_control_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_control_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_control_events_id_seq OWNED BY public.openvpn_control_events.id;
 
 
 --
--- Name: openvpn_interface_metrics_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_interface_metrics_timeseries; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_interface_metrics_timeseries (
@@ -17430,8 +20388,10 @@ CREATE TABLE public.openvpn_interface_metrics_timeseries (
 );
 
 
+ALTER TABLE public.openvpn_interface_metrics_timeseries OWNER TO privycs;
+
 --
--- Name: openvpn_interfaces; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_interfaces; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_interfaces (
@@ -17511,8 +20471,31 @@ CREATE TABLE public.openvpn_interfaces (
 );
 
 
+ALTER TABLE public.openvpn_interfaces OWNER TO privycs;
+
 --
--- Name: openvpn_interfaces_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_interfaces; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_interfaces IS 'OpenVPN server/client interface configurations';
+
+
+--
+-- Name: COLUMN openvpn_interfaces.server_key_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_interfaces.server_key_encrypted IS 'Server private key encrypted with AES-256-GCM';
+
+
+--
+-- Name: COLUMN openvpn_interfaces.management_password_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_interfaces.management_password_encrypted IS 'Management interface password encrypted';
+
+
+--
+-- Name: openvpn_interfaces_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_interfaces_id_seq
@@ -17524,15 +20507,17 @@ CREATE SEQUENCE public.openvpn_interfaces_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_interfaces_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_interfaces_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_interfaces_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_interfaces_id_seq OWNED BY public.openvpn_interfaces.id;
 
 
 --
--- Name: openvpn_overlay_client_peers; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_overlay_client_peers; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_overlay_client_peers (
@@ -17563,8 +20548,24 @@ CREATE TABLE public.openvpn_overlay_client_peers (
 );
 
 
+ALTER TABLE public.openvpn_overlay_client_peers OWNER TO privycs;
+
 --
--- Name: openvpn_overlay_client_peers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_overlay_client_peers; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_overlay_client_peers IS 'Connected clients to OpenVPN overlay client interfaces';
+
+
+--
+-- Name: COLUMN openvpn_overlay_client_peers.routing_exit_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_client_peers.routing_exit_type IS 'Type of exit: wireguard or openvpn (for cross-protocol routing)';
+
+
+--
+-- Name: openvpn_overlay_client_peers_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_overlay_client_peers_id_seq
@@ -17576,15 +20577,17 @@ CREATE SEQUENCE public.openvpn_overlay_client_peers_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_overlay_client_peers_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_overlay_client_peers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_overlay_client_peers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_overlay_client_peers_id_seq OWNED BY public.openvpn_overlay_client_peers.id;
 
 
 --
--- Name: openvpn_overlay_clients; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_overlay_clients (
@@ -17622,8 +20625,31 @@ CREATE TABLE public.openvpn_overlay_clients (
 );
 
 
+ALTER TABLE public.openvpn_overlay_clients OWNER TO privycs;
+
 --
--- Name: openvpn_overlay_clients_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_overlay_clients; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_overlay_clients IS 'OpenVPN overlay client interfaces (servers where end-users connect)';
+
+
+--
+-- Name: COLUMN openvpn_overlay_clients.routing_policy; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_clients.routing_policy IS 'Exit selection policy: manual, geo, lowest_latency, round_robin';
+
+
+--
+-- Name: COLUMN openvpn_overlay_clients.allow_wireguard_exits; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_clients.allow_wireguard_exits IS 'Enable routing through WireGuard exits in addition to OpenVPN';
+
+
+--
+-- Name: openvpn_overlay_clients_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_overlay_clients_id_seq
@@ -17635,15 +20661,17 @@ CREATE SEQUENCE public.openvpn_overlay_clients_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_overlay_clients_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_overlay_clients_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_overlay_clients_id_seq OWNED BY public.openvpn_overlay_clients.id;
 
 
 --
--- Name: openvpn_overlay_exit_templates; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_overlay_exit_templates; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.openvpn_overlay_exit_templates (
@@ -17684,8 +20712,94 @@ CREATE TABLE public.openvpn_overlay_exit_templates (
 );
 
 
+ALTER TABLE public.openvpn_overlay_exit_templates OWNER TO postgres;
+
 --
--- Name: openvpn_overlay_exit_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_overlay_exit_templates; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.openvpn_overlay_exit_templates IS 'Reusable configuration templates for OpenVPN overlay exits';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.template_name; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.template_name IS 'User-friendly template name';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.preferred_countries; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.preferred_countries IS 'Array of ISO 3166-1 alpha-2 country codes (e.g., AT, DE, CH)';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.excluded_countries; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.excluded_countries IS 'Countries to avoid when selecting exits';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.routing_mode; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.routing_mode IS 'How to select among multiple exits: round_robin, lowest_latency, geo_proximity, weighted, manual';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.failover_enabled; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.failover_enabled IS 'Automatic failover to next exit on failure';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.failover_threshold; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.failover_threshold IS 'Number of consecutive failures before failover';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.health_check_interval; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.health_check_interval IS 'Seconds between health checks';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.namespace_prefix; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.namespace_prefix IS 'Prefix for generated namespace names (e.g., ns-ovpn-)';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.veth_subnet_base; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.veth_subnet_base IS 'Base subnet for veth pairs (e.g., 10.201.0.0/16)';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.max_autostarted; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.max_autostarted IS 'Maximum number of exits to auto-start (0 = unlimited)';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exit_templates.autostart_regions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exit_templates.autostart_regions IS 'Regions where exits should auto-start';
+
+
+--
+-- Name: openvpn_overlay_exit_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.openvpn_overlay_exit_templates_id_seq
@@ -17697,15 +20811,17 @@ CREATE SEQUENCE public.openvpn_overlay_exit_templates_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_overlay_exit_templates_id_seq OWNER TO postgres;
+
 --
--- Name: openvpn_overlay_exit_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_overlay_exit_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.openvpn_overlay_exit_templates_id_seq OWNED BY public.openvpn_overlay_exit_templates.id;
 
 
 --
--- Name: openvpn_overlay_exits; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_overlay_exits; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_overlay_exits (
@@ -17758,8 +20874,73 @@ CREATE TABLE public.openvpn_overlay_exits (
 );
 
 
+ALTER TABLE public.openvpn_overlay_exits OWNER TO privycs;
+
 --
--- Name: openvpn_overlay_exits_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_overlay_exits; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_overlay_exits IS 'OpenVPN overlay exit points, each running in isolated network namespace';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exits.network_namespace; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exits.network_namespace IS 'Linux network namespace name: ns-ovpn-{exit_name}';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exits.veth_subnet; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exits.veth_subnet IS 'Veth pair subnet in 10.201.x.x/30 range';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exits.tunnel_ip; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exits.tunnel_ip IS 'IP address assigned by OpenVPN server (tun0)';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exits.template_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exits.template_id IS 'Reference to template used to create this exit (NULL if created manually)';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exits.interface_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exits.interface_id IS 'Optional direct FK to openvpn_interfaces for simple 1:n relationship. Use overlay_provider_interface_exits for m:n.';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exits.auth_username; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exits.auth_username IS 'Per-exit authentication username (overrides provider-level auth)';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exits.auth_password_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exits.auth_password_encrypted IS 'Per-exit authentication password encrypted with AES-256-GCM (overrides provider-level auth)';
+
+
+--
+-- Name: COLUMN openvpn_overlay_exits.extra_config; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_exits.extra_config IS 'Additional OpenVPN configuration directives for this specific exit';
+
+
+--
+-- Name: openvpn_overlay_exits_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_overlay_exits_id_seq
@@ -17771,15 +20952,17 @@ CREATE SEQUENCE public.openvpn_overlay_exits_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_overlay_exits_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_overlay_exits_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_overlay_exits_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_overlay_exits_id_seq OWNED BY public.openvpn_overlay_exits.id;
 
 
 --
--- Name: openvpn_overlay_providers; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_overlay_providers; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_overlay_providers (
@@ -17815,8 +20998,38 @@ CREATE TABLE public.openvpn_overlay_providers (
 );
 
 
+ALTER TABLE public.openvpn_overlay_providers OWNER TO privycs;
+
 --
--- Name: openvpn_overlay_providers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_overlay_providers; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_overlay_providers IS 'OpenVPN overlay providers (Mullvad, NordVPN, etc.) with shared authentication';
+
+
+--
+-- Name: COLUMN openvpn_overlay_providers.client_key_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_providers.client_key_encrypted IS 'Client private key encrypted with AES-256-GCM';
+
+
+--
+-- Name: COLUMN openvpn_overlay_providers.auth_password_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_providers.auth_password_encrypted IS 'Auth password encrypted with AES-256-GCM';
+
+
+--
+-- Name: COLUMN openvpn_overlay_providers.use_dco; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.openvpn_overlay_providers.use_dco IS 'Enable Data Channel Offload kernel module for WireGuard-like performance';
+
+
+--
+-- Name: openvpn_overlay_providers_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_overlay_providers_id_seq
@@ -17828,15 +21041,17 @@ CREATE SEQUENCE public.openvpn_overlay_providers_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_overlay_providers_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_overlay_providers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_overlay_providers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_overlay_providers_id_seq OWNED BY public.openvpn_overlay_providers.id;
 
 
 --
--- Name: openvpn_servers; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_servers; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_servers (
@@ -17864,8 +21079,17 @@ CREATE TABLE public.openvpn_servers (
 );
 
 
+ALTER TABLE public.openvpn_servers OWNER TO privycs;
+
 --
--- Name: openvpn_servers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE openvpn_servers; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_servers IS 'OpenVPN server instances with encrypted PKI keys';
+
+
+--
+-- Name: openvpn_servers_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.openvpn_servers_id_seq
@@ -17877,15 +21101,17 @@ CREATE SEQUENCE public.openvpn_servers_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.openvpn_servers_id_seq OWNER TO privycs;
+
 --
--- Name: openvpn_servers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: openvpn_servers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.openvpn_servers_id_seq OWNED BY public.openvpn_servers.id;
 
 
 --
--- Name: openvpn_traffic_metrics_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: openvpn_traffic_metrics_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_traffic_metrics_1min (
@@ -17905,8 +21131,17 @@ CREATE TABLE public.openvpn_traffic_metrics_1min (
 );
 
 
+ALTER TABLE public.openvpn_traffic_metrics_1min OWNER TO privycs;
+
 --
--- Name: openvpn_traffic_metrics_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE openvpn_traffic_metrics_1min; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_traffic_metrics_1min IS 'OpenVPN traffic deltas aggregated per minute';
+
+
+--
+-- Name: openvpn_traffic_metrics_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_traffic_metrics_5min (
@@ -17926,8 +21161,17 @@ CREATE TABLE public.openvpn_traffic_metrics_5min (
 );
 
 
+ALTER TABLE public.openvpn_traffic_metrics_5min OWNER TO privycs;
+
 --
--- Name: openvpn_traffic_metrics_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE openvpn_traffic_metrics_5min; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_traffic_metrics_5min IS 'OpenVPN traffic deltas aggregated per 5 minutes';
+
+
+--
+-- Name: openvpn_traffic_metrics_daily; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_traffic_metrics_daily (
@@ -17947,8 +21191,17 @@ CREATE TABLE public.openvpn_traffic_metrics_daily (
 );
 
 
+ALTER TABLE public.openvpn_traffic_metrics_daily OWNER TO privycs;
+
 --
--- Name: openvpn_traffic_metrics_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE openvpn_traffic_metrics_daily; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_traffic_metrics_daily IS 'OpenVPN traffic deltas aggregated per day';
+
+
+--
+-- Name: openvpn_traffic_metrics_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_traffic_metrics_hourly (
@@ -17968,8 +21221,17 @@ CREATE TABLE public.openvpn_traffic_metrics_hourly (
 );
 
 
+ALTER TABLE public.openvpn_traffic_metrics_hourly OWNER TO privycs;
+
 --
--- Name: openvpn_traffic_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE openvpn_traffic_metrics_hourly; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_traffic_metrics_hourly IS 'OpenVPN traffic deltas aggregated per hour';
+
+
+--
+-- Name: openvpn_traffic_timeseries; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.openvpn_traffic_timeseries (
@@ -17988,8 +21250,17 @@ CREATE TABLE public.openvpn_traffic_timeseries (
 );
 
 
+ALTER TABLE public.openvpn_traffic_timeseries OWNER TO privycs;
+
 --
--- Name: overlay_bypass_networks; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE openvpn_traffic_timeseries; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.openvpn_traffic_timeseries IS 'Raw OpenVPN traffic metrics collected every ~15 seconds';
+
+
+--
+-- Name: overlay_bypass_networks; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.overlay_bypass_networks (
@@ -18004,8 +21275,17 @@ CREATE TABLE public.overlay_bypass_networks (
 );
 
 
+ALTER TABLE public.overlay_bypass_networks OWNER TO privycs;
+
 --
--- Name: overlay_bypass_networks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE overlay_bypass_networks; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.overlay_bypass_networks IS 'Networks that bypass VPN routing (split tunneling) at interface level';
+
+
+--
+-- Name: overlay_bypass_networks_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.overlay_bypass_networks_id_seq
@@ -18017,15 +21297,17 @@ CREATE SEQUENCE public.overlay_bypass_networks_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.overlay_bypass_networks_id_seq OWNER TO privycs;
+
 --
--- Name: overlay_bypass_networks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: overlay_bypass_networks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.overlay_bypass_networks_id_seq OWNED BY public.overlay_bypass_networks.id;
 
 
 --
--- Name: overlay_endpoint_history; Type: TABLE; Schema: public; Owner: -
+-- Name: overlay_endpoint_history; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.overlay_endpoint_history (
@@ -18048,8 +21330,24 @@ CREATE TABLE public.overlay_endpoint_history (
 );
 
 
+ALTER TABLE public.overlay_endpoint_history OWNER TO privycs;
+
 --
--- Name: overlay_endpoint_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE overlay_endpoint_history; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.overlay_endpoint_history IS 'Tracks exit point health changes and client exit point assignments';
+
+
+--
+-- Name: COLUMN overlay_endpoint_history.event_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_endpoint_history.event_type IS 'health_change: exit point status change, client_assignment: client routed to exit, client_reroute: client moved to different exit';
+
+
+--
+-- Name: overlay_endpoint_history_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.overlay_endpoint_history_id_seq
@@ -18060,15 +21358,17 @@ CREATE SEQUENCE public.overlay_endpoint_history_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.overlay_endpoint_history_id_seq OWNER TO privycs;
+
 --
--- Name: overlay_endpoint_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: overlay_endpoint_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.overlay_endpoint_history_id_seq OWNED BY public.overlay_endpoint_history.id;
 
 
 --
--- Name: overlay_exit_regions; Type: TABLE; Schema: public; Owner: -
+-- Name: overlay_exit_regions; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.overlay_exit_regions (
@@ -18079,8 +21379,17 @@ CREATE TABLE public.overlay_exit_regions (
 );
 
 
+ALTER TABLE public.overlay_exit_regions OWNER TO privycs;
+
 --
--- Name: overlay_exit_regions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE overlay_exit_regions; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.overlay_exit_regions IS 'Geographic region definitions for round-robin routing';
+
+
+--
+-- Name: overlay_exit_regions_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.overlay_exit_regions_id_seq
@@ -18092,15 +21401,17 @@ CREATE SEQUENCE public.overlay_exit_regions_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.overlay_exit_regions_id_seq OWNER TO privycs;
+
 --
--- Name: overlay_exit_regions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: overlay_exit_regions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.overlay_exit_regions_id_seq OWNED BY public.overlay_exit_regions.id;
 
 
 --
--- Name: wireguard_interfaces; Type: TABLE; Schema: public; Owner: -
+-- Name: wireguard_interfaces; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.wireguard_interfaces (
@@ -18138,8 +21449,45 @@ CREATE TABLE public.wireguard_interfaces (
 );
 
 
+ALTER TABLE public.wireguard_interfaces OWNER TO privycs;
+
 --
--- Name: wireguard_peers; Type: TABLE; Schema: public; Owner: -
+-- Name: COLUMN wireguard_interfaces.country_code; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_interfaces.country_code IS 'ISO 3166-1 alpha-2 country code for overlay interfaces (e.g., DE, US, FR)';
+
+
+--
+-- Name: COLUMN wireguard_interfaces.overlay_provider_interface_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_interfaces.overlay_provider_interface_id IS 'Link to overlay_providers interface for routing';
+
+
+--
+-- Name: COLUMN wireguard_interfaces.overlay_routing_policy; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_interfaces.overlay_routing_policy IS 'Policy: lowest_latency, round_robin, geo_nearest, manual';
+
+
+--
+-- Name: COLUMN wireguard_interfaces.autostart; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_interfaces.autostart IS 'Whether this interface should auto-start when agent/system boots';
+
+
+--
+-- Name: COLUMN wireguard_interfaces.systemd_enabled; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_interfaces.systemd_enabled IS 'Whether systemd service (wg-quick@) is enabled for this interface';
+
+
+--
+-- Name: wireguard_peers; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.wireguard_peers (
@@ -18201,8 +21549,192 @@ CREATE TABLE public.wireguard_peers (
 );
 
 
+ALTER TABLE public.wireguard_peers OWNER TO privycs;
+
 --
--- Name: overlay_exits_with_region; Type: VIEW; Schema: public; Owner: -
+-- Name: COLUMN wireguard_peers.latency_ms; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.latency_ms IS 'Measured latency to this peer in milliseconds';
+
+
+--
+-- Name: COLUMN wireguard_peers.connected_ip; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.connected_ip IS 'Actual IP address from which the peer is currently connected (extracted from WireGuard metrics)';
+
+
+--
+-- Name: COLUMN wireguard_peers.user_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.user_id IS 'Optional user assignment for peer ownership tracking';
+
+
+--
+-- Name: COLUMN wireguard_peers.wg_interface_ip; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.wg_interface_ip IS 'WireGuard interface IP address for this peer (e.g., 10.100.10.50/32). Used as [Interface] Address in client config. For client peers, can be derived from allowed_ips. For router peers, this is the peers own WireGuard IP.';
+
+
+--
+-- Name: COLUMN wireguard_peers.peer_networks; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.peer_networks IS 'Networks behind this peer (for server-side config AllowedIPs). Example: 192.168.9.0/24,10.10.10.0/24 - these are routed BY the peer';
+
+
+--
+-- Name: COLUMN wireguard_peers.server_networks; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.server_networks IS 'DEPRECATED: Migrated to peer_bypass_networks table on 2025-12-07. Keep for rollback only. Will be removed after 2-4 weeks stabilization period.';
+
+
+--
+-- Name: COLUMN wireguard_peers.pending_deletion; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.pending_deletion IS 'Two-phase commit flag: true = deletion requested, waiting for agent confirmation';
+
+
+--
+-- Name: COLUMN wireguard_peers.is_active; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.is_active IS 'Whether this peer is actively routing traffic (AllowedIPs = 0.0.0.0/0). Only one peer per interface should be active.';
+
+
+--
+-- Name: COLUMN wireguard_peers.country_code; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.country_code IS 'ISO 3166-1 alpha-2 country code for overlay peers (e.g., DE, US, FR)';
+
+
+--
+-- Name: COLUMN wireguard_peers.network_namespace; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.network_namespace IS 'Linux network namespace name for isolated peer routing (e.g., ns-overlay-peer1)';
+
+
+--
+-- Name: COLUMN wireguard_peers.routing_policy; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.routing_policy IS 'Policy for overlay routing: lowest_latency, round_robin, geo_nearest, manual';
+
+
+--
+-- Name: COLUMN wireguard_peers.routing_provider_peer_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.routing_provider_peer_id IS 'For overlay_clients: which provider peer to route through (if manual)';
+
+
+--
+-- Name: COLUMN wireguard_peers.provider_country_code; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.provider_country_code IS 'For overlay_providers peers: country code (AT, DE, etc.)';
+
+
+--
+-- Name: COLUMN wireguard_peers.provider_city; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.provider_city IS 'For overlay_providers peers: city name';
+
+
+--
+-- Name: COLUMN wireguard_peers.health_status; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.health_status IS 'Health status: healthy, degraded, unreachable, unknown';
+
+
+--
+-- Name: COLUMN wireguard_peers.overlay_autostart; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.overlay_autostart IS 'Whether this peer namespace should auto-start when agent boots';
+
+
+--
+-- Name: COLUMN wireguard_peers.overlay_config_hash; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.overlay_config_hash IS 'SHA256 hash of WireGuard config for change detection';
+
+
+--
+-- Name: COLUMN wireguard_peers.overlay_last_sync; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.overlay_last_sync IS 'Last time agent synced namespace status to gateway';
+
+
+--
+-- Name: COLUMN wireguard_peers.overlay_namespace_status; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.overlay_namespace_status IS 'Current namespace status: inactive, starting, active, error, stopping';
+
+
+--
+-- Name: COLUMN wireguard_peers.geo_country_code; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.geo_country_code IS 'ISO 3166-1 alpha-2 country code from GeoIP lookup (for exit points) or static configuration';
+
+
+--
+-- Name: COLUMN wireguard_peers.geo_country_name; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.geo_country_name IS 'Full country name for display purposes';
+
+
+--
+-- Name: COLUMN wireguard_peers.geo_city; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.geo_city IS 'City name from GeoIP lookup or manual configuration';
+
+
+--
+-- Name: COLUMN wireguard_peers.geo_latitude; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.geo_latitude IS 'Latitude for map visualization (-90 to +90)';
+
+
+--
+-- Name: COLUMN wireguard_peers.geo_longitude; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.geo_longitude IS 'Longitude for map visualization (-180 to +180)';
+
+
+--
+-- Name: COLUMN wireguard_peers.geo_updated_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.geo_updated_at IS 'Timestamp of last geo-location update (for cache invalidation)';
+
+
+--
+-- Name: COLUMN wireguard_peers.overlay_veth_subnet; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.wireguard_peers.overlay_veth_subnet IS 'Allocated veth subnet for overlay namespace (e.g., 10.156.248.0/28)';
+
+
+--
+-- Name: overlay_exits_with_region; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.overlay_exits_with_region AS
@@ -18225,8 +21757,17 @@ CREATE VIEW public.overlay_exits_with_region AS
   ORDER BY p.latency_ms;
 
 
+ALTER VIEW public.overlay_exits_with_region OWNER TO privycs;
+
 --
--- Name: overlay_import_jobs; Type: TABLE; Schema: public; Owner: -
+-- Name: VIEW overlay_exits_with_region; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.overlay_exits_with_region IS 'VPN exit points with region information for routing decisions';
+
+
+--
+-- Name: overlay_import_jobs; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.overlay_import_jobs (
@@ -18253,8 +21794,17 @@ CREATE TABLE public.overlay_import_jobs (
 );
 
 
+ALTER TABLE public.overlay_import_jobs OWNER TO privycs;
+
 --
--- Name: overlay_import_jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE overlay_import_jobs; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.overlay_import_jobs IS 'Tracks .ovpn file import operations for bulk provider setup';
+
+
+--
+-- Name: overlay_import_jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.overlay_import_jobs_id_seq
@@ -18266,15 +21816,17 @@ CREATE SEQUENCE public.overlay_import_jobs_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.overlay_import_jobs_id_seq OWNER TO privycs;
+
 --
--- Name: overlay_import_jobs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: overlay_import_jobs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.overlay_import_jobs_id_seq OWNED BY public.overlay_import_jobs.id;
 
 
 --
--- Name: overlay_provider_interface_exits; Type: TABLE; Schema: public; Owner: -
+-- Name: overlay_provider_interface_exits; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.overlay_provider_interface_exits (
@@ -18297,8 +21849,59 @@ CREATE TABLE public.overlay_provider_interface_exits (
 );
 
 
+ALTER TABLE public.overlay_provider_interface_exits OWNER TO privycs;
+
 --
--- Name: overlay_interface_exit_assignments; Type: VIEW; Schema: public; Owner: -
+-- Name: TABLE overlay_provider_interface_exits; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.overlay_provider_interface_exits IS 'm:n junction table for assigning exits to provider interfaces. Allows same exit in multiple pools.';
+
+
+--
+-- Name: COLUMN overlay_provider_interface_exits.interface_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_provider_interface_exits.interface_id IS 'ID of the provider interface (wireguard_interfaces.id or openvpn_interfaces.id based on interface_vpn_type)';
+
+
+--
+-- Name: COLUMN overlay_provider_interface_exits.interface_vpn_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_provider_interface_exits.interface_vpn_type IS 'VPN protocol of the provider interface: wireguard or openvpn';
+
+
+--
+-- Name: COLUMN overlay_provider_interface_exits.exit_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_provider_interface_exits.exit_id IS 'ID of the exit: wireguard_peers.id for WireGuard, openvpn_overlay_exits.id for OpenVPN (based on exit_vpn_type)';
+
+
+--
+-- Name: COLUMN overlay_provider_interface_exits.exit_vpn_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_provider_interface_exits.exit_vpn_type IS 'VPN protocol of the exit endpoint: wireguard or openvpn';
+
+
+--
+-- Name: COLUMN overlay_provider_interface_exits.priority; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_provider_interface_exits.priority IS 'Priority for exit selection (lower = higher priority). Default 100.';
+
+
+--
+-- Name: COLUMN overlay_provider_interface_exits.weight; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_provider_interface_exits.weight IS 'Weight for load balancing. Higher weight = more traffic. Default 100.';
+
+
+--
+-- Name: overlay_interface_exit_assignments; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.overlay_interface_exit_assignments AS
@@ -18349,8 +21952,17 @@ CREATE VIEW public.overlay_interface_exit_assignments AS
      LEFT JOIN public.openvpn_overlay_exits oe ON ((((a.exit_vpn_type)::text = 'openvpn'::text) AND ((a.exit_id)::text = ((oe.id)::character varying(36))::text))));
 
 
+ALTER VIEW public.overlay_interface_exit_assignments OWNER TO privycs;
+
 --
--- Name: overlay_provider_interface_exits_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: VIEW overlay_interface_exit_assignments; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.overlay_interface_exit_assignments IS 'View of all m:n assignments between provider interfaces and exits. WireGuard exits reference wireguard_peers table.';
+
+
+--
+-- Name: overlay_provider_interface_exits_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.overlay_provider_interface_exits_id_seq
@@ -18362,15 +21974,17 @@ CREATE SEQUENCE public.overlay_provider_interface_exits_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.overlay_provider_interface_exits_id_seq OWNER TO privycs;
+
 --
--- Name: overlay_provider_interface_exits_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: overlay_provider_interface_exits_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.overlay_provider_interface_exits_id_seq OWNED BY public.overlay_provider_interface_exits.id;
 
 
 --
--- Name: overlay_provider_peers; Type: VIEW; Schema: public; Owner: -
+-- Name: overlay_provider_peers; Type: VIEW; Schema: public; Owner: postgres
 --
 
 CREATE VIEW public.overlay_provider_peers AS
@@ -18394,8 +22008,17 @@ CREATE VIEW public.overlay_provider_peers AS
   WHERE ((i.interface_role)::text = 'overlay_providers'::text);
 
 
+ALTER VIEW public.overlay_provider_peers OWNER TO postgres;
+
 --
--- Name: overlay_routing_policies; Type: TABLE; Schema: public; Owner: -
+-- Name: VIEW overlay_provider_peers; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON VIEW public.overlay_provider_peers IS 'View of all peers on overlay_providers interfaces';
+
+
+--
+-- Name: overlay_routing_policies; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.overlay_routing_policies (
@@ -18416,8 +22039,38 @@ CREATE TABLE public.overlay_routing_policies (
 );
 
 
+ALTER TABLE public.overlay_routing_policies OWNER TO privycs;
+
 --
--- Name: overlay_shield_connections; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE overlay_routing_policies; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.overlay_routing_policies IS 'Routing policy configuration per interface (one policy per interface)';
+
+
+--
+-- Name: COLUMN overlay_routing_policies.selection_strategy; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_routing_policies.selection_strategy IS 'How to select active provider: manual, lowest_latency, country_preference, round_robin, random';
+
+
+--
+-- Name: COLUMN overlay_routing_policies.rotation_interval_minutes; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_routing_policies.rotation_interval_minutes IS 'Auto-rotation interval in minutes, 0 = disabled';
+
+
+--
+-- Name: COLUMN overlay_routing_policies.current_provider_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_routing_policies.current_provider_id IS 'DEPRECATED: Previously referenced overlay_providers. Use wireguard_peers.id for WireGuard exits.';
+
+
+--
+-- Name: overlay_shield_connections; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.overlay_shield_connections (
@@ -18457,8 +22110,150 @@ CREATE TABLE public.overlay_shield_connections (
 );
 
 
+ALTER TABLE public.overlay_shield_connections OWNER TO privycs;
+
 --
--- Name: overlay_shield_connections_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE overlay_shield_connections; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.overlay_shield_connections IS 'Real-time tracking of overlay client connections to exit points with geo-location and performance metrics';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.peer_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.peer_id IS 'Reference to wireguard_peers table (overlay client peer)';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.interface_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.interface_id IS 'Reference to wireguard_interfaces table (overlay_clients interface)';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.agent_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.agent_id IS 'Agent hosting the overlay client interface';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.client_ip; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.client_ip IS 'Client endpoint IP address (from WireGuard peer endpoint)';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.client_country_code; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.client_country_code IS 'ISO 3166-1 alpha-2 country code from GeoIP lookup';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.client_latitude; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.client_latitude IS 'Client latitude for map visualization (-90 to +90)';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.client_longitude; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.client_longitude IS 'Client longitude for map visualization (-180 to +180)';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.exit_peer_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.exit_peer_id IS 'Reference to exit point peer (overlay_providers interface peer)';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.exit_latitude; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.exit_latitude IS 'Exit point latitude for map visualization';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.exit_longitude; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.exit_longitude IS 'Exit point longitude for map visualization';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.connection_status; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.connection_status IS 'Connection state: active (normal), disconnected (no handshake), degraded (high latency/packet loss)';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.latency_ms; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.latency_ms IS 'Round-trip latency in milliseconds to exit point';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.bandwidth_up_mbps; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.bandwidth_up_mbps IS 'Upload bandwidth in megabits per second';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.bandwidth_down_mbps; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.bandwidth_down_mbps IS 'Download bandwidth in megabits per second';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.packet_loss_percent; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.packet_loss_percent IS 'Packet loss percentage (0-100)';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.routing_policy; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.routing_policy IS 'Routing policy used for exit selection: geo, manual, latency, round_robin';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.routing_via; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.routing_via IS 'Human-readable routing path (e.g., "wgShield1 -> NL-AMS-001")';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.last_handshake; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.last_handshake IS 'Timestamp of last successful WireGuard handshake';
+
+
+--
+-- Name: COLUMN overlay_shield_connections.updated_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_connections.updated_at IS 'Last update timestamp (for stale connection detection)';
+
+
+--
+-- Name: overlay_shield_connections_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.overlay_shield_connections_id_seq
@@ -18470,15 +22265,17 @@ CREATE SEQUENCE public.overlay_shield_connections_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.overlay_shield_connections_id_seq OWNER TO privycs;
+
 --
--- Name: overlay_shield_connections_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: overlay_shield_connections_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.overlay_shield_connections_id_seq OWNED BY public.overlay_shield_connections.id;
 
 
 --
--- Name: overlay_shield_provider_links; Type: TABLE; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.overlay_shield_provider_links (
@@ -18521,8 +22318,59 @@ CREATE TABLE public.overlay_shield_provider_links (
 );
 
 
+ALTER TABLE public.overlay_shield_provider_links OWNER TO privycs;
+
 --
--- Name: overlay_shield_provider_links_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE overlay_shield_provider_links; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.overlay_shield_provider_links IS 'Links Shield interfaces to Provider tunnels for overlay routing';
+
+
+--
+-- Name: COLUMN overlay_shield_provider_links.shield_interface_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_provider_links.shield_interface_type IS 'Type of shield: wireguard or openvpn';
+
+
+--
+-- Name: COLUMN overlay_shield_provider_links.provider_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_provider_links.provider_type IS 'Type of provider tunnel: wireguard or openvpn';
+
+
+--
+-- Name: COLUMN overlay_shield_provider_links.provider_namespace; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_provider_links.provider_namespace IS 'Linux network namespace of provider (ns-{name} or ns-ovpn-{name})';
+
+
+--
+-- Name: COLUMN overlay_shield_provider_links.provider_tunnel_device; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_provider_links.provider_tunnel_device IS 'Tunnel device in namespace: wg0 for WireGuard, tun0 for OpenVPN';
+
+
+--
+-- Name: COLUMN overlay_shield_provider_links.routing_table_base; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_provider_links.routing_table_base IS 'Linux routing table number (6000-6999 range)';
+
+
+--
+-- Name: COLUMN overlay_shield_provider_links.link_status; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.overlay_shield_provider_links.link_status IS 'Current status: pending, activating, active, error, deactivating, inactive';
+
+
+--
+-- Name: overlay_shield_provider_links_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.overlay_shield_provider_links_id_seq
@@ -18534,15 +22382,17 @@ CREATE SEQUENCE public.overlay_shield_provider_links_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.overlay_shield_provider_links_id_seq OWNER TO privycs;
+
 --
--- Name: overlay_shield_provider_links_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.overlay_shield_provider_links_id_seq OWNED BY public.overlay_shield_provider_links.id;
 
 
 --
--- Name: peer_activity_events; Type: TABLE; Schema: public; Owner: -
+-- Name: peer_activity_events; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_activity_events (
@@ -18571,8 +22421,10 @@ CREATE TABLE public.peer_activity_events (
 );
 
 
+ALTER TABLE public.peer_activity_events OWNER TO privycs;
+
 --
--- Name: peer_activity_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: peer_activity_events_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.peer_activity_events_id_seq
@@ -18583,15 +22435,17 @@ CREATE SEQUENCE public.peer_activity_events_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.peer_activity_events_id_seq OWNER TO privycs;
+
 --
--- Name: peer_activity_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: peer_activity_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.peer_activity_events_id_seq OWNED BY public.peer_activity_events.id;
 
 
 --
--- Name: peer_bypass_networks; Type: TABLE; Schema: public; Owner: -
+-- Name: peer_bypass_networks; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_bypass_networks (
@@ -18608,8 +22462,24 @@ CREATE TABLE public.peer_bypass_networks (
 );
 
 
+ALTER TABLE public.peer_bypass_networks OWNER TO privycs;
+
 --
--- Name: peer_bypass_networks_backup_20251207; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE peer_bypass_networks; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.peer_bypass_networks IS 'Bypass networks for overlay_clients ONLY - traffic that should NOT go through VPN exit. For other peer types, use wireguard_peers.server_networks instead.';
+
+
+--
+-- Name: COLUMN peer_bypass_networks.network_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_bypass_networks.network_type IS 'Type of network routing: bypass = server-side ip rule routing, excluded = client-side net_gateway local routing';
+
+
+--
+-- Name: peer_bypass_networks_backup_20251207; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_bypass_networks_backup_20251207 (
@@ -18622,8 +22492,10 @@ CREATE TABLE public.peer_bypass_networks_backup_20251207 (
 );
 
 
+ALTER TABLE public.peer_bypass_networks_backup_20251207 OWNER TO privycs;
+
 --
--- Name: peer_bypass_networks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: peer_bypass_networks_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.peer_bypass_networks_id_seq
@@ -18635,15 +22507,17 @@ CREATE SEQUENCE public.peer_bypass_networks_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.peer_bypass_networks_id_seq OWNER TO privycs;
+
 --
--- Name: peer_bypass_networks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: peer_bypass_networks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.peer_bypass_networks_id_seq OWNED BY public.peer_bypass_networks.id;
 
 
 --
--- Name: peer_connection_state; Type: TABLE; Schema: public; Owner: -
+-- Name: peer_connection_state; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_connection_state (
@@ -18656,8 +22530,10 @@ CREATE TABLE public.peer_connection_state (
 );
 
 
+ALTER TABLE public.peer_connection_state OWNER TO privycs;
+
 --
--- Name: peer_routing_rules; Type: TABLE; Schema: public; Owner: -
+-- Name: peer_routing_rules; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_routing_rules (
@@ -18705,8 +22581,38 @@ END) = 1))
 );
 
 
+ALTER TABLE public.peer_routing_rules OWNER TO privycs;
+
 --
--- Name: peer_routing_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: COLUMN peer_routing_rules.routing_provider_peer_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_routing_rules.routing_provider_peer_id IS 'The provider peer to route through';
+
+
+--
+-- Name: COLUMN peer_routing_rules.routing_policy; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_routing_rules.routing_policy IS 'Routing policy: manual, lowest_latency, round_robin, geo_nearest';
+
+
+--
+-- Name: COLUMN peer_routing_rules.ipsec_connection_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_routing_rules.ipsec_connection_id IS 'Reference to IPSec connection for overlay client routing';
+
+
+--
+-- Name: COLUMN peer_routing_rules.ipsec_overlay_exit_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_routing_rules.ipsec_overlay_exit_id IS 'IPSec overlay exit to route traffic through';
+
+
+--
+-- Name: peer_routing_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.peer_routing_rules_id_seq
@@ -18718,15 +22624,17 @@ CREATE SEQUENCE public.peer_routing_rules_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.peer_routing_rules_id_seq OWNER TO privycs;
+
 --
--- Name: peer_routing_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: peer_routing_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.peer_routing_rules_id_seq OWNED BY public.peer_routing_rules.id;
 
 
 --
--- Name: peer_templates; Type: TABLE; Schema: public; Owner: -
+-- Name: peer_templates; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_templates (
@@ -18754,8 +22662,80 @@ CREATE TABLE public.peer_templates (
 );
 
 
+ALTER TABLE public.peer_templates OWNER TO privycs;
+
 --
--- Name: peer_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE peer_templates; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.peer_templates IS 'Reusable configuration templates for WireGuard peer provisioning';
+
+
+--
+-- Name: COLUMN peer_templates.tunnel_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_templates.tunnel_type IS 'full = route all traffic (0.0.0.0/0), split = route specific networks only';
+
+
+--
+-- Name: COLUMN peer_templates.server_networks; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_templates.server_networks IS 'Networks accessible through the VPN server (for split tunnel)';
+
+
+--
+-- Name: COLUMN peer_templates.peer_networks; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_templates.peer_networks IS 'Local networks that should be routed (for split tunnel)';
+
+
+--
+-- Name: COLUMN peer_templates.persistent_keepalive; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_templates.persistent_keepalive IS 'Keepalive interval in seconds (0 = disabled, recommended: 25 for NAT/mobile)';
+
+
+--
+-- Name: COLUMN peer_templates.peer_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_templates.peer_type IS 'Type of peer: client, server, router, or other';
+
+
+--
+-- Name: COLUMN peer_templates.bypass_networks; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_templates.bypass_networks IS 'Networks that bypass VPN exit routing (for overlay_clients)';
+
+
+--
+-- Name: COLUMN peer_templates.routing_policy; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_templates.routing_policy IS 'Default routing policy for overlay clients: manual, geo, lowest_latency, round_robin';
+
+
+--
+-- Name: COLUMN peer_templates.round_robin_region; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_templates.round_robin_region IS 'Region for round_robin policy: europe, americas, asia, oceania, africa, all';
+
+
+--
+-- Name: COLUMN peer_templates.round_robin_interval; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_templates.round_robin_interval IS 'Rotation interval in seconds for round_robin policy (60-86400)';
+
+
+--
+-- Name: peer_templates_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.peer_templates_id_seq
@@ -18767,15 +22747,17 @@ CREATE SEQUENCE public.peer_templates_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.peer_templates_id_seq OWNER TO privycs;
+
 --
--- Name: peer_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: peer_templates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.peer_templates_id_seq OWNED BY public.peer_templates.id;
 
 
 --
--- Name: peer_traffic_metrics; Type: TABLE; Schema: public; Owner: -
+-- Name: peer_traffic_metrics; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_traffic_metrics (
@@ -18794,8 +22776,80 @@ CREATE TABLE public.peer_traffic_metrics (
 );
 
 
+ALTER TABLE public.peer_traffic_metrics OWNER TO privycs;
+
 --
--- Name: peer_traffic_metrics_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE peer_traffic_metrics; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.peer_traffic_metrics IS 'Timestamp-based peer traffic metrics collected from WireGuard interfaces via sudo wg show';
+
+
+--
+-- Name: COLUMN peer_traffic_metrics.agent_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_traffic_metrics.agent_id IS 'Agent ID that collected the metrics';
+
+
+--
+-- Name: COLUMN peer_traffic_metrics.interface_name; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_traffic_metrics.interface_name IS 'WireGuard interface name (e.g., wg0)';
+
+
+--
+-- Name: COLUMN peer_traffic_metrics.peer_public_key; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_traffic_metrics.peer_public_key IS 'Peer public key identifier';
+
+
+--
+-- Name: COLUMN peer_traffic_metrics."timestamp"; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_traffic_metrics."timestamp" IS 'Measurement timestamp from agent';
+
+
+--
+-- Name: COLUMN peer_traffic_metrics.rx_bytes; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_traffic_metrics.rx_bytes IS 'Received bytes counter from wg show';
+
+
+--
+-- Name: COLUMN peer_traffic_metrics.tx_bytes; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_traffic_metrics.tx_bytes IS 'Transmitted bytes counter from wg show';
+
+
+--
+-- Name: COLUMN peer_traffic_metrics.connected_ip; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_traffic_metrics.connected_ip IS 'Current peer connection IP address';
+
+
+--
+-- Name: COLUMN peer_traffic_metrics.last_handshake; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_traffic_metrics.last_handshake IS 'Last WireGuard handshake timestamp';
+
+
+--
+-- Name: COLUMN peer_traffic_metrics.is_connected; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.peer_traffic_metrics.is_connected IS 'Peer connection status';
+
+
+--
+-- Name: peer_traffic_metrics_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_traffic_metrics_1min (
@@ -18812,8 +22866,10 @@ CREATE TABLE public.peer_traffic_metrics_1min (
 );
 
 
+ALTER TABLE public.peer_traffic_metrics_1min OWNER TO privycs;
+
 --
--- Name: peer_traffic_metrics_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_traffic_metrics_5min (
@@ -18830,8 +22886,10 @@ CREATE TABLE public.peer_traffic_metrics_5min (
 );
 
 
+ALTER TABLE public.peer_traffic_metrics_5min OWNER TO privycs;
+
 --
--- Name: peer_traffic_metrics_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_daily; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.peer_traffic_metrics_daily (
@@ -18848,8 +22906,10 @@ CREATE TABLE public.peer_traffic_metrics_daily (
 );
 
 
+ALTER TABLE public.peer_traffic_metrics_daily OWNER TO postgres;
+
 --
--- Name: peer_traffic_metrics_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.peer_traffic_metrics_hourly (
@@ -18866,8 +22926,10 @@ CREATE TABLE public.peer_traffic_metrics_hourly (
 );
 
 
+ALTER TABLE public.peer_traffic_metrics_hourly OWNER TO privycs;
+
 --
--- Name: peer_traffic_metrics_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.peer_traffic_metrics_id_seq
@@ -18878,15 +22940,17 @@ CREATE SEQUENCE public.peer_traffic_metrics_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.peer_traffic_metrics_id_seq OWNER TO privycs;
+
 --
--- Name: peer_traffic_metrics_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.peer_traffic_metrics_id_seq OWNED BY public.peer_traffic_metrics.id;
 
 
 --
--- Name: posture_policies; Type: TABLE; Schema: public; Owner: -
+-- Name: posture_policies; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.posture_policies (
@@ -18902,8 +22966,10 @@ CREATE TABLE public.posture_policies (
 );
 
 
+ALTER TABLE public.posture_policies OWNER TO postgres;
+
 --
--- Name: posture_policies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: posture_policies_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.posture_policies_id_seq
@@ -18915,15 +22981,17 @@ CREATE SEQUENCE public.posture_policies_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.posture_policies_id_seq OWNER TO postgres;
+
 --
--- Name: posture_policies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: posture_policies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.posture_policies_id_seq OWNED BY public.posture_policies.id;
 
 
 --
--- Name: posture_policy_rules; Type: TABLE; Schema: public; Owner: -
+-- Name: posture_policy_rules; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.posture_policy_rules (
@@ -18938,8 +23006,10 @@ CREATE TABLE public.posture_policy_rules (
 );
 
 
+ALTER TABLE public.posture_policy_rules OWNER TO postgres;
+
 --
--- Name: posture_policy_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: posture_policy_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.posture_policy_rules_id_seq
@@ -18951,15 +23021,17 @@ CREATE SEQUENCE public.posture_policy_rules_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.posture_policy_rules_id_seq OWNER TO postgres;
+
 --
--- Name: posture_policy_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: posture_policy_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.posture_policy_rules_id_seq OWNED BY public.posture_policy_rules.id;
 
 
 --
--- Name: posture_report_history; Type: TABLE; Schema: public; Owner: -
+-- Name: posture_report_history; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.posture_report_history (
@@ -18971,8 +23043,10 @@ CREATE TABLE public.posture_report_history (
 );
 
 
+ALTER TABLE public.posture_report_history OWNER TO postgres;
+
 --
--- Name: posture_reports; Type: TABLE; Schema: public; Owner: -
+-- Name: posture_reports; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.posture_reports (
@@ -18987,8 +23061,10 @@ CREATE TABLE public.posture_reports (
 );
 
 
+ALTER TABLE public.posture_reports OWNER TO postgres;
+
 --
--- Name: posture_reports_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: posture_reports_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.posture_reports_id_seq
@@ -19000,15 +23076,17 @@ CREATE SEQUENCE public.posture_reports_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.posture_reports_id_seq OWNER TO postgres;
+
 --
--- Name: posture_reports_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: posture_reports_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.posture_reports_id_seq OWNED BY public.posture_reports.id;
 
 
 --
--- Name: route_assignment_history; Type: TABLE; Schema: public; Owner: -
+-- Name: route_assignment_history; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.route_assignment_history (
@@ -19028,8 +23106,24 @@ CREATE TABLE public.route_assignment_history (
 );
 
 
+ALTER TABLE public.route_assignment_history OWNER TO privycs;
+
 --
--- Name: routing_agent_routes; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE route_assignment_history; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.route_assignment_history IS 'Complete audit trail of route assignment changes for compliance (SOC2, ISO27001)';
+
+
+--
+-- Name: COLUMN route_assignment_history.configuration_snapshot; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.route_assignment_history.configuration_snapshot IS 'Full configuration snapshot at time of change for rollback capability';
+
+
+--
+-- Name: routing_agent_routes; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.routing_agent_routes (
@@ -19047,8 +23141,80 @@ CREATE TABLE public.routing_agent_routes (
 );
 
 
+ALTER TABLE public.routing_agent_routes OWNER TO postgres;
+
 --
--- Name: routing_events; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE routing_agent_routes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.routing_agent_routes IS 'Routes discovered from agent systems via route discovery';
+
+
+--
+-- Name: COLUMN routing_agent_routes.agent_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.routing_agent_routes.agent_id IS 'Agent that reported this route';
+
+
+--
+-- Name: COLUMN routing_agent_routes.destination_cidr; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.routing_agent_routes.destination_cidr IS 'Destination network in CIDR notation';
+
+
+--
+-- Name: COLUMN routing_agent_routes.gateway; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.routing_agent_routes.gateway IS 'Gateway IP address (may be NULL for directly connected routes)';
+
+
+--
+-- Name: COLUMN routing_agent_routes.interface_name; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.routing_agent_routes.interface_name IS 'Network interface name (e.g., eth0, wg0)';
+
+
+--
+-- Name: COLUMN routing_agent_routes.metric; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.routing_agent_routes.metric IS 'Route metric/priority';
+
+
+--
+-- Name: COLUMN routing_agent_routes.routing_table_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.routing_agent_routes.routing_table_id IS 'Linux routing table ID (254 = main table)';
+
+
+--
+-- Name: COLUMN routing_agent_routes.is_manageable; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.routing_agent_routes.is_manageable IS 'Whether route can be managed by Privycs (excludes default, localhost, etc.)';
+
+
+--
+-- Name: COLUMN routing_agent_routes.discovered_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.routing_agent_routes.discovered_at IS 'When route was first discovered';
+
+
+--
+-- Name: COLUMN routing_agent_routes.last_seen; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.routing_agent_routes.last_seen IS 'When route was last seen in agent discovery';
+
+
+--
+-- Name: routing_events; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.routing_events (
@@ -19074,8 +23240,10 @@ CREATE TABLE public.routing_events (
 );
 
 
+ALTER TABLE public.routing_events OWNER TO privycs;
+
 --
--- Name: routing_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: routing_events_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.routing_events_id_seq
@@ -19087,15 +23255,17 @@ CREATE SEQUENCE public.routing_events_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.routing_events_id_seq OWNER TO privycs;
+
 --
--- Name: routing_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: routing_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.routing_events_id_seq OWNED BY public.routing_events.id;
 
 
 --
--- Name: routing_sync_log; Type: TABLE; Schema: public; Owner: -
+-- Name: routing_sync_log; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.routing_sync_log (
@@ -19110,8 +23280,59 @@ CREATE TABLE public.routing_sync_log (
 );
 
 
+ALTER TABLE public.routing_sync_log OWNER TO privycs;
+
 --
--- Name: routing_sync_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE routing_sync_log; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.routing_sync_log IS 'Audit trail for routing synchronization events between Gateway and Agents';
+
+
+--
+-- Name: COLUMN routing_sync_log.agent_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.routing_sync_log.agent_id IS 'Agent ID that received routing sync (references agent_configurations.agent_id)';
+
+
+--
+-- Name: COLUMN routing_sync_log.sync_timestamp; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.routing_sync_log.sync_timestamp IS 'Timestamp when routing sync was sent to agent';
+
+
+--
+-- Name: COLUMN routing_sync_log.success; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.routing_sync_log.success IS 'Whether agent successfully applied routes to kernel routing table';
+
+
+--
+-- Name: COLUMN routing_sync_log.routes_applied; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.routing_sync_log.routes_applied IS 'Number of routes added/updated in kernel routing table';
+
+
+--
+-- Name: COLUMN routing_sync_log.routes_removed; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.routing_sync_log.routes_removed IS 'Number of routes removed from kernel routing table';
+
+
+--
+-- Name: COLUMN routing_sync_log.error_message; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.routing_sync_log.error_message IS 'Error message if routing sync failed on agent';
+
+
+--
+-- Name: routing_sync_log_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.routing_sync_log_id_seq
@@ -19122,15 +23343,17 @@ CREATE SEQUENCE public.routing_sync_log_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.routing_sync_log_id_seq OWNER TO privycs;
+
 --
--- Name: routing_sync_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: routing_sync_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.routing_sync_log_id_seq OWNED BY public.routing_sync_log.id;
 
 
 --
--- Name: scheduled_maintenance_config; Type: TABLE; Schema: public; Owner: -
+-- Name: scheduled_maintenance_config; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.scheduled_maintenance_config (
@@ -19149,8 +23372,10 @@ CREATE TABLE public.scheduled_maintenance_config (
 );
 
 
+ALTER TABLE public.scheduled_maintenance_config OWNER TO privycs;
+
 --
--- Name: security_metrics_common; Type: TABLE; Schema: public; Owner: -
+-- Name: security_metrics_common; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.security_metrics_common (
@@ -19173,8 +23398,10 @@ CREATE TABLE public.security_metrics_common (
 );
 
 
+ALTER TABLE public.security_metrics_common OWNER TO privycs;
+
 --
--- Name: security_metrics_common_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: security_metrics_common_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.security_metrics_common_1min (
@@ -19195,8 +23422,10 @@ CREATE TABLE public.security_metrics_common_1min (
 );
 
 
+ALTER TABLE public.security_metrics_common_1min OWNER TO privycs;
+
 --
--- Name: security_metrics_common_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: security_metrics_common_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.security_metrics_common_5min (
@@ -19217,8 +23446,10 @@ CREATE TABLE public.security_metrics_common_5min (
 );
 
 
+ALTER TABLE public.security_metrics_common_5min OWNER TO privycs;
+
 --
--- Name: security_metrics_common_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: security_metrics_common_daily; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.security_metrics_common_daily (
@@ -19239,8 +23470,10 @@ CREATE TABLE public.security_metrics_common_daily (
 );
 
 
+ALTER TABLE public.security_metrics_common_daily OWNER TO postgres;
+
 --
--- Name: security_metrics_common_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: security_metrics_common_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.security_metrics_common_hourly (
@@ -19261,8 +23494,10 @@ CREATE TABLE public.security_metrics_common_hourly (
 );
 
 
+ALTER TABLE public.security_metrics_common_hourly OWNER TO privycs;
+
 --
--- Name: security_metrics_common_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: security_metrics_common_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.security_metrics_common_id_seq
@@ -19273,15 +23508,17 @@ CREATE SEQUENCE public.security_metrics_common_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.security_metrics_common_id_seq OWNER TO privycs;
+
 --
--- Name: security_metrics_common_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: security_metrics_common_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.security_metrics_common_id_seq OWNED BY public.security_metrics_common.id;
 
 
 --
--- Name: security_metrics_source_specific; Type: TABLE; Schema: public; Owner: -
+-- Name: security_metrics_source_specific; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.security_metrics_source_specific (
@@ -19295,8 +23532,10 @@ CREATE TABLE public.security_metrics_source_specific (
 );
 
 
+ALTER TABLE public.security_metrics_source_specific OWNER TO privycs;
+
 --
--- Name: security_metrics_source_specific_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: security_metrics_source_specific_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.security_metrics_source_specific_1min (
@@ -19310,8 +23549,17 @@ CREATE TABLE public.security_metrics_source_specific_1min (
 );
 
 
+ALTER TABLE public.security_metrics_source_specific_1min OWNER TO privycs;
+
 --
--- Name: security_metrics_source_specific_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE security_metrics_source_specific_1min; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.security_metrics_source_specific_1min IS 'Source-specific security metrics aggregated to 1-minute intervals';
+
+
+--
+-- Name: security_metrics_source_specific_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.security_metrics_source_specific_5min (
@@ -19325,8 +23573,17 @@ CREATE TABLE public.security_metrics_source_specific_5min (
 );
 
 
+ALTER TABLE public.security_metrics_source_specific_5min OWNER TO privycs;
+
 --
--- Name: security_metrics_source_specific_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE security_metrics_source_specific_5min; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.security_metrics_source_specific_5min IS 'Source-specific security metrics aggregated to 5-minute intervals';
+
+
+--
+-- Name: security_metrics_source_specific_daily; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.security_metrics_source_specific_daily (
@@ -19340,8 +23597,10 @@ CREATE TABLE public.security_metrics_source_specific_daily (
 );
 
 
+ALTER TABLE public.security_metrics_source_specific_daily OWNER TO postgres;
+
 --
--- Name: security_metrics_source_specific_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: security_metrics_source_specific_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.security_metrics_source_specific_hourly (
@@ -19355,8 +23614,17 @@ CREATE TABLE public.security_metrics_source_specific_hourly (
 );
 
 
+ALTER TABLE public.security_metrics_source_specific_hourly OWNER TO privycs;
+
 --
--- Name: security_metrics_source_specific_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE security_metrics_source_specific_hourly; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.security_metrics_source_specific_hourly IS 'Source-specific security metrics aggregated to hourly intervals';
+
+
+--
+-- Name: security_metrics_source_specific_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.security_metrics_source_specific_id_seq
@@ -19367,15 +23635,17 @@ CREATE SEQUENCE public.security_metrics_source_specific_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.security_metrics_source_specific_id_seq OWNER TO privycs;
+
 --
--- Name: security_metrics_source_specific_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: security_metrics_source_specific_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.security_metrics_source_specific_id_seq OWNED BY public.security_metrics_source_specific.id;
 
 
 --
--- Name: server_metrics_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: server_metrics_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.server_metrics_1min (
@@ -19418,8 +23688,10 @@ CREATE TABLE public.server_metrics_1min (
 );
 
 
+ALTER TABLE public.server_metrics_1min OWNER TO privycs;
+
 --
--- Name: server_metrics_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: server_metrics_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.server_metrics_5min (
@@ -19462,8 +23734,10 @@ CREATE TABLE public.server_metrics_5min (
 );
 
 
+ALTER TABLE public.server_metrics_5min OWNER TO privycs;
+
 --
--- Name: server_metrics_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: server_metrics_daily; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.server_metrics_daily (
@@ -19506,8 +23780,10 @@ CREATE TABLE public.server_metrics_daily (
 );
 
 
+ALTER TABLE public.server_metrics_daily OWNER TO postgres;
+
 --
--- Name: server_metrics_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: server_metrics_timeseries; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.server_metrics_timeseries (
@@ -19554,8 +23830,52 @@ CREATE TABLE public.server_metrics_timeseries (
 );
 
 
+ALTER TABLE public.server_metrics_timeseries OWNER TO privycs;
+
 --
--- Name: server_metrics_dashboard_1h; Type: VIEW; Schema: public; Owner: -
+-- Name: TABLE server_metrics_timeseries; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.server_metrics_timeseries IS 'Optimized time-series table for real-time server metrics visualization in dashboard';
+
+
+--
+-- Name: COLUMN server_metrics_timeseries."timestamp"; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.server_metrics_timeseries."timestamp" IS 'Measurement timestamp with timezone support';
+
+
+--
+-- Name: COLUMN server_metrics_timeseries.server_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.server_metrics_timeseries.server_id IS 'Unique server identifier for multi-server setups';
+
+
+--
+-- Name: COLUMN server_metrics_timeseries.cpu_usage_percent; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.server_metrics_timeseries.cpu_usage_percent IS 'CPU utilization percentage (0-100) for dashboard charts';
+
+
+--
+-- Name: COLUMN server_metrics_timeseries.memory_usage_percent; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.server_metrics_timeseries.memory_usage_percent IS 'Memory utilization percentage (0-100) for dashboard charts';
+
+
+--
+-- Name: COLUMN server_metrics_timeseries.data_quality_score; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.server_metrics_timeseries.data_quality_score IS 'Automated data quality score (1.0=perfect, 0.0=no data)';
+
+
+--
+-- Name: server_metrics_dashboard_1h; Type: VIEW; Schema: public; Owner: postgres
 --
 
 CREATE VIEW public.server_metrics_dashboard_1h AS
@@ -19574,8 +23894,17 @@ CREATE VIEW public.server_metrics_dashboard_1h AS
   ORDER BY server_id, "timestamp" DESC;
 
 
+ALTER VIEW public.server_metrics_dashboard_1h OWNER TO postgres;
+
 --
--- Name: server_metrics_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: VIEW server_metrics_dashboard_1h; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON VIEW public.server_metrics_dashboard_1h IS 'Last 1 hour of metrics optimized for dashboard chart rendering';
+
+
+--
+-- Name: server_metrics_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.server_metrics_hourly (
@@ -19618,8 +23947,10 @@ CREATE TABLE public.server_metrics_hourly (
 );
 
 
+ALTER TABLE public.server_metrics_hourly OWNER TO privycs;
+
 --
--- Name: server_metrics_latest; Type: VIEW; Schema: public; Owner: -
+-- Name: server_metrics_latest; Type: VIEW; Schema: public; Owner: postgres
 --
 
 CREATE VIEW public.server_metrics_latest AS
@@ -19646,8 +23977,17 @@ CREATE VIEW public.server_metrics_latest AS
   ORDER BY server_id, "timestamp" DESC;
 
 
+ALTER VIEW public.server_metrics_latest OWNER TO postgres;
+
 --
--- Name: server_routing_links; Type: TABLE; Schema: public; Owner: -
+-- Name: VIEW server_metrics_latest; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON VIEW public.server_metrics_latest IS 'Latest server metrics for each server (for dashboard current values)';
+
+
+--
+-- Name: server_routing_links; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.server_routing_links (
@@ -19660,8 +24000,31 @@ CREATE TABLE public.server_routing_links (
 );
 
 
+ALTER TABLE public.server_routing_links OWNER TO privycs;
+
 --
--- Name: server_settings; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE server_routing_links; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.server_routing_links IS 'Many-to-many association between interfaces and providers with priority';
+
+
+--
+-- Name: COLUMN server_routing_links.provider_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.server_routing_links.provider_id IS 'DEPRECATED: Previously referenced overlay_providers. Now unused.';
+
+
+--
+-- Name: COLUMN server_routing_links.priority; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.server_routing_links.priority IS 'Provider priority within interface (lower = higher priority)';
+
+
+--
+-- Name: server_settings; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.server_settings (
@@ -19684,8 +24047,10 @@ CREATE TABLE public.server_settings (
 );
 
 
+ALTER TABLE public.server_settings OWNER TO privycs;
+
 --
--- Name: service_health_history; Type: TABLE; Schema: public; Owner: -
+-- Name: service_health_history; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.service_health_history (
@@ -19699,8 +24064,10 @@ CREATE TABLE public.service_health_history (
 );
 
 
+ALTER TABLE public.service_health_history OWNER TO postgres;
+
 --
--- Name: service_health_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: service_health_history_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.service_health_history_id_seq
@@ -19711,15 +24078,17 @@ CREATE SEQUENCE public.service_health_history_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.service_health_history_id_seq OWNER TO postgres;
+
 --
--- Name: service_health_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: service_health_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.service_health_history_id_seq OWNED BY public.service_health_history.id;
 
 
 --
--- Name: services; Type: TABLE; Schema: public; Owner: -
+-- Name: services; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.services (
@@ -19752,8 +24121,10 @@ CREATE TABLE public.services (
 );
 
 
+ALTER TABLE public.services OWNER TO postgres;
+
 --
--- Name: services_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: services_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.services_id_seq
@@ -19765,15 +24136,17 @@ CREATE SEQUENCE public.services_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.services_id_seq OWNER TO postgres;
+
 --
--- Name: services_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: services_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.services_id_seq OWNED BY public.services.id;
 
 
 --
--- Name: site_gateway_latency; Type: TABLE; Schema: public; Owner: -
+-- Name: site_gateway_latency; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.site_gateway_latency (
@@ -19800,8 +24173,143 @@ CREATE TABLE public.site_gateway_latency (
 );
 
 
+ALTER TABLE public.site_gateway_latency OWNER TO privycs;
+
 --
--- Name: site_gateway_latency_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE site_gateway_latency; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.site_gateway_latency IS 'Network latency measurements from Sites (Agents) TO Gateway server - measures Agent→Gateway connectivity quality';
+
+
+--
+-- Name: COLUMN site_gateway_latency."timestamp"; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency."timestamp" IS 'Timestamp when latency measurement was taken';
+
+
+--
+-- Name: COLUMN site_gateway_latency.agent_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.agent_id IS 'VPN Site/Agent ID performing the measurement';
+
+
+--
+-- Name: COLUMN site_gateway_latency.gateway_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.gateway_id IS 'Gateway server ID being measured (e.g., gateway.privycs.com)';
+
+
+--
+-- Name: COLUMN site_gateway_latency.hostname; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.hostname IS 'Gateway hostname';
+
+
+--
+-- Name: COLUMN site_gateway_latency.latency_ms; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.latency_ms IS 'Round-trip latency in milliseconds';
+
+
+--
+-- Name: COLUMN site_gateway_latency.min_latency_ms; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.min_latency_ms IS 'Minimum latency observed in measurement window';
+
+
+--
+-- Name: COLUMN site_gateway_latency.max_latency_ms; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.max_latency_ms IS 'Maximum latency observed in measurement window';
+
+
+--
+-- Name: COLUMN site_gateway_latency.avg_latency_ms; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.avg_latency_ms IS 'Average latency over measurement window';
+
+
+--
+-- Name: COLUMN site_gateway_latency.jitter_ms; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.jitter_ms IS 'Latency variance (jitter) in milliseconds';
+
+
+--
+-- Name: COLUMN site_gateway_latency.packet_loss_percent; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.packet_loss_percent IS 'Packet loss percentage (0-100)';
+
+
+--
+-- Name: COLUMN site_gateway_latency.packets_sent; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.packets_sent IS 'Number of packets sent during measurement';
+
+
+--
+-- Name: COLUMN site_gateway_latency.packets_received; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.packets_received IS 'Number of packets successfully received';
+
+
+--
+-- Name: COLUMN site_gateway_latency.measurement_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.measurement_type IS 'Measurement method: icmp_ping or tcp_connect';
+
+
+--
+-- Name: COLUMN site_gateway_latency.measurement_duration_ms; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.measurement_duration_ms IS 'Total duration of measurement in milliseconds';
+
+
+--
+-- Name: COLUMN site_gateway_latency.measurement_success; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.measurement_success IS 'Whether measurement completed successfully';
+
+
+--
+-- Name: COLUMN site_gateway_latency.error_message; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.error_message IS 'Error details if measurement failed';
+
+
+--
+-- Name: COLUMN site_gateway_latency.gateway_endpoint; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.gateway_endpoint IS 'Server endpoint used for measurement (IP:port)';
+
+
+--
+-- Name: COLUMN site_gateway_latency.protocol; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.site_gateway_latency.protocol IS 'Network protocol used: icmp, http, tcp, udp';
+
+
+--
+-- Name: site_gateway_latency_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.site_gateway_latency_1min (
@@ -19830,8 +24338,17 @@ CREATE TABLE public.site_gateway_latency_1min (
 );
 
 
+ALTER TABLE public.site_gateway_latency_1min OWNER TO privycs;
+
 --
--- Name: site_gateway_latency_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE site_gateway_latency_1min; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.site_gateway_latency_1min IS 'One-minute aggregation of site-to-gateway latency measurements for short-term high-resolution monitoring';
+
+
+--
+-- Name: site_gateway_latency_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.site_gateway_latency_5min (
@@ -19860,8 +24377,17 @@ CREATE TABLE public.site_gateway_latency_5min (
 );
 
 
+ALTER TABLE public.site_gateway_latency_5min OWNER TO privycs;
+
 --
--- Name: site_gateway_latency_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE site_gateway_latency_5min; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.site_gateway_latency_5min IS 'Five-minute aggregation of site-to-gateway latency for dashboard views and recent monitoring';
+
+
+--
+-- Name: site_gateway_latency_daily; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.site_gateway_latency_daily (
@@ -19897,8 +24423,17 @@ CREATE TABLE public.site_gateway_latency_daily (
 );
 
 
+ALTER TABLE public.site_gateway_latency_daily OWNER TO privycs;
+
 --
--- Name: site_gateway_latency_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE site_gateway_latency_daily; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.site_gateway_latency_daily IS 'Daily aggregation of site-to-gateway latency for compliance reporting and long-term analysis';
+
+
+--
+-- Name: site_gateway_latency_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.site_gateway_latency_hourly (
@@ -19931,8 +24466,17 @@ CREATE TABLE public.site_gateway_latency_hourly (
 );
 
 
+ALTER TABLE public.site_gateway_latency_hourly OWNER TO privycs;
+
 --
--- Name: site_to_site_links; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE site_gateway_latency_hourly; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.site_gateway_latency_hourly IS 'Hourly aggregation of site-to-gateway latency for trend analysis and SLA reporting';
+
+
+--
+-- Name: site_to_site_links; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.site_to_site_links (
@@ -19954,8 +24498,10 @@ CREATE TABLE public.site_to_site_links (
 );
 
 
+ALTER TABLE public.site_to_site_links OWNER TO postgres;
+
 --
--- Name: sla_alerts; Type: TABLE; Schema: public; Owner: -
+-- Name: sla_alerts; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.sla_alerts (
@@ -19977,8 +24523,17 @@ CREATE TABLE public.sla_alerts (
 );
 
 
+ALTER TABLE public.sla_alerts OWNER TO privycs;
+
 --
--- Name: sla_alerts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE sla_alerts; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.sla_alerts IS 'History of triggered SLA alerts and their resolution status';
+
+
+--
+-- Name: sla_alerts_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.sla_alerts_id_seq
@@ -19990,15 +24545,17 @@ CREATE SEQUENCE public.sla_alerts_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.sla_alerts_id_seq OWNER TO privycs;
+
 --
--- Name: sla_alerts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: sla_alerts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.sla_alerts_id_seq OWNED BY public.sla_alerts.id;
 
 
 --
--- Name: sla_config; Type: TABLE; Schema: public; Owner: -
+-- Name: sla_config; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.sla_config (
@@ -20011,8 +24568,17 @@ CREATE TABLE public.sla_config (
 );
 
 
+ALTER TABLE public.sla_config OWNER TO privycs;
+
 --
--- Name: sla_config_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE sla_config; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.sla_config IS 'Global SLA system configuration (email, webhook endpoints, etc.)';
+
+
+--
+-- Name: sla_config_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.sla_config_id_seq
@@ -20024,15 +24590,17 @@ CREATE SEQUENCE public.sla_config_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.sla_config_id_seq OWNER TO privycs;
+
 --
--- Name: sla_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: sla_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.sla_config_id_seq OWNED BY public.sla_config.id;
 
 
 --
--- Name: sla_notification_log; Type: TABLE; Schema: public; Owner: -
+-- Name: sla_notification_log; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.sla_notification_log (
@@ -20048,8 +24616,17 @@ CREATE TABLE public.sla_notification_log (
 );
 
 
+ALTER TABLE public.sla_notification_log OWNER TO privycs;
+
 --
--- Name: sla_notification_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE sla_notification_log; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.sla_notification_log IS 'Audit trail of alert notifications sent';
+
+
+--
+-- Name: sla_notification_log_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.sla_notification_log_id_seq
@@ -20061,15 +24638,17 @@ CREATE SEQUENCE public.sla_notification_log_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.sla_notification_log_id_seq OWNER TO privycs;
+
 --
--- Name: sla_notification_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: sla_notification_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.sla_notification_log_id_seq OWNED BY public.sla_notification_log.id;
 
 
 --
--- Name: sla_rules; Type: TABLE; Schema: public; Owner: -
+-- Name: sla_rules; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.sla_rules (
@@ -20093,8 +24672,17 @@ CREATE TABLE public.sla_rules (
 );
 
 
+ALTER TABLE public.sla_rules OWNER TO privycs;
+
 --
--- Name: sla_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE sla_rules; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.sla_rules IS 'Configurable SLA monitoring rules with threshold-based alerting';
+
+
+--
+-- Name: sla_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.sla_rules_id_seq
@@ -20106,15 +24694,17 @@ CREATE SEQUENCE public.sla_rules_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.sla_rules_id_seq OWNER TO privycs;
+
 --
--- Name: sla_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: sla_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.sla_rules_id_seq OWNED BY public.sla_rules.id;
 
 
 --
--- Name: smtp_configurations; Type: TABLE; Schema: public; Owner: -
+-- Name: smtp_configurations; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.smtp_configurations (
@@ -20153,8 +24743,52 @@ CREATE TABLE public.smtp_configurations (
 );
 
 
+ALTER TABLE public.smtp_configurations OWNER TO privycs;
+
 --
--- Name: ssl_configurations; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE smtp_configurations; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.smtp_configurations IS 'SMTP email server configurations for sending system emails';
+
+
+--
+-- Name: COLUMN smtp_configurations.security_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.smtp_configurations.security_type IS 'SMTP security: NONE (no encryption), SSL (implicit TLS), STARTTLS (explicit TLS)';
+
+
+--
+-- Name: COLUMN smtp_configurations.password_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.smtp_configurations.password_encrypted IS 'AES-256-GCM encrypted SMTP password';
+
+
+--
+-- Name: COLUMN smtp_configurations.max_emails_per_hour; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.smtp_configurations.max_emails_per_hour IS 'Rate limit to prevent spam and respect provider limits';
+
+
+--
+-- Name: COLUMN smtp_configurations.is_default; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.smtp_configurations.is_default IS 'Only one configuration can be default at a time';
+
+
+--
+-- Name: COLUMN smtp_configurations.test_mode; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.smtp_configurations.test_mode IS 'When enabled, emails are logged but not actually sent';
+
+
+--
+-- Name: ssl_configurations; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.ssl_configurations (
@@ -20182,8 +24816,10 @@ CREATE TABLE public.ssl_configurations (
 );
 
 
+ALTER TABLE public.ssl_configurations OWNER TO privycs;
+
 --
--- Name: ssl_configurations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: ssl_configurations_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.ssl_configurations_id_seq
@@ -20195,15 +24831,17 @@ CREATE SEQUENCE public.ssl_configurations_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.ssl_configurations_id_seq OWNER TO privycs;
+
 --
--- Name: ssl_configurations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: ssl_configurations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.ssl_configurations_id_seq OWNED BY public.ssl_configurations.id;
 
 
 --
--- Name: suricata_alerts; Type: TABLE; Schema: public; Owner: -
+-- Name: suricata_alerts; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.suricata_alerts (
@@ -20250,8 +24888,59 @@ CREATE TABLE public.suricata_alerts (
 );
 
 
+ALTER TABLE public.suricata_alerts OWNER TO postgres;
+
 --
--- Name: suricata_alerts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: COLUMN suricata_alerts.whitelisted_source; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_alerts.whitelisted_source IS 'True if source IP was on whitelist when alert was created';
+
+
+--
+-- Name: COLUMN suricata_alerts.threat_domain; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_alerts.threat_domain IS 'Unified threat taxonomy domain (e.g., RECONNAISSANCE, UNAUTHORIZED ACCESS)';
+
+
+--
+-- Name: COLUMN suricata_alerts.threat_category_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_alerts.threat_category_id IS 'Unified category ID (e.g., RECON-001, ACCESS-001)';
+
+
+--
+-- Name: COLUMN suricata_alerts.threat_category_name; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_alerts.threat_category_name IS 'Human-readable category name';
+
+
+--
+-- Name: COLUMN suricata_alerts.threat_severity; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_alerts.threat_severity IS 'Unified severity: low, medium, high, critical';
+
+
+--
+-- Name: COLUMN suricata_alerts.threat_priority; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_alerts.threat_priority IS 'Response priority: 1 (highest) to 5 (lowest)';
+
+
+--
+-- Name: COLUMN suricata_alerts.classification_confidence; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_alerts.classification_confidence IS 'Classification confidence score (0.0 to 1.0)';
+
+
+--
+-- Name: suricata_alerts_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.suricata_alerts_id_seq
@@ -20262,15 +24951,17 @@ CREATE SEQUENCE public.suricata_alerts_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.suricata_alerts_id_seq OWNER TO postgres;
+
 --
--- Name: suricata_alerts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: suricata_alerts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.suricata_alerts_id_seq OWNED BY public.suricata_alerts.id;
 
 
 --
--- Name: suricata_auto_bans; Type: TABLE; Schema: public; Owner: -
+-- Name: suricata_auto_bans; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.suricata_auto_bans (
@@ -20304,8 +24995,10 @@ CREATE TABLE public.suricata_auto_bans (
 );
 
 
+ALTER TABLE public.suricata_auto_bans OWNER TO postgres;
+
 --
--- Name: suricata_auto_bans_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: suricata_auto_bans_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.suricata_auto_bans_id_seq
@@ -20316,15 +25009,17 @@ CREATE SEQUENCE public.suricata_auto_bans_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.suricata_auto_bans_id_seq OWNER TO postgres;
+
 --
--- Name: suricata_auto_bans_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: suricata_auto_bans_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.suricata_auto_bans_id_seq OWNED BY public.suricata_auto_bans.id;
 
 
 --
--- Name: suricata_config; Type: TABLE; Schema: public; Owner: -
+-- Name: suricata_config; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.suricata_config (
@@ -20360,8 +25055,24 @@ CREATE TABLE public.suricata_config (
 );
 
 
+ALTER TABLE public.suricata_config OWNER TO postgres;
+
 --
--- Name: suricata_config_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: COLUMN suricata_config.threshold_count; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_config.threshold_count IS 'Number of alerts required within time window to trigger automatic ban (1-100)';
+
+
+--
+-- Name: COLUMN suricata_config.threshold_window; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_config.threshold_window IS 'Time window for counting alerts (e.g., "5m", "1h", "30m")';
+
+
+--
+-- Name: suricata_config_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.suricata_config_id_seq
@@ -20372,15 +25083,17 @@ CREATE SEQUENCE public.suricata_config_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.suricata_config_id_seq OWNER TO postgres;
+
 --
--- Name: suricata_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: suricata_config_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.suricata_config_id_seq OWNED BY public.suricata_config.id;
 
 
 --
--- Name: suricata_rules; Type: TABLE; Schema: public; Owner: -
+-- Name: suricata_rules; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.suricata_rules (
@@ -20394,8 +25107,10 @@ CREATE TABLE public.suricata_rules (
 );
 
 
+ALTER TABLE public.suricata_rules OWNER TO postgres;
+
 --
--- Name: suricata_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: suricata_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.suricata_rules_id_seq
@@ -20406,15 +25121,17 @@ CREATE SEQUENCE public.suricata_rules_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.suricata_rules_id_seq OWNER TO postgres;
+
 --
--- Name: suricata_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: suricata_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.suricata_rules_id_seq OWNED BY public.suricata_rules.id;
 
 
 --
--- Name: suricata_status; Type: TABLE; Schema: public; Owner: -
+-- Name: suricata_status; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.suricata_status (
@@ -20441,8 +25158,10 @@ CREATE TABLE public.suricata_status (
 );
 
 
+ALTER TABLE public.suricata_status OWNER TO postgres;
+
 --
--- Name: suricata_status_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: suricata_status_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.suricata_status_id_seq
@@ -20453,15 +25172,17 @@ CREATE SEQUENCE public.suricata_status_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.suricata_status_id_seq OWNER TO postgres;
+
 --
--- Name: suricata_status_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: suricata_status_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.suricata_status_id_seq OWNED BY public.suricata_status.id;
 
 
 --
--- Name: suricata_taxonomy_mapping; Type: TABLE; Schema: public; Owner: -
+-- Name: suricata_taxonomy_mapping; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.suricata_taxonomy_mapping (
@@ -20481,8 +25202,24 @@ CREATE TABLE public.suricata_taxonomy_mapping (
 );
 
 
+ALTER TABLE public.suricata_taxonomy_mapping OWNER TO postgres;
+
 --
--- Name: suricata_taxonomy_mapping_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE suricata_taxonomy_mapping; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.suricata_taxonomy_mapping IS 'Maps Suricata IDS classtypes to unified threat taxonomy (61,555+ rules coverage)';
+
+
+--
+-- Name: COLUMN suricata_taxonomy_mapping.confidence_score; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.suricata_taxonomy_mapping.confidence_score IS 'Mapping confidence: 1.0 = exact match, 0.5 = partial match';
+
+
+--
+-- Name: suricata_taxonomy_mapping_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.suricata_taxonomy_mapping_id_seq
@@ -20494,15 +25231,17 @@ CREATE SEQUENCE public.suricata_taxonomy_mapping_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.suricata_taxonomy_mapping_id_seq OWNER TO postgres;
+
 --
--- Name: suricata_taxonomy_mapping_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: suricata_taxonomy_mapping_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.suricata_taxonomy_mapping_id_seq OWNED BY public.suricata_taxonomy_mapping.id;
 
 
 --
--- Name: system_activity_events; Type: TABLE; Schema: public; Owner: -
+-- Name: system_activity_events; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.system_activity_events (
@@ -20533,8 +25272,73 @@ CREATE TABLE public.system_activity_events (
 );
 
 
+ALTER TABLE public.system_activity_events OWNER TO privycs;
+
 --
--- Name: system_activity_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE system_activity_events; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.system_activity_events IS 'System-wide activity events for audit trail and monitoring';
+
+
+--
+-- Name: COLUMN system_activity_events.event_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_activity_events.event_id IS 'Unique identifier for the event';
+
+
+--
+-- Name: COLUMN system_activity_events.event_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_activity_events.event_type IS 'Type of event (e.g., user_login, interface_created, peer_deleted)';
+
+
+--
+-- Name: COLUMN system_activity_events.event_category; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_activity_events.event_category IS 'Category of event for filtering and grouping';
+
+
+--
+-- Name: COLUMN system_activity_events.actor_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_activity_events.actor_type IS 'Type of entity that triggered the event';
+
+
+--
+-- Name: COLUMN system_activity_events.actor_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_activity_events.actor_id IS 'Identifier of the actor';
+
+
+--
+-- Name: COLUMN system_activity_events.actor_ip_address; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_activity_events.actor_ip_address IS 'IP address of the actor (GDPR sensitive data)';
+
+
+--
+-- Name: COLUMN system_activity_events.severity; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_activity_events.severity IS 'Event severity level for alerting and monitoring';
+
+
+--
+-- Name: COLUMN system_activity_events.metadata; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_activity_events.metadata IS 'JSON metadata with event-specific additional information';
+
+
+--
+-- Name: system_activity_events_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.system_activity_events_id_seq
@@ -20546,15 +25350,17 @@ CREATE SEQUENCE public.system_activity_events_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.system_activity_events_id_seq OWNER TO privycs;
+
 --
--- Name: system_activity_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: system_activity_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.system_activity_events_id_seq OWNED BY public.system_activity_events.id;
 
 
 --
--- Name: system_alerts_history; Type: TABLE; Schema: public; Owner: -
+-- Name: system_alerts_history; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.system_alerts_history (
@@ -20584,8 +25390,10 @@ CREATE TABLE public.system_alerts_history (
 );
 
 
+ALTER TABLE public.system_alerts_history OWNER TO privycs;
+
 --
--- Name: system_alerts_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: system_alerts_history_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.system_alerts_history_id_seq
@@ -20596,15 +25404,17 @@ CREATE SEQUENCE public.system_alerts_history_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.system_alerts_history_id_seq OWNER TO privycs;
+
 --
--- Name: system_alerts_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: system_alerts_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.system_alerts_history_id_seq OWNED BY public.system_alerts_history.id;
 
 
 --
--- Name: system_metrics_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: system_metrics_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.system_metrics_1min (
@@ -20641,8 +25451,10 @@ CREATE TABLE public.system_metrics_1min (
 );
 
 
+ALTER TABLE public.system_metrics_1min OWNER TO privycs;
+
 --
--- Name: system_metrics_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: system_metrics_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.system_metrics_5min (
@@ -20679,8 +25491,10 @@ CREATE TABLE public.system_metrics_5min (
 );
 
 
+ALTER TABLE public.system_metrics_5min OWNER TO privycs;
+
 --
--- Name: system_metrics_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: system_metrics_daily; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.system_metrics_daily (
@@ -20717,8 +25531,10 @@ CREATE TABLE public.system_metrics_daily (
 );
 
 
+ALTER TABLE public.system_metrics_daily OWNER TO postgres;
+
 --
--- Name: system_metrics_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: system_metrics_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.system_metrics_hourly (
@@ -20755,8 +25571,10 @@ CREATE TABLE public.system_metrics_hourly (
 );
 
 
+ALTER TABLE public.system_metrics_hourly OWNER TO privycs;
+
 --
--- Name: system_metrics_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: system_metrics_timeseries; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.system_metrics_timeseries (
@@ -20793,8 +25611,87 @@ CREATE TABLE public.system_metrics_timeseries (
 );
 
 
+ALTER TABLE public.system_metrics_timeseries OWNER TO privycs;
+
 --
--- Name: tcp_tunnels; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE system_metrics_timeseries; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.system_metrics_timeseries IS 'Time-series data for overall system performance metrics';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_os_name; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_os_name IS 'Operating System name (e.g., Ubuntu, Debian)';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_os_version; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_os_version IS 'Operating System version';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_kernel_version; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_kernel_version IS 'Linux kernel version';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_architecture; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_architecture IS 'System architecture (e.g., amd64, arm64)';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_cpu_model; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_cpu_model IS 'CPU model name';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_cpu_cores_physical; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_cpu_cores_physical IS 'Number of physical CPU cores';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_cpu_threads_logical; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_cpu_threads_logical IS 'Number of logical CPU threads';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_primary_interface; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_primary_interface IS 'Primary network interface name';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_root_disk_usage_gb; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_root_disk_usage_gb IS 'Root partition disk usage in GB';
+
+
+--
+-- Name: COLUMN system_metrics_timeseries.system_root_disk_total_gb; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.system_metrics_timeseries.system_root_disk_total_gb IS 'Root partition total size in GB';
+
+
+--
+-- Name: tcp_tunnels; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.tcp_tunnels (
@@ -20810,8 +25707,10 @@ CREATE TABLE public.tcp_tunnels (
 );
 
 
+ALTER TABLE public.tcp_tunnels OWNER TO postgres;
+
 --
--- Name: tcp_tunnels_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: tcp_tunnels_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.tcp_tunnels_id_seq
@@ -20823,15 +25722,17 @@ CREATE SEQUENCE public.tcp_tunnels_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.tcp_tunnels_id_seq OWNER TO postgres;
+
 --
--- Name: tcp_tunnels_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: tcp_tunnels_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.tcp_tunnels_id_seq OWNED BY public.tcp_tunnels.id;
 
 
 --
--- Name: threat_intel_cache; Type: TABLE; Schema: public; Owner: -
+-- Name: threat_intel_cache; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.threat_intel_cache (
@@ -20850,8 +25751,31 @@ CREATE TABLE public.threat_intel_cache (
 );
 
 
+ALTER TABLE public.threat_intel_cache OWNER TO privycs;
+
 --
--- Name: threat_intel_rate_limits; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE threat_intel_cache; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.threat_intel_cache IS 'Persistent cache for threat intelligence lookups (24h TTL default)';
+
+
+--
+-- Name: COLUMN threat_intel_cache.risk_score; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.threat_intel_cache.risk_score IS 'Calculated risk score 0-100 based on all service responses';
+
+
+--
+-- Name: COLUMN threat_intel_cache.risk_level; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.threat_intel_cache.risk_level IS 'Risk classification: low, medium, high, critical';
+
+
+--
+-- Name: threat_intel_rate_limits; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.threat_intel_rate_limits (
@@ -20864,8 +25788,17 @@ CREATE TABLE public.threat_intel_rate_limits (
 );
 
 
+ALTER TABLE public.threat_intel_rate_limits OWNER TO privycs;
+
 --
--- Name: threat_intel_settings; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE threat_intel_rate_limits; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.threat_intel_rate_limits IS 'Track API rate limits for external threat intelligence services';
+
+
+--
+-- Name: threat_intel_settings; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.threat_intel_settings (
@@ -20883,8 +25816,24 @@ CREATE TABLE public.threat_intel_settings (
 );
 
 
+ALTER TABLE public.threat_intel_settings OWNER TO privycs;
+
 --
--- Name: threat_subcategories; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE threat_intel_settings; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.threat_intel_settings IS 'Configuration for external threat intelligence APIs (AbuseIPDB, GreyNoise, OTX)';
+
+
+--
+-- Name: COLUMN threat_intel_settings.cache_ttl_hours; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.threat_intel_settings.cache_ttl_hours IS 'Time-to-live for cached threat intel data in hours';
+
+
+--
+-- Name: threat_subcategories; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.threat_subcategories (
@@ -20899,8 +25848,10 @@ CREATE TABLE public.threat_subcategories (
 );
 
 
+ALTER TABLE public.threat_subcategories OWNER TO postgres;
+
 --
--- Name: threat_subcategories_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: threat_subcategories_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.threat_subcategories_id_seq
@@ -20912,15 +25863,17 @@ CREATE SEQUENCE public.threat_subcategories_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.threat_subcategories_id_seq OWNER TO postgres;
+
 --
--- Name: threat_subcategories_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: threat_subcategories_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.threat_subcategories_id_seq OWNED BY public.threat_subcategories.id;
 
 
 --
--- Name: traffic_flows_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: traffic_flows_1min; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.traffic_flows_1min (
@@ -20938,8 +25891,10 @@ CREATE TABLE public.traffic_flows_1min (
 );
 
 
+ALTER TABLE public.traffic_flows_1min OWNER TO postgres;
+
 --
--- Name: traffic_flows_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: traffic_flows_5min; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.traffic_flows_5min (
@@ -20957,8 +25912,10 @@ CREATE TABLE public.traffic_flows_5min (
 );
 
 
+ALTER TABLE public.traffic_flows_5min OWNER TO postgres;
+
 --
--- Name: traffic_flows_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: traffic_flows_hourly; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.traffic_flows_hourly (
@@ -20976,8 +25933,10 @@ CREATE TABLE public.traffic_flows_hourly (
 );
 
 
+ALTER TABLE public.traffic_flows_hourly OWNER TO postgres;
+
 --
--- Name: traffic_flows_timeseries; Type: TABLE; Schema: public; Owner: -
+-- Name: traffic_flows_timeseries; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.traffic_flows_timeseries (
@@ -20996,8 +25955,10 @@ CREATE TABLE public.traffic_flows_timeseries (
 );
 
 
+ALTER TABLE public.traffic_flows_timeseries OWNER TO postgres;
+
 --
--- Name: unified_activity_feed; Type: VIEW; Schema: public; Owner: -
+-- Name: unified_activity_feed; Type: VIEW; Schema: public; Owner: postgres
 --
 
 CREATE VIEW public.unified_activity_feed AS
@@ -21103,8 +26064,17 @@ UNION ALL
   WHERE (suricata_auto_bans.ban_timestamp >= (now() - '7 days'::interval));
 
 
+ALTER VIEW public.unified_activity_feed OWNER TO postgres;
+
 --
--- Name: unified_client_routing_rules; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW unified_activity_feed; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON VIEW public.unified_activity_feed IS 'Unified activity feed including interface, peer, system, and Suricata security events';
+
+
+--
+-- Name: unified_client_routing_rules; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.unified_client_routing_rules AS
@@ -21184,8 +26154,17 @@ UNION ALL
   WHERE ((r.ipsec_connection_id IS NOT NULL) AND ((r.client_protocol)::text = 'ipsec'::text));
 
 
+ALTER VIEW public.unified_client_routing_rules OWNER TO privycs;
+
 --
--- Name: unified_overlay_exits; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW unified_client_routing_rules; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.unified_client_routing_rules IS 'Unified view of routing rules for WireGuard, OpenVPN, and IPSec clients';
+
+
+--
+-- Name: unified_overlay_exits; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.unified_overlay_exits AS
@@ -21235,8 +26214,17 @@ UNION ALL
   WHERE (pr.enabled = true);
 
 
+ALTER VIEW public.unified_overlay_exits OWNER TO privycs;
+
 --
--- Name: unified_provider_exits; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW unified_overlay_exits; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.unified_overlay_exits IS 'Combined view of WireGuard and OpenVPN exits for cross-protocol routing';
+
+
+--
+-- Name: unified_provider_exits; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.unified_provider_exits AS
@@ -21300,8 +26288,17 @@ UNION ALL
      LEFT JOIN public.ipsec_interfaces ii_fallback ON ((((ip.agent_id)::text = (ii_fallback.agent_id)::text) AND ((ii_fallback.interface_role)::text = 'overlay_providers'::text))));
 
 
+ALTER VIEW public.unified_provider_exits OWNER TO privycs;
+
 --
--- Name: unified_threat_taxonomy; Type: TABLE; Schema: public; Owner: -
+-- Name: VIEW unified_provider_exits; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.unified_provider_exits IS 'Unified view of all overlay exits (WireGuard, OpenVPN, and IPSec) with their direct interface assignments. Includes provider-based fallback for interface resolution.';
+
+
+--
+-- Name: unified_threat_taxonomy; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.unified_threat_taxonomy (
@@ -21331,8 +26328,52 @@ CREATE TABLE public.unified_threat_taxonomy (
 );
 
 
+ALTER TABLE public.unified_threat_taxonomy OWNER TO postgres;
+
 --
--- Name: unified_threat_taxonomy_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: TABLE unified_threat_taxonomy; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.unified_threat_taxonomy IS 'Unified threat taxonomy system consolidating Suricata, CrowdSec, and threat intelligence classifications';
+
+
+--
+-- Name: COLUMN unified_threat_taxonomy.threat_domain; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.unified_threat_taxonomy.threat_domain IS 'Level 1: Primary threat domain (English identifier)';
+
+
+--
+-- Name: COLUMN unified_threat_taxonomy.category_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.unified_threat_taxonomy.category_id IS 'Level 2: Unique category identifier (e.g., RECON-001)';
+
+
+--
+-- Name: COLUMN unified_threat_taxonomy.severity; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.unified_threat_taxonomy.severity IS 'Threat severity: low, medium, high, critical';
+
+
+--
+-- Name: COLUMN unified_threat_taxonomy.priority; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.unified_threat_taxonomy.priority IS 'Response priority: 1 (highest) to 5 (lowest)';
+
+
+--
+-- Name: COLUMN unified_threat_taxonomy.mitre_tactic_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.unified_threat_taxonomy.mitre_tactic_id IS 'MITRE ATT&CK Tactic ID (e.g., TA0043)';
+
+
+--
+-- Name: unified_threat_taxonomy_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.unified_threat_taxonomy_id_seq
@@ -21344,15 +26385,17 @@ CREATE SEQUENCE public.unified_threat_taxonomy_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.unified_threat_taxonomy_id_seq OWNER TO postgres;
+
 --
--- Name: unified_threat_taxonomy_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: unified_threat_taxonomy_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.unified_threat_taxonomy_id_seq OWNED BY public.unified_threat_taxonomy.id;
 
 
 --
--- Name: unified_vpn_connections; Type: VIEW; Schema: public; Owner: -
+-- Name: unified_vpn_connections; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.unified_vpn_connections AS
@@ -21441,8 +26484,17 @@ UNION ALL
      JOIN public.ipsec_interfaces ii ON ((ic.interface_id = ii.id)));
 
 
+ALTER VIEW public.unified_vpn_connections OWNER TO privycs;
+
 --
--- Name: unified_vpn_interfaces; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW unified_vpn_connections; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.unified_vpn_connections IS 'Unified view of all VPN connections (WireGuard peers, OpenVPN clients, IPSec connections)';
+
+
+--
+-- Name: unified_vpn_interfaces; Type: VIEW; Schema: public; Owner: postgres
 --
 
 CREATE VIEW public.unified_vpn_interfaces AS
@@ -21562,8 +26614,17 @@ UNION ALL
    FROM public.ipsec_interfaces ii;
 
 
+ALTER VIEW public.unified_vpn_interfaces OWNER TO postgres;
+
 --
--- Name: user_group_members; Type: TABLE; Schema: public; Owner: -
+-- Name: VIEW unified_vpn_interfaces; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON VIEW public.unified_vpn_interfaces IS 'Unified view of all VPN interfaces (WireGuard, OpenVPN, IPSec)';
+
+
+--
+-- Name: user_group_members; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.user_group_members (
@@ -21577,8 +26638,24 @@ CREATE TABLE public.user_group_members (
 );
 
 
+ALTER TABLE public.user_group_members OWNER TO privycs;
+
 --
--- Name: user_groups; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE user_group_members; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.user_group_members IS 'User membership in groups';
+
+
+--
+-- Name: COLUMN user_group_members.is_active; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_group_members.is_active IS 'Whether membership is active';
+
+
+--
+-- Name: user_groups; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.user_groups (
@@ -21594,8 +26671,31 @@ CREATE TABLE public.user_groups (
 );
 
 
+ALTER TABLE public.user_groups OWNER TO privycs;
+
 --
--- Name: user_network_access; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE user_groups; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.user_groups IS 'User groups for bulk network access management';
+
+
+--
+-- Name: COLUMN user_groups.group_name; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_groups.group_name IS 'Unique group name (e.g., Engineering, HR, Finance)';
+
+
+--
+-- Name: COLUMN user_groups.is_active; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_groups.is_active IS 'Whether group is active (inactive groups do not grant access)';
+
+
+--
+-- Name: user_network_access; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.user_network_access (
@@ -21619,8 +26719,31 @@ CREATE TABLE public.user_network_access (
 );
 
 
+ALTER TABLE public.user_network_access OWNER TO privycs;
+
 --
--- Name: user_oauth_accounts; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE user_network_access; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.user_network_access IS 'Direct network access grants for individual users';
+
+
+--
+-- Name: COLUMN user_network_access.access_type; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_network_access.access_type IS 'Type of access: full, ssh_only, web_only, rdp_only, custom';
+
+
+--
+-- Name: COLUMN user_network_access.priority; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_network_access.priority IS 'Priority for conflict resolution (lower = higher priority)';
+
+
+--
+-- Name: user_oauth_accounts; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.user_oauth_accounts (
@@ -21649,8 +26772,10 @@ CREATE TABLE public.user_oauth_accounts (
 );
 
 
+ALTER TABLE public.user_oauth_accounts OWNER TO privycs;
+
 --
--- Name: user_passkeys; Type: TABLE; Schema: public; Owner: -
+-- Name: user_passkeys; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.user_passkeys (
@@ -21666,8 +26791,10 @@ CREATE TABLE public.user_passkeys (
 );
 
 
+ALTER TABLE public.user_passkeys OWNER TO privycs;
+
 --
--- Name: user_sessions; Type: TABLE; Schema: public; Owner: -
+-- Name: user_sessions; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.user_sessions (
@@ -21686,8 +26813,10 @@ CREATE TABLE public.user_sessions (
 );
 
 
+ALTER TABLE public.user_sessions OWNER TO privycs;
+
 --
--- Name: user_settings; Type: TABLE; Schema: public; Owner: -
+-- Name: user_settings; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.user_settings (
@@ -21743,8 +26872,115 @@ CREATE TABLE public.user_settings (
 );
 
 
+ALTER TABLE public.user_settings OWNER TO privycs;
+
 --
--- Name: user_totp_secrets; Type: TABLE; Schema: public; Owner: -
+-- Name: COLUMN user_settings.pushover_enabled; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.pushover_enabled IS 'Whether Pushover notifications are enabled for this user';
+
+
+--
+-- Name: COLUMN user_settings.pushover_user_key_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.pushover_user_key_encrypted IS 'AES-256-GCM encrypted Pushover user key';
+
+
+--
+-- Name: COLUMN user_settings.pushover_api_token_encrypted; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.pushover_api_token_encrypted IS 'AES-256-GCM encrypted Pushover API token (optional, uses system default if empty)';
+
+
+--
+-- Name: COLUMN user_settings.pushover_device; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.pushover_device IS 'Specific device to send notifications to (optional)';
+
+
+--
+-- Name: COLUMN user_settings.pushover_priority; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.pushover_priority IS 'Notification priority: -2 (lowest) to 2 (emergency)';
+
+
+--
+-- Name: COLUMN user_settings.pushover_sound; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.pushover_sound IS 'Notification sound (pushover, bike, bugle, etc.)';
+
+
+--
+-- Name: COLUMN user_settings.pushover_verified_at; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.pushover_verified_at IS 'Timestamp when Pushover credentials were last verified';
+
+
+--
+-- Name: COLUMN user_settings.pushover_notifications; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.pushover_notifications IS 'JSON configuration for which events trigger Pushover notifications';
+
+
+--
+-- Name: COLUMN user_settings.color_theme; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.color_theme IS 'Active chart color theme ID (e.g., privycs, wonderland, user_mytheme_123)';
+
+
+--
+-- Name: COLUMN user_settings.user_color_themes; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.user_color_themes IS 'User-created custom color themes stored as JSONB';
+
+
+--
+-- Name: COLUMN user_settings.ui_theme_dark; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.ui_theme_dark IS 'Dark mode UI theme ID (e.g., dark-default, dark-slate, user_ui_mytheme_123)';
+
+
+--
+-- Name: COLUMN user_settings.ui_theme_light; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.ui_theme_light IS 'Light mode UI theme ID (e.g., light-default, light-clean, user_ui_mytheme_123)';
+
+
+--
+-- Name: COLUMN user_settings.ui_mode; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.ui_mode IS 'Active UI mode: dark, light, or system';
+
+
+--
+-- Name: COLUMN user_settings.ui_custom_colors; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.ui_custom_colors IS 'Custom color overrides for UI elements stored as JSONB';
+
+
+--
+-- Name: COLUMN user_settings.user_ui_themes; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.user_settings.user_ui_themes IS 'User-created custom UI themes stored as JSONB';
+
+
+--
+-- Name: user_totp_secrets; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.user_totp_secrets (
@@ -21758,8 +26994,10 @@ CREATE TABLE public.user_totp_secrets (
 );
 
 
+ALTER TABLE public.user_totp_secrets OWNER TO privycs;
+
 --
--- Name: users; Type: TABLE; Schema: public; Owner: -
+-- Name: users; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.users (
@@ -21790,8 +27028,17 @@ CREATE TABLE public.users (
 );
 
 
+ALTER TABLE public.users OWNER TO privycs;
+
 --
--- Name: v_active_shields; Type: VIEW; Schema: public; Owner: -
+-- Name: COLUMN users.avatar; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.users.avatar IS 'Base64 encoded user avatar image data';
+
+
+--
+-- Name: v_active_shields; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_active_shields AS
@@ -21842,8 +27089,17 @@ CREATE VIEW public.v_active_shields AS
   WHERE (((osc.connection_status)::text = 'active'::text) AND (osc.updated_at > (now() - '00:05:00'::interval)) AND (osc.client_latitude IS NOT NULL) AND (osc.client_longitude IS NOT NULL) AND (osc.exit_latitude IS NOT NULL) AND (osc.exit_longitude IS NOT NULL));
 
 
+ALTER VIEW public.v_active_shields OWNER TO privycs;
+
 --
--- Name: v_active_sla_alerts; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW v_active_shields; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.v_active_shields IS 'Optimized view for active shield connections with pre-calculated quality metrics and geo-distance calculations - used for real-time map visualization';
+
+
+--
+-- Name: v_active_sla_alerts; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_active_sla_alerts AS
@@ -21874,8 +27130,17 @@ CREATE VIEW public.v_active_sla_alerts AS
         END, a.triggered_at DESC;
 
 
+ALTER VIEW public.v_active_sla_alerts OWNER TO privycs;
+
 --
--- Name: v_exit_pool_members_detail; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW v_active_sla_alerts; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.v_active_sla_alerts IS 'Currently active and acknowledged SLA alerts with enriched rule information';
+
+
+--
+-- Name: v_exit_pool_members_detail; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_exit_pool_members_detail AS
@@ -21910,8 +27175,10 @@ CREATE VIEW public.v_exit_pool_members_detail AS
      JOIN public.exit_pools ep ON ((ep.id = epm.pool_id)));
 
 
+ALTER VIEW public.v_exit_pool_members_detail OWNER TO privycs;
+
 --
--- Name: v_exit_pool_summary; Type: VIEW; Schema: public; Owner: -
+-- Name: v_exit_pool_summary; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_exit_pool_summary AS
@@ -21941,8 +27208,10 @@ CREATE VIEW public.v_exit_pool_summary AS
    FROM public.exit_pools ep;
 
 
+ALTER VIEW public.v_exit_pool_summary OWNER TO privycs;
+
 --
--- Name: v_interface_pool_assignments_detail; Type: VIEW; Schema: public; Owner: -
+-- Name: v_interface_pool_assignments_detail; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_interface_pool_assignments_detail AS
@@ -21975,8 +27244,10 @@ CREATE VIEW public.v_interface_pool_assignments_detail AS
      JOIN public.exit_pools ep ON ((ep.id = ipa.pool_id)));
 
 
+ALTER VIEW public.v_interface_pool_assignments_detail OWNER TO privycs;
+
 --
--- Name: v_latest_site_gateway_latency; Type: VIEW; Schema: public; Owner: -
+-- Name: v_latest_site_gateway_latency; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_latest_site_gateway_latency AS
@@ -22001,8 +27272,17 @@ CREATE VIEW public.v_latest_site_gateway_latency AS
   ORDER BY agent_id, gateway_id, "timestamp" DESC;
 
 
+ALTER VIEW public.v_latest_site_gateway_latency OWNER TO privycs;
+
 --
--- Name: v_overlay_endpoint_history; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW v_latest_site_gateway_latency; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.v_latest_site_gateway_latency IS 'Latest successful latency measurement for each Site→Gateway pair';
+
+
+--
+-- Name: v_overlay_endpoint_history; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_overlay_endpoint_history AS
@@ -22034,8 +27314,17 @@ CREATE VIEW public.v_overlay_endpoint_history AS
   ORDER BY h.created_at DESC;
 
 
+ALTER VIEW public.v_overlay_endpoint_history OWNER TO privycs;
+
 --
--- Name: v_overlay_providers; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW v_overlay_endpoint_history; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.v_overlay_endpoint_history IS 'User-friendly view of overlay endpoint history with formatted summaries';
+
+
+--
+-- Name: v_overlay_providers; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_overlay_providers AS
@@ -22085,8 +27374,17 @@ UNION ALL
   WHERE ((e.is_active = true) OR (e.network_namespace IS NOT NULL));
 
 
+ALTER VIEW public.v_overlay_providers OWNER TO privycs;
+
 --
--- Name: v_retention_policy_compliance; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW v_overlay_providers; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.v_overlay_providers IS 'Unified view of WireGuard and OpenVPN overlay providers for shield linking';
+
+
+--
+-- Name: v_retention_policy_compliance; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_retention_policy_compliance AS
@@ -22104,8 +27402,18 @@ CREATE VIEW public.v_retention_policy_compliance AS
   ORDER BY rows_to_cleanup DESC;
 
 
+ALTER VIEW public.v_retention_policy_compliance OWNER TO privycs;
+
 --
--- Name: v_shield_interfaces; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW v_retention_policy_compliance; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.v_retention_policy_compliance IS 'Dynamic view showing retention policy compliance for all enabled tables.
+Uses get_retention_policy_compliance() function to query tables with different time column names (timestamp for raw, time for aggregated).';
+
+
+--
+-- Name: v_shield_interfaces; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_shield_interfaces AS
@@ -22137,8 +27445,17 @@ UNION ALL
   WHERE (c.enabled = true);
 
 
+ALTER VIEW public.v_shield_interfaces OWNER TO privycs;
+
 --
--- Name: v_site_health_ranking; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW v_shield_interfaces; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.v_shield_interfaces IS 'Unified view of WireGuard and OpenVPN shield interfaces (overlay_clients)';
+
+
+--
+-- Name: v_site_health_ranking; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_site_health_ranking AS
@@ -22199,8 +27516,17 @@ CREATE VIEW public.v_site_health_ranking AS
      LEFT JOIN latest_vpn_metrics vm ON (((vm.agent_id)::text = (l.agent_id)::text)));
 
 
+ALTER VIEW public.v_site_health_ranking OWNER TO privycs;
+
 --
--- Name: v_storage_usage_by_table; Type: VIEW; Schema: public; Owner: -
+-- Name: VIEW v_site_health_ranking; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.v_site_health_ranking IS 'Agent health ranking based on Gateway connectivity quality - combines latency, system metrics, and VPN load';
+
+
+--
+-- Name: v_storage_usage_by_table; Type: VIEW; Schema: public; Owner: privycs
 --
 
 CREATE VIEW public.v_storage_usage_by_table AS
@@ -22217,8 +27543,17 @@ CREATE VIEW public.v_storage_usage_by_table AS
   ORDER BY (pg_total_relation_size(((((schemaname)::text || '.'::text) || (tablename)::text))::regclass)) DESC;
 
 
+ALTER VIEW public.v_storage_usage_by_table OWNER TO privycs;
+
 --
--- Name: vpn_peers; Type: TABLE; Schema: public; Owner: -
+-- Name: VIEW v_storage_usage_by_table; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON VIEW public.v_storage_usage_by_table IS 'Database storage usage breakdown by table including indexes';
+
+
+--
+-- Name: vpn_peers; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.vpn_peers (
@@ -22245,8 +27580,45 @@ CREATE TABLE public.vpn_peers (
 );
 
 
+ALTER TABLE public.vpn_peers OWNER TO privycs;
+
 --
--- Name: web_access_domains; Type: TABLE; Schema: public; Owner: -
+-- Name: TABLE vpn_peers; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON TABLE public.vpn_peers IS 'VPN peer configurations with user assignment';
+
+
+--
+-- Name: COLUMN vpn_peers.user_id; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.vpn_peers.user_id IS 'User owning this peer (NULL = unassigned)';
+
+
+--
+-- Name: COLUMN vpn_peers.public_key; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.vpn_peers.public_key IS 'WireGuard public key (unique per interface)';
+
+
+--
+-- Name: COLUMN vpn_peers.vpn_ip; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.vpn_peers.vpn_ip IS 'Allocated VPN IP address';
+
+
+--
+-- Name: COLUMN vpn_peers.allowed_ips; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON COLUMN public.vpn_peers.allowed_ips IS 'Networks this peer can access (calculated from user access)';
+
+
+--
+-- Name: web_access_domains; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.web_access_domains (
@@ -22262,8 +27634,10 @@ CREATE TABLE public.web_access_domains (
 );
 
 
+ALTER TABLE public.web_access_domains OWNER TO privycs;
+
 --
--- Name: web_access_domains_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: web_access_domains_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.web_access_domains_id_seq
@@ -22275,15 +27649,17 @@ CREATE SEQUENCE public.web_access_domains_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.web_access_domains_id_seq OWNER TO privycs;
+
 --
--- Name: web_access_domains_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: web_access_domains_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.web_access_domains_id_seq OWNED BY public.web_access_domains.id;
 
 
 --
--- Name: web_access_health_history; Type: TABLE; Schema: public; Owner: -
+-- Name: web_access_health_history; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.web_access_health_history (
@@ -22296,8 +27672,10 @@ CREATE TABLE public.web_access_health_history (
 );
 
 
+ALTER TABLE public.web_access_health_history OWNER TO privycs;
+
 --
--- Name: web_access_health_history_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: web_access_health_history_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.web_access_health_history_id_seq
@@ -22308,15 +27686,17 @@ CREATE SEQUENCE public.web_access_health_history_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.web_access_health_history_id_seq OWNER TO privycs;
+
 --
--- Name: web_access_health_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: web_access_health_history_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.web_access_health_history_id_seq OWNED BY public.web_access_health_history.id;
 
 
 --
--- Name: web_access_resources; Type: TABLE; Schema: public; Owner: -
+-- Name: web_access_resources; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.web_access_resources (
@@ -22343,8 +27723,10 @@ CREATE TABLE public.web_access_resources (
 );
 
 
+ALTER TABLE public.web_access_resources OWNER TO privycs;
+
 --
--- Name: web_access_resources_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: web_access_resources_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.web_access_resources_id_seq
@@ -22356,15 +27738,17 @@ CREATE SEQUENCE public.web_access_resources_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.web_access_resources_id_seq OWNER TO privycs;
+
 --
--- Name: web_access_resources_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: web_access_resources_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.web_access_resources_id_seq OWNED BY public.web_access_resources.id;
 
 
 --
--- Name: web_pki_ca; Type: TABLE; Schema: public; Owner: -
+-- Name: web_pki_ca; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.web_pki_ca (
@@ -22380,8 +27764,10 @@ CREATE TABLE public.web_pki_ca (
 );
 
 
+ALTER TABLE public.web_pki_ca OWNER TO privycs;
+
 --
--- Name: web_pki_ca_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: web_pki_ca_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.web_pki_ca_id_seq
@@ -22393,15 +27779,17 @@ CREATE SEQUENCE public.web_pki_ca_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.web_pki_ca_id_seq OWNER TO privycs;
+
 --
--- Name: web_pki_ca_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: web_pki_ca_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.web_pki_ca_id_seq OWNED BY public.web_pki_ca.id;
 
 
 --
--- Name: web_pki_certificates; Type: TABLE; Schema: public; Owner: -
+-- Name: web_pki_certificates; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.web_pki_certificates (
@@ -22416,8 +27804,10 @@ CREATE TABLE public.web_pki_certificates (
 );
 
 
+ALTER TABLE public.web_pki_certificates OWNER TO privycs;
+
 --
--- Name: web_pki_certificates_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: web_pki_certificates_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.web_pki_certificates_id_seq
@@ -22429,15 +27819,17 @@ CREATE SEQUENCE public.web_pki_certificates_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.web_pki_certificates_id_seq OWNER TO privycs;
+
 --
--- Name: web_pki_certificates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: web_pki_certificates_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.web_pki_certificates_id_seq OWNED BY public.web_pki_certificates.id;
 
 
 --
--- Name: wireguard_interfaces_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: wireguard_interfaces_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.wireguard_interfaces_id_seq
@@ -22449,15 +27841,17 @@ CREATE SEQUENCE public.wireguard_interfaces_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.wireguard_interfaces_id_seq OWNER TO privycs;
+
 --
--- Name: wireguard_interfaces_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: wireguard_interfaces_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.wireguard_interfaces_id_seq OWNED BY public.wireguard_interfaces.id;
 
 
 --
--- Name: wireguard_metrics_1min; Type: TABLE; Schema: public; Owner: -
+-- Name: wireguard_metrics_1min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.wireguard_metrics_1min (
@@ -22477,8 +27871,10 @@ CREATE TABLE public.wireguard_metrics_1min (
 );
 
 
+ALTER TABLE public.wireguard_metrics_1min OWNER TO privycs;
+
 --
--- Name: wireguard_metrics_5min; Type: TABLE; Schema: public; Owner: -
+-- Name: wireguard_metrics_5min; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.wireguard_metrics_5min (
@@ -22498,8 +27894,10 @@ CREATE TABLE public.wireguard_metrics_5min (
 );
 
 
+ALTER TABLE public.wireguard_metrics_5min OWNER TO privycs;
+
 --
--- Name: wireguard_metrics_daily; Type: TABLE; Schema: public; Owner: -
+-- Name: wireguard_metrics_daily; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.wireguard_metrics_daily (
@@ -22519,8 +27917,10 @@ CREATE TABLE public.wireguard_metrics_daily (
 );
 
 
+ALTER TABLE public.wireguard_metrics_daily OWNER TO postgres;
+
 --
--- Name: wireguard_metrics_hourly; Type: TABLE; Schema: public; Owner: -
+-- Name: wireguard_metrics_hourly; Type: TABLE; Schema: public; Owner: privycs
 --
 
 CREATE TABLE public.wireguard_metrics_hourly (
@@ -22540,8 +27940,10 @@ CREATE TABLE public.wireguard_metrics_hourly (
 );
 
 
+ALTER TABLE public.wireguard_metrics_hourly OWNER TO privycs;
+
 --
--- Name: wireguard_peer_events; Type: TABLE; Schema: public; Owner: -
+-- Name: wireguard_peer_events; Type: TABLE; Schema: public; Owner: postgres
 --
 
 CREATE TABLE public.wireguard_peer_events (
@@ -22567,8 +27969,10 @@ CREATE TABLE public.wireguard_peer_events (
 );
 
 
+ALTER TABLE public.wireguard_peer_events OWNER TO postgres;
+
 --
--- Name: wireguard_peer_events_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: wireguard_peer_events_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
 CREATE SEQUENCE public.wireguard_peer_events_id_seq
@@ -22580,15 +27984,17 @@ CREATE SEQUENCE public.wireguard_peer_events_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.wireguard_peer_events_id_seq OWNER TO postgres;
+
 --
--- Name: wireguard_peer_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: wireguard_peer_events_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
 ALTER SEQUENCE public.wireguard_peer_events_id_seq OWNED BY public.wireguard_peer_events.id;
 
 
 --
--- Name: wireguard_peers_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+-- Name: wireguard_peers_id_seq; Type: SEQUENCE; Schema: public; Owner: privycs
 --
 
 CREATE SEQUENCE public.wireguard_peers_id_seq
@@ -22600,834 +28006,836 @@ CREATE SEQUENCE public.wireguard_peers_id_seq
     CACHE 1;
 
 
+ALTER SEQUENCE public.wireguard_peers_id_seq OWNER TO privycs;
+
 --
--- Name: wireguard_peers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+-- Name: wireguard_peers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: privycs
 --
 
 ALTER SEQUENCE public.wireguard_peers_id_seq OWNED BY public.wireguard_peers.id;
 
 
 --
--- Name: agent_logs_2026_02; Type: TABLE ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_02; Type: TABLE ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_logs ATTACH PARTITION public.agent_logs_2026_02 FOR VALUES FROM ('2026-02-01 00:00:00+01') TO ('2026-03-01 00:00:00+01');
 
 
 --
--- Name: agent_logs_2026_03; Type: TABLE ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_03; Type: TABLE ATTACH; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_logs ATTACH PARTITION public.agent_logs_2026_03 FOR VALUES FROM ('2026-03-01 00:00:00+01') TO ('2026-04-01 00:00:00+02');
 
 
 --
--- Name: agent_logs_2026_04; Type: TABLE ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_04; Type: TABLE ATTACH; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_logs ATTACH PARTITION public.agent_logs_2026_04 FOR VALUES FROM ('2026-04-01 00:00:00+02') TO ('2026-05-01 00:00:00+02');
 
 
 --
--- Name: agent_logs_2026_05; Type: TABLE ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_05; Type: TABLE ATTACH; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_logs ATTACH PARTITION public.agent_logs_2026_05 FOR VALUES FROM ('2026-05-01 00:00:00+02') TO ('2026-06-01 00:00:00+02');
 
 
 --
--- Name: agent_logs_2026_06; Type: TABLE ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_06; Type: TABLE ATTACH; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_logs ATTACH PARTITION public.agent_logs_2026_06 FOR VALUES FROM ('2026-06-01 00:00:00+02') TO ('2026-07-01 00:00:00+02');
 
 
 --
--- Name: agent_apply_actions id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_apply_actions id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_apply_actions ALTER COLUMN id SET DEFAULT nextval('public.agent_apply_actions_id_seq'::regclass);
 
 
 --
--- Name: agent_config_drift id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_config_drift id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_config_drift ALTER COLUMN id SET DEFAULT nextval('public.agent_config_drift_id_seq'::regclass);
 
 
 --
--- Name: agent_config_history id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_config_history id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_config_history ALTER COLUMN id SET DEFAULT nextval('public.agent_config_history_id_seq'::regclass);
 
 
 --
--- Name: agent_config_modules id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_config_modules id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_config_modules ALTER COLUMN id SET DEFAULT nextval('public.agent_config_modules_id_seq'::regclass);
 
 
 --
--- Name: agent_configurations id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_configurations id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_configurations ALTER COLUMN id SET DEFAULT nextval('public.agent_configurations_id_seq'::regclass);
 
 
 --
--- Name: agent_credentials id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_credentials id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_credentials ALTER COLUMN id SET DEFAULT nextval('public.agent_credentials_id_seq'::regclass);
 
 
 --
--- Name: agent_encryption_key_audit id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_encryption_key_audit id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_encryption_key_audit ALTER COLUMN id SET DEFAULT nextval('public.agent_encryption_key_audit_id_seq'::regclass);
 
 
 --
--- Name: agent_encryption_keys id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_encryption_keys id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_encryption_keys ALTER COLUMN id SET DEFAULT nextval('public.agent_encryption_keys_id_seq'::regclass);
 
 
 --
--- Name: agent_enrollment_tokens id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_enrollment_tokens id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_enrollment_tokens ALTER COLUMN id SET DEFAULT nextval('public.agent_enrollment_tokens_id_seq'::regclass);
 
 
 --
--- Name: agent_logs id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: agent_logs id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_logs ALTER COLUMN id SET DEFAULT nextval('public.agent_logs_id_seq'::regclass);
 
 
 --
--- Name: blocklist_taxonomy_mapping id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: blocklist_taxonomy_mapping id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.blocklist_taxonomy_mapping ALTER COLUMN id SET DEFAULT nextval('public.blocklist_taxonomy_mapping_id_seq'::regclass);
 
 
 --
--- Name: compliance_violations id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: compliance_violations id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.compliance_violations ALTER COLUMN id SET DEFAULT nextval('public.compliance_violations_id_seq'::regclass);
 
 
 --
--- Name: connect_client_credentials id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: connect_client_credentials id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.connect_client_credentials ALTER COLUMN id SET DEFAULT nextval('public.connect_client_credentials_id_seq'::regclass);
 
 
 --
--- Name: connect_enrollment_tokens id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: connect_enrollment_tokens id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.connect_enrollment_tokens ALTER COLUMN id SET DEFAULT nextval('public.connect_enrollment_tokens_id_seq'::regclass);
 
 
 --
--- Name: crowdsec_alerts id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: crowdsec_alerts id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_alerts ALTER COLUMN id SET DEFAULT nextval('public.crowdsec_alerts_id_seq'::regclass);
 
 
 --
--- Name: crowdsec_decisions id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: crowdsec_decisions id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_decisions ALTER COLUMN id SET DEFAULT nextval('public.crowdsec_decisions_id_seq'::regclass);
 
 
 --
--- Name: crowdsec_settings id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: crowdsec_settings id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_settings ALTER COLUMN id SET DEFAULT nextval('public.crowdsec_settings_id_seq'::regclass);
 
 
 --
--- Name: crowdsec_taxonomy_mapping id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: crowdsec_taxonomy_mapping id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.crowdsec_taxonomy_mapping ALTER COLUMN id SET DEFAULT nextval('public.crowdsec_taxonomy_mapping_id_seq'::regclass);
 
 
 --
--- Name: crowdsec_whitelist id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: crowdsec_whitelist id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_whitelist ALTER COLUMN id SET DEFAULT nextval('public.crowdsec_whitelist_id_seq'::regclass);
 
 
 --
--- Name: crowdsec_whitelist_sync id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: crowdsec_whitelist_sync id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_whitelist_sync ALTER COLUMN id SET DEFAULT nextval('public.crowdsec_whitelist_sync_id_seq'::regclass);
 
 
 --
--- Name: data_retention_aggregation_config id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: data_retention_aggregation_config id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.data_retention_aggregation_config ALTER COLUMN id SET DEFAULT nextval('public.data_retention_aggregation_config_id_seq'::regclass);
 
 
 --
--- Name: data_retention_config id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: data_retention_config id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_config ALTER COLUMN id SET DEFAULT nextval('public.data_retention_config_id_seq'::regclass);
 
 
 --
--- Name: data_retention_job_log id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: data_retention_job_log id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_job_log ALTER COLUMN id SET DEFAULT nextval('public.data_retention_job_log_id_seq'::regclass);
 
 
 --
--- Name: data_retention_policies id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: data_retention_policies id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_policies ALTER COLUMN id SET DEFAULT nextval('public.data_retention_policies_id_seq'::regclass);
 
 
 --
--- Name: data_retention_snapshot_config id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: data_retention_snapshot_config id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.data_retention_snapshot_config ALTER COLUMN id SET DEFAULT nextval('public.data_retention_snapshot_config_id_seq'::regclass);
 
 
 --
--- Name: data_retention_storage_history id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: data_retention_storage_history id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_storage_history ALTER COLUMN id SET DEFAULT nextval('public.data_retention_storage_history_id_seq'::regclass);
 
 
 --
--- Name: data_retention_table_config id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: data_retention_table_config id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_table_config ALTER COLUMN id SET DEFAULT nextval('public.data_retention_table_config_id_seq'::regclass);
 
 
 --
--- Name: dns_config_audit id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: dns_config_audit id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.dns_config_audit ALTER COLUMN id SET DEFAULT nextval('public.dns_config_audit_id_seq'::regclass);
 
 
 --
--- Name: dns_configurations id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: dns_configurations id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.dns_configurations ALTER COLUMN id SET DEFAULT nextval('public.dns_configurations_id_seq'::regclass);
 
 
 --
--- Name: dns_metrics id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: dns_metrics id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.dns_metrics ALTER COLUMN id SET DEFAULT nextval('public.dns_metrics_id_seq'::regclass);
 
 
 --
--- Name: doh_providers id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: doh_providers id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.doh_providers ALTER COLUMN id SET DEFAULT nextval('public.doh_providers_id_seq'::regclass);
 
 
 --
--- Name: domain_routing_groups id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: domain_routing_groups id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_routing_groups ALTER COLUMN id SET DEFAULT nextval('public.domain_routing_groups_id_seq'::regclass);
 
 
 --
--- Name: domain_routing_rules id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: domain_routing_rules id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_routing_rules ALTER COLUMN id SET DEFAULT nextval('public.domain_routing_rules_id_seq'::regclass);
 
 
 --
--- Name: domain_service_template_domains id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: domain_service_template_domains id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_service_template_domains ALTER COLUMN id SET DEFAULT nextval('public.domain_service_template_domains_id_seq'::regclass);
 
 
 --
--- Name: domain_service_templates id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: domain_service_templates id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_service_templates ALTER COLUMN id SET DEFAULT nextval('public.domain_service_templates_id_seq'::regclass);
 
 
 --
--- Name: interface_control_events id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: interface_control_events id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.interface_control_events ALTER COLUMN id SET DEFAULT nextval('public.interface_control_events_id_seq'::regclass);
 
 
 --
--- Name: ipsec_bypass_networks id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_bypass_networks id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_bypass_networks ALTER COLUMN id SET DEFAULT nextval('public.ipsec_bypass_networks_id_seq'::regclass);
 
 
 --
--- Name: ipsec_certificate_authorities id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_certificate_authorities id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_certificate_authorities ALTER COLUMN id SET DEFAULT nextval('public.ipsec_certificate_authorities_id_seq'::regclass);
 
 
 --
--- Name: ipsec_certificates id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_certificates id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_certificates ALTER COLUMN id SET DEFAULT nextval('public.ipsec_certificates_id_seq'::regclass);
 
 
 --
--- Name: ipsec_connection_events id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_connection_events id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.ipsec_connection_events ALTER COLUMN id SET DEFAULT nextval('public.ipsec_connection_events_id_seq'::regclass);
 
 
 --
--- Name: ipsec_connection_templates id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_connection_templates id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connection_templates ALTER COLUMN id SET DEFAULT nextval('public.ipsec_connection_templates_id_seq'::regclass);
 
 
 --
--- Name: ipsec_connections id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_connections id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connections ALTER COLUMN id SET DEFAULT nextval('public.ipsec_connections_id_seq'::regclass);
 
 
 --
--- Name: ipsec_control_events id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_control_events id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_control_events ALTER COLUMN id SET DEFAULT nextval('public.ipsec_control_events_id_seq'::regclass);
 
 
 --
--- Name: ipsec_eap_users id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_eap_users id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.ipsec_eap_users ALTER COLUMN id SET DEFAULT nextval('public.ipsec_eap_users_id_seq'::regclass);
 
 
 --
--- Name: ipsec_interfaces id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_interfaces id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_interfaces ALTER COLUMN id SET DEFAULT nextval('public.ipsec_interfaces_id_seq'::regclass);
 
 
 --
--- Name: ipsec_overlay_exits id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_overlay_exits id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_overlay_exits ALTER COLUMN id SET DEFAULT nextval('public.ipsec_overlay_exits_id_seq'::regclass);
 
 
 --
--- Name: ipsec_overlay_providers id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ipsec_overlay_providers id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_overlay_providers ALTER COLUMN id SET DEFAULT nextval('public.ipsec_overlay_providers_id_seq'::regclass);
 
 
 --
--- Name: nat_traversal_agent_config id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: nat_traversal_agent_config id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_agent_config ALTER COLUMN id SET DEFAULT nextval('public.nat_traversal_agent_config_id_seq'::regclass);
 
 
 --
--- Name: nat_traversal_config id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: nat_traversal_config id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_config ALTER COLUMN id SET DEFAULT nextval('public.nat_traversal_config_id_seq'::regclass);
 
 
 --
--- Name: nat_traversal_credentials id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: nat_traversal_credentials id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_credentials ALTER COLUMN id SET DEFAULT nextval('public.nat_traversal_credentials_id_seq'::regclass);
 
 
 --
--- Name: nat_traversal_sessions id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: nat_traversal_sessions id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_sessions ALTER COLUMN id SET DEFAULT nextval('public.nat_traversal_sessions_id_seq'::regclass);
 
 
 --
--- Name: notification_event_history id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: notification_event_history id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_event_history ALTER COLUMN id SET DEFAULT nextval('public.notification_event_history_id_seq'::regclass);
 
 
 --
--- Name: notification_flap_tracker id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: notification_flap_tracker id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_flap_tracker ALTER COLUMN id SET DEFAULT nextval('public.notification_flap_tracker_id_seq'::regclass);
 
 
 --
--- Name: notification_thresholds id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: notification_thresholds id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_thresholds ALTER COLUMN id SET DEFAULT nextval('public.notification_thresholds_id_seq'::regclass);
 
 
 --
--- Name: openvpn_certificate_authorities id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_certificate_authorities id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_certificate_authorities ALTER COLUMN id SET DEFAULT nextval('public.openvpn_certificate_authorities_id_seq'::regclass);
 
 
 --
--- Name: openvpn_client_events id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_client_events id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_client_events ALTER COLUMN id SET DEFAULT nextval('public.openvpn_client_events_id_seq'::regclass);
 
 
 --
--- Name: openvpn_client_templates id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_client_templates id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.openvpn_client_templates ALTER COLUMN id SET DEFAULT nextval('public.openvpn_client_templates_id_seq'::regclass);
 
 
 --
--- Name: openvpn_clients id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_clients id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_clients ALTER COLUMN id SET DEFAULT nextval('public.openvpn_clients_id_seq'::regclass);
 
 
 --
--- Name: openvpn_connections id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_connections id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_connections ALTER COLUMN id SET DEFAULT nextval('public.openvpn_connections_id_seq'::regclass);
 
 
 --
--- Name: openvpn_control_events id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_control_events id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_control_events ALTER COLUMN id SET DEFAULT nextval('public.openvpn_control_events_id_seq'::regclass);
 
 
 --
--- Name: openvpn_interfaces id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_interfaces id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_interfaces ALTER COLUMN id SET DEFAULT nextval('public.openvpn_interfaces_id_seq'::regclass);
 
 
 --
--- Name: openvpn_overlay_client_peers id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_overlay_client_peers id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_client_peers ALTER COLUMN id SET DEFAULT nextval('public.openvpn_overlay_client_peers_id_seq'::regclass);
 
 
 --
--- Name: openvpn_overlay_clients id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_clients ALTER COLUMN id SET DEFAULT nextval('public.openvpn_overlay_clients_id_seq'::regclass);
 
 
 --
--- Name: openvpn_overlay_exit_templates id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exit_templates id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exit_templates ALTER COLUMN id SET DEFAULT nextval('public.openvpn_overlay_exit_templates_id_seq'::regclass);
 
 
 --
--- Name: openvpn_overlay_exits id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exits id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exits ALTER COLUMN id SET DEFAULT nextval('public.openvpn_overlay_exits_id_seq'::regclass);
 
 
 --
--- Name: openvpn_overlay_providers id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_overlay_providers id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_providers ALTER COLUMN id SET DEFAULT nextval('public.openvpn_overlay_providers_id_seq'::regclass);
 
 
 --
--- Name: openvpn_servers id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: openvpn_servers id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_servers ALTER COLUMN id SET DEFAULT nextval('public.openvpn_servers_id_seq'::regclass);
 
 
 --
--- Name: overlay_bypass_networks id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: overlay_bypass_networks id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_bypass_networks ALTER COLUMN id SET DEFAULT nextval('public.overlay_bypass_networks_id_seq'::regclass);
 
 
 --
--- Name: overlay_endpoint_history id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: overlay_endpoint_history id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_endpoint_history ALTER COLUMN id SET DEFAULT nextval('public.overlay_endpoint_history_id_seq'::regclass);
 
 
 --
--- Name: overlay_exit_regions id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: overlay_exit_regions id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_exit_regions ALTER COLUMN id SET DEFAULT nextval('public.overlay_exit_regions_id_seq'::regclass);
 
 
 --
--- Name: overlay_import_jobs id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: overlay_import_jobs id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_import_jobs ALTER COLUMN id SET DEFAULT nextval('public.overlay_import_jobs_id_seq'::regclass);
 
 
 --
--- Name: overlay_provider_interface_exits id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: overlay_provider_interface_exits id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_provider_interface_exits ALTER COLUMN id SET DEFAULT nextval('public.overlay_provider_interface_exits_id_seq'::regclass);
 
 
 --
--- Name: overlay_shield_connections id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: overlay_shield_connections id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_connections ALTER COLUMN id SET DEFAULT nextval('public.overlay_shield_connections_id_seq'::regclass);
 
 
 --
--- Name: overlay_shield_provider_links id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_provider_links ALTER COLUMN id SET DEFAULT nextval('public.overlay_shield_provider_links_id_seq'::regclass);
 
 
 --
--- Name: peer_activity_events id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: peer_activity_events id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_activity_events ALTER COLUMN id SET DEFAULT nextval('public.peer_activity_events_id_seq'::regclass);
 
 
 --
--- Name: peer_bypass_networks id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: peer_bypass_networks id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_bypass_networks ALTER COLUMN id SET DEFAULT nextval('public.peer_bypass_networks_id_seq'::regclass);
 
 
 --
--- Name: peer_routing_rules id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: peer_routing_rules id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_routing_rules ALTER COLUMN id SET DEFAULT nextval('public.peer_routing_rules_id_seq'::regclass);
 
 
 --
--- Name: peer_templates id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: peer_templates id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_templates ALTER COLUMN id SET DEFAULT nextval('public.peer_templates_id_seq'::regclass);
 
 
 --
--- Name: peer_traffic_metrics id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: peer_traffic_metrics id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_traffic_metrics ALTER COLUMN id SET DEFAULT nextval('public.peer_traffic_metrics_id_seq'::regclass);
 
 
 --
--- Name: posture_policies id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: posture_policies id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.posture_policies ALTER COLUMN id SET DEFAULT nextval('public.posture_policies_id_seq'::regclass);
 
 
 --
--- Name: posture_policy_rules id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: posture_policy_rules id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.posture_policy_rules ALTER COLUMN id SET DEFAULT nextval('public.posture_policy_rules_id_seq'::regclass);
 
 
 --
--- Name: posture_reports id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: posture_reports id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.posture_reports ALTER COLUMN id SET DEFAULT nextval('public.posture_reports_id_seq'::regclass);
 
 
 --
--- Name: routing_events id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: routing_events id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.routing_events ALTER COLUMN id SET DEFAULT nextval('public.routing_events_id_seq'::regclass);
 
 
 --
--- Name: routing_sync_log id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: routing_sync_log id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.routing_sync_log ALTER COLUMN id SET DEFAULT nextval('public.routing_sync_log_id_seq'::regclass);
 
 
 --
--- Name: security_metrics_common id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: security_metrics_common id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_common ALTER COLUMN id SET DEFAULT nextval('public.security_metrics_common_id_seq'::regclass);
 
 
 --
--- Name: security_metrics_source_specific id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: security_metrics_source_specific id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_source_specific ALTER COLUMN id SET DEFAULT nextval('public.security_metrics_source_specific_id_seq'::regclass);
 
 
 --
--- Name: service_health_history id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: service_health_history id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.service_health_history ALTER COLUMN id SET DEFAULT nextval('public.service_health_history_id_seq'::regclass);
 
 
 --
--- Name: services id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: services id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.services ALTER COLUMN id SET DEFAULT nextval('public.services_id_seq'::regclass);
 
 
 --
--- Name: sla_alerts id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: sla_alerts id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_alerts ALTER COLUMN id SET DEFAULT nextval('public.sla_alerts_id_seq'::regclass);
 
 
 --
--- Name: sla_config id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: sla_config id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_config ALTER COLUMN id SET DEFAULT nextval('public.sla_config_id_seq'::regclass);
 
 
 --
--- Name: sla_notification_log id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: sla_notification_log id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_notification_log ALTER COLUMN id SET DEFAULT nextval('public.sla_notification_log_id_seq'::regclass);
 
 
 --
--- Name: sla_rules id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: sla_rules id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_rules ALTER COLUMN id SET DEFAULT nextval('public.sla_rules_id_seq'::regclass);
 
 
 --
--- Name: ssl_configurations id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: ssl_configurations id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ssl_configurations ALTER COLUMN id SET DEFAULT nextval('public.ssl_configurations_id_seq'::regclass);
 
 
 --
--- Name: suricata_alerts id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: suricata_alerts id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_alerts ALTER COLUMN id SET DEFAULT nextval('public.suricata_alerts_id_seq'::regclass);
 
 
 --
--- Name: suricata_auto_bans id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: suricata_auto_bans id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_auto_bans ALTER COLUMN id SET DEFAULT nextval('public.suricata_auto_bans_id_seq'::regclass);
 
 
 --
--- Name: suricata_config id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: suricata_config id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_config ALTER COLUMN id SET DEFAULT nextval('public.suricata_config_id_seq'::regclass);
 
 
 --
--- Name: suricata_rules id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: suricata_rules id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_rules ALTER COLUMN id SET DEFAULT nextval('public.suricata_rules_id_seq'::regclass);
 
 
 --
--- Name: suricata_status id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: suricata_status id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_status ALTER COLUMN id SET DEFAULT nextval('public.suricata_status_id_seq'::regclass);
 
 
 --
--- Name: suricata_taxonomy_mapping id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: suricata_taxonomy_mapping id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_taxonomy_mapping ALTER COLUMN id SET DEFAULT nextval('public.suricata_taxonomy_mapping_id_seq'::regclass);
 
 
 --
--- Name: system_activity_events id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: system_activity_events id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_activity_events ALTER COLUMN id SET DEFAULT nextval('public.system_activity_events_id_seq'::regclass);
 
 
 --
--- Name: system_alerts_history id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: system_alerts_history id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_alerts_history ALTER COLUMN id SET DEFAULT nextval('public.system_alerts_history_id_seq'::regclass);
 
 
 --
--- Name: tcp_tunnels id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: tcp_tunnels id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.tcp_tunnels ALTER COLUMN id SET DEFAULT nextval('public.tcp_tunnels_id_seq'::regclass);
 
 
 --
--- Name: threat_subcategories id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: threat_subcategories id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.threat_subcategories ALTER COLUMN id SET DEFAULT nextval('public.threat_subcategories_id_seq'::regclass);
 
 
 --
--- Name: unified_threat_taxonomy id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: unified_threat_taxonomy id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.unified_threat_taxonomy ALTER COLUMN id SET DEFAULT nextval('public.unified_threat_taxonomy_id_seq'::regclass);
 
 
 --
--- Name: web_access_domains id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: web_access_domains id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_domains ALTER COLUMN id SET DEFAULT nextval('public.web_access_domains_id_seq'::regclass);
 
 
 --
--- Name: web_access_health_history id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: web_access_health_history id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_health_history ALTER COLUMN id SET DEFAULT nextval('public.web_access_health_history_id_seq'::regclass);
 
 
 --
--- Name: web_access_resources id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: web_access_resources id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_resources ALTER COLUMN id SET DEFAULT nextval('public.web_access_resources_id_seq'::regclass);
 
 
 --
--- Name: web_pki_ca id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: web_pki_ca id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_pki_ca ALTER COLUMN id SET DEFAULT nextval('public.web_pki_ca_id_seq'::regclass);
 
 
 --
--- Name: web_pki_certificates id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: web_pki_certificates id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_pki_certificates ALTER COLUMN id SET DEFAULT nextval('public.web_pki_certificates_id_seq'::regclass);
 
 
 --
--- Name: wireguard_interfaces id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: wireguard_interfaces id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_interfaces ALTER COLUMN id SET DEFAULT nextval('public.wireguard_interfaces_id_seq'::regclass);
 
 
 --
--- Name: wireguard_peer_events id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: wireguard_peer_events id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.wireguard_peer_events ALTER COLUMN id SET DEFAULT nextval('public.wireguard_peer_events_id_seq'::regclass);
 
 
 --
--- Name: wireguard_peers id; Type: DEFAULT; Schema: public; Owner: -
+-- Name: wireguard_peers id; Type: DEFAULT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_peers ALTER COLUMN id SET DEFAULT nextval('public.wireguard_peers_id_seq'::regclass);
 
 
 --
--- Name: access_control_matrix access_control_matrix_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: access_control_matrix access_control_matrix_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.access_control_matrix
@@ -23435,7 +28843,7 @@ ALTER TABLE ONLY public.access_control_matrix
 
 
 --
--- Name: agent_apply_actions agent_apply_actions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_apply_actions agent_apply_actions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_apply_actions
@@ -23443,7 +28851,7 @@ ALTER TABLE ONLY public.agent_apply_actions
 
 
 --
--- Name: agent_config_drift agent_config_drift_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_config_drift agent_config_drift_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_config_drift
@@ -23451,7 +28859,7 @@ ALTER TABLE ONLY public.agent_config_drift
 
 
 --
--- Name: agent_config_history agent_config_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_config_history agent_config_history_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_config_history
@@ -23459,7 +28867,7 @@ ALTER TABLE ONLY public.agent_config_history
 
 
 --
--- Name: agent_config_modules agent_config_modules_agent_id_module_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_config_modules agent_config_modules_agent_id_module_name_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_config_modules
@@ -23467,7 +28875,7 @@ ALTER TABLE ONLY public.agent_config_modules
 
 
 --
--- Name: agent_config_modules agent_config_modules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_config_modules agent_config_modules_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_config_modules
@@ -23475,7 +28883,7 @@ ALTER TABLE ONLY public.agent_config_modules
 
 
 --
--- Name: agent_configurations agent_configurations_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_configurations agent_configurations_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_configurations
@@ -23483,7 +28891,7 @@ ALTER TABLE ONLY public.agent_configurations
 
 
 --
--- Name: agent_configurations agent_configurations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_configurations agent_configurations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_configurations
@@ -23491,7 +28899,7 @@ ALTER TABLE ONLY public.agent_configurations
 
 
 --
--- Name: agent_credentials agent_credentials_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_credentials agent_credentials_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_credentials
@@ -23499,7 +28907,7 @@ ALTER TABLE ONLY public.agent_credentials
 
 
 --
--- Name: agent_credentials agent_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_credentials agent_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_credentials
@@ -23507,7 +28915,7 @@ ALTER TABLE ONLY public.agent_credentials
 
 
 --
--- Name: agent_encryption_key_audit agent_encryption_key_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_encryption_key_audit agent_encryption_key_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_encryption_key_audit
@@ -23515,7 +28923,7 @@ ALTER TABLE ONLY public.agent_encryption_key_audit
 
 
 --
--- Name: agent_encryption_keys agent_encryption_keys_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_encryption_keys agent_encryption_keys_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_encryption_keys
@@ -23523,7 +28931,7 @@ ALTER TABLE ONLY public.agent_encryption_keys
 
 
 --
--- Name: agent_encryption_keys agent_encryption_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_encryption_keys agent_encryption_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_encryption_keys
@@ -23531,7 +28939,7 @@ ALTER TABLE ONLY public.agent_encryption_keys
 
 
 --
--- Name: agent_enrollment_tokens agent_enrollment_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_enrollment_tokens agent_enrollment_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_enrollment_tokens
@@ -23539,7 +28947,7 @@ ALTER TABLE ONLY public.agent_enrollment_tokens
 
 
 --
--- Name: agent_enrollment_tokens agent_enrollment_tokens_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_enrollment_tokens agent_enrollment_tokens_token_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_enrollment_tokens
@@ -23547,7 +28955,7 @@ ALTER TABLE ONLY public.agent_enrollment_tokens
 
 
 --
--- Name: agent_group_members agent_group_members_agent_group_id_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_group_members agent_group_members_agent_group_id_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_group_members
@@ -23555,7 +28963,7 @@ ALTER TABLE ONLY public.agent_group_members
 
 
 --
--- Name: agent_group_members agent_group_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_group_members agent_group_members_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_group_members
@@ -23563,7 +28971,7 @@ ALTER TABLE ONLY public.agent_group_members
 
 
 --
--- Name: agent_groups agent_groups_group_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_groups agent_groups_group_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_groups
@@ -23571,7 +28979,7 @@ ALTER TABLE ONLY public.agent_groups
 
 
 --
--- Name: agent_groups agent_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_groups agent_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_groups
@@ -23579,7 +28987,7 @@ ALTER TABLE ONLY public.agent_groups
 
 
 --
--- Name: agent_health_status agent_health_status_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_health_status agent_health_status_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_health_status
@@ -23587,7 +28995,7 @@ ALTER TABLE ONLY public.agent_health_status
 
 
 --
--- Name: agent_logs agent_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_logs agent_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_logs
@@ -23595,7 +29003,7 @@ ALTER TABLE ONLY public.agent_logs
 
 
 --
--- Name: agent_logs_2026_02 agent_logs_2026_02_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_logs_2026_02 agent_logs_2026_02_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_logs_2026_02
@@ -23603,7 +29011,7 @@ ALTER TABLE ONLY public.agent_logs_2026_02
 
 
 --
--- Name: agent_logs_2026_03 agent_logs_2026_03_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_logs_2026_03 agent_logs_2026_03_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_logs_2026_03
@@ -23611,7 +29019,7 @@ ALTER TABLE ONLY public.agent_logs_2026_03
 
 
 --
--- Name: agent_logs_2026_04 agent_logs_2026_04_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_logs_2026_04 agent_logs_2026_04_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_logs_2026_04
@@ -23619,7 +29027,7 @@ ALTER TABLE ONLY public.agent_logs_2026_04
 
 
 --
--- Name: agent_logs_2026_05 agent_logs_2026_05_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_logs_2026_05 agent_logs_2026_05_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_logs_2026_05
@@ -23627,7 +29035,7 @@ ALTER TABLE ONLY public.agent_logs_2026_05
 
 
 --
--- Name: agent_logs_2026_06 agent_logs_2026_06_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_logs_2026_06 agent_logs_2026_06_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_logs_2026_06
@@ -23635,7 +29043,7 @@ ALTER TABLE ONLY public.agent_logs_2026_06
 
 
 --
--- Name: audit_events audit_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: audit_events audit_events_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.audit_events
@@ -23643,7 +29051,7 @@ ALTER TABLE ONLY public.audit_events
 
 
 --
--- Name: auth_audit_log auth_audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: auth_audit_log auth_audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.auth_audit_log
@@ -23651,7 +29059,7 @@ ALTER TABLE ONLY public.auth_audit_log
 
 
 --
--- Name: blocklist_taxonomy_mapping blocklist_taxonomy_mapping_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: blocklist_taxonomy_mapping blocklist_taxonomy_mapping_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.blocklist_taxonomy_mapping
@@ -23659,7 +29067,7 @@ ALTER TABLE ONLY public.blocklist_taxonomy_mapping
 
 
 --
--- Name: commands commands_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: commands commands_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.commands
@@ -23667,7 +29075,7 @@ ALTER TABLE ONLY public.commands
 
 
 --
--- Name: compliance_violations compliance_violations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: compliance_violations compliance_violations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.compliance_violations
@@ -23675,7 +29083,7 @@ ALTER TABLE ONLY public.compliance_violations
 
 
 --
--- Name: config_snapshots config_snapshots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: config_snapshots config_snapshots_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.config_snapshots
@@ -23683,7 +29091,7 @@ ALTER TABLE ONLY public.config_snapshots
 
 
 --
--- Name: connect_client_credentials connect_client_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: connect_client_credentials connect_client_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.connect_client_credentials
@@ -23691,7 +29099,7 @@ ALTER TABLE ONLY public.connect_client_credentials
 
 
 --
--- Name: connect_enrollment_tokens connect_enrollment_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: connect_enrollment_tokens connect_enrollment_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.connect_enrollment_tokens
@@ -23699,7 +29107,7 @@ ALTER TABLE ONLY public.connect_enrollment_tokens
 
 
 --
--- Name: connect_enrollment_tokens connect_enrollment_tokens_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: connect_enrollment_tokens connect_enrollment_tokens_token_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.connect_enrollment_tokens
@@ -23707,7 +29115,7 @@ ALTER TABLE ONLY public.connect_enrollment_tokens
 
 
 --
--- Name: connected_clients_12hourly connected_clients_12hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: connected_clients_12hourly connected_clients_12hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.connected_clients_12hourly
@@ -23715,7 +29123,7 @@ ALTER TABLE ONLY public.connected_clients_12hourly
 
 
 --
--- Name: connected_clients_daily connected_clients_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: connected_clients_daily connected_clients_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.connected_clients_daily
@@ -23723,7 +29131,7 @@ ALTER TABLE ONLY public.connected_clients_daily
 
 
 --
--- Name: connected_clients_hourly_v2 connected_clients_hourly_v2_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: connected_clients_hourly_v2 connected_clients_hourly_v2_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.connected_clients_hourly_v2
@@ -23731,7 +29139,7 @@ ALTER TABLE ONLY public.connected_clients_hourly_v2
 
 
 --
--- Name: crowdsec_alerts crowdsec_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_alerts crowdsec_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_alerts
@@ -23739,7 +29147,7 @@ ALTER TABLE ONLY public.crowdsec_alerts
 
 
 --
--- Name: crowdsec_decisions crowdsec_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_decisions crowdsec_decisions_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_decisions
@@ -23747,7 +29155,7 @@ ALTER TABLE ONLY public.crowdsec_decisions
 
 
 --
--- Name: crowdsec_metrics_1min crowdsec_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_metrics_1min crowdsec_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_metrics_1min
@@ -23755,7 +29163,7 @@ ALTER TABLE ONLY public.crowdsec_metrics_1min
 
 
 --
--- Name: crowdsec_metrics_5min crowdsec_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_metrics_5min crowdsec_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_metrics_5min
@@ -23763,7 +29171,7 @@ ALTER TABLE ONLY public.crowdsec_metrics_5min
 
 
 --
--- Name: crowdsec_metrics_daily crowdsec_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_metrics_daily crowdsec_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.crowdsec_metrics_daily
@@ -23771,7 +29179,7 @@ ALTER TABLE ONLY public.crowdsec_metrics_daily
 
 
 --
--- Name: crowdsec_metrics_hourly crowdsec_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_metrics_hourly crowdsec_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_metrics_hourly
@@ -23779,7 +29187,7 @@ ALTER TABLE ONLY public.crowdsec_metrics_hourly
 
 
 --
--- Name: crowdsec_metrics crowdsec_metrics_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_metrics crowdsec_metrics_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_metrics
@@ -23787,7 +29195,7 @@ ALTER TABLE ONLY public.crowdsec_metrics
 
 
 --
--- Name: crowdsec_settings crowdsec_settings_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_settings crowdsec_settings_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_settings
@@ -23795,7 +29203,7 @@ ALTER TABLE ONLY public.crowdsec_settings
 
 
 --
--- Name: crowdsec_settings crowdsec_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_settings crowdsec_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_settings
@@ -23803,7 +29211,7 @@ ALTER TABLE ONLY public.crowdsec_settings
 
 
 --
--- Name: crowdsec_taxonomy_mapping crowdsec_taxonomy_mapping_crowdsec_scenario_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_taxonomy_mapping crowdsec_taxonomy_mapping_crowdsec_scenario_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.crowdsec_taxonomy_mapping
@@ -23811,7 +29219,7 @@ ALTER TABLE ONLY public.crowdsec_taxonomy_mapping
 
 
 --
--- Name: crowdsec_taxonomy_mapping crowdsec_taxonomy_mapping_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_taxonomy_mapping crowdsec_taxonomy_mapping_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.crowdsec_taxonomy_mapping
@@ -23819,7 +29227,7 @@ ALTER TABLE ONLY public.crowdsec_taxonomy_mapping
 
 
 --
--- Name: crowdsec_whitelist crowdsec_whitelist_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_whitelist crowdsec_whitelist_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_whitelist
@@ -23827,7 +29235,7 @@ ALTER TABLE ONLY public.crowdsec_whitelist
 
 
 --
--- Name: crowdsec_whitelist_sync crowdsec_whitelist_sync_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_whitelist_sync crowdsec_whitelist_sync_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_whitelist_sync
@@ -23835,7 +29243,7 @@ ALTER TABLE ONLY public.crowdsec_whitelist_sync
 
 
 --
--- Name: crowdsec_whitelist_sync crowdsec_whitelist_sync_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_whitelist_sync crowdsec_whitelist_sync_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_whitelist_sync
@@ -23843,7 +29251,7 @@ ALTER TABLE ONLY public.crowdsec_whitelist_sync
 
 
 --
--- Name: data_retention_aggregation_config data_retention_aggregation_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: data_retention_aggregation_config data_retention_aggregation_config_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.data_retention_aggregation_config
@@ -23851,7 +29259,7 @@ ALTER TABLE ONLY public.data_retention_aggregation_config
 
 
 --
--- Name: data_retention_config data_retention_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: data_retention_config data_retention_config_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_config
@@ -23859,7 +29267,7 @@ ALTER TABLE ONLY public.data_retention_config
 
 
 --
--- Name: data_retention_job_log data_retention_job_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: data_retention_job_log data_retention_job_log_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_job_log
@@ -23867,7 +29275,7 @@ ALTER TABLE ONLY public.data_retention_job_log
 
 
 --
--- Name: data_retention_policies data_retention_policies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: data_retention_policies data_retention_policies_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_policies
@@ -23875,7 +29283,7 @@ ALTER TABLE ONLY public.data_retention_policies
 
 
 --
--- Name: data_retention_policies data_retention_policies_table_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: data_retention_policies data_retention_policies_table_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_policies
@@ -23883,7 +29291,7 @@ ALTER TABLE ONLY public.data_retention_policies
 
 
 --
--- Name: data_retention_snapshot_config data_retention_snapshot_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: data_retention_snapshot_config data_retention_snapshot_config_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.data_retention_snapshot_config
@@ -23891,7 +29299,7 @@ ALTER TABLE ONLY public.data_retention_snapshot_config
 
 
 --
--- Name: data_retention_storage_history data_retention_storage_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: data_retention_storage_history data_retention_storage_history_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_storage_history
@@ -23899,7 +29307,7 @@ ALTER TABLE ONLY public.data_retention_storage_history
 
 
 --
--- Name: data_retention_table_config data_retention_table_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: data_retention_table_config data_retention_table_config_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_table_config
@@ -23907,7 +29315,7 @@ ALTER TABLE ONLY public.data_retention_table_config
 
 
 --
--- Name: data_retention_table_config data_retention_table_config_table_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: data_retention_table_config data_retention_table_config_table_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.data_retention_table_config
@@ -23915,7 +29323,7 @@ ALTER TABLE ONLY public.data_retention_table_config
 
 
 --
--- Name: dns_config_audit dns_config_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: dns_config_audit dns_config_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.dns_config_audit
@@ -23923,7 +29331,7 @@ ALTER TABLE ONLY public.dns_config_audit
 
 
 --
--- Name: dns_configurations dns_config_unique_agent; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: dns_configurations dns_config_unique_agent; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.dns_configurations
@@ -23931,7 +29339,7 @@ ALTER TABLE ONLY public.dns_configurations
 
 
 --
--- Name: dns_configurations dns_configurations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: dns_configurations dns_configurations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.dns_configurations
@@ -23939,7 +29347,7 @@ ALTER TABLE ONLY public.dns_configurations
 
 
 --
--- Name: dns_metrics dns_metrics_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: dns_metrics dns_metrics_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.dns_metrics
@@ -23947,7 +29355,7 @@ ALTER TABLE ONLY public.dns_metrics
 
 
 --
--- Name: doh_providers doh_providers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: doh_providers doh_providers_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.doh_providers
@@ -23955,7 +29363,7 @@ ALTER TABLE ONLY public.doh_providers
 
 
 --
--- Name: domain_routing_groups domain_routing_groups_agent_id_group_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_routing_groups domain_routing_groups_agent_id_group_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_routing_groups
@@ -23963,7 +29371,7 @@ ALTER TABLE ONLY public.domain_routing_groups
 
 
 --
--- Name: domain_routing_groups domain_routing_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_routing_groups domain_routing_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_routing_groups
@@ -23971,7 +29379,7 @@ ALTER TABLE ONLY public.domain_routing_groups
 
 
 --
--- Name: domain_routing_rules domain_routing_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_routing_rules domain_routing_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_routing_rules
@@ -23979,7 +29387,7 @@ ALTER TABLE ONLY public.domain_routing_rules
 
 
 --
--- Name: domain_service_template_domains domain_service_template_domains_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_service_template_domains domain_service_template_domains_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_service_template_domains
@@ -23987,7 +29395,7 @@ ALTER TABLE ONLY public.domain_service_template_domains
 
 
 --
--- Name: domain_service_template_domains domain_service_template_domains_tmpl_pattern_type_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_service_template_domains domain_service_template_domains_tmpl_pattern_type_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_service_template_domains
@@ -23995,7 +29403,7 @@ ALTER TABLE ONLY public.domain_service_template_domains
 
 
 --
--- Name: domain_service_templates domain_service_templates_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_service_templates domain_service_templates_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_service_templates
@@ -24003,7 +29411,7 @@ ALTER TABLE ONLY public.domain_service_templates
 
 
 --
--- Name: domain_service_templates domain_service_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_service_templates domain_service_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_service_templates
@@ -24011,7 +29419,7 @@ ALTER TABLE ONLY public.domain_service_templates
 
 
 --
--- Name: exit_pool_members exit_pool_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: exit_pool_members exit_pool_members_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.exit_pool_members
@@ -24019,7 +29427,7 @@ ALTER TABLE ONLY public.exit_pool_members
 
 
 --
--- Name: exit_pool_members exit_pool_members_unique_exit; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: exit_pool_members exit_pool_members_unique_exit; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.exit_pool_members
@@ -24027,7 +29435,7 @@ ALTER TABLE ONLY public.exit_pool_members
 
 
 --
--- Name: exit_pools exit_pools_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: exit_pools exit_pools_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.exit_pools
@@ -24035,7 +29443,7 @@ ALTER TABLE ONLY public.exit_pools
 
 
 --
--- Name: exit_pools exit_pools_unique_name; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: exit_pools exit_pools_unique_name; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.exit_pools
@@ -24043,7 +29451,7 @@ ALTER TABLE ONLY public.exit_pools
 
 
 --
--- Name: firewall_rules_cache firewall_rules_cache_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: firewall_rules_cache firewall_rules_cache_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.firewall_rules_cache
@@ -24051,7 +29459,7 @@ ALTER TABLE ONLY public.firewall_rules_cache
 
 
 --
--- Name: fragmentation_metrics_1min fragmentation_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: fragmentation_metrics_1min fragmentation_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.fragmentation_metrics_1min
@@ -24059,7 +29467,7 @@ ALTER TABLE ONLY public.fragmentation_metrics_1min
 
 
 --
--- Name: fragmentation_metrics_5min fragmentation_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: fragmentation_metrics_5min fragmentation_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.fragmentation_metrics_5min
@@ -24067,7 +29475,7 @@ ALTER TABLE ONLY public.fragmentation_metrics_5min
 
 
 --
--- Name: fragmentation_metrics_hourly fragmentation_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: fragmentation_metrics_hourly fragmentation_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.fragmentation_metrics_hourly
@@ -24075,7 +29483,7 @@ ALTER TABLE ONLY public.fragmentation_metrics_hourly
 
 
 --
--- Name: fragmentation_metrics_timeseries fragmentation_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: fragmentation_metrics_timeseries fragmentation_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.fragmentation_metrics_timeseries
@@ -24083,7 +29491,7 @@ ALTER TABLE ONLY public.fragmentation_metrics_timeseries
 
 
 --
--- Name: global_dns_settings global_dns_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: global_dns_settings global_dns_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.global_dns_settings
@@ -24091,7 +29499,7 @@ ALTER TABLE ONLY public.global_dns_settings
 
 
 --
--- Name: group_network_access group_network_access_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: group_network_access group_network_access_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.group_network_access
@@ -24099,7 +29507,7 @@ ALTER TABLE ONLY public.group_network_access
 
 
 --
--- Name: interface_config_imports interface_config_imports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: interface_config_imports interface_config_imports_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.interface_config_imports
@@ -24107,7 +29515,7 @@ ALTER TABLE ONLY public.interface_config_imports
 
 
 --
--- Name: interface_control_events interface_control_events_event_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: interface_control_events interface_control_events_event_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.interface_control_events
@@ -24115,7 +29523,7 @@ ALTER TABLE ONLY public.interface_control_events
 
 
 --
--- Name: interface_control_events interface_control_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: interface_control_events interface_control_events_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.interface_control_events
@@ -24123,7 +29531,15 @@ ALTER TABLE ONLY public.interface_control_events
 
 
 --
--- Name: interface_pool_assignments interface_pool_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: interface_migration_jobs interface_migration_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
+--
+
+ALTER TABLE ONLY public.interface_migration_jobs
+    ADD CONSTRAINT interface_migration_jobs_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: interface_pool_assignments interface_pool_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.interface_pool_assignments
@@ -24131,7 +29547,7 @@ ALTER TABLE ONLY public.interface_pool_assignments
 
 
 --
--- Name: interface_pool_assignments interface_pool_assignments_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: interface_pool_assignments interface_pool_assignments_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.interface_pool_assignments
@@ -24139,7 +29555,7 @@ ALTER TABLE ONLY public.interface_pool_assignments
 
 
 --
--- Name: ipsec_bypass_networks ipsec_bypass_network_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_bypass_networks ipsec_bypass_network_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_bypass_networks
@@ -24147,7 +29563,7 @@ ALTER TABLE ONLY public.ipsec_bypass_networks
 
 
 --
--- Name: ipsec_bypass_networks ipsec_bypass_networks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_bypass_networks ipsec_bypass_networks_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_bypass_networks
@@ -24155,7 +29571,7 @@ ALTER TABLE ONLY public.ipsec_bypass_networks
 
 
 --
--- Name: ipsec_certificate_authorities ipsec_ca_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_certificate_authorities ipsec_ca_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_certificate_authorities
@@ -24163,7 +29579,7 @@ ALTER TABLE ONLY public.ipsec_certificate_authorities
 
 
 --
--- Name: ipsec_certificates ipsec_cert_serial_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_certificates ipsec_cert_serial_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_certificates
@@ -24171,7 +29587,7 @@ ALTER TABLE ONLY public.ipsec_certificates
 
 
 --
--- Name: ipsec_certificate_authorities ipsec_certificate_authorities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_certificate_authorities ipsec_certificate_authorities_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_certificate_authorities
@@ -24179,7 +29595,7 @@ ALTER TABLE ONLY public.ipsec_certificate_authorities
 
 
 --
--- Name: ipsec_certificates ipsec_certificates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_certificates ipsec_certificates_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_certificates
@@ -24187,7 +29603,7 @@ ALTER TABLE ONLY public.ipsec_certificates
 
 
 --
--- Name: ipsec_connection_events ipsec_connection_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connection_events ipsec_connection_events_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.ipsec_connection_events
@@ -24195,7 +29611,7 @@ ALTER TABLE ONLY public.ipsec_connection_events
 
 
 --
--- Name: ipsec_connection_templates ipsec_connection_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connection_templates ipsec_connection_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connection_templates
@@ -24203,7 +29619,7 @@ ALTER TABLE ONLY public.ipsec_connection_templates
 
 
 --
--- Name: ipsec_connections ipsec_connection_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connections ipsec_connection_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connections
@@ -24211,7 +29627,7 @@ ALTER TABLE ONLY public.ipsec_connections
 
 
 --
--- Name: ipsec_connections ipsec_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connections ipsec_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connections
@@ -24219,7 +29635,7 @@ ALTER TABLE ONLY public.ipsec_connections
 
 
 --
--- Name: ipsec_control_events ipsec_control_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_control_events ipsec_control_events_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_control_events
@@ -24227,7 +29643,7 @@ ALTER TABLE ONLY public.ipsec_control_events
 
 
 --
--- Name: ipsec_eap_users ipsec_eap_users_interface_id_username_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_eap_users ipsec_eap_users_interface_id_username_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.ipsec_eap_users
@@ -24235,7 +29651,7 @@ ALTER TABLE ONLY public.ipsec_eap_users
 
 
 --
--- Name: ipsec_eap_users ipsec_eap_users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_eap_users ipsec_eap_users_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.ipsec_eap_users
@@ -24243,7 +29659,7 @@ ALTER TABLE ONLY public.ipsec_eap_users
 
 
 --
--- Name: ipsec_overlay_exits ipsec_exit_provider_name_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_overlay_exits ipsec_exit_provider_name_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_overlay_exits
@@ -24251,7 +29667,7 @@ ALTER TABLE ONLY public.ipsec_overlay_exits
 
 
 --
--- Name: ipsec_interfaces ipsec_interface_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_interfaces ipsec_interface_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_interfaces
@@ -24259,7 +29675,7 @@ ALTER TABLE ONLY public.ipsec_interfaces
 
 
 --
--- Name: ipsec_interface_metrics_timeseries ipsec_interface_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_interface_metrics_timeseries ipsec_interface_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.ipsec_interface_metrics_timeseries
@@ -24267,7 +29683,7 @@ ALTER TABLE ONLY public.ipsec_interface_metrics_timeseries
 
 
 --
--- Name: ipsec_interfaces ipsec_interfaces_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_interfaces ipsec_interfaces_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_interfaces
@@ -24275,7 +29691,7 @@ ALTER TABLE ONLY public.ipsec_interfaces
 
 
 --
--- Name: ipsec_overlay_exits ipsec_overlay_exits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_overlay_exits ipsec_overlay_exits_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_overlay_exits
@@ -24283,7 +29699,7 @@ ALTER TABLE ONLY public.ipsec_overlay_exits
 
 
 --
--- Name: ipsec_overlay_providers ipsec_overlay_providers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_overlay_providers ipsec_overlay_providers_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_overlay_providers
@@ -24291,7 +29707,7 @@ ALTER TABLE ONLY public.ipsec_overlay_providers
 
 
 --
--- Name: ipsec_overlay_providers ipsec_provider_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_overlay_providers ipsec_provider_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_overlay_providers
@@ -24299,7 +29715,7 @@ ALTER TABLE ONLY public.ipsec_overlay_providers
 
 
 --
--- Name: ipsec_traffic_metrics_1min ipsec_traffic_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_traffic_metrics_1min ipsec_traffic_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_traffic_metrics_1min
@@ -24307,7 +29723,7 @@ ALTER TABLE ONLY public.ipsec_traffic_metrics_1min
 
 
 --
--- Name: ipsec_traffic_metrics_5min ipsec_traffic_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_traffic_metrics_5min ipsec_traffic_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_traffic_metrics_5min
@@ -24315,7 +29731,7 @@ ALTER TABLE ONLY public.ipsec_traffic_metrics_5min
 
 
 --
--- Name: ipsec_traffic_metrics_daily ipsec_traffic_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_traffic_metrics_daily ipsec_traffic_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_traffic_metrics_daily
@@ -24323,7 +29739,7 @@ ALTER TABLE ONLY public.ipsec_traffic_metrics_daily
 
 
 --
--- Name: ipsec_traffic_metrics_hourly ipsec_traffic_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_traffic_metrics_hourly ipsec_traffic_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_traffic_metrics_hourly
@@ -24331,7 +29747,7 @@ ALTER TABLE ONLY public.ipsec_traffic_metrics_hourly
 
 
 --
--- Name: ipsec_traffic_timeseries ipsec_traffic_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_traffic_timeseries ipsec_traffic_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_traffic_timeseries
@@ -24339,7 +29755,7 @@ ALTER TABLE ONLY public.ipsec_traffic_timeseries
 
 
 --
--- Name: nat_traversal_agent_config nat_traversal_agent_config_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: nat_traversal_agent_config nat_traversal_agent_config_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_agent_config
@@ -24347,7 +29763,7 @@ ALTER TABLE ONLY public.nat_traversal_agent_config
 
 
 --
--- Name: nat_traversal_agent_config nat_traversal_agent_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: nat_traversal_agent_config nat_traversal_agent_config_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_agent_config
@@ -24355,7 +29771,7 @@ ALTER TABLE ONLY public.nat_traversal_agent_config
 
 
 --
--- Name: nat_traversal_config nat_traversal_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: nat_traversal_config nat_traversal_config_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_config
@@ -24363,7 +29779,7 @@ ALTER TABLE ONLY public.nat_traversal_config
 
 
 --
--- Name: nat_traversal_credentials nat_traversal_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: nat_traversal_credentials nat_traversal_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_credentials
@@ -24371,7 +29787,7 @@ ALTER TABLE ONLY public.nat_traversal_credentials
 
 
 --
--- Name: nat_traversal_sessions nat_traversal_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: nat_traversal_sessions nat_traversal_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_sessions
@@ -24379,7 +29795,7 @@ ALTER TABLE ONLY public.nat_traversal_sessions
 
 
 --
--- Name: network_access_audit_log network_access_audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_access_audit_log network_access_audit_log_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_access_audit_log
@@ -24387,7 +29803,7 @@ ALTER TABLE ONLY public.network_access_audit_log
 
 
 --
--- Name: network_group_members network_group_members_network_group_id_network_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_group_members network_group_members_network_group_id_network_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_group_members
@@ -24395,7 +29811,7 @@ ALTER TABLE ONLY public.network_group_members
 
 
 --
--- Name: network_group_members network_group_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_group_members network_group_members_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_group_members
@@ -24403,7 +29819,7 @@ ALTER TABLE ONLY public.network_group_members
 
 
 --
--- Name: network_groups network_groups_group_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_groups network_groups_group_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_groups
@@ -24411,7 +29827,7 @@ ALTER TABLE ONLY public.network_groups
 
 
 --
--- Name: network_groups network_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_groups network_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_groups
@@ -24419,7 +29835,7 @@ ALTER TABLE ONLY public.network_groups
 
 
 --
--- Name: network_metrics_1min network_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_metrics_1min network_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_metrics_1min
@@ -24427,7 +29843,7 @@ ALTER TABLE ONLY public.network_metrics_1min
 
 
 --
--- Name: network_metrics_5min network_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_metrics_5min network_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_metrics_5min
@@ -24435,7 +29851,7 @@ ALTER TABLE ONLY public.network_metrics_5min
 
 
 --
--- Name: network_metrics_daily network_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_metrics_daily network_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.network_metrics_daily
@@ -24443,7 +29859,7 @@ ALTER TABLE ONLY public.network_metrics_daily
 
 
 --
--- Name: network_metrics_hourly network_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_metrics_hourly network_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_metrics_hourly
@@ -24451,7 +29867,7 @@ ALTER TABLE ONLY public.network_metrics_hourly
 
 
 --
--- Name: network_metrics_timeseries network_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: network_metrics_timeseries network_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_metrics_timeseries
@@ -24459,7 +29875,7 @@ ALTER TABLE ONLY public.network_metrics_timeseries
 
 
 --
--- Name: networks networks_network_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: networks networks_network_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.networks
@@ -24467,7 +29883,7 @@ ALTER TABLE ONLY public.networks
 
 
 --
--- Name: networks networks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: networks networks_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.networks
@@ -24475,7 +29891,7 @@ ALTER TABLE ONLY public.networks
 
 
 --
--- Name: notification_event_history notification_event_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: notification_event_history notification_event_history_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_event_history
@@ -24483,7 +29899,7 @@ ALTER TABLE ONLY public.notification_event_history
 
 
 --
--- Name: notification_flap_tracker notification_flap_tracker_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: notification_flap_tracker notification_flap_tracker_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_flap_tracker
@@ -24491,7 +29907,7 @@ ALTER TABLE ONLY public.notification_flap_tracker
 
 
 --
--- Name: notification_flap_tracker notification_flap_tracker_user_id_source_id_source_type_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: notification_flap_tracker notification_flap_tracker_user_id_source_id_source_type_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_flap_tracker
@@ -24499,7 +29915,7 @@ ALTER TABLE ONLY public.notification_flap_tracker
 
 
 --
--- Name: notification_logs notification_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: notification_logs notification_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_logs
@@ -24507,7 +29923,7 @@ ALTER TABLE ONLY public.notification_logs
 
 
 --
--- Name: notification_thresholds notification_thresholds_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: notification_thresholds notification_thresholds_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_thresholds
@@ -24515,7 +29931,7 @@ ALTER TABLE ONLY public.notification_thresholds
 
 
 --
--- Name: oauth_providers oauth_providers_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: oauth_providers oauth_providers_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.oauth_providers
@@ -24523,7 +29939,7 @@ ALTER TABLE ONLY public.oauth_providers
 
 
 --
--- Name: oauth_providers oauth_providers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: oauth_providers oauth_providers_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.oauth_providers
@@ -24531,7 +29947,7 @@ ALTER TABLE ONLY public.oauth_providers
 
 
 --
--- Name: oauth_states oauth_states_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: oauth_states oauth_states_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.oauth_states
@@ -24539,7 +29955,7 @@ ALTER TABLE ONLY public.oauth_states
 
 
 --
--- Name: oauth_states oauth_states_state_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: oauth_states oauth_states_state_token_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.oauth_states
@@ -24547,7 +29963,7 @@ ALTER TABLE ONLY public.oauth_states
 
 
 --
--- Name: openvpn_certificate_authorities openvpn_ca_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_certificate_authorities openvpn_ca_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_certificate_authorities
@@ -24555,7 +29971,7 @@ ALTER TABLE ONLY public.openvpn_certificate_authorities
 
 
 --
--- Name: openvpn_certificate_authorities openvpn_certificate_authorities_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_certificate_authorities openvpn_certificate_authorities_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_certificate_authorities
@@ -24563,7 +29979,7 @@ ALTER TABLE ONLY public.openvpn_certificate_authorities
 
 
 --
--- Name: openvpn_client_events openvpn_client_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_client_events openvpn_client_events_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_client_events
@@ -24571,7 +29987,7 @@ ALTER TABLE ONLY public.openvpn_client_events
 
 
 --
--- Name: openvpn_client_templates openvpn_client_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_client_templates openvpn_client_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.openvpn_client_templates
@@ -24579,7 +29995,7 @@ ALTER TABLE ONLY public.openvpn_client_templates
 
 
 --
--- Name: openvpn_clients openvpn_clients_interface_client_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_clients openvpn_clients_interface_client_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_clients
@@ -24587,7 +30003,7 @@ ALTER TABLE ONLY public.openvpn_clients
 
 
 --
--- Name: openvpn_clients openvpn_clients_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_clients openvpn_clients_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_clients
@@ -24595,7 +30011,7 @@ ALTER TABLE ONLY public.openvpn_clients
 
 
 --
--- Name: openvpn_connections openvpn_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_connections openvpn_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_connections
@@ -24603,7 +30019,7 @@ ALTER TABLE ONLY public.openvpn_connections
 
 
 --
--- Name: openvpn_control_events openvpn_control_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_control_events openvpn_control_events_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_control_events
@@ -24611,7 +30027,7 @@ ALTER TABLE ONLY public.openvpn_control_events
 
 
 --
--- Name: openvpn_interface_metrics_timeseries openvpn_interface_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_interface_metrics_timeseries openvpn_interface_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_interface_metrics_timeseries
@@ -24619,7 +30035,7 @@ ALTER TABLE ONLY public.openvpn_interface_metrics_timeseries
 
 
 --
--- Name: openvpn_interfaces openvpn_interfaces_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_interfaces openvpn_interfaces_agent_name_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_interfaces
@@ -24627,7 +30043,7 @@ ALTER TABLE ONLY public.openvpn_interfaces
 
 
 --
--- Name: openvpn_interfaces openvpn_interfaces_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_interfaces openvpn_interfaces_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_interfaces
@@ -24635,7 +30051,7 @@ ALTER TABLE ONLY public.openvpn_interfaces
 
 
 --
--- Name: openvpn_overlay_client_peers openvpn_overlay_client_peers_client_interface_id_common_nam_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_client_peers openvpn_overlay_client_peers_client_interface_id_common_nam_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_client_peers
@@ -24643,7 +30059,7 @@ ALTER TABLE ONLY public.openvpn_overlay_client_peers
 
 
 --
--- Name: openvpn_overlay_client_peers openvpn_overlay_client_peers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_client_peers openvpn_overlay_client_peers_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_client_peers
@@ -24651,7 +30067,7 @@ ALTER TABLE ONLY public.openvpn_overlay_client_peers
 
 
 --
--- Name: openvpn_overlay_clients openvpn_overlay_clients_agent_id_interface_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients openvpn_overlay_clients_agent_id_interface_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_clients
@@ -24659,7 +30075,7 @@ ALTER TABLE ONLY public.openvpn_overlay_clients
 
 
 --
--- Name: openvpn_overlay_clients openvpn_overlay_clients_agent_id_listen_port_protocol_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients openvpn_overlay_clients_agent_id_listen_port_protocol_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_clients
@@ -24667,7 +30083,7 @@ ALTER TABLE ONLY public.openvpn_overlay_clients
 
 
 --
--- Name: openvpn_overlay_clients openvpn_overlay_clients_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients openvpn_overlay_clients_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_clients
@@ -24675,7 +30091,7 @@ ALTER TABLE ONLY public.openvpn_overlay_clients
 
 
 --
--- Name: openvpn_overlay_exit_templates openvpn_overlay_exit_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exit_templates openvpn_overlay_exit_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exit_templates
@@ -24683,7 +30099,7 @@ ALTER TABLE ONLY public.openvpn_overlay_exit_templates
 
 
 --
--- Name: openvpn_overlay_exit_templates openvpn_overlay_exit_templates_provider_id_template_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exit_templates openvpn_overlay_exit_templates_provider_id_template_name_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exit_templates
@@ -24691,7 +30107,7 @@ ALTER TABLE ONLY public.openvpn_overlay_exit_templates
 
 
 --
--- Name: openvpn_overlay_exits openvpn_overlay_exits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exits openvpn_overlay_exits_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exits
@@ -24699,7 +30115,7 @@ ALTER TABLE ONLY public.openvpn_overlay_exits
 
 
 --
--- Name: openvpn_overlay_exits openvpn_overlay_exits_provider_id_exit_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exits openvpn_overlay_exits_provider_id_exit_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exits
@@ -24707,7 +30123,7 @@ ALTER TABLE ONLY public.openvpn_overlay_exits
 
 
 --
--- Name: openvpn_overlay_providers openvpn_overlay_providers_agent_id_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_providers openvpn_overlay_providers_agent_id_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_providers
@@ -24715,7 +30131,7 @@ ALTER TABLE ONLY public.openvpn_overlay_providers
 
 
 --
--- Name: openvpn_overlay_providers openvpn_overlay_providers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_providers openvpn_overlay_providers_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_providers
@@ -24723,7 +30139,7 @@ ALTER TABLE ONLY public.openvpn_overlay_providers
 
 
 --
--- Name: openvpn_servers openvpn_servers_agent_id_instance_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_servers openvpn_servers_agent_id_instance_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_servers
@@ -24731,7 +30147,7 @@ ALTER TABLE ONLY public.openvpn_servers
 
 
 --
--- Name: openvpn_servers openvpn_servers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_servers openvpn_servers_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_servers
@@ -24739,7 +30155,7 @@ ALTER TABLE ONLY public.openvpn_servers
 
 
 --
--- Name: openvpn_traffic_metrics_1min openvpn_traffic_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_traffic_metrics_1min openvpn_traffic_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_traffic_metrics_1min
@@ -24747,7 +30163,7 @@ ALTER TABLE ONLY public.openvpn_traffic_metrics_1min
 
 
 --
--- Name: openvpn_traffic_metrics_5min openvpn_traffic_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_traffic_metrics_5min openvpn_traffic_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_traffic_metrics_5min
@@ -24755,7 +30171,7 @@ ALTER TABLE ONLY public.openvpn_traffic_metrics_5min
 
 
 --
--- Name: openvpn_traffic_metrics_daily openvpn_traffic_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_traffic_metrics_daily openvpn_traffic_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_traffic_metrics_daily
@@ -24763,7 +30179,7 @@ ALTER TABLE ONLY public.openvpn_traffic_metrics_daily
 
 
 --
--- Name: openvpn_traffic_metrics_hourly openvpn_traffic_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_traffic_metrics_hourly openvpn_traffic_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_traffic_metrics_hourly
@@ -24771,7 +30187,7 @@ ALTER TABLE ONLY public.openvpn_traffic_metrics_hourly
 
 
 --
--- Name: openvpn_traffic_timeseries openvpn_traffic_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_traffic_timeseries openvpn_traffic_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_traffic_timeseries
@@ -24779,7 +30195,7 @@ ALTER TABLE ONLY public.openvpn_traffic_timeseries
 
 
 --
--- Name: overlay_bypass_networks overlay_bypass_networks_interface_id_network_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_bypass_networks overlay_bypass_networks_interface_id_network_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_bypass_networks
@@ -24787,7 +30203,7 @@ ALTER TABLE ONLY public.overlay_bypass_networks
 
 
 --
--- Name: overlay_bypass_networks overlay_bypass_networks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_bypass_networks overlay_bypass_networks_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_bypass_networks
@@ -24795,7 +30211,7 @@ ALTER TABLE ONLY public.overlay_bypass_networks
 
 
 --
--- Name: overlay_endpoint_history overlay_endpoint_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_endpoint_history overlay_endpoint_history_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_endpoint_history
@@ -24803,7 +30219,7 @@ ALTER TABLE ONLY public.overlay_endpoint_history
 
 
 --
--- Name: overlay_exit_regions overlay_exit_regions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_exit_regions overlay_exit_regions_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_exit_regions
@@ -24811,7 +30227,7 @@ ALTER TABLE ONLY public.overlay_exit_regions
 
 
 --
--- Name: overlay_exit_regions overlay_exit_regions_region_code_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_exit_regions overlay_exit_regions_region_code_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_exit_regions
@@ -24819,7 +30235,7 @@ ALTER TABLE ONLY public.overlay_exit_regions
 
 
 --
--- Name: overlay_import_jobs overlay_import_jobs_job_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_import_jobs overlay_import_jobs_job_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_import_jobs
@@ -24827,7 +30243,7 @@ ALTER TABLE ONLY public.overlay_import_jobs
 
 
 --
--- Name: overlay_import_jobs overlay_import_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_import_jobs overlay_import_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_import_jobs
@@ -24835,7 +30251,7 @@ ALTER TABLE ONLY public.overlay_import_jobs
 
 
 --
--- Name: overlay_provider_interface_exits overlay_provider_interface_exits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_provider_interface_exits overlay_provider_interface_exits_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_provider_interface_exits
@@ -24843,7 +30259,7 @@ ALTER TABLE ONLY public.overlay_provider_interface_exits
 
 
 --
--- Name: overlay_routing_policies overlay_routing_policies_interface_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_routing_policies overlay_routing_policies_interface_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_routing_policies
@@ -24851,7 +30267,7 @@ ALTER TABLE ONLY public.overlay_routing_policies
 
 
 --
--- Name: overlay_routing_policies overlay_routing_policies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_routing_policies overlay_routing_policies_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_routing_policies
@@ -24859,7 +30275,7 @@ ALTER TABLE ONLY public.overlay_routing_policies
 
 
 --
--- Name: overlay_shield_connections overlay_shield_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_connections overlay_shield_connections_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_connections
@@ -24867,7 +30283,7 @@ ALTER TABLE ONLY public.overlay_shield_connections
 
 
 --
--- Name: overlay_shield_provider_links overlay_shield_provider_links_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links overlay_shield_provider_links_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_provider_links
@@ -24875,7 +30291,7 @@ ALTER TABLE ONLY public.overlay_shield_provider_links
 
 
 --
--- Name: peer_activity_events peer_activity_events_event_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_activity_events peer_activity_events_event_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_activity_events
@@ -24883,7 +30299,7 @@ ALTER TABLE ONLY public.peer_activity_events
 
 
 --
--- Name: peer_activity_events peer_activity_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_activity_events peer_activity_events_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_activity_events
@@ -24891,7 +30307,7 @@ ALTER TABLE ONLY public.peer_activity_events
 
 
 --
--- Name: peer_bypass_networks peer_bypass_networks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_bypass_networks peer_bypass_networks_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_bypass_networks
@@ -24899,7 +30315,7 @@ ALTER TABLE ONLY public.peer_bypass_networks
 
 
 --
--- Name: peer_connection_state peer_connection_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_connection_state peer_connection_state_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_connection_state
@@ -24907,7 +30323,7 @@ ALTER TABLE ONLY public.peer_connection_state
 
 
 --
--- Name: peer_routing_rules peer_routing_rules_exit_protocol_check; Type: CHECK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_routing_rules peer_routing_rules_exit_protocol_check; Type: CHECK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE public.peer_routing_rules
@@ -24915,7 +30331,7 @@ ALTER TABLE public.peer_routing_rules
 
 
 --
--- Name: peer_routing_rules peer_routing_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_routing_rules peer_routing_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_routing_rules
@@ -24923,7 +30339,7 @@ ALTER TABLE ONLY public.peer_routing_rules
 
 
 --
--- Name: peer_templates peer_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_templates peer_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_templates
@@ -24931,7 +30347,7 @@ ALTER TABLE ONLY public.peer_templates
 
 
 --
--- Name: peer_traffic_metrics_1min peer_traffic_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_1min peer_traffic_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_traffic_metrics_1min
@@ -24939,7 +30355,7 @@ ALTER TABLE ONLY public.peer_traffic_metrics_1min
 
 
 --
--- Name: peer_traffic_metrics_5min peer_traffic_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_5min peer_traffic_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_traffic_metrics_5min
@@ -24947,7 +30363,7 @@ ALTER TABLE ONLY public.peer_traffic_metrics_5min
 
 
 --
--- Name: peer_traffic_metrics_daily peer_traffic_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_daily peer_traffic_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.peer_traffic_metrics_daily
@@ -24955,7 +30371,7 @@ ALTER TABLE ONLY public.peer_traffic_metrics_daily
 
 
 --
--- Name: peer_traffic_metrics_hourly peer_traffic_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_hourly peer_traffic_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_traffic_metrics_hourly
@@ -24963,7 +30379,7 @@ ALTER TABLE ONLY public.peer_traffic_metrics_hourly
 
 
 --
--- Name: posture_policies posture_policies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: posture_policies posture_policies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.posture_policies
@@ -24971,7 +30387,7 @@ ALTER TABLE ONLY public.posture_policies
 
 
 --
--- Name: posture_policy_rules posture_policy_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: posture_policy_rules posture_policy_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.posture_policy_rules
@@ -24979,7 +30395,7 @@ ALTER TABLE ONLY public.posture_policy_rules
 
 
 --
--- Name: posture_report_history posture_report_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: posture_report_history posture_report_history_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.posture_report_history
@@ -24987,7 +30403,7 @@ ALTER TABLE ONLY public.posture_report_history
 
 
 --
--- Name: posture_reports posture_reports_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: posture_reports posture_reports_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.posture_reports
@@ -24995,7 +30411,7 @@ ALTER TABLE ONLY public.posture_reports
 
 
 --
--- Name: posture_reports posture_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: posture_reports posture_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.posture_reports
@@ -25003,7 +30419,7 @@ ALTER TABLE ONLY public.posture_reports
 
 
 --
--- Name: route_assignment_history route_assignment_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: route_assignment_history route_assignment_history_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.route_assignment_history
@@ -25011,7 +30427,7 @@ ALTER TABLE ONLY public.route_assignment_history
 
 
 --
--- Name: route_assignments route_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: route_assignments route_assignments_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.route_assignments
@@ -25019,7 +30435,7 @@ ALTER TABLE ONLY public.route_assignments
 
 
 --
--- Name: route_templates route_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: route_templates route_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.route_templates
@@ -25027,7 +30443,7 @@ ALTER TABLE ONLY public.route_templates
 
 
 --
--- Name: route_templates route_templates_template_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: route_templates route_templates_template_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.route_templates
@@ -25035,7 +30451,7 @@ ALTER TABLE ONLY public.route_templates
 
 
 --
--- Name: routing_agent_routes routing_agent_routes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: routing_agent_routes routing_agent_routes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.routing_agent_routes
@@ -25043,7 +30459,7 @@ ALTER TABLE ONLY public.routing_agent_routes
 
 
 --
--- Name: routing_events routing_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: routing_events routing_events_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.routing_events
@@ -25051,7 +30467,7 @@ ALTER TABLE ONLY public.routing_events
 
 
 --
--- Name: routing_sync_log routing_sync_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: routing_sync_log routing_sync_log_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.routing_sync_log
@@ -25059,7 +30475,7 @@ ALTER TABLE ONLY public.routing_sync_log
 
 
 --
--- Name: scheduled_maintenance_config scheduled_maintenance_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: scheduled_maintenance_config scheduled_maintenance_config_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.scheduled_maintenance_config
@@ -25067,7 +30483,7 @@ ALTER TABLE ONLY public.scheduled_maintenance_config
 
 
 --
--- Name: security_metrics_common_1min security_metrics_common_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_common_1min security_metrics_common_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_common_1min
@@ -25075,7 +30491,7 @@ ALTER TABLE ONLY public.security_metrics_common_1min
 
 
 --
--- Name: security_metrics_common_5min security_metrics_common_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_common_5min security_metrics_common_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_common_5min
@@ -25083,7 +30499,7 @@ ALTER TABLE ONLY public.security_metrics_common_5min
 
 
 --
--- Name: security_metrics_common_daily security_metrics_common_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_common_daily security_metrics_common_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.security_metrics_common_daily
@@ -25091,7 +30507,7 @@ ALTER TABLE ONLY public.security_metrics_common_daily
 
 
 --
--- Name: security_metrics_common_hourly security_metrics_common_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_common_hourly security_metrics_common_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_common_hourly
@@ -25099,7 +30515,7 @@ ALTER TABLE ONLY public.security_metrics_common_hourly
 
 
 --
--- Name: security_metrics_common security_metrics_common_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_common security_metrics_common_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_common
@@ -25107,7 +30523,7 @@ ALTER TABLE ONLY public.security_metrics_common
 
 
 --
--- Name: security_metrics_source_specific_1min security_metrics_source_specific_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_source_specific_1min security_metrics_source_specific_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_source_specific_1min
@@ -25115,7 +30531,7 @@ ALTER TABLE ONLY public.security_metrics_source_specific_1min
 
 
 --
--- Name: security_metrics_source_specific_5min security_metrics_source_specific_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_source_specific_5min security_metrics_source_specific_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_source_specific_5min
@@ -25123,7 +30539,7 @@ ALTER TABLE ONLY public.security_metrics_source_specific_5min
 
 
 --
--- Name: security_metrics_source_specific_daily security_metrics_source_specific_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_source_specific_daily security_metrics_source_specific_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.security_metrics_source_specific_daily
@@ -25131,7 +30547,7 @@ ALTER TABLE ONLY public.security_metrics_source_specific_daily
 
 
 --
--- Name: security_metrics_source_specific_hourly security_metrics_source_specific_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_source_specific_hourly security_metrics_source_specific_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_source_specific_hourly
@@ -25139,7 +30555,7 @@ ALTER TABLE ONLY public.security_metrics_source_specific_hourly
 
 
 --
--- Name: security_metrics_source_specific security_metrics_source_specific_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_source_specific security_metrics_source_specific_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_source_specific
@@ -25147,7 +30563,7 @@ ALTER TABLE ONLY public.security_metrics_source_specific
 
 
 --
--- Name: server_metrics_1min server_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: server_metrics_1min server_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.server_metrics_1min
@@ -25155,7 +30571,7 @@ ALTER TABLE ONLY public.server_metrics_1min
 
 
 --
--- Name: server_metrics_5min server_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: server_metrics_5min server_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.server_metrics_5min
@@ -25163,7 +30579,7 @@ ALTER TABLE ONLY public.server_metrics_5min
 
 
 --
--- Name: server_metrics_daily server_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: server_metrics_daily server_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.server_metrics_daily
@@ -25171,7 +30587,7 @@ ALTER TABLE ONLY public.server_metrics_daily
 
 
 --
--- Name: server_metrics_hourly server_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: server_metrics_hourly server_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.server_metrics_hourly
@@ -25179,7 +30595,7 @@ ALTER TABLE ONLY public.server_metrics_hourly
 
 
 --
--- Name: server_metrics_timeseries server_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: server_metrics_timeseries server_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.server_metrics_timeseries
@@ -25187,7 +30603,7 @@ ALTER TABLE ONLY public.server_metrics_timeseries
 
 
 --
--- Name: server_routing_links server_routing_links_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: server_routing_links server_routing_links_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.server_routing_links
@@ -25195,7 +30611,7 @@ ALTER TABLE ONLY public.server_routing_links
 
 
 --
--- Name: server_settings server_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: server_settings server_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.server_settings
@@ -25203,7 +30619,7 @@ ALTER TABLE ONLY public.server_settings
 
 
 --
--- Name: service_health_history service_health_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: service_health_history service_health_history_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.service_health_history
@@ -25211,7 +30627,7 @@ ALTER TABLE ONLY public.service_health_history
 
 
 --
--- Name: services services_network_id_service_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: services services_network_id_service_name_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.services
@@ -25219,7 +30635,7 @@ ALTER TABLE ONLY public.services
 
 
 --
--- Name: services services_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: services services_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.services
@@ -25227,7 +30643,7 @@ ALTER TABLE ONLY public.services
 
 
 --
--- Name: site_gateway_latency_1min site_gateway_latency_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: site_gateway_latency_1min site_gateway_latency_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.site_gateway_latency_1min
@@ -25235,7 +30651,7 @@ ALTER TABLE ONLY public.site_gateway_latency_1min
 
 
 --
--- Name: site_gateway_latency_5min site_gateway_latency_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: site_gateway_latency_5min site_gateway_latency_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.site_gateway_latency_5min
@@ -25243,7 +30659,7 @@ ALTER TABLE ONLY public.site_gateway_latency_5min
 
 
 --
--- Name: site_gateway_latency_daily site_gateway_latency_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: site_gateway_latency_daily site_gateway_latency_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.site_gateway_latency_daily
@@ -25251,7 +30667,7 @@ ALTER TABLE ONLY public.site_gateway_latency_daily
 
 
 --
--- Name: site_gateway_latency_hourly site_gateway_latency_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: site_gateway_latency_hourly site_gateway_latency_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.site_gateway_latency_hourly
@@ -25259,7 +30675,7 @@ ALTER TABLE ONLY public.site_gateway_latency_hourly
 
 
 --
--- Name: site_gateway_latency site_gateway_latency_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: site_gateway_latency site_gateway_latency_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.site_gateway_latency
@@ -25267,7 +30683,7 @@ ALTER TABLE ONLY public.site_gateway_latency
 
 
 --
--- Name: site_to_site_links site_to_site_links_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: site_to_site_links site_to_site_links_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.site_to_site_links
@@ -25275,7 +30691,7 @@ ALTER TABLE ONLY public.site_to_site_links
 
 
 --
--- Name: sla_alerts sla_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: sla_alerts sla_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_alerts
@@ -25283,7 +30699,7 @@ ALTER TABLE ONLY public.sla_alerts
 
 
 --
--- Name: sla_config sla_config_config_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: sla_config sla_config_config_key_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_config
@@ -25291,7 +30707,7 @@ ALTER TABLE ONLY public.sla_config
 
 
 --
--- Name: sla_config sla_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: sla_config sla_config_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_config
@@ -25299,7 +30715,7 @@ ALTER TABLE ONLY public.sla_config
 
 
 --
--- Name: sla_notification_log sla_notification_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: sla_notification_log sla_notification_log_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_notification_log
@@ -25307,7 +30723,7 @@ ALTER TABLE ONLY public.sla_notification_log
 
 
 --
--- Name: sla_rules sla_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: sla_rules sla_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_rules
@@ -25315,7 +30731,7 @@ ALTER TABLE ONLY public.sla_rules
 
 
 --
--- Name: smtp_configurations smtp_configurations_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: smtp_configurations smtp_configurations_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.smtp_configurations
@@ -25323,7 +30739,7 @@ ALTER TABLE ONLY public.smtp_configurations
 
 
 --
--- Name: smtp_configurations smtp_configurations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: smtp_configurations smtp_configurations_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.smtp_configurations
@@ -25331,7 +30747,7 @@ ALTER TABLE ONLY public.smtp_configurations
 
 
 --
--- Name: ssl_configurations ssl_configurations_domain_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ssl_configurations ssl_configurations_domain_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ssl_configurations
@@ -25339,7 +30755,7 @@ ALTER TABLE ONLY public.ssl_configurations
 
 
 --
--- Name: ssl_configurations ssl_configurations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ssl_configurations ssl_configurations_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ssl_configurations
@@ -25347,7 +30763,7 @@ ALTER TABLE ONLY public.ssl_configurations
 
 
 --
--- Name: suricata_alerts suricata_alerts_alert_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_alerts suricata_alerts_alert_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_alerts
@@ -25355,7 +30771,7 @@ ALTER TABLE ONLY public.suricata_alerts
 
 
 --
--- Name: suricata_alerts suricata_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_alerts suricata_alerts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_alerts
@@ -25363,7 +30779,7 @@ ALTER TABLE ONLY public.suricata_alerts
 
 
 --
--- Name: suricata_auto_bans suricata_auto_bans_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_auto_bans suricata_auto_bans_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_auto_bans
@@ -25371,7 +30787,7 @@ ALTER TABLE ONLY public.suricata_auto_bans
 
 
 --
--- Name: suricata_config suricata_config_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_config suricata_config_agent_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_config
@@ -25379,7 +30795,7 @@ ALTER TABLE ONLY public.suricata_config
 
 
 --
--- Name: suricata_config suricata_config_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_config suricata_config_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_config
@@ -25387,7 +30803,7 @@ ALTER TABLE ONLY public.suricata_config
 
 
 --
--- Name: suricata_rules suricata_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_rules suricata_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_rules
@@ -25395,7 +30811,7 @@ ALTER TABLE ONLY public.suricata_rules
 
 
 --
--- Name: suricata_status suricata_status_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_status suricata_status_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_status
@@ -25403,7 +30819,7 @@ ALTER TABLE ONLY public.suricata_status
 
 
 --
--- Name: suricata_taxonomy_mapping suricata_taxonomy_mapping_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_taxonomy_mapping suricata_taxonomy_mapping_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_taxonomy_mapping
@@ -25411,7 +30827,7 @@ ALTER TABLE ONLY public.suricata_taxonomy_mapping
 
 
 --
--- Name: suricata_taxonomy_mapping suricata_taxonomy_mapping_suricata_classtype_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_taxonomy_mapping suricata_taxonomy_mapping_suricata_classtype_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_taxonomy_mapping
@@ -25419,7 +30835,7 @@ ALTER TABLE ONLY public.suricata_taxonomy_mapping
 
 
 --
--- Name: system_activity_events system_activity_events_event_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: system_activity_events system_activity_events_event_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_activity_events
@@ -25427,7 +30843,7 @@ ALTER TABLE ONLY public.system_activity_events
 
 
 --
--- Name: system_activity_events system_activity_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: system_activity_events system_activity_events_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_activity_events
@@ -25435,7 +30851,7 @@ ALTER TABLE ONLY public.system_activity_events
 
 
 --
--- Name: system_alerts_history system_alerts_history_alert_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: system_alerts_history system_alerts_history_alert_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_alerts_history
@@ -25443,7 +30859,7 @@ ALTER TABLE ONLY public.system_alerts_history
 
 
 --
--- Name: system_alerts_history system_alerts_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: system_alerts_history system_alerts_history_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_alerts_history
@@ -25451,7 +30867,7 @@ ALTER TABLE ONLY public.system_alerts_history
 
 
 --
--- Name: system_metrics_1min system_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: system_metrics_1min system_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_metrics_1min
@@ -25459,7 +30875,7 @@ ALTER TABLE ONLY public.system_metrics_1min
 
 
 --
--- Name: system_metrics_5min system_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: system_metrics_5min system_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_metrics_5min
@@ -25467,7 +30883,7 @@ ALTER TABLE ONLY public.system_metrics_5min
 
 
 --
--- Name: system_metrics_daily system_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: system_metrics_daily system_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.system_metrics_daily
@@ -25475,7 +30891,7 @@ ALTER TABLE ONLY public.system_metrics_daily
 
 
 --
--- Name: system_metrics_hourly system_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: system_metrics_hourly system_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_metrics_hourly
@@ -25483,7 +30899,7 @@ ALTER TABLE ONLY public.system_metrics_hourly
 
 
 --
--- Name: system_metrics_timeseries system_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: system_metrics_timeseries system_metrics_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.system_metrics_timeseries
@@ -25491,7 +30907,7 @@ ALTER TABLE ONLY public.system_metrics_timeseries
 
 
 --
--- Name: tcp_tunnels tcp_tunnels_agent_id_interface_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: tcp_tunnels tcp_tunnels_agent_id_interface_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.tcp_tunnels
@@ -25499,7 +30915,7 @@ ALTER TABLE ONLY public.tcp_tunnels
 
 
 --
--- Name: tcp_tunnels tcp_tunnels_agent_id_tcp_port_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: tcp_tunnels tcp_tunnels_agent_id_tcp_port_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.tcp_tunnels
@@ -25507,7 +30923,7 @@ ALTER TABLE ONLY public.tcp_tunnels
 
 
 --
--- Name: tcp_tunnels tcp_tunnels_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: tcp_tunnels tcp_tunnels_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.tcp_tunnels
@@ -25515,7 +30931,7 @@ ALTER TABLE ONLY public.tcp_tunnels
 
 
 --
--- Name: threat_intel_cache threat_intel_cache_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: threat_intel_cache threat_intel_cache_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.threat_intel_cache
@@ -25523,7 +30939,7 @@ ALTER TABLE ONLY public.threat_intel_cache
 
 
 --
--- Name: threat_intel_rate_limits threat_intel_rate_limits_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: threat_intel_rate_limits threat_intel_rate_limits_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.threat_intel_rate_limits
@@ -25531,7 +30947,7 @@ ALTER TABLE ONLY public.threat_intel_rate_limits
 
 
 --
--- Name: threat_intel_settings threat_intel_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: threat_intel_settings threat_intel_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.threat_intel_settings
@@ -25539,7 +30955,7 @@ ALTER TABLE ONLY public.threat_intel_settings
 
 
 --
--- Name: threat_subcategories threat_subcategories_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: threat_subcategories threat_subcategories_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.threat_subcategories
@@ -25547,7 +30963,7 @@ ALTER TABLE ONLY public.threat_subcategories
 
 
 --
--- Name: threat_subcategories threat_subcategories_subcategory_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: threat_subcategories threat_subcategories_subcategory_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.threat_subcategories
@@ -25555,7 +30971,7 @@ ALTER TABLE ONLY public.threat_subcategories
 
 
 --
--- Name: traffic_flows_1min traffic_flows_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: traffic_flows_1min traffic_flows_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.traffic_flows_1min
@@ -25563,7 +30979,7 @@ ALTER TABLE ONLY public.traffic_flows_1min
 
 
 --
--- Name: traffic_flows_5min traffic_flows_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: traffic_flows_5min traffic_flows_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.traffic_flows_5min
@@ -25571,7 +30987,7 @@ ALTER TABLE ONLY public.traffic_flows_5min
 
 
 --
--- Name: traffic_flows_hourly traffic_flows_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: traffic_flows_hourly traffic_flows_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.traffic_flows_hourly
@@ -25579,7 +30995,7 @@ ALTER TABLE ONLY public.traffic_flows_hourly
 
 
 --
--- Name: traffic_flows_timeseries traffic_flows_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: traffic_flows_timeseries traffic_flows_timeseries_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.traffic_flows_timeseries
@@ -25587,7 +31003,7 @@ ALTER TABLE ONLY public.traffic_flows_timeseries
 
 
 --
--- Name: unified_threat_taxonomy unified_threat_taxonomy_category_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: unified_threat_taxonomy unified_threat_taxonomy_category_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.unified_threat_taxonomy
@@ -25595,7 +31011,7 @@ ALTER TABLE ONLY public.unified_threat_taxonomy
 
 
 --
--- Name: unified_threat_taxonomy unified_threat_taxonomy_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: unified_threat_taxonomy unified_threat_taxonomy_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.unified_threat_taxonomy
@@ -25603,7 +31019,7 @@ ALTER TABLE ONLY public.unified_threat_taxonomy
 
 
 --
--- Name: overlay_shield_connections unique_active_connection; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_connections unique_active_connection; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_connections
@@ -25611,7 +31027,7 @@ ALTER TABLE ONLY public.overlay_shield_connections
 
 
 --
--- Name: crowdsec_whitelist unique_active_whitelist; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_whitelist unique_active_whitelist; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_whitelist
@@ -25619,7 +31035,7 @@ ALTER TABLE ONLY public.crowdsec_whitelist
 
 
 --
--- Name: security_metrics_common unique_common_metric; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_common unique_common_metric; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_common
@@ -25627,7 +31043,7 @@ ALTER TABLE ONLY public.security_metrics_common
 
 
 --
--- Name: crowdsec_alerts unique_crowdsec_alert_id; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_alerts unique_crowdsec_alert_id; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_alerts
@@ -25635,7 +31051,14 @@ ALTER TABLE ONLY public.crowdsec_alerts
 
 
 --
--- Name: group_network_access unique_group_network; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: CONSTRAINT unique_crowdsec_alert_id ON crowdsec_alerts; Type: COMMENT; Schema: public; Owner: privycs
+--
+
+COMMENT ON CONSTRAINT unique_crowdsec_alert_id ON public.crowdsec_alerts IS 'Prevents duplicate alerts from being recorded. Each alert_id per agent should be unique.';
+
+
+--
+-- Name: group_network_access unique_group_network; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.group_network_access
@@ -25643,7 +31066,7 @@ ALTER TABLE ONLY public.group_network_access
 
 
 --
--- Name: overlay_provider_interface_exits unique_interface_exit_assignment; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_provider_interface_exits unique_interface_exit_assignment; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_provider_interface_exits
@@ -25651,7 +31074,7 @@ ALTER TABLE ONLY public.overlay_provider_interface_exits
 
 
 --
--- Name: vpn_peers unique_interface_public_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: vpn_peers unique_interface_public_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.vpn_peers
@@ -25659,7 +31082,7 @@ ALTER TABLE ONLY public.vpn_peers
 
 
 --
--- Name: vpn_peers unique_interface_vpn_ip; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: vpn_peers unique_interface_vpn_ip; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.vpn_peers
@@ -25667,7 +31090,7 @@ ALTER TABLE ONLY public.vpn_peers
 
 
 --
--- Name: ipsec_connection_templates unique_ipsec_template_name; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connection_templates unique_ipsec_template_name; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connection_templates
@@ -25675,7 +31098,7 @@ ALTER TABLE ONLY public.ipsec_connection_templates
 
 
 --
--- Name: ipsec_connection_templates unique_ipsec_template_per_interface; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connection_templates unique_ipsec_template_per_interface; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connection_templates
@@ -25683,7 +31106,7 @@ ALTER TABLE ONLY public.ipsec_connection_templates
 
 
 --
--- Name: openvpn_client_templates unique_openvpn_template_per_interface; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_client_templates unique_openvpn_template_per_interface; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.openvpn_client_templates
@@ -25691,7 +31114,7 @@ ALTER TABLE ONLY public.openvpn_client_templates
 
 
 --
--- Name: overlay_shield_provider_links unique_shield_provider; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links unique_shield_provider; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_provider_links
@@ -25699,7 +31122,7 @@ ALTER TABLE ONLY public.overlay_shield_provider_links
 
 
 --
--- Name: security_metrics_source_specific unique_source_metric; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: security_metrics_source_specific unique_source_metric; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.security_metrics_source_specific
@@ -25707,7 +31130,7 @@ ALTER TABLE ONLY public.security_metrics_source_specific
 
 
 --
--- Name: peer_templates unique_template_per_interface; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_templates unique_template_per_interface; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_templates
@@ -25715,7 +31138,7 @@ ALTER TABLE ONLY public.peer_templates
 
 
 --
--- Name: user_group_members unique_user_group_member; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_group_members unique_user_group_member; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_group_members
@@ -25723,7 +31146,7 @@ ALTER TABLE ONLY public.user_group_members
 
 
 --
--- Name: user_network_access unique_user_network; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_network_access unique_user_network; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_network_access
@@ -25731,7 +31154,7 @@ ALTER TABLE ONLY public.user_network_access
 
 
 --
--- Name: routing_agent_routes uq_agent_route; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: routing_agent_routes uq_agent_route; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.routing_agent_routes
@@ -25739,7 +31162,7 @@ ALTER TABLE ONLY public.routing_agent_routes
 
 
 --
--- Name: blocklist_taxonomy_mapping uq_blocklist_provider; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: blocklist_taxonomy_mapping uq_blocklist_provider; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.blocklist_taxonomy_mapping
@@ -25747,7 +31170,7 @@ ALTER TABLE ONLY public.blocklist_taxonomy_mapping
 
 
 --
--- Name: user_group_members user_group_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_group_members user_group_members_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_group_members
@@ -25755,7 +31178,7 @@ ALTER TABLE ONLY public.user_group_members
 
 
 --
--- Name: user_groups user_groups_group_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_groups user_groups_group_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_groups
@@ -25763,7 +31186,7 @@ ALTER TABLE ONLY public.user_groups
 
 
 --
--- Name: user_groups user_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_groups user_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_groups
@@ -25771,7 +31194,7 @@ ALTER TABLE ONLY public.user_groups
 
 
 --
--- Name: user_network_access user_network_access_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_network_access user_network_access_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_network_access
@@ -25779,7 +31202,7 @@ ALTER TABLE ONLY public.user_network_access
 
 
 --
--- Name: user_oauth_accounts user_oauth_accounts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_oauth_accounts user_oauth_accounts_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_oauth_accounts
@@ -25787,7 +31210,7 @@ ALTER TABLE ONLY public.user_oauth_accounts
 
 
 --
--- Name: user_oauth_accounts user_oauth_accounts_provider_id_provider_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_oauth_accounts user_oauth_accounts_provider_id_provider_user_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_oauth_accounts
@@ -25795,7 +31218,7 @@ ALTER TABLE ONLY public.user_oauth_accounts
 
 
 --
--- Name: user_oauth_accounts user_oauth_accounts_user_id_provider_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_oauth_accounts user_oauth_accounts_user_id_provider_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_oauth_accounts
@@ -25803,7 +31226,7 @@ ALTER TABLE ONLY public.user_oauth_accounts
 
 
 --
--- Name: user_passkeys user_passkeys_credential_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_passkeys user_passkeys_credential_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_passkeys
@@ -25811,7 +31234,7 @@ ALTER TABLE ONLY public.user_passkeys
 
 
 --
--- Name: user_passkeys user_passkeys_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_passkeys user_passkeys_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_passkeys
@@ -25819,7 +31242,7 @@ ALTER TABLE ONLY public.user_passkeys
 
 
 --
--- Name: user_sessions user_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_sessions user_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_sessions
@@ -25827,7 +31250,7 @@ ALTER TABLE ONLY public.user_sessions
 
 
 --
--- Name: user_sessions user_sessions_refresh_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_sessions user_sessions_refresh_token_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_sessions
@@ -25835,7 +31258,7 @@ ALTER TABLE ONLY public.user_sessions
 
 
 --
--- Name: user_sessions user_sessions_session_token_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_sessions user_sessions_session_token_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_sessions
@@ -25843,7 +31266,7 @@ ALTER TABLE ONLY public.user_sessions
 
 
 --
--- Name: user_settings user_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_settings user_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_settings
@@ -25851,7 +31274,7 @@ ALTER TABLE ONLY public.user_settings
 
 
 --
--- Name: user_settings user_settings_user_id_unique; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_settings user_settings_user_id_unique; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_settings
@@ -25859,7 +31282,7 @@ ALTER TABLE ONLY public.user_settings
 
 
 --
--- Name: user_totp_secrets user_totp_secrets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_totp_secrets user_totp_secrets_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_totp_secrets
@@ -25867,7 +31290,7 @@ ALTER TABLE ONLY public.user_totp_secrets
 
 
 --
--- Name: user_totp_secrets user_totp_secrets_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: user_totp_secrets user_totp_secrets_user_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_totp_secrets
@@ -25875,7 +31298,7 @@ ALTER TABLE ONLY public.user_totp_secrets
 
 
 --
--- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.users
@@ -25883,7 +31306,7 @@ ALTER TABLE ONLY public.users
 
 
 --
--- Name: vpn_peers vpn_peers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: vpn_peers vpn_peers_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.vpn_peers
@@ -25891,7 +31314,7 @@ ALTER TABLE ONLY public.vpn_peers
 
 
 --
--- Name: web_access_domains web_access_domains_base_domain_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: web_access_domains web_access_domains_base_domain_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_domains
@@ -25899,7 +31322,7 @@ ALTER TABLE ONLY public.web_access_domains
 
 
 --
--- Name: web_access_domains web_access_domains_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: web_access_domains web_access_domains_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_domains
@@ -25907,7 +31330,7 @@ ALTER TABLE ONLY public.web_access_domains
 
 
 --
--- Name: web_access_health_history web_access_health_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: web_access_health_history web_access_health_history_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_health_history
@@ -25915,7 +31338,7 @@ ALTER TABLE ONLY public.web_access_health_history
 
 
 --
--- Name: web_access_resources web_access_resources_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: web_access_resources web_access_resources_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_resources
@@ -25923,7 +31346,7 @@ ALTER TABLE ONLY public.web_access_resources
 
 
 --
--- Name: web_access_resources web_access_resources_subdomain_domain_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: web_access_resources web_access_resources_subdomain_domain_id_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_resources
@@ -25931,7 +31354,7 @@ ALTER TABLE ONLY public.web_access_resources
 
 
 --
--- Name: web_pki_ca web_pki_ca_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: web_pki_ca web_pki_ca_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_pki_ca
@@ -25939,7 +31362,7 @@ ALTER TABLE ONLY public.web_pki_ca
 
 
 --
--- Name: web_pki_certificates web_pki_certificates_domain_suffix_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: web_pki_certificates web_pki_certificates_domain_suffix_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_pki_certificates
@@ -25947,7 +31370,7 @@ ALTER TABLE ONLY public.web_pki_certificates
 
 
 --
--- Name: web_pki_certificates web_pki_certificates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: web_pki_certificates web_pki_certificates_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_pki_certificates
@@ -25955,7 +31378,7 @@ ALTER TABLE ONLY public.web_pki_certificates
 
 
 --
--- Name: wireguard_interfaces wireguard_interfaces_agent_id_interface_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_interfaces wireguard_interfaces_agent_id_interface_name_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_interfaces
@@ -25963,7 +31386,7 @@ ALTER TABLE ONLY public.wireguard_interfaces
 
 
 --
--- Name: wireguard_interfaces wireguard_interfaces_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_interfaces wireguard_interfaces_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_interfaces
@@ -25971,7 +31394,7 @@ ALTER TABLE ONLY public.wireguard_interfaces
 
 
 --
--- Name: wireguard_metrics_1min wireguard_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_metrics_1min wireguard_metrics_1min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_metrics_1min
@@ -25979,7 +31402,7 @@ ALTER TABLE ONLY public.wireguard_metrics_1min
 
 
 --
--- Name: wireguard_metrics_5min wireguard_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_metrics_5min wireguard_metrics_5min_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_metrics_5min
@@ -25987,7 +31410,7 @@ ALTER TABLE ONLY public.wireguard_metrics_5min
 
 
 --
--- Name: wireguard_metrics_daily wireguard_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_metrics_daily wireguard_metrics_daily_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.wireguard_metrics_daily
@@ -25995,7 +31418,7 @@ ALTER TABLE ONLY public.wireguard_metrics_daily
 
 
 --
--- Name: wireguard_metrics_hourly wireguard_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_metrics_hourly wireguard_metrics_hourly_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_metrics_hourly
@@ -26003,7 +31426,7 @@ ALTER TABLE ONLY public.wireguard_metrics_hourly
 
 
 --
--- Name: wireguard_peer_events wireguard_peer_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_peer_events wireguard_peer_events_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.wireguard_peer_events
@@ -26011,7 +31434,7 @@ ALTER TABLE ONLY public.wireguard_peer_events
 
 
 --
--- Name: wireguard_peers wireguard_peers_interface_id_public_key_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_peers wireguard_peers_interface_id_public_key_key; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_peers
@@ -26019,7 +31442,7 @@ ALTER TABLE ONLY public.wireguard_peers
 
 
 --
--- Name: wireguard_peers wireguard_peers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_peers wireguard_peers_pkey; Type: CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_peers
@@ -26027,6209 +31450,6237 @@ ALTER TABLE ONLY public.wireguard_peers
 
 
 --
--- Name: idx_agent_logs_agent_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_logs_agent_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_logs_agent_timestamp ON ONLY public.agent_logs USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_02_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX agent_logs_2026_02_agent_id_timestamp_idx ON public.agent_logs_2026_02 USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: idx_agent_logs_component; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_logs_component; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_logs_component ON ONLY public.agent_logs USING btree (component);
 
 
 --
--- Name: agent_logs_2026_02_component_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_component_idx; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX agent_logs_2026_02_component_idx ON public.agent_logs_2026_02 USING btree (component);
 
 
 --
--- Name: idx_agent_logs_context; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_logs_context; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_logs_context ON ONLY public.agent_logs USING gin (context);
 
 
 --
--- Name: agent_logs_2026_02_context_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_context_idx; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX agent_logs_2026_02_context_idx ON public.agent_logs_2026_02 USING gin (context);
 
 
 --
--- Name: idx_agent_logs_level; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_logs_level; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_logs_level ON ONLY public.agent_logs USING btree (level);
 
 
 --
--- Name: agent_logs_2026_02_level_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_level_idx; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX agent_logs_2026_02_level_idx ON public.agent_logs_2026_02 USING btree (level);
 
 
 --
--- Name: idx_agent_logs_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_logs_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_logs_timestamp ON ONLY public.agent_logs USING btree ("timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_02_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_timestamp_idx; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX agent_logs_2026_02_timestamp_idx ON public.agent_logs_2026_02 USING btree ("timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_03_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_03_agent_id_timestamp_idx ON public.agent_logs_2026_03 USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_03_component_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_component_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_03_component_idx ON public.agent_logs_2026_03 USING btree (component);
 
 
 --
--- Name: agent_logs_2026_03_context_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_context_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_03_context_idx ON public.agent_logs_2026_03 USING gin (context);
 
 
 --
--- Name: agent_logs_2026_03_level_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_level_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_03_level_idx ON public.agent_logs_2026_03 USING btree (level);
 
 
 --
--- Name: agent_logs_2026_03_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_03_timestamp_idx ON public.agent_logs_2026_03 USING btree ("timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_04_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_04_agent_id_timestamp_idx ON public.agent_logs_2026_04 USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_04_component_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_component_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_04_component_idx ON public.agent_logs_2026_04 USING btree (component);
 
 
 --
--- Name: agent_logs_2026_04_context_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_context_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_04_context_idx ON public.agent_logs_2026_04 USING gin (context);
 
 
 --
--- Name: agent_logs_2026_04_level_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_level_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_04_level_idx ON public.agent_logs_2026_04 USING btree (level);
 
 
 --
--- Name: agent_logs_2026_04_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_04_timestamp_idx ON public.agent_logs_2026_04 USING btree ("timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_05_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_05_agent_id_timestamp_idx ON public.agent_logs_2026_05 USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_05_component_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_component_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_05_component_idx ON public.agent_logs_2026_05 USING btree (component);
 
 
 --
--- Name: agent_logs_2026_05_context_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_context_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_05_context_idx ON public.agent_logs_2026_05 USING gin (context);
 
 
 --
--- Name: agent_logs_2026_05_level_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_level_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_05_level_idx ON public.agent_logs_2026_05 USING btree (level);
 
 
 --
--- Name: agent_logs_2026_05_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_05_timestamp_idx ON public.agent_logs_2026_05 USING btree ("timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_06_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_06_agent_id_timestamp_idx ON public.agent_logs_2026_06 USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: agent_logs_2026_06_component_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_component_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_06_component_idx ON public.agent_logs_2026_06 USING btree (component);
 
 
 --
--- Name: agent_logs_2026_06_context_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_context_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_06_context_idx ON public.agent_logs_2026_06 USING gin (context);
 
 
 --
--- Name: agent_logs_2026_06_level_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_level_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_06_level_idx ON public.agent_logs_2026_06 USING btree (level);
 
 
 --
--- Name: agent_logs_2026_06_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX agent_logs_2026_06_timestamp_idx ON public.agent_logs_2026_06 USING btree ("timestamp" DESC);
 
 
 --
--- Name: crowdsec_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: crowdsec_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX crowdsec_metrics_daily_agent_id_time_idx ON public.crowdsec_metrics_daily USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: crowdsec_metrics_daily_collections_list_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: crowdsec_metrics_daily_collections_list_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX crowdsec_metrics_daily_collections_list_idx ON public.crowdsec_metrics_daily USING gin (collections_list);
 
 
 --
--- Name: crowdsec_metrics_daily_scenarios_list_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: crowdsec_metrics_daily_scenarios_list_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX crowdsec_metrics_daily_scenarios_list_idx ON public.crowdsec_metrics_daily USING gin (scenarios_list);
 
 
 --
--- Name: crowdsec_metrics_daily_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: crowdsec_metrics_daily_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX crowdsec_metrics_daily_time_idx ON public.crowdsec_metrics_daily USING btree ("time" DESC);
 
 
 --
--- Name: idx_acm_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_active ON public.access_control_matrix USING btree (is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_acm_all_networks; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_all_networks; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_all_networks ON public.access_control_matrix USING btree (applies_to_all_networks) WHERE (applies_to_all_networks = true);
 
 
 --
--- Name: idx_acm_all_users; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_all_users; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_all_users ON public.access_control_matrix USING btree (applies_to_all_users) WHERE (applies_to_all_users = true);
 
 
 --
--- Name: idx_acm_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_expires ON public.access_control_matrix USING btree (expires_at) WHERE (expires_at IS NOT NULL);
 
 
 --
--- Name: idx_acm_network; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_network; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_network ON public.access_control_matrix USING btree (network_id) WHERE (network_id IS NOT NULL);
 
 
 --
--- Name: idx_acm_network_group; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_network_group; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_network_group ON public.access_control_matrix USING btree (network_group_id) WHERE (network_group_id IS NOT NULL);
 
 
 --
--- Name: idx_acm_priority; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_priority; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_priority ON public.access_control_matrix USING btree (priority DESC);
 
 
 --
--- Name: idx_acm_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_user ON public.access_control_matrix USING btree (user_id) WHERE (user_id IS NOT NULL);
 
 
 --
--- Name: idx_acm_user_group; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_user_group; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_user_group ON public.access_control_matrix USING btree (user_group_id) WHERE (user_group_id IS NOT NULL);
 
 
 --
--- Name: idx_acm_user_resolution; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_acm_user_resolution; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_acm_user_resolution ON public.access_control_matrix USING btree (user_id, network_id, is_active) WHERE ((user_id IS NOT NULL) AND (network_id IS NOT NULL));
 
 
 --
--- Name: idx_agent_configs_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_configs_agent_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_agent_configs_agent_id ON public.agent_configurations USING btree (agent_id);
 
 
 --
--- Name: idx_agent_configs_endpoints; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_configs_endpoints; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_agent_configs_endpoints ON public.agent_configurations USING btree (agent_id, public_ipv4, public_ipv6, public_fqdn);
 
 
 --
--- Name: idx_agent_configs_intervals; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_configs_intervals; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_agent_configs_intervals ON public.agent_configurations USING btree (agent_id, metrics_collection_interval, vpn_monitor_interval, vpn_traffic_metrics_interval, overlay_health_check_interval, crowdsec_report_interval);
 
 
 --
--- Name: idx_agent_configs_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_configs_status; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_agent_configs_status ON public.agent_configurations USING btree (status);
 
 
 --
--- Name: idx_agent_credentials_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_credentials_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_agent_credentials_agent ON public.agent_credentials USING btree (agent_id);
 
 
 --
--- Name: idx_agent_encryption_key_audit_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_encryption_key_audit_agent_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_encryption_key_audit_agent_id ON public.agent_encryption_key_audit USING btree (agent_id);
 
 
 --
--- Name: idx_agent_encryption_key_audit_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_encryption_key_audit_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_encryption_key_audit_timestamp ON public.agent_encryption_key_audit USING btree ("timestamp");
 
 
 --
--- Name: idx_agent_encryption_keys_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_encryption_keys_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_encryption_keys_active ON public.agent_encryption_keys USING btree (is_active);
 
 
 --
--- Name: idx_agent_encryption_keys_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_encryption_keys_agent_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_encryption_keys_agent_id ON public.agent_encryption_keys USING btree (agent_id);
 
 
 --
--- Name: idx_agent_group_members_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_group_members_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_group_members_agent ON public.agent_group_members USING btree (agent_id);
 
 
 --
--- Name: idx_agent_group_members_group; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_group_members_group; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_group_members_group ON public.agent_group_members USING btree (agent_group_id);
 
 
 --
--- Name: idx_agent_groups_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_groups_name; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_groups_name ON public.agent_groups USING btree (group_name) WHERE (is_active = true);
 
 
 --
--- Name: idx_agent_groups_tags; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_groups_tags; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_groups_tags ON public.agent_groups USING gin (tags);
 
 
 --
--- Name: idx_agent_health_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_health_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_health_agent_time ON public.agent_health_status USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_agent_health_percentage; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_health_percentage; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_health_percentage ON public.agent_health_status USING btree (health_percentage);
 
 
 --
--- Name: idx_agent_health_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_health_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_agent_health_time ON public.agent_health_status USING btree ("time" DESC);
 
 
 --
--- Name: idx_agent_modules_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_modules_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_agent_modules_agent ON public.agent_config_modules USING btree (agent_id);
 
 
 --
--- Name: idx_agent_modules_agent_module; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_modules_agent_module; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_agent_modules_agent_module ON public.agent_config_modules USING btree (agent_id, module_name);
 
 
 --
--- Name: idx_agent_modules_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_agent_modules_status; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_agent_modules_status ON public.agent_config_modules USING btree (status);
 
 
 --
--- Name: idx_aggregation_config_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_aggregation_config_active; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_aggregation_config_active ON public.data_retention_aggregation_config USING btree (created_at DESC) WHERE (enabled = true);
 
 
 --
--- Name: idx_apply_actions_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_apply_actions_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_apply_actions_agent ON public.agent_apply_actions USING btree (agent_id, completed_at DESC);
 
 
 --
--- Name: idx_apply_actions_module; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_apply_actions_module; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_apply_actions_module ON public.agent_apply_actions USING btree (module_name);
 
 
 --
--- Name: idx_apply_actions_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_apply_actions_status; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_apply_actions_status ON public.agent_apply_actions USING btree (action_status);
 
 
 --
--- Name: idx_audit_events_agent_date; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_agent_date; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_agent_date ON public.audit_events USING btree (agent_id, created_at DESC) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_agent_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_agent_id ON public.audit_events USING btree (agent_id) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_category_date; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_category_date; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_category_date ON public.audit_events USING btree (event_category, created_at DESC) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_command_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_command_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_command_id ON public.audit_events USING btree (command_id) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_created_at; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_created_at ON public.audit_events USING btree (created_at DESC) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_event_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_event_category; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_event_category ON public.audit_events USING btree (event_category) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_event_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_event_type; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_event_type ON public.audit_events USING btree (event_type) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_metadata_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_metadata_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_metadata_gin ON public.audit_events USING gin (metadata);
 
 
 --
--- Name: idx_audit_events_resource; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_resource; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_resource ON public.audit_events USING btree (resource_type, resource_id) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_retention; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_retention; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_retention ON public.audit_events USING btree (retention_until) WHERE ((deleted_at IS NULL) AND (archived_at IS NULL));
 
 
 --
--- Name: idx_audit_events_severity; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_severity; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_severity ON public.audit_events USING btree (severity) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_state_after_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_state_after_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_state_after_gin ON public.audit_events USING gin (state_after);
 
 
 --
--- Name: idx_audit_events_state_before_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_state_before_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_state_before_gin ON public.audit_events USING gin (state_before);
 
 
 --
--- Name: idx_audit_events_success; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_success; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_success ON public.audit_events USING btree (success) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_tags_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_tags_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_tags_gin ON public.audit_events USING gin (tags);
 
 
 --
--- Name: idx_audit_events_user_date; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_user_date; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_user_date ON public.audit_events USING btree (user_id, created_at DESC) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_audit_events_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_audit_events_user_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_audit_events_user_id ON public.audit_events USING btree (user_id) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_auth_audit_action; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_auth_audit_action; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_auth_audit_action ON public.auth_audit_log USING btree (action);
 
 
 --
--- Name: idx_auth_audit_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_auth_audit_created_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_auth_audit_created_at ON public.auth_audit_log USING btree (created_at);
 
 
 --
--- Name: idx_auth_audit_ip; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_auth_audit_ip; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_auth_audit_ip ON public.auth_audit_log USING btree (ip_address);
 
 
 --
--- Name: idx_auth_audit_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_auth_audit_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_auth_audit_user_id ON public.auth_audit_log USING btree (user_id);
 
 
 --
--- Name: idx_blocklist_mapping_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_blocklist_mapping_category; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_blocklist_mapping_category ON public.blocklist_taxonomy_mapping USING btree (category_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_blocklist_mapping_confidence; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_blocklist_mapping_confidence; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_blocklist_mapping_confidence ON public.blocklist_taxonomy_mapping USING btree (confidence_score DESC) WHERE (is_active = true);
 
 
 --
--- Name: idx_blocklist_mapping_provider; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_blocklist_mapping_provider; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_blocklist_mapping_provider ON public.blocklist_taxonomy_mapping USING btree (provider_name) WHERE (is_active = true);
 
 
 --
--- Name: idx_commands_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_active; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_active ON public.commands USING btree (agent_id, state, created_at DESC) WHERE (((state)::text = ANY ((ARRAY['pending'::character varying, 'acknowledged'::character varying, 'executing'::character varying])::text[])) AND (deleted_at IS NULL));
 
 
 --
--- Name: idx_commands_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_agent_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_agent_id ON public.commands USING btree (agent_id) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_commands_command_payload_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_command_payload_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_command_payload_gin ON public.commands USING gin (command_payload);
 
 
 --
--- Name: idx_commands_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_created_at; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_created_at ON public.commands USING btree (created_at DESC) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_commands_interface_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_interface_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_interface_id ON public.commands USING btree (interface_id) WHERE ((deleted_at IS NULL) AND (interface_id IS NOT NULL));
 
 
 --
--- Name: idx_commands_metadata_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_metadata_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_metadata_gin ON public.commands USING gin (metadata);
 
 
 --
--- Name: idx_commands_peer_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_peer_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_peer_id ON public.commands USING btree (peer_id) WHERE ((deleted_at IS NULL) AND (peer_id IS NOT NULL));
 
 
 --
--- Name: idx_commands_result_data_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_result_data_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_result_data_gin ON public.commands USING gin (result_data);
 
 
 --
--- Name: idx_commands_retry_tracking; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_retry_tracking; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_retry_tracking ON public.commands USING btree (parent_command_id, retry_count) WHERE ((parent_command_id IS NOT NULL) AND (deleted_at IS NULL));
 
 
 --
--- Name: idx_commands_state; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_state; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_state ON public.commands USING btree (state) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_commands_timeout_monitoring; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_timeout_monitoring; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_timeout_monitoring ON public.commands USING btree (state, created_at) WHERE (((state)::text = ANY ((ARRAY['pending'::character varying, 'acknowledged'::character varying, 'executing'::character varying])::text[])) AND (deleted_at IS NULL));
 
 
 --
--- Name: idx_commands_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_commands_user_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_commands_user_id ON public.commands USING btree (initiated_by_user_id) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_common_agent_source; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_common_agent_source; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_common_agent_source ON public.security_metrics_common USING btree (agent_id, source, "timestamp" DESC);
 
 
 --
--- Name: idx_common_source_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_common_source_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_common_source_time ON public.security_metrics_common USING btree (source, "timestamp" DESC);
 
 
 --
--- Name: idx_common_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_common_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_common_timestamp ON public.security_metrics_common USING btree ("timestamp" DESC);
 
 
 --
--- Name: idx_compliance_violations_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_compliance_violations_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_compliance_violations_agent ON public.compliance_violations USING btree (agent_id);
 
 
 --
--- Name: idx_compliance_violations_detected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_compliance_violations_detected; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_compliance_violations_detected ON public.compliance_violations USING btree (detected_at DESC);
 
 
 --
--- Name: idx_compliance_violations_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_compliance_violations_type; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_compliance_violations_type ON public.compliance_violations USING btree (violation_type);
 
 
 --
--- Name: idx_config_history_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_config_history_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_config_history_agent ON public.agent_config_history USING btree (agent_id, module_name);
 
 
 --
--- Name: idx_config_history_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_config_history_agent_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_config_history_agent_time ON public.agent_config_history USING btree (agent_id, created_at DESC);
 
 
 --
--- Name: idx_config_history_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_config_history_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_config_history_time ON public.agent_config_history USING btree (created_at DESC);
 
 
 --
--- Name: idx_connect_client_credentials_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_connect_client_credentials_peer; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX idx_connect_client_credentials_peer ON public.connect_client_credentials USING btree (peer_id);
 
 
 --
--- Name: idx_connect_enrollment_tokens_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_connect_enrollment_tokens_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_connect_enrollment_tokens_interface ON public.connect_enrollment_tokens USING btree (interface_id);
 
 
 --
--- Name: idx_connect_enrollment_tokens_token; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_connect_enrollment_tokens_token; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_connect_enrollment_tokens_token ON public.connect_enrollment_tokens USING btree (token);
 
 
 --
--- Name: idx_connected_clients_12hourly_bucket; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_connected_clients_12hourly_bucket; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_connected_clients_12hourly_bucket ON public.connected_clients_12hourly USING btree (bucket DESC);
 
 
 --
--- Name: idx_connected_clients_daily_day; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_connected_clients_daily_day; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_connected_clients_daily_day ON public.connected_clients_daily USING btree (day DESC);
 
 
 --
--- Name: idx_connected_clients_hourly; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_connected_clients_hourly; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_connected_clients_hourly ON public.connected_clients_hourly USING btree (hour DESC);
 
 
 --
--- Name: idx_connected_clients_hourly_v2_hour; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_connected_clients_hourly_v2_hour; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_connected_clients_hourly_v2_hour ON public.connected_clients_hourly_v2 USING btree (hour DESC);
 
 
 --
--- Name: idx_crowdsec_1min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_1min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_1min_agent_time ON public.crowdsec_metrics_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_crowdsec_1min_collections; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_1min_collections; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_1min_collections ON public.crowdsec_metrics_1min USING gin (collections_list);
 
 
 --
--- Name: idx_crowdsec_1min_scenarios; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_1min_scenarios; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_1min_scenarios ON public.crowdsec_metrics_1min USING gin (scenarios_list);
 
 
 --
--- Name: idx_crowdsec_1min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_1min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_1min_time ON public.crowdsec_metrics_1min USING btree ("time" DESC);
 
 
 --
--- Name: idx_crowdsec_5min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_5min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_5min_agent_time ON public.crowdsec_metrics_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_crowdsec_5min_collections; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_5min_collections; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_5min_collections ON public.crowdsec_metrics_5min USING gin (collections_list);
 
 
 --
--- Name: idx_crowdsec_5min_scenarios; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_5min_scenarios; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_5min_scenarios ON public.crowdsec_metrics_5min USING gin (scenarios_list);
 
 
 --
--- Name: idx_crowdsec_5min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_5min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_5min_time ON public.crowdsec_metrics_5min USING btree ("time" DESC);
 
 
 --
--- Name: idx_crowdsec_alerts_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_alerts_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_alerts_agent_time ON public.crowdsec_alerts USING btree (agent_id, created_at DESC);
 
 
 --
--- Name: idx_crowdsec_alerts_alert_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_alerts_alert_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_alerts_alert_id ON public.crowdsec_alerts USING btree (alert_id) WHERE (alert_id IS NOT NULL);
 
 
 --
--- Name: idx_crowdsec_alerts_ip; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_alerts_ip; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_alerts_ip ON public.crowdsec_alerts USING btree (ip_address) WHERE (ip_address IS NOT NULL);
 
 
 --
--- Name: idx_crowdsec_alerts_scenario; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_alerts_scenario; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_alerts_scenario ON public.crowdsec_alerts USING btree (scenario, created_at DESC);
 
 
 --
--- Name: idx_crowdsec_alerts_threat_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_alerts_threat_category; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_alerts_threat_category ON public.crowdsec_alerts USING btree (threat_category_id, created_at DESC) WHERE (threat_category_id IS NOT NULL);
 
 
 --
--- Name: idx_crowdsec_alerts_threat_subcategory; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_alerts_threat_subcategory; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_alerts_threat_subcategory ON public.crowdsec_alerts USING btree (threat_subcategory_id, created_at DESC) WHERE (threat_subcategory_id IS NOT NULL);
 
 
 --
--- Name: idx_crowdsec_decisions_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_active ON public.crowdsec_decisions USING btree (agent_id, is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_crowdsec_decisions_active_ordered; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_active_ordered; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_active_ordered ON public.crowdsec_decisions USING btree (agent_id, created_at DESC) WHERE (is_active = true);
 
 
 --
--- Name: idx_crowdsec_decisions_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_agent_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_agent_id ON public.crowdsec_decisions USING btree (agent_id, created_at DESC);
 
 
 --
--- Name: idx_crowdsec_decisions_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_created_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_created_at ON public.crowdsec_decisions USING btree (created_at);
 
 
 --
--- Name: idx_crowdsec_decisions_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_expires ON public.crowdsec_decisions USING btree (expires_at) WHERE ((expires_at IS NOT NULL) AND (is_active = true));
 
 
 --
--- Name: idx_crowdsec_decisions_expires_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_expires_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_expires_at ON public.crowdsec_decisions USING btree (expires_at);
 
 
 --
--- Name: idx_crowdsec_decisions_ip; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_ip; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_ip ON public.crowdsec_decisions USING btree (ip_address);
 
 
 --
--- Name: idx_crowdsec_decisions_origin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_origin; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_origin ON public.crowdsec_decisions USING btree (agent_id, origin) WHERE (is_active = true);
 
 
 --
--- Name: idx_crowdsec_decisions_taxonomy_composite; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_taxonomy_composite; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_taxonomy_composite ON public.crowdsec_decisions USING btree (agent_id, threat_domain, threat_severity, created_at DESC) WHERE (threat_domain IS NOT NULL);
 
 
 --
--- Name: idx_crowdsec_decisions_threat_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_threat_category; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_threat_category ON public.crowdsec_decisions USING btree (threat_category_id, created_at DESC) WHERE (threat_category_id IS NOT NULL);
 
 
 --
--- Name: idx_crowdsec_decisions_threat_domain; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_threat_domain; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_threat_domain ON public.crowdsec_decisions USING btree (threat_domain, created_at DESC) WHERE (threat_domain IS NOT NULL);
 
 
 --
--- Name: idx_crowdsec_decisions_threat_severity; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_threat_severity; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_threat_severity ON public.crowdsec_decisions USING btree (threat_severity, created_at DESC) WHERE (threat_severity IS NOT NULL);
 
 
 --
--- Name: idx_crowdsec_decisions_threat_subcategory_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_threat_subcategory_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_threat_subcategory_id ON public.crowdsec_decisions USING btree (threat_subcategory_id);
 
 
 --
--- Name: idx_crowdsec_decisions_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_decisions_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_decisions_type ON public.crowdsec_decisions USING btree (agent_id, decision_type) WHERE (is_active = true);
 
 
 --
--- Name: idx_crowdsec_hourly_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_hourly_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_hourly_agent_time ON public.crowdsec_metrics_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_crowdsec_hourly_collections; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_hourly_collections; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_hourly_collections ON public.crowdsec_metrics_hourly USING gin (collections_list);
 
 
 --
--- Name: idx_crowdsec_hourly_scenarios; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_hourly_scenarios; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_hourly_scenarios ON public.crowdsec_metrics_hourly USING gin (scenarios_list);
 
 
 --
--- Name: idx_crowdsec_hourly_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_hourly_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_hourly_time ON public.crowdsec_metrics_hourly USING btree ("time" DESC);
 
 
 --
--- Name: idx_crowdsec_mapping_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_mapping_category; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_crowdsec_mapping_category ON public.crowdsec_taxonomy_mapping USING btree (category_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_crowdsec_mapping_scenario; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_mapping_scenario; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_crowdsec_mapping_scenario ON public.crowdsec_taxonomy_mapping USING btree (crowdsec_scenario) WHERE (is_active = true);
 
 
 --
--- Name: idx_crowdsec_mapping_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_mapping_type; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_crowdsec_mapping_type ON public.crowdsec_taxonomy_mapping USING btree (scenario_type) WHERE (is_active = true);
 
 
 --
--- Name: idx_crowdsec_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_metrics_1min_time_only ON public.crowdsec_metrics_1min USING btree ("time");
 
 
 --
--- Name: idx_crowdsec_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_metrics_5min_time_only ON public.crowdsec_metrics_5min USING btree ("time");
 
 
 --
--- Name: idx_crowdsec_metrics_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_metrics_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_metrics_agent_time ON public.crowdsec_metrics USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_crowdsec_metrics_collections_list; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_metrics_collections_list; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_metrics_collections_list ON public.crowdsec_metrics USING gin (collections_list);
 
 
 --
--- Name: idx_crowdsec_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_crowdsec_metrics_daily_time_only ON public.crowdsec_metrics_daily USING btree ("time");
 
 
 --
--- Name: idx_crowdsec_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_metrics_hourly_time_only ON public.crowdsec_metrics_hourly USING btree ("time");
 
 
 --
--- Name: idx_crowdsec_metrics_scenarios_list; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_metrics_scenarios_list; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_metrics_scenarios_list ON public.crowdsec_metrics USING gin (scenarios_list);
 
 
 --
--- Name: idx_crowdsec_metrics_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_metrics_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_metrics_time ON public.crowdsec_metrics USING btree ("time" DESC);
 
 
 --
--- Name: idx_crowdsec_settings_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_crowdsec_settings_agent_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_crowdsec_settings_agent_id ON public.crowdsec_settings USING btree (agent_id);
 
 
 --
--- Name: idx_dns_audit_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_dns_audit_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_dns_audit_agent ON public.dns_config_audit USING btree (agent_id, performed_at DESC);
 
 
 --
--- Name: idx_dns_audit_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_dns_audit_user; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_dns_audit_user ON public.dns_config_audit USING btree (performed_by, performed_at DESC);
 
 
 --
--- Name: idx_dns_config_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_dns_config_agent_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_dns_config_agent_id ON public.dns_configurations USING btree (agent_id);
 
 
 --
--- Name: idx_dns_config_sync_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_dns_config_sync_status; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_dns_config_sync_status ON public.dns_configurations USING btree (sync_status);
 
 
 --
--- Name: idx_dns_metrics_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_dns_metrics_agent_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_dns_metrics_agent_time ON public.dns_metrics USING btree (agent_id, recorded_at DESC);
 
 
 --
--- Name: idx_dns_metrics_recorded; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_dns_metrics_recorded; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_dns_metrics_recorded ON public.dns_metrics USING btree (recorded_at DESC);
 
 
 --
--- Name: idx_dns_metrics_unhealthy; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_dns_metrics_unhealthy; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_dns_metrics_unhealthy ON public.dns_metrics USING btree (agent_id, recorded_at) WHERE ((coredns_healthy = false) OR (upstream_healthy = false));
 
 
 --
--- Name: idx_doh_providers_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_doh_providers_category; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_doh_providers_category ON public.doh_providers USING btree (category);
 
 
 --
--- Name: idx_doh_providers_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_doh_providers_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_doh_providers_enabled ON public.doh_providers USING btree (enabled);
 
 
 --
--- Name: idx_domain_routing_groups_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_domain_routing_groups_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_domain_routing_groups_agent ON public.domain_routing_groups USING btree (agent_id);
 
 
 --
--- Name: idx_domain_routing_groups_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_domain_routing_groups_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_domain_routing_groups_enabled ON public.domain_routing_groups USING btree (enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_domain_routing_rules_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_domain_routing_rules_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_domain_routing_rules_enabled ON public.domain_routing_rules USING btree (enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_domain_routing_rules_group; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_domain_routing_rules_group; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_domain_routing_rules_group ON public.domain_routing_rules USING btree (group_id);
 
 
 --
--- Name: idx_drift_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_drift_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_drift_agent ON public.agent_config_drift USING btree (agent_id);
 
 
 --
--- Name: idx_drift_agent_module; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_drift_agent_module; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_drift_agent_module ON public.agent_config_drift USING btree (agent_id, module_name);
 
 
 --
--- Name: idx_drift_detected_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_drift_detected_at; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_drift_detected_at ON public.agent_config_drift USING btree (detected_at DESC);
 
 
 --
--- Name: idx_drift_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_drift_status; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_drift_status ON public.agent_config_drift USING btree (status) WHERE (status IS NOT NULL);
 
 
 --
--- Name: idx_drift_unresolved; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_drift_unresolved; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_drift_unresolved ON public.agent_config_drift USING btree (agent_id, module_name) WHERE (resolved_at IS NULL);
 
 
 --
--- Name: idx_enrollment_tokens_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_enrollment_tokens_active; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_enrollment_tokens_active ON public.agent_enrollment_tokens USING btree (expires_at) WHERE ((used_at IS NULL) AND (is_revoked = false));
 
 
 --
--- Name: idx_enrollment_tokens_token; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_enrollment_tokens_token; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_enrollment_tokens_token ON public.agent_enrollment_tokens USING btree (token);
 
 
 --
--- Name: idx_event_history_escalation; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_event_history_escalation; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_event_history_escalation ON public.notification_event_history USING btree (user_id, event_type, source_id, occurred_at DESC);
 
 
 --
--- Name: idx_event_history_occurred; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_event_history_occurred; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_event_history_occurred ON public.notification_event_history USING btree (occurred_at);
 
 
 --
--- Name: idx_exit_pool_members_country; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pool_members_country; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pool_members_country ON public.exit_pool_members USING btree (country_code);
 
 
 --
--- Name: idx_exit_pool_members_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pool_members_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pool_members_enabled ON public.exit_pool_members USING btree (enabled);
 
 
 --
--- Name: idx_exit_pool_members_exit; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pool_members_exit; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pool_members_exit ON public.exit_pool_members USING btree (exit_id, exit_vpn_type);
 
 
 --
--- Name: idx_exit_pool_members_health; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pool_members_health; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pool_members_health ON public.exit_pool_members USING btree (health_status);
 
 
 --
--- Name: idx_exit_pool_members_latency; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pool_members_latency; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pool_members_latency ON public.exit_pool_members USING btree (latency_ms) WHERE (latency_ms IS NOT NULL);
 
 
 --
--- Name: idx_exit_pool_members_pool_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pool_members_pool_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pool_members_pool_id ON public.exit_pool_members USING btree (pool_id);
 
 
 --
--- Name: idx_exit_pool_members_provider; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pool_members_provider; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pool_members_provider ON public.exit_pool_members USING btree (provider_interface_id, provider_interface_type);
 
 
 --
--- Name: idx_exit_pools_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pools_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pools_enabled ON public.exit_pools USING btree (enabled);
 
 
 --
--- Name: idx_exit_pools_pool_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pools_pool_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pools_pool_type ON public.exit_pools USING btree (pool_type);
 
 
 --
--- Name: idx_exit_pools_provider_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pools_provider_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pools_provider_interface ON public.exit_pools USING btree (provider_interface_id, provider_interface_type);
 
 
 --
--- Name: idx_exit_pools_region_codes; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_exit_pools_region_codes; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_exit_pools_region_codes ON public.exit_pools USING gin (region_codes);
 
 
 --
--- Name: idx_firewall_cache_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_firewall_cache_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_firewall_cache_agent ON public.firewall_rules_cache USING btree (agent_id) WHERE (agent_id IS NOT NULL);
 
 
 --
--- Name: idx_firewall_cache_applied; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_firewall_cache_applied; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_firewall_cache_applied ON public.firewall_rules_cache USING btree (is_applied);
 
 
 --
--- Name: idx_firewall_cache_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_firewall_cache_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_firewall_cache_expires ON public.firewall_rules_cache USING btree (expires_at) WHERE (expires_at IS NOT NULL);
 
 
 --
--- Name: idx_firewall_cache_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_firewall_cache_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_firewall_cache_user ON public.firewall_rules_cache USING btree (user_id);
 
 
 --
--- Name: idx_flap_tracker_last_change; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_flap_tracker_last_change; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_flap_tracker_last_change ON public.notification_flap_tracker USING btree (last_change_at);
 
 
 --
--- Name: idx_flap_tracker_lookup; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_flap_tracker_lookup; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_flap_tracker_lookup ON public.notification_flap_tracker USING btree (user_id, source_id, source_type);
 
 
 --
--- Name: idx_frag_metrics_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_frag_metrics_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_frag_metrics_agent_time ON public.fragmentation_metrics_timeseries USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_group_network_access_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_group_network_access_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_group_network_access_active ON public.group_network_access USING btree (is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_group_network_access_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_group_network_access_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_group_network_access_expires ON public.group_network_access USING btree (expires_at) WHERE (expires_at IS NOT NULL);
 
 
 --
--- Name: idx_group_network_access_group; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_group_network_access_group; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_group_network_access_group ON public.group_network_access USING btree (user_group_id);
 
 
 --
--- Name: idx_group_network_access_network; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_group_network_access_network; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_group_network_access_network ON public.group_network_access USING btree (network_id);
 
 
 --
--- Name: idx_health_history_service; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_health_history_service; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_health_history_service ON public.service_health_history USING btree (service_id, checked_at DESC);
 
 
 --
--- Name: idx_health_history_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_health_history_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_health_history_time ON public.service_health_history USING btree (checked_at DESC);
 
 
 --
--- Name: idx_interface_config_imports_created; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_config_imports_created; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_config_imports_created ON public.interface_config_imports USING btree (created_at DESC);
 
 
 --
--- Name: idx_interface_config_imports_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_config_imports_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_config_imports_interface ON public.interface_config_imports USING btree (interface_id, created_at DESC);
 
 
 --
--- Name: idx_interface_config_imports_parsed_data; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_config_imports_parsed_data; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_config_imports_parsed_data ON public.interface_config_imports USING gin (parsed_data);
 
 
 --
--- Name: idx_interface_config_imports_provider; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_config_imports_provider; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_config_imports_provider ON public.interface_config_imports USING btree (created_provider_id) WHERE (created_provider_id IS NOT NULL);
 
 
 --
--- Name: idx_interface_config_imports_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_config_imports_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_config_imports_status ON public.interface_config_imports USING btree (import_status, created_at DESC);
 
 
 --
--- Name: idx_interface_config_imports_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_config_imports_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_config_imports_type ON public.interface_config_imports USING btree (import_type);
 
 
 --
--- Name: idx_interface_config_imports_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_config_imports_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_config_imports_user ON public.interface_config_imports USING btree (imported_by) WHERE (imported_by IS NOT NULL);
 
 
 --
--- Name: idx_interface_control_events_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_control_events_agent_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_control_events_agent_id ON public.interface_control_events USING btree (agent_id);
 
 
 --
--- Name: idx_interface_control_events_event_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_control_events_event_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_control_events_event_type ON public.interface_control_events USING btree (event_type);
 
 
 --
--- Name: idx_interface_control_events_interface_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_control_events_interface_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_control_events_interface_id ON public.interface_control_events USING btree (interface_id);
 
 
 --
--- Name: idx_interface_control_events_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_control_events_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_control_events_timestamp ON public.interface_control_events USING btree (event_timestamp DESC);
 
 
 --
--- Name: idx_interface_pool_assignments_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_pool_assignments_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_pool_assignments_enabled ON public.interface_pool_assignments USING btree (enabled);
 
 
 --
--- Name: idx_interface_pool_assignments_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_pool_assignments_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_pool_assignments_interface ON public.interface_pool_assignments USING btree (interface_id, interface_vpn_type);
 
 
 --
--- Name: idx_interface_pool_assignments_pool; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_pool_assignments_pool; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_pool_assignments_pool ON public.interface_pool_assignments USING btree (pool_id);
 
 
 --
--- Name: idx_interface_pool_assignments_priority; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interface_pool_assignments_priority; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interface_pool_assignments_priority ON public.interface_pool_assignments USING btree (priority);
 
 
 --
--- Name: idx_interfaces_autostart; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_interfaces_autostart; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_interfaces_autostart ON public.wireguard_interfaces USING btree (agent_id, autostart) WHERE (autostart = true);
 
 
 --
--- Name: idx_ipsec_1min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_1min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_1min_agent_time ON public.ipsec_traffic_metrics_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_ipsec_1min_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_1min_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_1min_interface ON public.ipsec_traffic_metrics_1min USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_ipsec_5min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_5min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_5min_agent_time ON public.ipsec_traffic_metrics_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_ipsec_5min_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_5min_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_5min_interface ON public.ipsec_traffic_metrics_5min USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_ipsec_bypass_networks_connection; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_bypass_networks_connection; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_bypass_networks_connection ON public.ipsec_bypass_networks USING btree (connection_id);
 
 
 --
--- Name: idx_ipsec_bypass_networks_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_bypass_networks_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_bypass_networks_enabled ON public.ipsec_bypass_networks USING btree (connection_id, enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_ipsec_ca_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_ca_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_ca_active ON public.ipsec_certificate_authorities USING btree (agent_id, is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_ipsec_ca_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_ca_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_ca_agent ON public.ipsec_certificate_authorities USING btree (agent_id);
 
 
 --
--- Name: idx_ipsec_cert_ca; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_cert_ca; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_cert_ca ON public.ipsec_certificates USING btree (ca_id);
 
 
 --
--- Name: idx_ipsec_cert_cn; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_cert_cn; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_cert_cn ON public.ipsec_certificates USING btree (common_name);
 
 
 --
--- Name: idx_ipsec_cert_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_cert_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_cert_expires ON public.ipsec_certificates USING btree (expires_at) WHERE (revoked = false);
 
 
 --
--- Name: idx_ipsec_cert_revoked; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_cert_revoked; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_cert_revoked ON public.ipsec_certificates USING btree (ca_id, revoked) WHERE (revoked = true);
 
 
 --
--- Name: idx_ipsec_cert_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_cert_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_cert_type ON public.ipsec_certificates USING btree (certificate_type);
 
 
 --
--- Name: idx_ipsec_conn_connected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_connected; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_conn_connected ON public.ipsec_connections USING btree (interface_id, is_connected) WHERE (is_connected = true);
 
 
 --
--- Name: idx_ipsec_conn_events_conn; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_events_conn; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ipsec_conn_events_conn ON public.ipsec_connection_events USING btree (connection_id);
 
 
 --
--- Name: idx_ipsec_conn_events_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_events_interface; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ipsec_conn_events_interface ON public.ipsec_connection_events USING btree (interface_id);
 
 
 --
--- Name: idx_ipsec_conn_events_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_events_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ipsec_conn_events_time ON public.ipsec_connection_events USING btree (created_at DESC);
 
 
 --
--- Name: idx_ipsec_conn_events_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_events_type; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ipsec_conn_events_type ON public.ipsec_connection_events USING btree (event_type);
 
 
 --
--- Name: idx_ipsec_conn_health; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_health; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_conn_health ON public.ipsec_connections USING btree (health_status);
 
 
 --
--- Name: idx_ipsec_conn_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_conn_interface ON public.ipsec_connections USING btree (interface_id);
 
 
 --
--- Name: idx_ipsec_conn_remote; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_remote; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_conn_remote ON public.ipsec_connections USING btree (remote_address) WHERE (remote_address IS NOT NULL);
 
 
 --
--- Name: idx_ipsec_conn_templates_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_templates_created_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_conn_templates_created_at ON public.ipsec_connection_templates USING btree (created_at DESC);
 
 
 --
--- Name: idx_ipsec_conn_templates_interface_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_templates_interface_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_conn_templates_interface_id ON public.ipsec_connection_templates USING btree (interface_id);
 
 
 --
--- Name: idx_ipsec_conn_templates_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_templates_name; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_conn_templates_name ON public.ipsec_connection_templates USING btree (template_name);
 
 
 --
--- Name: idx_ipsec_conn_templates_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_templates_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_conn_templates_type ON public.ipsec_connection_templates USING btree (template_type);
 
 
 --
--- Name: idx_ipsec_conn_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_conn_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_conn_user ON public.ipsec_connections USING btree (user_id) WHERE (user_id IS NOT NULL);
 
 
 --
--- Name: idx_ipsec_connections_device_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_connections_device_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_connections_device_type ON public.ipsec_connections USING btree (device_type);
 
 
 --
--- Name: idx_ipsec_daily_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_daily_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_daily_agent_time ON public.ipsec_traffic_metrics_daily USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_ipsec_daily_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_daily_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_daily_interface ON public.ipsec_traffic_metrics_daily USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_ipsec_eap_users_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_eap_users_enabled; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ipsec_eap_users_enabled ON public.ipsec_eap_users USING btree (interface_id, enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_ipsec_eap_users_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_eap_users_interface; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ipsec_eap_users_interface ON public.ipsec_eap_users USING btree (interface_id);
 
 
 --
--- Name: idx_ipsec_events_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_events_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_events_agent ON public.ipsec_control_events USING btree (agent_id);
 
 
 --
--- Name: idx_ipsec_events_connection; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_events_connection; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_events_connection ON public.ipsec_control_events USING btree (connection_id) WHERE (connection_id IS NOT NULL);
 
 
 --
--- Name: idx_ipsec_events_created; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_events_created; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_events_created ON public.ipsec_control_events USING btree (created_at DESC);
 
 
 --
--- Name: idx_ipsec_events_exit; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_events_exit; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_events_exit ON public.ipsec_control_events USING btree (exit_id) WHERE (exit_id IS NOT NULL);
 
 
 --
--- Name: idx_ipsec_events_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_events_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_events_interface ON public.ipsec_control_events USING btree (interface_id) WHERE (interface_id IS NOT NULL);
 
 
 --
--- Name: idx_ipsec_events_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_events_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_events_type ON public.ipsec_control_events USING btree (event_type);
 
 
 --
--- Name: idx_ipsec_exit_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_exit_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_exit_active ON public.ipsec_overlay_exits USING btree (provider_id, is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_ipsec_exit_country; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_exit_country; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_exit_country ON public.ipsec_overlay_exits USING btree (country_code);
 
 
 --
--- Name: idx_ipsec_exit_health; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_exit_health; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_exit_health ON public.ipsec_overlay_exits USING btree (health_status);
 
 
 --
--- Name: idx_ipsec_exit_latency; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_exit_latency; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_exit_latency ON public.ipsec_overlay_exits USING btree (latency_ms) WHERE ((is_active = true) AND (latency_ms IS NOT NULL));
 
 
 --
--- Name: idx_ipsec_exit_namespace; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_exit_namespace; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_exit_namespace ON public.ipsec_overlay_exits USING btree (network_namespace) WHERE (network_namespace IS NOT NULL);
 
 
 --
--- Name: idx_ipsec_exit_provider; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_exit_provider; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_exit_provider ON public.ipsec_overlay_exits USING btree (provider_id);
 
 
 --
--- Name: idx_ipsec_exits_interface_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_exits_interface_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_exits_interface_id ON public.ipsec_overlay_exits USING btree (interface_id) WHERE (interface_id IS NOT NULL);
 
 
 --
--- Name: idx_ipsec_hourly_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_hourly_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_hourly_agent_time ON public.ipsec_traffic_metrics_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_ipsec_hourly_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_hourly_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_hourly_interface ON public.ipsec_traffic_metrics_hourly USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_ipsec_iface_metrics_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_iface_metrics_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ipsec_iface_metrics_agent ON public.ipsec_interface_metrics_timeseries USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_ipsec_interface_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_interface_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_interface_agent ON public.ipsec_interfaces USING btree (agent_id);
 
 
 --
--- Name: idx_ipsec_interface_autostart; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_interface_autostart; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_interface_autostart ON public.ipsec_interfaces USING btree (agent_id, autostart) WHERE (autostart = true);
 
 
 --
--- Name: idx_ipsec_interface_role; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_interface_role; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_interface_role ON public.ipsec_interfaces USING btree (interface_role);
 
 
 --
--- Name: idx_ipsec_interface_running; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_interface_running; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_interface_running ON public.ipsec_interfaces USING btree (agent_id, is_running) WHERE (is_running = true);
 
 
 --
--- Name: idx_ipsec_interface_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_interface_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_interface_status ON public.ipsec_interfaces USING btree (status);
 
 
 --
--- Name: idx_ipsec_provider_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_provider_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_provider_agent ON public.ipsec_overlay_providers USING btree (agent_id);
 
 
 --
--- Name: idx_ipsec_provider_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_provider_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_provider_enabled ON public.ipsec_overlay_providers USING btree (agent_id, enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_ipsec_provider_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_provider_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_provider_type ON public.ipsec_overlay_providers USING btree (provider_type);
 
 
 --
--- Name: idx_ipsec_traffic_ts_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_traffic_ts_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_traffic_ts_agent_time ON public.ipsec_traffic_timeseries USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_ipsec_traffic_ts_connection; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_traffic_ts_connection; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_traffic_ts_connection ON public.ipsec_traffic_timeseries USING btree (connection_name, "time" DESC);
 
 
 --
--- Name: idx_ipsec_traffic_ts_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ipsec_traffic_ts_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ipsec_traffic_ts_interface ON public.ipsec_traffic_timeseries USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_job_log_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_job_log_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_job_log_status ON public.data_retention_job_log USING btree (status, start_time DESC);
 
 
 --
--- Name: idx_job_log_tier; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_job_log_tier; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_job_log_tier ON public.data_retention_job_log USING btree (tier, start_time DESC) WHERE (tier IS NOT NULL);
 
 
 --
--- Name: idx_job_log_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_job_log_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_job_log_time ON public.data_retention_job_log USING btree (start_time DESC);
 
 
 --
--- Name: idx_job_log_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_job_log_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_job_log_type ON public.data_retention_job_log USING btree (job_type, start_time DESC);
 
 
 --
--- Name: idx_nat_creds_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_migration_jobs_created; Type: INDEX; Schema: public; Owner: privycs
+--
+
+CREATE INDEX idx_migration_jobs_created ON public.interface_migration_jobs USING btree (created_at DESC);
+
+
+--
+-- Name: idx_migration_jobs_source; Type: INDEX; Schema: public; Owner: privycs
+--
+
+CREATE INDEX idx_migration_jobs_source ON public.interface_migration_jobs USING btree (source_agent_id);
+
+
+--
+-- Name: idx_migration_jobs_status; Type: INDEX; Schema: public; Owner: privycs
+--
+
+CREATE INDEX idx_migration_jobs_status ON public.interface_migration_jobs USING btree (status);
+
+
+--
+-- Name: idx_migration_jobs_target; Type: INDEX; Schema: public; Owner: privycs
+--
+
+CREATE INDEX idx_migration_jobs_target ON public.interface_migration_jobs USING btree (target_agent_id);
+
+
+--
+-- Name: idx_nat_creds_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_nat_creds_agent ON public.nat_traversal_credentials USING btree (agent_id);
 
 
 --
--- Name: idx_nat_creds_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_nat_creds_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_nat_creds_expires ON public.nat_traversal_credentials USING btree (expires_at);
 
 
 --
--- Name: idx_nat_creds_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_nat_creds_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_nat_creds_user ON public.nat_traversal_credentials USING btree (user_id);
 
 
 --
--- Name: idx_nat_sessions_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_nat_sessions_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_nat_sessions_active ON public.nat_traversal_sessions USING btree (ended_at) WHERE (ended_at IS NULL);
 
 
 --
--- Name: idx_nat_sessions_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_nat_sessions_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_nat_sessions_agent ON public.nat_traversal_sessions USING btree (agent_id);
 
 
 --
--- Name: idx_network_access_audit_action; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_access_audit_action; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_access_audit_action ON public.network_access_audit_log USING btree (action);
 
 
 --
--- Name: idx_network_access_audit_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_access_audit_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_access_audit_agent ON public.network_access_audit_log USING btree (agent_id) WHERE (agent_id IS NOT NULL);
 
 
 --
--- Name: idx_network_access_audit_dest; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_access_audit_dest; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_access_audit_dest ON public.network_access_audit_log USING btree (destination_network_id) WHERE (destination_network_id IS NOT NULL);
 
 
 --
--- Name: idx_network_access_audit_source; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_access_audit_source; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_access_audit_source ON public.network_access_audit_log USING btree (source_ip);
 
 
 --
--- Name: idx_network_access_audit_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_access_audit_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_access_audit_time ON public.network_access_audit_log USING btree (created_at DESC);
 
 
 --
--- Name: idx_network_access_audit_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_access_audit_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_access_audit_user ON public.network_access_audit_log USING btree (user_id) WHERE (user_id IS NOT NULL);
 
 
 --
--- Name: idx_network_group_members_group; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_group_members_group; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_group_members_group ON public.network_group_members USING btree (network_group_id);
 
 
 --
--- Name: idx_network_group_members_network; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_group_members_network; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_group_members_network ON public.network_group_members USING btree (network_id);
 
 
 --
--- Name: idx_network_groups_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_groups_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_groups_active ON public.network_groups USING btree (is_active);
 
 
 --
--- Name: idx_network_groups_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_groups_name; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_groups_name ON public.network_groups USING btree (group_name);
 
 
 --
--- Name: idx_network_metrics_1min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_1min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_1min_agent ON public.network_metrics_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_network_metrics_1min_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_1min_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_1min_interface ON public.network_metrics_1min USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_network_metrics_1min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_1min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_1min_time ON public.network_metrics_1min USING btree ("time" DESC);
 
 
 --
--- Name: idx_network_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_1min_time_only ON public.network_metrics_1min USING btree ("time");
 
 
 --
--- Name: idx_network_metrics_5min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_5min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_5min_agent ON public.network_metrics_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_network_metrics_5min_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_5min_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_5min_interface ON public.network_metrics_5min USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_network_metrics_5min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_5min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_5min_time ON public.network_metrics_5min USING btree ("time" DESC);
 
 
 --
--- Name: idx_network_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_5min_time_only ON public.network_metrics_5min USING btree ("time");
 
 
 --
--- Name: idx_network_metrics_agent_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_agent_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_agent_interface ON public.network_metrics_timeseries USING btree (agent_id, interface_name, "time" DESC);
 
 
 --
--- Name: idx_network_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_network_metrics_daily_time_only ON public.network_metrics_daily USING btree ("time");
 
 
 --
--- Name: idx_network_metrics_hourly_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_hourly_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_hourly_agent ON public.network_metrics_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_network_metrics_hourly_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_hourly_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_hourly_interface ON public.network_metrics_hourly USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_network_metrics_hourly_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_hourly_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_hourly_time ON public.network_metrics_hourly USING btree ("time" DESC);
 
 
 --
--- Name: idx_network_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_hourly_time_only ON public.network_metrics_hourly USING btree ("time");
 
 
 --
--- Name: idx_network_metrics_time_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_time_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_time_agent ON public.network_metrics_timeseries USING btree ("time" DESC, agent_id);
 
 
 --
--- Name: idx_network_metrics_ts_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_network_metrics_ts_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_network_metrics_ts_time ON public.network_metrics_timeseries USING btree ("time");
 
 
 --
--- Name: idx_networks_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_networks_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_networks_active ON public.networks USING btree (is_active, created_at DESC);
 
 
 --
--- Name: idx_networks_cidr; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_networks_cidr; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_networks_cidr ON public.networks USING gist (network_cidr inet_ops);
 
 
 --
--- Name: idx_networks_discovered_by_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_networks_discovered_by_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_networks_discovered_by_agent ON public.networks USING btree (discovered_by_agent) WHERE (discovered_by_agent IS NOT NULL);
 
 
 --
--- Name: idx_networks_location; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_networks_location; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_networks_location ON public.networks USING btree (location) WHERE (is_active = true);
 
 
 --
--- Name: idx_networks_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_networks_name; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_networks_name ON public.networks USING btree (network_name) WHERE (is_active = true);
 
 
 --
--- Name: idx_networks_tags; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_networks_tags; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_networks_tags ON public.networks USING gin (tags);
 
 
 --
--- Name: idx_networks_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_networks_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_networks_type ON public.networks USING btree (network_type) WHERE (is_active = true);
 
 
 --
--- Name: idx_notification_logs_channel; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notification_logs_channel; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_notification_logs_channel ON public.notification_logs USING btree (channel);
 
 
 --
--- Name: idx_notification_logs_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notification_logs_created_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_notification_logs_created_at ON public.notification_logs USING btree (created_at);
 
 
 --
--- Name: idx_notification_logs_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notification_logs_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_notification_logs_status ON public.notification_logs USING btree (status);
 
 
 --
--- Name: idx_notification_logs_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notification_logs_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_notification_logs_type ON public.notification_logs USING btree (notification_type);
 
 
 --
--- Name: idx_notification_logs_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notification_logs_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_notification_logs_user_id ON public.notification_logs USING btree (user_id);
 
 
 --
--- Name: idx_notification_thresholds_preset; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notification_thresholds_preset; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_notification_thresholds_preset ON public.notification_thresholds USING btree (preset_name);
 
 
 --
--- Name: idx_notification_thresholds_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_notification_thresholds_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX idx_notification_thresholds_user ON public.notification_thresholds USING btree (user_id);
 
 
 --
--- Name: idx_oauth_accounts_last_login; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_accounts_last_login; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_accounts_last_login ON public.user_oauth_accounts USING btree (last_login_at);
 
 
 --
--- Name: idx_oauth_accounts_provider_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_accounts_provider_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_accounts_provider_id ON public.user_oauth_accounts USING btree (provider_id);
 
 
 --
--- Name: idx_oauth_accounts_provider_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_accounts_provider_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_accounts_provider_user_id ON public.user_oauth_accounts USING btree (provider_user_id);
 
 
 --
--- Name: idx_oauth_accounts_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_accounts_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_accounts_status ON public.user_oauth_accounts USING btree (account_status);
 
 
 --
--- Name: idx_oauth_accounts_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_accounts_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_accounts_user_id ON public.user_oauth_accounts USING btree (user_id);
 
 
 --
--- Name: idx_oauth_providers_created_by; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_providers_created_by; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_providers_created_by ON public.oauth_providers USING btree (created_by);
 
 
 --
--- Name: idx_oauth_providers_display_order; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_providers_display_order; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_providers_display_order ON public.oauth_providers USING btree (display_order);
 
 
 --
--- Name: idx_oauth_providers_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_providers_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_providers_enabled ON public.oauth_providers USING btree (enabled);
 
 
 --
--- Name: idx_oauth_providers_order; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_providers_order; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_providers_order ON public.oauth_providers USING btree (display_order);
 
 
 --
--- Name: idx_oauth_providers_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_providers_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_providers_type ON public.oauth_providers USING btree (provider_type);
 
 
 --
--- Name: idx_oauth_states_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_states_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_states_expires ON public.oauth_states USING btree (expires_at);
 
 
 --
--- Name: idx_oauth_states_expires_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_states_expires_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_states_expires_at ON public.oauth_states USING btree (expires_at);
 
 
 --
--- Name: idx_oauth_states_provider; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_states_provider; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_states_provider ON public.oauth_states USING btree (provider_id);
 
 
 --
--- Name: idx_oauth_states_provider_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_states_provider_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_states_provider_id ON public.oauth_states USING btree (provider_id);
 
 
 --
--- Name: idx_oauth_states_token; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_states_token; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_states_token ON public.oauth_states USING btree (state_token);
 
 
 --
--- Name: idx_oauth_states_used; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oauth_states_used; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oauth_states_used ON public.oauth_states USING btree (used_at);
 
 
 --
--- Name: idx_oc_connected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oc_connected; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oc_connected ON public.openvpn_clients USING btree (is_connected);
 
 
 --
--- Name: idx_oc_interface_connected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oc_interface_connected; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oc_interface_connected ON public.openvpn_clients USING btree (interface_id, is_connected);
 
 
 --
--- Name: idx_oeh_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oeh_created_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oeh_created_at ON public.overlay_endpoint_history USING btree (created_at DESC);
 
 
 --
--- Name: idx_oeh_event_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oeh_event_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oeh_event_type ON public.overlay_endpoint_history USING btree (event_type, created_at DESC);
 
 
 --
--- Name: idx_oeh_exit_peer_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oeh_exit_peer_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oeh_exit_peer_id ON public.overlay_endpoint_history USING btree (exit_peer_id, created_at DESC) WHERE (exit_peer_id IS NOT NULL);
 
 
 --
--- Name: idx_oeh_peer_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oeh_peer_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oeh_peer_id ON public.overlay_endpoint_history USING btree (peer_id, created_at DESC);
 
 
 --
--- Name: idx_oi_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oi_agent_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oi_agent_id ON public.openvpn_interfaces USING btree (agent_id);
 
 
 --
--- Name: idx_oi_autostart; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oi_autostart; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oi_autostart ON public.openvpn_interfaces USING btree (autostart) WHERE (autostart = true);
 
 
 --
--- Name: idx_oi_role; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oi_role; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oi_role ON public.openvpn_interfaces USING btree (interface_role);
 
 
 --
--- Name: idx_oi_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_oi_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_oi_status ON public.openvpn_interfaces USING btree (status);
 
 
 --
--- Name: idx_openvpn_1min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_1min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_1min_agent_time ON public.openvpn_traffic_metrics_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_openvpn_1min_cn; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_1min_cn; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_1min_cn ON public.openvpn_traffic_metrics_1min USING btree (common_name, "time" DESC);
 
 
 --
--- Name: idx_openvpn_1min_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_1min_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_1min_interface ON public.openvpn_traffic_metrics_1min USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_openvpn_5min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_5min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_5min_agent_time ON public.openvpn_traffic_metrics_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_openvpn_5min_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_5min_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_5min_interface ON public.openvpn_traffic_metrics_5min USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_openvpn_ca_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_ca_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_ca_agent ON public.openvpn_certificate_authorities USING btree (agent_id);
 
 
 --
--- Name: idx_openvpn_client_events_client; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_client_events_client; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_client_events_client ON public.openvpn_client_events USING btree (client_id);
 
 
 --
--- Name: idx_openvpn_client_events_cn; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_client_events_cn; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_client_events_cn ON public.openvpn_client_events USING btree (common_name);
 
 
 --
--- Name: idx_openvpn_client_events_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_client_events_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_client_events_interface ON public.openvpn_client_events USING btree (interface_id);
 
 
 --
--- Name: idx_openvpn_client_events_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_client_events_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_client_events_time ON public.openvpn_client_events USING btree (created_at DESC);
 
 
 --
--- Name: idx_openvpn_client_events_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_client_events_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_client_events_type ON public.openvpn_client_events USING btree (event_type);
 
 
 --
--- Name: idx_openvpn_client_templates_interface_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_client_templates_interface_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_openvpn_client_templates_interface_id ON public.openvpn_client_templates USING btree (interface_id);
 
 
 --
--- Name: idx_openvpn_client_templates_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_client_templates_name; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_openvpn_client_templates_name ON public.openvpn_client_templates USING btree (template_name);
 
 
 --
--- Name: idx_openvpn_client_templates_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_client_templates_type; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_openvpn_client_templates_type ON public.openvpn_client_templates USING btree (client_type);
 
 
 --
--- Name: idx_openvpn_clients_connected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_clients_connected; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_clients_connected ON public.openvpn_clients USING btree (interface_id, is_connected) WHERE (is_connected = true);
 
 
 --
--- Name: idx_openvpn_clients_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_clients_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_clients_interface ON public.openvpn_clients USING btree (interface_id);
 
 
 --
--- Name: idx_openvpn_clients_revoked; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_clients_revoked; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_clients_revoked ON public.openvpn_clients USING btree (certificate_revoked);
 
 
 --
--- Name: idx_openvpn_clients_template; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_clients_template; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_clients_template ON public.openvpn_clients USING btree (template_id) WHERE (template_id IS NOT NULL);
 
 
 --
--- Name: idx_openvpn_control_events_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_control_events_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_control_events_agent ON public.openvpn_control_events USING btree (agent_id);
 
 
 --
--- Name: idx_openvpn_control_events_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_control_events_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_control_events_interface ON public.openvpn_control_events USING btree (interface_id);
 
 
 --
--- Name: idx_openvpn_control_events_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_control_events_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_control_events_time ON public.openvpn_control_events USING btree (created_at DESC);
 
 
 --
--- Name: idx_openvpn_control_events_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_control_events_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_control_events_type ON public.openvpn_control_events USING btree (event_type);
 
 
 --
--- Name: idx_openvpn_daily_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_daily_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_daily_agent_time ON public.openvpn_traffic_metrics_daily USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_openvpn_daily_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_daily_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_daily_interface ON public.openvpn_traffic_metrics_daily USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_openvpn_exits_interface_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_exits_interface_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_exits_interface_id ON public.openvpn_overlay_exits USING btree (interface_id) WHERE (interface_id IS NOT NULL);
 
 
 --
--- Name: idx_openvpn_hourly_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_hourly_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_hourly_agent_time ON public.openvpn_traffic_metrics_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_openvpn_hourly_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_hourly_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_hourly_interface ON public.openvpn_traffic_metrics_hourly USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_openvpn_interface_metrics_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_interface_metrics_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_interface_metrics_agent ON public.openvpn_interface_metrics_timeseries USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_openvpn_interfaces_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_interfaces_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_interfaces_agent ON public.openvpn_interfaces USING btree (agent_id);
 
 
 --
--- Name: idx_openvpn_interfaces_autostart; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_interfaces_autostart; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_interfaces_autostart ON public.openvpn_interfaces USING btree (agent_id, autostart) WHERE (autostart = true);
 
 
 --
--- Name: idx_openvpn_interfaces_ca; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_interfaces_ca; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_interfaces_ca ON public.openvpn_interfaces USING btree (ca_id);
 
 
 --
--- Name: idx_openvpn_interfaces_config_mtime; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_interfaces_config_mtime; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_interfaces_config_mtime ON public.openvpn_interfaces USING btree (agent_id, config_file_mtime);
 
 
 --
--- Name: idx_openvpn_interfaces_role; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_interfaces_role; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_interfaces_role ON public.openvpn_interfaces USING btree (interface_role);
 
 
 --
--- Name: idx_openvpn_interfaces_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_interfaces_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_interfaces_status ON public.openvpn_interfaces USING btree (status);
 
 
 --
--- Name: idx_openvpn_interfaces_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_interfaces_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_interfaces_type ON public.openvpn_interfaces USING btree (interface_type);
 
 
 --
--- Name: idx_openvpn_servers_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_servers_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_servers_agent ON public.openvpn_servers USING btree (agent_id);
 
 
 --
--- Name: idx_openvpn_servers_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_servers_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_servers_status ON public.openvpn_servers USING btree (status);
 
 
 --
--- Name: idx_openvpn_traffic_ts_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_traffic_ts_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_traffic_ts_agent_time ON public.openvpn_traffic_timeseries USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_openvpn_traffic_ts_cn; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_traffic_ts_cn; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_traffic_ts_cn ON public.openvpn_traffic_timeseries USING btree (common_name, "time" DESC);
 
 
 --
--- Name: idx_openvpn_traffic_ts_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_openvpn_traffic_ts_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_openvpn_traffic_ts_interface ON public.openvpn_traffic_timeseries USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_opie_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_opie_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_opie_enabled ON public.overlay_provider_interface_exits USING btree (interface_id, interface_vpn_type, enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_opie_exit; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_opie_exit; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_opie_exit ON public.overlay_provider_interface_exits USING btree (exit_id, exit_vpn_type);
 
 
 --
--- Name: idx_opie_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_opie_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_opie_interface ON public.overlay_provider_interface_exits USING btree (interface_id, interface_vpn_type);
 
 
 --
--- Name: idx_opie_priority; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_opie_priority; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_opie_priority ON public.overlay_provider_interface_exits USING btree (interface_id, interface_vpn_type, priority, weight) WHERE (enabled = true);
 
 
 --
--- Name: idx_ospl_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ospl_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ospl_active ON public.overlay_shield_provider_links USING btree (link_status) WHERE ((link_status)::text = 'active'::text);
 
 
 --
--- Name: idx_ospl_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ospl_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ospl_agent ON public.overlay_shield_provider_links USING btree (shield_agent_id);
 
 
 --
--- Name: idx_ospl_provider_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ospl_provider_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ospl_provider_agent ON public.overlay_shield_provider_links USING btree (provider_agent_id);
 
 
 --
--- Name: idx_ospl_provider_ovpn; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ospl_provider_ovpn; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ospl_provider_ovpn ON public.overlay_shield_provider_links USING btree (provider_ovpn_exit_id) WHERE ((provider_type)::text = 'openvpn'::text);
 
 
 --
--- Name: idx_ospl_provider_wg; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ospl_provider_wg; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ospl_provider_wg ON public.overlay_shield_provider_links USING btree (provider_wg_peer_id) WHERE ((provider_type)::text = 'wireguard'::text);
 
 
 --
--- Name: idx_ospl_shield; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ospl_shield; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ospl_shield ON public.overlay_shield_provider_links USING btree (shield_interface_id, shield_interface_type);
 
 
 --
--- Name: idx_ospl_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ospl_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ospl_status ON public.overlay_shield_provider_links USING btree (link_status);
 
 
 --
--- Name: idx_overlay_bypass_networks_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_overlay_bypass_networks_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_overlay_bypass_networks_interface ON public.overlay_bypass_networks USING btree (interface_id) WHERE (enabled = true);
 
 
 --
--- Name: idx_overlay_import_jobs_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_overlay_import_jobs_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_overlay_import_jobs_agent ON public.overlay_import_jobs USING btree (agent_id);
 
 
 --
--- Name: idx_overlay_import_jobs_created; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_overlay_import_jobs_created; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_overlay_import_jobs_created ON public.overlay_import_jobs USING btree (created_at DESC);
 
 
 --
--- Name: idx_overlay_import_jobs_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_overlay_import_jobs_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_overlay_import_jobs_status ON public.overlay_import_jobs USING btree (status);
 
 
 --
--- Name: idx_overlay_routing_policy_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_overlay_routing_policy_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_overlay_routing_policy_interface ON public.overlay_routing_policies USING btree (interface_id);
 
 
 --
--- Name: idx_overlay_routing_policy_strategy; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_overlay_routing_policy_strategy; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_overlay_routing_policy_strategy ON public.overlay_routing_policies USING btree (selection_strategy);
 
 
 --
--- Name: idx_ovpn_connections_client; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_connections_client; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_connections_client ON public.openvpn_connections USING btree (client_name);
 
 
 --
--- Name: idx_ovpn_connections_server; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_connections_server; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_connections_server ON public.openvpn_connections USING btree (server_id, connected_at DESC);
 
 
 --
--- Name: idx_ovpn_exit_templates_autostart; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_exit_templates_autostart; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ovpn_exit_templates_autostart ON public.openvpn_overlay_exit_templates USING btree (autostart) WHERE (autostart = true);
 
 
 --
--- Name: idx_ovpn_exit_templates_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_exit_templates_name; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ovpn_exit_templates_name ON public.openvpn_overlay_exit_templates USING btree (template_name);
 
 
 --
--- Name: idx_ovpn_exit_templates_provider; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_exit_templates_provider; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ovpn_exit_templates_provider ON public.openvpn_overlay_exit_templates USING btree (provider_id);
 
 
 --
--- Name: idx_ovpn_exit_templates_routing; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_exit_templates_routing; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_ovpn_exit_templates_routing ON public.openvpn_overlay_exit_templates USING btree (routing_mode);
 
 
 --
--- Name: idx_ovpn_exits_template; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_exits_template; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_exits_template ON public.openvpn_overlay_exits USING btree (template_id);
 
 
 --
--- Name: idx_ovpn_overlay_client_peers_cn; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_client_peers_cn; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_client_peers_cn ON public.openvpn_overlay_client_peers USING btree (common_name);
 
 
 --
--- Name: idx_ovpn_overlay_client_peers_connected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_client_peers_connected; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_client_peers_connected ON public.openvpn_overlay_client_peers USING btree (is_connected) WHERE (is_connected = true);
 
 
 --
--- Name: idx_ovpn_overlay_client_peers_country; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_client_peers_country; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_client_peers_country ON public.openvpn_overlay_client_peers USING btree (client_country_code) WHERE (client_country_code IS NOT NULL);
 
 
 --
--- Name: idx_ovpn_overlay_client_peers_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_client_peers_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_client_peers_interface ON public.openvpn_overlay_client_peers USING btree (client_interface_id);
 
 
 --
--- Name: idx_ovpn_overlay_clients_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_clients_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_clients_agent ON public.openvpn_overlay_clients USING btree (agent_id);
 
 
 --
--- Name: idx_ovpn_overlay_clients_autostart; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_clients_autostart; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_clients_autostart ON public.openvpn_overlay_clients USING btree (autostart) WHERE (autostart = true);
 
 
 --
--- Name: idx_ovpn_overlay_clients_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_clients_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_clients_enabled ON public.openvpn_overlay_clients USING btree (agent_id, enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_ovpn_overlay_clients_running; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_clients_running; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_clients_running ON public.openvpn_overlay_clients USING btree (is_running) WHERE (is_running = true);
 
 
 --
--- Name: idx_ovpn_overlay_exits_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_exits_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_exits_active ON public.openvpn_overlay_exits USING btree (is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_ovpn_overlay_exits_autostart; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_exits_autostart; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_exits_autostart ON public.openvpn_overlay_exits USING btree (autostart) WHERE (autostart = true);
 
 
 --
--- Name: idx_ovpn_overlay_exits_geo; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_exits_geo; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_exits_geo ON public.openvpn_overlay_exits USING btree (country_code, city);
 
 
 --
--- Name: idx_ovpn_overlay_exits_health; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_exits_health; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_exits_health ON public.openvpn_overlay_exits USING btree (health_status) WHERE (is_active = true);
 
 
 --
--- Name: idx_ovpn_overlay_exits_latency; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_exits_latency; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_exits_latency ON public.openvpn_overlay_exits USING btree (latency_ms) WHERE ((health_status)::text = 'healthy'::text);
 
 
 --
--- Name: idx_ovpn_overlay_exits_namespace; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_exits_namespace; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_exits_namespace ON public.openvpn_overlay_exits USING btree (network_namespace) WHERE (network_namespace IS NOT NULL);
 
 
 --
--- Name: idx_ovpn_overlay_exits_provider; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_exits_provider; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_exits_provider ON public.openvpn_overlay_exits USING btree (provider_id);
 
 
 --
--- Name: idx_ovpn_overlay_providers_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_providers_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_providers_agent ON public.openvpn_overlay_providers USING btree (agent_id);
 
 
 --
--- Name: idx_ovpn_overlay_providers_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_providers_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_providers_enabled ON public.openvpn_overlay_providers USING btree (agent_id, enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_ovpn_overlay_providers_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_ovpn_overlay_providers_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_ovpn_overlay_providers_type ON public.openvpn_overlay_providers USING btree (provider_type);
 
 
 --
--- Name: idx_passkey_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_passkey_created_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_passkey_created_at ON public.user_passkeys USING btree (created_at);
 
 
 --
--- Name: idx_passkey_credential_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_passkey_credential_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_passkey_credential_id ON public.user_passkeys USING btree (credential_id);
 
 
 --
--- Name: idx_passkey_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_passkey_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_passkey_user_id ON public.user_passkeys USING btree (user_id);
 
 
 --
--- Name: idx_peer_1min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_1min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_1min_agent_time ON public.peer_traffic_metrics_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_peer_1min_interface_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_1min_interface_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_1min_interface_time ON public.peer_traffic_metrics_1min USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: idx_peer_1min_peer_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_1min_peer_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_1min_peer_time ON public.peer_traffic_metrics_1min USING btree (peer_public_key, "time" DESC);
 
 
 --
--- Name: idx_peer_5min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_5min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_5min_agent_time ON public.peer_traffic_metrics_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_peer_5min_peer_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_5min_peer_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_5min_peer_time ON public.peer_traffic_metrics_5min USING btree (peer_public_key, "time" DESC);
 
 
 --
--- Name: idx_peer_bypass_networks_openvpn; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_bypass_networks_openvpn; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_bypass_networks_openvpn ON public.peer_bypass_networks USING btree (openvpn_client_id) WHERE ((openvpn_client_id IS NOT NULL) AND (enabled = true));
 
 
 --
--- Name: idx_peer_bypass_networks_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_bypass_networks_peer; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_bypass_networks_peer ON public.peer_bypass_networks USING btree (peer_id) WHERE (enabled = true);
 
 
 --
--- Name: idx_peer_bypass_networks_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_bypass_networks_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_bypass_networks_type ON public.peer_bypass_networks USING btree (network_type);
 
 
 --
--- Name: idx_peer_hourly_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_hourly_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_hourly_agent_time ON public.peer_traffic_metrics_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_peer_hourly_peer_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_hourly_peer_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_hourly_peer_time ON public.peer_traffic_metrics_hourly USING btree (peer_public_key, "time" DESC);
 
 
 --
--- Name: idx_peer_routing_rules_client_protocol; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_client_protocol; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_routing_rules_client_protocol ON public.peer_routing_rules USING btree (client_protocol);
 
 
 --
--- Name: idx_peer_routing_rules_country; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_country; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_routing_rules_country ON public.peer_routing_rules USING btree (peer_country_code) WHERE (peer_country_code IS NOT NULL);
 
 
 --
--- Name: idx_peer_routing_rules_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_routing_rules_interface ON public.peer_routing_rules USING btree (server_interface_id);
 
 
 --
--- Name: idx_peer_routing_rules_ipsec_connection; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_ipsec_connection; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_routing_rules_ipsec_connection ON public.peer_routing_rules USING btree (ipsec_connection_id) WHERE (ipsec_connection_id IS NOT NULL);
 
 
 --
--- Name: idx_peer_routing_rules_ipsec_exit; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_ipsec_exit; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_routing_rules_ipsec_exit ON public.peer_routing_rules USING btree (ipsec_overlay_exit_id) WHERE (ipsec_overlay_exit_id IS NOT NULL);
 
 
 --
--- Name: idx_peer_routing_rules_openvpn_client; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_openvpn_client; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_routing_rules_openvpn_client ON public.peer_routing_rules USING btree (openvpn_client_id) WHERE (openvpn_client_id IS NOT NULL);
 
 
 --
--- Name: idx_peer_routing_rules_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_peer; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_routing_rules_peer ON public.peer_routing_rules USING btree (peer_id) WHERE (peer_id IS NOT NULL);
 
 
 --
--- Name: idx_peer_routing_rules_unique_country; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_unique_country; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX idx_peer_routing_rules_unique_country ON public.peer_routing_rules USING btree (server_interface_id, peer_country_code) WHERE ((peer_country_code IS NOT NULL) AND (enabled = true));
 
 
 --
--- Name: idx_peer_routing_rules_unique_ipsec; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_unique_ipsec; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX idx_peer_routing_rules_unique_ipsec ON public.peer_routing_rules USING btree (ipsec_connection_id) WHERE ((ipsec_connection_id IS NOT NULL) AND (enabled = true));
 
 
 --
--- Name: idx_peer_routing_rules_unique_openvpn; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_unique_openvpn; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX idx_peer_routing_rules_unique_openvpn ON public.peer_routing_rules USING btree (openvpn_client_id) WHERE ((openvpn_client_id IS NOT NULL) AND (enabled = true));
 
 
 --
--- Name: idx_peer_routing_rules_unique_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_routing_rules_unique_peer; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX idx_peer_routing_rules_unique_peer ON public.peer_routing_rules USING btree (server_interface_id, peer_id) WHERE ((peer_id IS NOT NULL) AND (enabled = true));
 
 
 --
--- Name: idx_peer_state_change; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_state_change; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_state_change ON public.peer_connection_state USING btree (last_state_change DESC);
 
 
 --
--- Name: idx_peer_state_connected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_state_connected; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_state_connected ON public.peer_connection_state USING btree (is_connected);
 
 
 --
--- Name: idx_peer_templates_interface_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_templates_interface_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_templates_interface_id ON public.peer_templates USING btree (interface_id);
 
 
 --
--- Name: idx_peer_templates_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_templates_name; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_templates_name ON public.peer_templates USING btree (template_name);
 
 
 --
--- Name: idx_peer_traffic_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_traffic_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_traffic_metrics_1min_time_only ON public.peer_traffic_metrics_1min USING btree ("time");
 
 
 --
--- Name: idx_peer_traffic_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_traffic_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_traffic_metrics_5min_time_only ON public.peer_traffic_metrics_5min USING btree ("time");
 
 
 --
--- Name: idx_peer_traffic_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_traffic_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_peer_traffic_metrics_daily_time_only ON public.peer_traffic_metrics_daily USING btree ("time");
 
 
 --
--- Name: idx_peer_traffic_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_traffic_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_traffic_metrics_hourly_time_only ON public.peer_traffic_metrics_hourly USING btree ("time");
 
 
 --
--- Name: idx_peer_traffic_metrics_pubkey_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_traffic_metrics_pubkey_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_traffic_metrics_pubkey_timestamp ON public.peer_traffic_metrics USING btree (peer_public_key, "timestamp" DESC);
 
 
 --
--- Name: idx_peer_traffic_metrics_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_traffic_metrics_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_traffic_metrics_time ON public.peer_traffic_metrics USING btree ("timestamp");
 
 
 --
--- Name: idx_peer_traffic_metrics_time_series; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_traffic_metrics_time_series; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_traffic_metrics_time_series ON public.peer_traffic_metrics USING btree (agent_id, interface_name, peer_public_key, "timestamp");
 
 
 --
--- Name: idx_peer_traffic_metrics_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peer_traffic_metrics_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peer_traffic_metrics_timestamp ON public.peer_traffic_metrics USING btree ("timestamp");
 
 
 --
--- Name: idx_peers_client_country; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peers_client_country; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peers_client_country ON public.wireguard_peers USING btree (client_country_code) WHERE (client_country_code IS NOT NULL);
 
 
 --
--- Name: idx_peers_geo_country; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peers_geo_country; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peers_geo_country ON public.wireguard_peers USING btree (geo_country_code) WHERE (geo_country_code IS NOT NULL);
 
 
 --
--- Name: idx_peers_geo_location; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peers_geo_location; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peers_geo_location ON public.wireguard_peers USING btree (geo_latitude, geo_longitude) WHERE ((geo_latitude IS NOT NULL) AND (geo_longitude IS NOT NULL));
 
 
 --
--- Name: idx_peers_geo_updated; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peers_geo_updated; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peers_geo_updated ON public.wireguard_peers USING btree (geo_updated_at) WHERE (geo_updated_at IS NOT NULL);
 
 
 --
--- Name: idx_peers_last_seen_ip; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peers_last_seen_ip; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peers_last_seen_ip ON public.wireguard_peers USING btree (last_seen_ip) WHERE (last_seen_ip IS NOT NULL);
 
 
 --
--- Name: idx_peers_overlay_autostart; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_peers_overlay_autostart; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_peers_overlay_autostart ON public.wireguard_peers USING btree (interface_id, overlay_autostart) WHERE (overlay_autostart = true);
 
 
 --
--- Name: idx_posture_history_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_posture_history_agent_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_posture_history_agent_time ON public.posture_report_history USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_posture_policies_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_posture_policies_enabled; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_posture_policies_enabled ON public.posture_policies USING btree (enabled);
 
 
 --
--- Name: idx_posture_policy_rules_policy; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_posture_policy_rules_policy; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_posture_policy_rules_policy ON public.posture_policy_rules USING btree (policy_id);
 
 
 --
--- Name: idx_posture_reports_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_posture_reports_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_posture_reports_agent ON public.posture_reports USING btree (agent_id);
 
 
 --
--- Name: idx_posture_reports_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_posture_reports_status; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_posture_reports_status ON public.posture_reports USING btree (compliance_status);
 
 
 --
--- Name: idx_retention_config_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_retention_config_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_retention_config_active ON public.data_retention_config USING btree (created_at DESC) WHERE (enabled = true);
 
 
 --
--- Name: idx_retention_policies_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_retention_policies_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_retention_policies_enabled ON public.data_retention_policies USING btree (enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_retention_policies_table_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_retention_policies_table_name; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_retention_policies_table_name ON public.data_retention_policies USING btree (table_name);
 
 
 --
--- Name: idx_route_assignment_history_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_assignment_history_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_assignment_history_agent ON public.route_assignment_history USING btree (agent_id, changed_at DESC) WHERE (agent_id IS NOT NULL);
 
 
 --
--- Name: idx_route_assignment_history_assignment; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_assignment_history_assignment; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_assignment_history_assignment ON public.route_assignment_history USING btree (route_assignment_id, changed_at DESC);
 
 
 --
--- Name: idx_route_assignment_history_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_assignment_history_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_assignment_history_time ON public.route_assignment_history USING btree (changed_at DESC);
 
 
 --
--- Name: idx_route_assignments_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_assignments_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_assignments_agent ON public.route_assignments USING btree (agent_id) WHERE ((enabled = true) AND (target_type = 'agent'::public.assignment_target_type));
 
 
 --
--- Name: idx_route_assignments_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_assignments_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_assignments_enabled ON public.route_assignments USING btree (enabled, created_at DESC);
 
 
 --
--- Name: idx_route_assignments_group; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_assignments_group; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_assignments_group ON public.route_assignments USING btree (agent_group_id) WHERE ((enabled = true) AND (target_type = 'agent_group'::public.assignment_target_type));
 
 
 --
--- Name: idx_route_assignments_template; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_assignments_template; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_assignments_template ON public.route_assignments USING btree (route_template_id) WHERE (enabled = true);
 
 
 --
--- Name: idx_route_templates_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_templates_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_templates_active ON public.route_templates USING btree (is_active, created_at DESC);
 
 
 --
--- Name: idx_route_templates_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_templates_name; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_templates_name ON public.route_templates USING btree (template_name) WHERE (is_active = true);
 
 
 --
--- Name: idx_route_templates_network; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_templates_network; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_templates_network ON public.route_templates USING btree (destination_network_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_route_templates_table; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_templates_table; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_templates_table ON public.route_templates USING btree (routing_table_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_route_templates_tags; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_route_templates_tags; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_route_templates_tags ON public.route_templates USING gin (tags);
 
 
 --
--- Name: idx_routing_agent_routes_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_agent_routes_agent_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_routing_agent_routes_agent_id ON public.routing_agent_routes USING btree (agent_id);
 
 
 --
--- Name: idx_routing_agent_routes_destination; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_agent_routes_destination; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_routing_agent_routes_destination ON public.routing_agent_routes USING btree (destination_cidr);
 
 
 --
--- Name: idx_routing_agent_routes_last_seen; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_agent_routes_last_seen; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_routing_agent_routes_last_seen ON public.routing_agent_routes USING btree (last_seen);
 
 
 --
--- Name: idx_routing_agent_routes_manageable; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_agent_routes_manageable; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_routing_agent_routes_manageable ON public.routing_agent_routes USING btree (is_manageable);
 
 
 --
--- Name: idx_routing_events_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_events_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_events_agent ON public.routing_events USING btree (agent_id);
 
 
 --
--- Name: idx_routing_events_created; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_events_created; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_events_created ON public.routing_events USING btree (created_at);
 
 
 --
--- Name: idx_routing_events_exit_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_events_exit_peer; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_events_exit_peer ON public.routing_events USING btree (exit_peer_id);
 
 
 --
--- Name: idx_routing_events_openvpn_client; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_events_openvpn_client; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_events_openvpn_client ON public.routing_events USING btree (openvpn_client_id) WHERE (openvpn_client_id IS NOT NULL);
 
 
 --
--- Name: idx_routing_events_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_events_peer; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_events_peer ON public.routing_events USING btree (peer_id);
 
 
 --
--- Name: idx_routing_events_policy; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_events_policy; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_events_policy ON public.routing_events USING btree (routing_policy);
 
 
 --
--- Name: idx_routing_events_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_events_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_events_type ON public.routing_events USING btree (event_type);
 
 
 --
--- Name: idx_routing_policies_current_provider; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_policies_current_provider; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_policies_current_provider ON public.overlay_routing_policies USING btree (current_provider_id);
 
 
 --
--- Name: idx_routing_sync_log_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_sync_log_agent_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_sync_log_agent_id ON public.routing_sync_log USING btree (agent_id);
 
 
 --
--- Name: idx_routing_sync_log_agent_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_sync_log_agent_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_sync_log_agent_timestamp ON public.routing_sync_log USING btree (agent_id, sync_timestamp DESC);
 
 
 --
--- Name: idx_routing_sync_log_stale_check; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_sync_log_stale_check; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_sync_log_stale_check ON public.routing_sync_log USING btree (agent_id, sync_timestamp) WHERE (success = true);
 
 
 --
--- Name: idx_routing_sync_log_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_routing_sync_log_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_routing_sync_log_timestamp ON public.routing_sync_log USING btree (sync_timestamp DESC);
 
 
 --
--- Name: idx_s2s_links_agents; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_s2s_links_agents; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_s2s_links_agents ON public.site_to_site_links USING btree (site_a_agent_id, site_b_agent_id);
 
 
 --
--- Name: idx_security_common_1min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_common_1min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_common_1min_agent_time ON public.security_metrics_common_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_security_common_1min_source_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_common_1min_source_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_common_1min_source_time ON public.security_metrics_common_1min USING btree (source, "time" DESC);
 
 
 --
--- Name: idx_security_common_1min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_common_1min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_common_1min_time ON public.security_metrics_common_1min USING btree ("time" DESC);
 
 
 --
--- Name: idx_security_common_5min_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_common_5min_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_common_5min_agent_time ON public.security_metrics_common_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_security_common_5min_source_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_common_5min_source_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_common_5min_source_time ON public.security_metrics_common_5min USING btree (source, "time" DESC);
 
 
 --
--- Name: idx_security_common_5min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_common_5min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_common_5min_time ON public.security_metrics_common_5min USING btree ("time" DESC);
 
 
 --
--- Name: idx_security_common_hourly_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_common_hourly_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_common_hourly_agent_time ON public.security_metrics_common_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_security_common_hourly_source_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_common_hourly_source_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_common_hourly_source_time ON public.security_metrics_common_hourly USING btree (source, "time" DESC);
 
 
 --
--- Name: idx_security_common_hourly_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_common_hourly_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_common_hourly_time ON public.security_metrics_common_hourly USING btree ("time" DESC);
 
 
 --
--- Name: idx_security_metrics_source_specific_1min_server; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_metrics_source_specific_1min_server; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_metrics_source_specific_1min_server ON public.security_metrics_source_specific_1min USING btree (server_id, "time" DESC);
 
 
 --
--- Name: idx_security_metrics_source_specific_1min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_metrics_source_specific_1min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_metrics_source_specific_1min_time ON public.security_metrics_source_specific_1min USING btree ("time" DESC);
 
 
 --
--- Name: idx_security_metrics_source_specific_5min_server; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_metrics_source_specific_5min_server; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_metrics_source_specific_5min_server ON public.security_metrics_source_specific_5min USING btree (server_id, "time" DESC);
 
 
 --
--- Name: idx_security_metrics_source_specific_5min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_metrics_source_specific_5min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_metrics_source_specific_5min_time ON public.security_metrics_source_specific_5min USING btree ("time" DESC);
 
 
 --
--- Name: idx_security_metrics_source_specific_hourly_server; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_metrics_source_specific_hourly_server; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_metrics_source_specific_hourly_server ON public.security_metrics_source_specific_hourly USING btree (server_id, "time" DESC);
 
 
 --
--- Name: idx_security_metrics_source_specific_hourly_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_security_metrics_source_specific_hourly_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_security_metrics_source_specific_hourly_time ON public.security_metrics_source_specific_hourly USING btree ("time" DESC);
 
 
 --
--- Name: idx_server_metrics_1min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_1min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_1min_agent ON public.server_metrics_1min USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_1min_server; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_1min_server; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_1min_server ON public.server_metrics_1min USING btree (server_id, "timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_1min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_1min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_1min_time ON public.server_metrics_1min USING btree ("timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_1min_ts_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_1min_ts_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_1min_ts_only ON public.server_metrics_1min USING btree ("timestamp");
 
 
 --
--- Name: idx_server_metrics_5min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_5min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_5min_agent ON public.server_metrics_5min USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_5min_server; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_5min_server; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_5min_server ON public.server_metrics_5min USING btree (server_id, "timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_5min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_5min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_5min_time ON public.server_metrics_5min USING btree ("timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_5min_ts_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_5min_ts_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_5min_ts_only ON public.server_metrics_5min USING btree ("timestamp");
 
 
 --
--- Name: idx_server_metrics_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_agent_time ON public.server_metrics_timeseries USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_daily_ts_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_daily_ts_only; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_server_metrics_daily_ts_only ON public.server_metrics_daily USING btree ("timestamp");
 
 
 --
--- Name: idx_server_metrics_hostname_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_hostname_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_hostname_time ON public.server_metrics_timeseries USING btree (hostname, "timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_hourly_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_hourly_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_hourly_agent ON public.server_metrics_hourly USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_hourly_server; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_hourly_server; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_hourly_server ON public.server_metrics_hourly USING btree (server_id, "timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_hourly_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_hourly_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_hourly_time ON public.server_metrics_hourly USING btree ("timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_hourly_ts_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_hourly_ts_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_hourly_ts_only ON public.server_metrics_hourly USING btree ("timestamp");
 
 
 --
--- Name: idx_server_metrics_latest; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_latest; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_latest ON public.server_metrics_timeseries USING btree (server_id, "timestamp" DESC);
 
 
 --
--- Name: idx_server_metrics_time_range; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_metrics_time_range; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_metrics_time_range ON public.server_metrics_timeseries USING btree ("timestamp" DESC, server_id);
 
 
 --
--- Name: idx_server_routing_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_routing_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_routing_interface ON public.server_routing_links USING btree (interface_id);
 
 
 --
--- Name: idx_server_routing_priority; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_routing_priority; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_routing_priority ON public.server_routing_links USING btree (interface_id, priority);
 
 
 --
--- Name: idx_server_routing_provider; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_server_routing_provider; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_server_routing_provider ON public.server_routing_links USING btree (provider_id);
 
 
 --
--- Name: idx_services_dns; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_services_dns; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_services_dns ON public.services USING btree (dns_name) WHERE (is_active = true);
 
 
 --
--- Name: idx_services_health; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_services_health; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_services_health ON public.services USING btree (health_status) WHERE (is_active = true);
 
 
 --
--- Name: idx_services_network; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_services_network; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_services_network ON public.services USING btree (network_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_services_tags; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_services_tags; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_services_tags ON public.services USING gin (tags);
 
 
 --
--- Name: idx_sessions_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sessions_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sessions_expires ON public.user_sessions USING btree (expires_at);
 
 
 --
--- Name: idx_sessions_refresh_token; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sessions_refresh_token; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sessions_refresh_token ON public.user_sessions USING btree (refresh_token);
 
 
 --
--- Name: idx_sessions_token; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sessions_token; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sessions_token ON public.user_sessions USING btree (session_token);
 
 
 --
--- Name: idx_sessions_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sessions_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sessions_user_id ON public.user_sessions USING btree (user_id);
 
 
 --
--- Name: idx_shield_connections_active_composite; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_shield_connections_active_composite; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_shield_connections_active_composite ON public.overlay_shield_connections USING btree (interface_id, connection_status, updated_at DESC) WHERE ((connection_status)::text = 'active'::text);
 
 
 --
--- Name: idx_shield_connections_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_shield_connections_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_shield_connections_agent ON public.overlay_shield_connections USING btree (agent_id);
 
 
 --
--- Name: idx_shield_connections_client_geo; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_shield_connections_client_geo; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_shield_connections_client_geo ON public.overlay_shield_connections USING btree (client_latitude, client_longitude) WHERE ((client_latitude IS NOT NULL) AND (client_longitude IS NOT NULL));
 
 
 --
--- Name: idx_shield_connections_exit_geo; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_shield_connections_exit_geo; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_shield_connections_exit_geo ON public.overlay_shield_connections USING btree (exit_latitude, exit_longitude) WHERE ((exit_latitude IS NOT NULL) AND (exit_longitude IS NOT NULL));
 
 
 --
--- Name: idx_shield_connections_latency; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_shield_connections_latency; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_shield_connections_latency ON public.overlay_shield_connections USING btree (latency_ms) WHERE ((latency_ms IS NOT NULL) AND ((connection_status)::text = 'active'::text));
 
 
 --
--- Name: idx_shield_connections_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_shield_connections_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_shield_connections_status ON public.overlay_shield_connections USING btree (connection_status) WHERE ((connection_status)::text = 'active'::text);
 
 
 --
--- Name: idx_shield_connections_updated; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_shield_connections_updated; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_shield_connections_updated ON public.overlay_shield_connections USING btree (updated_at DESC);
 
 
 --
--- Name: idx_site_gateway_latency_1min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_gateway_latency_1min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_gateway_latency_1min_time_only ON public.site_gateway_latency_1min USING btree ("time");
 
 
 --
--- Name: idx_site_gateway_latency_5min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_gateway_latency_5min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_gateway_latency_5min_time_only ON public.site_gateway_latency_5min USING btree ("time");
 
 
 --
--- Name: idx_site_gateway_latency_agent_site; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_gateway_latency_agent_site; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_gateway_latency_agent_site ON public.site_gateway_latency USING btree (agent_id, gateway_id, "timestamp" DESC);
 
 
 --
--- Name: idx_site_gateway_latency_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_gateway_latency_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_gateway_latency_agent_time ON public.site_gateway_latency USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: idx_site_gateway_latency_daily_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_gateway_latency_daily_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_gateway_latency_daily_time_only ON public.site_gateway_latency_daily USING btree ("time");
 
 
 --
--- Name: idx_site_gateway_latency_gateway_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_gateway_latency_gateway_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_gateway_latency_gateway_time ON public.site_gateway_latency USING btree (gateway_id, "timestamp" DESC);
 
 
 --
--- Name: idx_site_gateway_latency_hourly_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_gateway_latency_hourly_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_gateway_latency_hourly_time_only ON public.site_gateway_latency_hourly USING btree ("time");
 
 
 --
--- Name: idx_site_gateway_latency_latency; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_gateway_latency_latency; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_gateway_latency_latency ON public.site_gateway_latency USING btree (latency_ms);
 
 
 --
--- Name: idx_site_gateway_latency_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_gateway_latency_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_gateway_latency_time ON public.site_gateway_latency USING btree ("timestamp" DESC);
 
 
 --
--- Name: idx_site_latency_1min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_1min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_1min_agent ON public.site_gateway_latency_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_1min_composite; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_1min_composite; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_1min_composite ON public.site_gateway_latency_1min USING btree (agent_id, gateway_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_1min_gateway; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_1min_gateway; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_1min_gateway ON public.site_gateway_latency_1min USING btree (gateway_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_1min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_1min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_1min_time ON public.site_gateway_latency_1min USING btree ("time" DESC);
 
 
 --
--- Name: idx_site_latency_5min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_5min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_5min_agent ON public.site_gateway_latency_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_5min_composite; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_5min_composite; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_5min_composite ON public.site_gateway_latency_5min USING btree (agent_id, gateway_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_5min_gateway; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_5min_gateway; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_5min_gateway ON public.site_gateway_latency_5min USING btree (gateway_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_5min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_5min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_5min_time ON public.site_gateway_latency_5min USING btree ("time" DESC);
 
 
 --
--- Name: idx_site_latency_daily_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_daily_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_daily_agent ON public.site_gateway_latency_daily USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_daily_composite; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_daily_composite; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_daily_composite ON public.site_gateway_latency_daily USING btree (agent_id, gateway_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_daily_gateway; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_daily_gateway; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_daily_gateway ON public.site_gateway_latency_daily USING btree (gateway_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_daily_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_daily_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_daily_time ON public.site_gateway_latency_daily USING btree ("time" DESC);
 
 
 --
--- Name: idx_site_latency_hourly_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_hourly_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_hourly_agent ON public.site_gateway_latency_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_hourly_composite; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_hourly_composite; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_hourly_composite ON public.site_gateway_latency_hourly USING btree (agent_id, gateway_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_hourly_gateway; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_hourly_gateway; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_hourly_gateway ON public.site_gateway_latency_hourly USING btree (gateway_id, "time" DESC);
 
 
 --
--- Name: idx_site_latency_hourly_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_site_latency_hourly_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_site_latency_hourly_time ON public.site_gateway_latency_hourly USING btree ("time" DESC);
 
 
 --
--- Name: idx_sla_alerts_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sla_alerts_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sla_alerts_active ON public.sla_alerts USING btree (sla_rule_id, status) WHERE ((status)::text = 'active'::text);
 
 
 --
--- Name: idx_sla_alerts_rule_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sla_alerts_rule_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sla_alerts_rule_id ON public.sla_alerts USING btree (sla_rule_id);
 
 
 --
--- Name: idx_sla_alerts_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sla_alerts_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sla_alerts_status ON public.sla_alerts USING btree (status);
 
 
 --
--- Name: idx_sla_alerts_triggered_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sla_alerts_triggered_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sla_alerts_triggered_at ON public.sla_alerts USING btree (triggered_at DESC);
 
 
 --
--- Name: idx_sla_notification_log_alert_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sla_notification_log_alert_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sla_notification_log_alert_id ON public.sla_notification_log USING btree (alert_id);
 
 
 --
--- Name: idx_sla_notification_log_sent_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sla_notification_log_sent_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sla_notification_log_sent_at ON public.sla_notification_log USING btree (sent_at DESC);
 
 
 --
--- Name: idx_sla_rules_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sla_rules_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sla_rules_enabled ON public.sla_rules USING btree (enabled) WHERE (enabled = true);
 
 
 --
--- Name: idx_sla_rules_metric_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_sla_rules_metric_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_sla_rules_metric_type ON public.sla_rules USING btree (metric_type);
 
 
 --
--- Name: idx_smtp_configurations_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_smtp_configurations_created_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_smtp_configurations_created_at ON public.smtp_configurations USING btree (created_at);
 
 
 --
--- Name: idx_smtp_configurations_default; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_smtp_configurations_default; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_smtp_configurations_default ON public.smtp_configurations USING btree (is_default);
 
 
 --
--- Name: idx_smtp_configurations_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_smtp_configurations_enabled; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_smtp_configurations_enabled ON public.smtp_configurations USING btree (enabled);
 
 
 --
--- Name: idx_smtp_configurations_host_port; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_smtp_configurations_host_port; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_smtp_configurations_host_port ON public.smtp_configurations USING btree (smtp_host, smtp_port);
 
 
 --
--- Name: idx_smtp_configurations_test_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_smtp_configurations_test_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_smtp_configurations_test_status ON public.smtp_configurations USING btree (test_status);
 
 
 --
--- Name: idx_snapshot_config_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshot_config_active; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshot_config_active ON public.data_retention_snapshot_config USING btree (created_at DESC) WHERE (enabled = true);
 
 
 --
--- Name: idx_snapshots_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_agent_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_agent_id ON public.config_snapshots USING btree (agent_id) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_snapshots_agent_resource; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_agent_resource; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_agent_resource ON public.config_snapshots USING btree (agent_id, snapshot_type, resource_id, created_at DESC) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_snapshots_command_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_command_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_command_id ON public.config_snapshots USING btree (command_id) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_snapshots_config_after_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_config_after_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_config_after_gin ON public.config_snapshots USING gin (config_after);
 
 
 --
--- Name: idx_snapshots_config_before_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_config_before_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_config_before_gin ON public.config_snapshots USING gin (config_before);
 
 
 --
--- Name: idx_snapshots_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_created_at; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_created_at ON public.config_snapshots USING btree (created_at DESC) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_snapshots_metadata_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_metadata_gin; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_metadata_gin ON public.config_snapshots USING gin (metadata);
 
 
 --
--- Name: idx_snapshots_resource; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_resource; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_resource ON public.config_snapshots USING btree (snapshot_type, resource_id) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_snapshots_rollback_lookup; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_rollback_lookup; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_rollback_lookup ON public.config_snapshots USING btree (command_id, rollback_status) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_snapshots_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_snapshots_status; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_snapshots_status ON public.config_snapshots USING btree (rollback_status) WHERE (deleted_at IS NULL);
 
 
 --
--- Name: idx_source_agent_source; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_source_agent_source; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_source_agent_source ON public.security_metrics_source_specific USING btree (agent_id, source, "timestamp" DESC);
 
 
 --
--- Name: idx_source_data_gin; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_source_data_gin; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_source_data_gin ON public.security_metrics_source_specific USING gin (metrics_data);
 
 
 --
--- Name: idx_source_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_source_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_source_timestamp ON public.security_metrics_source_specific USING btree ("timestamp" DESC);
 
 
 --
--- Name: idx_storage_history_date; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_storage_history_date; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_storage_history_date ON public.data_retention_storage_history USING btree (snapshot_date DESC);
 
 
 --
--- Name: idx_subcategory_category_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_subcategory_category_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_subcategory_category_id ON public.threat_subcategories USING btree (category_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_subcategory_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_subcategory_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_subcategory_id ON public.threat_subcategories USING btree (subcategory_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_suricata_alerts_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_agent_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_agent_time ON public.suricata_alerts USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: idx_suricata_alerts_auto_ban; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_auto_ban; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_auto_ban ON public.suricata_alerts USING btree (auto_ban_triggered, "timestamp" DESC);
 
 
 --
--- Name: idx_suricata_alerts_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_category; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_category ON public.suricata_alerts USING btree (category, "timestamp" DESC);
 
 
 --
--- Name: idx_suricata_alerts_severity; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_severity; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_severity ON public.suricata_alerts USING btree (severity, "timestamp" DESC);
 
 
 --
--- Name: idx_suricata_alerts_signature_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_signature_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_signature_id ON public.suricata_alerts USING btree (signature_id, "timestamp" DESC);
 
 
 --
--- Name: idx_suricata_alerts_src_ip; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_src_ip; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_src_ip ON public.suricata_alerts USING btree (src_ip, "timestamp" DESC);
 
 
 --
--- Name: idx_suricata_alerts_taxonomy_composite; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_taxonomy_composite; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_taxonomy_composite ON public.suricata_alerts USING btree (agent_id, threat_domain, threat_severity, "timestamp" DESC) WHERE (threat_domain IS NOT NULL);
 
 
 --
--- Name: idx_suricata_alerts_threat_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_threat_category; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_threat_category ON public.suricata_alerts USING btree (threat_category_id, "timestamp" DESC) WHERE (threat_category_id IS NOT NULL);
 
 
 --
--- Name: idx_suricata_alerts_threat_domain; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_threat_domain; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_threat_domain ON public.suricata_alerts USING btree (threat_domain, "timestamp" DESC) WHERE (threat_domain IS NOT NULL);
 
 
 --
--- Name: idx_suricata_alerts_threat_severity; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_threat_severity; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_threat_severity ON public.suricata_alerts USING btree (threat_severity, "timestamp" DESC) WHERE (threat_severity IS NOT NULL);
 
 
 --
--- Name: idx_suricata_alerts_threat_subcategory_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_threat_subcategory_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_threat_subcategory_id ON public.suricata_alerts USING btree (threat_subcategory_id);
 
 
 --
--- Name: idx_suricata_alerts_whitelisted; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_alerts_whitelisted; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_alerts_whitelisted ON public.suricata_alerts USING btree (whitelisted_source, "timestamp" DESC);
 
 
 --
--- Name: idx_suricata_auto_bans_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_auto_bans_agent_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_auto_bans_agent_time ON public.suricata_auto_bans USING btree (agent_id, ban_timestamp DESC);
 
 
 --
--- Name: idx_suricata_auto_bans_ip; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_auto_bans_ip; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_auto_bans_ip ON public.suricata_auto_bans USING btree (ip_address, ban_timestamp DESC);
 
 
 --
--- Name: idx_suricata_auto_bans_severity; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_auto_bans_severity; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_auto_bans_severity ON public.suricata_auto_bans USING btree (severity, ban_timestamp DESC);
 
 
 --
--- Name: idx_suricata_auto_bans_taxonomy_composite; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_auto_bans_taxonomy_composite; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_auto_bans_taxonomy_composite ON public.suricata_auto_bans USING btree (agent_id, threat_domain, threat_severity, ban_timestamp DESC) WHERE (threat_domain IS NOT NULL);
 
 
 --
--- Name: idx_suricata_auto_bans_threat_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_auto_bans_threat_category; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_auto_bans_threat_category ON public.suricata_auto_bans USING btree (threat_category_id, ban_timestamp DESC) WHERE (threat_category_id IS NOT NULL);
 
 
 --
--- Name: idx_suricata_auto_bans_threat_domain; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_auto_bans_threat_domain; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_auto_bans_threat_domain ON public.suricata_auto_bans USING btree (threat_domain, ban_timestamp DESC) WHERE (threat_domain IS NOT NULL);
 
 
 --
--- Name: idx_suricata_auto_bans_threat_subcategory; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_auto_bans_threat_subcategory; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_auto_bans_threat_subcategory ON public.suricata_auto_bans USING btree (threat_subcategory_id, ban_timestamp DESC) WHERE (threat_subcategory_id IS NOT NULL);
 
 
 --
--- Name: idx_suricata_config_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_config_agent_id; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_config_agent_id ON public.suricata_config USING btree (agent_id);
 
 
 --
--- Name: idx_suricata_mapping_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_mapping_category; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_mapping_category ON public.suricata_taxonomy_mapping USING btree (category_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_suricata_mapping_classtype; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_mapping_classtype; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_mapping_classtype ON public.suricata_taxonomy_mapping USING btree (suricata_classtype) WHERE (is_active = true);
 
 
 --
--- Name: idx_suricata_mapping_confidence; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_mapping_confidence; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_mapping_confidence ON public.suricata_taxonomy_mapping USING btree (confidence_score DESC) WHERE (is_active = true);
 
 
 --
--- Name: idx_suricata_rules_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_rules_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_rules_agent ON public.suricata_rules USING btree (agent_id);
 
 
 --
--- Name: idx_suricata_rules_enabled; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_rules_enabled; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_rules_enabled ON public.suricata_rules USING btree (enabled);
 
 
 --
--- Name: idx_suricata_rules_signature; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_rules_signature; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_rules_signature ON public.suricata_rules USING btree (signature_id);
 
 
 --
--- Name: idx_suricata_status_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_status_agent_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_status_agent_time ON public.suricata_status USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: idx_suricata_status_ruleset_version; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_status_ruleset_version; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_status_ruleset_version ON public.suricata_status USING btree (ruleset_version, "timestamp" DESC);
 
 
 --
--- Name: idx_suricata_status_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_suricata_status_timestamp; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_suricata_status_timestamp ON public.suricata_status USING btree ("timestamp" DESC);
 
 
 --
--- Name: idx_system_activity_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_activity_category; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_activity_category ON public.system_activity_events USING btree (event_category);
 
 
 --
--- Name: idx_system_events_actor_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_actor_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_actor_id ON public.system_activity_events USING btree (actor_id);
 
 
 --
--- Name: idx_system_events_actor_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_actor_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_actor_timestamp ON public.system_activity_events USING btree (actor_id, event_timestamp DESC);
 
 
 --
--- Name: idx_system_events_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_category; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_category ON public.system_activity_events USING btree (event_category);
 
 
 --
--- Name: idx_system_events_category_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_category_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_category_timestamp ON public.system_activity_events USING btree (event_category, event_timestamp DESC);
 
 
 --
--- Name: idx_system_events_event_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_event_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_event_type ON public.system_activity_events USING btree (event_type);
 
 
 --
--- Name: idx_system_events_session_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_session_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_session_id ON public.system_activity_events USING btree (session_id);
 
 
 --
--- Name: idx_system_events_severity; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_severity; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_severity ON public.system_activity_events USING btree (severity);
 
 
 --
--- Name: idx_system_events_target_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_target_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_target_id ON public.system_activity_events USING btree (target_id);
 
 
 --
--- Name: idx_system_events_target_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_target_type; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_target_type ON public.system_activity_events USING btree (target_type);
 
 
 --
--- Name: idx_system_events_timestamp; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_events_timestamp; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_events_timestamp ON public.system_activity_events USING btree (event_timestamp DESC);
 
 
 --
--- Name: idx_system_metrics_1min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_1min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_1min_agent ON public.system_metrics_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_system_metrics_1min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_1min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_1min_time ON public.system_metrics_1min USING btree ("time" DESC);
 
 
 --
--- Name: idx_system_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_1min_time_only ON public.system_metrics_1min USING btree ("time");
 
 
 --
--- Name: idx_system_metrics_5min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_5min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_5min_agent ON public.system_metrics_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_system_metrics_5min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_5min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_5min_time ON public.system_metrics_5min USING btree ("time" DESC);
 
 
 --
--- Name: idx_system_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_5min_time_only ON public.system_metrics_5min USING btree ("time");
 
 
 --
--- Name: idx_system_metrics_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_agent_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_agent_time ON public.system_metrics_timeseries USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_system_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_system_metrics_daily_time_only ON public.system_metrics_daily USING btree ("time");
 
 
 --
--- Name: idx_system_metrics_hourly_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_hourly_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_hourly_agent ON public.system_metrics_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_system_metrics_hourly_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_hourly_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_hourly_time ON public.system_metrics_hourly USING btree ("time" DESC);
 
 
 --
--- Name: idx_system_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_hourly_time_only ON public.system_metrics_hourly USING btree ("time");
 
 
 --
--- Name: idx_system_metrics_ts_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_system_metrics_ts_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_system_metrics_ts_time ON public.system_metrics_timeseries USING btree ("time");
 
 
 --
--- Name: idx_tcp_tunnels_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_tcp_tunnels_agent; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_tcp_tunnels_agent ON public.tcp_tunnels USING btree (agent_id);
 
 
 --
--- Name: idx_template_domains_template; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_template_domains_template; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_template_domains_template ON public.domain_service_template_domains USING btree (template_id);
 
 
 --
--- Name: idx_threat_intel_cache_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_threat_intel_cache_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_threat_intel_cache_expires ON public.threat_intel_cache USING btree (expires_at);
 
 
 --
--- Name: idx_threat_intel_cache_risk; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_threat_intel_cache_risk; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_threat_intel_cache_risk ON public.threat_intel_cache USING btree (risk_level, risk_score DESC);
 
 
 --
--- Name: idx_threat_taxonomy_category; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_threat_taxonomy_category; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_threat_taxonomy_category ON public.unified_threat_taxonomy USING btree (category_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_threat_taxonomy_domain; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_threat_taxonomy_domain; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_threat_taxonomy_domain ON public.unified_threat_taxonomy USING btree (threat_domain) WHERE (is_active = true);
 
 
 --
--- Name: idx_threat_taxonomy_domain_severity; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_threat_taxonomy_domain_severity; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_threat_taxonomy_domain_severity ON public.unified_threat_taxonomy USING btree (threat_domain, severity) WHERE (is_active = true);
 
 
 --
--- Name: idx_threat_taxonomy_mitre; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_threat_taxonomy_mitre; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_threat_taxonomy_mitre ON public.unified_threat_taxonomy USING btree (mitre_tactic_id) WHERE (is_active = true);
 
 
 --
--- Name: idx_threat_taxonomy_priority; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_threat_taxonomy_priority; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_threat_taxonomy_priority ON public.unified_threat_taxonomy USING btree (priority) WHERE (is_active = true);
 
 
 --
--- Name: idx_threat_taxonomy_severity; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_threat_taxonomy_severity; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_threat_taxonomy_severity ON public.unified_threat_taxonomy USING btree (severity) WHERE (is_active = true);
 
 
 --
--- Name: idx_totp_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_totp_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_totp_user_id ON public.user_totp_secrets USING btree (user_id);
 
 
 --
--- Name: idx_traffic_flows_1min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_traffic_flows_1min_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_traffic_flows_1min_time ON public.traffic_flows_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_traffic_flows_5min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_traffic_flows_5min_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_traffic_flows_5min_time ON public.traffic_flows_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_traffic_flows_agent_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_traffic_flows_agent_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_traffic_flows_agent_time ON public.traffic_flows_timeseries USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_traffic_flows_hourly_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_traffic_flows_hourly_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_traffic_flows_hourly_time ON public.traffic_flows_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_user_group_members_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_group_members_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_group_members_active ON public.user_group_members USING btree (is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_user_group_members_group; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_group_members_group; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_group_members_group ON public.user_group_members USING btree (user_group_id);
 
 
 --
--- Name: idx_user_group_members_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_group_members_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_group_members_user ON public.user_group_members USING btree (user_id);
 
 
 --
--- Name: idx_user_groups_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_groups_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_groups_active ON public.user_groups USING btree (is_active);
 
 
 --
--- Name: idx_user_groups_created; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_groups_created; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_groups_created ON public.user_groups USING btree (created_at DESC);
 
 
 --
--- Name: idx_user_groups_name; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_groups_name; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_groups_name ON public.user_groups USING btree (group_name) WHERE (is_active = true);
 
 
 --
--- Name: idx_user_network_access_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_network_access_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_network_access_active ON public.user_network_access USING btree (is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_user_network_access_expires; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_network_access_expires; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_network_access_expires ON public.user_network_access USING btree (expires_at) WHERE (expires_at IS NOT NULL);
 
 
 --
--- Name: idx_user_network_access_network; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_network_access_network; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_network_access_network ON public.user_network_access USING btree (network_id);
 
 
 --
--- Name: idx_user_network_access_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_network_access_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_network_access_user ON public.user_network_access USING btree (user_id);
 
 
 --
--- Name: idx_user_oauth_accounts_provider_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_oauth_accounts_provider_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_oauth_accounts_provider_id ON public.user_oauth_accounts USING btree (provider_id);
 
 
 --
--- Name: idx_user_oauth_accounts_provider_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_oauth_accounts_provider_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_oauth_accounts_provider_user_id ON public.user_oauth_accounts USING btree (provider_user_id);
 
 
 --
--- Name: idx_user_oauth_accounts_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_oauth_accounts_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_oauth_accounts_status ON public.user_oauth_accounts USING btree (account_status);
 
 
 --
--- Name: idx_user_oauth_accounts_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_oauth_accounts_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_oauth_accounts_user_id ON public.user_oauth_accounts USING btree (user_id);
 
 
 --
--- Name: idx_user_settings_created_at; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_settings_created_at; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_settings_created_at ON public.user_settings USING btree (created_at);
 
 
 --
--- Name: idx_user_settings_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_user_settings_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_user_settings_user_id ON public.user_settings USING btree (user_id);
 
 
 --
--- Name: idx_users_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_users_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_users_active ON public.users USING btree (is_active);
 
 
 --
--- Name: idx_users_avatar; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_users_avatar; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_users_avatar ON public.users USING btree (id) WHERE (avatar IS NOT NULL);
 
 
 --
--- Name: idx_users_email; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_users_email; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX idx_users_email ON public.users USING btree (email);
 
 
 --
--- Name: idx_users_mfa; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_users_mfa; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_users_mfa ON public.users USING btree (mfa_enabled);
 
 
 --
--- Name: idx_users_reset_token; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_users_reset_token; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_users_reset_token ON public.users USING btree (password_reset_token);
 
 
 --
--- Name: idx_users_role; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_users_role; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_users_role ON public.users USING btree (role);
 
 
 --
--- Name: idx_vpn_peers_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_vpn_peers_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_vpn_peers_active ON public.vpn_peers USING btree (is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_vpn_peers_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_vpn_peers_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_vpn_peers_interface ON public.vpn_peers USING btree (interface_id);
 
 
 --
--- Name: idx_vpn_peers_public_key; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_vpn_peers_public_key; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_vpn_peers_public_key ON public.vpn_peers USING btree (public_key) WHERE (public_key IS NOT NULL);
 
 
 --
--- Name: idx_vpn_peers_user; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_vpn_peers_user; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_vpn_peers_user ON public.vpn_peers USING btree (user_id) WHERE (user_id IS NOT NULL);
 
 
 --
--- Name: idx_vpn_peers_vpn_ip; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_vpn_peers_vpn_ip; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_vpn_peers_vpn_ip ON public.vpn_peers USING btree (vpn_ip);
 
 
 --
--- Name: idx_web_access_domains_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_web_access_domains_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_web_access_domains_active ON public.web_access_domains USING btree (is_active);
 
 
 --
--- Name: idx_web_access_health_history_resource; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_web_access_health_history_resource; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_web_access_health_history_resource ON public.web_access_health_history USING btree (resource_id, checked_at DESC);
 
 
 --
--- Name: idx_web_access_resources_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_web_access_resources_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_web_access_resources_active ON public.web_access_resources USING btree (is_active);
 
 
 --
--- Name: idx_web_access_resources_domain_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_web_access_resources_domain_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_web_access_resources_domain_id ON public.web_access_resources USING btree (domain_id);
 
 
 --
--- Name: idx_web_access_resources_subdomain; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_web_access_resources_subdomain; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_web_access_resources_subdomain ON public.web_access_resources USING btree (subdomain);
 
 
 --
--- Name: idx_wg_metrics_connected_clients; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wg_metrics_connected_clients; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wg_metrics_connected_clients ON public.wireguard_metrics_timeseries USING btree ("time" DESC, interface_name, connected_peers) WHERE ((peer_public_key IS NULL) AND (connected_peers > 0));
 
 
 --
--- Name: idx_wg_peer_events_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wg_peer_events_interface; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_wg_peer_events_interface ON public.wireguard_peer_events USING btree (interface_id);
 
 
 --
--- Name: idx_wg_peer_events_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wg_peer_events_peer; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_wg_peer_events_peer ON public.wireguard_peer_events USING btree (peer_id);
 
 
 --
--- Name: idx_wg_peer_events_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wg_peer_events_time; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_wg_peer_events_time ON public.wireguard_peer_events USING btree (created_at DESC);
 
 
 --
--- Name: idx_wg_peer_events_type; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wg_peer_events_type; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_wg_peer_events_type ON public.wireguard_peer_events USING btree (event_type);
 
 
 --
--- Name: idx_whitelist_agent_active; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_whitelist_agent_active; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_whitelist_agent_active ON public.crowdsec_whitelist USING btree (agent_id, is_active);
 
 
 --
--- Name: idx_whitelist_ip; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_whitelist_ip; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_whitelist_ip ON public.crowdsec_whitelist USING btree (ip_address);
 
 
 --
--- Name: idx_whitelist_sync_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_whitelist_sync_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_whitelist_sync_agent ON public.crowdsec_whitelist_sync USING btree (agent_id);
 
 
 --
--- Name: idx_wi_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wi_agent_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wi_agent_id ON public.wireguard_interfaces USING btree (agent_id);
 
 
 --
--- Name: idx_wi_autostart; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wi_autostart; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wi_autostart ON public.wireguard_interfaces USING btree (autostart) WHERE (autostart = true);
 
 
 --
--- Name: idx_wi_role; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wi_role; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wi_role ON public.wireguard_interfaces USING btree (interface_role);
 
 
 --
--- Name: idx_wi_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wi_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wi_status ON public.wireguard_interfaces USING btree (status);
 
 
 --
--- Name: idx_wireguard_interfaces_agent_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_interfaces_agent_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_interfaces_agent_id ON public.wireguard_interfaces USING btree (agent_id);
 
 
 --
--- Name: idx_wireguard_interfaces_country_code; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_interfaces_country_code; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_interfaces_country_code ON public.wireguard_interfaces USING btree (country_code) WHERE (country_code IS NOT NULL);
 
 
 --
--- Name: idx_wireguard_interfaces_status; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_interfaces_status; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_interfaces_status ON public.wireguard_interfaces USING btree (status);
 
 
 --
--- Name: idx_wireguard_metrics_1min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_1min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_1min_agent ON public.wireguard_metrics_1min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_wireguard_metrics_1min_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_1min_peer; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_1min_peer ON public.wireguard_metrics_1min USING btree (peer_public_key, "time" DESC) WHERE ((peer_public_key)::text <> ''::text);
 
 
 --
--- Name: idx_wireguard_metrics_1min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_1min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_1min_time ON public.wireguard_metrics_1min USING btree ("time" DESC);
 
 
 --
--- Name: idx_wireguard_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_1min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_1min_time_only ON public.wireguard_metrics_1min USING btree ("time");
 
 
 --
--- Name: idx_wireguard_metrics_5min_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_5min_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_5min_agent ON public.wireguard_metrics_5min USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_wireguard_metrics_5min_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_5min_peer; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_5min_peer ON public.wireguard_metrics_5min USING btree (peer_public_key, "time" DESC) WHERE ((peer_public_key)::text <> ''::text);
 
 
 --
--- Name: idx_wireguard_metrics_5min_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_5min_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_5min_time ON public.wireguard_metrics_5min USING btree ("time" DESC);
 
 
 --
--- Name: idx_wireguard_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_5min_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_5min_time_only ON public.wireguard_metrics_5min USING btree ("time");
 
 
 --
--- Name: idx_wireguard_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_daily_time_only; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX idx_wireguard_metrics_daily_time_only ON public.wireguard_metrics_daily USING btree ("time");
 
 
 --
--- Name: idx_wireguard_metrics_hourly_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_hourly_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_hourly_agent ON public.wireguard_metrics_hourly USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: idx_wireguard_metrics_hourly_peer; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_hourly_peer; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_hourly_peer ON public.wireguard_metrics_hourly USING btree (peer_public_key, "time" DESC) WHERE ((peer_public_key)::text <> ''::text);
 
 
 --
--- Name: idx_wireguard_metrics_hourly_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_hourly_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_hourly_time ON public.wireguard_metrics_hourly USING btree ("time" DESC);
 
 
 --
--- Name: idx_wireguard_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_hourly_time_only; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_hourly_time_only ON public.wireguard_metrics_hourly USING btree ("time");
 
 
 --
--- Name: idx_wireguard_metrics_time_agent; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_time_agent; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_time_agent ON public.wireguard_metrics_timeseries USING btree ("time" DESC, agent_id);
 
 
 --
--- Name: idx_wireguard_metrics_ts_time; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_ts_time; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_metrics_ts_time ON public.wireguard_metrics_timeseries USING btree ("time");
 
 
 --
--- Name: idx_wireguard_metrics_unique; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_metrics_unique; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX idx_wireguard_metrics_unique ON public.wireguard_metrics_timeseries USING btree ("time", agent_id, interface_name, peer_public_key) WHERE (peer_public_key IS NOT NULL);
 
 
 --
--- Name: idx_wireguard_peers_connected_ip; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_connected_ip; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_connected_ip ON public.wireguard_peers USING btree (connected_ip);
 
 
 --
--- Name: idx_wireguard_peers_country_code; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_country_code; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_country_code ON public.wireguard_peers USING btree (country_code) WHERE (country_code IS NOT NULL);
 
 
 --
--- Name: idx_wireguard_peers_health; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_health; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_health ON public.wireguard_peers USING btree (health_status) WHERE (health_status IS NOT NULL);
 
 
 --
--- Name: idx_wireguard_peers_interface_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_interface_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_interface_id ON public.wireguard_peers USING btree (interface_id);
 
 
 --
--- Name: idx_wireguard_peers_is_active_per_interface; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_is_active_per_interface; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_is_active_per_interface ON public.wireguard_peers USING btree (interface_id, is_active) WHERE (is_active = true);
 
 
 --
--- Name: idx_wireguard_peers_is_connected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_is_connected; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_is_connected ON public.wireguard_peers USING btree (is_connected);
 
 
 --
--- Name: idx_wireguard_peers_latency; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_latency; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_latency ON public.wireguard_peers USING btree (latency_ms) WHERE (latency_ms IS NOT NULL);
 
 
 --
--- Name: idx_wireguard_peers_namespace; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_namespace; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_namespace ON public.wireguard_peers USING btree (network_namespace) WHERE (network_namespace IS NOT NULL);
 
 
 --
--- Name: idx_wireguard_peers_pending_deletion; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_pending_deletion; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_pending_deletion ON public.wireguard_peers USING btree (pending_deletion) WHERE (pending_deletion = true);
 
 
 --
--- Name: idx_wireguard_peers_provider_country; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_provider_country; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_provider_country ON public.wireguard_peers USING btree (provider_country_code) WHERE (provider_country_code IS NOT NULL);
 
 
 --
--- Name: idx_wireguard_peers_user_id; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_user_id; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_user_id ON public.wireguard_peers USING btree (user_id);
 
 
 --
--- Name: idx_wireguard_peers_veth_subnet; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wireguard_peers_veth_subnet; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wireguard_peers_veth_subnet ON public.wireguard_peers USING btree (overlay_veth_subnet) WHERE (overlay_veth_subnet IS NOT NULL);
 
 
 --
--- Name: idx_wp_connected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wp_connected; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wp_connected ON public.wireguard_peers USING btree (is_connected);
 
 
 --
--- Name: idx_wp_interface_connected; Type: INDEX; Schema: public; Owner: -
+-- Name: idx_wp_interface_connected; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE INDEX idx_wp_interface_connected ON public.wireguard_peers USING btree (interface_id, is_connected);
 
 
 --
--- Name: network_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: network_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX network_metrics_daily_agent_id_time_idx ON public.network_metrics_daily USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: network_metrics_daily_interface_name_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: network_metrics_daily_interface_name_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX network_metrics_daily_interface_name_time_idx ON public.network_metrics_daily USING btree (interface_name, "time" DESC);
 
 
 --
--- Name: network_metrics_daily_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: network_metrics_daily_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX network_metrics_daily_time_idx ON public.network_metrics_daily USING btree ("time" DESC);
 
 
 --
--- Name: peer_bypass_networks_openvpn_network_type_key; Type: INDEX; Schema: public; Owner: -
+-- Name: peer_bypass_networks_openvpn_network_type_key; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX peer_bypass_networks_openvpn_network_type_key ON public.peer_bypass_networks USING btree (openvpn_client_id, network, network_type) WHERE (openvpn_client_id IS NOT NULL);
 
 
 --
--- Name: peer_bypass_networks_peer_network_type_key; Type: INDEX; Schema: public; Owner: -
+-- Name: peer_bypass_networks_peer_network_type_key; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX peer_bypass_networks_peer_network_type_key ON public.peer_bypass_networks USING btree (peer_id, network, network_type) WHERE (peer_id IS NOT NULL);
 
 
 --
--- Name: peer_traffic_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX peer_traffic_metrics_daily_agent_id_time_idx ON public.peer_traffic_metrics_daily USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: peer_traffic_metrics_daily_peer_public_key_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: peer_traffic_metrics_daily_peer_public_key_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX peer_traffic_metrics_daily_peer_public_key_time_idx ON public.peer_traffic_metrics_daily USING btree (peer_public_key, "time" DESC);
 
 
 --
--- Name: security_metrics_common_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: security_metrics_common_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX security_metrics_common_daily_agent_id_time_idx ON public.security_metrics_common_daily USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: security_metrics_common_daily_source_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: security_metrics_common_daily_source_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX security_metrics_common_daily_source_time_idx ON public.security_metrics_common_daily USING btree (source, "time" DESC);
 
 
 --
--- Name: security_metrics_common_daily_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: security_metrics_common_daily_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX security_metrics_common_daily_time_idx ON public.security_metrics_common_daily USING btree ("time" DESC);
 
 
 --
--- Name: security_metrics_source_specific_daily_server_id_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: security_metrics_source_specific_daily_server_id_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX security_metrics_source_specific_daily_server_id_time_idx ON public.security_metrics_source_specific_daily USING btree (server_id, "time" DESC);
 
 
 --
--- Name: security_metrics_source_specific_daily_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: security_metrics_source_specific_daily_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX security_metrics_source_specific_daily_time_idx ON public.security_metrics_source_specific_daily USING btree ("time" DESC);
 
 
 --
--- Name: server_metrics_daily_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: server_metrics_daily_agent_id_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX server_metrics_daily_agent_id_timestamp_idx ON public.server_metrics_daily USING btree (agent_id, "timestamp" DESC);
 
 
 --
--- Name: server_metrics_daily_server_id_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: server_metrics_daily_server_id_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX server_metrics_daily_server_id_timestamp_idx ON public.server_metrics_daily USING btree (server_id, "timestamp" DESC);
 
 
 --
--- Name: server_metrics_daily_timestamp_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: server_metrics_daily_timestamp_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX server_metrics_daily_timestamp_idx ON public.server_metrics_daily USING btree ("timestamp" DESC);
 
 
 --
--- Name: system_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: system_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX system_metrics_daily_agent_id_time_idx ON public.system_metrics_daily USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: system_metrics_daily_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: system_metrics_daily_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX system_metrics_daily_time_idx ON public.system_metrics_daily USING btree ("time" DESC);
 
 
 --
--- Name: unique_active_aggregation_config; Type: INDEX; Schema: public; Owner: -
+-- Name: unique_active_aggregation_config; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX unique_active_aggregation_config ON public.data_retention_aggregation_config USING btree (enabled) WHERE (enabled = true);
 
 
 --
--- Name: unique_active_decision; Type: INDEX; Schema: public; Owner: -
+-- Name: unique_active_decision; Type: INDEX; Schema: public; Owner: privycs
 --
 
 CREATE UNIQUE INDEX unique_active_decision ON public.crowdsec_decisions USING btree (agent_id, ip_address) WHERE (is_active = true);
 
 
 --
--- Name: unique_active_drift; Type: INDEX; Schema: public; Owner: -
+-- Name: unique_active_drift; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX unique_active_drift ON public.agent_config_drift USING btree (agent_id, module_name, resource_type, resource_path, drift_type) WHERE (resolved_at IS NULL);
 
 
 --
--- Name: unique_active_snapshot_config; Type: INDEX; Schema: public; Owner: -
+-- Name: unique_active_snapshot_config; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE UNIQUE INDEX unique_active_snapshot_config ON public.data_retention_snapshot_config USING btree (enabled) WHERE (enabled = true);
 
 
 --
--- Name: wireguard_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: wireguard_metrics_daily_agent_id_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX wireguard_metrics_daily_agent_id_time_idx ON public.wireguard_metrics_daily USING btree (agent_id, "time" DESC);
 
 
 --
--- Name: wireguard_metrics_daily_peer_public_key_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: wireguard_metrics_daily_peer_public_key_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX wireguard_metrics_daily_peer_public_key_time_idx ON public.wireguard_metrics_daily USING btree (peer_public_key, "time" DESC) WHERE ((peer_public_key)::text <> ''::text);
 
 
 --
--- Name: wireguard_metrics_daily_time_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: wireguard_metrics_daily_time_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
 CREATE INDEX wireguard_metrics_daily_time_idx ON public.wireguard_metrics_daily USING btree ("time" DESC);
 
 
 --
--- Name: agent_logs_2026_02_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_agent_timestamp ATTACH PARTITION public.agent_logs_2026_02_agent_id_timestamp_idx;
 
 
 --
--- Name: agent_logs_2026_02_component_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_component_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_component ATTACH PARTITION public.agent_logs_2026_02_component_idx;
 
 
 --
--- Name: agent_logs_2026_02_context_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_context_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_context ATTACH PARTITION public.agent_logs_2026_02_context_idx;
 
 
 --
--- Name: agent_logs_2026_02_level_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_level_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_level ATTACH PARTITION public.agent_logs_2026_02_level_idx;
 
 
 --
--- Name: agent_logs_2026_02_pkey; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_pkey; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.agent_logs_pkey ATTACH PARTITION public.agent_logs_2026_02_pkey;
 
 
 --
--- Name: agent_logs_2026_02_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_02_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_timestamp ATTACH PARTITION public.agent_logs_2026_02_timestamp_idx;
 
 
 --
--- Name: agent_logs_2026_03_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_agent_timestamp ATTACH PARTITION public.agent_logs_2026_03_agent_id_timestamp_idx;
 
 
 --
--- Name: agent_logs_2026_03_component_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_component_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_component ATTACH PARTITION public.agent_logs_2026_03_component_idx;
 
 
 --
--- Name: agent_logs_2026_03_context_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_context_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_context ATTACH PARTITION public.agent_logs_2026_03_context_idx;
 
 
 --
--- Name: agent_logs_2026_03_level_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_level_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_level ATTACH PARTITION public.agent_logs_2026_03_level_idx;
 
 
 --
--- Name: agent_logs_2026_03_pkey; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_pkey; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.agent_logs_pkey ATTACH PARTITION public.agent_logs_2026_03_pkey;
 
 
 --
--- Name: agent_logs_2026_03_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_03_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_timestamp ATTACH PARTITION public.agent_logs_2026_03_timestamp_idx;
 
 
 --
--- Name: agent_logs_2026_04_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_agent_timestamp ATTACH PARTITION public.agent_logs_2026_04_agent_id_timestamp_idx;
 
 
 --
--- Name: agent_logs_2026_04_component_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_component_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_component ATTACH PARTITION public.agent_logs_2026_04_component_idx;
 
 
 --
--- Name: agent_logs_2026_04_context_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_context_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_context ATTACH PARTITION public.agent_logs_2026_04_context_idx;
 
 
 --
--- Name: agent_logs_2026_04_level_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_level_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_level ATTACH PARTITION public.agent_logs_2026_04_level_idx;
 
 
 --
--- Name: agent_logs_2026_04_pkey; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_pkey; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.agent_logs_pkey ATTACH PARTITION public.agent_logs_2026_04_pkey;
 
 
 --
--- Name: agent_logs_2026_04_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_04_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_timestamp ATTACH PARTITION public.agent_logs_2026_04_timestamp_idx;
 
 
 --
--- Name: agent_logs_2026_05_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_agent_timestamp ATTACH PARTITION public.agent_logs_2026_05_agent_id_timestamp_idx;
 
 
 --
--- Name: agent_logs_2026_05_component_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_component_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_component ATTACH PARTITION public.agent_logs_2026_05_component_idx;
 
 
 --
--- Name: agent_logs_2026_05_context_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_context_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_context ATTACH PARTITION public.agent_logs_2026_05_context_idx;
 
 
 --
--- Name: agent_logs_2026_05_level_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_level_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_level ATTACH PARTITION public.agent_logs_2026_05_level_idx;
 
 
 --
--- Name: agent_logs_2026_05_pkey; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_pkey; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.agent_logs_pkey ATTACH PARTITION public.agent_logs_2026_05_pkey;
 
 
 --
--- Name: agent_logs_2026_05_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_05_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_timestamp ATTACH PARTITION public.agent_logs_2026_05_timestamp_idx;
 
 
 --
--- Name: agent_logs_2026_06_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_agent_id_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_agent_timestamp ATTACH PARTITION public.agent_logs_2026_06_agent_id_timestamp_idx;
 
 
 --
--- Name: agent_logs_2026_06_component_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_component_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_component ATTACH PARTITION public.agent_logs_2026_06_component_idx;
 
 
 --
--- Name: agent_logs_2026_06_context_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_context_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_context ATTACH PARTITION public.agent_logs_2026_06_context_idx;
 
 
 --
--- Name: agent_logs_2026_06_level_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_level_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_level ATTACH PARTITION public.agent_logs_2026_06_level_idx;
 
 
 --
--- Name: agent_logs_2026_06_pkey; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_pkey; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.agent_logs_pkey ATTACH PARTITION public.agent_logs_2026_06_pkey;
 
 
 --
--- Name: agent_logs_2026_06_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: -
+-- Name: agent_logs_2026_06_timestamp_idx; Type: INDEX ATTACH; Schema: public; Owner: privycs
 --
 
 ALTER INDEX public.idx_agent_logs_timestamp ATTACH PARTITION public.agent_logs_2026_06_timestamp_idx;
 
 
 --
--- Name: smtp_configurations ensure_single_default_smtp_trigger; Type: TRIGGER; Schema: public; Owner: -
+-- Name: smtp_configurations ensure_single_default_smtp_trigger; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER ensure_single_default_smtp_trigger BEFORE INSERT OR UPDATE ON public.smtp_configurations FOR EACH ROW EXECUTE FUNCTION public.ensure_single_default_smtp();
 
 
 --
--- Name: oauth_providers oauth_providers_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: oauth_providers oauth_providers_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER oauth_providers_updated_at BEFORE UPDATE ON public.oauth_providers FOR EACH ROW EXECUTE FUNCTION public.update_oauth_updated_at();
 
 
 --
--- Name: smtp_configurations smtp_configurations_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: smtp_configurations smtp_configurations_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER smtp_configurations_updated_at BEFORE UPDATE ON public.smtp_configurations FOR EACH ROW EXECUTE FUNCTION public.update_smtp_configurations_updated_at();
 
 
 --
--- Name: agent_groups trg_agent_groups_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: agent_groups trg_agent_groups_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_agent_groups_updated_at BEFORE UPDATE ON public.agent_groups FOR EACH ROW EXECUTE FUNCTION public.update_routing_updated_at();
 
 
 --
--- Name: route_assignments trg_audit_route_assignments; Type: TRIGGER; Schema: public; Owner: -
+-- Name: route_assignments trg_audit_route_assignments; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_audit_route_assignments AFTER INSERT OR DELETE OR UPDATE ON public.route_assignments FOR EACH ROW EXECUTE FUNCTION public.audit_route_assignment_changes();
 
 
 --
--- Name: group_network_access trg_group_network_access_updated; Type: TRIGGER; Schema: public; Owner: -
+-- Name: group_network_access trg_group_network_access_updated; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_group_network_access_updated BEFORE UPDATE ON public.group_network_access FOR EACH ROW EXECUTE FUNCTION public.update_timestamp();
 
 
 --
--- Name: networks trg_networks_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: networks trg_networks_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_networks_updated_at BEFORE UPDATE ON public.networks FOR EACH ROW EXECUTE FUNCTION public.update_routing_updated_at();
 
 
 --
--- Name: notification_thresholds trg_notification_thresholds_updated; Type: TRIGGER; Schema: public; Owner: -
+-- Name: notification_thresholds trg_notification_thresholds_updated; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_notification_thresholds_updated BEFORE UPDATE ON public.notification_thresholds FOR EACH ROW EXECUTE FUNCTION public.update_notification_thresholds_timestamp();
 
 
 --
--- Name: data_retention_config trg_retention_config_updated; Type: TRIGGER; Schema: public; Owner: -
+-- Name: data_retention_config trg_retention_config_updated; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_retention_config_updated BEFORE UPDATE ON public.data_retention_config FOR EACH ROW EXECUTE FUNCTION public.update_retention_config_timestamp();
 
 
 --
--- Name: data_retention_table_config trg_retention_table_config_updated; Type: TRIGGER; Schema: public; Owner: -
+-- Name: data_retention_table_config trg_retention_table_config_updated; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_retention_table_config_updated BEFORE UPDATE ON public.data_retention_table_config FOR EACH ROW EXECUTE FUNCTION public.update_retention_config_timestamp();
 
 
 --
--- Name: route_assignments trg_route_assignments_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: route_assignments trg_route_assignments_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_route_assignments_updated_at BEFORE UPDATE ON public.route_assignments FOR EACH ROW EXECUTE FUNCTION public.update_routing_updated_at();
 
 
 --
--- Name: route_templates trg_route_templates_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: route_templates trg_route_templates_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_route_templates_updated_at BEFORE UPDATE ON public.route_templates FOR EACH ROW EXECUTE FUNCTION public.update_routing_updated_at();
 
 
 --
--- Name: overlay_shield_connections trg_shield_connections_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: overlay_shield_connections trg_shield_connections_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_shield_connections_updated_at BEFORE UPDATE ON public.overlay_shield_connections FOR EACH ROW EXECUTE FUNCTION public.update_shield_connection_timestamp();
 
 
 --
--- Name: data_retention_snapshot_config trg_snapshot_config_updated; Type: TRIGGER; Schema: public; Owner: -
+-- Name: data_retention_snapshot_config trg_snapshot_config_updated; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trg_snapshot_config_updated BEFORE UPDATE ON public.data_retention_snapshot_config FOR EACH ROW EXECUTE FUNCTION public.update_retention_config_timestamp();
 
 
 --
--- Name: user_groups trg_user_groups_updated; Type: TRIGGER; Schema: public; Owner: -
+-- Name: user_groups trg_user_groups_updated; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_user_groups_updated BEFORE UPDATE ON public.user_groups FOR EACH ROW EXECUTE FUNCTION public.update_timestamp();
 
 
 --
--- Name: user_network_access trg_user_network_access_updated; Type: TRIGGER; Schema: public; Owner: -
+-- Name: user_network_access trg_user_network_access_updated; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_user_network_access_updated BEFORE UPDATE ON public.user_network_access FOR EACH ROW EXECUTE FUNCTION public.update_timestamp();
 
 
 --
--- Name: vpn_peers trg_vpn_peers_updated; Type: TRIGGER; Schema: public; Owner: -
+-- Name: vpn_peers trg_vpn_peers_updated; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trg_vpn_peers_updated BEFORE UPDATE ON public.vpn_peers FOR EACH ROW EXECUTE FUNCTION public.update_timestamp();
 
 
 --
--- Name: access_control_matrix trigger_access_control_matrix_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: access_control_matrix trigger_access_control_matrix_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_access_control_matrix_updated_at BEFORE UPDATE ON public.access_control_matrix FOR EACH ROW EXECUTE FUNCTION public.update_access_control_matrix_updated_at();
 
 
 --
--- Name: server_metrics_timeseries trigger_calculate_data_quality; Type: TRIGGER; Schema: public; Owner: -
+-- Name: server_metrics_timeseries trigger_calculate_data_quality; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_calculate_data_quality BEFORE INSERT OR UPDATE ON public.server_metrics_timeseries FOR EACH ROW EXECUTE FUNCTION public.calculate_data_quality_score();
 
 
 --
--- Name: dns_configurations trigger_dns_config_audit; Type: TRIGGER; Schema: public; Owner: -
+-- Name: dns_configurations trigger_dns_config_audit; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trigger_dns_config_audit AFTER INSERT OR DELETE OR UPDATE ON public.dns_configurations FOR EACH ROW EXECUTE FUNCTION public.audit_dns_config_changes();
 
 
 --
--- Name: dns_configurations trigger_dns_config_timestamp; Type: TRIGGER; Schema: public; Owner: -
+-- Name: dns_configurations trigger_dns_config_timestamp; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trigger_dns_config_timestamp BEFORE UPDATE ON public.dns_configurations FOR EACH ROW EXECUTE FUNCTION public.update_dns_config_timestamp();
 
 
 --
--- Name: exit_pool_members trigger_exit_pool_member_count; Type: TRIGGER; Schema: public; Owner: -
+-- Name: exit_pool_members trigger_exit_pool_member_count; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_exit_pool_member_count AFTER INSERT OR DELETE ON public.exit_pool_members FOR EACH ROW EXECUTE FUNCTION public.update_exit_pool_member_count();
 
 
 --
--- Name: exit_pool_members trigger_exit_pool_members_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: exit_pool_members trigger_exit_pool_members_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_exit_pool_members_updated_at BEFORE UPDATE ON public.exit_pool_members FOR EACH ROW EXECUTE FUNCTION public.update_exit_pool_updated_at();
 
 
 --
--- Name: exit_pools trigger_exit_pools_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: exit_pools trigger_exit_pools_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_exit_pools_updated_at BEFORE UPDATE ON public.exit_pools FOR EACH ROW EXECUTE FUNCTION public.update_exit_pool_updated_at();
 
 
 --
--- Name: global_dns_settings trigger_global_dns_settings_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: global_dns_settings trigger_global_dns_settings_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_global_dns_settings_updated_at BEFORE UPDATE ON public.global_dns_settings FOR EACH ROW EXECUTE FUNCTION public.update_global_dns_settings_updated_at();
 
 
 --
--- Name: interface_pool_assignments trigger_interface_pool_assignments_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: interface_pool_assignments trigger_interface_pool_assignments_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_interface_pool_assignments_updated_at BEFORE UPDATE ON public.interface_pool_assignments FOR EACH ROW EXECUTE FUNCTION public.update_exit_pool_updated_at();
 
 
 --
--- Name: ipsec_certificate_authorities trigger_ipsec_ca_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: ipsec_certificate_authorities trigger_ipsec_ca_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ipsec_ca_updated_at BEFORE UPDATE ON public.ipsec_certificate_authorities FOR EACH ROW EXECUTE FUNCTION public.update_ipsec_updated_at();
 
 
 --
--- Name: ipsec_connection_templates trigger_ipsec_conn_templates_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: ipsec_connection_templates trigger_ipsec_conn_templates_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ipsec_conn_templates_updated_at BEFORE UPDATE ON public.ipsec_connection_templates FOR EACH ROW EXECUTE FUNCTION public.update_ipsec_conn_templates_timestamp();
 
 
 --
--- Name: ipsec_connections trigger_ipsec_connection_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: ipsec_connections trigger_ipsec_connection_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ipsec_connection_updated_at BEFORE UPDATE ON public.ipsec_connections FOR EACH ROW EXECUTE FUNCTION public.update_ipsec_updated_at();
 
 
 --
--- Name: ipsec_overlay_exits trigger_ipsec_exit_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: ipsec_overlay_exits trigger_ipsec_exit_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ipsec_exit_updated_at BEFORE UPDATE ON public.ipsec_overlay_exits FOR EACH ROW EXECUTE FUNCTION public.update_ipsec_updated_at();
 
 
 --
--- Name: ipsec_interfaces trigger_ipsec_interface_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: ipsec_interfaces trigger_ipsec_interface_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ipsec_interface_updated_at BEFORE UPDATE ON public.ipsec_interfaces FOR EACH ROW EXECUTE FUNCTION public.update_ipsec_updated_at();
 
 
 --
--- Name: ipsec_overlay_providers trigger_ipsec_provider_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: ipsec_overlay_providers trigger_ipsec_provider_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ipsec_provider_updated_at BEFORE UPDATE ON public.ipsec_overlay_providers FOR EACH ROW EXECUTE FUNCTION public.update_ipsec_updated_at();
 
 
 --
--- Name: network_groups trigger_network_groups_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: network_groups trigger_network_groups_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_network_groups_updated_at BEFORE UPDATE ON public.network_groups FOR EACH ROW EXECUTE FUNCTION public.update_network_groups_updated_at();
 
 
 --
--- Name: openvpn_certificate_authorities trigger_openvpn_ca_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: openvpn_certificate_authorities trigger_openvpn_ca_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_openvpn_ca_updated_at BEFORE UPDATE ON public.openvpn_certificate_authorities FOR EACH ROW EXECUTE FUNCTION public.update_openvpn_updated_at();
 
 
 --
--- Name: openvpn_client_templates trigger_openvpn_client_templates_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: openvpn_client_templates trigger_openvpn_client_templates_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trigger_openvpn_client_templates_updated_at BEFORE UPDATE ON public.openvpn_client_templates FOR EACH ROW EXECUTE FUNCTION public.update_openvpn_updated_at();
 
 
 --
--- Name: openvpn_clients trigger_openvpn_clients_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: openvpn_clients trigger_openvpn_clients_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_openvpn_clients_updated_at BEFORE UPDATE ON public.openvpn_clients FOR EACH ROW EXECUTE FUNCTION public.update_openvpn_updated_at();
 
 
 --
--- Name: openvpn_overlay_exit_templates trigger_openvpn_exit_template_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: openvpn_overlay_exit_templates trigger_openvpn_exit_template_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trigger_openvpn_exit_template_updated_at BEFORE UPDATE ON public.openvpn_overlay_exit_templates FOR EACH ROW EXECUTE FUNCTION public.update_openvpn_exit_template_updated_at();
 
 
 --
--- Name: openvpn_interfaces trigger_openvpn_interfaces_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: openvpn_interfaces trigger_openvpn_interfaces_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_openvpn_interfaces_updated_at BEFORE UPDATE ON public.openvpn_interfaces FOR EACH ROW EXECUTE FUNCTION public.update_openvpn_updated_at();
 
 
 --
--- Name: overlay_provider_interface_exits trigger_opie_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: overlay_provider_interface_exits trigger_opie_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_opie_updated_at BEFORE UPDATE ON public.overlay_provider_interface_exits FOR EACH ROW EXECUTE FUNCTION public.update_overlay_provider_interface_exits_timestamp();
 
 
 --
--- Name: overlay_shield_provider_links trigger_ospl_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links trigger_ospl_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ospl_updated_at BEFORE UPDATE ON public.overlay_shield_provider_links FOR EACH ROW EXECUTE FUNCTION public.update_shield_provider_link_timestamp();
 
 
 --
--- Name: overlay_bypass_networks trigger_overlay_bypass_networks_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: overlay_bypass_networks trigger_overlay_bypass_networks_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_overlay_bypass_networks_updated_at BEFORE UPDATE ON public.overlay_bypass_networks FOR EACH ROW EXECUTE FUNCTION public.update_overlay_bypass_networks_updated_at();
 
 
 --
--- Name: openvpn_overlay_client_peers trigger_ovpn_overlay_client_peers_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: openvpn_overlay_client_peers trigger_ovpn_overlay_client_peers_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ovpn_overlay_client_peers_updated_at BEFORE UPDATE ON public.openvpn_overlay_client_peers FOR EACH ROW EXECUTE FUNCTION public.update_overlay_updated_at();
 
 
 --
--- Name: openvpn_overlay_clients trigger_ovpn_overlay_clients_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients trigger_ovpn_overlay_clients_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ovpn_overlay_clients_updated_at BEFORE UPDATE ON public.openvpn_overlay_clients FOR EACH ROW EXECUTE FUNCTION public.update_overlay_updated_at();
 
 
 --
--- Name: openvpn_overlay_exits trigger_ovpn_overlay_exits_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: openvpn_overlay_exits trigger_ovpn_overlay_exits_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ovpn_overlay_exits_updated_at BEFORE UPDATE ON public.openvpn_overlay_exits FOR EACH ROW EXECUTE FUNCTION public.update_overlay_updated_at();
 
 
 --
--- Name: openvpn_overlay_providers trigger_ovpn_overlay_providers_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: openvpn_overlay_providers trigger_ovpn_overlay_providers_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_ovpn_overlay_providers_updated_at BEFORE UPDATE ON public.openvpn_overlay_providers FOR EACH ROW EXECUTE FUNCTION public.update_overlay_updated_at();
 
 
 --
--- Name: peer_routing_rules trigger_peer_routing_rules_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: peer_routing_rules trigger_peer_routing_rules_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_peer_routing_rules_updated_at BEFORE UPDATE ON public.peer_routing_rules FOR EACH ROW EXECUTE FUNCTION public.update_peer_routing_rules_updated_at();
 
 
 --
--- Name: audit_events trigger_set_audit_retention; Type: TRIGGER; Schema: public; Owner: -
+-- Name: audit_events trigger_set_audit_retention; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trigger_set_audit_retention BEFORE INSERT ON public.audit_events FOR EACH ROW EXECUTE FUNCTION public.set_audit_retention();
 
 
 --
--- Name: sla_config trigger_sla_config_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: sla_config trigger_sla_config_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_sla_config_updated_at BEFORE UPDATE ON public.sla_config FOR EACH ROW EXECUTE FUNCTION public.update_sla_updated_at();
 
 
 --
--- Name: sla_rules trigger_sla_rules_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: sla_rules trigger_sla_rules_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_sla_rules_updated_at BEFORE UPDATE ON public.sla_rules FOR EACH ROW EXECUTE FUNCTION public.update_sla_updated_at();
 
 
 --
--- Name: threat_intel_settings trigger_threat_intel_settings_timestamp; Type: TRIGGER; Schema: public; Owner: -
+-- Name: threat_intel_settings trigger_threat_intel_settings_timestamp; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_threat_intel_settings_timestamp BEFORE UPDATE ON public.threat_intel_settings FOR EACH ROW EXECUTE FUNCTION public.update_threat_intel_settings_timestamp();
 
 
 --
--- Name: commands trigger_update_commands_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: commands trigger_update_commands_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trigger_update_commands_updated_at BEFORE UPDATE ON public.commands FOR EACH ROW EXECUTE FUNCTION public.update_commands_updated_at();
 
 
 --
--- Name: data_retention_policies trigger_update_retention_policy_timestamp; Type: TRIGGER; Schema: public; Owner: -
+-- Name: data_retention_policies trigger_update_retention_policy_timestamp; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_update_retention_policy_timestamp BEFORE UPDATE ON public.data_retention_policies FOR EACH ROW EXECUTE FUNCTION public.update_retention_policy_updated_at();
 
 
 --
--- Name: config_snapshots trigger_update_snapshot_applied_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: config_snapshots trigger_update_snapshot_applied_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER trigger_update_snapshot_applied_at BEFORE UPDATE ON public.config_snapshots FOR EACH ROW EXECUTE FUNCTION public.update_snapshot_applied_at();
 
 
 --
--- Name: interface_config_imports trigger_validate_config_import_fields; Type: TRIGGER; Schema: public; Owner: -
+-- Name: interface_config_imports trigger_validate_config_import_fields; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER trigger_validate_config_import_fields BEFORE INSERT OR UPDATE ON public.interface_config_imports FOR EACH ROW EXECUTE FUNCTION public.validate_config_import_fields();
 
 
 --
--- Name: blocklist_taxonomy_mapping update_blocklist_mapping_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: blocklist_taxonomy_mapping update_blocklist_mapping_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER update_blocklist_mapping_updated_at BEFORE UPDATE ON public.blocklist_taxonomy_mapping FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 
 --
--- Name: crowdsec_taxonomy_mapping update_crowdsec_mapping_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: crowdsec_taxonomy_mapping update_crowdsec_mapping_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER update_crowdsec_mapping_updated_at BEFORE UPDATE ON public.crowdsec_taxonomy_mapping FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 
 --
--- Name: overlay_routing_policies update_routing_policies_timestamp; Type: TRIGGER; Schema: public; Owner: -
+-- Name: overlay_routing_policies update_routing_policies_timestamp; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER update_routing_policies_timestamp BEFORE UPDATE ON public.overlay_routing_policies FOR EACH ROW EXECUTE FUNCTION public.update_overlay_timestamp();
 
 
 --
--- Name: threat_subcategories update_subcategory_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: threat_subcategories update_subcategory_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER update_subcategory_updated_at BEFORE UPDATE ON public.threat_subcategories FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 
 --
--- Name: suricata_taxonomy_mapping update_suricata_mapping_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: suricata_taxonomy_mapping update_suricata_mapping_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER update_suricata_mapping_updated_at BEFORE UPDATE ON public.suricata_taxonomy_mapping FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 
 --
--- Name: unified_threat_taxonomy update_threat_taxonomy_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: unified_threat_taxonomy update_threat_taxonomy_updated_at; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
 CREATE TRIGGER update_threat_taxonomy_updated_at BEFORE UPDATE ON public.unified_threat_taxonomy FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 
 --
--- Name: user_settings update_user_settings_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: user_settings update_user_settings_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER update_user_settings_updated_at BEFORE UPDATE ON public.user_settings FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 
 --
--- Name: wireguard_interfaces update_wireguard_interfaces_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: wireguard_interfaces update_wireguard_interfaces_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER update_wireguard_interfaces_updated_at BEFORE UPDATE ON public.wireguard_interfaces FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 
 --
--- Name: wireguard_peers update_wireguard_peers_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: wireguard_peers update_wireguard_peers_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER update_wireguard_peers_updated_at BEFORE UPDATE ON public.wireguard_peers FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 
 --
--- Name: user_oauth_accounts user_oauth_accounts_updated_at; Type: TRIGGER; Schema: public; Owner: -
+-- Name: user_oauth_accounts user_oauth_accounts_updated_at; Type: TRIGGER; Schema: public; Owner: privycs
 --
 
 CREATE TRIGGER user_oauth_accounts_updated_at BEFORE UPDATE ON public.user_oauth_accounts FOR EACH ROW EXECUTE FUNCTION public.update_oauth_updated_at();
 
 
 --
--- Name: access_control_matrix access_control_matrix_network_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: access_control_matrix access_control_matrix_network_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.access_control_matrix
@@ -32237,7 +37688,7 @@ ALTER TABLE ONLY public.access_control_matrix
 
 
 --
--- Name: access_control_matrix access_control_matrix_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: access_control_matrix access_control_matrix_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.access_control_matrix
@@ -32245,7 +37696,7 @@ ALTER TABLE ONLY public.access_control_matrix
 
 
 --
--- Name: access_control_matrix access_control_matrix_user_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: access_control_matrix access_control_matrix_user_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.access_control_matrix
@@ -32253,7 +37704,7 @@ ALTER TABLE ONLY public.access_control_matrix
 
 
 --
--- Name: access_control_matrix access_control_matrix_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: access_control_matrix access_control_matrix_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.access_control_matrix
@@ -32261,7 +37712,7 @@ ALTER TABLE ONLY public.access_control_matrix
 
 
 --
--- Name: agent_config_modules agent_config_modules_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_config_modules agent_config_modules_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_config_modules
@@ -32269,7 +37720,7 @@ ALTER TABLE ONLY public.agent_config_modules
 
 
 --
--- Name: agent_credentials agent_credentials_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_credentials agent_credentials_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.agent_credentials
@@ -32277,7 +37728,7 @@ ALTER TABLE ONLY public.agent_credentials
 
 
 --
--- Name: agent_group_members agent_group_members_agent_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: agent_group_members agent_group_members_agent_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.agent_group_members
@@ -32285,7 +37736,7 @@ ALTER TABLE ONLY public.agent_group_members
 
 
 --
--- Name: audit_events audit_events_command_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: audit_events audit_events_command_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.audit_events
@@ -32293,7 +37744,7 @@ ALTER TABLE ONLY public.audit_events
 
 
 --
--- Name: commands commands_parent_command_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: commands commands_parent_command_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.commands
@@ -32301,7 +37752,7 @@ ALTER TABLE ONLY public.commands
 
 
 --
--- Name: config_snapshots config_snapshots_command_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: config_snapshots config_snapshots_command_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.config_snapshots
@@ -32309,7 +37760,7 @@ ALTER TABLE ONLY public.config_snapshots
 
 
 --
--- Name: connect_client_credentials connect_client_credentials_enrolled_via_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: connect_client_credentials connect_client_credentials_enrolled_via_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.connect_client_credentials
@@ -32317,7 +37768,7 @@ ALTER TABLE ONLY public.connect_client_credentials
 
 
 --
--- Name: connect_client_credentials connect_client_credentials_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: connect_client_credentials connect_client_credentials_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.connect_client_credentials
@@ -32325,7 +37776,7 @@ ALTER TABLE ONLY public.connect_client_credentials
 
 
 --
--- Name: connect_enrollment_tokens connect_enrollment_tokens_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: connect_enrollment_tokens connect_enrollment_tokens_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.connect_enrollment_tokens
@@ -32333,7 +37784,7 @@ ALTER TABLE ONLY public.connect_enrollment_tokens
 
 
 --
--- Name: connect_enrollment_tokens connect_enrollment_tokens_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: connect_enrollment_tokens connect_enrollment_tokens_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.connect_enrollment_tokens
@@ -32341,7 +37792,7 @@ ALTER TABLE ONLY public.connect_enrollment_tokens
 
 
 --
--- Name: crowdsec_settings crowdsec_settings_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_settings crowdsec_settings_agent_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.crowdsec_settings
@@ -32349,7 +37800,7 @@ ALTER TABLE ONLY public.crowdsec_settings
 
 
 --
--- Name: dns_config_audit dns_config_audit_config_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: dns_config_audit dns_config_audit_config_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.dns_config_audit
@@ -32357,7 +37808,7 @@ ALTER TABLE ONLY public.dns_config_audit
 
 
 --
--- Name: domain_routing_groups domain_routing_groups_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_routing_groups domain_routing_groups_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_routing_groups
@@ -32365,7 +37816,7 @@ ALTER TABLE ONLY public.domain_routing_groups
 
 
 --
--- Name: domain_routing_rules domain_routing_rules_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_routing_rules domain_routing_rules_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_routing_rules
@@ -32373,7 +37824,7 @@ ALTER TABLE ONLY public.domain_routing_rules
 
 
 --
--- Name: domain_service_template_domains domain_service_template_domains_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: domain_service_template_domains domain_service_template_domains_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.domain_service_template_domains
@@ -32381,7 +37832,7 @@ ALTER TABLE ONLY public.domain_service_template_domains
 
 
 --
--- Name: exit_pool_members exit_pool_members_pool_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: exit_pool_members exit_pool_members_pool_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.exit_pool_members
@@ -32389,7 +37840,7 @@ ALTER TABLE ONLY public.exit_pool_members
 
 
 --
--- Name: firewall_rules_cache firewall_rules_cache_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: firewall_rules_cache firewall_rules_cache_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.firewall_rules_cache
@@ -32397,7 +37848,7 @@ ALTER TABLE ONLY public.firewall_rules_cache
 
 
 --
--- Name: audit_events fk_audit_events_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: audit_events fk_audit_events_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.audit_events
@@ -32405,7 +37856,7 @@ ALTER TABLE ONLY public.audit_events
 
 
 --
--- Name: blocklist_taxonomy_mapping fk_blocklist_taxonomy; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: blocklist_taxonomy_mapping fk_blocklist_taxonomy; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.blocklist_taxonomy_mapping
@@ -32413,7 +37864,7 @@ ALTER TABLE ONLY public.blocklist_taxonomy_mapping
 
 
 --
--- Name: commands fk_commands_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: commands fk_commands_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.commands
@@ -32421,7 +37872,7 @@ ALTER TABLE ONLY public.commands
 
 
 --
--- Name: compliance_violations fk_compliance_violations_agent; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: compliance_violations fk_compliance_violations_agent; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.compliance_violations
@@ -32429,7 +37880,7 @@ ALTER TABLE ONLY public.compliance_violations
 
 
 --
--- Name: crowdsec_taxonomy_mapping fk_crowdsec_taxonomy; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: crowdsec_taxonomy_mapping fk_crowdsec_taxonomy; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.crowdsec_taxonomy_mapping
@@ -32437,7 +37888,7 @@ ALTER TABLE ONLY public.crowdsec_taxonomy_mapping
 
 
 --
--- Name: interface_config_imports fk_interface_config_imports_interface; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: interface_config_imports fk_interface_config_imports_interface; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.interface_config_imports
@@ -32445,7 +37896,7 @@ ALTER TABLE ONLY public.interface_config_imports
 
 
 --
--- Name: interface_config_imports fk_interface_config_imports_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: interface_config_imports fk_interface_config_imports_user; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.interface_config_imports
@@ -32453,7 +37904,7 @@ ALTER TABLE ONLY public.interface_config_imports
 
 
 --
--- Name: overlay_routing_policies fk_overlay_routing_policy_interface; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_routing_policies fk_overlay_routing_policy_interface; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_routing_policies
@@ -32461,7 +37912,7 @@ ALTER TABLE ONLY public.overlay_routing_policies
 
 
 --
--- Name: config_snapshots fk_snapshots_user; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: config_snapshots fk_snapshots_user; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.config_snapshots
@@ -32469,7 +37920,7 @@ ALTER TABLE ONLY public.config_snapshots
 
 
 --
--- Name: threat_subcategories fk_subcategory_category; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: threat_subcategories fk_subcategory_category; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.threat_subcategories
@@ -32477,7 +37928,7 @@ ALTER TABLE ONLY public.threat_subcategories
 
 
 --
--- Name: suricata_alerts fk_suricata_alerts_agent; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_alerts fk_suricata_alerts_agent; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_alerts
@@ -32485,7 +37936,7 @@ ALTER TABLE ONLY public.suricata_alerts
 
 
 --
--- Name: suricata_auto_bans fk_suricata_auto_bans_agent; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_auto_bans fk_suricata_auto_bans_agent; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_auto_bans
@@ -32493,7 +37944,7 @@ ALTER TABLE ONLY public.suricata_auto_bans
 
 
 --
--- Name: suricata_auto_bans fk_suricata_auto_bans_alert; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_auto_bans fk_suricata_auto_bans_alert; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_auto_bans
@@ -32501,7 +37952,7 @@ ALTER TABLE ONLY public.suricata_auto_bans
 
 
 --
--- Name: suricata_config fk_suricata_config_agent; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_config fk_suricata_config_agent; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_config
@@ -32509,7 +37960,7 @@ ALTER TABLE ONLY public.suricata_config
 
 
 --
--- Name: suricata_rules fk_suricata_rules_agent; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_rules fk_suricata_rules_agent; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_rules
@@ -32517,7 +37968,7 @@ ALTER TABLE ONLY public.suricata_rules
 
 
 --
--- Name: suricata_status fk_suricata_status_agent; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_status fk_suricata_status_agent; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_status
@@ -32525,7 +37976,7 @@ ALTER TABLE ONLY public.suricata_status
 
 
 --
--- Name: suricata_taxonomy_mapping fk_suricata_taxonomy; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: suricata_taxonomy_mapping fk_suricata_taxonomy; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.suricata_taxonomy_mapping
@@ -32533,7 +37984,7 @@ ALTER TABLE ONLY public.suricata_taxonomy_mapping
 
 
 --
--- Name: group_network_access group_network_access_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: group_network_access group_network_access_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.group_network_access
@@ -32541,7 +37992,7 @@ ALTER TABLE ONLY public.group_network_access
 
 
 --
--- Name: group_network_access group_network_access_user_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: group_network_access group_network_access_user_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.group_network_access
@@ -32549,7 +38000,7 @@ ALTER TABLE ONLY public.group_network_access
 
 
 --
--- Name: interface_pool_assignments interface_pool_assignments_pool_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: interface_pool_assignments interface_pool_assignments_pool_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.interface_pool_assignments
@@ -32557,7 +38008,7 @@ ALTER TABLE ONLY public.interface_pool_assignments
 
 
 --
--- Name: ipsec_bypass_networks ipsec_bypass_networks_connection_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_bypass_networks ipsec_bypass_networks_connection_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_bypass_networks
@@ -32565,7 +38016,7 @@ ALTER TABLE ONLY public.ipsec_bypass_networks
 
 
 --
--- Name: ipsec_certificates ipsec_certificates_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_certificates ipsec_certificates_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_certificates
@@ -32573,7 +38024,7 @@ ALTER TABLE ONLY public.ipsec_certificates
 
 
 --
--- Name: ipsec_connection_events ipsec_connection_events_connection_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connection_events ipsec_connection_events_connection_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.ipsec_connection_events
@@ -32581,7 +38032,7 @@ ALTER TABLE ONLY public.ipsec_connection_events
 
 
 --
--- Name: ipsec_connection_events ipsec_connection_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connection_events ipsec_connection_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.ipsec_connection_events
@@ -32589,7 +38040,7 @@ ALTER TABLE ONLY public.ipsec_connection_events
 
 
 --
--- Name: ipsec_connection_templates ipsec_connection_templates_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connection_templates ipsec_connection_templates_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connection_templates
@@ -32597,7 +38048,7 @@ ALTER TABLE ONLY public.ipsec_connection_templates
 
 
 --
--- Name: ipsec_connections ipsec_connections_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connections ipsec_connections_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connections
@@ -32605,7 +38056,7 @@ ALTER TABLE ONLY public.ipsec_connections
 
 
 --
--- Name: ipsec_connections ipsec_connections_remote_cert_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_connections ipsec_connections_remote_cert_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_connections
@@ -32613,7 +38064,7 @@ ALTER TABLE ONLY public.ipsec_connections
 
 
 --
--- Name: ipsec_control_events ipsec_control_events_connection_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_control_events ipsec_control_events_connection_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_control_events
@@ -32621,7 +38072,7 @@ ALTER TABLE ONLY public.ipsec_control_events
 
 
 --
--- Name: ipsec_control_events ipsec_control_events_exit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_control_events ipsec_control_events_exit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_control_events
@@ -32629,7 +38080,7 @@ ALTER TABLE ONLY public.ipsec_control_events
 
 
 --
--- Name: ipsec_control_events ipsec_control_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_control_events ipsec_control_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_control_events
@@ -32637,7 +38088,7 @@ ALTER TABLE ONLY public.ipsec_control_events
 
 
 --
--- Name: ipsec_eap_users ipsec_eap_users_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_eap_users ipsec_eap_users_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.ipsec_eap_users
@@ -32645,7 +38096,7 @@ ALTER TABLE ONLY public.ipsec_eap_users
 
 
 --
--- Name: ipsec_interfaces ipsec_interfaces_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_interfaces ipsec_interfaces_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_interfaces
@@ -32653,7 +38104,7 @@ ALTER TABLE ONLY public.ipsec_interfaces
 
 
 --
--- Name: ipsec_interfaces ipsec_interfaces_local_cert_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_interfaces ipsec_interfaces_local_cert_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_interfaces
@@ -32661,7 +38112,7 @@ ALTER TABLE ONLY public.ipsec_interfaces
 
 
 --
--- Name: ipsec_overlay_exits ipsec_overlay_exits_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_overlay_exits ipsec_overlay_exits_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_overlay_exits
@@ -32669,7 +38120,7 @@ ALTER TABLE ONLY public.ipsec_overlay_exits
 
 
 --
--- Name: ipsec_overlay_exits ipsec_overlay_exits_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: ipsec_overlay_exits ipsec_overlay_exits_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.ipsec_overlay_exits
@@ -32677,7 +38128,7 @@ ALTER TABLE ONLY public.ipsec_overlay_exits
 
 
 --
--- Name: nat_traversal_sessions nat_traversal_sessions_credential_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: nat_traversal_sessions nat_traversal_sessions_credential_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.nat_traversal_sessions
@@ -32685,7 +38136,7 @@ ALTER TABLE ONLY public.nat_traversal_sessions
 
 
 --
--- Name: network_access_audit_log network_access_audit_log_destination_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: network_access_audit_log network_access_audit_log_destination_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_access_audit_log
@@ -32693,7 +38144,7 @@ ALTER TABLE ONLY public.network_access_audit_log
 
 
 --
--- Name: network_access_audit_log network_access_audit_log_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: network_access_audit_log network_access_audit_log_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_access_audit_log
@@ -32701,7 +38152,7 @@ ALTER TABLE ONLY public.network_access_audit_log
 
 
 --
--- Name: network_group_members network_group_members_network_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: network_group_members network_group_members_network_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_group_members
@@ -32709,7 +38160,7 @@ ALTER TABLE ONLY public.network_group_members
 
 
 --
--- Name: network_group_members network_group_members_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: network_group_members network_group_members_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.network_group_members
@@ -32717,7 +38168,7 @@ ALTER TABLE ONLY public.network_group_members
 
 
 --
--- Name: notification_event_history notification_event_history_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: notification_event_history notification_event_history_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_event_history
@@ -32725,7 +38176,7 @@ ALTER TABLE ONLY public.notification_event_history
 
 
 --
--- Name: notification_flap_tracker notification_flap_tracker_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: notification_flap_tracker notification_flap_tracker_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_flap_tracker
@@ -32733,7 +38184,7 @@ ALTER TABLE ONLY public.notification_flap_tracker
 
 
 --
--- Name: notification_thresholds notification_thresholds_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: notification_thresholds notification_thresholds_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.notification_thresholds
@@ -32741,7 +38192,7 @@ ALTER TABLE ONLY public.notification_thresholds
 
 
 --
--- Name: oauth_states oauth_states_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: oauth_states oauth_states_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.oauth_states
@@ -32749,7 +38200,7 @@ ALTER TABLE ONLY public.oauth_states
 
 
 --
--- Name: openvpn_client_events openvpn_client_events_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_client_events openvpn_client_events_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_client_events
@@ -32757,7 +38208,7 @@ ALTER TABLE ONLY public.openvpn_client_events
 
 
 --
--- Name: openvpn_client_events openvpn_client_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_client_events openvpn_client_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_client_events
@@ -32765,7 +38216,7 @@ ALTER TABLE ONLY public.openvpn_client_events
 
 
 --
--- Name: openvpn_client_templates openvpn_client_templates_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_client_templates openvpn_client_templates_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.openvpn_client_templates
@@ -32773,7 +38224,7 @@ ALTER TABLE ONLY public.openvpn_client_templates
 
 
 --
--- Name: openvpn_clients openvpn_clients_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_clients openvpn_clients_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_clients
@@ -32781,7 +38232,7 @@ ALTER TABLE ONLY public.openvpn_clients
 
 
 --
--- Name: openvpn_clients openvpn_clients_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_clients openvpn_clients_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_clients
@@ -32789,7 +38240,7 @@ ALTER TABLE ONLY public.openvpn_clients
 
 
 --
--- Name: openvpn_connections openvpn_connections_server_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_connections openvpn_connections_server_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_connections
@@ -32797,7 +38248,7 @@ ALTER TABLE ONLY public.openvpn_connections
 
 
 --
--- Name: openvpn_control_events openvpn_control_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_control_events openvpn_control_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_control_events
@@ -32805,7 +38256,7 @@ ALTER TABLE ONLY public.openvpn_control_events
 
 
 --
--- Name: openvpn_interfaces openvpn_interfaces_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_interfaces openvpn_interfaces_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_interfaces
@@ -32813,7 +38264,7 @@ ALTER TABLE ONLY public.openvpn_interfaces
 
 
 --
--- Name: openvpn_overlay_client_peers openvpn_overlay_client_peers_client_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_client_peers openvpn_overlay_client_peers_client_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_client_peers
@@ -32821,7 +38272,7 @@ ALTER TABLE ONLY public.openvpn_overlay_client_peers
 
 
 --
--- Name: openvpn_overlay_clients openvpn_overlay_clients_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients openvpn_overlay_clients_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_clients
@@ -32829,7 +38280,7 @@ ALTER TABLE ONLY public.openvpn_overlay_clients
 
 
 --
--- Name: openvpn_overlay_clients openvpn_overlay_clients_routing_exit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients openvpn_overlay_clients_routing_exit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_clients
@@ -32837,7 +38288,7 @@ ALTER TABLE ONLY public.openvpn_overlay_clients
 
 
 --
--- Name: openvpn_overlay_clients openvpn_overlay_clients_routing_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_clients openvpn_overlay_clients_routing_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_clients
@@ -32845,7 +38296,7 @@ ALTER TABLE ONLY public.openvpn_overlay_clients
 
 
 --
--- Name: openvpn_overlay_exit_templates openvpn_overlay_exit_templates_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exit_templates openvpn_overlay_exit_templates_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exit_templates
@@ -32853,7 +38304,7 @@ ALTER TABLE ONLY public.openvpn_overlay_exit_templates
 
 
 --
--- Name: openvpn_overlay_exits openvpn_overlay_exits_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exits openvpn_overlay_exits_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exits
@@ -32861,7 +38312,7 @@ ALTER TABLE ONLY public.openvpn_overlay_exits
 
 
 --
--- Name: openvpn_overlay_exits openvpn_overlay_exits_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exits openvpn_overlay_exits_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exits
@@ -32869,7 +38320,7 @@ ALTER TABLE ONLY public.openvpn_overlay_exits
 
 
 --
--- Name: openvpn_overlay_exits openvpn_overlay_exits_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: openvpn_overlay_exits openvpn_overlay_exits_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.openvpn_overlay_exits
@@ -32877,7 +38328,7 @@ ALTER TABLE ONLY public.openvpn_overlay_exits
 
 
 --
--- Name: overlay_bypass_networks overlay_bypass_networks_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_bypass_networks overlay_bypass_networks_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_bypass_networks
@@ -32885,7 +38336,7 @@ ALTER TABLE ONLY public.overlay_bypass_networks
 
 
 --
--- Name: overlay_endpoint_history overlay_endpoint_history_exit_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_endpoint_history overlay_endpoint_history_exit_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_endpoint_history
@@ -32893,7 +38344,7 @@ ALTER TABLE ONLY public.overlay_endpoint_history
 
 
 --
--- Name: overlay_endpoint_history overlay_endpoint_history_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_endpoint_history overlay_endpoint_history_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_endpoint_history
@@ -32901,7 +38352,7 @@ ALTER TABLE ONLY public.overlay_endpoint_history
 
 
 --
--- Name: overlay_import_jobs overlay_import_jobs_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_import_jobs overlay_import_jobs_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_import_jobs
@@ -32909,7 +38360,7 @@ ALTER TABLE ONLY public.overlay_import_jobs
 
 
 --
--- Name: overlay_shield_connections overlay_shield_connections_exit_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_connections overlay_shield_connections_exit_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_connections
@@ -32917,7 +38368,7 @@ ALTER TABLE ONLY public.overlay_shield_connections
 
 
 --
--- Name: overlay_shield_connections overlay_shield_connections_exit_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_connections overlay_shield_connections_exit_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_connections
@@ -32925,7 +38376,7 @@ ALTER TABLE ONLY public.overlay_shield_connections
 
 
 --
--- Name: overlay_shield_connections overlay_shield_connections_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_connections overlay_shield_connections_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_connections
@@ -32933,7 +38384,7 @@ ALTER TABLE ONLY public.overlay_shield_connections
 
 
 --
--- Name: overlay_shield_connections overlay_shield_connections_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_connections overlay_shield_connections_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_connections
@@ -32941,7 +38392,7 @@ ALTER TABLE ONLY public.overlay_shield_connections
 
 
 --
--- Name: overlay_shield_provider_links overlay_shield_provider_links_provider_ovpn_exit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links overlay_shield_provider_links_provider_ovpn_exit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_provider_links
@@ -32949,7 +38400,7 @@ ALTER TABLE ONLY public.overlay_shield_provider_links
 
 
 --
--- Name: overlay_shield_provider_links overlay_shield_provider_links_provider_ovpn_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links overlay_shield_provider_links_provider_ovpn_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_provider_links
@@ -32957,7 +38408,7 @@ ALTER TABLE ONLY public.overlay_shield_provider_links
 
 
 --
--- Name: overlay_shield_provider_links overlay_shield_provider_links_provider_wg_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links overlay_shield_provider_links_provider_wg_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_provider_links
@@ -32965,7 +38416,7 @@ ALTER TABLE ONLY public.overlay_shield_provider_links
 
 
 --
--- Name: overlay_shield_provider_links overlay_shield_provider_links_provider_wg_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: overlay_shield_provider_links overlay_shield_provider_links_provider_wg_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.overlay_shield_provider_links
@@ -32973,7 +38424,7 @@ ALTER TABLE ONLY public.overlay_shield_provider_links
 
 
 --
--- Name: peer_bypass_networks peer_bypass_networks_openvpn_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_bypass_networks peer_bypass_networks_openvpn_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_bypass_networks
@@ -32981,7 +38432,7 @@ ALTER TABLE ONLY public.peer_bypass_networks
 
 
 --
--- Name: peer_bypass_networks peer_bypass_networks_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_bypass_networks peer_bypass_networks_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_bypass_networks
@@ -32989,7 +38440,7 @@ ALTER TABLE ONLY public.peer_bypass_networks
 
 
 --
--- Name: peer_routing_rules peer_routing_rules_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_routing_rules peer_routing_rules_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_routing_rules
@@ -32997,7 +38448,7 @@ ALTER TABLE ONLY public.peer_routing_rules
 
 
 --
--- Name: peer_routing_rules peer_routing_rules_ipsec_connection_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_routing_rules peer_routing_rules_ipsec_connection_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_routing_rules
@@ -33005,7 +38456,7 @@ ALTER TABLE ONLY public.peer_routing_rules
 
 
 --
--- Name: peer_routing_rules peer_routing_rules_ipsec_exit_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_routing_rules peer_routing_rules_ipsec_exit_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_routing_rules
@@ -33013,7 +38464,7 @@ ALTER TABLE ONLY public.peer_routing_rules
 
 
 --
--- Name: peer_routing_rules peer_routing_rules_openvpn_client_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_routing_rules peer_routing_rules_openvpn_client_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_routing_rules
@@ -33021,7 +38472,7 @@ ALTER TABLE ONLY public.peer_routing_rules
 
 
 --
--- Name: peer_routing_rules peer_routing_rules_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_routing_rules peer_routing_rules_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_routing_rules
@@ -33029,7 +38480,7 @@ ALTER TABLE ONLY public.peer_routing_rules
 
 
 --
--- Name: peer_routing_rules peer_routing_rules_routing_provider_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_routing_rules peer_routing_rules_routing_provider_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_routing_rules
@@ -33037,7 +38488,7 @@ ALTER TABLE ONLY public.peer_routing_rules
 
 
 --
--- Name: peer_routing_rules peer_routing_rules_server_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_routing_rules peer_routing_rules_server_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_routing_rules
@@ -33045,7 +38496,7 @@ ALTER TABLE ONLY public.peer_routing_rules
 
 
 --
--- Name: peer_templates peer_templates_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: peer_templates peer_templates_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.peer_templates
@@ -33053,7 +38504,7 @@ ALTER TABLE ONLY public.peer_templates
 
 
 --
--- Name: posture_policy_rules posture_policy_rules_policy_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: posture_policy_rules posture_policy_rules_policy_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.posture_policy_rules
@@ -33061,7 +38512,7 @@ ALTER TABLE ONLY public.posture_policy_rules
 
 
 --
--- Name: route_assignments route_assignments_agent_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: route_assignments route_assignments_agent_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.route_assignments
@@ -33069,7 +38520,7 @@ ALTER TABLE ONLY public.route_assignments
 
 
 --
--- Name: route_assignments route_assignments_route_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: route_assignments route_assignments_route_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.route_assignments
@@ -33077,7 +38528,7 @@ ALTER TABLE ONLY public.route_assignments
 
 
 --
--- Name: route_templates route_templates_destination_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: route_templates route_templates_destination_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.route_templates
@@ -33085,7 +38536,7 @@ ALTER TABLE ONLY public.route_templates
 
 
 --
--- Name: server_routing_links server_routing_links_added_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: server_routing_links server_routing_links_added_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.server_routing_links
@@ -33093,7 +38544,7 @@ ALTER TABLE ONLY public.server_routing_links
 
 
 --
--- Name: server_routing_links server_routing_links_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: server_routing_links server_routing_links_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.server_routing_links
@@ -33101,7 +38552,7 @@ ALTER TABLE ONLY public.server_routing_links
 
 
 --
--- Name: service_health_history service_health_history_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: service_health_history service_health_history_service_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.service_health_history
@@ -33109,7 +38560,7 @@ ALTER TABLE ONLY public.service_health_history
 
 
 --
--- Name: services services_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: services services_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.services
@@ -33117,7 +38568,7 @@ ALTER TABLE ONLY public.services
 
 
 --
--- Name: site_to_site_links site_to_site_links_site_a_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: site_to_site_links site_to_site_links_site_a_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.site_to_site_links
@@ -33125,7 +38576,7 @@ ALTER TABLE ONLY public.site_to_site_links
 
 
 --
--- Name: site_to_site_links site_to_site_links_site_b_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: site_to_site_links site_to_site_links_site_b_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.site_to_site_links
@@ -33133,7 +38584,7 @@ ALTER TABLE ONLY public.site_to_site_links
 
 
 --
--- Name: sla_alerts sla_alerts_sla_rule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: sla_alerts sla_alerts_sla_rule_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_alerts
@@ -33141,7 +38592,7 @@ ALTER TABLE ONLY public.sla_alerts
 
 
 --
--- Name: sla_notification_log sla_notification_log_alert_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: sla_notification_log sla_notification_log_alert_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.sla_notification_log
@@ -33149,7 +38600,7 @@ ALTER TABLE ONLY public.sla_notification_log
 
 
 --
--- Name: tcp_tunnels tcp_tunnels_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: tcp_tunnels tcp_tunnels_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.tcp_tunnels
@@ -33157,7 +38608,7 @@ ALTER TABLE ONLY public.tcp_tunnels
 
 
 --
--- Name: user_group_members user_group_members_user_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_group_members user_group_members_user_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_group_members
@@ -33165,7 +38616,7 @@ ALTER TABLE ONLY public.user_group_members
 
 
 --
--- Name: user_group_members user_group_members_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_group_members user_group_members_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_group_members
@@ -33173,7 +38624,7 @@ ALTER TABLE ONLY public.user_group_members
 
 
 --
--- Name: user_network_access user_network_access_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_network_access user_network_access_network_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_network_access
@@ -33181,7 +38632,7 @@ ALTER TABLE ONLY public.user_network_access
 
 
 --
--- Name: user_network_access user_network_access_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_network_access user_network_access_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_network_access
@@ -33189,7 +38640,7 @@ ALTER TABLE ONLY public.user_network_access
 
 
 --
--- Name: user_oauth_accounts user_oauth_accounts_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_oauth_accounts user_oauth_accounts_provider_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_oauth_accounts
@@ -33197,7 +38648,7 @@ ALTER TABLE ONLY public.user_oauth_accounts
 
 
 --
--- Name: user_oauth_accounts user_oauth_accounts_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_oauth_accounts user_oauth_accounts_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_oauth_accounts
@@ -33205,7 +38656,7 @@ ALTER TABLE ONLY public.user_oauth_accounts
 
 
 --
--- Name: user_passkeys user_passkeys_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_passkeys user_passkeys_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_passkeys
@@ -33213,7 +38664,7 @@ ALTER TABLE ONLY public.user_passkeys
 
 
 --
--- Name: user_sessions user_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_sessions user_sessions_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_sessions
@@ -33221,7 +38672,7 @@ ALTER TABLE ONLY public.user_sessions
 
 
 --
--- Name: user_totp_secrets user_totp_secrets_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: user_totp_secrets user_totp_secrets_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.user_totp_secrets
@@ -33229,7 +38680,7 @@ ALTER TABLE ONLY public.user_totp_secrets
 
 
 --
--- Name: vpn_peers vpn_peers_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: vpn_peers vpn_peers_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.vpn_peers
@@ -33237,7 +38688,7 @@ ALTER TABLE ONLY public.vpn_peers
 
 
 --
--- Name: vpn_peers vpn_peers_openvpn_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: vpn_peers vpn_peers_openvpn_client_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.vpn_peers
@@ -33245,7 +38696,7 @@ ALTER TABLE ONLY public.vpn_peers
 
 
 --
--- Name: vpn_peers vpn_peers_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: vpn_peers vpn_peers_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.vpn_peers
@@ -33253,7 +38704,7 @@ ALTER TABLE ONLY public.vpn_peers
 
 
 --
--- Name: web_access_health_history web_access_health_history_resource_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: web_access_health_history web_access_health_history_resource_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_health_history
@@ -33261,7 +38712,7 @@ ALTER TABLE ONLY public.web_access_health_history
 
 
 --
--- Name: web_access_resources web_access_resources_domain_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: web_access_resources web_access_resources_domain_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_access_resources
@@ -33269,7 +38720,7 @@ ALTER TABLE ONLY public.web_access_resources
 
 
 --
--- Name: web_pki_certificates web_pki_certificates_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: web_pki_certificates web_pki_certificates_ca_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.web_pki_certificates
@@ -33277,7 +38728,7 @@ ALTER TABLE ONLY public.web_pki_certificates
 
 
 --
--- Name: wireguard_interfaces wireguard_interfaces_overlay_provider_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_interfaces wireguard_interfaces_overlay_provider_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_interfaces
@@ -33285,7 +38736,7 @@ ALTER TABLE ONLY public.wireguard_interfaces
 
 
 --
--- Name: wireguard_peer_events wireguard_peer_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_peer_events wireguard_peer_events_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.wireguard_peer_events
@@ -33293,7 +38744,7 @@ ALTER TABLE ONLY public.wireguard_peer_events
 
 
 --
--- Name: wireguard_peer_events wireguard_peer_events_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_peer_events wireguard_peer_events_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.wireguard_peer_events
@@ -33301,7 +38752,7 @@ ALTER TABLE ONLY public.wireguard_peer_events
 
 
 --
--- Name: wireguard_peers wireguard_peers_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_peers wireguard_peers_interface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_peers
@@ -33309,7 +38760,7 @@ ALTER TABLE ONLY public.wireguard_peers
 
 
 --
--- Name: wireguard_peers wireguard_peers_routing_provider_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_peers wireguard_peers_routing_provider_peer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_peers
@@ -33317,7 +38768,7 @@ ALTER TABLE ONLY public.wireguard_peers
 
 
 --
--- Name: wireguard_peers wireguard_peers_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: wireguard_peers wireguard_peers_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: privycs
 --
 
 ALTER TABLE ONLY public.wireguard_peers
@@ -33325,8 +38776,1180 @@ ALTER TABLE ONLY public.wireguard_peers
 
 
 --
+-- Name: SCHEMA public; Type: ACL; Schema: -; Owner: pg_database_owner
+--
+
+GRANT ALL ON SCHEMA public TO privycs_user;
+GRANT CREATE ON SCHEMA public TO privycs;
+
+
+--
+-- Name: FUNCTION cleanup_network_raw(); Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON FUNCTION public.cleanup_network_raw() TO privycs;
+
+
+--
+-- Name: FUNCTION cleanup_system_raw(); Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON FUNCTION public.cleanup_system_raw() TO privycs;
+
+
+--
+-- Name: FUNCTION cleanup_wireguard_raw(); Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON FUNCTION public.cleanup_wireguard_raw() TO privycs;
+
+
+--
+-- Name: FUNCTION get_best_provider_peer(p_provider_interface_id integer, p_policy character varying, p_country_code character varying); Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON FUNCTION public.get_best_provider_peer(p_provider_interface_id integer, p_policy character varying, p_country_code character varying) TO privycs;
+
+
+--
+-- Name: FUNCTION get_kill_switch_for_interface(p_interface_id integer); Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON FUNCTION public.get_kill_switch_for_interface(p_interface_id integer) TO privycs_user;
+
+
+--
+-- Name: TABLE agent_apply_actions; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_apply_actions TO privycs;
+
+
+--
+-- Name: SEQUENCE agent_apply_actions_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.agent_apply_actions_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.agent_apply_actions_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE agent_config_drift; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_config_drift TO privycs;
+
+
+--
+-- Name: SEQUENCE agent_config_drift_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.agent_config_drift_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.agent_config_drift_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE agent_config_history; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_config_history TO privycs;
+
+
+--
+-- Name: SEQUENCE agent_config_history_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.agent_config_history_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.agent_config_history_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE agent_config_modules; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_config_modules TO privycs;
+
+
+--
+-- Name: SEQUENCE agent_config_modules_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.agent_config_modules_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.agent_config_modules_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE agent_configurations; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_configurations TO privycs;
+
+
+--
+-- Name: SEQUENCE agent_configurations_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.agent_configurations_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.agent_configurations_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE agent_credentials; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_credentials TO privycs;
+
+
+--
+-- Name: SEQUENCE agent_credentials_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.agent_credentials_id_seq TO privycs;
+
+
+--
+-- Name: SEQUENCE agent_encryption_key_audit_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.agent_encryption_key_audit_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE agent_encryption_keys_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.agent_encryption_keys_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE agent_enrollment_tokens; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_enrollment_tokens TO privycs;
+
+
+--
+-- Name: SEQUENCE agent_enrollment_tokens_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.agent_enrollment_tokens_id_seq TO privycs;
+
+
+--
+-- Name: TABLE agent_logs_2026_03; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_logs_2026_03 TO privycs;
+
+
+--
+-- Name: TABLE agent_logs_2026_04; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_logs_2026_04 TO privycs;
+
+
+--
+-- Name: TABLE agent_logs_2026_05; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_logs_2026_05 TO privycs;
+
+
+--
+-- Name: TABLE agent_logs_2026_06; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.agent_logs_2026_06 TO privycs;
+
+
+--
+-- Name: TABLE alert_statistics; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.alert_statistics TO privycs;
+
+
+--
+-- Name: TABLE audit_events; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.audit_events TO privycs_user;
+GRANT ALL ON TABLE public.audit_events TO privycs;
+
+
+--
+-- Name: TABLE blocklist_taxonomy_mapping; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.blocklist_taxonomy_mapping TO privycs_user;
+GRANT ALL ON TABLE public.blocklist_taxonomy_mapping TO privycs;
+
+
+--
+-- Name: SEQUENCE blocklist_taxonomy_mapping_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.blocklist_taxonomy_mapping_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.blocklist_taxonomy_mapping_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE commands; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.commands TO privycs_user;
+GRANT ALL ON TABLE public.commands TO privycs;
+
+
+--
+-- Name: TABLE compliance_violations; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.compliance_violations TO privycs;
+
+
+--
+-- Name: SEQUENCE compliance_violations_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.compliance_violations_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.compliance_violations_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE config_snapshots; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.config_snapshots TO privycs_user;
+GRANT ALL ON TABLE public.config_snapshots TO privycs;
+
+
+--
+-- Name: TABLE connected_clients_12hourly; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.connected_clients_12hourly TO privycs;
+
+
+--
+-- Name: TABLE connected_clients_daily; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.connected_clients_daily TO privycs;
+
+
+--
+-- Name: TABLE wireguard_metrics_timeseries; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.wireguard_metrics_timeseries TO privycs_user;
+
+
+--
+-- Name: TABLE connected_clients_hourly_v2; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.connected_clients_hourly_v2 TO privycs;
+
+
+--
+-- Name: SEQUENCE crowdsec_alerts_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.crowdsec_alerts_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE crowdsec_decisions_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.crowdsec_decisions_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE crowdsec_metrics_1min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.crowdsec_metrics_1min TO privycs_user;
+
+
+--
+-- Name: TABLE crowdsec_metrics_5min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.crowdsec_metrics_5min TO privycs_user;
+
+
+--
+-- Name: TABLE crowdsec_metrics_daily; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.crowdsec_metrics_daily TO privycs;
+
+
+--
+-- Name: TABLE crowdsec_metrics_hourly; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.crowdsec_metrics_hourly TO privycs_user;
+
+
+--
+-- Name: SEQUENCE crowdsec_settings_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.crowdsec_settings_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE crowdsec_taxonomy_mapping; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.crowdsec_taxonomy_mapping TO privycs_user;
+GRANT ALL ON TABLE public.crowdsec_taxonomy_mapping TO privycs;
+
+
+--
+-- Name: SEQUENCE crowdsec_taxonomy_mapping_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.crowdsec_taxonomy_mapping_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.crowdsec_taxonomy_mapping_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE crowdsec_whitelist_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.crowdsec_whitelist_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE crowdsec_whitelist_sync_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.crowdsec_whitelist_sync_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE data_retention_aggregation_config; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.data_retention_aggregation_config TO privycs;
+
+
+--
+-- Name: SEQUENCE data_retention_aggregation_config_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.data_retention_aggregation_config_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.data_retention_aggregation_config_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE data_retention_config_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.data_retention_config_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE data_retention_job_log_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.data_retention_job_log_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE data_retention_snapshot_config; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.data_retention_snapshot_config TO privycs;
+
+
+--
+-- Name: SEQUENCE data_retention_snapshot_config_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.data_retention_snapshot_config_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.data_retention_snapshot_config_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE data_retention_storage_history_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.data_retention_storage_history_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE data_retention_table_config_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.data_retention_table_config_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE dns_config_audit; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.dns_config_audit TO privycs;
+
+
+--
+-- Name: SEQUENCE dns_config_audit_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.dns_config_audit_id_seq TO privycs;
+
+
+--
+-- Name: TABLE dns_configurations; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.dns_configurations TO privycs;
+
+
+--
+-- Name: SEQUENCE dns_configurations_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.dns_configurations_id_seq TO privycs;
+
+
+--
+-- Name: TABLE dns_metrics; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.dns_metrics TO privycs;
+
+
+--
+-- Name: SEQUENCE dns_metrics_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.dns_metrics_id_seq TO privycs;
+
+
+--
+-- Name: SEQUENCE interface_control_events_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.interface_control_events_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE ipsec_connection_events; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ipsec_connection_events TO privycs;
+
+
+--
+-- Name: SEQUENCE ipsec_connection_events_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.ipsec_connection_events_id_seq TO privycs;
+
+
+--
+-- Name: TABLE ipsec_eap_users; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ipsec_eap_users TO privycs;
+
+
+--
+-- Name: SEQUENCE ipsec_eap_users_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.ipsec_eap_users_id_seq TO privycs;
+
+
+--
+-- Name: TABLE ipsec_interface_metrics_timeseries; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ipsec_interface_metrics_timeseries TO privycs;
+
+
+--
+-- Name: TABLE network_metrics_1min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.network_metrics_1min TO privycs_user;
+
+
+--
+-- Name: TABLE network_metrics_5min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.network_metrics_5min TO privycs_user;
+
+
+--
+-- Name: TABLE network_metrics_daily; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.network_metrics_daily TO privycs;
+
+
+--
+-- Name: TABLE network_metrics_hourly; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.network_metrics_hourly TO privycs_user;
+
+
+--
+-- Name: TABLE notification_event_history; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.notification_event_history TO privycs_app_write;
+GRANT SELECT ON TABLE public.notification_event_history TO privycs_app_read;
+
+
+--
+-- Name: SEQUENCE notification_event_history_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.notification_event_history_id_seq TO privycs_app_write;
+
+
+--
+-- Name: TABLE notification_flap_tracker; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.notification_flap_tracker TO privycs_app_write;
+GRANT SELECT ON TABLE public.notification_flap_tracker TO privycs_app_read;
+
+
+--
+-- Name: SEQUENCE notification_flap_tracker_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.notification_flap_tracker_id_seq TO privycs_app_write;
+
+
+--
+-- Name: TABLE notification_thresholds; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.notification_thresholds TO privycs_app_write;
+GRANT SELECT ON TABLE public.notification_thresholds TO privycs_app_read;
+
+
+--
+-- Name: SEQUENCE notification_thresholds_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.notification_thresholds_id_seq TO privycs_app_write;
+
+
+--
+-- Name: TABLE openvpn_client_templates; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.openvpn_client_templates TO privycs_user;
+GRANT ALL ON TABLE public.openvpn_client_templates TO privycs;
+
+
+--
+-- Name: SEQUENCE openvpn_client_templates_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.openvpn_client_templates_id_seq TO privycs_user;
+GRANT ALL ON SEQUENCE public.openvpn_client_templates_id_seq TO privycs;
+
+
+--
+-- Name: SEQUENCE openvpn_clients_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.openvpn_clients_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE openvpn_connections_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.openvpn_connections_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE openvpn_overlay_exit_templates; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.openvpn_overlay_exit_templates TO privycs;
+
+
+--
+-- Name: SEQUENCE openvpn_overlay_exit_templates_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.openvpn_overlay_exit_templates_id_seq TO privycs;
+
+
+--
+-- Name: SEQUENCE openvpn_servers_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.openvpn_servers_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE wireguard_interfaces; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.wireguard_interfaces TO privycs_user;
+
+
+--
+-- Name: TABLE wireguard_peers; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE public.wireguard_peers TO privycs_user;
+
+
+--
+-- Name: TABLE overlay_provider_peers; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.overlay_provider_peers TO privycs;
+
+
+--
+-- Name: SEQUENCE peer_activity_events_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.peer_activity_events_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE peer_traffic_metrics_1min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.peer_traffic_metrics_1min TO privycs_user;
+
+
+--
+-- Name: TABLE peer_traffic_metrics_5min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.peer_traffic_metrics_5min TO privycs_user;
+
+
+--
+-- Name: TABLE peer_traffic_metrics_daily; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.peer_traffic_metrics_daily TO privycs;
+
+
+--
+-- Name: TABLE peer_traffic_metrics_hourly; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.peer_traffic_metrics_hourly TO privycs_user;
+
+
+--
+-- Name: SEQUENCE peer_traffic_metrics_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.peer_traffic_metrics_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE posture_policies; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.posture_policies TO privycs;
+
+
+--
+-- Name: SEQUENCE posture_policies_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.posture_policies_id_seq TO privycs;
+
+
+--
+-- Name: TABLE posture_policy_rules; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.posture_policy_rules TO privycs;
+
+
+--
+-- Name: SEQUENCE posture_policy_rules_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.posture_policy_rules_id_seq TO privycs;
+
+
+--
+-- Name: TABLE posture_report_history; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.posture_report_history TO privycs;
+
+
+--
+-- Name: TABLE posture_reports; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.posture_reports TO privycs;
+
+
+--
+-- Name: SEQUENCE posture_reports_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.posture_reports_id_seq TO privycs;
+
+
+--
+-- Name: TABLE routing_agent_routes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.routing_agent_routes TO privycs;
+
+
+--
+-- Name: SEQUENCE routing_sync_log_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.routing_sync_log_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE security_metrics_common_1min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.security_metrics_common_1min TO privycs_user;
+
+
+--
+-- Name: TABLE security_metrics_common_5min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.security_metrics_common_5min TO privycs_user;
+
+
+--
+-- Name: TABLE security_metrics_common_daily; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.security_metrics_common_daily TO privycs;
+
+
+--
+-- Name: TABLE security_metrics_common_hourly; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.security_metrics_common_hourly TO privycs_user;
+
+
+--
+-- Name: SEQUENCE security_metrics_common_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.security_metrics_common_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE security_metrics_source_specific_daily; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.security_metrics_source_specific_daily TO privycs;
+
+
+--
+-- Name: SEQUENCE security_metrics_source_specific_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.security_metrics_source_specific_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE server_metrics_1min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.server_metrics_1min TO privycs_user;
+
+
+--
+-- Name: TABLE server_metrics_5min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.server_metrics_5min TO privycs_user;
+
+
+--
+-- Name: TABLE server_metrics_daily; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.server_metrics_daily TO privycs;
+
+
+--
+-- Name: TABLE server_metrics_dashboard_1h; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.server_metrics_dashboard_1h TO privycs;
+
+
+--
+-- Name: TABLE server_metrics_hourly; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.server_metrics_hourly TO privycs_user;
+
+
+--
+-- Name: TABLE server_metrics_latest; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.server_metrics_latest TO privycs;
+
+
+--
+-- Name: TABLE service_health_history; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.service_health_history TO privycs;
+
+
+--
+-- Name: SEQUENCE service_health_history_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.service_health_history_id_seq TO privycs;
+
+
+--
+-- Name: TABLE services; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.services TO privycs;
+
+
+--
+-- Name: SEQUENCE services_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.services_id_seq TO privycs;
+
+
+--
+-- Name: TABLE site_to_site_links; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.site_to_site_links TO privycs;
+
+
+--
+-- Name: SEQUENCE ssl_configurations_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.ssl_configurations_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE suricata_alerts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.suricata_alerts TO privycs;
+
+
+--
+-- Name: SEQUENCE suricata_alerts_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.suricata_alerts_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.suricata_alerts_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE suricata_auto_bans; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.suricata_auto_bans TO privycs;
+
+
+--
+-- Name: SEQUENCE suricata_auto_bans_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.suricata_auto_bans_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.suricata_auto_bans_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE suricata_config; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.suricata_config TO privycs;
+
+
+--
+-- Name: SEQUENCE suricata_config_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.suricata_config_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.suricata_config_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE suricata_rules; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.suricata_rules TO privycs;
+
+
+--
+-- Name: SEQUENCE suricata_rules_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.suricata_rules_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.suricata_rules_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE suricata_status; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.suricata_status TO privycs;
+
+
+--
+-- Name: SEQUENCE suricata_status_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.suricata_status_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.suricata_status_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE suricata_taxonomy_mapping; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.suricata_taxonomy_mapping TO privycs_user;
+GRANT ALL ON TABLE public.suricata_taxonomy_mapping TO privycs;
+
+
+--
+-- Name: SEQUENCE suricata_taxonomy_mapping_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.suricata_taxonomy_mapping_id_seq TO privycs;
+GRANT SELECT,USAGE ON SEQUENCE public.suricata_taxonomy_mapping_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE system_activity_events_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.system_activity_events_id_seq TO privycs_user;
+
+
+--
+-- Name: SEQUENCE system_alerts_history_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.system_alerts_history_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE system_metrics_1min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.system_metrics_1min TO privycs_user;
+
+
+--
+-- Name: TABLE system_metrics_5min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.system_metrics_5min TO privycs_user;
+
+
+--
+-- Name: TABLE system_metrics_daily; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.system_metrics_daily TO privycs;
+
+
+--
+-- Name: TABLE system_metrics_hourly; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.system_metrics_hourly TO privycs_user;
+
+
+--
+-- Name: TABLE tcp_tunnels; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.tcp_tunnels TO privycs;
+
+
+--
+-- Name: SEQUENCE tcp_tunnels_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.tcp_tunnels_id_seq TO privycs;
+
+
+--
+-- Name: TABLE threat_subcategories; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.threat_subcategories TO privycs;
+
+
+--
+-- Name: SEQUENCE threat_subcategories_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.threat_subcategories_id_seq TO privycs_user;
+GRANT ALL ON SEQUENCE public.threat_subcategories_id_seq TO privycs;
+
+
+--
+-- Name: TABLE traffic_flows_1min; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.traffic_flows_1min TO privycs;
+
+
+--
+-- Name: TABLE traffic_flows_5min; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.traffic_flows_5min TO privycs;
+
+
+--
+-- Name: TABLE traffic_flows_hourly; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.traffic_flows_hourly TO privycs;
+
+
+--
+-- Name: TABLE traffic_flows_timeseries; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.traffic_flows_timeseries TO privycs;
+
+
+--
+-- Name: TABLE unified_activity_feed; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.unified_activity_feed TO privycs;
+
+
+--
+-- Name: TABLE unified_threat_taxonomy; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,INSERT,UPDATE ON TABLE public.unified_threat_taxonomy TO privycs_user;
+GRANT ALL ON TABLE public.unified_threat_taxonomy TO privycs;
+
+
+--
+-- Name: SEQUENCE unified_threat_taxonomy_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT,USAGE ON SEQUENCE public.unified_threat_taxonomy_id_seq TO privycs_user;
+GRANT ALL ON SEQUENCE public.unified_threat_taxonomy_id_seq TO privycs;
+
+
+--
+-- Name: TABLE unified_vpn_interfaces; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.unified_vpn_interfaces TO privycs;
+
+
+--
+-- Name: SEQUENCE wireguard_interfaces_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON SEQUENCE public.wireguard_interfaces_id_seq TO privycs_user;
+
+
+--
+-- Name: TABLE wireguard_metrics_1min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.wireguard_metrics_1min TO privycs_user;
+
+
+--
+-- Name: TABLE wireguard_metrics_5min; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.wireguard_metrics_5min TO privycs_user;
+
+
+--
+-- Name: TABLE wireguard_metrics_daily; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.wireguard_metrics_daily TO privycs;
+
+
+--
+-- Name: TABLE wireguard_metrics_hourly; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON TABLE public.wireguard_metrics_hourly TO privycs_user;
+
+
+--
+-- Name: TABLE wireguard_peer_events; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.wireguard_peer_events TO privycs;
+
+
+--
+-- Name: SEQUENCE wireguard_peer_events_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.wireguard_peer_events_id_seq TO privycs;
+
+
+--
+-- Name: SEQUENCE wireguard_peers_id_seq; Type: ACL; Schema: public; Owner: privycs
+--
+
+GRANT ALL ON SEQUENCE public.wireguard_peers_id_seq TO privycs_user;
+
+
+--
+-- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: public; Owner: postgres
+--
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON SEQUENCES TO privycs;
+
+
+--
+-- Name: DEFAULT PRIVILEGES FOR TABLES; Type: DEFAULT ACL; Schema: public; Owner: postgres
+--
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO privycs;
+
+
+--
 -- PostgreSQL database dump complete
 --
 
-\unrestrict M9IkyvYb9EvUHwXzpWDFuFOdh0ljiTqyRncKCayHpb5SbEPKRDRh0ctXhxxWWdu
+\unrestrict Gpk6mGYh4L2igHKaDkjQxA3L00uPYvrM3EK4zMx4QR08or4dAbGXWLD2uoaRgcE
 

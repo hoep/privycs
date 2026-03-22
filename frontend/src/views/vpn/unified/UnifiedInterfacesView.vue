@@ -551,6 +551,16 @@
                         <PencilIcon class="h-5 w-5" />
                       </button>
 
+                      <!-- Migrate/Clone Button -->
+                      <button
+                        type="button"
+                        @click="openMigrationDialog(iface)"
+                        class="p-1 rounded-md text-text-secondary hover:bg-primary-50 dark:hover:bg-primary-900/20 hover:text-primary-600 transition-colors"
+                        title="Migrate / Clone to another Agent"
+                      >
+                        <ArrowsRightLeftIcon class="h-5 w-5" />
+                      </button>
+
                       <!-- Delete Button -->
                       <button
                         type="button"
@@ -945,6 +955,18 @@
         </div>
       </Dialog>
     </TransitionRoot>
+
+    <!-- Interface Migration Dialog -->
+    <InterfaceMigrationDialog
+      :is-open="migrationDialogOpen"
+      :source-agent-id="migrationSource.agentId"
+      :protocol="migrationSource.protocol"
+      :interface-id="migrationSource.interfaceId"
+      :interface-name="migrationSource.interfaceName"
+      :interface-role="migrationSource.interfaceRole"
+      @close="migrationDialogOpen = false"
+      @migrated="onMigrationComplete"
+    />
   </div>
 </template>
 
@@ -982,6 +1004,7 @@ import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import { listInterfaces, getInterfaceStats, startInterface, stopInterface, restartInterface, setInterfaceAutostart, deleteInterface } from '@/services/unifiedVpnApi'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
+import InterfaceMigrationDialog from '@/components/migration/InterfaceMigrationDialog.vue'
 import UnifiedAddInterfaceModal from '@/components/vpn/unified/UnifiedAddInterfaceModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
 import InterfaceRoleModeModal from '@/components/interfaces/InterfaceRoleModeModal.vue'
@@ -1379,6 +1402,26 @@ const handleEdit = async (iface) => {
       showOpenVPNEditModal.value = true
     }
   }
+}
+
+// Migration dialog state
+const migrationDialogOpen = ref(false)
+const migrationSource = ref({ agentId: '', protocol: '', interfaceId: 0, interfaceName: '', interfaceRole: '' })
+
+const openMigrationDialog = (iface) => {
+  migrationSource.value = {
+    agentId: iface.agent_id,
+    protocol: iface.vpn_type || iface.protocol || 'wireguard',
+    interfaceId: iface.id,
+    interfaceName: iface.interface_name,
+    interfaceRole: iface.interface_role || 'server'
+  }
+  migrationDialogOpen.value = true
+}
+
+const onMigrationComplete = () => {
+  migrationDialogOpen.value = false
+  loadInterfaces()
 }
 
 // Open delete confirmation modal

@@ -1,0 +1,1131 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"time"
+)
+
+// MigrationService handles interface migration/clone operations between agents
+type MigrationService struct {
+	gateway *Gateway
+}
+
+// MigrationRequest defines what to migrate and how
+type MigrationRequest struct {
+	SourceAgentID           string `json:"source_agent_id"`
+	TargetAgentID           string `json:"target_agent_id"`
+	Protocol                string `json:"protocol"`
+	InterfaceID             int    `json:"interface_id"`
+	Mode                    string `json:"mode"` // clone, move
+	PortOverride            int    `json:"port_override"`
+	RegenerateKeys          bool   `json:"regenerate_keys"`
+	IncludeOverlayProviders bool   `json:"include_overlay_providers"`
+	IncludeConnectClients   bool   `json:"include_connect_clients"`
+	IncludeEnrollmentTokens bool   `json:"include_enrollment_tokens"`
+}
+
+// MigrationPreview shows what will be migrated
+type MigrationPreview struct {
+	Interface             MigrationInterfaceInfo `json:"interface"`
+	TargetPort            int                    `json:"target_port"`
+	PeersCount            int                    `json:"peers_count"`
+	ConnectClientsCount   int                    `json:"connect_clients_count"`
+	OverlayProvidersCount int                    `json:"overlay_providers_count"`
+	EnrollmentTokensCount int                    `json:"enrollment_tokens_count"`
+	PKIItemsCount         int                    `json:"pki_items_count"`
+	Conflicts             []MigrationConflict    `json:"conflicts"`
+	Warnings              []string               `json:"warnings"`
+	EstimatedSteps        int                    `json:"estimated_steps"`
+}
+
+// MigrationInterfaceInfo describes the source interface
+type MigrationInterfaceInfo struct {
+	Name        string `json:"name"`
+	Role        string `json:"role"`
+	Protocol    string `json:"protocol"`
+	CurrentPort int    `json:"current_port"`
+}
+
+// MigrationConflict describes a conflict that prevents or requires adjustment
+type MigrationConflict struct {
+	Type    string `json:"type"`
+	Message string `json:"message"`
+}
+
+// MigrationJob represents a running or completed migration
+type MigrationJob struct {
+	ID                string          `json:"id"`
+	SourceAgentID     string          `json:"source_agent_id"`
+	TargetAgentID     string          `json:"target_agent_id"`
+	Protocol          string          `json:"protocol"`
+	SourceInterfaceID int             `json:"source_interface_id"`
+	TargetInterfaceID *int            `json:"target_interface_id"`
+	Mode              string          `json:"migration_mode"`
+	Status            string          `json:"status"`
+	Options           json.RawMessage `json:"options"`
+	Progress          int             `json:"progress"`
+	ProgressDetail    string          `json:"progress_detail"`
+	ErrorMessage      string          `json:"error_message"`
+	ItemsTotal        int             `json:"items_total"`
+	ItemsCompleted    int             `json:"items_completed"`
+	RollbackData      json.RawMessage `json:"rollback_data"`
+	CreatedBy         string          `json:"created_by"`
+	CreatedAt         time.Time       `json:"created_at"`
+	StartedAt         *time.Time      `json:"started_at"`
+	CompletedAt       *time.Time      `json:"completed_at"`
+}
+
+// rollbackInfo tracks created records for potential rollback
+type rollbackInfo struct {
+	TargetInterfaceID  int      `json:"target_interface_id"`
+	CreatedPeerIDs     []int    `json:"created_peer_ids"`
+	CreatedProviderIDs []string `json:"created_provider_ids"`
+	CreatedTokenIDs    []int    `json:"created_token_ids"`
+}
+
+// NewMigrationService creates a new migration service
+func NewMigrationService(gateway *Gateway) *MigrationService {
+	return &MigrationService{gateway: gateway}
+}
+
+// Preview generates a preview of what will be migrated without making changes
+func (ms *MigrationService) Preview(req MigrationRequest) (*MigrationPreview, error) {
+	if err := ms.validate(req); err != nil {
+		return nil, err
+	}
+
+	db := ms.gateway.connectionPool.GetDB()
+
+	switch req.Protocol {
+	case "wireguard":
+		return ms.previewWireguard(db, req)
+	case "openvpn":
+		return ms.previewOpenVPN(db, req)
+	case "ipsec":
+		return ms.previewIPSec(db, req)
+	default:
+		return nil, fmt.Errorf("unsupported protocol: %s", req.Protocol)
+	}
+}
+
+// Execute runs the migration in a background goroutine
+func (ms *MigrationService) Execute(req MigrationRequest, userID string) (*MigrationJob, error) {
+	if err := ms.validate(req); err != nil {
+		return nil, err
+	}
+
+	db := ms.gateway.connectionPool.GetDB()
+
+	// Create job record
+	optionsJSON, _ := json.Marshal(req)
+	var jobID string
+	err := db.QueryRow(`
+		INSERT INTO interface_migration_jobs
+			(source_agent_id, target_agent_id, protocol, source_interface_id, migration_mode, status, options, created_by, started_at)
+		VALUES ($1, $2, $3, $4, $5, 'in_progress', $6, $7, CURRENT_TIMESTAMP)
+		RETURNING id`,
+		req.SourceAgentID, req.TargetAgentID, req.Protocol, req.InterfaceID, req.Mode, optionsJSON, userID,
+	).Scan(&jobID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create migration job: %w", err)
+	}
+
+	job := &MigrationJob{
+		ID:                jobID,
+		SourceAgentID:     req.SourceAgentID,
+		TargetAgentID:     req.TargetAgentID,
+		Protocol:          req.Protocol,
+		SourceInterfaceID: req.InterfaceID,
+		Mode:              req.Mode,
+		Status:            "in_progress",
+		CreatedBy:         userID,
+	}
+
+	// Run migration in background
+	go ms.executeMigration(job, req)
+
+	return job, nil
+}
+
+// executeMigration runs the actual migration (called in goroutine)
+func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationRequest) {
+	db := ms.gateway.connectionPool.GetDB()
+
+	var err error
+	switch req.Protocol {
+	case "wireguard":
+		err = ms.migrateWireguard(job, db, req)
+	case "openvpn":
+		err = ms.migrateOpenVPN(job, db, req)
+	case "ipsec":
+		err = ms.migrateIPSec(job, db, req)
+	}
+
+	if err != nil {
+		log.Printf("[MigrationService] Migration %s FAILED: %v", job.ID, err)
+		ms.updateJobStatus(job.ID, "failed", err.Error())
+		return
+	}
+
+	// Move mode: cleanup source
+	if req.Mode == "move" {
+		ms.updateJobProgress(job.ID, 90, "Removing source interface...")
+		if cleanupErr := ms.cleanupSource(db, req); cleanupErr != nil {
+			log.Printf("[MigrationService] WARNING: Source cleanup failed for job %s: %v", job.ID, cleanupErr)
+			// Don't fail the whole job -- target is already running
+		}
+	}
+
+	ms.updateJobProgress(job.ID, 100, "Migration completed")
+	ms.updateJobStatus(job.ID, "completed", "")
+	log.Printf("[MigrationService] Migration %s COMPLETED: %s %s from %s to %s",
+		job.ID, req.Mode, req.Protocol, req.SourceAgentID, req.TargetAgentID)
+}
+
+// validate checks preconditions
+func (ms *MigrationService) validate(req MigrationRequest) error {
+	if req.SourceAgentID == "" || req.TargetAgentID == "" {
+		return fmt.Errorf("source_agent_id and target_agent_id are required")
+	}
+	if req.SourceAgentID == req.TargetAgentID {
+		return fmt.Errorf("source and target agent must be different")
+	}
+	if req.Protocol != "wireguard" && req.Protocol != "openvpn" && req.Protocol != "ipsec" {
+		return fmt.Errorf("protocol must be wireguard, openvpn, or ipsec")
+	}
+	if req.Mode != "clone" && req.Mode != "move" {
+		return fmt.Errorf("mode must be clone or move")
+	}
+	if req.InterfaceID <= 0 {
+		return fmt.Errorf("interface_id is required")
+	}
+
+	// Check target agent is connected
+	targetAgent := ms.gateway.GetAgentByID(req.TargetAgentID)
+	if targetAgent == nil {
+		return fmt.Errorf("target agent %s is not connected", req.TargetAgentID)
+	}
+
+	return nil
+}
+
+// ============================================================================
+// WireGuard Migration
+// ============================================================================
+
+func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (*MigrationPreview, error) {
+	// Get source interface
+	var name, role string
+	var port int
+	err := db.QueryRow(`SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 51820)
+		FROM wireguard_interfaces WHERE id = $1 AND agent_id = $2`, req.InterfaceID, req.SourceAgentID).Scan(&name, &role, &port)
+	if err != nil {
+		return nil, fmt.Errorf("source interface not found: %w", err)
+	}
+
+	// Count peers
+	var peersCount int
+	db.QueryRow(`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1`, req.InterfaceID).Scan(&peersCount)
+
+	// Count connect clients
+	var connectCount int
+	db.QueryRow(`SELECT COUNT(*) FROM connect_client_credentials cc
+		JOIN wireguard_peers wp ON cc.peer_id = wp.id WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&connectCount)
+
+	// Count overlay providers
+	var overlayCount int
+	if req.IncludeOverlayProviders {
+		db.QueryRow(`SELECT COUNT(*) FROM overlay_providers WHERE interface_id = $1`, req.InterfaceID).Scan(&overlayCount)
+	}
+
+	// Count enrollment tokens
+	var tokenCount int
+	if req.IncludeEnrollmentTokens {
+		db.QueryRow(`SELECT COUNT(*) FROM connect_enrollment_tokens WHERE interface_id = $1`, req.InterfaceID).Scan(&tokenCount)
+	}
+
+	// Check port conflicts on target
+	targetPort := port
+	if req.PortOverride > 0 {
+		targetPort = req.PortOverride
+	}
+	var conflicts []MigrationConflict
+	var portConflict int
+	db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port = $2`,
+		req.TargetAgentID, targetPort).Scan(&portConflict)
+	if portConflict > 0 {
+		nextPort := ms.findNextFreePort(db, req.TargetAgentID, targetPort)
+		conflicts = append(conflicts, MigrationConflict{
+			Type:    "port",
+			Message: fmt.Sprintf("Port %d already in use on target agent, will use %d", targetPort, nextPort),
+		})
+		targetPort = nextPort
+	}
+
+	// Check name conflicts
+	var nameConflict int
+	db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2`,
+		req.TargetAgentID, name).Scan(&nameConflict)
+	if nameConflict > 0 {
+		conflicts = append(conflicts, MigrationConflict{
+			Type:    "name",
+			Message: fmt.Sprintf("Interface name '%s' already exists on target agent", name),
+		})
+	}
+
+	// Warnings
+	var warnings []string
+	if peersCount > 0 && !req.RegenerateKeys {
+		warnings = append(warnings, fmt.Sprintf("%d peers reference the current server endpoint -- clients may need config update after migration", peersCount))
+	}
+	if connectCount > 0 {
+		warnings = append(warnings, fmt.Sprintf("%d connect-clients will need endpoint update (or update DNS record)", connectCount))
+	}
+	if req.RegenerateKeys {
+		warnings = append(warnings, "New keys will be generated -- all peers need updated server public key")
+	}
+
+	steps := 3 + peersCount // create + start + autostart + peers
+	if req.IncludeOverlayProviders {
+		steps += overlayCount * 4 // namespace_create + setup_routing + start_wg + activate
+	}
+
+	return &MigrationPreview{
+		Interface: MigrationInterfaceInfo{
+			Name:        name,
+			Role:        role,
+			Protocol:    "wireguard",
+			CurrentPort: port,
+		},
+		TargetPort:            targetPort,
+		PeersCount:            peersCount,
+		ConnectClientsCount:   connectCount,
+		OverlayProvidersCount: overlayCount,
+		EnrollmentTokensCount: tokenCount,
+		Conflicts:             conflicts,
+		Warnings:              warnings,
+		EstimatedSteps:        steps,
+	}, nil
+}
+
+func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req MigrationRequest) error {
+	ms.updateJobProgress(job.ID, 5, "Copying interface record...")
+
+	// Determine target port
+	targetPort := ms.resolveTargetPort(db, req, "wireguard_interfaces")
+
+	// Phase 1: Copy interface record
+	var targetInterfaceID int
+	err := db.QueryRow(`
+		INSERT INTO wireguard_interfaces
+			(agent_id, interface_name, interface_type, interface_role, interface_mode,
+			 listen_port, address, private_key_encrypted, public_key, dns, mtu,
+			 pre_up, post_up, pre_down, post_down, status, autostart, systemd_enabled,
+			 fw_mark, description, external_interface,
+			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
+			 created_at, updated_at)
+		SELECT $1, interface_name, interface_type, interface_role, interface_mode,
+			$2, address, private_key_encrypted, public_key, dns, mtu,
+			pre_up, post_up, pre_down, post_down, 'inactive', autostart, false,
+			fw_mark, description, external_interface,
+			NULL, overlay_provider_vpn_type, overlay_routing_policy,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM wireguard_interfaces WHERE id = $3
+		RETURNING id`,
+		req.TargetAgentID, targetPort, req.InterfaceID,
+	).Scan(&targetInterfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to copy interface: %w", err)
+	}
+
+	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
+	ms.updateJobProgress(job.ID, 15, "Copying peers...")
+
+	// Phase 2: Copy peers
+	rows, err := db.Query(`
+		INSERT INTO wireguard_peers
+			(interface_id, public_key, peer_name, preshared_key, endpoint, allowed_ips,
+			 persistent_keepalive, peer_type, routing_policy, routing_provider_peer_id,
+			 provider_country_code, provider_city, wg_interface_ip, peer_networks, owner_user_id,
+			 created_at, updated_at)
+		SELECT $1, public_key, peer_name, preshared_key, endpoint, allowed_ips,
+			persistent_keepalive, peer_type, routing_policy, NULL,
+			provider_country_code, provider_city, wg_interface_ip, peer_networks, owner_user_id,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM wireguard_peers WHERE interface_id = $2
+		RETURNING id`,
+		targetInterfaceID, req.InterfaceID,
+	)
+	if err != nil {
+		ms.rollbackWireguard(db, rb)
+		return fmt.Errorf("failed to copy peers: %w", err)
+	}
+	for rows.Next() {
+		var peerID int
+		rows.Scan(&peerID)
+		rb.CreatedPeerIDs = append(rb.CreatedPeerIDs, peerID)
+	}
+	rows.Close()
+
+	peerCount := len(rb.CreatedPeerIDs)
+	ms.updateJobProgress(job.ID, 30, fmt.Sprintf("Copied %d peers", peerCount))
+
+	// Phase 3: Copy connect client credentials (map old peer IDs to new)
+	if req.IncludeConnectClients && peerCount > 0 {
+		ms.updateJobProgress(job.ID, 35, "Copying connect client credentials...")
+		err = ms.copyConnectCredentials(db, req.InterfaceID, targetInterfaceID)
+		if err != nil {
+			log.Printf("[MigrationService] WARNING: Failed to copy connect credentials: %v", err)
+		}
+	}
+
+	// Phase 4: Copy enrollment tokens
+	if req.IncludeEnrollmentTokens {
+		ms.updateJobProgress(job.ID, 40, "Copying enrollment tokens...")
+		ms.copyEnrollmentTokens(db, req.InterfaceID, targetInterfaceID)
+	}
+
+	// Phase 5: Copy overlay providers
+	if req.IncludeOverlayProviders {
+		ms.updateJobProgress(job.ID, 45, "Copying overlay providers...")
+		ms.copyOverlayProviders(db, req.InterfaceID, targetInterfaceID, &rb)
+	}
+
+	// Save rollback data
+	rbJSON, _ := json.Marshal(rb)
+	db.Exec(`UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2,
+		items_total = $3 WHERE id = $4`, targetInterfaceID, rbJSON, peerCount, job.ID)
+
+	// Phase 6: Deploy to target agent
+	ms.updateJobProgress(job.ID, 50, "Deploying interface to target agent...")
+	ms.updateJobStatus(job.ID, "deploying", "")
+
+	if err := ms.deployWireguardToAgent(db, req.TargetAgentID, targetInterfaceID, req.IncludeOverlayProviders); err != nil {
+		ms.rollbackWireguard(db, rb)
+		return fmt.Errorf("failed to deploy to target agent: %w", err)
+	}
+
+	ms.updateJobProgress(job.ID, 85, "Interface deployed and running on target agent")
+	return nil
+}
+
+func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, agentID string, interfaceID int, includeOverlay bool) error {
+	agent := ms.gateway.GetAgentByID(agentID)
+	if agent == nil {
+		return fmt.Errorf("target agent %s not connected", agentID)
+	}
+
+	// Read interface config from DB
+	var name, address, privateKey, publicKey, dns string
+	var port, mtu int
+	var autostart bool
+	err := db.QueryRow(`
+		SELECT interface_name, COALESCE(address, ''), COALESCE(private_key_encrypted, ''),
+			public_key, COALESCE(dns, ''), COALESCE(listen_port, 51820), COALESCE(mtu, 1420),
+			COALESCE(autostart, false)
+		FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(
+		&name, &address, &privateKey, &publicKey, &dns, &port, &mtu, &autostart)
+	if err != nil {
+		return fmt.Errorf("failed to read interface config: %w", err)
+	}
+
+	// Read peers
+	peerRows, err := db.Query(`
+		SELECT public_key, COALESCE(peer_name, ''), COALESCE(preshared_key, ''),
+			COALESCE(endpoint, ''), allowed_ips, COALESCE(persistent_keepalive, 0)
+		FROM wireguard_peers WHERE interface_id = $1`, interfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to read peers: %w", err)
+	}
+	defer peerRows.Close()
+
+	type peerData struct {
+		PublicKey           string
+		PeerName            string
+		PresharedKey        string
+		Endpoint            string
+		AllowedIPs          string
+		PersistentKeepalive int
+	}
+	var peers []peerData
+	for peerRows.Next() {
+		var p peerData
+		peerRows.Scan(&p.PublicKey, &p.PeerName, &p.PresharedKey, &p.Endpoint, &p.AllowedIPs, &p.PersistentKeepalive)
+		peers = append(peers, p)
+	}
+
+	// Build WireGuard config content
+	config := fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s\nListenPort = %d\nMTU = %d\n",
+		privateKey, address, port, mtu)
+	if dns != "" {
+		config += fmt.Sprintf("DNS = %s\n", dns)
+	}
+	for _, p := range peers {
+		config += fmt.Sprintf("\n[Peer]\nPublicKey = %s\n", p.PublicKey)
+		if p.PresharedKey != "" {
+			config += fmt.Sprintf("PresharedKey = %s\n", p.PresharedKey)
+		}
+		config += fmt.Sprintf("AllowedIPs = %s\n", p.AllowedIPs)
+		if p.Endpoint != "" {
+			config += fmt.Sprintf("Endpoint = %s\n", p.Endpoint)
+		}
+		if p.PersistentKeepalive > 0 {
+			config += fmt.Sprintf("PersistentKeepalive = %d\n", p.PersistentKeepalive)
+		}
+	}
+
+	// Send update_wireguard_config command
+	response := ms.gateway.sendCommandToAgent(agent, "update_wireguard_config", map[string]interface{}{
+		"interface": name,
+		"config":    config,
+	}, 30*time.Second)
+	if response == nil {
+		return fmt.Errorf("agent did not respond to update_wireguard_config")
+	}
+
+	// Start interface
+	response = ms.gateway.sendCommandToAgent(agent, "start_wireguard_interface", map[string]interface{}{
+		"interface": name,
+	}, 30*time.Second)
+	if response == nil {
+		return fmt.Errorf("agent did not respond to start_wireguard_interface")
+	}
+
+	// Set autostart
+	if autostart {
+		ms.gateway.sendCommandToAgent(agent, "set_interface_autostart", map[string]interface{}{
+			"interface": name,
+			"enabled":   true,
+		}, 10*time.Second)
+	}
+
+	// Update interface status in DB
+	db.Exec(`UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
+
+	// Deploy overlay providers
+	if includeOverlay {
+		if err := ms.deployOverlayProviders(db, agentID, interfaceID); err != nil {
+			log.Printf("[MigrationService] WARNING: Overlay deployment partially failed: %v", err)
+		}
+	}
+
+	return nil
+}
+
+func (ms *MigrationService) deployOverlayProviders(db *sql.DB, agentID string, interfaceID int) error {
+	agent := ms.gateway.GetAgentByID(agentID)
+	if agent == nil {
+		return fmt.Errorf("agent not connected")
+	}
+
+	rows, err := db.Query(`
+		SELECT id, provider_name, COALESCE(country_code, ''), COALESCE(city, ''),
+			peer_endpoint, peer_public_key, COALESCE(peer_preshared_key, ''),
+			COALESCE(peer_allowed_ips, ARRAY['0.0.0.0/0'])
+		FROM overlay_providers WHERE interface_id = $1 AND enabled = true`, interfaceID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	deployed := 0
+	for rows.Next() {
+		var providerID, name, country, city, endpoint, pubKey, psk string
+		var allowedIPs []string
+		if err := rows.Scan(&providerID, &name, &country, &city, &endpoint, &pubKey, &psk, &allowedIPs); err != nil {
+			continue
+		}
+
+		nsName := fmt.Sprintf("ns-%s", name)
+
+		// Create namespace
+		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_create", map[string]interface{}{
+			"namespace":   nsName,
+			"provider_id": providerID,
+		}, 15*time.Second)
+
+		// Setup routing
+		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_setup_routing", map[string]interface{}{
+			"namespace":   nsName,
+			"endpoint":    endpoint,
+			"allowed_ips": allowedIPs,
+		}, 15*time.Second)
+
+		// Start WireGuard in namespace
+		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_start_wireguard", map[string]interface{}{
+			"namespace":     nsName,
+			"public_key":    pubKey,
+			"endpoint":      endpoint,
+			"preshared_key": psk,
+			"allowed_ips":   allowedIPs,
+		}, 15*time.Second)
+
+		// Activate
+		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_activate", map[string]interface{}{
+			"namespace": nsName,
+		}, 10*time.Second)
+
+		deployed++
+	}
+
+	log.Printf("[MigrationService] Deployed %d overlay providers to agent %s", deployed, agentID)
+	return nil
+}
+
+// ============================================================================
+// OpenVPN Migration
+// ============================================================================
+
+func (ms *MigrationService) previewOpenVPN(db *sql.DB, req MigrationRequest) (*MigrationPreview, error) {
+	var name, role string
+	var port int
+	err := db.QueryRow(`SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 1194)
+		FROM openvpn_interfaces WHERE id = $1 AND agent_id = $2`, req.InterfaceID, req.SourceAgentID).Scan(&name, &role, &port)
+	if err != nil {
+		return nil, fmt.Errorf("source OpenVPN interface not found: %w", err)
+	}
+
+	var clientsCount int
+	db.QueryRow(`SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1`, req.InterfaceID).Scan(&clientsCount)
+
+	targetPort := port
+	if req.PortOverride > 0 {
+		targetPort = req.PortOverride
+	}
+
+	var conflicts []MigrationConflict
+	var portConflict int
+	db.QueryRow(`SELECT COUNT(*) FROM openvpn_interfaces WHERE agent_id = $1 AND listen_port = $2`,
+		req.TargetAgentID, targetPort).Scan(&portConflict)
+	if portConflict > 0 {
+		nextPort := ms.findNextFreePortOpenVPN(db, req.TargetAgentID, targetPort)
+		conflicts = append(conflicts, MigrationConflict{
+			Type:    "port",
+			Message: fmt.Sprintf("Port %d already in use, will use %d", targetPort, nextPort),
+		})
+		targetPort = nextPort
+	}
+
+	var warnings []string
+	warnings = append(warnings, "PKI material (CA, server cert, client certs, DH params) will be copied -- all existing clients work immediately")
+	if clientsCount > 0 && req.Mode == "move" {
+		warnings = append(warnings, fmt.Sprintf("%d clients will need updated .ovpn config if server address changes", clientsCount))
+	}
+
+	return &MigrationPreview{
+		Interface:      MigrationInterfaceInfo{Name: name, Role: role, Protocol: "openvpn", CurrentPort: port},
+		TargetPort:     targetPort,
+		PeersCount:     clientsCount,
+		PKIItemsCount:  1, // CA
+		Conflicts:      conflicts,
+		Warnings:       warnings,
+		EstimatedSteps: 3 + clientsCount,
+	}, nil
+}
+
+func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req MigrationRequest) error {
+	ms.updateJobProgress(job.ID, 5, "Copying OpenVPN interface...")
+
+	targetPort := ms.resolveTargetPort(db, req, "openvpn_interfaces")
+
+	// Copy interface
+	var targetInterfaceID int
+	err := db.QueryRow(`
+		INSERT INTO openvpn_interfaces
+			(agent_id, interface_name, interface_type, interface_role, interface_mode,
+			 listen_address, listen_port, protocol, device_type, topology,
+			 server_network, push_routes, push_dns,
+			 ca_id, server_cert, server_key_encrypted, dh_params, tls_auth_key, tls_crypt_key,
+			 auth_type, cipher, tls_version_min,
+			 keepalive_interval, keepalive_timeout, max_clients,
+			 management_address, management_port, management_password_encrypted,
+			 autostart, status, config_file_path,
+			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
+			 created_at, updated_at)
+		SELECT $1, interface_name, interface_type, interface_role, interface_mode,
+			listen_address, $2, protocol, device_type, topology,
+			server_network, push_routes, push_dns,
+			ca_id, server_cert, server_key_encrypted, dh_params, tls_auth_key, tls_crypt_key,
+			auth_type, cipher, tls_version_min,
+			keepalive_interval, keepalive_timeout, max_clients,
+			management_address, management_port, management_password_encrypted,
+			autostart, 'inactive', NULL,
+			NULL, overlay_provider_vpn_type, overlay_routing_policy,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM openvpn_interfaces WHERE id = $3
+		RETURNING id`,
+		req.TargetAgentID, targetPort, req.InterfaceID,
+	).Scan(&targetInterfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to copy OpenVPN interface: %w", err)
+	}
+
+	ms.updateJobProgress(job.ID, 25, "Copying clients...")
+
+	// Copy clients
+	_, err = db.Exec(`
+		INSERT INTO openvpn_clients
+			(interface_id, client_name, user_id,
+			 certificate_cn, certificate_serial, certificate_pem, private_key_encrypted,
+			 assigned_ip, push_routes, iroute, ccd_config,
+			 created_at, updated_at)
+		SELECT $1, client_name, user_id,
+			certificate_cn, certificate_serial, certificate_pem, private_key_encrypted,
+			assigned_ip, push_routes, iroute, ccd_config,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM openvpn_clients WHERE interface_id = $2`,
+		targetInterfaceID, req.InterfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to copy OpenVPN clients: %w", err)
+	}
+
+	// Save rollback data
+	rbJSON, _ := json.Marshal(rollbackInfo{TargetInterfaceID: targetInterfaceID})
+	db.Exec(`UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
+		targetInterfaceID, rbJSON, job.ID)
+
+	// Deploy to agent
+	ms.updateJobProgress(job.ID, 50, "Deploying OpenVPN to target agent...")
+	ms.updateJobStatus(job.ID, "deploying", "")
+
+	if err := ms.deployOpenVPNToAgent(db, req.TargetAgentID, targetInterfaceID); err != nil {
+		// Rollback
+		db.Exec(`DELETE FROM openvpn_clients WHERE interface_id = $1`, targetInterfaceID)
+		db.Exec(`DELETE FROM openvpn_interfaces WHERE id = $1`, targetInterfaceID)
+		return fmt.Errorf("failed to deploy OpenVPN: %w", err)
+	}
+
+	ms.updateJobProgress(job.ID, 85, "OpenVPN deployed successfully")
+	return nil
+}
+
+func (ms *MigrationService) deployOpenVPNToAgent(db *sql.DB, agentID string, interfaceID int) error {
+	agent := ms.gateway.GetAgentByID(agentID)
+	if agent == nil {
+		return fmt.Errorf("target agent not connected")
+	}
+
+	// Read full interface config for deployment
+	var name string
+	err := db.QueryRow(`SELECT interface_name FROM openvpn_interfaces WHERE id = $1`, interfaceID).Scan(&name)
+	if err != nil {
+		return err
+	}
+
+	// Send create command (the agent handles config file creation)
+	response := ms.gateway.sendCommandToAgent(agent, "openvpn_create_interface", map[string]interface{}{
+		"interface_id": interfaceID,
+		"name":         name,
+	}, 30*time.Second)
+	if response == nil {
+		return fmt.Errorf("agent did not respond to openvpn_create_interface")
+	}
+
+	// Start
+	ms.gateway.sendCommandToAgent(agent, "openvpn_start", map[string]interface{}{
+		"interface": name,
+	}, 30*time.Second)
+
+	db.Exec(`UPDATE openvpn_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
+	return nil
+}
+
+// ============================================================================
+// IPSec Migration
+// ============================================================================
+
+func (ms *MigrationService) previewIPSec(db *sql.DB, req MigrationRequest) (*MigrationPreview, error) {
+	var name, role string
+	var port int
+	err := db.QueryRow(`SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 500)
+		FROM ipsec_interfaces WHERE id = $1 AND agent_id = $2`, req.InterfaceID, req.SourceAgentID).Scan(&name, &role, &port)
+	if err != nil {
+		return nil, fmt.Errorf("source IPSec interface not found: %w", err)
+	}
+
+	var connectionsCount int
+	db.QueryRow(`SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1`, req.InterfaceID).Scan(&connectionsCount)
+
+	var warnings []string
+	if req.RegenerateKeys {
+		warnings = append(warnings, "Server certificate will be re-issued for the target agent (new CN/SAN)")
+		warnings = append(warnings, "iOS/macOS mobile profiles must be regenerated (new RemoteAddress)")
+	} else {
+		warnings = append(warnings, "Server certificate and keys will be copied as-is -- all existing client connections work immediately")
+		if req.Mode == "clone" {
+			warnings = append(warnings, "Both agents share the same IPSec identity -- use DNS-based endpoint or different local_id for separation")
+		}
+	}
+	if connectionsCount > 0 {
+		warnings = append(warnings, fmt.Sprintf("%d connections will be cloned with identical settings", connectionsCount))
+	}
+
+	return &MigrationPreview{
+		Interface:      MigrationInterfaceInfo{Name: name, Role: role, Protocol: "ipsec", CurrentPort: port},
+		TargetPort:     port,
+		PeersCount:     connectionsCount,
+		PKIItemsCount:  2, // CA + server cert
+		Warnings:       warnings,
+		EstimatedSteps: 5 + connectionsCount,
+	}, nil
+}
+
+func (ms *MigrationService) migrateIPSec(job *MigrationJob, db *sql.DB, req MigrationRequest) error {
+	ms.updateJobProgress(job.ID, 5, "Copying IPSec interface...")
+
+	// Copy interface
+	var targetInterfaceID int
+	err := db.QueryRow(`
+		INSERT INTO ipsec_interfaces
+			(agent_id, interface_name, interface_type, interface_role, interface_mode,
+			 listen_address, listen_port, nat_traversal, nat_port,
+			 dpd_delay, dpd_timeout,
+			 auth_method, local_id, ca_id, local_cert_id, local_key_encrypted, psk_encrypted,
+			 ike_proposals, ike_lifetime, rekey_margin, rekey_fuzz,
+			 esp_proposals, child_sa_lifetime,
+			 virtual_ip_pool, push_dns, push_routes,
+			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
+			 status, is_running, autostart,
+			 created_at, updated_at)
+		SELECT $1, interface_name, interface_type, interface_role, interface_mode,
+			listen_address, listen_port, nat_traversal, nat_port,
+			dpd_delay, dpd_timeout,
+			auth_method, local_id, ca_id, local_cert_id, local_key_encrypted, psk_encrypted,
+			ike_proposals, ike_lifetime, rekey_margin, rekey_fuzz,
+			esp_proposals, child_sa_lifetime,
+			virtual_ip_pool, push_dns, push_routes,
+			NULL, overlay_provider_vpn_type, overlay_routing_policy,
+			'inactive', false, autostart,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM ipsec_interfaces WHERE id = $2
+		RETURNING id`,
+		req.TargetAgentID, req.InterfaceID,
+	).Scan(&targetInterfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to copy IPSec interface: %w", err)
+	}
+
+	ms.updateJobProgress(job.ID, 25, "Copying connections...")
+
+	// Copy connections
+	_, err = db.Exec(`
+		INSERT INTO ipsec_connections
+			(interface_id, connection_name, remote_id, remote_address, remote_port,
+			 local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
+			 auth_method, remote_cert_id, psk_encrypted,
+			 eap_identity, eap_password_encrypted,
+			 virtual_ip, request_virtual_ip,
+			 user_id, peer_networks,
+			 created_at, updated_at)
+		SELECT $1, connection_name, remote_id, remote_address, remote_port,
+			local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
+			auth_method, remote_cert_id, psk_encrypted,
+			eap_identity, eap_password_encrypted,
+			virtual_ip, request_virtual_ip,
+			user_id, peer_networks,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM ipsec_connections WHERE interface_id = $2`,
+		targetInterfaceID, req.InterfaceID)
+	if err != nil {
+		return fmt.Errorf("failed to copy IPSec connections: %w", err)
+	}
+
+	// Save rollback data
+	rbJSON, _ := json.Marshal(rollbackInfo{TargetInterfaceID: targetInterfaceID})
+	db.Exec(`UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
+		targetInterfaceID, rbJSON, job.ID)
+
+	// Deploy
+	ms.updateJobProgress(job.ID, 50, "Deploying IPSec to target agent...")
+	ms.updateJobStatus(job.ID, "deploying", "")
+
+	if err := ms.deployIPSecToAgent(db, req.TargetAgentID, targetInterfaceID); err != nil {
+		db.Exec(`DELETE FROM ipsec_connections WHERE interface_id = $1`, targetInterfaceID)
+		db.Exec(`DELETE FROM ipsec_interfaces WHERE id = $1`, targetInterfaceID)
+		return fmt.Errorf("failed to deploy IPSec: %w", err)
+	}
+
+	ms.updateJobProgress(job.ID, 85, "IPSec deployed successfully")
+	return nil
+}
+
+func (ms *MigrationService) deployIPSecToAgent(db *sql.DB, agentID string, interfaceID int) error {
+	agent := ms.gateway.GetAgentByID(agentID)
+	if agent == nil {
+		return fmt.Errorf("target agent not connected")
+	}
+
+	var name string
+	db.QueryRow(`SELECT interface_name FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(&name)
+
+	// Deploy via existing IPSec command infrastructure
+	response := ms.gateway.sendCommandToAgent(agent, "ipsec_create_interface", map[string]interface{}{
+		"interface_id": interfaceID,
+		"name":         name,
+	}, 30*time.Second)
+	if response == nil {
+		return fmt.Errorf("agent did not respond to ipsec_create_interface")
+	}
+
+	// Load connections
+	connRows, _ := db.Query(`SELECT connection_name FROM ipsec_connections WHERE interface_id = $1`, interfaceID)
+	if connRows != nil {
+		defer connRows.Close()
+		for connRows.Next() {
+			var connName string
+			connRows.Scan(&connName)
+			ms.gateway.sendCommandToAgent(agent, "ipsec_add_connection", map[string]interface{}{
+				"interface":  name,
+				"connection": connName,
+			}, 15*time.Second)
+		}
+	}
+
+	// Start
+	ms.gateway.sendCommandToAgent(agent, "ipsec_start_interface", map[string]interface{}{
+		"interface": name,
+	}, 30*time.Second)
+
+	db.Exec(`UPDATE ipsec_interfaces SET status = 'active', is_running = true WHERE id = $1`, interfaceID)
+	return nil
+}
+
+// ============================================================================
+// Shared Helpers
+// ============================================================================
+
+func (ms *MigrationService) copyConnectCredentials(db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
+	// Build mapping from old peer IDs to new peer IDs using public_key match
+	_, err := db.Exec(`
+		INSERT INTO connect_client_credentials (peer_id, jwt_secret, hostname, os, arch, enrolled_via, is_revoked, created_at)
+		SELECT new_peer.id, encode(gen_random_bytes(64), 'hex'), cc.hostname, cc.os, cc.arch, NULL, cc.is_revoked, CURRENT_TIMESTAMP
+		FROM connect_client_credentials cc
+		JOIN wireguard_peers old_peer ON cc.peer_id = old_peer.id
+		JOIN wireguard_peers new_peer ON new_peer.public_key = old_peer.public_key AND new_peer.interface_id = $1
+		WHERE old_peer.interface_id = $2`,
+		targetInterfaceID, sourceInterfaceID)
+	return err
+}
+
+func (ms *MigrationService) copyEnrollmentTokens(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	db.Exec(`
+		INSERT INTO connect_enrollment_tokens
+			(token, label, interface_id, peer_type, tunnel_type, server_networks, dns_override,
+			 expires_at, max_uses, use_count, is_revoked, created_by, created_at)
+		SELECT encode(gen_random_bytes(32), 'hex'), label, $1, peer_type, tunnel_type, server_networks, dns_override,
+			expires_at, max_uses, 0, false, created_by, CURRENT_TIMESTAMP
+		FROM connect_enrollment_tokens WHERE interface_id = $2 AND is_revoked = false`,
+		targetInterfaceID, sourceInterfaceID)
+}
+
+func (ms *MigrationService) copyOverlayProviders(db *sql.DB, sourceInterfaceID, targetInterfaceID int, rb *rollbackInfo) {
+	rows, err := db.Query(`
+		INSERT INTO overlay_providers
+			(interface_id, provider_name, country_code, city,
+			 peer_endpoint, peer_public_key, peer_preshared_key, peer_allowed_ips, peer_persistent_keepalive,
+			 is_active, enabled, created_at, updated_at)
+		SELECT $1, provider_name, country_code, city,
+			peer_endpoint, peer_public_key, peer_preshared_key, peer_allowed_ips, peer_persistent_keepalive,
+			false, enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM overlay_providers WHERE interface_id = $2
+		RETURNING id`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		log.Printf("[MigrationService] WARNING: Failed to copy overlay providers: %v", err)
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		rows.Scan(&id)
+		rb.CreatedProviderIDs = append(rb.CreatedProviderIDs, id)
+	}
+}
+
+func (ms *MigrationService) cleanupSource(db *sql.DB, req MigrationRequest) error {
+	// Stop interface on source agent
+	agent := ms.gateway.GetAgentByID(req.SourceAgentID)
+	if agent != nil {
+		var name string
+		switch req.Protocol {
+		case "wireguard":
+			db.QueryRow(`SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			ms.gateway.sendCommandToAgent(agent, "stop_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
+			ms.gateway.sendCommandToAgent(agent, "delete_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
+		case "openvpn":
+			db.QueryRow(`SELECT interface_name FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			ms.gateway.sendCommandToAgent(agent, "openvpn_stop", map[string]interface{}{"interface": name}, 15*time.Second)
+			ms.gateway.sendCommandToAgent(agent, "openvpn_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
+		case "ipsec":
+			db.QueryRow(`SELECT interface_name FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			ms.gateway.sendCommandToAgent(agent, "ipsec_stop_interface", map[string]interface{}{"interface": name}, 15*time.Second)
+			ms.gateway.sendCommandToAgent(agent, "ipsec_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
+		}
+	}
+
+	// Delete DB records (CASCADE handles peers/clients/connections)
+	switch req.Protocol {
+	case "wireguard":
+		_, err := db.Exec(`DELETE FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID)
+		return err
+	case "openvpn":
+		_, err := db.Exec(`DELETE FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID)
+		return err
+	case "ipsec":
+		_, err := db.Exec(`DELETE FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID)
+		return err
+	}
+	return nil
+}
+
+func (ms *MigrationService) rollbackWireguard(db *sql.DB, rb rollbackInfo) {
+	if rb.TargetInterfaceID > 0 {
+		db.Exec(`DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		log.Printf("[MigrationService] Rollback: deleted interface %d and cascaded records", rb.TargetInterfaceID)
+	}
+}
+
+func (ms *MigrationService) resolveTargetPort(db *sql.DB, req MigrationRequest, table string) int {
+	if req.PortOverride > 0 {
+		return req.PortOverride
+	}
+	var currentPort int
+	db.QueryRow(fmt.Sprintf(`SELECT COALESCE(listen_port, 51820) FROM %s WHERE id = $1`, table), req.InterfaceID).Scan(&currentPort)
+
+	var conflict int
+	db.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE agent_id = $1 AND listen_port = $2`, table),
+		req.TargetAgentID, currentPort).Scan(&conflict)
+	if conflict > 0 {
+		return ms.findNextFreePort(db, req.TargetAgentID, currentPort)
+	}
+	return currentPort
+}
+
+func (ms *MigrationService) findNextFreePort(db *sql.DB, agentID string, startPort int) int {
+	for port := startPort + 1; port < startPort+100; port++ {
+		var count int
+		db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port = $2`, agentID, port).Scan(&count)
+		if count == 0 {
+			return port
+		}
+	}
+	return startPort + 1
+}
+
+func (ms *MigrationService) findNextFreePortOpenVPN(db *sql.DB, agentID string, startPort int) int {
+	for port := startPort + 1; port < startPort+100; port++ {
+		var count int
+		db.QueryRow(`SELECT COUNT(*) FROM openvpn_interfaces WHERE agent_id = $1 AND listen_port = $2`, agentID, port).Scan(&count)
+		if count == 0 {
+			return port
+		}
+	}
+	return startPort + 1
+}
+
+// Rollback reverses a failed migration
+func (ms *MigrationService) Rollback(jobID string) error {
+	db := ms.gateway.connectionPool.GetDB()
+
+	var status, protocol string
+	var rbJSON json.RawMessage
+	err := db.QueryRow(`SELECT status, protocol, rollback_data FROM interface_migration_jobs WHERE id = $1`, jobID).Scan(&status, &protocol, &rbJSON)
+	if err != nil {
+		return fmt.Errorf("job not found: %w", err)
+	}
+	if status != "failed" && status != "deploying" {
+		return fmt.Errorf("can only rollback failed or deploying jobs (current: %s)", status)
+	}
+
+	var rb rollbackInfo
+	if err := json.Unmarshal(rbJSON, &rb); err != nil {
+		return fmt.Errorf("invalid rollback data: %w", err)
+	}
+
+	// Delete created records (CASCADE handles child records)
+	if rb.TargetInterfaceID > 0 {
+		switch protocol {
+		case "wireguard":
+			db.Exec(`DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		case "openvpn":
+			db.Exec(`DELETE FROM openvpn_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		case "ipsec":
+			db.Exec(`DELETE FROM ipsec_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		}
+	}
+
+	ms.updateJobStatus(jobID, "rolled_back", "")
+	log.Printf("[MigrationService] Job %s rolled back successfully", jobID)
+	return nil
+}
+
+// GetJob returns a migration job by ID
+func (ms *MigrationService) GetJob(jobID string) (*MigrationJob, error) {
+	db := ms.gateway.connectionPool.GetDB()
+	job := &MigrationJob{}
+	err := db.QueryRow(`
+		SELECT id, source_agent_id, target_agent_id, protocol, source_interface_id,
+			target_interface_id, migration_mode, status, options, progress,
+			COALESCE(progress_detail, ''), COALESCE(error_message, ''),
+			items_total, items_completed, COALESCE(created_by, ''),
+			created_at, started_at, completed_at
+		FROM interface_migration_jobs WHERE id = $1`, jobID).Scan(
+		&job.ID, &job.SourceAgentID, &job.TargetAgentID, &job.Protocol, &job.SourceInterfaceID,
+		&job.TargetInterfaceID, &job.Mode, &job.Status, &job.Options, &job.Progress,
+		&job.ProgressDetail, &job.ErrorMessage,
+		&job.ItemsTotal, &job.ItemsCompleted, &job.CreatedBy,
+		&job.CreatedAt, &job.StartedAt, &job.CompletedAt)
+	if err != nil {
+		return nil, err
+	}
+	return job, nil
+}
+
+// ListJobs returns all migration jobs
+func (ms *MigrationService) ListJobs() ([]MigrationJob, error) {
+	db := ms.gateway.connectionPool.GetDB()
+	rows, err := db.Query(`
+		SELECT id, source_agent_id, target_agent_id, protocol, source_interface_id,
+			target_interface_id, migration_mode, status, progress,
+			COALESCE(progress_detail, ''), COALESCE(error_message, ''),
+			items_total, items_completed, COALESCE(created_by, ''),
+			created_at, started_at, completed_at
+		FROM interface_migration_jobs ORDER BY created_at DESC LIMIT 50`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var jobs []MigrationJob
+	for rows.Next() {
+		var job MigrationJob
+		rows.Scan(&job.ID, &job.SourceAgentID, &job.TargetAgentID, &job.Protocol, &job.SourceInterfaceID,
+			&job.TargetInterfaceID, &job.Mode, &job.Status, &job.Progress,
+			&job.ProgressDetail, &job.ErrorMessage,
+			&job.ItemsTotal, &job.ItemsCompleted, &job.CreatedBy,
+			&job.CreatedAt, &job.StartedAt, &job.CompletedAt)
+		jobs = append(jobs, job)
+	}
+	return jobs, nil
+}
+
+// Job progress helpers
+func (ms *MigrationService) updateJobProgress(jobID string, progress int, detail string) {
+	db := ms.gateway.connectionPool.GetDB()
+	db.Exec(`UPDATE interface_migration_jobs SET progress = $1, progress_detail = $2 WHERE id = $3`,
+		progress, detail, jobID)
+}
+
+func (ms *MigrationService) updateJobStatus(jobID, status, errorMsg string) {
+	db := ms.gateway.connectionPool.GetDB()
+	if status == "completed" || status == "failed" || status == "rolled_back" {
+		db.Exec(`UPDATE interface_migration_jobs SET status = $1, error_message = $2, completed_at = CURRENT_TIMESTAMP WHERE id = $3`,
+			status, errorMsg, jobID)
+	} else {
+		db.Exec(`UPDATE interface_migration_jobs SET status = $1, error_message = $2 WHERE id = $3`,
+			status, errorMsg, jobID)
+	}
+}
