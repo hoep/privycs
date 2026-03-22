@@ -23,8 +23,15 @@ func (ps *PasskeyService) BeginRegistration(userID string) (*protocol.Credential
 		return nil, "", fmt.Errorf("failed to create WebAuthn user: %w", err)
 	}
 
-	// Begin registration
-	creation, session, err := ps.webAuthn.BeginRegistration(webauthnUser)
+	// Begin registration - no authenticatorAttachment constraint so both
+	// platform (Windows Hello, Touch ID) and cross-platform authenticators
+	// (Bitwarden, YubiKey, 1Password) are offered as options
+	creation, session, err := ps.webAuthn.BeginRegistration(webauthnUser,
+		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
+			ResidentKey:      protocol.ResidentKeyRequirementPreferred,
+			UserVerification: protocol.VerificationPreferred,
+		}),
+	)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to begin registration: %w", err)
 	}

@@ -65,7 +65,13 @@
         class="flex items-center justify-between gap-x-6 py-5 hover:bg-surface-tertiary"
       >
         <div class="flex min-w-0 gap-x-4">
-          <div class="flex-shrink-0 text-2xl">{{ passkey.deviceType.icon }}</div>
+          <div class="flex-shrink-0 flex items-center justify-center w-10 h-10 rounded-lg bg-primary-50 dark:bg-primary-900/20">
+            <KeyIcon v-if="passkey.deviceType.icon === 'key'" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
+            <FingerPrintIcon v-else-if="passkey.deviceType.icon === 'fingerprint'" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
+            <ComputerDesktopIcon v-else-if="passkey.deviceType.icon === 'computer'" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
+            <DevicePhoneMobileIcon v-else-if="passkey.deviceType.icon === 'device-phone'" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
+            <ShieldCheckIcon v-else class="w-5 h-5 text-primary-600 dark:text-primary-400" />
+          </div>
           <div class="min-w-0 flex-auto">
             <div class="flex items-center gap-x-2">
               <p class="text-sm/6 font-semibold text-text">{{ passkey.name }}</p>
@@ -213,6 +219,7 @@
 import { ref, onMounted, computed, watch } from 'vue'
 import { passkeyApi } from '../../services/passkeyApi.js'
 import { useToast } from '../../composables/useToast.js'
+import { KeyIcon, FingerPrintIcon, ComputerDesktopIcon, DevicePhoneMobileIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline'
 
 const { addToast } = useToast()
 

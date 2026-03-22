@@ -262,8 +262,9 @@ func (g *Gateway) InitializeGatewayAuth() error {
 			}
 		}
 
-		// Override with direct gateway config if in development mode
-		if g.config.Host != "" && g.config.Host != "0.0.0.0" && g.config.Host != "localhost" {
+		// Only override with gateway host if no domain was found in config
+		// and the host is a real hostname (not an IP address)
+		if rpID == "localhost" && g.config.Host != "" && g.config.Host != "0.0.0.0" && g.config.Host != "127.0.0.1" && g.config.Host != "localhost" {
 			if g.config.TLSEnabled {
 				rpOrigin = fmt.Sprintf("https://%s:%d", g.config.Host, g.config.Port)
 			} else {

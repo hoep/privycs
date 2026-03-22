@@ -385,6 +385,8 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		}
 
 		w.Header().Set("Content-Type", "application/json")
+		userJSON, _ := json.Marshal(user)
+		log.Printf("DEBUG: Passkey login user object: %s", string(userJSON))
 		api.respondJSON(w, response)
 
 		log.Printf("SUCCESS: Usernameless passkey authentication completed for user %s", user.ID)

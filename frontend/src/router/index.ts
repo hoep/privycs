@@ -886,9 +886,10 @@ const routes: RouteRecordRaw[] = [
   },
   // User Settings (for user dropdown)
   {
-    path: '/user-settings',
+    path: '/user-settings/:tab?',
     name: 'UserSettings',
     component: () => import('@/views/UserSettingsView.vue'),
+    props: true,
     meta: {
       requiresAuth: true,
       title: 'User Settings'

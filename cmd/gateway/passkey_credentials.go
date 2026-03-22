@@ -187,10 +187,17 @@ func (ps *PasskeyService) getUserByCredentialID(credentialID string) (*User, *we
 
 	// No need to parse roles since User struct only has single Role field
 
-	// Create WebAuthn credential
-	credentialIDBytes, err := base64.StdEncoding.DecodeString(pc.CredentialID)
+	// Create WebAuthn credential - credential IDs are stored as URL-safe base64 with padding
+	credentialIDBytes, err := base64.URLEncoding.DecodeString(pc.CredentialID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to decode credential ID: %w", err)
+		// Fallback: try without padding, then standard encoding
+		credentialIDBytes, err = base64.RawURLEncoding.DecodeString(pc.CredentialID)
+		if err != nil {
+			credentialIDBytes, err = base64.StdEncoding.DecodeString(pc.CredentialID)
+			if err != nil {
+				return nil, nil, fmt.Errorf("failed to decode credential ID: %w", err)
+			}
+		}
 	}
 
 	// Safe conversion of sign count with validation

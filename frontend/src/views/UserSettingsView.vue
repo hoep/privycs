@@ -2325,42 +2325,26 @@ const user = authStore.user
 
 // Valid tab IDs for validation
 const validTabs = ['profile', 'security', 'preferences', 'notifications']
-const TAB_STORAGE_KEY = 'privycs-user-settings-tab'
 
-// Initialize activeTab from URL query param or localStorage
+// Initialize activeTab from route param
 const getInitialTab = () => {
-  // Priority 1: URL query param
-  const tabFromUrl = route.query.tab as string
+  const tabFromUrl = route.params.tab as string
   if (validTabs.includes(tabFromUrl)) {
-    // Also save to localStorage
-    localStorage.setItem(TAB_STORAGE_KEY, tabFromUrl)
     return tabFromUrl
   }
-
-  // Priority 2: localStorage
-  const tabFromStorage = localStorage.getItem(TAB_STORAGE_KEY)
-  if (tabFromStorage && validTabs.includes(tabFromStorage)) {
-    return tabFromStorage
-  }
-
-  // Default
   return 'profile'
 }
 const activeTab = ref(getInitialTab())
 
-// Sync activeTab to URL query param AND localStorage
+// Sync activeTab to URL path
 watch(activeTab, (newTab) => {
-  // Save to localStorage immediately
-  localStorage.setItem(TAB_STORAGE_KEY, newTab)
-
-  // Update URL without causing navigation
-  if (newTab !== route.query.tab) {
-    router.replace({ query: { ...route.query, tab: newTab } })
+  if (newTab !== route.params.tab) {
+    router.replace(`/user-settings/${newTab}`)
   }
 }, { immediate: false })
 
 // Watch for URL changes (e.g., browser back/forward)
-watch(() => route.query.tab, (newTab) => {
+watch(() => route.params.tab, (newTab) => {
   if (newTab && validTabs.includes(newTab as string) && newTab !== activeTab.value) {
     activeTab.value = newTab as string
   }

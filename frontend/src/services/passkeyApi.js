@@ -477,17 +477,17 @@ class PasskeyAPI {
     const nameLower = name.toLowerCase()
 
     if (nameLower.includes('yubikey')) {
-      return { type: 'security-key', icon: '🔑', label: 'YubiKey' }
+      return { type: 'security-key', icon: 'key', label: 'YubiKey' }
     } else if (nameLower.includes('touch') || nameLower.includes('face')) {
-      return { type: 'biometric', icon: '👆', label: 'Biometric' }
+      return { type: 'biometric', icon: 'fingerprint', label: 'Biometric' }
     } else if (nameLower.includes('windows')) {
-      return { type: 'platform', icon: '💻', label: 'Windows Hello' }
+      return { type: 'platform', icon: 'computer', label: 'Windows Hello' }
     } else if (nameLower.includes('iphone') || nameLower.includes('ipad')) {
-      return { type: 'platform', icon: '📱', label: 'Touch/Face ID' }
+      return { type: 'platform', icon: 'device-phone', label: 'Touch/Face ID' }
     } else if (nameLower.includes('android')) {
-      return { type: 'platform', icon: '🤖', label: 'Android' }
+      return { type: 'platform', icon: 'device-phone', label: 'Android' }
     } else {
-      return { type: 'unknown', icon: '🔐', label: 'Passkey' }
+      return { type: 'unknown', icon: 'shield-check', label: 'Passkey' }
     }
   }
 }
