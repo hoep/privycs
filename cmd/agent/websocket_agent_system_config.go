@@ -277,9 +277,38 @@ func ensureServiceFDLimits(fileMax string) error {
 			return fmt.Errorf("systemctl daemon-reload failed: %v (%s)", err, strings.TrimSpace(string(output)))
 		}
 		logger.Info("systemd daemon-reload completed after FD limit update")
+
+		// Apply to running processes immediately via prlimit (no restart needed)
+		applyPrlimitToRunningServices(fileMax)
 	}
 
 	return nil
+}
+
+// applyPrlimitToRunningServices uses prlimit to update the NOFILE limit of running
+// privycs processes without requiring a service restart.
+func applyPrlimitToRunningServices(fileMax string) {
+	// Find PIDs of running gateway and agent processes
+	binaries := []string{"gateway", "agent"}
+	for _, bin := range binaries {
+		cmd := execCommand("pgrep", "-f", fmt.Sprintf("bin/%s", bin))
+		output, err := cmd.Output()
+		if err != nil {
+			continue // Process not running
+		}
+		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+			pid := strings.TrimSpace(line)
+			if pid == "" {
+				continue
+			}
+			prlimitCmd := execCommand("prlimit", "--pid", pid, fmt.Sprintf("--nofile=%s:%s", fileMax, fileMax))
+			if out, err := prlimitCmd.CombinedOutput(); err != nil {
+				logger.Warning("Failed to apply prlimit to PID %s: %v (%s)", pid, err, strings.TrimSpace(string(out)))
+			} else {
+				logger.Info("Applied LimitNOFILE=%s to running process PID %s (%s)", fileMax, pid, bin)
+			}
+		}
+	}
 }
 
 // applySysctlParameters applies sysctl parameters and makes them persistent
