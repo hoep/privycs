@@ -759,78 +759,89 @@ SYSCTL
 run_migrations() {
     log_step "Running Database Migrations"
 
-    # Download database migrations (SQL files that create all 200+ tables)
-    log_info "Downloading database migrations..."
-    MIGRATIONS_TMP="/tmp/privycs-migrations"
-    rm -rf "$MIGRATIONS_TMP"
-    mkdir -p "$MIGRATIONS_TMP"
+    # Download and apply the COMPLETE database schema.
+    # This is a pg_dump --schema-only export from the production database,
+    # containing all 230+ tables, indexes, functions, and constraints.
+    # Using the full schema dump instead of individual migrations ensures
+    # no tables are missing (54 tables are created by gateway Go code and
+    # not covered by SQL migration files).
 
-    # Try tar.gz download first (fastest), then git clone as fallback
-    if curl -fsSL -o /tmp/migrations-latest.tar.gz "$DOWNLOAD_BASE/migrations-latest.tar.gz" 2>/dev/null; then
-        tar xzf /tmp/migrations-latest.tar.gz -C "$MIGRATIONS_TMP"
-        rm -f /tmp/migrations-latest.tar.gz
-        log_ok "Migrations downloaded from archive"
+    log_info "Downloading database schema..."
+
+    if curl -fsSL -o /tmp/privycs-schema.sql "$DOWNLOAD_BASE/schema.sql" 2>/dev/null; then
+        TABLE_COUNT=$(grep -c "CREATE TABLE" /tmp/privycs-schema.sql)
+        log_info "Applying complete schema ($TABLE_COUNT tables)..."
+
+        # Apply schema as privycs user (tables will be owned by privycs)
+        PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs \
+            -f /tmp/privycs-schema.sql > /dev/null 2>&1 || {
+            # Fallback: apply as postgres and grant ownership
+            sudo -u postgres psql -d privycs -f /tmp/privycs-schema.sql > /dev/null 2>&1
+            sudo -u postgres psql -d privycs -c "
+                DO \$\$ DECLARE r RECORD;
+                BEGIN
+                    FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+                        EXECUTE 'ALTER TABLE public.' || r.tablename || ' OWNER TO $PRIVYCS_USER';
+                    END LOOP;
+                END \$\$;" 2>/dev/null || true
+        }
+
+        rm -f /tmp/privycs-schema.sql
+        log_ok "Database schema applied"
     else
-        log_info "Archive not available, cloning from GitHub..."
-        git clone --depth 1 --filter=blob:none --sparse https://github.com/hoep/privycs.git "$MIGRATIONS_TMP/repo" 2>/dev/null && \
-            cd "$MIGRATIONS_TMP/repo" && git sparse-checkout set migrations database 2>/dev/null && \
-            mv migrations "$MIGRATIONS_TMP/" && mv database "$MIGRATIONS_TMP/" 2>/dev/null || true
-        rm -rf "$MIGRATIONS_TMP/repo"
-    fi
+        log_warn "Schema download failed. Trying individual migrations..."
 
-    MIGRATIONS_DIR="$MIGRATIONS_TMP/migrations"
-    if [ ! -d "$MIGRATIONS_DIR" ] || [ "$(ls "$MIGRATIONS_DIR"/*.sql 2>/dev/null | wc -l)" -eq 0 ]; then
-        log_warn "Could not download migrations. Database tables must be created manually."
-        log_warn "Clone the repo and run: psql -U privycs -d privycs -f migrations/NNN_*.sql"
-        return
-    fi
-
-    MIGRATION_COUNT=$(ls "$MIGRATIONS_DIR"/*.sql 2>/dev/null | wc -l)
-    log_info "Applying $MIGRATION_COUNT database migrations..."
-
-    # Apply migrations in order
-    APPLIED=0
-    FAILED=0
-    for sql_file in $(ls "$MIGRATIONS_DIR"/*.sql 2>/dev/null | sort); do
-        BASENAME=$(basename "$sql_file")
-        if sudo -u postgres psql -d privycs -f "$sql_file" > /dev/null 2>&1; then
-            APPLIED=$((APPLIED + 1))
+        # Fallback: download and apply migration files
+        if curl -fsSL -o /tmp/migrations.tar.gz "$DOWNLOAD_BASE/migrations-latest.tar.gz" 2>/dev/null; then
+            mkdir -p /tmp/privycs-mig
+            tar xzf /tmp/migrations.tar.gz -C /tmp/privycs-mig
+            for sql_file in $(ls /tmp/privycs-mig/migrations/*.sql /tmp/privycs-mig/migrations/sql/*.sql 2>/dev/null | sort); do
+                sudo -u postgres psql -d privycs -f "$sql_file" > /dev/null 2>&1 || true
+            done
+            rm -rf /tmp/privycs-mig /tmp/migrations.tar.gz
+            log_ok "Migration files applied"
         else
-            # Some migrations may fail if tables already exist (IF NOT EXISTS handles this)
-            # or if they depend on extensions not installed. Log but continue.
-            FAILED=$((FAILED + 1))
+            log_err "Cannot download schema or migrations. Database will be incomplete."
+            log_err "Manually apply: psql -U privycs -d privycs -f schema.sql"
         fi
-    done
-
-    # Also apply migrations from migrations/sql/ subdirectory if present
-    if [ -d "$MIGRATIONS_DIR/sql" ]; then
-        for sql_file in $(ls "$MIGRATIONS_DIR/sql/"*.sql 2>/dev/null | sort); do
-            sudo -u postgres psql -d privycs -f "$sql_file" > /dev/null 2>&1 || true
-            APPLIED=$((APPLIED + 1))
-        done
     fi
 
-    log_ok "Database migrations: $APPLIED applied, $FAILED skipped"
-
-    # Start gateway briefly to run auth migrations (inline in Go code)
-    log_info "Running gateway auth migrations..."
+    # Run gateway briefly to create auth tables (11 tables created by Go code)
+    log_info "Running gateway initialization (auth tables, indexes)..."
     cd "$PRIVYCS_HOME/bin"
     sudo -u "$PRIVYCS_USER" bash -c "
         export PRIVYCS_MASTER_KEY='$MASTER_KEY'
         export PRIVYCS_JWT_SECRET='$JWT_SECRET'
-        timeout 15 $PRIVYCS_HOME/bin/gateway 2>&1 || true
-    " 2>&1 | grep -iE "migration|table|success|error" | head -10 || true
+        timeout 20 $PRIVYCS_HOME/bin/gateway 2>&1 || true
+    " 2>&1 | grep -iE "migration|table|success|ready" | head -5 || true
 
-    # Apply seed data if available
-    if [ -f "$MIGRATIONS_TMP/database/seed_data.sql" ]; then
-        sudo -u postgres psql -d privycs -f "$MIGRATIONS_TMP/database/seed_data.sql" > /dev/null 2>&1 || true
+    # Apply seed data (threat taxonomy, default configs)
+    if curl -fsSL -o /tmp/seed_data.sql "$DOWNLOAD_BASE/seed_data.sql" 2>/dev/null; then
+        PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs \
+            -f /tmp/seed_data.sql > /dev/null 2>&1 || \
+            sudo -u postgres psql -d privycs -f /tmp/seed_data.sql > /dev/null 2>&1 || true
+        rm -f /tmp/seed_data.sql
         log_info "Seed data applied"
     fi
 
-    # Cleanup
-    rm -rf "$MIGRATIONS_TMP"
+    # Verify critical tables exist
+    CRITICAL_TABLES="users wireguard_interfaces wireguard_peers agent_configurations system_metrics_timeseries"
+    MISSING=0
+    for tbl in $CRITICAL_TABLES; do
+        if ! PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs -t \
+            -c "SELECT 1 FROM pg_tables WHERE tablename='$tbl'" 2>/dev/null | grep -q 1; then
+            log_warn "Critical table missing: $tbl"
+            MISSING=$((MISSING + 1))
+        fi
+    done
 
-    log_ok "Database fully initialized"
+    if [ $MISSING -eq 0 ]; then
+        TOTAL=$(PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs -t \
+            -c "SELECT COUNT(*) FROM pg_tables WHERE schemaname='public'" 2>/dev/null | tr -d ' ')
+        log_ok "Database fully initialized ($TOTAL tables)"
+    else
+        log_warn "Database incomplete ($MISSING critical tables missing). Check logs."
+    fi
 }
 
 # ============================================================================
