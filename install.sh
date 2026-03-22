@@ -3,9 +3,19 @@
 # Privycs Enterprise VPN Management Platform - Installation Script
 # ============================================================================
 # Supports: Debian 12+, Ubuntu 22.04+, RHEL 9+, CentOS Stream 9+, Rocky 9+
-# Usage: curl -sL -u 'dl:TOKEN' https://www.privycs.com/downloads/install.sh | sudo bash -s -- --token TOKEN
-#    or: sudo bash install.sh --token TOKEN
+# Usage: curl -sL -u 'dl:TOKEN' https://www.privycs.com/downloads/install.sh | sudo bash -s -- --token TOKEN --fqdn vpn.example.com --yes
+#    or: sudo bash install.sh --token TOKEN --fqdn vpn.example.com --email admin@example.com --yes
+# Options:
+#   --token TOKEN    Download authentication token (required)
+#   --fqdn DOMAIN    Server FQDN (required, or prompted interactively)
+#   --email EMAIL    Admin email (default: admin@FQDN)
+#   --cf-token TOKEN  Cloudflare API token (creates DNS records + SSL certificates)
+#   --cf-zone ZONE    Cloudflare Zone ID
+#   --ip IP           IP address for DNS record (default: auto-detect public IP)
+#   --yes / -y        Non-interactive mode (accept all defaults, install all protocols)
 # ============================================================================
+
+INSTALL_SCRIPT_VERSION="1.1.6"
 
 set -e
 
@@ -28,6 +38,12 @@ FRONTEND_DIR="/var/www/html"
 WEB_DIR="/var/www/privycs"
 DOWNLOAD_TOKEN=""
 CURL_AUTH=""
+ARG_FQDN=""
+ARG_EMAIL=""
+ARG_CF_TOKEN=""
+ARG_CF_ZONE=""
+ARG_IP=""
+ARG_NONINTERACTIVE=false
 
 # --- Parse arguments ---
 while [ $# -gt 0 ]; do
@@ -38,6 +54,50 @@ while [ $# -gt 0 ]; do
             ;;
         --token=*)
             DOWNLOAD_TOKEN="${1#*=}"
+            shift
+            ;;
+        --fqdn)
+            ARG_FQDN="$2"
+            shift 2
+            ;;
+        --fqdn=*)
+            ARG_FQDN="${1#*=}"
+            shift
+            ;;
+        --email)
+            ARG_EMAIL="$2"
+            shift 2
+            ;;
+        --email=*)
+            ARG_EMAIL="${1#*=}"
+            shift
+            ;;
+        --cf-token)
+            ARG_CF_TOKEN="$2"
+            shift 2
+            ;;
+        --cf-token=*)
+            ARG_CF_TOKEN="${1#*=}"
+            shift
+            ;;
+        --cf-zone)
+            ARG_CF_ZONE="$2"
+            shift 2
+            ;;
+        --cf-zone=*)
+            ARG_CF_ZONE="${1#*=}"
+            shift
+            ;;
+        --ip)
+            ARG_IP="$2"
+            shift 2
+            ;;
+        --ip=*)
+            ARG_IP="${1#*=}"
+            shift
+            ;;
+        --yes|-y)
+            ARG_NONINTERACTIVE=true
             shift
             ;;
         *)
@@ -111,6 +171,7 @@ detect_os() {
     esac
 
     log_ok "Detected: $OS_NAME ($OS_FAMILY/$ARCH_GO)"
+    log_info "Install script version: $INSTALL_SCRIPT_VERSION"
 }
 
 prompt_yes_no() {
@@ -157,47 +218,78 @@ collect_input() {
     echo " Enterprise VPN Management Platform   "
     echo -e "${NC}"
 
-    # FQDN
-    PRIVYCS_FQDN=$(prompt_input "Server FQDN (e.g., vpn.example.com)" "")
+    # FQDN - from argument or interactive prompt
+    if [ -n "$ARG_FQDN" ]; then
+        PRIVYCS_FQDN="$ARG_FQDN"
+        log_info "FQDN: $PRIVYCS_FQDN (from --fqdn argument)"
+    else
+        PRIVYCS_FQDN=$(prompt_input "Server FQDN (e.g., vpn.example.com)" "")
+    fi
     if [ -z "$PRIVYCS_FQDN" ]; then
-        log_err "FQDN is required"
+        log_err "FQDN is required. Use --fqdn <domain> for non-interactive mode."
         exit 1
     fi
 
-    # Admin email
-    ADMIN_EMAIL=$(prompt_input "Admin email address" "admin@${PRIVYCS_FQDN}")
-
-    # Cloudflare
-    echo ""
-    if prompt_yes_no "Configure Cloudflare DNS for automatic SSL certificates?" "y"; then
-        USE_CLOUDFLARE=true
-        CF_API_TOKEN=$(prompt_input "Cloudflare API Token (DNS edit permission)" "")
-        CF_ZONE_ID=$(prompt_input "Cloudflare Zone ID" "")
-        if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ZONE_ID" ]; then
-            log_warn "Cloudflare credentials incomplete - SSL will need manual setup"
-            USE_CLOUDFLARE=false
-        fi
+    # Admin email - from argument or interactive prompt
+    if [ -n "$ARG_EMAIL" ]; then
+        ADMIN_EMAIL="$ARG_EMAIL"
+        log_info "Admin email: $ADMIN_EMAIL (from --email argument)"
     else
-        USE_CLOUDFLARE=false
+        ADMIN_EMAIL=$(prompt_input "Admin email address" "admin@${PRIVYCS_FQDN}")
     fi
 
-    # VPN protocols
-    echo ""
-    log_info "VPN Protocol Selection:"
+    # Cloudflare - use CLI args if provided, otherwise prompt
+    USE_CLOUDFLARE=false
+    if [ -n "$ARG_CF_TOKEN" ]; then
+        USE_CLOUDFLARE=true
+        CF_API_TOKEN="$ARG_CF_TOKEN"
+        CF_ZONE_ID="$ARG_CF_ZONE"
+        log_info "Cloudflare: configured from --cf-token argument (zone: ${CF_ZONE_ID:-auto-detect})"
+    elif [ "$ARG_NONINTERACTIVE" = true ]; then
+        log_info "Skipping Cloudflare setup (no --cf-token provided)"
+    else
+        echo ""
+        if prompt_yes_no "Configure Cloudflare DNS for automatic SSL certificates?" "y"; then
+            USE_CLOUDFLARE=true
+            CF_API_TOKEN=$(prompt_input "Cloudflare API Token (DNS edit permission)" "")
+            if [ -z "$CF_API_TOKEN" ]; then
+                log_warn "Cloudflare API token missing - SSL will need manual setup"
+                USE_CLOUDFLARE=false
+            else
+                CF_ZONE_ID=$(prompt_input "Cloudflare Zone ID (leave empty to auto-detect)" "")
+            fi
+        fi
+    fi
+
+    # VPN protocols - install all in non-interactive mode
     INSTALL_WIREGUARD=false
     INSTALL_OPENVPN=false
     INSTALL_STRONGSWAN=false
-    prompt_yes_no "  Install WireGuard?" "y" && INSTALL_WIREGUARD=true
-    prompt_yes_no "  Install OpenVPN?" "y" && INSTALL_OPENVPN=true
-    prompt_yes_no "  Install strongSwan (IPSec/IKEv2)?" "y" && INSTALL_STRONGSWAN=true
+    if [ "$ARG_NONINTERACTIVE" = true ]; then
+        INSTALL_WIREGUARD=true
+        INSTALL_OPENVPN=true
+        INSTALL_STRONGSWAN=true
+        log_info "Installing all VPN protocols (non-interactive mode)"
+    else
+        echo ""
+        log_info "VPN Protocol Selection:"
+        prompt_yes_no "  Install WireGuard?" "y" && INSTALL_WIREGUARD=true
+        prompt_yes_no "  Install OpenVPN?" "y" && INSTALL_OPENVPN=true
+        prompt_yes_no "  Install strongSwan (IPSec/IKEv2)?" "y" && INSTALL_STRONGSWAN=true
+    fi
 
-    # Security tools
-    echo ""
-    log_info "Security Tools:"
+    # Security tools - install all in non-interactive mode
     INSTALL_CROWDSEC=false
     INSTALL_SURICATA=false
-    prompt_yes_no "  Install CrowdSec (behavioral threat detection)?" "y" && INSTALL_CROWDSEC=true
-    prompt_yes_no "  Install Suricata (IDS/IPS)?" "y" && INSTALL_SURICATA=true
+    if [ "$ARG_NONINTERACTIVE" = true ]; then
+        INSTALL_CROWDSEC=true
+        INSTALL_SURICATA=true
+    else
+        echo ""
+        log_info "Security Tools:"
+        prompt_yes_no "  Install CrowdSec (behavioral threat detection)?" "y" && INSTALL_CROWDSEC=true
+        prompt_yes_no "  Install Suricata (IDS/IPS)?" "y" && INSTALL_SURICATA=true
+    fi
 
     # Summary
     echo ""
@@ -212,9 +304,13 @@ collect_input() {
     echo "  Suricata:    $([ "$INSTALL_SURICATA" = true ] && echo 'Yes' || echo 'No')"
     echo ""
 
-    if ! prompt_yes_no "Proceed with installation?" "y"; then
-        log_info "Installation cancelled"
-        exit 0
+    if [ "$ARG_NONINTERACTIVE" = true ]; then
+        log_info "Proceeding automatically (non-interactive mode)"
+    else
+        if ! prompt_yes_no "Proceed with installation?" "y"; then
+            log_info "Installation cancelled"
+            exit 0
+        fi
     fi
 }
 
@@ -373,11 +469,31 @@ setup_database() {
     systemctl enable postgresql
     systemctl start postgresql
 
-    # Create database and user
-    sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='$PRIVYCS_USER'" | grep -q 1 || \
+    # Create database and user (always set password to match config)
+    if sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='$PRIVYCS_USER'" | grep -q 1; then
+        sudo -u postgres psql -c "ALTER USER $PRIVYCS_USER WITH PASSWORD '$DB_PASSWORD';" 2>/dev/null
+        log_info "User $PRIVYCS_USER exists - password synchronized"
+    else
         sudo -u postgres psql -c "CREATE USER $PRIVYCS_USER WITH PASSWORD '$DB_PASSWORD' CREATEDB;"
+        log_info "User $PRIVYCS_USER created"
+    fi
     sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='privycs'" | grep -q 1 || \
         sudo -u postgres psql -c "CREATE DATABASE privycs OWNER $PRIVYCS_USER;"
+
+    # Ensure pg_hba.conf allows password auth for privycs user on localhost
+    # The rule must appear BEFORE any broader rules (like "all/all" peer/scram)
+    PG_HBA=$(sudo -u postgres psql -t -c "SHOW hba_file;" 2>/dev/null | tr -d ' ')
+    if [ -n "$PG_HBA" ] && [ -f "$PG_HBA" ]; then
+        # Remove old privycs rules if they exist (avoids duplicates)
+        sed -i "/privycs.*$PRIVYCS_USER/d" "$PG_HBA" 2>/dev/null || true
+        # Insert at the very top of the rules (after comments) so it matches first
+        sed -i "1,/^[^#]/ { /^[^#]/i host    privycs         $PRIVYCS_USER       127.0.0.1/32            scram-sha-256
+        }" "$PG_HBA" 2>/dev/null || \
+            echo "host    privycs         $PRIVYCS_USER       127.0.0.1/32            scram-sha-256" >> "$PG_HBA"
+        systemctl reload postgresql
+        sleep 1
+        log_ok "pg_hba.conf updated for password authentication"
+    fi
 
     # Install pg_cron extension (needed for scheduled aggregation/cleanup jobs)
     if [ "$OS_FAMILY" = "debian" ]; then
@@ -397,11 +513,41 @@ setup_database() {
     sudo -u postgres psql -d privycs -c "CREATE EXTENSION IF NOT EXISTS pg_cron;" 2>/dev/null || \
         log_warn "pg_cron extension not available - scheduled cleanup will use application-level jobs"
 
-    # Enable SSL
-    sudo -u postgres psql -c "ALTER SYSTEM SET ssl = 'on';" 2>/dev/null || true
-    systemctl restart postgresql
-
     log_ok "PostgreSQL configured (user: $PRIVYCS_USER, db: privycs)"
+}
+
+# Configure PostgreSQL SSL with Let's Encrypt certificate (called after setup_ssl)
+configure_database_ssl() {
+    LE_CERT="/etc/letsencrypt/live/$PRIVYCS_FQDN/fullchain.pem"
+    LE_KEY="/etc/letsencrypt/live/$PRIVYCS_FQDN/privkey.pem"
+
+    if [ -f "$LE_CERT" ] && [ -f "$LE_KEY" ]; then
+        log_info "Configuring PostgreSQL SSL with Let's Encrypt certificate..."
+
+        # Copy certs to PostgreSQL data directory (postgres user needs read access)
+        PG_DATA=$(sudo -u postgres psql -t -c "SHOW data_directory;" 2>/dev/null | tr -d ' ')
+        if [ -n "$PG_DATA" ]; then
+            cp "$LE_CERT" "$PG_DATA/server.crt"
+            cp "$LE_KEY" "$PG_DATA/server.key"
+            chown postgres:postgres "$PG_DATA/server.crt" "$PG_DATA/server.key"
+            chmod 600 "$PG_DATA/server.key"
+            chmod 644 "$PG_DATA/server.crt"
+
+            sudo -u postgres psql -c "ALTER SYSTEM SET ssl = 'on';" 2>/dev/null
+            sudo -u postgres psql -c "ALTER SYSTEM SET ssl_cert_file = 'server.crt';" 2>/dev/null
+            sudo -u postgres psql -c "ALTER SYSTEM SET ssl_key_file = 'server.key';" 2>/dev/null
+            systemctl restart postgresql
+            sleep 1
+
+            # Update privycs config to use SSL
+            sed -i 's/"ssl_mode": "disable"/"ssl_mode": "require"/' "$PRIVYCS_HOME/config/privycs.json"
+            log_ok "PostgreSQL SSL enabled with Let's Encrypt certificate"
+        else
+            log_warn "Could not determine PostgreSQL data directory - skipping SSL"
+        fi
+    else
+        log_info "No Let's Encrypt certificate found - PostgreSQL using plaintext (localhost only)"
+    fi
 }
 
 # ============================================================================
@@ -410,6 +556,14 @@ setup_database() {
 
 download_binaries() {
     log_step "Downloading Privycs Binaries"
+
+    # Stop running services before overwriting binaries
+    systemctl stop privycs 2>/dev/null || true
+    systemctl stop privycs-gateway 2>/dev/null || true
+    systemctl stop privycs-agent 2>/dev/null || true
+    pkill -f "bin/gateway" 2>/dev/null || true
+    pkill -f "bin/agent" 2>/dev/null || true
+    sleep 1
 
     cd "$PRIVYCS_HOME/bin"
 
@@ -469,7 +623,7 @@ create_config() {
         "name": "privycs",
         "password": "$DB_PASSWORD",
         "port": 5432,
-        "ssl_mode": "require",
+        "ssl_mode": "disable",
         "username": "$PRIVYCS_USER"
     },
     "environment": "production",
@@ -659,7 +813,77 @@ setup_ssl() {
     log_step "Setting Up SSL Certificates"
 
     if [ "$USE_CLOUDFLARE" = true ]; then
-        # Cloudflare DNS challenge
+        # Auto-detect Zone ID if not provided
+        if [ -z "$CF_ZONE_ID" ]; then
+            # Extract root domain from FQDN (e.g., vpn1.example.org -> privycs.org)
+            ROOT_DOMAIN=$(echo "$PRIVYCS_FQDN" | awk -F. '{print $(NF-1)"."$NF}')
+            log_info "Auto-detecting Cloudflare Zone ID for $ROOT_DOMAIN..."
+            CF_ZONE_ID=$(curl -s -X GET "https://api.cloudflare.com/client/v4/zones?name=$ROOT_DOMAIN" \
+                -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+                | python3 -c "import sys,json; r=json.load(sys.stdin).get('result',[]); print(r[0]['id'] if r else '')" 2>/dev/null || echo "")
+            if [ -n "$CF_ZONE_ID" ]; then
+                log_ok "Found Zone ID: $CF_ZONE_ID ($ROOT_DOMAIN)"
+            else
+                log_warn "Could not auto-detect Zone ID for $ROOT_DOMAIN - skipping DNS record creation"
+            fi
+        fi
+
+        # Create DNS A record pointing to this server's IP
+        log_info "Creating Cloudflare DNS record for $PRIVYCS_FQDN..."
+        if [ -n "$ARG_IP" ]; then
+            PUBLIC_IP="$ARG_IP"
+            log_info "Using IP from --ip argument: $PUBLIC_IP"
+        else
+            # Default: IP of the default route interface
+            PUBLIC_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oP 'src \K[0-9.]+' | head -1)
+            if [ -z "$PUBLIC_IP" ]; then
+                PUBLIC_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+            fi
+            log_info "Detected IP from default interface: $PUBLIC_IP"
+        fi
+        if [ -n "$PUBLIC_IP" ] && [ -n "$CF_ZONE_ID" ] && [ -n "$CF_API_TOKEN" ]; then
+            # Create A record (or update if exists)
+            EXISTING=$(curl -s -X GET "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records?type=A&name=$PRIVYCS_FQDN" \
+                -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" 2>/dev/null)
+            RECORD_ID=$(echo "$EXISTING" | python3 -c "import sys,json; r=json.load(sys.stdin).get('result',[]); print(r[0]['id'] if r else '')" 2>/dev/null || echo "")
+
+            if [ -n "$RECORD_ID" ]; then
+                curl -s -X PUT "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records/$RECORD_ID" \
+                    -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+                    --data "{\"type\":\"A\",\"name\":\"$PRIVYCS_FQDN\",\"content\":\"$PUBLIC_IP\",\"proxied\":false}" > /dev/null 2>&1
+                log_ok "Updated DNS A record: $PRIVYCS_FQDN -> $PUBLIC_IP"
+            else
+                curl -s -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records" \
+                    -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+                    --data "{\"type\":\"A\",\"name\":\"$PRIVYCS_FQDN\",\"content\":\"$PUBLIC_IP\",\"proxied\":false}" > /dev/null 2>&1
+                log_ok "Created DNS A record: $PRIVYCS_FQDN -> $PUBLIC_IP"
+            fi
+
+            # Create wildcard A record for subdomains
+            EXISTING_WILD=$(curl -s -X GET "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records?type=A&name=*.$PRIVYCS_FQDN" \
+                -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" 2>/dev/null)
+            WILD_ID=$(echo "$EXISTING_WILD" | python3 -c "import sys,json; r=json.load(sys.stdin).get('result',[]); print(r[0]['id'] if r else '')" 2>/dev/null || echo "")
+
+            if [ -n "$WILD_ID" ]; then
+                curl -s -X PUT "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records/$WILD_ID" \
+                    -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+                    --data "{\"type\":\"A\",\"name\":\"*.$PRIVYCS_FQDN\",\"content\":\"$PUBLIC_IP\",\"proxied\":false}" > /dev/null 2>&1
+                log_ok "Updated wildcard DNS: *.$PRIVYCS_FQDN -> $PUBLIC_IP"
+            else
+                curl -s -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records" \
+                    -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+                    --data "{\"type\":\"A\",\"name\":\"*.$PRIVYCS_FQDN\",\"content\":\"$PUBLIC_IP\",\"proxied\":false}" > /dev/null 2>&1
+                log_ok "Created wildcard DNS: *.$PRIVYCS_FQDN -> $PUBLIC_IP"
+            fi
+
+            # Wait for DNS propagation
+            log_info "Waiting 10s for DNS propagation..."
+            sleep 10
+        else
+            log_warn "Could not detect public IP or missing CF credentials - skipping DNS record creation"
+        fi
+
+        # Cloudflare DNS challenge for Let's Encrypt
         mkdir -p /etc/letsencrypt
         cat > /etc/letsencrypt/cloudflare.ini << CF_INI
 dns_cloudflare_api_token = $CF_API_TOKEN
@@ -795,22 +1019,26 @@ run_migrations() {
         TABLE_COUNT=$(grep -c "CREATE TABLE" /tmp/privycs-schema.sql)
         log_info "Applying complete schema ($TABLE_COUNT tables)..."
 
-        # Apply schema as privycs user (tables will be owned by privycs)
-        PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs \
-            -f /tmp/privycs-schema.sql > /dev/null 2>&1 || {
-            # Fallback: apply as postgres and grant ownership
-            sudo -u postgres psql -d privycs -f /tmp/privycs-schema.sql > /dev/null 2>&1
-            sudo -u postgres psql -d privycs -c "
-                DO \$\$ DECLARE r RECORD;
-                BEGIN
-                    FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
-                        EXECUTE 'ALTER TABLE public.' || r.tablename || ' OWNER TO $PRIVYCS_USER';
-                    END LOOP;
-                END \$\$;" 2>/dev/null || true
-        }
+        # Replace hardcoded role name from production dump with actual user
+        sed -i "s/privycs_user/$PRIVYCS_USER/g" /tmp/privycs-schema.sql
+
+        # Apply schema as postgres via unix socket (most reliable for fresh installs)
+        sudo -u postgres psql -d privycs -f /tmp/privycs-schema.sql > /dev/null 2>&1
+
+        # Grant ownership of all tables to privycs user
+        sudo -u postgres psql -d privycs -c "
+            DO \$\$ DECLARE r RECORD;
+            BEGIN
+                FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+                    EXECUTE 'ALTER TABLE public.' || r.tablename || ' OWNER TO $PRIVYCS_USER';
+                END LOOP;
+                FOR r IN SELECT sequence_name FROM information_schema.sequences WHERE sequence_schema = 'public' LOOP
+                    EXECUTE 'ALTER SEQUENCE public.' || r.sequence_name || ' OWNER TO $PRIVYCS_USER';
+                END LOOP;
+            END \$\$;" 2>/dev/null || true
 
         rm -f /tmp/privycs-schema.sql
-        log_ok "Database schema applied"
+        log_ok "Database schema applied ($TABLE_COUNT tables)"
     else
         log_warn "Schema download failed. Trying individual migrations..."
 
@@ -847,11 +1075,11 @@ run_migrations() {
         log_info "Seed data applied"
     fi
 
-    # Verify critical tables exist
+    # Verify critical tables exist (use postgres user for reliability)
     CRITICAL_TABLES="users wireguard_interfaces wireguard_peers agent_configurations system_metrics_timeseries"
     MISSING=0
     for tbl in $CRITICAL_TABLES; do
-        if ! PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs -t \
+        if ! sudo -u postgres psql -d privycs -t \
             -c "SELECT 1 FROM pg_tables WHERE tablename='$tbl'" 2>/dev/null | grep -q 1; then
             log_warn "Critical table missing: $tbl"
             MISSING=$((MISSING + 1))
@@ -859,7 +1087,7 @@ run_migrations() {
     done
 
     if [ $MISSING -eq 0 ]; then
-        TOTAL=$(PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs -t \
+        TOTAL=$(sudo -u postgres psql -d privycs -t \
             -c "SELECT COUNT(*) FROM pg_tables WHERE schemaname='public'" 2>/dev/null | tr -d ' ')
         log_ok "Database fully initialized ($TOTAL tables)"
     else
@@ -874,30 +1102,10 @@ run_migrations() {
 create_admin_user() {
     log_step "Creating Admin User"
 
-    # Hash password with bcrypt (using the gateway's auth service)
-    ADMIN_HASH=$(python3 -c "
-import hashlib, os, base64
-try:
-    import bcrypt
-    h = bcrypt.hashpw('$ADMIN_PASSWORD'.encode(), bcrypt.gensalt(12))
-    print(h.decode())
-except ImportError:
-    # Fallback: create user via API after gateway starts
-    print('API')
-" 2>/dev/null || echo "API")
-
-    if [ "$ADMIN_HASH" != "API" ]; then
-        sudo -u postgres psql -d privycs -c "
-            INSERT INTO users (id, email, password_hash, first_name, last_name, role, is_active, created_at, updated_at)
-            VALUES ('admin', '$ADMIN_EMAIL', '$ADMIN_HASH', 'Admin', 'User', 'admin', true, NOW(), NOW())
-            ON CONFLICT (email) DO NOTHING;
-        " 2>/dev/null || log_warn "Admin user creation via DB failed - create via API"
-        log_ok "Admin user created: $ADMIN_EMAIL"
-    else
-        log_info "Admin user will be created via API after gateway starts"
-        # Install bcrypt for next time
-        pip3 install bcrypt 2>/dev/null || true
-    fi
+    # Admin user is created via the gateway's registration API
+    # This ensures proper bcrypt hashing by the Go backend
+    # The gateway must be running (started in start_services before this is called later)
+    ADMIN_CREATED=false
 }
 
 # ============================================================================
@@ -907,22 +1115,77 @@ except ImportError:
 start_services() {
     log_step "Starting Privycs Services"
 
+    # Ensure FQDN resolves locally (agent connects to gateway via FQDN)
+    if ! getent hosts "$PRIVYCS_FQDN" > /dev/null 2>&1; then
+        log_info "Adding $PRIVYCS_FQDN to /etc/hosts for local resolution"
+        echo "127.0.0.1 $PRIVYCS_FQDN" >> /etc/hosts
+    fi
+
     systemctl start dnsmasq 2>/dev/null || true
     systemctl start privycs-gateway
     sleep 5
     systemctl start privycs-agent
     sleep 3
 
-    # Create admin user via API if DB insert didn't work
-    if [ "$ADMIN_HASH" = "API" ]; then
-        curl -s -X POST "http://127.0.0.1:8090/api/v1/auth/register" \
-            -H "Content-Type: application/json" \
-            -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\",\"first_name\":\"Admin\",\"last_name\":\"User\"}" 2>/dev/null || true
+    # Create admin user via API (gateway handles bcrypt hashing)
+    log_info "Creating admin user via API..."
 
-        # Activate user and set admin role
-        sudo -u postgres psql -d privycs -c "
-            UPDATE users SET is_active = true, role = 'admin' WHERE email = '$ADMIN_EMAIL';
-        " 2>/dev/null || true
+    # Step 1: Try to register (works for fresh installs)
+    curl -s -X POST "http://127.0.0.1:8090/api/v1/auth/register" \
+        -H "Content-Type: application/json" \
+        -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\",\"first_name\":\"Admin\",\"last_name\":\"User\"}" 2>/dev/null || true
+
+    # Step 2: Activate and set admin role
+    sudo -u postgres psql -d privycs -c "
+        UPDATE users SET is_active = true, role = 'admin' WHERE email = '$ADMIN_EMAIL';
+    " 2>/dev/null || true
+
+    # Step 3: Always update password hash (handles re-installations with new password)
+    # Login with the new password to verify, if it fails, reset via API
+    LOGIN_RESULT=$(curl -s -X POST "http://127.0.0.1:8090/api/v1/auth/login" \
+        -H "Content-Type: application/json" \
+        -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" 2>/dev/null)
+
+    if echo "$LOGIN_RESULT" | grep -q '"token"'; then
+        log_ok "Admin user verified: $ADMIN_EMAIL"
+    else
+        # Password mismatch from previous install - reset it
+        log_info "Resetting admin password..."
+        # Get a login token with the gateway's internal seeded admin
+        SEED_TOKEN=$(curl -s -X POST "http://127.0.0.1:8090/api/v1/auth/login" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"admin@privycs.com","password":"admin"}' 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null || echo "")
+
+        if [ -n "$SEED_TOKEN" ]; then
+            # Use admin API to reset password
+            curl -s -X PUT "http://127.0.0.1:8090/api/v1/admin/users/password-reset" \
+                -H "Authorization: Bearer $SEED_TOKEN" \
+                -H "Content-Type: application/json" \
+                -d "{\"email\":\"$ADMIN_EMAIL\",\"new_password\":\"$ADMIN_PASSWORD\"}" 2>/dev/null || true
+        fi
+
+        # Fallback: generate bcrypt hash directly and update DB
+        BCRYPT_HASH=$(python3 -c "
+try:
+    import bcrypt
+    print(bcrypt.hashpw('$ADMIN_PASSWORD'.encode(), bcrypt.gensalt(12)).decode())
+except:
+    import subprocess
+    result = subprocess.run(['htpasswd', '-nbBC', '12', '', '$ADMIN_PASSWORD'], capture_output=True, text=True)
+    if result.returncode == 0:
+        print(result.stdout.strip().split(':')[1])
+    else:
+        print('')
+" 2>/dev/null || echo "")
+
+        if [ -n "$BCRYPT_HASH" ]; then
+            sudo -u postgres psql -d privycs -c "
+                UPDATE users SET password_hash = '$BCRYPT_HASH' WHERE email = '$ADMIN_EMAIL';
+            " 2>/dev/null || true
+            log_ok "Admin password updated: $ADMIN_EMAIL"
+        else
+            log_warn "Could not reset admin password automatically. Reset manually after login."
+        fi
     fi
 
     # Verify
@@ -1001,11 +1264,12 @@ main() {
     create_config
     setup_nginx
     setup_ssl
+    configure_database_ssl
     create_services
     configure_kernel
     run_migrations
-    create_admin_user
     start_services
+    create_admin_user
     print_summary
 }
 

@@ -62,7 +62,8 @@ func (g *Gateway) getConfiguredAgentsFromDB() []map[string]interface{} {
 	}
 
 	query := `
-		SELECT agent_id, agent_hostname, agent_public_ip, status,
+		SELECT agent_id, COALESCE(agent_hostname, '') as agent_hostname,
+		       agent_public_ip, COALESCE(status, 'active') as status,
 		       last_seen, public_ipv4, public_ipv6, public_fqdn,
 		       COALESCE(location, '') as location
 		FROM agent_configurations

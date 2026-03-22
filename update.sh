@@ -1,0 +1,276 @@
+#!/bin/bash
+# ============================================================================
+# Privycs Update Script
+# ============================================================================
+# Downloads latest binaries and restarts all services.
+# Usage: curl -sL -u 'dl:TOKEN' https://www.privycs.com/downloads/update.sh | sudo bash -s -- --token TOKEN
+#    or: sudo bash update.sh --token TOKEN
+# Options:
+#   --token TOKEN    Download authentication token (required)
+#   --skip-frontend  Skip frontend update
+#   --skip-connect   Skip privycs-connect update
+# ============================================================================
+
+UPDATE_SCRIPT_VERSION="1.0.0"
+
+set -e
+
+# --- Colors ---
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+# --- Defaults ---
+PRIVYCS_HOME="/opt/privycs"
+DOWNLOAD_BASE="https://www.privycs.com/downloads"
+FRONTEND_DIR="/var/www/html"
+DOWNLOAD_TOKEN=""
+CURL_AUTH=""
+SKIP_FRONTEND=false
+SKIP_CONNECT=false
+
+# --- Parse arguments ---
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --token)
+            DOWNLOAD_TOKEN="$2"
+            shift 2
+            ;;
+        --token=*)
+            DOWNLOAD_TOKEN="${1#*=}"
+            shift
+            ;;
+        --skip-frontend)
+            SKIP_FRONTEND=true
+            shift
+            ;;
+        --skip-connect)
+            SKIP_CONNECT=true
+            shift
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
+
+if [ -n "$DOWNLOAD_TOKEN" ]; then
+    CURL_AUTH="-u dl:$DOWNLOAD_TOKEN"
+fi
+
+# --- Helpers ---
+log_info() { echo -e "${BLUE}[INFO]${NC} $1"; }
+log_ok() { echo -e "${GREEN}[OK]${NC} $1"; }
+log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
+log_err() { echo -e "${RED}[ERROR]${NC} $1"; }
+log_step() { echo -e "\n${CYAN}=== $1 ===${NC}"; }
+
+# --- Root check ---
+if [ "$EUID" -ne 0 ]; then
+    log_err "This script must be run as root (use sudo)"
+    exit 1
+fi
+
+# --- Detect architecture ---
+ARCH=$(uname -m)
+case "$ARCH" in
+    x86_64) ARCH_GO="amd64" ;;
+    aarch64) ARCH_GO="arm64" ;;
+    *) log_err "Unsupported architecture: $ARCH"; exit 1 ;;
+esac
+
+echo -e "${GREEN}"
+echo "  ____       _                       "
+echo " |  _ \ _ __(_)_   _  ___ ___       "
+echo " | |_) | '__| \ \ / / / __/ __|      "
+echo " |  __/| |  | |\ V / | (__\__ \      "
+echo " |_|   |_|  |_| \_/   \___|___/      "
+echo ""
+echo " Update Script v${UPDATE_SCRIPT_VERSION}                "
+echo -e "${NC}"
+
+# --- Show current versions ---
+log_step "Current Versions"
+
+if [ -f "$PRIVYCS_HOME/bin/gateway" ]; then
+    CURRENT_GW=$("$PRIVYCS_HOME/bin/gateway" --version 2>/dev/null | head -1 || echo "unknown")
+    log_info "Gateway: $CURRENT_GW"
+else
+    log_warn "Gateway binary not found"
+fi
+
+if [ -f "$PRIVYCS_HOME/bin/agent" ]; then
+    CURRENT_AG=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | head -1 || echo "unknown")
+    log_info "Agent: $CURRENT_AG"
+else
+    log_warn "Agent binary not found"
+fi
+
+if command -v privycs-connect >/dev/null 2>&1; then
+    CURRENT_PC=$(privycs-connect --version 2>/dev/null | head -1 || echo "unknown")
+    log_info "Connect: $CURRENT_PC"
+elif [ -f "$PRIVYCS_HOME/bin/privycs-connect" ]; then
+    CURRENT_PC=$("$PRIVYCS_HOME/bin/privycs-connect" --version 2>/dev/null | head -1 || echo "unknown")
+    log_info "Connect: $CURRENT_PC"
+fi
+
+# --- Stop services ---
+log_step "Stopping Privycs Services"
+
+# Use privycs-stop.sh if available
+if [ -f "$PRIVYCS_HOME/../privycs-stop.sh" ]; then
+    bash "$PRIVYCS_HOME/../privycs-stop.sh" 2>/dev/null || true
+elif [ -f "/home/privycs/projects/privycs/privycs-stop.sh" ]; then
+    bash /home/privycs/projects/privycs/privycs-stop.sh 2>/dev/null || true
+else
+    systemctl stop privycs-gateway 2>/dev/null || true
+    systemctl stop privycs-agent 2>/dev/null || true
+    systemctl stop privycs 2>/dev/null || true
+    pkill -f "bin/gateway" 2>/dev/null || true
+    pkill -f "bin/agent" 2>/dev/null || true
+    sleep 2
+fi
+log_ok "Services stopped"
+
+# --- Download binaries ---
+log_step "Downloading Latest Binaries"
+
+cd "$PRIVYCS_HOME/bin"
+
+# Gateway
+log_info "Downloading gateway..."
+if curl -fsSL $CURL_AUTH -o gateway.new "$DOWNLOAD_BASE/privycs-gateway-linux-$ARCH_GO" 2>/dev/null; then
+    NEW_SIZE=$(stat -c%s gateway.new 2>/dev/null || stat -f%z gateway.new 2>/dev/null)
+    if [ "$NEW_SIZE" -gt 1000000 ]; then
+        mv gateway.new gateway
+        chmod +x gateway
+        log_ok "Gateway updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+    else
+        rm -f gateway.new
+        log_err "Gateway download too small ($NEW_SIZE bytes) - keeping old binary"
+    fi
+else
+    rm -f gateway.new
+    log_err "Gateway download failed"
+fi
+
+# Agent
+log_info "Downloading agent..."
+if curl -fsSL $CURL_AUTH -o agent.new "$DOWNLOAD_BASE/privycs-agent-linux-$ARCH_GO" 2>/dev/null; then
+    NEW_SIZE=$(stat -c%s agent.new 2>/dev/null || stat -f%z agent.new 2>/dev/null)
+    if [ "$NEW_SIZE" -gt 1000000 ]; then
+        mv agent.new agent
+        chmod +x agent
+        log_ok "Agent updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+    else
+        rm -f agent.new
+        log_err "Agent download too small ($NEW_SIZE bytes) - keeping old binary"
+    fi
+else
+    rm -f agent.new
+    log_err "Agent download failed"
+fi
+
+# Privycs Connect
+if [ "$SKIP_CONNECT" = false ]; then
+    log_info "Downloading privycs-connect..."
+    CONNECT_PATH=$(command -v privycs-connect 2>/dev/null || echo "/usr/local/bin/privycs-connect")
+    if curl -fsSL $CURL_AUTH -o connect.new "$DOWNLOAD_BASE/privycs-connect-linux-$ARCH_GO" 2>/dev/null; then
+        NEW_SIZE=$(stat -c%s connect.new 2>/dev/null || stat -f%z connect.new 2>/dev/null)
+        if [ "$NEW_SIZE" -gt 500000 ]; then
+            mv connect.new "$CONNECT_PATH"
+            chmod +x "$CONNECT_PATH"
+            log_ok "Connect client updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+        else
+            rm -f connect.new
+            log_warn "Connect download too small - keeping old binary"
+        fi
+    else
+        rm -f connect.new
+        log_warn "Connect client download failed (may not be installed)"
+    fi
+fi
+
+# Frontend
+if [ "$SKIP_FRONTEND" = false ]; then
+    log_info "Downloading frontend..."
+    if curl -fsSL $CURL_AUTH -o /tmp/frontend-latest.tar.gz "$DOWNLOAD_BASE/frontend-latest.tar.gz" 2>/dev/null; then
+        ARCHIVE_SIZE=$(stat -c%s /tmp/frontend-latest.tar.gz 2>/dev/null || stat -f%z /tmp/frontend-latest.tar.gz 2>/dev/null)
+        if [ "$ARCHIVE_SIZE" -gt 100000 ]; then
+            rm -rf "$FRONTEND_DIR"/*
+            tar xzf /tmp/frontend-latest.tar.gz -C "$FRONTEND_DIR"
+            chown -R www-data:www-data "$FRONTEND_DIR" 2>/dev/null || chown -R nginx:nginx "$FRONTEND_DIR" 2>/dev/null || true
+            rm -f /tmp/frontend-latest.tar.gz
+            log_ok "Frontend updated ($(numfmt --to=iec $ARCHIVE_SIZE 2>/dev/null || echo "${ARCHIVE_SIZE} bytes"))"
+        else
+            rm -f /tmp/frontend-latest.tar.gz
+            log_warn "Frontend archive too small - keeping old version"
+        fi
+    else
+        log_warn "Frontend download failed - keeping old version"
+    fi
+fi
+
+# --- Database migrations ---
+log_step "Checking Database Migrations"
+
+log_info "Running gateway initialization (applies any new migrations)..."
+cd "$PRIVYCS_HOME/bin"
+sudo -u privycs timeout 20 ./gateway 2>&1 | grep -iE "migration|table|success|ready" | head -5 || true
+log_ok "Migration check complete"
+
+# --- Start services ---
+log_step "Starting Privycs Services"
+
+# Use privycs-start.sh if available
+if [ -f "$PRIVYCS_HOME/../privycs-start.sh" ]; then
+    bash "$PRIVYCS_HOME/../privycs-start.sh" 2>/dev/null || true
+elif [ -f "/home/privycs/projects/privycs/privycs-start.sh" ]; then
+    bash /home/privycs/projects/privycs/privycs-start.sh 2>/dev/null || true
+else
+    systemctl start privycs-gateway 2>/dev/null || true
+    sleep 3
+    systemctl start privycs-agent 2>/dev/null || true
+    sleep 2
+fi
+
+# Verify
+sleep 2
+GW_STATUS="not running"
+AG_STATUS="not running"
+systemctl is-active --quiet privycs-gateway 2>/dev/null && GW_STATUS="running"
+systemctl is-active --quiet privycs-agent 2>/dev/null && AG_STATUS="running"
+# Fallback: check if processes exist
+pgrep -f "bin/gateway" >/dev/null 2>&1 && GW_STATUS="running"
+pgrep -f "bin/agent" >/dev/null 2>&1 && AG_STATUS="running"
+
+# --- Show new versions ---
+log_step "Update Complete"
+
+if [ -f "$PRIVYCS_HOME/bin/gateway" ]; then
+    NEW_GW=$("$PRIVYCS_HOME/bin/gateway" --version 2>/dev/null | head -1 || echo "unknown")
+    log_ok "Gateway: $NEW_GW ($GW_STATUS)"
+fi
+
+if [ -f "$PRIVYCS_HOME/bin/agent" ]; then
+    NEW_AG=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | head -1 || echo "unknown")
+    log_ok "Agent: $NEW_AG ($AG_STATUS)"
+fi
+
+if [ "$SKIP_CONNECT" = false ]; then
+    CONNECT_PATH=$(command -v privycs-connect 2>/dev/null || echo "/usr/local/bin/privycs-connect")
+    if [ -f "$CONNECT_PATH" ]; then
+        NEW_PC=$("$CONNECT_PATH" --version 2>/dev/null | head -1 || echo "unknown")
+        log_ok "Connect: $NEW_PC"
+    fi
+fi
+
+echo ""
+if [ "$GW_STATUS" = "running" ] && [ "$AG_STATUS" = "running" ]; then
+    log_ok "All services running. Update successful."
+else
+    log_warn "Some services may not be running. Check: systemctl status privycs-gateway privycs-agent"
+fi
