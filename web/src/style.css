@@ -145,10 +145,10 @@
 }
 
 .prose-docs code {
-  @apply font-mono text-sm bg-surface-tertiary dark:bg-surface-secondary px-1.5 py-0.5 rounded text-primary-700 dark:text-primary-300;
+  @apply font-mono text-sm bg-gray-100 dark:bg-gray-800/50 px-1.5 py-0.5 rounded text-gray-800 dark:text-gray-200;
 }
 .prose-docs pre {
-  @apply bg-surface-tertiary dark:bg-gray-900 rounded-lg p-4 mb-4 overflow-x-auto border border-border;
+  @apply bg-gray-50 dark:bg-slate-900/80 rounded-lg p-4 mb-4 overflow-x-auto border border-gray-200 dark:border-gray-700/60;
 }
 .prose-docs pre code {
   @apply bg-transparent px-0 py-0 text-text-secondary;
@@ -185,6 +185,22 @@
   @apply rounded-lg shadow-sm max-w-full;
 }
 
+/* Copy button on code blocks */
+.code-block-wrapper {
+  @apply relative;
+}
+.code-copy-btn {
+  @apply absolute top-2 right-2 p-1.5 rounded-md text-gray-400 hover:text-gray-200 bg-gray-700/60 hover:bg-gray-600/80 transition-all opacity-0 cursor-pointer z-10;
+  @apply border border-gray-600/40;
+}
+.code-block-wrapper:hover .code-copy-btn,
+.code-tab-panel:hover .code-copy-btn {
+  @apply opacity-100;
+}
+.code-copy-btn.copied {
+  @apply text-emerald-400 bg-emerald-900/40 border-emerald-600/40 opacity-100;
+}
+
 /* Code tabs for API examples (curl/php/perl/javascript) */
 .code-tabs {
   @apply my-6 rounded-xl border border-border bg-surface overflow-hidden;
@@ -199,8 +215,14 @@
 .code-tab-btn.active {
   @apply text-primary-600 dark:text-primary-400 bg-surface border-t border-x border-border -mb-px;
 }
+.code-tab-panel {
+  @apply relative;
+}
 .code-tab-panel pre {
   @apply m-0 rounded-none border-0 bg-transparent;
+}
+.code-tab-panel .code-copy-btn {
+  @apply top-2 right-2;
 }
 .code-tab-panel code {
   @apply text-xs leading-relaxed;

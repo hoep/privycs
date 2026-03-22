@@ -5,7 +5,16 @@ export const adminNav = [
         title: 'Getting Started',
         items: [
             { slug: 'overview', title: 'Platform Overview', file: 'overview.md' },
-            { slug: 'getting-started', title: 'Getting Started', file: 'getting-started.md' },
+            { slug: 'installation', title: 'Installation', file: 'installation.md' },
+            { slug: 'getting-started', title: 'First Steps', file: 'getting-started.md' },
+        ]
+    },
+    {
+        title: 'Agent & Client',
+        items: [
+            { slug: 'agent-guide', title: 'Agent Guide', file: 'agent-guide.md' },
+            { slug: 'connect-guide', title: 'Privycs Connect Guide', file: 'connect-guide.md' },
+            { slug: 'proxmox-guide', title: 'Proxmox Deployment', file: 'proxmox-guide.md' },
         ]
     },
     {

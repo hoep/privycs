@@ -67,8 +67,9 @@ sudo chown -R www-data:www-data /var/www/html
 echo "Creating frontend archive..."
 tar czf "/tmp/frontend-${NEW_VERSION}.tar.gz" -C dist --exclude='*.tar.gz' .
 if [ -d /var/www/privycs/downloads ]; then
-    cp -f "/tmp/frontend-${NEW_VERSION}.tar.gz" /var/www/privycs/downloads/frontend-latest.tar.gz
-    cp -f "/tmp/frontend-${NEW_VERSION}.tar.gz" "/var/www/privycs/downloads/frontend-${NEW_VERSION}.tar.gz"
+    sudo cp -f "/tmp/frontend-${NEW_VERSION}.tar.gz" /var/www/privycs/downloads/frontend-latest.tar.gz
+    sudo cp -f "/tmp/frontend-${NEW_VERSION}.tar.gz" "/var/www/privycs/downloads/frontend-${NEW_VERSION}.tar.gz"
+    sudo chown www-data:www-data /var/www/privycs/downloads/frontend-*.tar.gz
     rm -f "/tmp/frontend-${NEW_VERSION}.tar.gz"
     echo "Frontend archive published to www.privycs.com/downloads/"
 fi

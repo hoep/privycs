@@ -18,7 +18,11 @@ import {
   CpuChipIcon,
   FingerPrintIcon,
   CloudIcon,
+  ClockIcon,
+  NewspaperIcon,
 } from '@heroicons/vue/24/outline'
+
+import { blogPosts } from '../docs-blog.js'
 
 const props = defineProps({
   isDark: { type: Boolean, default: false }
@@ -112,10 +116,10 @@ const competitors = [
 ]
 
 const stats = [
-  { value: '400+', label: 'API Endpoints' },
-  { value: '140+', label: 'WebSocket Messages' },
   { value: '3', label: 'VPN Protocols' },
-  { value: '98%', label: 'Storage Reduction' },
+  { value: '1 min', label: 'Setup Time per Site' },
+  { value: '100%', label: 'Self-Hosted' },
+  { value: '0', label: 'Cloud Dependencies' },
 ]
 </script>
 
@@ -132,6 +136,7 @@ const stats = [
           <div class="flex items-center gap-2">
             <a href="#features" @click.prevent="scrollTo('features')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Features</a>
             <a href="#comparison" @click.prevent="scrollTo('comparison')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Compare</a>
+            <a href="#blog" @click.prevent="scrollTo('blog')" class="hidden sm:inline-block px-3 py-1.5 text-sm text-text-secondary hover:text-text transition-colors">Blog</a>
             <router-link
               to="/docs/overview"
               class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors"
@@ -261,11 +266,36 @@ const stats = [
             <thead>
               <tr class="border-b border-border bg-surface-secondary">
                 <th class="text-left px-4 py-4 font-semibold text-text min-w-[180px]">Feature</th>
-                <th class="px-4 py-4 font-semibold text-primary-600 dark:text-primary-400 text-center">Privycs</th>
-                <th class="px-4 py-4 font-medium text-text-secondary text-center">Pangolin</th>
-                <th class="px-4 py-4 font-medium text-text-secondary text-center">Defguard</th>
-                <th class="px-4 py-4 font-medium text-text-secondary text-center hidden md:table-cell">Netmaker</th>
-                <th class="px-4 py-4 font-medium text-text-secondary text-center hidden md:table-cell">Tailscale</th>
+                <th class="px-4 py-4 text-center">
+                  <div class="flex flex-col items-center gap-1.5">
+                    <img src="/privycs.png" alt="Privycs" class="w-8 h-8 rounded-lg" />
+                    <span class="font-semibold text-primary-600 dark:text-primary-400 text-xs">Privycs</span>
+                  </div>
+                </th>
+                <th class="px-4 py-4 text-center">
+                  <div class="flex flex-col items-center gap-1.5">
+                    <img src="/logos/pangolin-icon.png" alt="Pangolin" class="w-8 h-8 rounded-lg object-contain" />
+                    <span class="font-medium text-text-secondary text-xs">Pangolin</span>
+                  </div>
+                </th>
+                <th class="px-4 py-4 text-center">
+                  <div class="flex flex-col items-center gap-1.5">
+                    <img src="/logos/defguard-icon.png" alt="Defguard" class="w-8 h-8 rounded-lg object-contain" />
+                    <span class="font-medium text-text-secondary text-xs">Defguard</span>
+                  </div>
+                </th>
+                <th class="px-4 py-4 text-center hidden md:table-cell">
+                  <div class="flex flex-col items-center gap-1.5">
+                    <img src="/logos/netmaker-icon.png" alt="Netmaker" class="w-8 h-8 rounded-lg object-contain" />
+                    <span class="font-medium text-text-secondary text-xs">Netmaker</span>
+                  </div>
+                </th>
+                <th class="px-4 py-4 text-center hidden md:table-cell">
+                  <div class="flex flex-col items-center gap-1.5">
+                    <img src="/logos/tailscale-icon.png" alt="Tailscale" class="w-8 h-8 rounded-lg object-contain" />
+                    <span class="font-medium text-text-secondary text-xs">Tailscale</span>
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -352,6 +382,59 @@ const stats = [
               Lightweight Go binaries on each VPN site. Manage WireGuard, OpenVPN, IPSec, iptables, CoreDNS, CrowdSec, and Suricata locally.
             </p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Blog Section -->
+    <section id="blog" class="py-20 lg:py-28 bg-surface-secondary/30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-16">
+          <h2 class="text-3xl sm:text-4xl font-bold text-text mb-4">From the Blog</h2>
+          <p class="text-lg text-text-secondary max-w-2xl mx-auto">
+            Deep dives into Privycs features, architecture decisions, and best practices.
+          </p>
+        </div>
+
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <router-link
+            v-for="post in blogPosts.slice(0, 6)"
+            :key="post.slug"
+            :to="'/blog/' + post.slug"
+            class="group rounded-2xl border border-border bg-surface overflow-hidden hover:border-primary-500/30 hover:shadow-lg hover:shadow-primary-500/5 transition-all duration-300"
+          >
+            <div class="p-6">
+              <div class="flex items-center gap-3 mb-4">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-600/10 text-primary-600 dark:text-primary-400">
+                  {{ post.category }}
+                </span>
+                <span class="text-xs text-text-tertiary flex items-center gap-1">
+                  <ClockIcon class="w-3 h-3" />
+                  {{ post.readTime }}
+                </span>
+              </div>
+              <h3 class="text-lg font-semibold text-text mb-3 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors line-clamp-2">
+                {{ post.title }}
+              </h3>
+              <p class="text-sm text-text-secondary leading-relaxed line-clamp-3">
+                {{ post.excerpt }}
+              </p>
+              <div class="mt-4 flex items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400">
+                Read more
+                <ArrowRightIcon class="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </div>
+          </router-link>
+        </div>
+
+        <div v-if="blogPosts.length > 6" class="text-center mt-10">
+          <router-link
+            to="/blog"
+            class="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-text border border-border hover:bg-surface-hover rounded-xl transition-colors"
+          >
+            <NewspaperIcon class="w-5 h-5" />
+            View all {{ blogPosts.length }} articles
+          </router-link>
         </div>
       </div>
     </section>

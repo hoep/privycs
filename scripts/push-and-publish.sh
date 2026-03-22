@@ -13,8 +13,22 @@ if [ -z "$TAG" ]; then
     exit 1
 fi
 
+# Auto-commit uncommitted changes if any
+if [ -n "$(git status --porcelain)" ]; then
+    echo "=== Committing uncommitted changes ==="
+    git add -A
+    git commit -m "chore: release $TAG"
+    echo ""
+fi
+
+# Create tag if it does not exist
+if ! git rev-parse "$TAG" >/dev/null 2>&1; then
+    echo "=== Creating tag $TAG ==="
+    git tag "$TAG"
+fi
+
 echo "=== Pushing main + tag $TAG ==="
-git push --no-verify origin main "$TAG"
+git push origin main "$TAG"
 
 echo ""
 echo "=== Waiting for GitHub Actions release build ==="

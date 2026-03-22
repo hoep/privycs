@@ -3,8 +3,8 @@
 # Privycs Enterprise VPN Management Platform - Installation Script
 # ============================================================================
 # Supports: Debian 12+, Ubuntu 22.04+, RHEL 9+, CentOS Stream 9+, Rocky 9+
-# Usage: curl -sL https://www.privycs.com/downloads/install.sh | sudo bash
-#    or: sudo bash install.sh
+# Usage: curl -sL -u 'dl:TOKEN' https://www.privycs.com/downloads/install.sh | sudo bash -s -- --token TOKEN
+#    or: sudo bash install.sh --token TOKEN
 # ============================================================================
 
 set -e
@@ -26,6 +26,29 @@ PRIVYCS_DATA="/var/lib/privycs"
 DOWNLOAD_BASE="https://www.privycs.com/downloads"
 FRONTEND_DIR="/var/www/html"
 WEB_DIR="/var/www/privycs"
+DOWNLOAD_TOKEN=""
+CURL_AUTH=""
+
+# --- Parse arguments ---
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --token)
+            DOWNLOAD_TOKEN="$2"
+            shift 2
+            ;;
+        --token=*)
+            DOWNLOAD_TOKEN="${1#*=}"
+            shift
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
+
+if [ -n "$DOWNLOAD_TOKEN" ]; then
+    CURL_AUTH="-u dl:$DOWNLOAD_TOKEN"
+fi
 
 # --- Generated secrets ---
 DB_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=' | head -c 24)
@@ -392,20 +415,20 @@ download_binaries() {
 
     # Gateway
     log_info "Downloading gateway..."
-    curl -fsSL -o gateway "$DOWNLOAD_BASE/privycs-gateway-linux-$ARCH_GO"
+    curl -fsSL $CURL_AUTH -o gateway "$DOWNLOAD_BASE/privycs-gateway-linux-$ARCH_GO"
     chmod +x gateway
     log_ok "Gateway downloaded"
 
     # Agent
     log_info "Downloading agent..."
-    curl -fsSL -o agent "$DOWNLOAD_BASE/privycs-agent-linux-$ARCH_GO"
+    curl -fsSL $CURL_AUTH -o agent "$DOWNLOAD_BASE/privycs-agent-linux-$ARCH_GO"
     chmod +x agent
     log_ok "Agent downloaded"
 
     # Frontend
     log_info "Downloading frontend..."
-    curl -fsSL -o /tmp/frontend-latest.tar.gz "$DOWNLOAD_BASE/frontend-latest.tar.gz" 2>/dev/null || \
-        curl -fsSL -o /tmp/frontend-latest.tar.gz "$(curl -sL "$DOWNLOAD_BASE/" 2>/dev/null | grep -o 'frontend-[0-9.]*\.tar\.gz' | head -1 | sed "s|^|$DOWNLOAD_BASE/|")" 2>/dev/null || \
+    curl -fsSL $CURL_AUTH -o /tmp/frontend-latest.tar.gz "$DOWNLOAD_BASE/frontend-latest.tar.gz" 2>/dev/null || \
+        curl -fsSL $CURL_AUTH -o /tmp/frontend-latest.tar.gz "$(curl -sL $CURL_AUTH "$DOWNLOAD_BASE/" 2>/dev/null | grep -o 'frontend-[0-9.]*\.tar\.gz' | head -1 | sed "s|^|$DOWNLOAD_BASE/|")" 2>/dev/null || \
         log_warn "Frontend archive not found - deploy manually with deploy-frontend.sh"
 
     if [ -f /tmp/frontend-latest.tar.gz ]; then
@@ -768,7 +791,7 @@ run_migrations() {
 
     log_info "Downloading database schema..."
 
-    if curl -fsSL -o /tmp/privycs-schema.sql "$DOWNLOAD_BASE/schema.sql" 2>/dev/null; then
+    if curl -fsSL $CURL_AUTH -o /tmp/privycs-schema.sql "$DOWNLOAD_BASE/schema.sql" 2>/dev/null; then
         TABLE_COUNT=$(grep -c "CREATE TABLE" /tmp/privycs-schema.sql)
         log_info "Applying complete schema ($TABLE_COUNT tables)..."
 
@@ -792,7 +815,7 @@ run_migrations() {
         log_warn "Schema download failed. Trying individual migrations..."
 
         # Fallback: download and apply migration files
-        if curl -fsSL -o /tmp/migrations.tar.gz "$DOWNLOAD_BASE/migrations-latest.tar.gz" 2>/dev/null; then
+        if curl -fsSL $CURL_AUTH -o /tmp/migrations.tar.gz "$DOWNLOAD_BASE/migrations-latest.tar.gz" 2>/dev/null; then
             mkdir -p /tmp/privycs-mig
             tar xzf /tmp/migrations.tar.gz -C /tmp/privycs-mig
             for sql_file in $(ls /tmp/privycs-mig/migrations/*.sql /tmp/privycs-mig/migrations/sql/*.sql 2>/dev/null | sort); do
@@ -816,7 +839,7 @@ run_migrations() {
     " 2>&1 | grep -iE "migration|table|success|ready" | head -5 || true
 
     # Apply seed data (threat taxonomy, default configs)
-    if curl -fsSL -o /tmp/seed_data.sql "$DOWNLOAD_BASE/seed_data.sql" 2>/dev/null; then
+    if curl -fsSL $CURL_AUTH -o /tmp/seed_data.sql "$DOWNLOAD_BASE/seed_data.sql" 2>/dev/null; then
         PGPASSWORD="$DB_PASSWORD" psql -U "$PRIVYCS_USER" -h localhost -d privycs \
             -f /tmp/seed_data.sql > /dev/null 2>&1 || \
             sudo -u postgres psql -d privycs -f /tmp/seed_data.sql > /dev/null 2>&1 || true
