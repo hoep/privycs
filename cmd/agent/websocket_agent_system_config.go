@@ -190,12 +190,11 @@ func (w *WebSocketAgent) applySecurityMetricsConfig(desiredState json.RawMessage
 	return changesApplied, nil
 }
 
-// applySystemConfig applies system configuration (sysctl, packages, kernel modules)
+// applySystemConfig applies system configuration (sysctl parameters and systemd resource limits)
 func (w *WebSocketAgent) applySystemConfig(desiredState json.RawMessage) (map[string]interface{}, error) {
 	var systemConfig struct {
-		Sysctl        map[string]interface{} `json:"sysctl"`
-		Packages      []interface{}          `json:"packages"`
-		KernelModules []interface{}          `json:"kernel_modules"`
+		Sysctl   map[string]interface{} `json:"sysctl"`
+		Metadata map[string]interface{} `json:"_metadata"`
 	}
 
 	if err := json.Unmarshal(desiredState, &systemConfig); err != nil {
@@ -214,16 +213,15 @@ func (w *WebSocketAgent) applySystemConfig(desiredState json.RawMessage) (map[st
 			changesApplied["sysctl"] = sysctlChanges
 			logger.Info("Applied %d sysctl parameters", len(sysctlChanges))
 		}
-	}
 
-	// TODO: Apply packages (future implementation)
-	if len(systemConfig.Packages) > 0 {
-		logger.Info("Package management not yet implemented (%d packages requested)", len(systemConfig.Packages))
-	}
-
-	// TODO: Apply kernel modules (future implementation)
-	if len(systemConfig.KernelModules) > 0 {
-		logger.Info("Kernel module management not yet implemented (%d modules requested)", len(systemConfig.KernelModules))
+		// Sync systemd LimitNOFILE with fs.file-max from the profile
+		if fileMax, ok := systemConfig.Sysctl["fs.file-max"]; ok {
+			if err := ensureServiceFDLimits(fmt.Sprintf("%v", fileMax)); err != nil {
+				logger.Warning("Failed to update systemd FD limits: %v", err)
+			} else {
+				changesApplied["systemd_fd_limit"] = fmt.Sprintf("%v", fileMax)
+			}
+		}
 	}
 
 	if len(errors) > 0 {
@@ -231,6 +229,57 @@ func (w *WebSocketAgent) applySystemConfig(desiredState json.RawMessage) (map[st
 	}
 
 	return changesApplied, nil
+}
+
+// ensureServiceFDLimits creates systemd overrides for privycs services to match the profile's fs.file-max.
+// Without this, the kernel-wide fs.file-max is high but per-process LimitNOFILE stays at systemd default.
+func ensureServiceFDLimits(fileMax string) error {
+	services := []string{"privycs-gateway", "privycs-agent", "privycs"}
+	desiredContent := fmt.Sprintf("[Service]\nLimitNOFILE=%s\n", fileMax)
+	updated := false
+
+	for _, svc := range services {
+		// Only create override if the service unit exists
+		unitPath := fmt.Sprintf("/etc/systemd/system/%s.service", svc)
+		if _, err := os.Stat(unitPath); os.IsNotExist(err) {
+			continue
+		}
+
+		overrideDir := fmt.Sprintf("/etc/systemd/system/%s.service.d", svc)
+		overridePath := overrideDir + "/fd-limit.conf"
+
+		// Check if already configured correctly
+		existing, err := readFileWithSudo(overridePath)
+		if err == nil && strings.TrimSpace(string(existing)) == strings.TrimSpace(desiredContent) {
+			continue
+		}
+
+		// Create override directory
+		if err := mkdirWithSudo(overrideDir, 0755); err != nil {
+			logger.Warning("Failed to create systemd override dir for %s: %v", svc, err)
+			continue
+		}
+
+		// Write override
+		if err := writeFileWithSudo(overridePath, []byte(desiredContent), 0644); err != nil {
+			logger.Warning("Failed to write systemd override for %s: %v", svc, err)
+			continue
+		}
+
+		logger.Info("Updated LimitNOFILE=%s for %s.service", fileMax, svc)
+		updated = true
+	}
+
+	if updated {
+		// Reload systemd daemon to pick up overrides
+		cmd := execCommand("systemctl", "daemon-reload")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("systemctl daemon-reload failed: %v (%s)", err, strings.TrimSpace(string(output)))
+		}
+		logger.Info("systemd daemon-reload completed after FD limit update")
+	}
+
+	return nil
 }
 
 // applySysctlParameters applies sysctl parameters and makes them persistent
