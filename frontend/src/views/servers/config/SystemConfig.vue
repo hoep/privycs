@@ -574,7 +574,7 @@
                 </div>
                 <!-- Error Tooltip -->
                 <div v-if="errorTooltipVisible[param.key] && parameterStatus[param.key].error"
-                     class="absolute right-0 bottom-full mb-2 z-[9999] w-80 px-3 py-2.5 text-xs text-white bg-surface-inverse rounded-lg shadow-xl border border-border pointer-events-none">
+                     class="absolute right-0 bottom-full mb-2 z-[9999] w-80 px-3 py-2.5 text-xs text-white bg-gray-900 dark:bg-gray-800 rounded-lg shadow-xl border border-gray-700 pointer-events-none">
                   <div class="font-semibold mb-1.5 text-error-400 flex items-center gap-1.5">
                     <!-- Lock Icon -->
                     <svg v-if="parameterStatus[param.key].icon === 'lock'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1019,6 +1019,14 @@ const saveSecurityMetricsConfig = async () => {
 const saveConfiguration = async () => {
   isSaving.value = true
   try {
+    // Ensure sysctl values match the selected profile before saving
+    if (selectedProfile.value && SYSCTL_PROFILES[selectedProfile.value]) {
+      const profileParams = profileToSysctlArray(selectedProfile.value)
+      if (systemConfigData.value.sysctl.length === 0 || systemConfigData.value.sysctl.length !== profileParams.length) {
+        systemConfigData.value.sysctl = profileParams
+      }
+    }
+
     const desiredState = {
       sysctl: Object.fromEntries(
         systemConfigData.value.sysctl.map(p => [p.key, p.value])
