@@ -103,7 +103,9 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 		cp -f $(DIST_DIR)/privycs-connect-* /var/www/privycs/downloads/ 2>/dev/null || true; \
 		cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null || true; \
 		cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-amd64 2>/dev/null || true; \
-		echo "Published local binaries to /var/www/privycs/downloads/"; \
+		tar czf /var/www/privycs/downloads/migrations-latest.tar.gz -C . migrations/ database/seed_data.sql 2>/dev/null || true; \
+		cp -f install.sh /var/www/privycs/downloads/install.sh 2>/dev/null || true; \
+		echo "Published local binaries + migrations + installer to /var/www/privycs/downloads/"; \
 	else \
 		echo "Web server directory /var/www/privycs/downloads/ not found (skipping web publish)"; \
 	fi

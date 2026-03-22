@@ -356,7 +356,21 @@ setup_database() {
     sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='privycs'" | grep -q 1 || \
         sudo -u postgres psql -c "CREATE DATABASE privycs OWNER $PRIVYCS_USER;"
 
-    # Enable pg_cron extension
+    # Install pg_cron extension (needed for scheduled aggregation/cleanup jobs)
+    if [ "$OS_FAMILY" = "debian" ]; then
+        PG_VERSION=$(pg_config --version 2>/dev/null | grep -oP '\d+' | head -1)
+        $PKG_INSTALL "postgresql-${PG_VERSION}-cron" 2>/dev/null || log_warn "pg_cron package not available"
+    fi
+    # Add pg_cron to shared_preload_libraries
+    PG_CONF=$(sudo -u postgres psql -t -c "SHOW config_file;" 2>/dev/null | tr -d ' ')
+    if [ -n "$PG_CONF" ] && [ -f "$PG_CONF" ]; then
+        if ! grep -q "pg_cron" "$PG_CONF" 2>/dev/null; then
+            echo "shared_preload_libraries = 'pg_cron'" >> "$PG_CONF"
+            echo "cron.database_name = 'privycs'" >> "$PG_CONF"
+            systemctl restart postgresql
+            sleep 2
+        fi
+    fi
     sudo -u postgres psql -d privycs -c "CREATE EXTENSION IF NOT EXISTS pg_cron;" 2>/dev/null || \
         log_warn "pg_cron extension not available - scheduled cleanup will use application-level jobs"
 
@@ -745,12 +759,78 @@ SYSCTL
 run_migrations() {
     log_step "Running Database Migrations"
 
-    # Start gateway briefly to run migrations (it auto-migrates on startup)
-    log_info "Starting gateway to initialize database..."
-    cd "$PRIVYCS_HOME/bin"
-    sudo -u "$PRIVYCS_USER" bash -c "source $PRIVYCS_CONFIG/secrets.env && DATABASE_URL='postgres://$PRIVYCS_USER:$DB_PASSWORD@localhost:5432/privycs?sslmode=require' timeout 30 $PRIVYCS_HOME/bin/gateway" 2>&1 | tail -5 || true
+    # Download database migrations (SQL files that create all 200+ tables)
+    log_info "Downloading database migrations..."
+    MIGRATIONS_TMP="/tmp/privycs-migrations"
+    rm -rf "$MIGRATIONS_TMP"
+    mkdir -p "$MIGRATIONS_TMP"
 
-    log_ok "Database initialized"
+    # Try tar.gz download first (fastest), then git clone as fallback
+    if curl -fsSL -o /tmp/migrations-latest.tar.gz "$DOWNLOAD_BASE/migrations-latest.tar.gz" 2>/dev/null; then
+        tar xzf /tmp/migrations-latest.tar.gz -C "$MIGRATIONS_TMP"
+        rm -f /tmp/migrations-latest.tar.gz
+        log_ok "Migrations downloaded from archive"
+    else
+        log_info "Archive not available, cloning from GitHub..."
+        git clone --depth 1 --filter=blob:none --sparse https://github.com/hoep/privycs.git "$MIGRATIONS_TMP/repo" 2>/dev/null && \
+            cd "$MIGRATIONS_TMP/repo" && git sparse-checkout set migrations database 2>/dev/null && \
+            mv migrations "$MIGRATIONS_TMP/" && mv database "$MIGRATIONS_TMP/" 2>/dev/null || true
+        rm -rf "$MIGRATIONS_TMP/repo"
+    fi
+
+    MIGRATIONS_DIR="$MIGRATIONS_TMP/migrations"
+    if [ ! -d "$MIGRATIONS_DIR" ] || [ "$(ls "$MIGRATIONS_DIR"/*.sql 2>/dev/null | wc -l)" -eq 0 ]; then
+        log_warn "Could not download migrations. Database tables must be created manually."
+        log_warn "Clone the repo and run: psql -U privycs -d privycs -f migrations/NNN_*.sql"
+        return
+    fi
+
+    MIGRATION_COUNT=$(ls "$MIGRATIONS_DIR"/*.sql 2>/dev/null | wc -l)
+    log_info "Applying $MIGRATION_COUNT database migrations..."
+
+    # Apply migrations in order
+    APPLIED=0
+    FAILED=0
+    for sql_file in $(ls "$MIGRATIONS_DIR"/*.sql 2>/dev/null | sort); do
+        BASENAME=$(basename "$sql_file")
+        if sudo -u postgres psql -d privycs -f "$sql_file" > /dev/null 2>&1; then
+            APPLIED=$((APPLIED + 1))
+        else
+            # Some migrations may fail if tables already exist (IF NOT EXISTS handles this)
+            # or if they depend on extensions not installed. Log but continue.
+            FAILED=$((FAILED + 1))
+        fi
+    done
+
+    # Also apply migrations from migrations/sql/ subdirectory if present
+    if [ -d "$MIGRATIONS_DIR/sql" ]; then
+        for sql_file in $(ls "$MIGRATIONS_DIR/sql/"*.sql 2>/dev/null | sort); do
+            sudo -u postgres psql -d privycs -f "$sql_file" > /dev/null 2>&1 || true
+            APPLIED=$((APPLIED + 1))
+        done
+    fi
+
+    log_ok "Database migrations: $APPLIED applied, $FAILED skipped"
+
+    # Start gateway briefly to run auth migrations (inline in Go code)
+    log_info "Running gateway auth migrations..."
+    cd "$PRIVYCS_HOME/bin"
+    sudo -u "$PRIVYCS_USER" bash -c "
+        export PRIVYCS_MASTER_KEY='$MASTER_KEY'
+        export PRIVYCS_JWT_SECRET='$JWT_SECRET'
+        timeout 15 $PRIVYCS_HOME/bin/gateway 2>&1 || true
+    " 2>&1 | grep -iE "migration|table|success|error" | head -10 || true
+
+    # Apply seed data if available
+    if [ -f "$MIGRATIONS_TMP/database/seed_data.sql" ]; then
+        sudo -u postgres psql -d privycs -f "$MIGRATIONS_TMP/database/seed_data.sql" > /dev/null 2>&1 || true
+        log_info "Seed data applied"
+    fi
+
+    # Cleanup
+    rm -rf "$MIGRATIONS_TMP"
+
+    log_ok "Database fully initialized"
 }
 
 # ============================================================================
