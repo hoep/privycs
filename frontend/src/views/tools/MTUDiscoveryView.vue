@@ -51,7 +51,7 @@
           <div v-for="iface in filteredInterfaces" :key="iface.id">
             <div class="flex items-center gap-2 py-1.5 px-2 rounded bg-surface-secondary text-xs font-semibold text-text-secondary uppercase tracking-wider">
               <span>{{ iface.name }}</span>
-              <span class="text-text-tertiary font-normal normal-case">MTU {{ iface.mtu || '?' }}</span>
+              <span class="text-text-tertiary font-normal normal-case">MTU {{ iface.client_mtu || iface.mtu || '?' }}</span>
             </div>
             <label v-for="peer in iface.peers" :key="peer.id"
               class="flex items-center gap-2 py-1.5 px-2 hover:bg-surface-hover rounded cursor-pointer"
@@ -94,7 +94,7 @@
                 :class="{
                   'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400': result.status === 'optimal',
                   'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400': result.status === 'acceptable',
-                  'bg-danger-100 text-danger-700 dark:bg-danger-900/30 dark:text-danger-400': result.status === 'problematic' || result.status === 'failed',
+                  'bg-danger-100 text-danger-700 dark:bg-danger-900/30 dark:text-danger-400': result.status === 'problematic' || result.status === 'failed' || result.status === 'unreachable',
                 }">
                 {{ result.status }}
               </span>
@@ -159,7 +159,7 @@
                     :class="{
                       'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400': r.status === 'optimal',
                       'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400': r.status === 'acceptable',
-                      'bg-danger-100 text-danger-700 dark:bg-danger-900/30 dark:text-danger-400': r.status === 'problematic',
+                      'bg-danger-100 text-danger-700 dark:bg-danger-900/30 dark:text-danger-400': r.status === 'problematic' || r.status === 'unreachable',
                     }">{{ r.status }}</span>
                 </td>
                 <td class="px-4 py-2.5 text-text-tertiary text-xs">{{ r.duration_ms }}ms</td>
@@ -208,7 +208,7 @@ const filteredInterfaces = computed(() => {
 })
 
 const completedCount = computed(() => results.value.filter(r => r.discovered_mtu).length)
-const completedResults = computed(() => results.value.filter(r => r.discovered_mtu))
+const completedResults = computed(() => results.value.filter(r => r.discovered_mtu || r.status === 'unreachable'))
 
 // Calculate optimal WireGuard MTU from discovered path MTU
 // WireGuard overhead: 60 bytes IPv4 (20 IP + 8 UDP + 32 WG), 80 bytes IPv6
@@ -220,7 +220,7 @@ function calcOptimalMTU(result) {
 
 // Recommendation based on lowest discovered MTU across all results
 const recommendation = computed(() => {
-  const completed = completedResults.value
+  const completed = completedResults.value.filter(r => r.discovered_mtu > 0)
   if (completed.length === 0) return null
 
   const lowestPath = Math.min(...completed.map(r => r.discovered_mtu))
@@ -244,15 +244,16 @@ function matchesSearch(peer) {
 }
 
 function makePeerTarget(iface, peer) {
-  const ip = (peer.allowed_ips || '').split(',')[0].split('/')[0].trim()
+  const ip = peer.ping_target || (peer.allowed_ips || '').split(',')[0].split('/')[0].trim()
   return {
     id: `peer-${peer.id}`,
     name: peer.name,
     target_ip: ip || '1.1.1.1',
+    target_ip_alt: peer.ping_target_alt || '',
     namespace: '',
     source_if: iface.name,
     ipv6: ip.includes(':'),
-    config_mtu: iface.mtu || 1420,
+    config_mtu: iface.client_mtu || iface.mtu || 1420,
   }
 }
 

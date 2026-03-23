@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -17,13 +18,14 @@ func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request
 
 	var req struct {
 		Targets []struct {
-			ID        string `json:"id"`
-			Name      string `json:"name"`
-			TargetIP  string `json:"target_ip"`
-			Namespace string `json:"namespace"`
-			SourceIF  string `json:"source_if"`
-			IPv6      bool   `json:"ipv6"`
-			ConfigMTU int    `json:"config_mtu"`
+			ID          string `json:"id"`
+			Name        string `json:"name"`
+			TargetIP    string `json:"target_ip"`
+			TargetIPAlt string `json:"target_ip_alt"`
+			Namespace   string `json:"namespace"`
+			SourceIF    string `json:"source_if"`
+			IPv6        bool   `json:"ipv6"`
+			ConfigMTU   int    `json:"config_mtu"`
 		} `json:"targets"`
 	}
 
@@ -115,14 +117,22 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 			if currentGroup != nil {
 				interfaces = append(interfaces, currentGroup)
 			}
+			// Client MTU depends on interface role:
+			// overlay_clients (shielded): 1340 (double encapsulation)
+			// normal: 1420 (single encapsulation)
+			clientMTU := 1420
+			if ifRole == "overlay_clients" {
+				clientMTU = 1340
+			}
 			currentGroup = map[string]interface{}{
-				"id":       ifID,
-				"name":     ifName,
-				"address":  address,
-				"mtu":      mtu,
-				"role":     ifRole,
-				"protocol": "wireguard",
-				"peers":    make([]map[string]interface{}, 0),
+				"id":         ifID,
+				"name":       ifName,
+				"address":    address,
+				"mtu":        mtu,
+				"client_mtu": clientMTU,
+				"role":       ifRole,
+				"protocol":   "wireguard",
+				"peers":      make([]map[string]interface{}, 0),
 			}
 			currentIF = ifName
 		}
@@ -139,6 +149,47 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 			if endpoint != nil {
 				peer["endpoint"] = *endpoint
 			}
+
+			// Determine best ping target based on peer type
+			pingTarget := ""
+			if allowedIPs != nil {
+				firstCIDR := strings.SplitN(*allowedIPs, ",", 2)[0]
+				firstCIDR = strings.TrimSpace(firstCIDR)
+				ip := strings.SplitN(firstCIDR, "/", 2)[0]
+				prefix := ""
+				if len(strings.SplitN(firstCIDR, "/", 2)) > 1 {
+					prefix = strings.SplitN(firstCIDR, "/", 2)[1]
+				}
+
+				if prefix == "32" || prefix == "128" || prefix == "" {
+					// Host IP -- ping directly (overlay_clients, normal peers)
+					pingTarget = ip
+				} else if prefix != "0" && !strings.Contains(ip, ":") {
+					// Subnet -- try .1 and .254 as gateway candidates
+					// e.g. 10.60.10.0/24 -> try 10.60.10.1, 10.60.10.254
+					parts := strings.Split(ip, ".")
+					if len(parts) == 4 {
+						parts[3] = "1"
+						pingTarget = strings.Join(parts, ".")
+						peer["ping_target_alt"] = strings.Join([]string{parts[0], parts[1], parts[2], "254"}, ".")
+					}
+				}
+			}
+
+			// Overlay providers: use endpoint IP (they have 0.0.0.0/0 as allowed_ips)
+			if (ifRole == "overlay_providers" || pingTarget == "" || pingTarget == "0.0.0.0") && endpoint != nil && *endpoint != "" {
+				// Extract IP from endpoint (format: IP:port or [IPv6]:port)
+				ep := *endpoint
+				if strings.HasPrefix(ep, "[") {
+					ep = strings.TrimPrefix(ep, "[")
+					ep = strings.SplitN(ep, "]", 2)[0]
+				} else {
+					ep = strings.SplitN(ep, ":", 2)[0]
+				}
+				pingTarget = ep
+			}
+
+			peer["ping_target"] = pingTarget
 			peers := currentGroup["peers"].([]map[string]interface{})
 			currentGroup["peers"] = append(peers, peer)
 		}

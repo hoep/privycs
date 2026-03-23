@@ -19,13 +19,14 @@ type MTUDiscoveryRequest struct {
 
 // MTUDiscoveryTarget describes what to test
 type MTUDiscoveryTarget struct {
-	ID        string `json:"id"`         // unique ID for this target
-	Name      string `json:"name"`       // display name
-	TargetIP  string `json:"target_ip"`  // IP to ping
-	Namespace string `json:"namespace"`  // network namespace (empty = host)
-	SourceIF  string `json:"source_if"`  // source interface (optional)
-	IPv6      bool   `json:"ipv6"`       // use ping6
-	ConfigMTU int    `json:"config_mtu"` // currently configured MTU
+	ID          string `json:"id"`            // unique ID for this target
+	Name        string `json:"name"`          // display name
+	TargetIP    string `json:"target_ip"`     // IP to ping
+	TargetIPAlt string `json:"target_ip_alt"` // fallback IP (e.g. .254 if .1 fails)
+	Namespace   string `json:"namespace"`     // network namespace (empty = host)
+	SourceIF    string `json:"source_if"`     // source interface (optional)
+	IPv6        bool   `json:"ipv6"`          // use ping6
+	ConfigMTU   int    `json:"config_mtu"`    // currently configured MTU
 }
 
 // MTUDiscoveryProgress is sent back per step
@@ -94,6 +95,37 @@ func (w *WebSocketAgent) handleMTUDiscovery(data map[string]interface{}) {
 // discoverMTU performs binary search PMTU discovery for a single target
 func (w *WebSocketAgent) discoverMTU(requestID string, target MTUDiscoveryTarget) {
 	start := time.Now()
+
+	// Pre-check: verify target is reachable with a small ping first
+	// Try primary IP, then fallback to alternative (for subnet gateways: .1 then .254)
+	if !w.pingWithSize(target, 8) && target.TargetIPAlt != "" {
+		logger.Info("MTU Discovery: %s primary %s unreachable, trying alt %s", target.Name, target.TargetIP, target.TargetIPAlt)
+		target.TargetIP = target.TargetIPAlt
+		target.TargetIPAlt = ""
+	}
+	if !w.pingWithSize(target, 8) {
+		duration := int(time.Since(start).Milliseconds())
+		logger.Info("MTU Discovery: %s -> UNREACHABLE (%dms)", target.Name, duration)
+
+		resultData, _ := json.Marshal(MTUDiscoveryResult{
+			RequestID:     requestID,
+			TargetID:      target.ID,
+			Name:          target.Name,
+			DiscoveredMTU: 0,
+			ConfigMTU:     target.ConfigMTU,
+			Delta:         0,
+			Status:        "unreachable",
+			Duration:      duration,
+			Error:         "Peer not reachable (offline or no handshake)",
+		})
+		var resultMap map[string]interface{}
+		json.Unmarshal(resultData, &resultMap)
+		w.sendMessage(GatewayMessage{
+			Type: "mtu_discovery_result",
+			Data: resultMap,
+		})
+		return
+	}
 
 	// Determine search range
 	minMTU := 576
