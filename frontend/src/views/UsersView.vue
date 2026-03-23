@@ -1638,7 +1638,8 @@ import {
   Square3Stack3DIcon,
   DevicePhoneMobileIcon,
   ChevronLeftIcon,
-  ChevronRightIcon
+  ChevronRightIcon,
+  CommandLineIcon
 } from '@heroicons/vue/24/outline'
 
 interface User {
@@ -1739,10 +1740,9 @@ const addForm = ref({
 
 // Role options for dropdown
 const roleOptions = ref([
-  { value: 'user', label: 'User', icon: UsersIcon },
-  { value: 'manager', label: 'Manager', icon: UserGroupIcon },
   { value: 'admin', label: 'Admin', icon: ShieldCheckIcon },
-  { value: 'viewer', label: 'Viewer', icon: EyeIcon }
+  { value: 'user', label: 'User', icon: UsersIcon },
+  { value: 'api', label: 'API', icon: CommandLineIcon }
 ])
 
 // User Groups
@@ -2321,12 +2321,10 @@ const getRoleBadgeClass = (role: string) => {
   switch (role) {
     case 'admin':
       return 'bg-danger-500/10 text-danger-600 ring-danger-500/20'
-    case 'manager':
-      return 'bg-warning-500/10 text-warning-600 ring-warning-500/20'
     case 'user':
       return 'bg-primary-500/10 text-primary-600 ring-primary-500/20'
-    case 'viewer':
-      return 'bg-text/5 text-text-secondary ring-text/10'
+    case 'api':
+      return 'bg-info-500/10 text-info-600 ring-info-500/20'
     default:
       return 'bg-text/5 text-text-secondary ring-text/10'
   }

@@ -58,47 +58,47 @@ func NewDataRetentionAPIHandler(gateway *Gateway) *DataRetentionAPIHandler {
 func (h *DataRetentionAPIHandler) RegisterDataRetentionRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	// Configuration endpoints (protected)
 	router.HandleFunc("/api/v1/data-retention/config",
-		authMiddleware.RequireAuthentication(h.handleGetConfig)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleGetConfig)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/data-retention/config",
-		authMiddleware.RequireAuthentication(h.handleUpdateConfig)).Methods("PUT", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleUpdateConfig)).Methods("PUT", "OPTIONS")
 
 	// Preset endpoints (protected)
 	router.HandleFunc("/api/v1/data-retention/presets",
-		authMiddleware.RequireAuthentication(h.handleGetPresets)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleGetPresets)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/data-retention/presets/apply",
-		authMiddleware.RequireAuthentication(h.handleApplyPreset)).Methods("POST", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleApplyPreset)).Methods("POST", "OPTIONS")
 
 	// Storage status endpoint (protected)
 	router.HandleFunc("/api/v1/data-retention/storage/status",
-		authMiddleware.RequireAuthentication(h.handleGetStorageStatus)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleGetStorageStatus)).Methods("GET", "OPTIONS")
 
 	// Aggregation endpoints (protected)
 	router.HandleFunc("/api/v1/data-retention/aggregate",
-		authMiddleware.RequireAuthentication(h.handleTriggerAggregation)).Methods("POST", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleTriggerAggregation)).Methods("POST", "OPTIONS")
 
 	// Storage snapshot endpoints (protected)
 	router.HandleFunc("/api/v1/data-retention/storage/snapshot",
-		authMiddleware.RequireAuthentication(h.handleRecordSnapshot)).Methods("POST", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleRecordSnapshot)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/data-retention/storage/history",
-		authMiddleware.RequireAuthentication(h.handleGetStorageHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleGetStorageHistory)).Methods("GET", "OPTIONS")
 
 	// Snapshot configuration endpoints (protected)
 	router.HandleFunc("/api/v1/data-retention/storage/snapshot-config",
-		authMiddleware.RequireAuthentication(h.handleGetSnapshotConfig)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleGetSnapshotConfig)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/data-retention/storage/snapshot-config",
-		authMiddleware.RequireAuthentication(h.handleUpdateSnapshotConfig)).Methods("PUT", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleUpdateSnapshotConfig)).Methods("PUT", "OPTIONS")
 
 	// Aggregation worker configuration endpoints (protected)
 	router.HandleFunc("/api/v1/data-retention/aggregation-config",
-		authMiddleware.RequireAuthentication(h.handleGetAggregationConfig)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleGetAggregationConfig)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/data-retention/aggregation-config",
-		authMiddleware.RequireAuthentication(h.handleUpdateAggregationConfig)).Methods("PUT", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleUpdateAggregationConfig)).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/api/v1/data-retention/aggregation-config/history",
-		authMiddleware.RequireAuthentication(h.handleGetAggregationConfigHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleGetAggregationConfigHistory)).Methods("GET", "OPTIONS")
 
 	// Job history endpoint (protected)
 	router.HandleFunc("/api/v1/data-retention/jobs",
-		authMiddleware.RequireAuthentication(h.handleGetJobHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleGetJobHistory)).Methods("GET", "OPTIONS")
 
 }
 

@@ -15,9 +15,9 @@ func (g *Gateway) registerRoutingAPIRoutes(router *mux.Router, authMiddleware *A
 	}
 
 	// Register all routing API routes with authentication middleware
-	// Wrap authMiddleware.RequireAuthentication method as required function signature
+	// Wrap authMiddleware.RequireAdmin method as required function signature
 	authFunc := func(h http.HandlerFunc) http.HandlerFunc {
-		return authMiddleware.RequireAuthentication(h)
+		return authMiddleware.RequireAdmin(h)
 	}
 
 	RegisterRoutingAPIRoutes(router, routingRepo, g, authFunc)

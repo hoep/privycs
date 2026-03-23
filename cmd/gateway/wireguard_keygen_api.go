@@ -20,7 +20,7 @@ import (
 // - POST /api/v1/wireguard/generate-psk - Generate preshared key
 //
 // COMPLIANCE: CLAUDE.md
-// - RequireAuthentication middleware for access control
+// - RequireAdmin middleware for access control
 // - All functions under 50 lines
 // - Zero hardcoding, all values dynamic
 // - Comprehensive error handling
@@ -136,13 +136,13 @@ func (g *Gateway) RegisterWireGuardKeyGenRoutes(router *mux.Router, authMiddlewa
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGenerateKeyPair))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGenerateKeyPair))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/wireguard/generate-psk",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGeneratePresharedKey))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGeneratePresharedKey))))).Methods("POST", "OPTIONS")
 
 	log.Printf("[INFO] Registered WireGuard key generation API routes")
 }

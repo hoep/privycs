@@ -23,7 +23,7 @@ import (
 // RegisterOpenVPNGeoRoutes registers OpenVPN geo-location API routes
 func (g *Gateway) RegisterOpenVPNGeoRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	router.HandleFunc("/api/v1/openvpn/clients/geo-graph",
-		authMiddleware.RequireAuthentication(g.HandleOpenVPNClientsGeoGraph)).Methods("GET")
+		authMiddleware.RequireAdmin(g.HandleOpenVPNClientsGeoGraph)).Methods("GET")
 }
 
 // HandleOpenVPNClientsGeoGraph returns geo-location graph data for OpenVPN clients visualization

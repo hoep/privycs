@@ -38,56 +38,56 @@ func (api *PushoverAPI) RegisterPushoverRoutes(router *mux.Router) {
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.GetPushoverConfig))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(api.GetPushoverConfig))))).Methods("GET", "OPTIONS")
 
 	// Save Pushover configuration
 	router.HandleFunc("/api/v1/user/notifications/pushover",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.SavePushoverConfig))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(api.SavePushoverConfig))))).Methods("PUT", "OPTIONS")
 
 	// Validate Pushover credentials
 	router.HandleFunc("/api/v1/user/notifications/pushover/validate",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.ValidatePushoverCredentials))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(api.ValidatePushoverCredentials))))).Methods("POST", "OPTIONS")
 
 	// Send test notification
 	router.HandleFunc("/api/v1/user/notifications/pushover/test",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.SendTestNotification))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(api.SendTestNotification))))).Methods("POST", "OPTIONS")
 
 	// Get available sounds
 	router.HandleFunc("/api/v1/user/notifications/pushover/sounds",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.GetPushoverSounds))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(api.GetPushoverSounds))))).Methods("GET", "OPTIONS")
 
 	// Get decrypted keys (for eye toggle display)
 	router.HandleFunc("/api/v1/user/notifications/pushover/keys",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.GetDecryptedKeys))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(api.GetDecryptedKeys))))).Methods("GET", "OPTIONS")
 
 	// Get notification history
 	router.HandleFunc("/api/v1/user/notifications/history",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.GetNotificationHistory))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(api.GetNotificationHistory))))).Methods("GET", "OPTIONS")
 
 	// Save email notification settings
 	router.HandleFunc("/api/v1/user/notifications/email",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.SaveEmailNotificationSettings))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(api.SaveEmailNotificationSettings))))).Methods("PUT", "OPTIONS")
 
 	log.Printf("[INFO] Registered Pushover notification API routes")
 }

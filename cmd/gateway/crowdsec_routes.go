@@ -15,21 +15,21 @@ func (g *Gateway) registerCrowdSecRoutes(router *mux.Router, authMiddleware *Aut
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleReportCrowdSecMetrics))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleReportCrowdSecMetrics))))).Methods("POST", "OPTIONS")
 
 	// Agent reports CrowdSec alert
 	router.HandleFunc("/api/v1/agent/{agent_id}/crowdsec/alert",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleReportCrowdSecAlert))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleReportCrowdSecAlert))))).Methods("POST", "OPTIONS")
 
 	// Agent reports new CrowdSec decision (auto-detected)
 	router.HandleFunc("/api/v1/agent/{agent_id}/crowdsec/decision",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleReportCrowdSecDecision))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleReportCrowdSecDecision))))).Methods("POST", "OPTIONS")
 
 	// ========================================================================
 	// ADMIN ENDPOINTS (UI → Gateway)

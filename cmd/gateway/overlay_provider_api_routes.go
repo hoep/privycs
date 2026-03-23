@@ -102,7 +102,7 @@ func createAuthChain(authMiddleware *AuthMiddleware) func(http.HandlerFunc) http
 		return authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.RateLimitMiddleware(
-					authMiddleware.RequireAuthentication(handler))))
+					authMiddleware.RequireAdmin(handler))))
 	}
 }
 

@@ -26,7 +26,7 @@ import (
 // GET /api/v1/analytics/vpn/peers?agent_id={id}&from={timestamp}&to={timestamp}
 //
 // COMPLIANCE: CLAUDE.md
-// - All endpoints require authentication via RequireAuthentication middleware
+// - All endpoints require authentication via RequireAdmin middleware
 // - Parameterized queries via repository layer
 // - Comprehensive error handling
 // - Proper HTTP status codes
@@ -38,27 +38,27 @@ func (g *Gateway) RegisterAnalyticsRoutes(router *mux.Router) {
 
 	// Network Analytics endpoints (protected)
 	router.HandleFunc("/api/v1/analytics/network/metrics",
-		authMiddleware.RequireAuthentication(g.handleGetNetworkMetrics)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetNetworkMetrics)).Methods("GET")
 	router.HandleFunc("/api/v1/analytics/network/traffic",
-		authMiddleware.RequireAuthentication(g.handleGetNetworkTraffic)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetNetworkTraffic)).Methods("GET")
 	router.HandleFunc("/api/v1/analytics/network/interfaces",
-		authMiddleware.RequireAuthentication(g.handleGetNetworkInterfaces)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetNetworkInterfaces)).Methods("GET")
 
 	// VPN Analytics endpoints (protected)
 	router.HandleFunc("/api/v1/analytics/vpn/metrics",
-		authMiddleware.RequireAuthentication(g.handleGetVPNMetrics)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetVPNMetrics)).Methods("GET")
 	router.HandleFunc("/api/v1/analytics/vpn/traffic",
-		authMiddleware.RequireAuthentication(g.handleGetVPNTraffic)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetVPNTraffic)).Methods("GET")
 	router.HandleFunc("/api/v1/analytics/vpn/peers",
-		authMiddleware.RequireAuthentication(g.handleGetVPNPeers)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetVPNPeers)).Methods("GET")
 
 	// Peer Analytics endpoints (protected)
 	router.HandleFunc("/api/v1/analytics/peer-metrics",
-		authMiddleware.RequireAuthentication(g.HandleGetPeerAnalytics)).Methods("GET")
+		authMiddleware.RequireAdmin(g.HandleGetPeerAnalytics)).Methods("GET")
 
 	// Fragmentation Analytics endpoint (protected)
 	router.HandleFunc("/api/v1/analytics/fragmentation",
-		authMiddleware.RequireAuthentication(g.handleGetFragmentationAnalytics)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetFragmentationAnalytics)).Methods("GET")
 
 	log.Printf("[INFO] Registered analytics API routes (8 endpoints with authentication)")
 }

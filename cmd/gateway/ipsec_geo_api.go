@@ -23,7 +23,7 @@ import (
 // RegisterIPSecGeoRoutes registers IPSec geo-location API routes
 func (g *Gateway) RegisterIPSecGeoRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	router.HandleFunc("/api/v1/ipsec/clients/geo-graph",
-		authMiddleware.RequireAuthentication(g.HandleIPSecClientsGeoGraph)).Methods("GET")
+		authMiddleware.RequireAdmin(g.HandleIPSecClientsGeoGraph)).Methods("GET")
 }
 
 // HandleIPSecClientsGeoGraph returns geo-location graph data for IPSec clients visualization

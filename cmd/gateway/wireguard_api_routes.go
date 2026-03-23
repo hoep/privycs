@@ -27,8 +27,8 @@ func NewWireGuardAPIHandler(integration *WireGuardIntegration, peersRepo *VPNPee
 // RegisterWireGuardRoutes registers WireGuard API routes with authentication
 func (h *WireGuardAPIHandler) RegisterWireGuardRoutes(router *mux.Router, auth *AuthMiddleware) {
 	// Authenticated user routes (users can get their own config)
-	router.HandleFunc("/api/v1/wireguard/users/{user_id}/config", auth.RequireAuthentication(h.GenerateUserConfig)).Methods("GET")
-	router.HandleFunc("/api/v1/wireguard/users/{user_id}/config/download", auth.RequireAuthentication(h.DownloadUserConfig)).Methods("GET")
+	router.HandleFunc("/api/v1/wireguard/users/{user_id}/config", auth.RequireAdmin(h.GenerateUserConfig)).Methods("GET")
+	router.HandleFunc("/api/v1/wireguard/users/{user_id}/config/download", auth.RequireAdmin(h.DownloadUserConfig)).Methods("GET")
 
 	// Admin-only routes
 	router.HandleFunc("/api/v1/wireguard/keypair", auth.RequireAdmin(h.GenerateKeyPair)).Methods("POST")

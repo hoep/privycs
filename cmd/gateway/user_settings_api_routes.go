@@ -14,38 +14,38 @@ func (api *UserSettingsAPI) RegisterUserSettingsRoutes(router *mux.Router) {
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.GetUserSettings))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.GetUserSettings))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/user/settings",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.UpdateUserSettings))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.UpdateUserSettings))))).Methods("PUT", "OPTIONS")
 
 	router.HandleFunc("/api/v1/user/settings",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.PatchUserSettings))))).Methods("PATCH", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.PatchUserSettings))))).Methods("PATCH", "OPTIONS")
 
 	// User Profile endpoints - require authentication
 	router.HandleFunc("/api/v1/user/profile",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.GetUserProfile))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.GetUserProfile))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/user/profile",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.UpdateUserProfile))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.UpdateUserProfile))))).Methods("PUT", "OPTIONS")
 
 	// Change Password endpoint - require authentication
 	router.HandleFunc("/api/v1/user/change-password",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.ChangePassword))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.ChangePassword))))).Methods("POST", "OPTIONS")
 
 }

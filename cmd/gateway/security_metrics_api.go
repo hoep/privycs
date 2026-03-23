@@ -26,7 +26,7 @@ import (
 // GET /api/v1/security-metrics/ban-release-statistics/{agent_id}
 //
 // COMPLIANCE: CLAUDE.md
-// - ALL endpoints require authentication (RequireAuthentication middleware)
+// - ALL endpoints require authentication (RequireAdmin middleware)
 // - Full middleware chain: CORS + SecurityHeaders + Logging + Authentication
 // - Parameterized queries
 // - Comprehensive error handling
@@ -39,31 +39,31 @@ func (g *Gateway) RegisterSecurityMetricsRoutes(router *mux.Router, authMiddlewa
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetLatestMetrics))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetLatestMetrics))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/security-metrics/history/{agent_id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetMetricsHistory))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetMetricsHistory))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/security-metrics/source-specific/{agent_id}/{source}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetSourceSpecific))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetSourceSpecific))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/security-metrics/ban-statistics/{agent_id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetBanStatistics))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetBanStatistics))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/security-metrics/ban-release-statistics/{agent_id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetBanReleaseStatistics))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetBanReleaseStatistics))))).Methods("GET", "OPTIONS")
 
 	log.Printf("[INFO] Registered security metrics API routes with authentication (5 endpoints)")
 }

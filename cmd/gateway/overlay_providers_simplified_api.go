@@ -990,6 +990,6 @@ func createSimplifiedOverlayAuthChain(authMiddleware *AuthMiddleware) func(http.
 		return authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.RateLimitMiddleware(
-					authMiddleware.RequireAuthentication(handler))))
+					authMiddleware.RequireAdmin(handler))))
 	}
 }

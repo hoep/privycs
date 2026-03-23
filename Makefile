@@ -124,14 +124,14 @@ publish-github-release: ## Download latest GitHub release assets and publish to 
 	mkdir -p /tmp/gh-release-download; \
 	cd /tmp/gh-release-download && gh release download "$$TAG" --repo hoep/privycs --skip-existing; \
 	if [ -d /var/www/privycs/downloads ]; then \
-		rm -f /var/www/privycs/downloads/privycs-*_*.deb 2>/dev/null; \
-		rm -f /var/www/privycs/downloads/privycs-*_*.rpm 2>/dev/null; \
-		rm -f /var/www/privycs/downloads/privycs_*_*.tar.gz 2>/dev/null; \
-		rm -f /var/www/privycs/downloads/privycs-*_*.tar.gz 2>/dev/null; \
-		rm -f /var/www/privycs/downloads/privycs-*_*.zip 2>/dev/null; \
-		rm -f /var/www/privycs/downloads/privycs_*_checksums.txt 2>/dev/null; \
-		rm -f /var/www/privycs/downloads/frontend-*.tar.gz 2>/dev/null; \
-		cp -f /tmp/gh-release-download/* /var/www/privycs/downloads/ 2>/dev/null || true; \
+		sudo rm -f /var/www/privycs/downloads/privycs-*_*.deb 2>/dev/null; \
+		sudo rm -f /var/www/privycs/downloads/privycs-*_*.rpm 2>/dev/null; \
+		sudo rm -f /var/www/privycs/downloads/privycs_*_*.tar.gz 2>/dev/null; \
+		sudo rm -f /var/www/privycs/downloads/privycs-*_*.tar.gz 2>/dev/null; \
+		sudo rm -f /var/www/privycs/downloads/privycs-*_*.zip 2>/dev/null; \
+		sudo rm -f /var/www/privycs/downloads/privycs_*_checksums.txt 2>/dev/null; \
+		sudo cp -f /tmp/gh-release-download/* /var/www/privycs/downloads/ 2>/dev/null || true; \
+		sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true; \
 		echo "Published $$(ls /tmp/gh-release-download | wc -l) GitHub release assets to /var/www/privycs/downloads/"; \
 	fi; \
 	rm -rf /tmp/gh-release-download

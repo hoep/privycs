@@ -469,20 +469,17 @@ func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent str
 }
 
 // getSessionTimeoutForRole returns the default session timeout in minutes for a given role
-// Following security best practices:
-// - Standard users: 5 minutes (very secure, suitable for quick VPN config access)
-// - Admins: 720 minutes (12 hours, balances security with productivity)
-// - Super admins: 240 minutes (4 hours, higher privileges require shorter sessions)
+// Roles: admin (full dashboard), user (self-service portal), api (API-only, long-lived tokens)
 func getSessionTimeoutForRole(role string) int32 {
 	switch role {
-	case "super_admin":
-		return 240 // 4 hours
 	case "admin":
 		return 720 // 12 hours
 	case "user":
-		return 5 // 5 minutes
+		return 480 // 8 hours
+	case "api":
+		return 43200 // 30 days
 	default:
-		return 5 // Conservative default for unknown roles
+		return 30 // 30 minutes for unknown roles
 	}
 }
 

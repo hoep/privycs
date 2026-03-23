@@ -13,7 +13,7 @@ func (g *Gateway) registerNATTraversalRoutes(router *mux.Router, authMiddleware 
 		return authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.RateLimitMiddleware(
-					authMiddleware.RequireAuthentication(handler))))
+					authMiddleware.RequireAdmin(handler))))
 	}
 
 	// Global STUN/TURN config

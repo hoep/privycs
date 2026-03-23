@@ -58,7 +58,7 @@ type GeoGraphResponse struct {
 // RegisterPeersGeoRoutes registers peers geo-location API routes
 func (g *Gateway) RegisterPeersGeoRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	router.HandleFunc("/api/v1/peers/geo-graph",
-		authMiddleware.RequireAuthentication(g.HandlePeersGeoGraph)).Methods("GET")
+		authMiddleware.RequireAdmin(g.HandlePeersGeoGraph)).Methods("GET")
 }
 
 // HandlePeersGeoGraph returns geo-location graph data for peers visualization

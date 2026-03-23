@@ -136,6 +136,21 @@ func (am *AuthMiddleware) RequireSystemOrAdmin(next http.HandlerFunc) http.Handl
 	return am.RequireRole("admin", "system")(next)
 }
 
+// RequireUserOrAdmin middleware allows user and admin roles (for self-service endpoints)
+func (am *AuthMiddleware) RequireUserOrAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return am.RequireRole("admin", "user")(next)
+}
+
+// RequireAPIAccess middleware allows admin and api roles (for read-only data endpoints)
+func (am *AuthMiddleware) RequireAPIAccess(next http.HandlerFunc) http.HandlerFunc {
+	return am.RequireRole("admin", "api")(next)
+}
+
+// RequireAnyRole middleware allows any valid authenticated role (admin, user, api)
+func (am *AuthMiddleware) RequireAnyRole(next http.HandlerFunc) http.HandlerFunc {
+	return am.RequireRole("admin", "user", "api")(next)
+}
+
 // RequireMFA middleware validates MFA verification status
 func (am *AuthMiddleware) RequireMFA(next http.HandlerFunc) http.HandlerFunc {
 	return am.RequireAuthentication(func(w http.ResponseWriter, r *http.Request) {
@@ -243,8 +258,8 @@ func (am *AuthMiddleware) CORSMiddleware(next http.HandlerFunc) http.HandlerFunc
 var rateLimitBuckets sync.Map // map[string]*rateBucket
 
 type rateBucket struct {
-	count    int
-	resetAt  time.Time
+	count   int
+	resetAt time.Time
 }
 
 // RateLimitMiddleware implements per-IP rate limiting.

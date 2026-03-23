@@ -58,6 +58,6 @@ func createRoutingAuthChain(
 		return authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.RateLimitMiddleware(
-					authMiddleware.RequireAuthentication(handler))))
+					authMiddleware.RequireAdmin(handler))))
 	}
 }

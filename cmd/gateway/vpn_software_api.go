@@ -310,11 +310,11 @@ func (g *Gateway) HandleDisableVPNSoftware(w http.ResponseWriter, r *http.Reques
 // RegisterVPNSoftwareRoutes registers the VPN software management API routes
 func (g *Gateway) RegisterVPNSoftwareRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	router.HandleFunc("/api/v1/admin/agent/{agent-id}/vpn-software/status",
-		authMiddleware.RequireAuthentication(g.HandleGetVPNSoftwareStatus)).Methods("GET")
+		authMiddleware.RequireAdmin(g.HandleGetVPNSoftwareStatus)).Methods("GET")
 	router.HandleFunc("/api/v1/admin/agent/{agent-id}/vpn-software/install",
-		authMiddleware.RequireAuthentication(g.HandleInstallVPNSoftware)).Methods("POST")
+		authMiddleware.RequireAdmin(g.HandleInstallVPNSoftware)).Methods("POST")
 	router.HandleFunc("/api/v1/admin/agent/{agent-id}/vpn-software/enable",
-		authMiddleware.RequireAuthentication(g.HandleEnableVPNSoftware)).Methods("POST")
+		authMiddleware.RequireAdmin(g.HandleEnableVPNSoftware)).Methods("POST")
 	router.HandleFunc("/api/v1/admin/agent/{agent-id}/vpn-software/disable",
-		authMiddleware.RequireAuthentication(g.HandleDisableVPNSoftware)).Methods("POST")
+		authMiddleware.RequireAdmin(g.HandleDisableVPNSoftware)).Methods("POST")
 }

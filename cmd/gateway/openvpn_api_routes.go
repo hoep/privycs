@@ -19,7 +19,7 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router, authMiddleware *Auth
 		return authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.RateLimitMiddleware(
-					authMiddleware.RequireAuthentication(handler))))
+					authMiddleware.RequireAdmin(handler))))
 	}
 
 	// ========================================================================

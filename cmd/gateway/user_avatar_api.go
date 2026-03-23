@@ -79,7 +79,7 @@ func (h *UserAvatarAPIHandler) RegisterRoutes(router *mux.Router, authMiddleware
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(h.handleAvatar))))).Methods("GET", "POST", "DELETE", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(h.handleAvatar))))).Methods("GET", "POST", "DELETE", "OPTIONS")
 }
 
 func (h *UserAvatarAPIHandler) handleAvatar(w http.ResponseWriter, r *http.Request) {

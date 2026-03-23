@@ -259,7 +259,19 @@ export const useAuthStore = defineStore('auth', () => {
       }
     }
 
-    router.push(redirect || '/dashboard')
+    // Role-based redirect after login
+    if (redirect) {
+      router.push(redirect)
+    } else {
+      const role = response.user?.role || 'user'
+      if (role === 'api') {
+        router.push('/api-access')
+      } else if (role === 'user') {
+        router.push('/portal')
+      } else {
+        router.push('/dashboard')
+      }
+    }
   }
 
   async function logout(skipApiCall = false) {

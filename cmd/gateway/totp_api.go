@@ -83,31 +83,31 @@ func (api *TOTPApi) RegisterTOTPRoutes(router *mux.Router) {
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.SetupTOTP))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.SetupTOTP))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/user/mfa/totp/verify",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.VerifyTOTP))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.VerifyTOTP))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/user/mfa/totp/disable",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.DisableTOTP))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.DisableTOTP))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/user/mfa/totp/status",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.GetTOTPStatus))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.GetTOTPStatus))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/user/mfa/backup-codes",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.GetBackupCodes))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireUserOrAdmin(api.GetBackupCodes))))).Methods("GET", "OPTIONS")
 
 	// TOTP Challenge Routes (public during login flow but parse intermediate tokens)
 	router.HandleFunc("/api/v1/auth/mfa/totp",

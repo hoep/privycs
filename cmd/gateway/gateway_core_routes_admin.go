@@ -95,13 +95,13 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.GetUserOAuthAccountsHandler))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.GetUserOAuthAccountsHandler))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/oauth/accounts/{account_id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.UnlinkOAuthAccountHandler))))).Methods("DELETE", "OPTIONS")
+					authMiddleware.RequireAdmin(g.UnlinkOAuthAccountHandler))))).Methods("DELETE", "OPTIONS")
 
 	// Configuration API endpoints (protected) - using dedicated ConfigAPIHandler
 	configAPIHandler := NewConfigAPIHandler()
@@ -109,7 +109,7 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(configAPIHandler.handleConfigPrivycs))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(configAPIHandler.handleConfigPrivycs))))).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/config/privycs/system",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
@@ -126,20 +126,20 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleDNSLookup))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleDNSLookup))))).Methods("GET", "OPTIONS")
 
 	// WireGuard Interface Management API endpoints (authenticated)
 	router.HandleFunc("/api/v1/interfaces",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGetInterfaces))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGetInterfaces))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/interfaces/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGetInterface))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGetInterface))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/interfaces",
 		authMiddleware.CORSMiddleware(
@@ -190,26 +190,26 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGetAutostartInterfaces))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGetAutostartInterfaces))))).Methods("GET", "OPTIONS")
 
 	// Interface Role+Mode API endpoints (NEW: v0.7.1.2)
 	router.HandleFunc("/api/v1/interfaces/role-mode-combinations",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGetRoleModeCombinations))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGetRoleModeCombinations))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/interfaces/detect-mode",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleDetectInterfaceMode))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleDetectInterfaceMode))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/interfaces/{id}/detect-mode",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleDetectInterfaceModeByID))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleDetectInterfaceModeByID))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/interfaces/backfill-role-mode",
 		authMiddleware.CORSMiddleware(
@@ -222,25 +222,25 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGetPeers))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGetPeers))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/peers/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleUpdatePeer))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleUpdatePeer))))).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/api/v1/peers/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleDeletePeer))))).Methods("DELETE", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleDeletePeer))))).Methods("DELETE", "OPTIONS")
 
 	// Peer Rename API endpoint (authenticated - renames overlay/vpn-exit peer including namespace and config)
 	router.HandleFunc("/api/v1/peers/{id}/rename",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleRenamePeer))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleRenamePeer))))).Methods("PUT", "OPTIONS")
 
 	// Peer Creation API endpoint (authenticated - creates peer on interface)
 	g.RegisterPeerCreationRoutes(router, authMiddleware)
@@ -311,7 +311,7 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGetAgentLogs))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGetAgentLogs))))).Methods("GET", "OPTIONS")
 
 	// Database Maintenance API endpoints (admin only)
 	dbMaintenanceHandler := NewDBMaintenanceAPIHandler(g.dbManager.GetDB)

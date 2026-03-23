@@ -32,33 +32,33 @@ func NewExitPoolHandler(getDB func() *sql.DB) *ExitPoolHandler {
 // RegisterRoutes registers all exit pool-related routes
 func (h *ExitPoolHandler) RegisterRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	// Pool CRUD endpoints
-	router.HandleFunc("/api/v1/exit-pools", authMiddleware.RequireAuthentication(h.ListPools)).Methods("GET")
-	router.HandleFunc("/api/v1/exit-pools", authMiddleware.RequireAuthentication(h.CreatePool)).Methods("POST")
-	router.HandleFunc("/api/v1/exit-pools/{id}", authMiddleware.RequireAuthentication(h.GetPool)).Methods("GET")
-	router.HandleFunc("/api/v1/exit-pools/{id}", authMiddleware.RequireAuthentication(h.UpdatePool)).Methods("PUT")
-	router.HandleFunc("/api/v1/exit-pools/{id}", authMiddleware.RequireAuthentication(h.DeletePool)).Methods("DELETE")
+	router.HandleFunc("/api/v1/exit-pools", authMiddleware.RequireAdmin(h.ListPools)).Methods("GET")
+	router.HandleFunc("/api/v1/exit-pools", authMiddleware.RequireAdmin(h.CreatePool)).Methods("POST")
+	router.HandleFunc("/api/v1/exit-pools/{id}", authMiddleware.RequireAdmin(h.GetPool)).Methods("GET")
+	router.HandleFunc("/api/v1/exit-pools/{id}", authMiddleware.RequireAdmin(h.UpdatePool)).Methods("PUT")
+	router.HandleFunc("/api/v1/exit-pools/{id}", authMiddleware.RequireAdmin(h.DeletePool)).Methods("DELETE")
 
 	// Pool member endpoints
-	router.HandleFunc("/api/v1/exit-pools/{id}/members", authMiddleware.RequireAuthentication(h.ListPoolMembers)).Methods("GET")
-	router.HandleFunc("/api/v1/exit-pools/{id}/members", authMiddleware.RequireAuthentication(h.AddPoolMember)).Methods("POST")
-	router.HandleFunc("/api/v1/exit-pools/{id}/members/{memberId}", authMiddleware.RequireAuthentication(h.UpdatePoolMember)).Methods("PUT")
-	router.HandleFunc("/api/v1/exit-pools/{id}/members/{memberId}", authMiddleware.RequireAuthentication(h.RemovePoolMember)).Methods("DELETE")
+	router.HandleFunc("/api/v1/exit-pools/{id}/members", authMiddleware.RequireAdmin(h.ListPoolMembers)).Methods("GET")
+	router.HandleFunc("/api/v1/exit-pools/{id}/members", authMiddleware.RequireAdmin(h.AddPoolMember)).Methods("POST")
+	router.HandleFunc("/api/v1/exit-pools/{id}/members/{memberId}", authMiddleware.RequireAdmin(h.UpdatePoolMember)).Methods("PUT")
+	router.HandleFunc("/api/v1/exit-pools/{id}/members/{memberId}", authMiddleware.RequireAdmin(h.RemovePoolMember)).Methods("DELETE")
 
 	// Pool member bulk operations
-	router.HandleFunc("/api/v1/exit-pools/{id}/members/enable-all", authMiddleware.RequireAuthentication(h.EnableAllMembers)).Methods("POST")
-	router.HandleFunc("/api/v1/exit-pools/{id}/members/disable-all", authMiddleware.RequireAuthentication(h.DisableAllMembers)).Methods("POST")
+	router.HandleFunc("/api/v1/exit-pools/{id}/members/enable-all", authMiddleware.RequireAdmin(h.EnableAllMembers)).Methods("POST")
+	router.HandleFunc("/api/v1/exit-pools/{id}/members/disable-all", authMiddleware.RequireAdmin(h.DisableAllMembers)).Methods("POST")
 
 	// Interface assignment endpoints
-	router.HandleFunc("/api/v1/exit-pools/assignments/interface/{interfaceId}/{vpnType}", authMiddleware.RequireAuthentication(h.ListAssignmentsByInterface)).Methods("GET")
-	router.HandleFunc("/api/v1/exit-pools/assignments", authMiddleware.RequireAuthentication(h.CreateAssignment)).Methods("POST")
-	router.HandleFunc("/api/v1/exit-pools/assignments/{id}", authMiddleware.RequireAuthentication(h.UpdateAssignment)).Methods("PUT")
-	router.HandleFunc("/api/v1/exit-pools/assignments/{id}", authMiddleware.RequireAuthentication(h.RemoveAssignment)).Methods("DELETE")
+	router.HandleFunc("/api/v1/exit-pools/assignments/interface/{interfaceId}/{vpnType}", authMiddleware.RequireAdmin(h.ListAssignmentsByInterface)).Methods("GET")
+	router.HandleFunc("/api/v1/exit-pools/assignments", authMiddleware.RequireAdmin(h.CreateAssignment)).Methods("POST")
+	router.HandleFunc("/api/v1/exit-pools/assignments/{id}", authMiddleware.RequireAdmin(h.UpdateAssignment)).Methods("PUT")
+	router.HandleFunc("/api/v1/exit-pools/assignments/{id}", authMiddleware.RequireAdmin(h.RemoveAssignment)).Methods("DELETE")
 
 	// Pool statistics endpoint
-	router.HandleFunc("/api/v1/exit-pools/{id}/stats", authMiddleware.RequireAuthentication(h.GetPoolStats)).Methods("GET")
+	router.HandleFunc("/api/v1/exit-pools/{id}/stats", authMiddleware.RequireAdmin(h.GetPoolStats)).Methods("GET")
 
 	// Visualization data endpoint
-	router.HandleFunc("/api/v1/exit-pools/visualization/{interfaceId}/{vpnType}", authMiddleware.RequireAuthentication(h.GetVisualizationData)).Methods("GET")
+	router.HandleFunc("/api/v1/exit-pools/visualization/{interfaceId}/{vpnType}", authMiddleware.RequireAdmin(h.GetVisualizationData)).Methods("GET")
 }
 
 // respondJSON encodes and sends JSON response
@@ -876,15 +876,15 @@ func (h *ExitPoolHandler) GetVisualizationData(w http.ResponseWriter, r *http.Re
 		poolIndex[pool.ID] = i
 
 		poolNode := map[string]interface{}{
-			"id":            pool.ID.String(),
-			"name":          pool.PoolName,
-			"category":      "pool",
-			"type":          pool.PoolType.String(),
-			"memberCount":   pool.MemberCount,
-			"healthyCount":  pool.HealthyExitCount,
-			"avgLatency":    pool.AverageLatencyMs,
-			"regionCodes":   pool.RegionCodes,
-			"enabled":       pool.Enabled,
+			"id":           pool.ID.String(),
+			"name":         pool.PoolName,
+			"category":     "pool",
+			"type":         pool.PoolType.String(),
+			"memberCount":  pool.MemberCount,
+			"healthyCount": pool.HealthyExitCount,
+			"avgLatency":   pool.AverageLatencyMs,
+			"regionCodes":  pool.RegionCodes,
+			"enabled":      pool.Enabled,
 		}
 		nodes = append(nodes, poolNode)
 
@@ -934,13 +934,13 @@ func (h *ExitPoolHandler) GetVisualizationData(w http.ResponseWriter, r *http.Re
 	}
 
 	h.respondJSON(w, map[string]interface{}{
-		"status":           "success",
-		"interface_id":     interfaceID,
-		"vpn_type":         vpnType,
-		"nodes":            nodes,
-		"links":            links,
-		"assigned_pools":   pools,
-		"available_pools":  allPools,
-		"assignments":      assignments,
+		"status":          "success",
+		"interface_id":    interfaceID,
+		"vpn_type":        vpnType,
+		"nodes":           nodes,
+		"links":           links,
+		"assigned_pools":  pools,
+		"available_pools": allPools,
+		"assignments":     assignments,
 	})
 }

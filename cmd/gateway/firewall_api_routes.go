@@ -28,7 +28,7 @@ func (h *FirewallAPIHandler) RegisterFirewallRoutes(router *mux.Router, auth *Au
 	router.HandleFunc("/api/v1/firewall/sync/{user_id}", auth.RequireAdmin(h.SyncUserFirewallRules)).Methods("POST")
 	router.HandleFunc("/api/v1/firewall/rules/{user_id}", auth.RequireAdmin(h.GetUserFirewallRules)).Methods("GET")
 	router.HandleFunc("/api/v1/firewall/test", auth.RequireAdmin(h.TestFirewallAccess)).Methods("POST")
-	router.HandleFunc("/api/v1/firewall/status", auth.RequireAuthentication(h.GetFirewallStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/firewall/status", auth.RequireAdmin(h.GetFirewallStatus)).Methods("GET")
 	router.HandleFunc("/api/v1/firewall/rules/{user_id}", auth.RequireAdmin(h.ClearUserFirewallRules)).Methods("DELETE")
 }
 

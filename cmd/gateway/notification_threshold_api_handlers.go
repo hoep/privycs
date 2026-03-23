@@ -29,28 +29,28 @@ func (api *NotificationThresholdAPI) RegisterRoutes(router *mux.Router, authMidd
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.handleThresholds))))).Methods("GET", "PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(api.handleThresholds))))).Methods("GET", "PUT", "OPTIONS")
 
 	// Get available presets
 	router.HandleFunc("/api/v1/user/notifications/thresholds/presets",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.GetPresets))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(api.GetPresets))))).Methods("GET", "OPTIONS")
 
 	// Apply preset
 	router.HandleFunc("/api/v1/user/notifications/thresholds/apply-preset",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.ApplyPreset))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(api.ApplyPreset))))).Methods("POST", "OPTIONS")
 
 	// Reset to defaults
 	router.HandleFunc("/api/v1/user/notifications/thresholds/reset",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(api.ResetToDefaults))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(api.ResetToDefaults))))).Methods("POST", "OPTIONS")
 }
 
 // handleThresholds routes GET/PUT requests for thresholds

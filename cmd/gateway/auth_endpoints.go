@@ -470,19 +470,19 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(ae.HandleLogout))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAnyRole(ae.HandleLogout))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/v1/auth/profile",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(ae.HandleUserProfile))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAnyRole(ae.HandleUserProfile))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/auth/change-password",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(ae.HandleChangePassword))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAnyRole(ae.HandleChangePassword))))).Methods("POST", "OPTIONS")
 }
 
 // Helper methods

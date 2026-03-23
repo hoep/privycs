@@ -896,6 +896,48 @@ const routes: RouteRecordRaw[] = [
     }
   },
 
+  // User Self-Service Portal
+  {
+    path: '/portal',
+    name: 'PortalDashboard',
+    component: () => import('@/views/portal/PortalDashboard.vue'),
+    meta: {
+      requiresAuth: true,
+      portalRoute: true,
+      title: 'My Dashboard'
+    }
+  },
+  {
+    path: '/portal/devices',
+    name: 'PortalDevices',
+    component: () => import('@/views/portal/PortalDevices.vue'),
+    meta: {
+      requiresAuth: true,
+      portalRoute: true,
+      title: 'My Devices'
+    }
+  },
+  {
+    path: '/portal/security',
+    name: 'PortalSecurity',
+    component: () => import('@/views/portal/PortalSecurity.vue'),
+    meta: {
+      requiresAuth: true,
+      portalRoute: true,
+      title: 'Security Settings'
+    }
+  },
+  // API-only user landing page
+  {
+    path: '/api-access',
+    name: 'APIAccess',
+    component: () => import('@/views/portal/APIAccessView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'API Access'
+    }
+  },
+
   // Error pages
   {
     path: '/403',
@@ -951,6 +993,22 @@ router.beforeEach(async (to, from, next) => {
         query: { redirect: to.fullPath }
       })
     }
+
+    // Role-based routing enforcement
+    const userRole = authStore.user?.role || ''
+
+    if (userRole === 'api') {
+      // API users can only see the API access page
+      if (to.name !== 'APIAccess') {
+        return next({ name: 'APIAccess' })
+      }
+    } else if (userRole === 'user') {
+      // User role can only access portal routes
+      if (!to.meta.portalRoute && to.name !== 'APIAccess') {
+        return next({ name: 'PortalDashboard' })
+      }
+    }
+    // admin role has unrestricted access
   }
 
   next()

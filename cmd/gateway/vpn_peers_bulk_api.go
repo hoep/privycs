@@ -68,7 +68,7 @@ import (
 //	  ]
 //	}
 //
-// Authentication: Required (RequireAuthentication middleware)
+// Authentication: Required (RequireAdmin middleware)
 // Rate Limiting: Standard per-user rate limits apply
 // Limits: Maximum 1000 peers per bulk operation
 func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request) {
@@ -210,7 +210,7 @@ func (g *Gateway) validateInterfaceAccess(ctx interface{}, db interface{}, inter
 //	  "estimated_completion_seconds": 60
 //	}
 //
-// Authentication: Required (RequireAuthentication middleware)
+// Authentication: Required (RequireAdmin middleware)
 //
 // Note: This endpoint is reserved for future async bulk operations.
 // Current implementation is synchronous and returns results immediately.

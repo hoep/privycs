@@ -67,84 +67,84 @@ func (g *Gateway) registerToolsRoutes(router *mux.Router, authMiddleware *AuthMi
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleM365Endpoints))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleM365Endpoints))))).Methods("GET", "OPTIONS")
 
 	// M365 Endpoints by service
 	router.HandleFunc("/api/v1/tools/m365-endpoints/{service}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleM365EndpointsByService))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleM365EndpointsByService))))).Methods("GET", "OPTIONS")
 
 	// AWS IP Ranges
 	router.HandleFunc("/api/v1/tools/cloud-ips/aws",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleAWSIPRanges))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleAWSIPRanges))))).Methods("GET", "OPTIONS")
 
 	// AWS IP Ranges by service
 	router.HandleFunc("/api/v1/tools/cloud-ips/aws/{service}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleAWSIPRangesByService))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleAWSIPRangesByService))))).Methods("GET", "OPTIONS")
 
 	// Google Cloud IP Ranges
 	router.HandleFunc("/api/v1/tools/cloud-ips/google",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGoogleIPRanges))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGoogleIPRanges))))).Methods("GET", "OPTIONS")
 
 	// Cloudflare IP Ranges
 	router.HandleFunc("/api/v1/tools/cloud-ips/cloudflare",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleCloudflareIPRanges))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleCloudflareIPRanges))))).Methods("GET", "OPTIONS")
 
 	// Zoom IP Ranges
 	router.HandleFunc("/api/v1/tools/cloud-ips/zoom",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleZoomIPRanges))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleZoomIPRanges))))).Methods("GET", "OPTIONS")
 
 	// GitHub IP Ranges
 	router.HandleFunc("/api/v1/tools/cloud-ips/github",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGitHubIPRanges))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGitHubIPRanges))))).Methods("GET", "OPTIONS")
 
 	// Netflix IP Ranges (from official geofeed)
 	router.HandleFunc("/api/v1/tools/cloud-ips/netflix",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleNetflixIPRanges))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleNetflixIPRanges))))).Methods("GET", "OPTIONS")
 
 	// Akamai CDN IP Ranges (used by Disney+, HBO, etc.)
 	router.HandleFunc("/api/v1/tools/cloud-ips/akamai",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleAkamaiIPRanges))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleAkamaiIPRanges))))).Methods("GET", "OPTIONS")
 
 	// Fastly CDN IP Ranges (used by various streaming)
 	router.HandleFunc("/api/v1/tools/cloud-ips/fastly",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleFastlyIPRanges))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleFastlyIPRanges))))).Methods("GET", "OPTIONS")
 
 	// Apple IP Ranges (Apple TV+, iCloud, etc.)
 	router.HandleFunc("/api/v1/tools/cloud-ips/apple",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleAppleIPRanges))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleAppleIPRanges))))).Methods("GET", "OPTIONS")
 }
 
 // HandleM365Endpoints fetches Microsoft 365 endpoints from the official API
@@ -866,40 +866,40 @@ func (g *Gateway) HandleAkamaiIPRanges(w http.ResponseWriter, r *http.Request) {
 	// These are well-known Akamai ranges used for CDN delivery
 	// Source: Various Akamai documentation and community sources
 	ipv4 := []string{
-		"23.0.0.0/12",       // Akamai primary
-		"23.32.0.0/11",      // Akamai
-		"23.64.0.0/14",      // Akamai
-		"23.72.0.0/13",      // Akamai
-		"23.192.0.0/11",     // Akamai
-		"104.64.0.0/10",     // Akamai
-		"184.24.0.0/13",     // Akamai
-		"184.50.0.0/15",     // Akamai
-		"184.84.0.0/14",     // Akamai
-		"2.16.0.0/13",       // Akamai EU
-		"95.100.0.0/15",     // Akamai EU
-		"96.6.0.0/15",       // Akamai
-		"96.16.0.0/15",      // Akamai
-		"118.214.0.0/16",    // Akamai APAC
-		"125.56.0.0/14",     // Akamai APAC
-		"173.222.0.0/15",    // Akamai
-		"184.25.0.0/16",     // Akamai
-		"184.26.0.0/15",     // Akamai
-		"184.28.0.0/14",     // Akamai
-		"72.246.0.0/15",     // Akamai
-		"69.192.0.0/16",     // Akamai
-		"69.31.0.0/16",      // Akamai
-		"63.217.0.0/16",     // Akamai
-		"62.115.0.0/16",     // Akamai
-		"60.254.128.0/17",   // Akamai APAC
-		"88.221.0.0/16",     // Akamai EU
-		"92.122.0.0/15",     // Akamai EU
-		"193.108.88.0/21",   // Akamai EU
-		"195.10.0.0/16",     // Akamai EU
-		"203.69.136.0/21",   // Akamai APAC
-		"204.2.166.0/24",    // Akamai
-		"204.93.0.0/16",     // Akamai
-		"209.170.0.0/16",    // Akamai
-		"217.212.224.0/19",  // Akamai EU
+		"23.0.0.0/12",      // Akamai primary
+		"23.32.0.0/11",     // Akamai
+		"23.64.0.0/14",     // Akamai
+		"23.72.0.0/13",     // Akamai
+		"23.192.0.0/11",    // Akamai
+		"104.64.0.0/10",    // Akamai
+		"184.24.0.0/13",    // Akamai
+		"184.50.0.0/15",    // Akamai
+		"184.84.0.0/14",    // Akamai
+		"2.16.0.0/13",      // Akamai EU
+		"95.100.0.0/15",    // Akamai EU
+		"96.6.0.0/15",      // Akamai
+		"96.16.0.0/15",     // Akamai
+		"118.214.0.0/16",   // Akamai APAC
+		"125.56.0.0/14",    // Akamai APAC
+		"173.222.0.0/15",   // Akamai
+		"184.25.0.0/16",    // Akamai
+		"184.26.0.0/15",    // Akamai
+		"184.28.0.0/14",    // Akamai
+		"72.246.0.0/15",    // Akamai
+		"69.192.0.0/16",    // Akamai
+		"69.31.0.0/16",     // Akamai
+		"63.217.0.0/16",    // Akamai
+		"62.115.0.0/16",    // Akamai
+		"60.254.128.0/17",  // Akamai APAC
+		"88.221.0.0/16",    // Akamai EU
+		"92.122.0.0/15",    // Akamai EU
+		"193.108.88.0/21",  // Akamai EU
+		"195.10.0.0/16",    // Akamai EU
+		"203.69.136.0/21",  // Akamai APAC
+		"204.2.166.0/24",   // Akamai
+		"204.93.0.0/16",    // Akamai
+		"209.170.0.0/16",   // Akamai
+		"217.212.224.0/19", // Akamai EU
 	}
 
 	ipv6 := []string{
@@ -981,23 +981,23 @@ func (g *Gateway) HandleAppleIPRanges(w http.ResponseWriter, r *http.Request) {
 	// Well-known Apple IP ranges for CDN and services
 	// These cover Apple TV+, iCloud, App Store, etc.
 	ipv4 := []string{
-		"17.0.0.0/8",         // Apple primary block (legacy, very large)
-		"63.92.224.0/19",     // Apple
-		"65.199.22.0/23",     // Apple
-		"139.178.128.0/18",   // Apple
-		"144.178.0.0/19",     // Apple
-		"192.35.50.0/24",     // Apple
-		"198.183.17.0/24",    // Apple
-		"205.180.175.0/24",   // Apple
-		"206.107.248.0/24",   // Apple
-		"208.36.245.0/24",    // Apple
+		"17.0.0.0/8",       // Apple primary block (legacy, very large)
+		"63.92.224.0/19",   // Apple
+		"65.199.22.0/23",   // Apple
+		"139.178.128.0/18", // Apple
+		"144.178.0.0/19",   // Apple
+		"192.35.50.0/24",   // Apple
+		"198.183.17.0/24",  // Apple
+		"205.180.175.0/24", // Apple
+		"206.107.248.0/24", // Apple
+		"208.36.245.0/24",  // Apple
 	}
 
 	ipv6 := []string{
-		"2620:149::/32",      // Apple
-		"2a01:b740::/32",     // Apple EU
-		"2a01:b747::/32",     // Apple EU
-		"2403:300::/32",      // Apple APAC
+		"2620:149::/32",  // Apple
+		"2a01:b740::/32", // Apple EU
+		"2a01:b747::/32", // Apple EU
+		"2403:300::/32",  // Apple APAC
 	}
 
 	all := append(ipv4, ipv6...)

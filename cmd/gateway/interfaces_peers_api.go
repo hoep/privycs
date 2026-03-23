@@ -28,7 +28,7 @@ import (
 // POST /api/interfaces/{id}/peers - Create new peer on interface
 //
 // COMPLIANCE: CLAUDE.md
-// - RequireAuthentication middleware for access control
+// - RequireAdmin middleware for access control
 // - Gateway <-> Agent communication EXCLUSIVELY via WebSocket
 // - ONLY Gateway writes to database (agent never touches DB)
 // - All functions under 50 lines
@@ -56,11 +56,11 @@ type AddPeerRequest struct {
 	ProviderCity        string `json:"provider_city,omitempty"`
 	OverlayAutostart    *bool  `json:"overlay_autostart,omitempty"` // Auto-start namespace on boot
 	// VPN Exit Networks fields (for overlay_clients interfaces)
-	BypassNetworks     string `json:"bypass_networks,omitempty"`      // Comma-separated CIDRs to bypass VPN
-	RoutingPolicy      string `json:"routing_policy,omitempty"`       // manual, geo, lowest_latency, round_robin
-	RoundRobinRegion   string `json:"round_robin_region,omitempty"`   // europe, americas, asia, oceania, africa, all
+	BypassNetworks     string     `json:"bypass_networks,omitempty"`      // Comma-separated CIDRs to bypass VPN
+	RoutingPolicy      string     `json:"routing_policy,omitempty"`       // manual, geo, lowest_latency, round_robin
+	RoundRobinRegion   string     `json:"round_robin_region,omitempty"`   // europe, americas, asia, oceania, africa, all
 	RoundRobinInterval int        `json:"round_robin_interval,omitempty"` // Interval in seconds for round_robin rotation
-	ExpiresAt          *time.Time  `json:"expires_at,omitempty"`            // null = permanent, ISO8601 = TTL
+	ExpiresAt          *time.Time `json:"expires_at,omitempty"`           // null = permanent, ISO8601 = TTL
 }
 
 // AddPeerWebSocketPayload represents the WebSocket command payload for agent
@@ -674,13 +674,13 @@ func (g *Gateway) RegisterPeerCreationRoutes(router *mux.Router, authMiddleware 
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleAddPeerToInterface))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))).Methods("POST", "OPTIONS")
 
 	router.HandleFunc("/api/interfaces/{id}/next-free-ip",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.HandleGetNextFreeIP))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))).Methods("GET", "OPTIONS")
 
 	log.Printf("[INFO] Registered peer creation API routes")
 }

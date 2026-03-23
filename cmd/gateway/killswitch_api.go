@@ -23,14 +23,14 @@ func NewKillSwitchHandler(gateway *Gateway) *KillSwitchHandler {
 func (h *KillSwitchHandler) RegisterKillSwitchRoutes(router *mux.Router, auth *AuthMiddleware) {
 	router.HandleFunc("/api/v1/killswitch/enable", auth.RequireAdmin(h.HandleEnableKillSwitch)).Methods("POST")
 	router.HandleFunc("/api/v1/killswitch/disable", auth.RequireAdmin(h.HandleDisableKillSwitch)).Methods("POST")
-	router.HandleFunc("/api/v1/killswitch/status/{user_id}", auth.RequireAuthentication(h.HandleGetKillSwitchStatus)).Methods("GET")
+	router.HandleFunc("/api/v1/killswitch/status/{user_id}", auth.RequireAdmin(h.HandleGetKillSwitchStatus)).Methods("GET")
 }
 
 // KillSwitchRequest represents a request to enable/disable kill switch
 type KillSwitchRequest struct {
-	UserID   string   `json:"user_id"`
-	AgentID  string   `json:"agent_id"`
-	ServerIP string   `json:"server_ip,omitempty"`
+	UserID     string   `json:"user_id"`
+	AgentID    string   `json:"agent_id"`
+	ServerIP   string   `json:"server_ip,omitempty"`
 	AllowedIPs []string `json:"allowed_ips,omitempty"`
 }
 
@@ -49,8 +49,8 @@ func (h *KillSwitchHandler) HandleEnableKillSwitch(w http.ResponseWriter, r *htt
 
 	// Build command payload
 	commandData := map[string]interface{}{
-		"type":       "killswitch.enable",
-		"server_ip":  req.ServerIP,
+		"type":        "killswitch.enable",
+		"server_ip":   req.ServerIP,
 		"allowed_ips": req.AllowedIPs,
 	}
 

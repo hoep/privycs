@@ -154,11 +154,14 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 	router.HandleFunc("/api/v1/admin/agent/log-config",
 		authMiddleware.RequireAdmin(g.handleLogConfigUpdate)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/admin/agent/log-config",
-		authMiddleware.RequireAuthentication(g.handleGetLogConfig)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetLogConfig)).Methods("GET")
 	log.Println("Agent log config endpoints registered")
 
 	// Interface migration/clone API endpoints
 	g.migrationService = NewMigrationService(g)
 	g.registerMigrationRoutes(router, authMiddleware)
 	log.Println("Interface migration API endpoints registered")
+
+	// User self-service API endpoints (accessible by 'user' and 'admin' roles)
+	g.registerSelfServiceRoutes(router, authMiddleware)
 }

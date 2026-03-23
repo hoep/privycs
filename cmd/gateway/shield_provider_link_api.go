@@ -21,7 +21,7 @@ import (
 // ============================================================================
 //
 // HTTP REST API for managing Shield-Provider links.
-// All endpoints require JWT authentication via RequireAuthentication middleware.
+// All endpoints require JWT authentication via RequireAdmin middleware.
 //
 // Supports all 4 protocol combinations:
 // - WireGuard Shield -> WireGuard Provider
@@ -38,7 +38,7 @@ import (
 // DELETE /api/v1/overlay/shield-links/{id}      - Delete link
 //
 // COMPLIANCE: CLAUDE.md
-// - All endpoints require authentication via RequireAuthentication middleware
+// - All endpoints require authentication via RequireAdmin middleware
 // - Parameterized SQL queries only
 // - Comprehensive error handling
 // - Proper HTTP status codes
@@ -1152,21 +1152,21 @@ func (g *Gateway) RegisterShieldProviderLinkRoutes(router *mux.Router) {
 
 	// Shield-Provider Link CRUD
 	router.HandleFunc("/api/v1/overlay/shield-links",
-		authMiddleware.RequireAuthentication(g.HandleCreateShieldProviderLink)).Methods("POST", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleCreateShieldProviderLink)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/shield-links",
-		authMiddleware.RequireAuthentication(g.HandleListShieldProviderLinks)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleListShieldProviderLinks)).Methods("GET", "OPTIONS")
 
 	// Available providers
 	router.HandleFunc("/api/v1/overlay/available-providers",
-		authMiddleware.RequireAuthentication(g.HandleListAvailableProviders)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleListAvailableProviders)).Methods("GET", "OPTIONS")
 
 	// Link operations
 	router.HandleFunc("/api/v1/overlay/shield-links/{id}/activate",
-		authMiddleware.RequireAuthentication(g.HandleActivateShieldProviderLink)).Methods("POST", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleActivateShieldProviderLink)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/shield-links/{id}/deactivate",
-		authMiddleware.RequireAuthentication(g.HandleDeactivateShieldProviderLink)).Methods("POST", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleDeactivateShieldProviderLink)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/shield-links/{id}",
-		authMiddleware.RequireAuthentication(g.HandleDeleteShieldProviderLink)).Methods("DELETE", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleDeleteShieldProviderLink)).Methods("DELETE", "OPTIONS")
 
 	log.Printf("[INFO] Registered Shield-Provider Link API routes (6 endpoints with JWT authentication)")
 }

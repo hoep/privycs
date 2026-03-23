@@ -23,7 +23,7 @@ import (
 // GET /api/v1/sites/health/ranking?agent_id={id}
 //
 // COMPLIANCE: CLAUDE.md
-// - All endpoints require authentication via RequireAuthentication middleware
+// - All endpoints require authentication via RequireAdmin middleware
 // - Parameterized queries via repository layer
 // - Comprehensive error handling
 // - Proper HTTP status codes
@@ -35,15 +35,15 @@ func (g *Gateway) RegisterSiteGatewayLatencyRoutes(router *mux.Router) {
 
 	// Server latency endpoints (protected)
 	router.HandleFunc("/api/v1/sites/latency/latest",
-		authMiddleware.RequireAuthentication(g.handleGetLatestSiteGatewayLatency)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetLatestSiteGatewayLatency)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/latency/history",
-		authMiddleware.RequireAuthentication(g.handleGetSiteGatewayLatencyHistory)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetSiteGatewayLatencyHistory)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/latency/summary",
-		authMiddleware.RequireAuthentication(g.handleGetLatencySummary)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetLatencySummary)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/health/ranking",
-		authMiddleware.RequireAuthentication(g.handleGetServerHealthRanking)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetServerHealthRanking)).Methods("GET")
 	router.HandleFunc("/api/v1/sites/health/ranking/all",
-		authMiddleware.RequireAuthentication(g.handleGetAllAgentsHealthRanking)).Methods("GET")
+		authMiddleware.RequireAdmin(g.handleGetAllAgentsHealthRanking)).Methods("GET")
 
 	log.Printf("[INFO] Registered site gateway latency API routes (5 endpoints with authentication)")
 }

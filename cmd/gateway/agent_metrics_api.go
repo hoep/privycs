@@ -267,33 +267,33 @@ func (h *AgentMetricsAPIHandler) HandleAgentStatus(w http.ResponseWriter, r *htt
 // RegisterAgentMetricsRoutes registers all agent metrics API routes
 func (h *AgentMetricsAPIHandler) RegisterAgentMetricsRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	router.HandleFunc("/api/v1/agents/summary",
-		authMiddleware.RequireAuthentication(h.HandleAgentSummary)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.HandleAgentSummary)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/agents/vpn/aggregated",
-		authMiddleware.RequireAuthentication(h.HandleVPNAggregated)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.HandleVPNAggregated)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/agents/status",
-		authMiddleware.RequireAuthentication(h.HandleAgentStatus)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.HandleAgentStatus)).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/metrics/server/history",
-		authMiddleware.RequireAuthentication(h.handleServerMetricsHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleServerMetricsHistory)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/metrics/vpn/history",
-		authMiddleware.RequireAuthentication(h.handleVPNMetricsHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleVPNMetricsHistory)).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/agents/bandwidth/current",
-		authMiddleware.RequireAuthentication(h.handleCurrentBandwidth)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleCurrentBandwidth)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/agents/bandwidth/history",
-		authMiddleware.RequireAuthentication(h.handleBandwidthHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleBandwidthHistory)).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/agents/connected-clients/history/{range}",
-		authMiddleware.RequireAuthentication(h.handleConnectedClientsHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleConnectedClientsHistory)).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/agents/{agentId}/system/history",
-		authMiddleware.RequireAuthentication(h.handleAgentSystemHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleAgentSystemHistory)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/agents/{agentId}/network/history",
-		authMiddleware.RequireAuthentication(h.handleAgentNetworkHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleAgentNetworkHistory)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/agents/{agentId}/clients/breakdown",
-		authMiddleware.RequireAuthentication(h.handleAgentClientBreakdown)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleAgentClientBreakdown)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/agents/{agentId}/clients/history",
-		authMiddleware.RequireAuthentication(h.handleAgentClientHistory)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(h.handleAgentClientHistory)).Methods("GET", "OPTIONS")
 }
 
 // checkMetricsFlow checks the health of VPN metrics data flow using WebSocket heartbeat

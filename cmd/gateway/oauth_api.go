@@ -56,7 +56,7 @@ func (g *Gateway) GetOAuthProvidersHandler(w http.ResponseWriter, r *http.Reques
 
 // GetOAuthProviderHandler returns a specific OAuth provider (admin only)
 func (g *Gateway) GetOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-	// Already validated by RequireAdmin middleware
+	// Already validated by RequireUserOrAdmin middleware
 	vars := mux.Vars(r)
 	providerID := vars["id"]
 
@@ -85,7 +85,7 @@ func (g *Gateway) GetOAuthProviderHandler(w http.ResponseWriter, r *http.Request
 
 // GetOAuthProviderConfigHandler returns OAuth provider configuration (admin only)
 func (g *Gateway) GetOAuthProviderConfigHandler(w http.ResponseWriter, r *http.Request) {
-	// Already validated by RequireAdmin middleware
+	// Already validated by RequireUserOrAdmin middleware
 
 	providers, err := g.oauthService.GetProviders(false)
 	if err != nil {
@@ -110,7 +110,7 @@ func (g *Gateway) GetOAuthProviderConfigHandler(w http.ResponseWriter, r *http.R
 
 // CreateOAuthProviderHandler creates a new OAuth provider (admin only)
 func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-	// Already validated by RequireAdmin middleware
+	// Already validated by RequireUserOrAdmin middleware
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
@@ -193,7 +193,7 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 
 // UpdateOAuthProviderHandler updates an OAuth provider (admin only)
 func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-	// Already validated by RequireAdmin middleware
+	// Already validated by RequireUserOrAdmin middleware
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
@@ -231,7 +231,7 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 
 // DeleteOAuthProviderHandler deletes an OAuth provider (admin only)
 func (g *Gateway) DeleteOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-	// Already validated by RequireAdmin middleware
+	// Already validated by RequireUserOrAdmin middleware
 	vars := mux.Vars(r)
 	providerID := vars["id"]
 
@@ -261,7 +261,7 @@ func (g *Gateway) DeleteOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 
 // TestOAuthProviderHandler tests OAuth provider configuration (admin only)
 func (g *Gateway) TestOAuthProviderHandler(w http.ResponseWriter, r *http.Request) {
-	// Already validated by RequireAdmin middleware
+	// Already validated by RequireUserOrAdmin middleware
 	vars := mux.Vars(r)
 	providerID := vars["id"]
 
@@ -480,7 +480,7 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 
 // GetUserOAuthAccountsHandler returns user's linked OAuth accounts (authenticated users)
 func (g *Gateway) GetUserOAuthAccountsHandler(w http.ResponseWriter, r *http.Request) {
-	// Already validated by RequireAuthentication middleware
+	// Already validated by RequireUserOrAdmin middleware
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
@@ -506,7 +506,7 @@ func (g *Gateway) GetUserOAuthAccountsHandler(w http.ResponseWriter, r *http.Req
 
 // UnlinkOAuthAccountHandler unlinks an OAuth account (authenticated users)
 func (g *Gateway) UnlinkOAuthAccountHandler(w http.ResponseWriter, r *http.Request) {
-	// Already validated by RequireAuthentication middleware
+	// Already validated by RequireUserOrAdmin middleware
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)

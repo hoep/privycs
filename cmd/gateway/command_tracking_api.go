@@ -30,7 +30,7 @@ import (
 // GET  /api/v1/commands/stats              - Get command statistics
 //
 // COMPLIANCE: CLAUDE.md
-// - ALL endpoints require authentication (RequireAuthentication middleware)
+// - ALL endpoints require authentication (RequireAdmin middleware)
 // - Full middleware chain: CORS + SecurityHeaders + Logging + Authentication
 // - All functions <50 lines
 // - Parameterized queries
@@ -43,35 +43,35 @@ func (g *Gateway) RegisterCommandTrackingRoutes(router *mux.Router, authMiddlewa
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleListCommands))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleListCommands))))).Methods("GET", "OPTIONS")
 
 	// Get command by ID
 	router.HandleFunc("/api/v1/commands/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetCommand))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetCommand))))).Methods("GET", "OPTIONS")
 
 	// Get agent commands
 	router.HandleFunc("/api/v1/commands/agent/{agent_id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetAgentCommands))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetAgentCommands))))).Methods("GET", "OPTIONS")
 
 	// Create new command (frontend only)
 	router.HandleFunc("/api/v1/commands",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleCreateCommand))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleCreateCommand))))).Methods("POST", "OPTIONS")
 
 	// Command statistics
 	router.HandleFunc("/api/v1/commands/stats",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetCommandStats))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetCommandStats))))).Methods("GET", "OPTIONS")
 
 	log.Printf("[INFO] Registered command tracking API routes with authentication (5 endpoints)")
 }

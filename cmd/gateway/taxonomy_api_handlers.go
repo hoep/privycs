@@ -26,7 +26,7 @@ import (
 // POST /api/v1/taxonomy/classify
 //
 // COMPLIANCE (CLAUDE.md):
-// - ALL endpoints require authentication (RequireAuthentication middleware)
+// - ALL endpoints require authentication (RequireAdmin middleware)
 // - Full middleware chain: CORS + SecurityHeaders + Logging + Authentication
 // - Input validation and sanitization
 // - SQL injection prevention via parameterized queries
@@ -316,27 +316,27 @@ func RegisterTaxonomyRoutes(router *mux.Router, getDB func() *sql.DB, authMiddle
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(handler.HandleGetDomains))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(handler.HandleGetDomains))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/taxonomy/domains/{domain}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(handler.HandleGetDomainStatistics))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(handler.HandleGetDomainStatistics))))).Methods("GET", "OPTIONS")
 
 	// Category endpoints
 	router.HandleFunc("/api/v1/taxonomy/categories",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(handler.HandleGetCategories))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(handler.HandleGetCategories))))).Methods("GET", "OPTIONS")
 
 	// Classification endpoints
 	router.HandleFunc("/api/v1/taxonomy/classify",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(handler.HandleClassifyThreat))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(handler.HandleClassifyThreat))))).Methods("POST", "OPTIONS")
 
 	log.Println("[INFO] Threat Taxonomy API routes registered with authentication (4 endpoints)")
 }

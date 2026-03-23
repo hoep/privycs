@@ -33,14 +33,14 @@ func (h *ServerSettingsAPIHandler) respondJSON(w http.ResponseWriter, data inter
 
 func (h *ServerSettingsAPIHandler) RegisterServerSettingsRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	// Main settings endpoints (protected)
-	router.HandleFunc("/api/v1/server/settings", authMiddleware.RequireAuthentication(h.GetSettings)).Methods("GET")
-	router.HandleFunc("/api/v1/server/settings", authMiddleware.RequireAuthentication(h.SaveAllSettings)).Methods("POST")
+	router.HandleFunc("/api/v1/server/settings", authMiddleware.RequireAdmin(h.GetSettings)).Methods("GET")
+	router.HandleFunc("/api/v1/server/settings", authMiddleware.RequireAdmin(h.SaveAllSettings)).Methods("POST")
 
 	// Individual category endpoints (protected)
-	router.HandleFunc("/api/v1/server/settings/system", authMiddleware.RequireAuthentication(h.SaveSystemSettings)).Methods("POST")
-	router.HandleFunc("/api/v1/server/settings/network", authMiddleware.RequireAuthentication(h.SaveNetworkSettings)).Methods("POST")
-	router.HandleFunc("/api/v1/server/settings/security", authMiddleware.RequireAuthentication(h.SaveSecuritySettings)).Methods("POST")
-	router.HandleFunc("/api/v1/server/settings/backup", authMiddleware.RequireAuthentication(h.SaveBackupSettings)).Methods("POST")
+	router.HandleFunc("/api/v1/server/settings/system", authMiddleware.RequireAdmin(h.SaveSystemSettings)).Methods("POST")
+	router.HandleFunc("/api/v1/server/settings/network", authMiddleware.RequireAdmin(h.SaveNetworkSettings)).Methods("POST")
+	router.HandleFunc("/api/v1/server/settings/security", authMiddleware.RequireAdmin(h.SaveSecuritySettings)).Methods("POST")
+	router.HandleFunc("/api/v1/server/settings/backup", authMiddleware.RequireAdmin(h.SaveBackupSettings)).Methods("POST")
 }
 
 // GetSettings retrieves all server settings

@@ -18,51 +18,51 @@ func (g *Gateway) RegisterOverlayClientRoutingRoutes(router *mux.Router) {
 
 	// Exit selection and routing
 	router.HandleFunc("/api/v1/overlay/routing/select-exit",
-		authMiddleware.RequireAuthentication(g.HandleSelectExit)).Methods("POST", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleSelectExit)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/exits",
-		authMiddleware.RequireAuthentication(g.HandleListAvailableExits)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleListAvailableExits)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/regions",
-		authMiddleware.RequireAuthentication(g.HandleListAvailableRegions)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleListAvailableRegions)).Methods("GET", "OPTIONS")
 
 	// Manual exit assignment
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/exit",
-		authMiddleware.RequireAuthentication(g.HandleSetPeerExit)).Methods("PUT", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleSetPeerExit)).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/exit",
-		authMiddleware.RequireAuthentication(g.HandleGetPeerExit)).Methods("GET")
+		authMiddleware.RequireAdmin(g.HandleGetPeerExit)).Methods("GET")
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/routing",
-		authMiddleware.RequireAuthentication(g.HandleGetPeerRouting)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleGetPeerRouting)).Methods("GET", "OPTIONS")
 
 	// Round robin configuration
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/round-robin",
-		authMiddleware.RequireAuthentication(g.HandleSetRoundRobin)).Methods("PUT", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleSetRoundRobin)).Methods("PUT", "OPTIONS")
 
 	// Bypass networks (split tunneling) - Interface level
 	router.HandleFunc("/api/v1/overlay/routing/interface/{interfaceId}/bypass-networks",
-		authMiddleware.RequireAuthentication(g.HandleListBypassNetworks)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleListBypassNetworks)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/interface/{interfaceId}/bypass-networks",
-		authMiddleware.RequireAuthentication(g.HandleAddBypassNetwork)).Methods("POST", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleAddBypassNetwork)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/bypass-networks/{networkId}",
-		authMiddleware.RequireAuthentication(g.HandleDeleteBypassNetwork)).Methods("DELETE", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleDeleteBypassNetwork)).Methods("DELETE", "OPTIONS")
 
 	// Bypass networks (split tunneling) - Peer level (uses server_networks field)
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/bypass-networks",
-		authMiddleware.RequireAuthentication(g.HandleListPeerBypassNetworks)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleListPeerBypassNetworks)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/bypass-networks",
-		authMiddleware.RequireAuthentication(g.HandleAddPeerBypassNetwork)).Methods("POST", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleAddPeerBypassNetwork)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/bypass-networks",
-		authMiddleware.RequireAuthentication(g.HandleDeletePeerBypassNetwork)).Methods("DELETE", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleDeletePeerBypassNetwork)).Methods("DELETE", "OPTIONS")
 
 	// Client geo info
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/geo",
-		authMiddleware.RequireAuthentication(g.HandleGetPeerGeoInfo)).Methods("GET", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleGetPeerGeoInfo)).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/routing/peer/{peerId}/geo",
-		authMiddleware.RequireAuthentication(g.HandleUpdatePeerGeoInfo)).Methods("PUT", "OPTIONS")
+		authMiddleware.RequireAdmin(g.HandleUpdatePeerGeoInfo)).Methods("PUT", "OPTIONS")
 }
 
 // SelectExitRequest represents a request to select an exit
 type SelectExitRequest struct {
 	ClientPeerID        int    `json:"client_peer_id"`
-	Policy              string `json:"policy"`           // manual, geo, lowest_latency, round_robin
+	Policy              string `json:"policy"` // manual, geo, lowest_latency, round_robin
 	ProviderInterfaceID int    `json:"provider_interface_id"`
 	ServerInterfaceID   int    `json:"server_interface_id"` // Optional: overlay_clients interface ID
 	ClientProtocol      string `json:"client_protocol"`     // wireguard or openvpn (optional, auto-detected if not provided)

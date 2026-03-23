@@ -17,21 +17,21 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetDesiredState))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetDesiredState))))).Methods("GET", "OPTIONS")
 
 	// Agent reports actual state after applying configuration
 	router.HandleFunc("/api/v1/agent/{agent_id}/actual-state/{module}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleReportActualState))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleReportActualState))))).Methods("POST", "OPTIONS")
 
 	// Agent reports detected configuration drift
 	router.HandleFunc("/api/v1/agent/{agent_id}/drift",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleReportDrift))))).Methods("POST", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleReportDrift))))).Methods("POST", "OPTIONS")
 
 	// Agent reports public endpoints (IPv4, IPv6, FQDN) - self-detection
 	router.HandleFunc("/api/v1/agent/{agent_id}/endpoints",
@@ -132,26 +132,26 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetAgentIntervals))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetAgentIntervals))))).Methods("GET", "OPTIONS")
 
 	// Update agent monitoring intervals
 	router.HandleFunc("/api/v1/agent/{agent_id}/intervals",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleUpdateAgentIntervals))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleUpdateAgentIntervals))))).Methods("PUT", "OPTIONS")
 
 	// Get agent overlay network configuration
 	router.HandleFunc("/api/v1/agent/{agent_id}/overlay-config",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleGetAgentOverlayConfig))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleGetAgentOverlayConfig))))).Methods("GET", "OPTIONS")
 
 	// Update agent overlay network configuration
 	router.HandleFunc("/api/v1/agent/{agent_id}/overlay-config",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAuthentication(g.handleUpdateAgentOverlayConfig))))).Methods("PUT", "OPTIONS")
+					authMiddleware.RequireAdmin(g.handleUpdateAgentOverlayConfig))))).Methods("PUT", "OPTIONS")
 }

@@ -38,13 +38,13 @@ func NewAlertsHandler(getDB func() *sql.DB) *AlertsHandler {
 // RegisterRoutes registers all alert-related routes
 func (h *AlertsHandler) RegisterRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
 	// All alert endpoints are protected
-	router.HandleFunc("/api/v1/alerts/create", authMiddleware.RequireAuthentication(h.CreateAlert))
-	router.HandleFunc("/api/v1/alerts/active", authMiddleware.RequireAuthentication(h.GetActiveAlerts))
-	router.HandleFunc("/api/v1/alerts/history", authMiddleware.RequireAuthentication(h.GetAlertHistory))
-	router.HandleFunc("/api/v1/alerts/statistics", authMiddleware.RequireAuthentication(h.GetAlertStatistics))
-	router.HandleFunc("/api/v1/alerts/acknowledge", authMiddleware.RequireAuthentication(h.AcknowledgeAlert))
-	router.HandleFunc("/api/v1/alerts/resolve", authMiddleware.RequireAuthentication(h.ResolveAlert))
-	router.HandleFunc("/api/v1/alerts/auto-resolve", authMiddleware.RequireAuthentication(h.AutoResolveOldAlerts))
+	router.HandleFunc("/api/v1/alerts/create", authMiddleware.RequireAdmin(h.CreateAlert))
+	router.HandleFunc("/api/v1/alerts/active", authMiddleware.RequireAdmin(h.GetActiveAlerts))
+	router.HandleFunc("/api/v1/alerts/history", authMiddleware.RequireAdmin(h.GetAlertHistory))
+	router.HandleFunc("/api/v1/alerts/statistics", authMiddleware.RequireAdmin(h.GetAlertStatistics))
+	router.HandleFunc("/api/v1/alerts/acknowledge", authMiddleware.RequireAdmin(h.AcknowledgeAlert))
+	router.HandleFunc("/api/v1/alerts/resolve", authMiddleware.RequireAdmin(h.ResolveAlert))
+	router.HandleFunc("/api/v1/alerts/auto-resolve", authMiddleware.RequireAdmin(h.AutoResolveOldAlerts))
 }
 
 // CreateAlert handles POST /api/v1/alerts/create
