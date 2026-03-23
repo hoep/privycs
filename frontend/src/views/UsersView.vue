@@ -235,21 +235,15 @@
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'manager'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <UserGroupIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                    Manager
-                  </button>
-                </MenuItem>
-                <MenuItem v-slot="{ active }">
                   <button @click="roleFilter = 'user'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                     <UsersIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
                     User
                   </button>
                 </MenuItem>
                 <MenuItem v-slot="{ active }">
-                  <button @click="roleFilter = 'viewer'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                    <EyeIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                    Viewer
+                  <button @click="roleFilter = 'api'; fetchUsers()" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                    <CommandLineIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                    API
                   </button>
                 </MenuItem>
               </div>
@@ -338,50 +332,45 @@
                   <td class="px-6 py-4 whitespace-nowrap">
                     <Menu as="div" class="relative inline-block">
                       <MenuButton
-                        class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
+                        class="inline-flex w-full justify-center items-center gap-x-2 rounded-lg bg-surface px-5 py-3.5 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors min-w-[160px]"
                         :disabled="user.id === currentUserId"
                         :class="user.id === currentUserId ? 'opacity-50 cursor-not-allowed' : ''"
                       >
+                        <component :is="getRoleIcon(user.role)" class="size-5 text-primary-600 dark:text-primary-400" />
                         {{ user.role.charAt(0).toUpperCase() + user.role.slice(1) }}
-                        <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+                        <ChevronUpDownIcon class="ml-auto size-5 text-text-tertiary" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                        <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right divide-y divide-border rounded-md bg-surface border border-border" v-if="user.id !== currentUserId">
-                          <div class="py-1">
+                        <MenuItems class="absolute right-0 z-10 mt-2 w-56 origin-top-right rounded-lg bg-surface border border-border shadow-lg" v-if="user.id !== currentUserId">
+                          <div class="py-1.5">
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'admin')"
-                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', user.role === 'admin' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
                               >
-                                <ShieldCheckIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                                <ShieldCheckIcon class="mr-3 size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                                 Admin
-                              </button>
-                            </MenuItem>
-                            <MenuItem v-slot="{ active }">
-                              <button
-                                @click="updateUserRole(user.id, 'manager')"
-                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
-                              >
-                                <UserGroupIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                                Manager
+                                <CheckIcon v-if="user.role === 'admin'" class="ml-auto size-4 text-primary-600" />
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
                               <button
                                 @click="updateUserRole(user.id, 'user')"
-                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', user.role === 'user' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
                               >
-                                <UsersIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                                <UsersIcon class="mr-3 size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
                                 User
+                                <CheckIcon v-if="user.role === 'user'" class="ml-auto size-4 text-primary-600" />
                               </button>
                             </MenuItem>
                             <MenuItem v-slot="{ active }">
                               <button
-                                @click="updateUserRole(user.id, 'viewer')"
-                                :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']"
+                                @click="updateUserRole(user.id, 'api')"
+                                :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', user.role === 'api' ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']"
                               >
-                                <EyeIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
-                                Viewer
+                                <CommandLineIcon class="mr-3 size-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                                API
+                                <CheckIcon v-if="user.role === 'api'" class="ml-auto size-4 text-primary-600" />
                               </button>
                             </MenuItem>
                           </div>
@@ -496,9 +485,33 @@
               <dd class="text-sm text-text-secondary">{{ user.email }}</dd>
               <dt class="sr-only">Role</dt>
               <dd class="mt-3">
-                <span :class="getRoleBadgeClass(user.role)" class="inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset">
-                  {{ user.role }}
-                </span>
+                <Listbox :model-value="user.role" @update:model-value="(val) => updateUserRoleInline(user, val)">
+                  <div class="relative inline-block">
+                    <ListboxButton :class="[getRoleBadgeClass(user.role), 'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset cursor-pointer hover:opacity-80 transition-opacity']">
+                      <component :is="getRoleIcon(user.role)" class="h-3.5 w-3.5" />
+                      {{ user.role }}
+                      <ChevronUpDownIcon class="h-3.5 w-3.5 opacity-50" />
+                    </ListboxButton>
+                    <transition leave-active-class="transition ease-in duration-100" leave-from-class="opacity-100" leave-to-class="opacity-0">
+                      <ListboxOptions class="absolute z-[9999] mt-1 left-1/2 -translate-x-1/2 w-44 overflow-auto rounded-lg bg-surface border border-border py-1.5 shadow-lg">
+                        <ListboxOption v-for="role in roleOptions" :key="role.value" :value="role.value" v-slot="{ active, selected }">
+                          <div class="relative cursor-pointer select-none py-2.5 pl-10 pr-4 transition-colors"
+                            :class="active ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
+                            <div class="flex items-center">
+                              <component :is="role.icon" class="h-4 w-4 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                              <span class="ml-2.5 block truncate text-sm" :class="selected ? 'font-semibold text-text' : 'font-normal text-text'">
+                                {{ role.label }}
+                              </span>
+                            </div>
+                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
+                              <CheckIcon class="h-4 w-4" />
+                            </span>
+                          </div>
+                        </ListboxOption>
+                      </ListboxOptions>
+                    </transition>
+                  </div>
+                </Listbox>
               </dd>
               <dt class="sr-only">Status</dt>
               <dd class="mt-2 flex justify-center items-center gap-2">
@@ -654,40 +667,27 @@
               </div>
 
               <div>
-                <label class="block text-sm font-medium text-text">
+                <label class="block text-sm font-medium text-text mb-1.5">
                   Role
                 </label>
                 <Menu as="div" class="relative mt-1">
-                  <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-3 pl-4 pr-10 text-left text-text ring-1 ring-inset ring-border hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-600 text-sm transition-colors">
                     <span class="flex items-center">
-                      <component :is="getRoleIcon(editForm.role)" class="h-5 w-5 flex-shrink-0 text-text-secondary" />
+                      <component :is="getRoleIcon(editForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
                       <span class="ml-3 block truncate capitalize">{{ editForm.role }}</span>
                     </span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                      <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                      <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                     </span>
                   </MenuButton>
-
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                      <MenuItem v-slot="{ active }" v-for="role in roleOptions" :key="role.value">
-                        <button
-                          @click="editForm.role = role.value"
-                          :class="[
-                            active ? 'bg-primary-600 text-white' : 'text-text',
-                            'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                          ]"
-                        >
-                          <div class="flex items-center">
-                            <component :is="role.icon" :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
-                            <span :class="[editForm.role === role.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
-                              {{ role.label }}
-                            </span>
-                          </div>
-
-                          <span v-if="editForm.role === role.value" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
-                            <CheckIcon class="h-5 w-5" />
-                          </span>
+                    <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto rounded-lg bg-surface border border-border py-1.5 shadow-lg">
+                      <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
+                        <button @click="editForm.role = role.value"
+                          :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', editForm.role === role.value ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']">
+                          <component :is="role.icon" class="mr-3 h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                          {{ role.label }}
+                          <CheckIcon v-if="editForm.role === role.value" class="ml-auto h-4 w-4 text-primary-600" />
                         </button>
                       </MenuItem>
                     </MenuItems>
@@ -1037,11 +1037,11 @@
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
                     <Menu as="div" class="relative inline-block text-left">
-                      <MenuButton class="inline-flex w-full items-center gap-x-2 rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary min-w-[220px]">
-                        <UserIcon v-if="device.user_id && deviceUserName(device.user_id)" class="size-4 text-primary-500 flex-shrink-0" />
+                      <MenuButton class="inline-flex w-full items-center gap-x-2 rounded-lg bg-surface px-5 py-3.5 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover min-w-[260px] transition-colors">
+                        <UserIcon v-if="device.user_id && deviceUserName(device.user_id)" class="size-6 text-primary-600 dark:text-primary-400 flex-shrink-0" />
                         <span v-if="device.user_id && deviceUserName(device.user_id)" class="truncate max-w-[200px] font-medium">{{ deviceUserName(device.user_id) }}</span>
                         <span v-else class="text-text-tertiary italic">No user assigned</span>
-                        <ChevronDownIcon class="ml-auto size-4 text-text-tertiary flex-shrink-0" aria-hidden="true" />
+                        <ChevronUpDownIcon class="ml-auto size-5 text-text-tertiary flex-shrink-0" aria-hidden="true" />
                       </MenuButton>
                       <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
                         <MenuItems class="absolute left-0 z-10 mt-1 w-80 origin-top-left rounded-lg bg-surface border border-border shadow-xl ring-1 ring-black/5 max-h-96 overflow-hidden">
@@ -1050,8 +1050,8 @@
                           </div>
                           <div class="max-h-80 overflow-y-auto py-1">
                             <MenuItem v-slot="{ active }">
-                              <button @click="reassignDevice(device, '')" :class="[active ? 'bg-red-50 dark:bg-red-900/10' : '', 'flex items-center gap-3 px-3 py-2.5 text-sm w-full text-left']">
-                                <span class="flex items-center justify-center size-8 rounded-full bg-red-100 dark:bg-red-900/30">
+                              <button @click="reassignDevice(device, '')" :class="[active ? 'bg-red-50 dark:bg-red-900/10' : '', 'flex items-center gap-3 px-5 py-3.5 text-sm w-full text-left']">
+                                <span class="flex items-center justify-center size-9 rounded-full bg-red-100 dark:bg-red-900/30">
                                   <XCircleIcon class="size-4 text-red-500" aria-hidden="true" />
                                 </span>
                                 <span class="font-medium text-red-600 dark:text-red-400">Remove assignment</span>
@@ -1059,7 +1059,7 @@
                             </MenuItem>
                             <div class="mx-3 my-1 border-t border-border"></div>
                             <MenuItem v-for="u in users" :key="u.id" v-slot="{ active }">
-                              <button @click="reassignDevice(device, u.id)" :class="[active ? 'bg-surface-tertiary' : '', device.user_id === u.id ? 'bg-primary-50 dark:bg-primary-900/20' : '', 'flex items-center gap-3 px-3 py-2.5 text-sm w-full text-left']">
+                              <button @click="reassignDevice(device, u.id)" :class="[active ? 'bg-surface-tertiary' : '', device.user_id === u.id ? 'bg-primary-50 dark:bg-primary-900/20' : '', 'flex items-center gap-3 px-5 py-3.5 text-sm w-full text-left']">
                                 <span :class="[device.user_id === u.id ? 'bg-primary-100 dark:bg-primary-900/40 ring-1 ring-primary-300 dark:ring-primary-700' : 'bg-surface-secondary', 'flex items-center justify-center size-8 rounded-full flex-shrink-0']">
                                   <span class="text-xs font-semibold" :class="device.user_id === u.id ? 'text-primary-700 dark:text-primary-300' : 'text-text-secondary'">{{ (u.first_name?.[0] || '').toUpperCase() }}{{ (u.last_name?.[0] || '').toUpperCase() }}</span>
                                 </span>
@@ -1231,40 +1231,27 @@
               </div>
 
               <div>
-                <label class="block text-sm font-medium text-text">
+                <label class="block text-sm font-medium text-text mb-1.5">
                   Role
                 </label>
                 <Menu as="div" class="relative mt-1">
-                  <MenuButton class="relative w-full cursor-default rounded-md bg-surface py-1.5 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm sm:leading-6">
+                  <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-3 pl-4 pr-10 text-left text-text ring-1 ring-inset ring-border hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-600 text-sm transition-colors">
                     <span class="flex items-center">
-                      <component :is="getRoleIcon(addForm.role)" class="h-5 w-5 flex-shrink-0 text-text-secondary" />
+                      <component :is="getRoleIcon(addForm.role)" class="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
                       <span class="ml-3 block truncate capitalize">{{ addForm.role }}</span>
                     </span>
-                    <span class="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-2">
-                      <ChevronUpDownIcon class="h-5 w-5 text-text-secondary" />
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                      <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                     </span>
                   </MenuButton>
-
                   <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                    <MenuItems class="absolute z-[9999] mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                      <MenuItem v-slot="{ active }" v-for="role in roleOptions" :key="role.value">
-                        <button
-                          @click="addForm.role = role.value"
-                          :class="[
-                            active ? 'bg-primary-600 text-white' : 'text-text',
-                            'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left'
-                          ]"
-                        >
-                          <div class="flex items-center">
-                            <component :is="role.icon" :class="[active ? 'text-white' : 'text-text-secondary', 'h-5 w-5 flex-shrink-0']" />
-                            <span :class="[addForm.role === role.value ? 'font-semibold' : 'font-normal', 'ml-3 block truncate']">
-                              {{ role.label }}
-                            </span>
-                          </div>
-
-                          <span v-if="addForm.role === role.value" :class="[active ? 'text-white' : 'text-primary-600', 'absolute inset-y-0 right-0 flex items-center pr-4']">
-                            <CheckIcon class="h-5 w-5" />
-                          </span>
+                    <MenuItems class="absolute z-[9999] mt-1 w-full overflow-auto rounded-lg bg-surface border border-border py-1.5 shadow-lg">
+                      <MenuItem v-for="role in roleOptions" :key="role.value" v-slot="{ active }">
+                        <button @click="addForm.role = role.value"
+                          :class="[active ? 'bg-primary-50 dark:bg-primary-900/20' : '', addForm.role === role.value ? 'font-semibold' : '', 'flex items-center px-5 py-3.5 text-sm w-full text-left text-text']">
+                          <component :is="role.icon" class="mr-3 h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                          {{ role.label }}
+                          <CheckIcon v-if="addForm.role === role.value" class="ml-auto h-4 w-4 text-primary-600" />
                         </button>
                       </MenuItem>
                     </MenuItems>
@@ -1608,7 +1595,7 @@ import { listConnections, updateConnection } from '@/services/unifiedVpnApi'
 import { useAuthStore } from '@/stores/auth'
 import { useDialog } from '@/composables/useDialog'
 import { useToast } from '@/composables/useToast'
-import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, Dialog, DialogPanel, DialogTitle, TransitionChild } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, Dialog, DialogPanel, DialogTitle, TransitionChild, Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
@@ -2047,7 +2034,7 @@ const fetchUsers = async () => {
     if (sortOrder.value) params.append('order', sortOrder.value)
 
     const data = await apiRequest(`/api/v1/users?${params.toString()}`)
-    users.value = data.users || []
+    users.value = (data.users || []).filter((u: any) => u.role !== 'system')
   } catch (error) {
     console.error('Failed to fetch users:', error)
   } finally {
@@ -2082,6 +2069,12 @@ const sortBy = (column: string) => {
     sortOrder.value = 'asc'
   }
   fetchUsers()
+}
+
+// Update user role inline from card dropdown
+const updateUserRoleInline = async (user: any, newRole: string) => {
+  if (user.role === newRole || user.id === currentUserId.value) return
+  await updateUserRole(user.id, newRole)
 }
 
 // Update user role

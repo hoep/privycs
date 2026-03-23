@@ -269,9 +269,9 @@ func (am *AuthMiddleware) RateLimitMiddleware(next http.HandlerFunc) http.Handle
 }
 
 // AuthRateLimitMiddleware implements stricter rate limiting for auth endpoints.
-// 15 requests per minute per IP to prevent brute force attacks.
+// 30 requests per minute per IP to prevent brute force attacks.
 func (am *AuthMiddleware) AuthRateLimitMiddleware(next http.HandlerFunc) http.HandlerFunc {
-	return am.rateLimitHandler(next, 15, time.Minute)
+	return am.rateLimitHandler(next, 30, time.Minute)
 }
 
 func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, window time.Duration) http.HandlerFunc {

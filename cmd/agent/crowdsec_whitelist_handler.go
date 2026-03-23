@@ -89,6 +89,15 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 		// Continue anyway - parser file is written
 	}
 
+	// Sync to bouncer exclude_cidrs (prevents bouncer from blocking whitelisted IPs)
+	bouncerUpdated := false
+	if err := w.syncWhitelistToBouncerExcludeCIDRs(syncCmd.Entries); err != nil {
+		logger.Warning("Bouncer exclude_cidrs sync failed: %v", err)
+	} else {
+		bouncerUpdated = true
+		logger.Debug("Bouncer exclude_cidrs updated successfully")
+	}
+
 	// Also sync to Suricata HOME_NET if Suricata is installed
 	suricataUpdated := false
 	if w.isSuricataInstalled() {
@@ -114,8 +123,8 @@ func (w *WebSocketAgent) handleWhitelistSync(data map[string]interface{}) error 
 		parserName:     parserName,
 	})
 
-	logger.Debug("Sync completed: syncID=%s, entries=%d, parser=%s, crowdsec=%t, suricata=%t",
-		syncCmd.SyncID, entriesWritten, parserName, crowdsecReloaded, suricataUpdated)
+	logger.Debug("Sync completed: syncID=%s, entries=%d, parser=%s, crowdsec=%t, bouncer=%t, suricata=%t",
+		syncCmd.SyncID, entriesWritten, parserName, crowdsecReloaded, bouncerUpdated, suricataUpdated)
 
 	// Update file watcher debounce window to prevent sync loop
 	// This prevents file watcher from detecting the file change we just made
@@ -264,6 +273,117 @@ func (w *WebSocketAgent) isSuricataInstalled() bool {
 	}
 
 	return strings.Contains(string(output), "suricata.service")
+}
+
+// syncWhitelistToBouncerExcludeCIDRs syncs whitelist entries to the CrowdSec
+// firewall bouncer's exclude_cidrs config. This prevents the bouncer from
+// adding whitelisted IPs to the ipset blacklist, even if a decision exists
+// (e.g. from CAPI community blocklists).
+//
+// The bouncer config is at /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml.
+// We read the file, update or insert the exclude_cidrs block, write it back,
+// and restart the bouncer service.
+func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistEntry) error {
+	const bouncerConfig = "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml"
+
+	// Extract CIDRs from entries
+	var cidrs []string
+	for _, entry := range entries {
+		cidr := entry.CIDRNotation
+		if cidr == "" {
+			cidr = entry.IPAddress
+		}
+		if cidr != "" {
+			cidrs = append(cidrs, cidr)
+		}
+	}
+
+	if len(cidrs) == 0 {
+		return nil
+	}
+
+	// Read current config
+	cmd := execCommand("cat", bouncerConfig)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("failed to read bouncer config: %w", err)
+	}
+
+	configLines := strings.Split(string(output), "\n")
+	var newLines []string
+	skipExcludeCidrs := false
+
+	// Remove existing exclude_cidrs block
+	for _, line := range configLines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "exclude_cidrs:" || trimmed == "# Privycs managed bouncer whitelist" {
+			skipExcludeCidrs = true
+			continue
+		}
+		if skipExcludeCidrs {
+			if strings.HasPrefix(trimmed, "- ") || trimmed == "" {
+				continue
+			}
+			skipExcludeCidrs = false
+		}
+		newLines = append(newLines, line)
+	}
+
+	// Find insertion point (after deny_log line)
+	insertIdx := -1
+	for i, line := range newLines {
+		if strings.HasPrefix(strings.TrimSpace(line), "deny_log:") {
+			insertIdx = i + 1
+			break
+		}
+	}
+	if insertIdx == -1 {
+		// Fallback: insert after deny_action
+		for i, line := range newLines {
+			if strings.HasPrefix(strings.TrimSpace(line), "deny_action:") {
+				insertIdx = i + 1
+				break
+			}
+		}
+	}
+	if insertIdx == -1 {
+		return fmt.Errorf("cannot find insertion point in bouncer config")
+	}
+
+	// Build exclude_cidrs block
+	var block []string
+	block = append(block, "# Privycs managed bouncer whitelist")
+	block = append(block, "exclude_cidrs:")
+	for _, cidr := range cidrs {
+		block = append(block, fmt.Sprintf("  - \"%s\"", cidr))
+	}
+
+	// Insert block
+	result := make([]string, 0, len(newLines)+len(block))
+	result = append(result, newLines[:insertIdx]...)
+	result = append(result, block...)
+	result = append(result, newLines[insertIdx:]...)
+
+	// Write back via temp file + sudo mv
+	newContent := strings.Join(result, "\n")
+	tempPath := fmt.Sprintf("/tmp/crowdsec-bouncer-%d.yaml", time.Now().Unix())
+	if err := writeFileWithSudo(tempPath, []byte(newContent), 0600); err != nil {
+		return fmt.Errorf("failed to write temp file: %w", err)
+	}
+
+	mvCmd := execCommand("mv", tempPath, bouncerConfig)
+	if err := mvCmd.Run(); err != nil {
+		return fmt.Errorf("failed to move config: %w", err)
+	}
+
+	// Restart bouncer to apply
+	restartCmd := execCommand("systemctl", "restart", "crowdsec-firewall-bouncer")
+	if err := restartCmd.Run(); err != nil {
+		logger.Warning("Failed to restart bouncer (config written but not applied): %v", err)
+	}
+
+	logger.Debug("Bouncer exclude_cidrs updated with %d entries", len(cidrs))
+	return nil
 }
 
 // syncWhitelistToSuricata syncs whitelist entries to Suricata HOME_NET

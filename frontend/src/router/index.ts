@@ -927,13 +927,14 @@ const routes: RouteRecordRaw[] = [
       title: 'Security Settings'
     }
   },
-  // API-only user landing page
+  // API-only user landing page (no sidebar, auth layout)
   {
     path: '/api-access',
     name: 'APIAccess',
     component: () => import('@/views/portal/APIAccessView.vue'),
     meta: {
       requiresAuth: true,
+      layout: 'auth',
       title: 'API Access'
     }
   },

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
 )
@@ -272,7 +273,16 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 		logger.Info("Suricata not installed - skipping HOME_NET sync")
 	}
 
-	logger.Info("Whitelist sync completed: crowdsec=%t, suricata=%t", crowdsecReloaded, suricataUpdated)
+	// Sync to bouncer exclude_cidrs (prevents bouncer from blocking whitelisted IPs)
+	bouncerUpdated := false
+	if err := sam.syncWhitelistToLocalBouncerExcludeCIDRs(entries); err != nil {
+		logger.Warning("Failed to sync whitelist to bouncer exclude_cidrs: %v", err)
+	} else {
+		bouncerUpdated = true
+		logger.Info("Successfully synchronized whitelist to bouncer exclude_cidrs")
+	}
+
+	logger.Info("Whitelist sync completed: crowdsec=%t, suricata=%t, bouncer=%t", crowdsecReloaded, suricataUpdated, bouncerUpdated)
 	return nil
 }
 
@@ -621,4 +631,113 @@ func (sam *SystemAgentManager) updateHomeNetInYAML(yamlContent, homeNet string) 
 	}
 
 	return strings.Join(lines, "\n"), nil
+}
+
+// syncWhitelistToLocalBouncerExcludeCIDRs updates the CrowdSec firewall bouncer
+// config with exclude_cidrs from the whitelist entries.
+func (sam *SystemAgentManager) syncWhitelistToLocalBouncerExcludeCIDRs(entries []LocalWhitelistEntry) error {
+	const bouncerConfig = "/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml"
+
+	// Extract CIDRs
+	var cidrs []string
+	for _, entry := range entries {
+		cidr := entry.CIDRNotation
+		if cidr == "" {
+			cidr = entry.IPAddress
+		}
+		if cidr != "" {
+			cidrs = append(cidrs, cidr)
+		}
+	}
+
+	if len(cidrs) == 0 {
+		return nil
+	}
+
+	// Read current config
+	data, err := os.ReadFile(bouncerConfig)
+	if err != nil {
+		// Try with sudo
+		cmd := exec.Command("sudo", "cat", bouncerConfig)
+		out, cmdErr := cmd.CombinedOutput()
+		if cmdErr != nil {
+			return fmt.Errorf("failed to read bouncer config: %w", err)
+		}
+		data = out
+	}
+
+	configLines := strings.Split(string(data), "\n")
+	var newLines []string
+	skipExcludeCidrs := false
+
+	// Remove existing exclude_cidrs block
+	for _, line := range configLines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "exclude_cidrs:" || trimmed == "# Privycs managed bouncer whitelist" {
+			skipExcludeCidrs = true
+			continue
+		}
+		if skipExcludeCidrs {
+			if strings.HasPrefix(trimmed, "- ") || trimmed == "" {
+				continue
+			}
+			skipExcludeCidrs = false
+		}
+		newLines = append(newLines, line)
+	}
+
+	// Find insertion point (after deny_log line)
+	insertIdx := -1
+	for i, line := range newLines {
+		if strings.HasPrefix(strings.TrimSpace(line), "deny_log:") {
+			insertIdx = i + 1
+			break
+		}
+	}
+	if insertIdx == -1 {
+		for i, line := range newLines {
+			if strings.HasPrefix(strings.TrimSpace(line), "deny_action:") {
+				insertIdx = i + 1
+				break
+			}
+		}
+	}
+	if insertIdx == -1 {
+		return fmt.Errorf("cannot find insertion point in bouncer config")
+	}
+
+	// Build exclude_cidrs block
+	var block []string
+	block = append(block, "# Privycs managed bouncer whitelist")
+	block = append(block, "exclude_cidrs:")
+	for _, cidr := range cidrs {
+		block = append(block, fmt.Sprintf("  - \"%s\"", cidr))
+	}
+
+	// Insert
+	result := make([]string, 0, len(newLines)+len(block))
+	result = append(result, newLines[:insertIdx]...)
+	result = append(result, block...)
+	result = append(result, newLines[insertIdx:]...)
+
+	// Write via temp + sudo mv
+	newContent := strings.Join(result, "\n")
+	tempPath := fmt.Sprintf("/tmp/crowdsec-bouncer-%d.yaml", time.Now().Unix())
+	if err := os.WriteFile(tempPath, []byte(newContent), 0600); err != nil {
+		return fmt.Errorf("failed to write temp file: %w", err)
+	}
+
+	mvCmd := exec.Command("sudo", "mv", tempPath, bouncerConfig)
+	if err := mvCmd.Run(); err != nil {
+		return fmt.Errorf("failed to move bouncer config: %w", err)
+	}
+
+	// Restart bouncer
+	restartCmd := exec.Command("sudo", "systemctl", "restart", "crowdsec-firewall-bouncer")
+	if err := restartCmd.Run(); err != nil {
+		logger.Warning("Failed to restart bouncer: %v", err)
+	}
+
+	logger.Info("Bouncer exclude_cidrs updated with %d entries", len(cidrs))
+	return nil
 }
