@@ -44,7 +44,8 @@ import {
   GlobeAltIcon,
   SignalIcon,
   ComputerDesktopIcon,
-  ClipboardDocumentCheckIcon
+  ClipboardDocumentCheckIcon,
+  KeyIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -101,6 +102,12 @@ const sections = [
     name: 'DB Maintenance',
     icon: WrenchIcon,
     to: '/settings/maintenance'
+  },
+  {
+    id: 'encryption',
+    name: 'Encryption',
+    icon: KeyIcon,
+    to: '/settings/encryption'
   },
   {
     id: 'nat-traversal',

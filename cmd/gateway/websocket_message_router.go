@@ -364,6 +364,13 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 			go g.writeTrafficFlows(agent.ID, flows)
 		}
 
+	case "mtu_discovery_progress", "mtu_discovery_result", "mtu_discovery_complete":
+		// Forward MTU discovery updates to browser WebSocket clients
+		g.BroadcastToFrontendClients(map[string]interface{}{
+			"type": msg.Type,
+			"data": msg.Data,
+		})
+
 	default:
 		if msg.Type == "overlay_shield_metrics" {
 			log.Printf("[DEFAULT] FELL TO DEFAULT! Message type: '%s' from agent %s", msg.Type, agent.ID)

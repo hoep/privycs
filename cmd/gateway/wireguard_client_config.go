@@ -318,7 +318,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Decrypt preshared key if present
+	// Decrypt preshared key if present (non-fatal -- config works without PSK)
 	if presharedKeyEncrypted != nil && *presharedKeyEncrypted != "" {
 		// Try to decrypt with Agent Key first (for keys encrypted by Agent Monitor)
 		decryptedPSK, err := g.agentKeyManager.DecryptWithAgentKey(agentID, *presharedKeyEncrypted)
@@ -326,12 +326,14 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			// Fallback: try Gateway Master Key (for imported keys)
 			decryptedPSK, err = g.agentKeyManager.decryptKey(*presharedKeyEncrypted)
 			if err != nil {
-				log.Printf("[ERROR] Failed to decrypt preshared key with both agent and master key: %v", err)
-				http.Error(w, `{"error":"failed to decrypt preshared key"}`, http.StatusInternalServerError)
-				return
+				log.Printf("[WARNING] Failed to decrypt preshared key (skipping PSK in config): %v", err)
+				// Continue without PSK -- config still works, just without preshared key
+			} else {
+				config.PresharedKey = &decryptedPSK
 			}
+		} else {
+			config.PresharedKey = &decryptedPSK
 		}
-		config.PresharedKey = &decryptedPSK
 	}
 
 	// Use DNS servers from agent configuration (preferred) or interface fallback

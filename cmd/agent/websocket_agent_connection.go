@@ -407,6 +407,8 @@ func (w *WebSocketAgent) messageHandler() {
 			go w.handlePostureEnforcement(msg)
 		case "traffic_flow_config":
 			go w.handleTrafficFlowConfig(msg)
+		case "mtu_discovery_start":
+			go w.handleMTUDiscovery(msg.Data)
 		default:
 			logger.Debug("Unknown message type from gateway: %s", msg.Type)
 		}

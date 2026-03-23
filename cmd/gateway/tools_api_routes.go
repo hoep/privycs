@@ -145,6 +145,44 @@ func (g *Gateway) registerToolsRoutes(router *mux.Router, authMiddleware *AuthMi
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleAppleIPRanges))))).Methods("GET", "OPTIONS")
+
+	// Encryption Management
+	router.HandleFunc("/api/v1/settings/encryption",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleGetEncryptionStatus))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/settings/encryption/generate-key",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleGenerateKey))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/settings/encryption/master-key",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleChangeMasterKey))))).Methods("PUT", "OPTIONS")
+
+	router.HandleFunc("/api/v1/settings/encryption/re-read-keys",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleReReadKeysFromAgents))))).Methods("POST", "OPTIONS")
+
+	// MTU Discovery
+	router.HandleFunc("/api/v1/tools/mtu-discovery/{agent_id}/start",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleMTUDiscoveryStart))))).Methods("POST", "OPTIONS")
+
+	router.HandleFunc("/api/v1/tools/mtu-discovery/{agent_id}/interfaces",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleMTUDiscoveryInterfaces))))).Methods("GET", "OPTIONS")
 }
 
 // HandleM365Endpoints fetches Microsoft 365 endpoints from the official API

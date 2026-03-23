@@ -770,18 +770,15 @@ const routes: RouteRecordRaw[] = [
   // Tools
   {
     path: '/tools',
-    redirect: '/tools/subnet-calculator',
-    meta: {
-      requiresAuth: true
-    }
+    redirect: '/tools/subnet-calculator'
   },
   {
-    path: '/tools/subnet-calculator',
-    name: 'SubnetCalculator',
-    component: () => import('@/views/tools/SubnetCalculatorView.vue'),
+    path: '/tools/:tab(subnet-calculator|mtu-discovery)',
+    name: 'Tools',
+    component: () => import('@/views/tools/ToolsView.vue'),
     meta: {
       requiresAuth: true,
-      title: 'Subnet Calculator'
+      title: 'Tools'
     }
   },
   // Settings (Unified Settings)
@@ -855,6 +852,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settings-maintenance',
             component: () => import('@/views/settings/DatabaseMaintenance.vue'),
             meta: { requiresAuth: true, title: 'Database Maintenance' }
+          },
+          {
+            path: 'encryption',
+            name: 'settings-encryption',
+            component: () => import('@/views/settings/EncryptionSettings.vue'),
+            meta: { requiresAuth: true, title: 'Encryption' }
           },
           {
             path: 'updates',

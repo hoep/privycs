@@ -1,0 +1,293 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// MTUDiscoveryRequest is sent from gateway to agent
+type MTUDiscoveryRequest struct {
+	RequestID string               `json:"request_id"`
+	Targets   []MTUDiscoveryTarget `json:"targets"`
+}
+
+// MTUDiscoveryTarget describes what to test
+type MTUDiscoveryTarget struct {
+	ID        string `json:"id"`         // unique ID for this target
+	Name      string `json:"name"`       // display name
+	TargetIP  string `json:"target_ip"`  // IP to ping
+	Namespace string `json:"namespace"`  // network namespace (empty = host)
+	SourceIF  string `json:"source_if"`  // source interface (optional)
+	IPv6      bool   `json:"ipv6"`       // use ping6
+	ConfigMTU int    `json:"config_mtu"` // currently configured MTU
+}
+
+// MTUDiscoveryProgress is sent back per step
+type MTUDiscoveryProgress struct {
+	RequestID  string `json:"request_id"`
+	TargetID   string `json:"target_id"`
+	Step       int    `json:"step"`
+	TotalSteps int    `json:"total_steps"`
+	TestingMTU int    `json:"testing_mtu"`
+	Success    bool   `json:"success"`
+	Message    string `json:"message"`
+}
+
+// MTUDiscoveryResult is the final result per target
+type MTUDiscoveryResult struct {
+	RequestID     string `json:"request_id"`
+	TargetID      string `json:"target_id"`
+	Name          string `json:"name"`
+	DiscoveredMTU int    `json:"discovered_mtu"`
+	ConfigMTU     int    `json:"config_mtu"`
+	Delta         int    `json:"delta"`
+	Status        string `json:"status"` // optimal, acceptable, problematic, failed
+	Duration      int    `json:"duration_ms"`
+	Error         string `json:"error,omitempty"`
+}
+
+// handleMTUDiscovery processes MTU discovery commands from gateway
+func (w *WebSocketAgent) handleMTUDiscovery(data map[string]interface{}) {
+	jsonData, err := json.Marshal(data)
+	if err != nil {
+		logger.Error("Failed to marshal MTU discovery request: %v", err)
+		return
+	}
+
+	var req MTUDiscoveryRequest
+	if err := json.Unmarshal(jsonData, &req); err != nil {
+		logger.Error("Failed to parse MTU discovery request: %v", err)
+		return
+	}
+
+	logger.Info("MTU Discovery: starting %d targets (request=%s)", len(req.Targets), req.RequestID)
+
+	// Process targets with limited concurrency
+	sem := make(chan struct{}, 5)
+	for _, target := range req.Targets {
+		sem <- struct{}{}
+		go func(t MTUDiscoveryTarget) {
+			defer func() { <-sem }()
+			w.discoverMTU(req.RequestID, t)
+		}(target)
+	}
+	// Wait for all to finish
+	for i := 0; i < cap(sem); i++ {
+		sem <- struct{}{}
+	}
+
+	// Send completion
+	w.sendMessage(GatewayMessage{
+		Type: "mtu_discovery_complete",
+		Data: map[string]interface{}{
+			"request_id": req.RequestID,
+		},
+	})
+}
+
+// discoverMTU performs binary search PMTU discovery for a single target
+func (w *WebSocketAgent) discoverMTU(requestID string, target MTUDiscoveryTarget) {
+	start := time.Now()
+
+	// Determine search range
+	minMTU := 576
+	maxMTU := 1500
+	if target.IPv6 {
+		minMTU = 1280
+	}
+
+	headerSize := 28 // IPv4: 20 IP + 8 ICMP
+	if target.IPv6 {
+		headerSize = 48 // IPv6: 40 IP + 8 ICMPv6
+	}
+
+	totalSteps := 0
+	for diff := maxMTU - minMTU; diff > 1; diff /= 2 {
+		totalSteps++
+	}
+
+	step := 0
+	for maxMTU-minMTU > 1 {
+		mid := (minMTU + maxMTU) / 2
+		step++
+		payloadSize := mid - headerSize
+
+		success := w.pingWithSize(target, payloadSize)
+
+		// Send progress
+		progressData, _ := json.Marshal(MTUDiscoveryProgress{
+			RequestID:  requestID,
+			TargetID:   target.ID,
+			Step:       step,
+			TotalSteps: totalSteps,
+			TestingMTU: mid,
+			Success:    success,
+			Message:    fmt.Sprintf("Testing %d... %s", mid, map[bool]string{true: "OK", false: "Fragmented"}[success]),
+		})
+		var progressMap map[string]interface{}
+		json.Unmarshal(progressData, &progressMap)
+		w.sendMessage(GatewayMessage{
+			Type: "mtu_discovery_progress",
+			Data: progressMap,
+		})
+
+		if success {
+			minMTU = mid
+		} else {
+			maxMTU = mid
+		}
+	}
+
+	discoveredMTU := minMTU
+	delta := discoveredMTU - target.ConfigMTU
+	status := "optimal"
+	if discoveredMTU < 1280 {
+		status = "problematic"
+	} else if discoveredMTU < 1420 {
+		status = "acceptable"
+	}
+
+	duration := int(time.Since(start).Milliseconds())
+
+	logger.Info("MTU Discovery: %s -> %d (config=%d, delta=%+d, status=%s, %dms)",
+		target.Name, discoveredMTU, target.ConfigMTU, delta, status, duration)
+
+	resultData, _ := json.Marshal(MTUDiscoveryResult{
+		RequestID:     requestID,
+		TargetID:      target.ID,
+		Name:          target.Name,
+		DiscoveredMTU: discoveredMTU,
+		ConfigMTU:     target.ConfigMTU,
+		Delta:         delta,
+		Status:        status,
+		Duration:      duration,
+	})
+	var resultMap map[string]interface{}
+	json.Unmarshal(resultData, &resultMap)
+	w.sendMessage(GatewayMessage{
+		Type: "mtu_discovery_result",
+		Data: resultMap,
+	})
+}
+
+// pingWithSize sends a single ping with DF bit and specific payload size
+func (w *WebSocketAgent) pingWithSize(target MTUDiscoveryTarget, payloadSize int) bool {
+	pingCmd := "ping"
+	if target.IPv6 {
+		pingCmd = "ping6"
+	}
+
+	args := []string{"-M", "do", "-s", strconv.Itoa(payloadSize), "-c", "1", "-W", "2", target.TargetIP}
+
+	var cmd *exec.Cmd
+	if target.Namespace != "" {
+		// Ping inside network namespace
+		nsArgs := append([]string{"ip", "netns", "exec", target.Namespace, pingCmd}, args...)
+		cmd = execCommand(nsArgs[0], nsArgs[1:]...)
+	} else if target.SourceIF != "" {
+		// Ping from specific interface
+		args = append([]string{"-I", target.SourceIF}, args...)
+		cmd = execCommand(pingCmd, args...)
+	} else {
+		cmd = execCommand(pingCmd, args...)
+	}
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		outStr := strings.ToLower(string(output))
+		// "Frag needed" or "too long" = MTU too large
+		if strings.Contains(outStr, "frag needed") || strings.Contains(outStr, "too long") ||
+			strings.Contains(outStr, "message too long") || strings.Contains(outStr, "packet too big") {
+			return false
+		}
+		// Timeout or other error = consider as fragmentation issue
+		return false
+	}
+	return true
+}
+
+// handleReadWireGuardPresharedKeys reads PSKs from running WireGuard interfaces
+func (w *WebSocketAgent) handleReadWireGuardPresharedKeys(msg GatewayMessage) {
+	iface, _ := msg.Data["args"].(map[string]interface{})
+	if iface == nil {
+		iface = msg.Data
+	}
+	interfaceName, _ := iface["interface"].(string)
+	if interfaceName == "" {
+		if args, ok := msg.Data["args"].(map[string]interface{}); ok {
+			interfaceName, _ = args["interface"].(string)
+		}
+	}
+
+	logger.Info("Reading PSKs from interface %s", interfaceName)
+
+	cmd := execCommand("wg", "show", interfaceName, "preshared-keys")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		logger.Error("Failed to read PSKs from %s: %v", interfaceName, err)
+		w.sendMessage(GatewayMessage{
+			Type:      "response",
+			RequestID: msg.RequestID,
+			Data: map[string]interface{}{
+				"success": false,
+				"error":   fmt.Sprintf("wg show failed: %v", err),
+			},
+		})
+		return
+	}
+
+	pskMap := make(map[string]interface{})
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) == 2 && parts[1] != "(none)" && parts[1] != "" {
+			pskMap[parts[0]] = strings.TrimSpace(parts[1])
+		}
+	}
+
+	logger.Info("Read %d PSKs from %s", len(pskMap), interfaceName)
+	w.sendMessage(GatewayMessage{
+		Type:      "response",
+		RequestID: msg.RequestID,
+		Data: map[string]interface{}{
+			"success":        true,
+			"preshared_keys": pskMap,
+		},
+	})
+}
+
+// readWireGuardPresharedKeysCommand reads PSKs via command dispatch (returns CommandResult)
+func (w *WebSocketAgent) readWireGuardPresharedKeysCommand(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	if interfaceName == "" {
+		return &CommandResult{Success: false, Error: "interface name required"}
+	}
+
+	cmd := execCommand("wg", "show", interfaceName, "preshared-keys")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("wg show failed: %v", err)}
+	}
+
+	pskMap := make(map[string]interface{})
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		parts := strings.SplitN(line, "\t", 2)
+		if len(parts) == 2 && parts[1] != "(none)" && strings.TrimSpace(parts[1]) != "" {
+			pskMap[parts[0]] = strings.TrimSpace(parts[1])
+		}
+	}
+
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"preshared_keys": pskMap,
+			"interface":      interfaceName,
+			"count":          len(pskMap),
+		},
+	}
+}

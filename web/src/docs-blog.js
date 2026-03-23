@@ -1,6 +1,23 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'subnet-calculator',
+    title: 'The Subnet Calculator That Actually Understands Split Tunneling',
+    date: '2026-03-23',
+    category: 'Tools',
+    readTime: '8 min',
+    excerpt: 'CIDR exclusion math, live cloud provider IP feeds, WireGuard and OpenVPN output, platform-specific bypass scripts. Built into the dashboard, not a separate tool.',
+    image: '/privycs-2.png',
+  },
+  {
+    slug: 'self-service-portal',
+    title: 'User Self-Service: VPN Access Without the Admin Dashboard',
+    date: '2026-03-23',
+    category: 'Platform',
+    readTime: '6 min',
+    excerpt: 'Three roles, three experiences. Admins manage infrastructure. Users download configs and manage devices. API accounts get a token. Nobody waits on anyone else.',
+  },
+  {
     slug: 'interface-migration-clone',
     title: 'Clone or Move Any VPN Interface Between Servers in One Click',
     date: '2026-03-22',
