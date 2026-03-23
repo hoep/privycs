@@ -1,8 +1,7 @@
 <template>
-  <div class="min-h-screen bg-background">
+  <div>
     <PortalSidebar />
-    <div class="lg:pl-64">
-      <div class="max-w-4xl mx-auto px-6 py-8">
+    <div class="max-w-5xl mx-auto px-6 py-8">
         <h1 class="text-2xl font-bold text-text mb-6">Security Settings</h1>
 
         <!-- Change Password -->
@@ -51,7 +50,6 @@
             </div>
           </div>
         </div>
-      </div>
     </div>
   </div>
 </template>

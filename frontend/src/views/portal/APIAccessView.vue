@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-background flex items-center justify-center p-6">
+  <div class="flex items-center justify-center p-6" style="min-height: calc(100vh - 80px)">
     <div class="max-w-lg w-full bg-surface border border-border rounded-2xl p-8 text-center">
       <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
         <CommandLineIcon class="w-8 h-8 text-primary-600" />

@@ -362,7 +362,7 @@ func (sam *SystemAgentManager) generateWhitelistParserYAML(entries []LocalWhitel
 
 	if len(entries) == 0 {
 		// Empty whitelist - match nothing
-		sb.WriteString("    - \"evt.Parsed.source_ip == '255.255.255.255'\"\n")
+		sb.WriteString("    - \"evt.Meta.source_ip == '255.255.255.255'\"\n")
 	} else {
 		// Add all whitelist entries
 		for _, entry := range entries {
@@ -377,7 +377,7 @@ func (sam *SystemAgentManager) generateWhitelistParserYAML(entries []LocalWhitel
 			// Add comment above expression
 			sb.WriteString(fmt.Sprintf("    # %s\n", reason))
 			// Add expression for this CIDR
-			sb.WriteString(fmt.Sprintf("    - \"IpInRange(evt.Parsed.source_ip, '%s')\"\n", cidr))
+			sb.WriteString(fmt.Sprintf("    - \"IpInRange(evt.Meta.source_ip, '%s')\"\n", cidr))
 		}
 	}
 

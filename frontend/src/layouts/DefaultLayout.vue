@@ -2,13 +2,14 @@
   <div class="flex h-screen overflow-hidden">
     <!-- Mobile backdrop -->
     <div
-      v-if="!sidebarCollapsed && isMobile"
+      v-if="!sidebarCollapsed && isMobile && !hideSidebar"
       @click="toggleSidebar"
       class="fixed inset-0 bg-black bg-opacity-50 z-20 lg:hidden"
     ></div>
 
-    <!-- Sidebar -->
+    <!-- Sidebar (hidden for portal/api routes) -->
     <Sidebar
+      v-if="!hideSidebar"
       :collapsed="sidebarCollapsed"
       :is-mobile="isMobile"
       @toggle="toggleSidebar"
@@ -18,9 +19,9 @@
     <div
       class="flex-1 flex flex-col overflow-hidden transition-all duration-300 ease-in-out"
       :class="{
-        'ml-0': isMobile,
-        'ml-16': !isMobile && sidebarCollapsed,
-        'ml-64': !isMobile && !sidebarCollapsed
+        'ml-0': isMobile || hideSidebar,
+        'ml-16': !isMobile && !hideSidebar && sidebarCollapsed,
+        'ml-64': !isMobile && !hideSidebar && !sidebarCollapsed
       }"
     >
       <!-- Top Header -->
@@ -38,7 +39,7 @@
               <Bars3Icon class="h-5 w-5 text-text-secondary" />
             </button>
 
-            <Breadcrumbs />
+            <Breadcrumbs v-if="!hideSidebar" />
           </div>
 
           <!-- Right side - User menu and theme toggle -->
@@ -53,8 +54,9 @@
               <MoonIcon v-else class="h-5 w-5 text-text-secondary" />
             </button>
 
-            <!-- Alerts Notifications -->
+            <!-- Alerts Notifications (admin only) -->
             <router-link
+              v-if="!hideSidebar"
               to="/alerts"
               class="p-2 rounded-md hover:bg-surface-secondary transition-colors relative"
               aria-label="Security Alerts"
@@ -92,7 +94,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import {
   Bars3Icon,
   SunIcon,
@@ -110,6 +113,11 @@ import { useWebSocket } from '@/composables/useWebSocket'
 
 // Initialize inactivity detector
 useInactivityDetector()
+
+const route = useRoute()
+
+// Hide sidebar for portal and API routes
+const hideSidebar = computed(() => !!route.meta.hideSidebar)
 
 // Auth store
 const authStore = useAuthStore()
@@ -212,8 +220,10 @@ onMounted(() => {
     }
   }
 
-  // Load security alerts count
-  loadSecurityAlertsCount()
+  // Load security alerts count (admin only)
+  if (!hideSidebar.value) {
+    loadSecurityAlertsCount()
+  }
 
   // Subscribe to WebSocket alert count updates
   const unsubscribeAlertCount = on('security_alert_count_update', (data) => {

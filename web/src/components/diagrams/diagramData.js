@@ -1,0 +1,255 @@
+// ============================================================================
+// ARCHITECTURE FLOW DIAGRAMS
+// All diagrams normalized to 800px width for consistent rendering
+// ============================================================================
+
+// 1. tech-connect: Connect Client Enrollment Flow
+export const connectEnrollFlow = {
+  width: 800, height: 340,
+  nodes: [
+    { id: 'enroll', x: 300, y: 10, w: 200, h: 36, label: 'privycs-connect enroll', variant: 'primary', fontSize: 12 },
+    { id: 'post', x: 300, y: 60, w: 200, h: 36, label: 'POST /connect/enroll', variant: 'secondary', fontSize: 12 },
+    { id: 'validate', x: 300, y: 110, w: 200, h: 36, label: 'Validate Token', fontSize: 12 },
+    { id: 'allocate', x: 300, y: 160, w: 200, h: 36, label: 'Allocate IP + Keys', fontSize: 12 },
+    { id: 'peer', x: 300, y: 210, w: 200, h: 36, label: 'Create Peer + JWT', variant: 'accent', fontSize: 12 },
+    { id: 'save', x: 300, y: 260, w: 200, h: 36, label: 'Save Config Files', fontSize: 12 },
+    { id: 'up', x: 300, y: 310, w: 200, h: 36, label: 'wg-quick up', variant: 'primary', fontSize: 12 },
+  ],
+  edges: [
+    { path: 'M400,46 L400,60', primary: true },
+    { path: 'M400,96 L400,110' },
+    { path: 'M400,146 L400,160' },
+    { path: 'M400,196 L400,210' },
+    { path: 'M400,246 L400,260' },
+    { path: 'M400,296 L400,310', primary: true },
+  ]
+}
+
+// 4. tech-architecture: System Overview
+export const systemOverview = {
+  width: 800, height: 340,
+  nodes: [
+    { id: 'browser', x: 310, y: 10, w: 180, h: 38, label: 'Browser', subtitle: 'Vue 3 SPA', variant: 'secondary', fontSize: 12 },
+    { id: 'gateway', x: 310, y: 90, w: 180, h: 42, label: 'Gateway', variant: 'primary', fontSize: 13 },
+    { id: 'db', x: 580, y: 90, w: 140, h: 42, label: 'PostgreSQL', variant: 'accent', shape: 'database', fontSize: 12 },
+    { id: 'agentA', x: 60, y: 200, w: 180, h: 38, label: 'Agent A', subtitle: 'WireGuard', variant: 'primary', fontSize: 12 },
+    { id: 'agentB', x: 310, y: 200, w: 180, h: 38, label: 'Agent B', subtitle: 'OpenVPN', variant: 'warning', fontSize: 12 },
+    { id: 'agentC', x: 560, y: 200, w: 180, h: 38, label: 'Agent C', subtitle: 'IPSec', variant: 'danger', fontSize: 12 },
+    { id: 'connect', x: 60, y: 290, w: 180, h: 38, label: 'Privycs Connect', variant: 'secondary', fontSize: 12 },
+  ],
+  edges: [
+    { path: 'M400,48 L400,90', label: 'HTTPS + WS', labelX: 440, labelY: 72, primary: true },
+    { path: 'M490,111 L580,111', label: 'SQL', labelX: 535, labelY: 104 },
+    { path: 'M350,132 L150,200', label: 'TLS WS', labelX: 220, labelY: 168, primary: true },
+    { path: 'M400,132 L400,200', primary: true },
+    { path: 'M450,132 L650,200', label: 'TLS WS', labelX: 580, labelY: 168, primary: true },
+    { path: 'M150,238 L150,290', label: 'WireGuard', labelX: 195, labelY: 268, dashed: true },
+    { path: 'M200,309 L350,132', label: 'Enroll', labelX: 255, labelY: 225, dashed: true },
+  ]
+}
+
+// 6. tech-architecture: Aggregation Pipeline
+export const aggregationPipeline = {
+  width: 800, height: 120,
+  nodes: [
+    { id: 'raw', x: 20, y: 35, w: 160, h: 42, label: 'Raw Data', subtitle: '6-24h', variant: 'danger', fontSize: 12 },
+    { id: '1min', x: 220, y: 35, w: 160, h: 42, label: '1-Min Buckets', subtitle: '7 days', variant: 'warning', fontSize: 12 },
+    { id: '5min', x: 420, y: 35, w: 160, h: 42, label: '5-Min Buckets', subtitle: '30 days', variant: 'secondary', fontSize: 12 },
+    { id: 'hourly', x: 620, y: 35, w: 160, h: 42, label: 'Hourly Buckets', subtitle: '365 days', variant: 'primary', fontSize: 12 },
+  ],
+  edges: [
+    { path: 'M180,56 L220,56', label: 'SUM/AVG', labelX: 200, labelY: 28, primary: true },
+    { path: 'M380,56 L420,56', label: 'Aggregate', labelX: 400, labelY: 28, primary: true },
+    { path: 'M580,56 L620,56', label: 'Aggregate', labelX: 600, labelY: 28, primary: true },
+  ]
+}
+
+// 7. overlay-privacy: Privacy Overlay Traffic Flow
+export const overlayPrivacyFlow = {
+  width: 800, height: 280,
+  nodes: [
+    { id: 'client', x: 300, y: 10, w: 200, h: 36, label: 'Client Device', variant: 'secondary', fontSize: 12 },
+    { id: 'agent', x: 300, y: 70, w: 200, h: 36, label: 'Privycs Agent', variant: 'primary', fontSize: 12 },
+    { id: 'ns', x: 300, y: 130, w: 200, h: 36, label: 'Network Namespace', variant: 'accent', fontSize: 12 },
+    { id: 'provider', x: 300, y: 190, w: 200, h: 36, label: 'VPN Provider Exit', variant: 'warning', fontSize: 12 },
+    { id: 'internet', x: 300, y: 250, w: 200, h: 36, label: 'Destination', fontSize: 12 },
+  ],
+  edges: [
+    { path: 'M400,46 L400,70', label: 'WireGuard Tunnel', labelX: 400, labelY: 62, primary: true },
+    { path: 'M400,106 L400,130', label: 'Policy Routing', labelX: 400, labelY: 122 },
+    { path: 'M400,166 L400,190', label: 'Provider Tunnel', labelX: 400, labelY: 182 },
+    { path: 'M400,226 L400,250', label: 'Provider IP', labelX: 400, labelY: 242, dashed: true },
+  ]
+}
+
+// 8. tech-agent: Agent Startup Sequence
+export const agentStartupFlow = {
+  width: 800, height: 320,
+  nodes: [
+    { id: 'main', x: 330, y: 10, w: 140, h: 36, label: 'main()', variant: 'primary', fontSize: 12 },
+    { id: 'config', x: 330, y: 56, w: 140, h: 36, label: 'Load Config', fontSize: 12 },
+    { id: 'ws', x: 330, y: 102, w: 140, h: 36, label: 'Start WebSocket', variant: 'secondary', fontSize: 12 },
+    { id: 'mon', x: 330, y: 148, w: 140, h: 36, label: 'Start Monitoring', fontSize: 12 },
+    // Goroutines
+    { id: 'cs', x: 15, y: 210, w: 95, h: 32, label: 'CrowdSec', subtitle: '5min', variant: 'danger', fontSize: 10 },
+    { id: 'sur', x: 120, y: 210, w: 95, h: 32, label: 'Suricata', subtitle: 'RT', variant: 'danger', fontSize: 10 },
+    { id: 'sec', x: 225, y: 210, w: 95, h: 32, label: 'Security', subtitle: '10s', variant: 'warning', fontSize: 10 },
+    { id: 'wgk', x: 330, y: 210, w: 95, h: 32, label: 'WG Kernel', subtitle: '5s', variant: 'primary', fontSize: 10 },
+    { id: 'shield', x: 435, y: 210, w: 95, h: 32, label: 'Shield', subtitle: '30s', variant: 'accent', fontSize: 10 },
+    { id: 'posture', x: 540, y: 210, w: 95, h: 32, label: 'Posture', subtitle: '5min', variant: 'secondary', fontSize: 10 },
+    { id: 'traffic', x: 645, y: 210, w: 95, h: 32, label: 'Traffic', subtitle: '60s', fontSize: 10 },
+    // Wait + shutdown
+    { id: 'wait', x: 300, y: 265, w: 200, h: 36, label: 'Wait SIGINT/SIGTERM', variant: 'warning', fontSize: 12 },
+    { id: 'shutdown', x: 300, y: 315, w: 200, h: 36, label: 'Graceful Shutdown', variant: 'danger', fontSize: 12 },
+  ],
+  edges: [
+    { path: 'M400,46 L400,56', primary: true },
+    { path: 'M400,92 L400,102', primary: true },
+    { path: 'M400,138 L400,148' },
+    // Fan out from monitoring
+    { path: 'M350,184 L62,210' },
+    { path: 'M360,184 L167,210' },
+    { path: 'M380,184 L272,210' },
+    { path: 'M400,184 L377,210' },
+    { path: 'M420,184 L482,210' },
+    { path: 'M440,184 L587,210' },
+    { path: 'M450,184 L692,210' },
+    // Converge
+    { path: 'M400,242 L400,265', dashed: true },
+    { path: 'M400,301 L400,315', primary: true },
+  ]
+}
+
+// 9. tech-gateway: Gateway Message Router
+export const gatewayMessageRouter = {
+  width: 800, height: 300,
+  nodes: [
+    { id: 'agent', x: 10, y: 115, w: 130, h: 42, label: 'Agent WebSocket', variant: 'primary', fontSize: 11 },
+    { id: 'pre', x: 175, y: 115, w: 120, h: 42, label: 'Pre-Processing', fontSize: 11 },
+    { id: 'switch', x: 335, y: 105, w: 100, h: 60, label: 'msg.Type', subtitle: 'switch', variant: 'warning', shape: 'diamond', fontSize: 11 },
+    // Handlers
+    { id: 'mw', x: 490, y: 10, w: 120, h: 34, label: 'Metric Writer', variant: 'secondary', fontSize: 10 },
+    { id: 'ph', x: 490, y: 56, w: 120, h: 34, label: 'Peer Handler', variant: 'primary', fontSize: 10 },
+    { id: 'sh', x: 490, y: 102, w: 120, h: 34, label: 'Security Handler', variant: 'danger', fontSize: 10 },
+    { id: 'posth', x: 490, y: 148, w: 120, h: 34, label: 'Posture Handler', variant: 'accent', fontSize: 10 },
+    { id: 'rh', x: 490, y: 194, w: 120, h: 34, label: 'Routing Handler', variant: 'warning', fontSize: 10 },
+    { id: 'other', x: 490, y: 240, w: 120, h: 34, label: '75+ more...', fontSize: 10 },
+    // Outputs
+    { id: 'db', x: 670, y: 50, w: 110, h: 44, label: 'PostgreSQL', variant: 'accent', shape: 'database', fontSize: 10 },
+    { id: 'bc', x: 670, y: 140, w: 110, h: 34, label: 'Browser WS', variant: 'secondary', fontSize: 10 },
+    { id: 'notif', x: 670, y: 200, w: 110, h: 34, label: 'Notifications', variant: 'danger', fontSize: 10 },
+  ],
+  edges: [
+    { path: 'M140,136 L175,136', primary: true },
+    { path: 'M295,136 L335,136' },
+    { path: 'M435,115 L490,27', label: 'metrics', labelX: 458, labelY: 60 },
+    { path: 'M435,125 L490,73', label: 'peer', labelX: 458, labelY: 95 },
+    { path: 'M435,136 L490,119' },
+    { path: 'M435,145 L490,165' },
+    { path: 'M435,150 L490,211' },
+    { path: 'M435,158 L490,257', dashed: true },
+    // To outputs
+    { path: 'M610,27 L670,65' },
+    { path: 'M610,73 L670,75' },
+    { path: 'M610,73 L670,152', dashed: true },
+    { path: 'M610,119 L670,85' },
+    { path: 'M610,119 L670,210', dashed: true },
+  ]
+}
+
+// ============================================================================
+// SEQUENCE DIAGRAMS
+// ============================================================================
+
+// 2. tech-connect: Enrollment Sequence Detail
+export const connectEnrollSequence = {
+  width: 800, height: 480,
+  actorW: 100,
+  actors: [
+    { label: 'Admin' },
+    { label: 'Gateway', primary: true },
+    { label: 'PostgreSQL' },
+    { label: 'Agent' },
+    { label: 'Connect Client' },
+  ],
+  messages: [
+    { from: 0, to: 1, y: 82, label: 'POST /enrollment-tokens' },
+    { from: 1, to: 2, y: 102, label: 'Create token' },
+    { from: 1, to: 0, y: 122, label: 'Token value', dashed: true },
+    { from: 4, to: 1, y: 162, label: 'POST /enroll {token}' },
+    { from: 1, to: 2, y: 182, label: 'Validate token' },
+    { from: 1, to: 2, y: 202, label: 'Allocate next IP' },
+    { from: 1, to: 3, y: 226, label: 'generate_keypair' },
+    { from: 3, to: 1, y: 248, label: '{priv_key, pub_key}', dashed: true },
+    { from: 1, to: 2, y: 272, label: 'Create peer (encrypted)' },
+    { from: 1, to: 3, y: 296, label: 'peer.add (wg set)' },
+    { from: 3, to: 1, y: 316, label: 'Success', dashed: true },
+    { from: 1, to: 2, y: 340, label: 'Create JWT credential' },
+    { from: 1, to: 4, y: 364, label: 'Config + JWT', dashed: true },
+    { from: 4, to: 3, y: 420, label: 'wg-quick up (WireGuard)' },
+    { from: 3, to: 4, y: 444, label: 'VPN Tunnel Active', dashed: true },
+  ],
+  notes: [
+    { x: 280, y: 138, w: 220, text: 'Admin shares token with user' },
+    { x: 430, y: 384, w: 230, text: 'Saves to /etc/privycs/connect/' },
+  ]
+}
+
+// 3. tech-websocket: WebSocket Authentication Flow
+export const websocketAuthSequence = {
+  width: 650, height: 420,
+  actorW: 100,
+  actors: [
+    { label: 'Agent' },
+    { label: 'Gateway', primary: true },
+    { label: 'PostgreSQL' },
+  ],
+  messages: [
+    { from: 0, to: 1, y: 80, label: 'WebSocket Connect (TLS 1.3)' },
+    { from: 1, to: 0, y: 100, label: 'Connection Upgraded', dashed: true },
+    { from: 0, to: 1, y: 128, label: '{auth, agent_id, token}' },
+    { from: 1, to: 2, y: 148, label: 'Validate credentials' },
+    { from: 2, to: 1, y: 168, label: 'Agent found', dashed: true },
+    { from: 1, to: 0, y: 190, label: '{authenticated: true}', dashed: true },
+    { from: 1, to: 0, y: 218, label: 'routing_sync' },
+    { from: 1, to: 0, y: 238, label: 'dns_config_sync' },
+    { from: 1, to: 0, y: 258, label: 'domain_routing_sync' },
+    { from: 0, to: 1, y: 305, label: 'Ping' },
+    { from: 1, to: 0, y: 325, label: 'Pong', dashed: true },
+    { from: 0, to: 1, y: 370, label: 'metrics (system/VPN)' },
+    { from: 1, to: 2, y: 390, label: 'Store metrics' },
+  ],
+  loops: [
+    { x: 80, y: 282, w: 370, h: 60, label: 'Every 20s' },
+    { x: 80, y: 352, w: 470, h: 58, label: 'Every 30-60s' },
+  ]
+}
+
+// 5. tech-architecture: Communication Patterns
+export const commPatternsSequence = {
+  width: 500, height: 420,
+  actorW: 110,
+  actors: [
+    { label: 'Gateway', primary: true },
+    { label: 'Agent' },
+  ],
+  messages: [
+    { from: 0, to: 1, y: 95, label: 'command (request_id)' },
+    { from: 1, to: 0, y: 115, label: 'response (request_id)', dashed: true },
+    { from: 0, to: 1, y: 168, label: 'command (command_id)' },
+    { from: 1, to: 0, y: 188, label: 'command_ack', dashed: true },
+    { from: 1, to: 0, y: 208, label: 'command_start', dashed: true },
+    { from: 1, to: 0, y: 228, label: 'command_complete', dashed: true },
+    { from: 1, to: 0, y: 278, label: 'peer_connected' },
+    { from: 1, to: 0, y: 298, label: 'crowdsec_alert' },
+    { from: 1, to: 0, y: 318, label: 'posture_report' },
+    { from: 0, to: 1, y: 368, label: 'routing_sync' },
+    { from: 1, to: 0, y: 388, label: 'routing_sync (ack)', dashed: true },
+  ],
+  notes: [
+    { x: 110, y: 72, w: 220, text: 'Request-Response Pattern' },
+    { x: 110, y: 145, w: 220, text: 'Enterprise C&C Pattern' },
+    { x: 110, y: 255, w: 220, text: 'Event Streaming' },
+    { x: 110, y: 345, w: 220, text: 'Config Push' },
+  ]
+}

@@ -1,8 +1,7 @@
 <template>
-  <div class="min-h-screen bg-background">
+  <div>
     <PortalSidebar />
-    <div class="lg:pl-64">
-      <div class="max-w-4xl mx-auto px-6 py-8">
+    <div class="max-w-5xl mx-auto px-6 py-8">
         <div class="mb-8">
           <h1 class="text-2xl font-bold text-text">Welcome, {{ userName }}</h1>
           <p class="text-sm text-text-secondary mt-1">Manage your VPN devices and security settings</p>
@@ -45,7 +44,6 @@
             </div>
           </router-link>
         </div>
-      </div>
     </div>
   </div>
 </template>

@@ -196,7 +196,7 @@ func (w *WhitelistFileWatcher) parseWhitelistFile() ([]WhitelistFileEntry, error
 			continue
 		}
 
-		// Parse IpInRange expression: "IpInRange(evt.Parsed.source_ip, '10.0.0.0/24')"
+		// Parse IpInRange expression: "IpInRange(evt.Meta.source_ip, '10.0.0.0/24')"
 		if strings.Contains(expr, "IpInRange") {
 			cidr := extractCIDRFromExpression(expr)
 			if cidr != "" {
@@ -213,8 +213,8 @@ func (w *WhitelistFileWatcher) parseWhitelistFile() ([]WhitelistFileEntry, error
 
 // extractCIDRFromExpression extracts CIDR notation from IpInRange expression
 func extractCIDRFromExpression(expr string) string {
-	// Expression format: "IpInRange(evt.Parsed.source_ip, '10.0.0.0/24')"
-	// or: "evt.Parsed.source_ip == '10.0.0.1'"
+	// Expression format: "IpInRange(evt.Meta.source_ip, '10.0.0.0/24')"
+	// or: "evt.Meta.source_ip == '10.0.0.1'"
 
 	// Remove quotes and extract CIDR
 	parts := strings.Split(expr, "'")

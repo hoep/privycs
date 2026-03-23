@@ -1,8 +1,7 @@
 <template>
-  <div class="min-h-screen bg-background">
+  <div>
     <PortalSidebar />
-    <div class="lg:pl-64">
-      <div class="max-w-4xl mx-auto px-6 py-8">
+    <div class="max-w-5xl mx-auto px-6 py-8">
         <h1 class="text-2xl font-bold text-text mb-6">My Devices</h1>
 
         <div v-if="loading" class="flex justify-center py-12">
@@ -33,11 +32,18 @@
                 </p>
               </div>
             </div>
-            <button @click="confirmDelete(device)"
-              class="p-2 text-error-500 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
-              title="Remove device">
-              <TrashIcon class="w-5 h-5" />
-            </button>
+            <div class="flex items-center gap-2">
+              <button v-if="device.type === 'wireguard'" @click="downloadConfig(device)"
+                class="p-2 text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
+                title="Download config">
+                <ArrowDownTrayIcon class="w-5 h-5" />
+              </button>
+              <button @click="confirmDelete(device)"
+                class="p-2 text-error-500 hover:bg-error-50 dark:hover:bg-error-900/20 rounded-lg transition-colors"
+                title="Remove device">
+                <TrashIcon class="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -66,14 +72,13 @@
             </div>
           </Dialog>
         </TransitionRoot>
-      </div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { DevicePhoneMobileIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { DevicePhoneMobileIcon, TrashIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline'
 import { TransitionRoot, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import PortalSidebar from '@/components/layout/PortalSidebar.vue'
@@ -96,6 +101,23 @@ async function loadDevices() {
 function confirmDelete(device) {
   deleteTarget.value = device
   showDeleteConfirm.value = true
+}
+
+async function downloadConfig(device) {
+  try {
+    const data = await apiRequest(`/api/v1/self/devices/${device.id}/config?type=${device.type}`)
+    if (data.config) {
+      const blob = new Blob([data.config], { type: 'text/plain' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${device.name || 'privycs'}.conf`
+      a.click()
+      URL.revokeObjectURL(url)
+    }
+  } catch (e) {
+    console.error('Failed to download config:', e)
+  }
 }
 
 async function deleteDevice() {

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -147,7 +149,7 @@ func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 			wp.last_handshake, wi.interface_name, wi.agent_id
 		FROM wireguard_peers wp
 		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wp.owner_user_id = $1
+		WHERE wp.user_id = $1
 		ORDER BY wp.peer_name`, claims.UserID)
 	if err == nil {
 		defer rows.Close()
@@ -230,7 +232,7 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 
 	switch deviceType {
 	case "wireguard":
-		result, err := db.Exec(`DELETE FROM wireguard_peers WHERE id = $1 AND owner_user_id = $2`, deviceID, claims.UserID)
+		result, err := db.Exec(`DELETE FROM wireguard_peers WHERE id = $1 AND user_id = $2`, deviceID, claims.UserID)
 		if err != nil {
 			http.Error(w, "Failed to delete device", http.StatusInternalServerError)
 			return
@@ -329,4 +331,103 @@ func (g *Gateway) HandleSelfRevokeSession(w http.ResponseWriter, r *http.Request
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "message": "Session revoked"})
+}
+
+// HandleSelfDeviceConfig returns the WireGuard config for a device owned by the user
+func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request) {
+	claims, ok := GetUserClaims(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	vars := mux.Vars(r)
+	deviceID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		http.Error(w, "Invalid device ID", http.StatusBadRequest)
+		return
+	}
+
+	db := g.connectionPool.GetDB()
+
+	// Get peer details (only if owned by this user)
+	var peerName, allowedIPs, interfaceName, agentID string
+	var privateKeyEnc, presharedKeyEnc, dns, endpoint sql.NullString
+	var listenPort sql.NullInt64
+	var peerAddress sql.NullString
+
+	err = db.QueryRow(`
+		SELECT wp.peer_name, wp.private_key_encrypted, wp.preshared_key_encrypted,
+			wp.allowed_ips, wp.allowed_ips,
+			wi.interface_name, wi.agent_id, wi.dns, wi.listen_port, wi.address,
+			(SELECT ac.agent_hostname FROM agent_configurations ac WHERE ac.agent_id = wi.agent_id LIMIT 1)
+		FROM wireguard_peers wp
+		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		WHERE wp.id = $1 AND wp.user_id = $2`, deviceID, claims.UserID).Scan(
+		&peerName, &privateKeyEnc, &presharedKeyEnc,
+		&allowedIPs, &allowedIPs,
+		&interfaceName, &agentID, &dns, &listenPort, &peerAddress,
+		&endpoint)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			http.Error(w, "Device not found or not owned by you", http.StatusNotFound)
+		} else {
+			log.Printf("[SelfService] Config query failed: %v", err)
+			http.Error(w, "Failed to load config", http.StatusInternalServerError)
+		}
+		return
+	}
+
+	// Decrypt private key
+	privateKey := ""
+	if privateKeyEnc.Valid && privateKeyEnc.String != "" && g.agentKeyManager != nil {
+		decrypted, decErr := g.agentKeyManager.decryptKey(privateKeyEnc.String)
+		if decErr != nil {
+			log.Printf("[SelfService] Failed to decrypt private key for peer %d: %v", deviceID, decErr)
+			http.Error(w, "Config not available (key encrypted)", http.StatusInternalServerError)
+			return
+		}
+		privateKey = decrypted
+	}
+
+	if privateKey == "" {
+		http.Error(w, "Config not available (no private key stored)", http.StatusNotFound)
+		return
+	}
+
+	// Build WireGuard config
+	config := fmt.Sprintf("[Interface]\n# %s\nPrivateKey = %s\n", peerName, privateKey)
+	if dns.Valid && dns.String != "" {
+		config += fmt.Sprintf("DNS = %s\n", dns.String)
+	}
+
+	config += fmt.Sprintf("\n[Peer]\n# %s\n", interfaceName)
+	// Get server public key
+	var serverPubKey string
+	if err := db.QueryRow(`SELECT public_key FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2`,
+		interfaceName, agentID).Scan(&serverPubKey); err == nil {
+		config += fmt.Sprintf("PublicKey = %s\n", serverPubKey)
+	}
+	// Add preshared key if available
+	if presharedKeyEnc.Valid && presharedKeyEnc.String != "" && g.agentKeyManager != nil {
+		if psk, pskErr := g.agentKeyManager.decryptKey(presharedKeyEnc.String); pskErr == nil && psk != "" {
+			config += fmt.Sprintf("PresharedKey = %s\n", psk)
+		}
+	}
+	config += fmt.Sprintf("AllowedIPs = %s\n", allowedIPs)
+	if endpoint.Valid && endpoint.String != "" {
+		port := 51820
+		if listenPort.Valid {
+			port = int(listenPort.Int64)
+		}
+		config += fmt.Sprintf("Endpoint = %s:%d\n", endpoint.String, port)
+	}
+	config += "PersistentKeepalive = 25\n"
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"config":  config,
+		"name":    peerName,
+	})
 }

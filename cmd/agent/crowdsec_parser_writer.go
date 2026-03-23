@@ -85,7 +85,7 @@ func (w *CrowdSecParserWriter) generateParserYAML(entries []WhitelistEntry) stri
 
 	if len(entries) == 0 {
 		// Empty whitelist - match nothing
-		sb.WriteString("    - \"evt.Parsed.source_ip == '255.255.255.255'\"\n")
+		sb.WriteString("    - \"evt.Meta.source_ip == '255.255.255.255'\"\n")
 	} else {
 		// Add all whitelist entries
 		for _, entry := range entries {
@@ -100,7 +100,7 @@ func (w *CrowdSecParserWriter) generateParserYAML(entries []WhitelistEntry) stri
 			// Add comment as separate line above expression (inline comments not allowed in expressions)
 			sb.WriteString(fmt.Sprintf("    # %s\n", reason))
 			// Add expression for this CIDR without inline comment
-			sb.WriteString(fmt.Sprintf("    - \"IpInRange(evt.Parsed.source_ip, '%s')\"\n", cidr))
+			sb.WriteString(fmt.Sprintf("    - \"IpInRange(evt.Meta.source_ip, '%s')\"\n", cidr))
 		}
 	}
 

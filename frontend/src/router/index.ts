@@ -904,6 +904,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       portalRoute: true,
+      hideSidebar: true,
       title: 'My Dashboard'
     }
   },
@@ -914,6 +915,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       portalRoute: true,
+      hideSidebar: true,
       title: 'My Devices'
     }
   },
@@ -924,6 +926,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       portalRoute: true,
+      hideSidebar: true,
       title: 'Security Settings'
     }
   },
@@ -934,7 +937,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/portal/APIAccessView.vue'),
     meta: {
       requiresAuth: true,
-      layout: 'auth',
+      hideSidebar: true,
       title: 'API Access'
     }
   },

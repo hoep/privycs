@@ -70,10 +70,10 @@ func TestGenerateParserYAML_IPv6(t *testing.T) {
 		"whitelist:",
 		"expression:",
 		// IPv6 entries should be present
-		"IpInRange(evt.Parsed.source_ip, '2001:db8::1')",
-		"IpInRange(evt.Parsed.source_ip, '2001:db8::/32')",
-		"IpInRange(evt.Parsed.source_ip, '::ffff:192.0.2.1')",
-		"IpInRange(evt.Parsed.source_ip, 'fe80::/10')",
+		"IpInRange(evt.Meta.source_ip, '2001:db8::1')",
+		"IpInRange(evt.Meta.source_ip, '2001:db8::/32')",
+		"IpInRange(evt.Meta.source_ip, '::ffff:192.0.2.1')",
+		"IpInRange(evt.Meta.source_ip, 'fe80::/10')",
 		// Reasons should be present as comments
 		"# Test IPv6 compressed",
 		"# Test IPv6 CIDR",
@@ -129,10 +129,10 @@ func TestGenerateParserYAML_MixedIPv4IPv6(t *testing.T) {
 	yamlContent := writer.generateParserYAML(entries)
 
 	// Both IPv4 and IPv6 should be present
-	if !strings.Contains(yamlContent, "IpInRange(evt.Parsed.source_ip, '192.168.1.1')") {
+	if !strings.Contains(yamlContent, "IpInRange(evt.Meta.source_ip, '192.168.1.1')") {
 		t.Errorf("Generated YAML missing IPv4 entry")
 	}
-	if !strings.Contains(yamlContent, "IpInRange(evt.Parsed.source_ip, '2001:db8::1')") {
+	if !strings.Contains(yamlContent, "IpInRange(evt.Meta.source_ip, '2001:db8::1')") {
 		t.Errorf("Generated YAML missing IPv6 entry")
 	}
 
@@ -179,7 +179,7 @@ func TestGenerateParserYAML_CrowdSecCompatibility(t *testing.T) {
 
 	// Verify all formats are present in generated YAML
 	for _, format := range crowdsecFormats {
-		expectedLine := "IpInRange(evt.Parsed.source_ip, '" + format.cidr + "')"
+		expectedLine := "IpInRange(evt.Meta.source_ip, '" + format.cidr + "')"
 		if !strings.Contains(yamlContent, expectedLine) {
 			t.Errorf("Generated YAML missing CrowdSec format: %s\nExpected: %s\n\nGenerated YAML:\n%s",
 				format.cidr, expectedLine, yamlContent)

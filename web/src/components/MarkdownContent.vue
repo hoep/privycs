@@ -1,13 +1,39 @@
 <script setup>
-import { ref, watch, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, watch, computed, onMounted, onUnmounted, nextTick, createApp, h } from 'vue'
 import { useRouter } from 'vue-router'
 import { marked } from 'marked'
-import mermaid from 'mermaid'
 import { docsBySlug, getPrevNext } from '../docs.js'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
+import ArchDiagram from './diagrams/ArchDiagram.vue'
+import SeqDiagram from './diagrams/SeqDiagram.vue'
+import * as diagramData from './diagrams/diagramData.js'
 
-// Initialize mermaid (reconfigured per render for dark/light)
-mermaid.initialize({ startOnLoad: false })
+// Map of diagram names to their data and component type
+const diagramMap = {
+  'connect-enroll-flow': { component: ArchDiagram, data: diagramData.connectEnrollFlow },
+  'connect-enroll-sequence': { component: SeqDiagram, data: diagramData.connectEnrollSequence },
+  'websocket-auth-sequence': { component: SeqDiagram, data: diagramData.websocketAuthSequence },
+  'system-overview': { component: ArchDiagram, data: diagramData.systemOverview },
+  'comm-patterns-sequence': { component: SeqDiagram, data: diagramData.commPatternsSequence },
+  'aggregation-pipeline': { component: ArchDiagram, data: diagramData.aggregationPipeline },
+  'overlay-privacy-flow': { component: ArchDiagram, data: diagramData.overlayPrivacyFlow },
+  'agent-startup-flow': { component: ArchDiagram, data: diagramData.agentStartupFlow },
+  'gateway-message-router': { component: ArchDiagram, data: diagramData.gatewayMessageRouter },
+}
+
+// Auto-detect diagram name from mermaid source content
+function detectDiagramName(slug, mermaidIndex) {
+  const mapping = {
+    'tech-connect': ['connect-enroll-flow', 'connect-enroll-sequence'],
+    'tech-websocket': ['websocket-auth-sequence'],
+    'tech-architecture': ['system-overview', 'comm-patterns-sequence', 'aggregation-pipeline'],
+    'overlay-privacy': ['overlay-privacy-flow'],
+    'tech-agent': ['agent-startup-flow'],
+    'tech-gateway': ['gateway-message-router'],
+  }
+  const names = mapping[slug]
+  return names ? names[mermaidIndex] || null : null
+}
 
 const props = defineProps({
   slug: { type: String, default: 'overview' }
@@ -61,10 +87,14 @@ renderer.code = function(code, language) {
     language = token.lang
   }
   if (language === 'mermaid') {
-    // Store raw mermaid source as data attribute to avoid HTML escaping issues
-    // Use a placeholder div that we'll populate with raw text in renderMermaidDiagrams
-    const encoded = btoa(unescape(encodeURIComponent(code)))
-    return `<div class="mermaid-container"><pre class="mermaid" data-source="${encoded}"></pre></div>\n`
+    // Replace mermaid blocks with diagram mount points
+    const diagramName = detectDiagramName(props.slug, mermaidCounter++)
+    if (diagramName && diagramMap[diagramName]) {
+      return `<div class="diagram-mount" data-diagram="${diagramName}"></div>\n`
+    }
+    // Fallback: show code block if no matching diagram
+    const escaped2 = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    return `<div class="code-block-wrapper"><pre><code>${escaped2}</code></pre></div>\n`
   }
   // Default code block rendering
   const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -111,7 +141,24 @@ function extractToc(markdown) {
   return headings
 }
 
-async function renderMermaidDiagrams() {
+function mountDiagrams() {
+  const container = document.querySelector('.markdown-body')
+  if (!container) return
+
+  container.querySelectorAll('.diagram-mount').forEach(el => {
+    const name = el.getAttribute('data-diagram')
+    const entry = diagramMap[name]
+    if (!entry) return
+
+    const { component, data } = entry
+    const app = createApp({ render: () => h(component, data) })
+    app.mount(el)
+    mountedDiagramApps.push(app)
+  })
+}
+
+// Legacy mermaid render function (kept as dead code reference, no longer called)
+async function renderMermaidDiagrams_legacy() {
   const isDark = document.documentElement.classList.contains('dark')
 
   // Privycs color tokens
@@ -366,7 +413,14 @@ function groupCodeBlocksIntoTabs(html) {
   return result
 }
 
+let mermaidCounter = 0
+const mountedDiagramApps = []
+
 async function loadContent() {
+  mermaidCounter = 0
+  // Clean up previously mounted diagram apps
+  mountedDiagramApps.forEach(app => app.unmount())
+  mountedDiagramApps.length = 0
   loading.value = true
   error.value = null
 
@@ -414,8 +468,8 @@ async function loadContent() {
       // Attach copy-to-clipboard handlers
       attachCopyButtons(container)
     }
-    // Render mermaid diagrams
-    await renderMermaidDiagrams()
+    // Mount Vue diagram components into placeholders
+    mountDiagrams()
   } catch (err) {
     error.value = err.message
     loading.value = false
@@ -477,24 +531,10 @@ const currentDoc = computed(() => docsBySlug[props.slug])
 watch(() => props.slug, loadContent)
 onMounted(loadContent)
 
-// Re-render mermaid diagrams when dark/light mode toggles
-let themeObserver = null
-onMounted(() => {
-  themeObserver = new MutationObserver((mutations) => {
-    for (const m of mutations) {
-      if (m.attributeName === 'class') {
-        // Dark mode toggled - re-render mermaids with new theme
-        const hasMermaids = document.querySelectorAll('.mermaid-rendered').length > 0
-        if (hasMermaids) {
-          renderMermaidDiagrams()
-        }
-      }
-    }
-  })
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-})
+// Clean up mounted diagram apps on unmount
 onUnmounted(() => {
-  if (themeObserver) themeObserver.disconnect()
+  mountedDiagramApps.forEach(app => app.unmount())
+  mountedDiagramApps.length = 0
 })
 </script>
 
