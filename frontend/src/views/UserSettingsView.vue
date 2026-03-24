@@ -1453,6 +1453,9 @@
             </div>
           </div>
 
+          <!-- Telegram + Webhook Notifications -->
+          <TelegramWebhookSettings />
+
           <!-- Email Notifications -->
           <div class="card">
             <div class="px-6 py-5 border-b" >
@@ -2098,6 +2101,7 @@ import TimezoneModal from '@/components/ui/TimezoneModal.vue'
 import PasskeyManager from '@/components/auth/PasskeyManager.vue'
 import NotificationThresholds from '@/components/settings/NotificationThresholds.vue'
 import ChartThemeSelector from '@/components/analytics/ChartThemeSelector.vue'
+import TelegramWebhookSettings from '@/components/notifications/TelegramWebhookSettings.vue'
 import { useUITheme } from '@/composables/useUITheme'
 import { SwatchIcon, ComputerDesktopIcon } from '@heroicons/vue/24/outline'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Listbox, ListboxButton, ListboxOptions, ListboxOption, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'

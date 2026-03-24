@@ -15,24 +15,24 @@ type NotificationEventType string
 
 const (
 	// Infrastructure events
-	EventAgentDisconnected    NotificationEventType = "agent_disconnected"
-	EventAgentConnected       NotificationEventType = "agent_connected"
-	EventGatewayHealthWarning NotificationEventType = "gateway_health_warning"
+	EventAgentDisconnected     NotificationEventType = "agent_disconnected"
+	EventAgentConnected        NotificationEventType = "agent_connected"
+	EventGatewayHealthWarning  NotificationEventType = "gateway_health_warning"
 	EventGatewayHealthCritical NotificationEventType = "gateway_health_critical"
 
 	// VPN events
-	EventVPNMetricsStopped    NotificationEventType = "vpn_metrics_stopped"
-	EventVPNInterfaceDown     NotificationEventType = "vpn_interface_down"
-	EventVPNInterfaceUp       NotificationEventType = "vpn_interface_up"
-	EventVPNHighLatency       NotificationEventType = "vpn_high_latency"
-	EventVPNHandshakeFailed   NotificationEventType = "vpn_handshake_failed"
+	EventVPNMetricsStopped  NotificationEventType = "vpn_metrics_stopped"
+	EventVPNInterfaceDown   NotificationEventType = "vpn_interface_down"
+	EventVPNInterfaceUp     NotificationEventType = "vpn_interface_up"
+	EventVPNHighLatency     NotificationEventType = "vpn_high_latency"
+	EventVPNHandshakeFailed NotificationEventType = "vpn_handshake_failed"
 
 	// Security events
-	EventSecurityBruteForce   NotificationEventType = "security_brute_force"
-	EventSecurityNewDevice    NotificationEventType = "security_new_device"
+	EventSecurityBruteForce      NotificationEventType = "security_brute_force"
+	EventSecurityNewDevice       NotificationEventType = "security_new_device"
 	EventSecurityPasswordChanged NotificationEventType = "security_password_changed"
-	EventSecurityMFAChanged   NotificationEventType = "security_mfa_changed"
-	EventSecuritySuspiciousIP NotificationEventType = "security_suspicious_ip"
+	EventSecurityMFAChanged      NotificationEventType = "security_mfa_changed"
+	EventSecuritySuspiciousIP    NotificationEventType = "security_suspicious_ip"
 
 	// Certificate events
 	EventCertificateExpiringSoon NotificationEventType = "certificate_expiring_soon"
@@ -63,18 +63,18 @@ const (
 
 // NotificationEvent represents an event that should trigger notifications
 type NotificationEvent struct {
-	ID          string                `json:"id"`
-	Type        NotificationEventType `json:"type"`
-	Severity    NotificationSeverity  `json:"severity"`
-	Category    NotificationCategory  `json:"category"`
-	Title       string                `json:"title"`
-	Message     string                `json:"message"`
-	Source      string                `json:"source"`      // e.g., agent hostname, interface name
-	SourceID    string                `json:"source_id"`   // e.g., agent ID, interface ID
-	Metadata    map[string]interface{} `json:"metadata"`
-	Timestamp   time.Time             `json:"timestamp"`
-	UserID      string                `json:"user_id,omitempty"` // If event is user-specific
-	NotifyAll   bool                  `json:"notify_all"`        // If true, notify all admins
+	ID        string                 `json:"id"`
+	Type      NotificationEventType  `json:"type"`
+	Severity  NotificationSeverity   `json:"severity"`
+	Category  NotificationCategory   `json:"category"`
+	Title     string                 `json:"title"`
+	Message   string                 `json:"message"`
+	Source    string                 `json:"source"`    // e.g., agent hostname, interface name
+	SourceID  string                 `json:"source_id"` // e.g., agent ID, interface ID
+	Metadata  map[string]interface{} `json:"metadata"`
+	Timestamp time.Time              `json:"timestamp"`
+	UserID    string                 `json:"user_id,omitempty"` // If event is user-specific
+	NotifyAll bool                   `json:"notify_all"`        // If true, notify all admins
 }
 
 // NotificationDispatcher handles routing events to notification channels
@@ -82,14 +82,16 @@ type NotificationDispatcher struct {
 	getDB           func() *sql.DB
 	pushoverService *PushoverService
 	emailService    *EmailService
+	telegramService *TelegramService
+	webhookService  *WebhookService
 	agentKeyManager *AgentKeyManager
 
 	// Event channel for async processing
 	eventChan chan NotificationEvent
 
 	// Cooldown tracking to prevent notification spam
-	cooldowns     map[string]time.Time
-	cooldownMutex sync.RWMutex
+	cooldowns        map[string]time.Time
+	cooldownMutex    sync.RWMutex
 	cooldownDuration time.Duration
 
 	// Shutdown
@@ -102,12 +104,16 @@ func NewNotificationDispatcher(
 	getDB func() *sql.DB,
 	pushoverService *PushoverService,
 	emailService *EmailService,
+	telegramService *TelegramService,
+	webhookService *WebhookService,
 	agentKeyManager *AgentKeyManager,
 ) *NotificationDispatcher {
 	return &NotificationDispatcher{
 		getDB:            getDB,
 		pushoverService:  pushoverService,
 		emailService:     emailService,
+		telegramService:  telegramService,
+		webhookService:   webhookService,
 		agentKeyManager:  agentKeyManager,
 		eventChan:        make(chan NotificationEvent, 100),
 		cooldowns:        make(map[string]time.Time),
@@ -198,6 +204,8 @@ type UserNotificationPrefs struct {
 	Email           string
 	PushoverEnabled bool
 	EmailEnabled    bool
+	TelegramEnabled bool
+	WebhookEnabled  bool
 	Categories      map[string]bool // Which categories they want notifications for
 }
 
@@ -226,7 +234,11 @@ func (d *NotificationDispatcher) getUsersToNotify(event NotificationEvent) ([]Us
 		SELECT u.id, u.email,
 			   COALESCE(us.pushover_enabled, false) as pushover_enabled,
 			   COALESCE(us.pushover_notifications, '{}'::jsonb) as pushover_notifications,
-			   COALESCE(us.email_notifications, '{}'::jsonb) as email_notifications
+			   COALESCE(us.email_notifications, '{}'::jsonb) as email_notifications,
+			   COALESCE(us.telegram_enabled, false) as telegram_enabled,
+			   COALESCE(us.telegram_notifications, '{}'::jsonb) as telegram_notifications,
+			   COALESCE(us.webhook_enabled, false) as webhook_enabled,
+			   COALESCE(us.webhook_notifications, '{}'::jsonb) as webhook_notifications
 		FROM users u
 		LEFT JOIN user_settings us ON u.id = us.user_id
 		WHERE u.role IN ('admin', 'superadmin')
@@ -238,9 +250,10 @@ func (d *NotificationDispatcher) getUsersToNotify(event NotificationEvent) ([]Us
 
 	for rows.Next() {
 		var user UserNotificationPrefs
-		var pushoverNotifs, emailNotifs []byte
+		var pushoverNotifs, emailNotifs, telegramNotifs, webhookNotifs []byte
 
-		if err := rows.Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushoverNotifs, &emailNotifs); err != nil {
+		if err := rows.Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushoverNotifs, &emailNotifs,
+			&user.TelegramEnabled, &telegramNotifs, &user.WebhookEnabled, &webhookNotifs); err != nil {
 			log.Printf("[WARN] Failed to scan user: %v", err)
 			continue
 		}
@@ -266,9 +279,28 @@ func (d *NotificationDispatcher) getUsersToNotify(event NotificationEvent) ([]Us
 					user.Categories["email_"+k] = enabled
 				}
 			}
-			// Check if email notifications are enabled at all
 			if freq, ok := emailPrefs["frequency"].(string); ok && freq != "never" {
 				user.EmailEnabled = true
+			}
+		}
+
+		// Parse Telegram preferences
+		var telegramPrefs map[string]interface{}
+		if err := json.Unmarshal(telegramNotifs, &telegramPrefs); err == nil {
+			for k, v := range telegramPrefs {
+				if enabled, ok := v.(bool); ok {
+					user.Categories["telegram_"+k] = enabled
+				}
+			}
+		}
+
+		// Parse Webhook preferences
+		var webhookPrefs map[string]interface{}
+		if err := json.Unmarshal(webhookNotifs, &webhookPrefs); err == nil {
+			for k, v := range webhookPrefs {
+				if enabled, ok := v.(bool); ok {
+					user.Categories["webhook_"+k] = enabled
+				}
 			}
 		}
 
@@ -346,8 +378,25 @@ func (d *NotificationDispatcher) notifyUser(user UserNotificationPrefs, event No
 		if enabled, ok := user.Categories["email_"+category]; ok && enabled {
 			d.sendEmailNotification(user, event)
 		} else if event.Severity == SeverityCritical {
-			// Always send critical alerts via Email if enabled
 			d.sendEmailNotification(user, event)
+		}
+	}
+
+	// Check if user wants Telegram notifications for this category
+	if user.TelegramEnabled {
+		if enabled, ok := user.Categories["telegram_"+category]; ok && enabled {
+			d.sendTelegramNotification(user.UserID, event)
+		} else if event.Severity == SeverityCritical {
+			d.sendTelegramNotification(user.UserID, event)
+		}
+	}
+
+	// Check if user wants Webhook notifications for this category
+	if user.WebhookEnabled {
+		if enabled, ok := user.Categories["webhook_"+category]; ok && enabled {
+			d.sendWebhookNotification(user.UserID, event)
+		} else if event.Severity == SeverityCritical {
+			d.sendWebhookNotification(user.UserID, event)
 		}
 	}
 }
@@ -572,9 +621,9 @@ func CreateCertificateExpiryEvent(domain string, daysUntilExpiry int, expiryDate
 		Source:   domain,
 		SourceID: domain,
 		Metadata: map[string]interface{}{
-			"domain":           domain,
+			"domain":            domain,
 			"days_until_expiry": daysUntilExpiry,
-			"expiry_date":      expiryDate,
+			"expiry_date":       expiryDate,
 		},
 		NotifyAll: true,
 	}
@@ -636,4 +685,47 @@ func CreateHealthAlertEvent(alertType NotificationEventType, source string, metr
 		},
 		NotifyAll: true,
 	}
+}
+
+// sendTelegramNotification sends a notification via Telegram
+func (d *NotificationDispatcher) sendTelegramNotification(userID string, event NotificationEvent) {
+	if d.telegramService == nil {
+		return
+	}
+
+	title := event.Title
+	message := event.Message
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+
+		if err := d.telegramService.SendNotification(ctx, userID, title, message, string(event.Severity)); err != nil {
+			log.Printf("[Telegram] Failed to send notification to user %s: %v", userID, err)
+		} else {
+			log.Printf("[Telegram] Notification sent to user %s: %s", userID, event.Type)
+		}
+	}()
+}
+
+// sendWebhookNotification sends a notification via Webhook
+func (d *NotificationDispatcher) sendWebhookNotification(userID string, event NotificationEvent) {
+	if d.webhookService == nil {
+		return
+	}
+
+	title := event.Title
+	message := event.Message
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+
+		if err := d.webhookService.SendNotification(ctx, userID, string(event.Type), title, message,
+			string(event.Severity), string(event.Category), event.Metadata); err != nil {
+			log.Printf("[Webhook] Failed to send notification to user %s: %v", userID, err)
+		} else {
+			log.Printf("[Webhook] Notification sent to user %s: %s", userID, event.Type)
+		}
+	}()
 }

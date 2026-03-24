@@ -243,3 +243,153 @@ Shows current compliance status:
 - Non-compliant agents (red)
 - Unknown status agents (gray)
 - Active posture policies list with priority and action
+
+---
+
+## Encryption Settings
+
+**Route**: Settings > Encryption (`/settings/encryption`)
+
+Manage the master encryption key used for field-level encryption of sensitive data in the database.
+
+### Key Status Display
+
+The encryption settings page shows the current state of the master key:
+
+| Field | What it shows |
+|-------|--------------|
+| **Current Key** | Masked value (first 8 and last 4 characters visible, rest replaced with dots) |
+| **Key Source** | Where the key was loaded from: `secrets.env`, `environment variable`, or `not configured` |
+| **Encrypted Fields** | Count of database fields currently encrypted with this key |
+
+### Generate New Key
+
+Click **Generate Key** to create a cryptographically secure 32-byte (256-bit) key using the operating system's random number generator. The generated key is displayed in the input field for review before saving. No changes are made to the database until you explicitly save.
+
+### Change Master Key
+
+When you save a new master key, the system performs a full re-encryption cycle:
+
+1. Validates the new key format (must be a valid 32-byte hex-encoded string)
+2. Decrypts all currently encrypted database fields using the old key
+3. Re-encrypts every field with the new key
+4. Writes the new key to `/etc/privycs/secrets.env`
+5. Updates the in-memory key so the gateway uses the new key immediately
+
+This operation is atomic -- if any step fails, the previous key remains active and no data is left in a partially re-encrypted state.
+
+### Key Storage
+
+The master key is persisted to `/etc/privycs/secrets.env` on the gateway host. This file is read at gateway startup. If the file does not exist or does not contain a valid key, the gateway starts without encryption and logs a warning.
+
+| Detail | Value |
+|--------|-------|
+| **File path** | `/etc/privycs/secrets.env` |
+| **Format** | `ENCRYPTION_KEY=<hex-encoded-32-byte-key>` |
+| **Permissions** | Readable only by the privycs service user |
+| **Algorithm** | AES-256-GCM |
+
+### What Gets Encrypted
+
+Field-level encryption protects sensitive values stored in the database, including but not limited to:
+
+- OAuth client secrets
+- SMTP passwords
+- Threat intelligence API keys
+- DNS provider API tokens
+- Any user-configured credential stored through the settings interface
+
+Encryption is transparent to the application. Encrypted fields are decrypted on read and encrypted on write by the gateway's encryption middleware.
+
+---
+
+## Notification Channels
+
+**Route**: User Settings > Notifications (`/user-settings/notifications`)
+
+Privycs supports four independent notification channels. Each channel can be enabled or disabled individually, and each supports per-category toggles so you control exactly which events reach which destination.
+
+### Available Channels
+
+| Channel | Transport | Cost | Best For |
+|---------|-----------|------|----------|
+| **Pushover** | Mobile push notification | Paid (one-time per platform) | Instant mobile alerts, battery-friendly |
+| **Telegram** | Bot message via Telegram API | Free | Team channels, group chat, works behind firewalls |
+| **Webhook** | HTTP POST to any URL | Free | Slack, Discord, PagerDuty, custom SIEM, automation |
+| **Email** | SMTP | Depends on provider | Formal records, compliance, digest-friendly |
+
+### Per-Channel Configuration
+
+Every channel has two levels of configuration:
+
+1. **Master toggle** -- enables or disables the entire channel.
+2. **Category toggles** -- control which event types are sent through that channel.
+
+### Notification Categories
+
+| Category | What it covers |
+|----------|---------------|
+| `security_alerts` | Failed logins, brute-force detection, unauthorized access attempts |
+| `server_status` | Agent connect/disconnect, service restarts, health changes |
+| `vpn_changes` | Interface created/deleted, peer added/removed, configuration changes |
+| `maintenance` | Scheduled maintenance, system updates, backup events |
+| `health_alerts` | CPU/memory/disk threshold breaches, performance degradation |
+| `certificate_expiry` | TLS and VPN certificate approaching expiration |
+
+**Critical events** (such as security breaches or total service failures) are always delivered regardless of category toggle state. This ensures you never miss an event that requires immediate action.
+
+### Telegram Setup
+
+1. Open Telegram and search for **@BotFather**.
+2. Send `/newbot` and follow the prompts to create a bot. You will receive a **bot token** in the format `123456789:ABCdefGHIjklMNOpqrsTUVwxyz`.
+3. Start a conversation with your new bot (search for it by the username you chose) and send any message. This creates the chat.
+4. To find your **chat ID**: send a message to your bot, then open `https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getUpdates` in a browser. Look for `"chat":{"id":123456789}` in the response.
+5. In Privycs, go to **User Settings > Notifications**, expand the Telegram section, and enter the bot token and chat ID.
+6. Click **Validate Token** to verify the bot token is valid and the bot can reach the Telegram API.
+7. Click **Send Test Message** to confirm the full pipeline works. You should receive a test notification in Telegram within seconds.
+
+For group chats: add the bot to your group, send a message in the group, and use the `getUpdates` method above to find the group chat ID (it will be a negative number).
+
+### Webhook Setup
+
+1. In Privycs, go to **User Settings > Notifications**, expand the Webhook section.
+2. Enter the **URL** where Privycs should POST events. This can be any HTTPS endpoint: a Slack incoming webhook, a Discord webhook, a PagerDuty integration URL, or your own server.
+3. Optionally enter an **HMAC Secret**. When set, Privycs signs every request with an HMAC-SHA256 signature in the `X-Privycs-Signature-256` header. This lets the receiving server verify that the payload was sent by Privycs and not tampered with.
+4. Click **Send Test Message** to verify connectivity.
+
+**Webhook JSON Payload Format:**
+
+```json
+{
+  "event": "agent_disconnected",
+  "severity": "warning",
+  "title": "Agent Offline: gateway-prod-01",
+  "message": "Agent gateway-prod-01 has been unreachable for 5 minutes.",
+  "category": "server_status",
+  "timestamp": "2026-03-24T14:32:00Z",
+  "metadata": {
+    "agent_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "agent_name": "gateway-prod-01",
+    "last_seen": "2026-03-24T14:27:00Z"
+  }
+}
+```
+
+**HMAC Signature Verification (example in Python):**
+
+```python
+import hmac
+import hashlib
+
+def verify_signature(payload_body, secret, signature_header):
+    expected = "sha256=" + hmac.new(
+        secret.encode("utf-8"),
+        payload_body,
+        hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature_header)
+```
+
+### Email Setup
+
+Email notifications use the SMTP configuration from **Settings > Email**. See [Email Settings](#email-settings) above. Once SMTP is configured and working, the Email channel appears in the notification settings with the same per-category toggles as the other channels.

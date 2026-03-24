@@ -148,42 +148,42 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		dbManager: dbManager,
 		config:    config,
 		upgrader: websocket.Upgrader{
-			CheckOrigin: checkOrigin,
-			ReadBufferSize:  65536,       // 64KB for large VPN metrics (169+ interfaces)
-			WriteBufferSize: 65536,       // 64KB for large VPN metrics (169+ interfaces)
+			CheckOrigin:     checkOrigin,
+			ReadBufferSize:  65536,        // 64KB for large VPN metrics (169+ interfaces)
+			WriteBufferSize: 65536,        // 64KB for large VPN metrics (169+ interfaces)
 			WriteBufferPool: wsBufferPool, // Reuse buffers across connections to reduce GC
 		},
-		tlsConfig:              tlsConfig,
-		browserClients:         make(map[*BrowserClient]bool),
-		throughputHistory:      make(map[string]*ThroughputData),
-		agentKeyManager:        agentKeyManager,
-		peerConnectionStates:   make(map[string]bool), // Track peer connection states
-		connectionPool:         connectionPool,
-		jwtManager:             jwtManager,
-		oauthService:           oauthService,
-		emailService:           emailService,
-		shutdownCh:             make(chan struct{}),
-		pendingCommands:        make(map[string]chan *GatewayMessage),
-		interfaceCommands:      make(map[string]*InterfaceCommandContext),
-		pendingConfigUpdates:   make(map[string]*ConfigUpdateContext), // Two-Phase Commit tracking
-		suricataSessionManager: NewSuricataSessionManager(),           // Suricata installation progress streaming
-		networkAccessRepo:      networkAccessRepo,
-		userGroupsRepo:         userGroupsRepo,
-		vpnPeersRepo:           vpnPeersRepo,
-		firewallService:            firewallService,
-		firewallCacheRepo:          firewallCacheRepo,
-		firewallGenerator:          firewallGenerator,
-		startupTime:                time.Now(),
-		startupGracePeriod:         StartupGracePeriodDuration,
-		pendingPeerStateChanges:    make(map[string]*PendingPeerStateChange),
-		subnetAllocator:            subnetAllocator,
-		openvpnMissedSyncs:         make(map[string]int),    // OpenVPN client flapping prevention
-		ipsecDisconnectTimers:      make(map[int]*ipsecPendingDisconnect), // IPSec disconnect debouncing
-		ipChangeRerouter:           NewClientIPChangeRerouter(),          // Border-crossing reroute debouncing
-		unifiedVPNRepo:             unifiedVPNRepo,       // Protocol-agnostic VPN queries
-		peerStatusManager:          peerStatusManager,    // Bulletproof health check system
-		directHealthChecker:        directHealthChecker,  // REAL namespace ping tests
-		exitRecoveryWorker:         exitRecoveryWorker,   // Auto-recovery for failed exits
+		tlsConfig:               tlsConfig,
+		browserClients:          make(map[*BrowserClient]bool),
+		throughputHistory:       make(map[string]*ThroughputData),
+		agentKeyManager:         agentKeyManager,
+		peerConnectionStates:    make(map[string]bool), // Track peer connection states
+		connectionPool:          connectionPool,
+		jwtManager:              jwtManager,
+		oauthService:            oauthService,
+		emailService:            emailService,
+		shutdownCh:              make(chan struct{}),
+		pendingCommands:         make(map[string]chan *GatewayMessage),
+		interfaceCommands:       make(map[string]*InterfaceCommandContext),
+		pendingConfigUpdates:    make(map[string]*ConfigUpdateContext), // Two-Phase Commit tracking
+		suricataSessionManager:  NewSuricataSessionManager(),           // Suricata installation progress streaming
+		networkAccessRepo:       networkAccessRepo,
+		userGroupsRepo:          userGroupsRepo,
+		vpnPeersRepo:            vpnPeersRepo,
+		firewallService:         firewallService,
+		firewallCacheRepo:       firewallCacheRepo,
+		firewallGenerator:       firewallGenerator,
+		startupTime:             time.Now(),
+		startupGracePeriod:      StartupGracePeriodDuration,
+		pendingPeerStateChanges: make(map[string]*PendingPeerStateChange),
+		subnetAllocator:         subnetAllocator,
+		openvpnMissedSyncs:      make(map[string]int),                  // OpenVPN client flapping prevention
+		ipsecDisconnectTimers:   make(map[int]*ipsecPendingDisconnect), // IPSec disconnect debouncing
+		ipChangeRerouter:        NewClientIPChangeRerouter(),           // Border-crossing reroute debouncing
+		unifiedVPNRepo:          unifiedVPNRepo,                        // Protocol-agnostic VPN queries
+		peerStatusManager:       peerStatusManager,                     // Bulletproof health check system
+		directHealthChecker:     directHealthChecker,                   // REAL namespace ping tests
+		exitRecoveryWorker:      exitRecoveryWorker,                    // Auto-recovery for failed exits
 	}
 
 	// Initialize system agent manager for local/hybrid deployment support
@@ -232,14 +232,18 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 
 	// Initialize Notification Dispatcher for unified alert notifications
 	pushoverService := NewPushoverService(func() *sql.DB { return connectionPool.GetDB() }, agentKeyManager)
+	telegramService := NewTelegramService(func() *sql.DB { return connectionPool.GetDB() }, agentKeyManager)
+	webhookService := NewWebhookService(func() *sql.DB { return connectionPool.GetDB() })
 	gateway.notificationDispatcher = NewNotificationDispatcher(
 		func() *sql.DB { return connectionPool.GetDB() },
 		pushoverService,
 		emailService,
+		telegramService,
+		webhookService,
 		agentKeyManager,
 	)
 	gateway.notificationDispatcher.Start()
-	log.Printf("[INFO] Notification dispatcher initialized (Pushover, Email)")
+	log.Printf("[INFO] Notification dispatcher initialized (Pushover, Email, Telegram, Webhook)")
 
 	// Initialize Health Monitor for agent/VPN/certificate monitoring
 	gateway.healthMonitor = NewHealthMonitor(

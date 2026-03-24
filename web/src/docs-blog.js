@@ -1,6 +1,24 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'notification-channels',
+    title: 'Four Ways to Know When Something Goes Wrong: Pushover, Telegram, Webhook, and Email',
+    date: '2026-03-24',
+    category: 'Platform',
+    readTime: '5 min',
+    excerpt: 'One notification channel is not enough. Privycs now supports Pushover, Telegram, Webhook, and Email with per-category routing, HMAC-signed payloads, and critical event override so the right alert reaches the right place every time.',
+    image: '/privycs-2.png',
+  },
+  {
+    slug: 'audit-security-monitoring',
+    title: 'Every Action Logged: Building a Security Audit Trail Into Your VPN Platform',
+    date: '2026-03-24',
+    category: 'Security',
+    readTime: '6 min',
+    excerpt: 'Monitoring tells you what is happening now. An audit log tells you what happened, who did it, and whether it should have happened at all. Privycs records every authentication event, permission change, and failed attempt with full forensic context.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'mtu-discovery',
     title: 'MTU: The Silent Performance Killer in Every VPN Deployment',
     date: '2026-03-24',

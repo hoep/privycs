@@ -360,3 +360,300 @@ const response = await fetch(`YOUR_API_URL/api/v1/killswitch/enable`, {
 const result = await response.json();
 console.log("Kill switch:", result.status);
 ```
+
+---
+
+## Notification Channel API
+
+Endpoints for managing per-user notification channel configurations. All endpoints require authentication via Bearer token.
+
+---
+
+### Get Telegram Configuration
+
+Retrieve the current Telegram notification settings for the authenticated user.
+
+`GET /api/v1/user/notifications/telegram` **Auth**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/user/notifications/telegram" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "enabled": true,
+  "chat_id": "123456789",
+  "bot_token": "110201543:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw",
+  "notifications": {
+    "security_alerts": true,
+    "server_status": true,
+    "vpn_changes": false,
+    "maintenance": false,
+    "health_alerts": true,
+    "certificate_expiry": true
+  }
+}
+```
+
+---
+
+### Save Telegram Configuration
+
+Create or update Telegram notification settings.
+
+`PUT /api/v1/user/notifications/telegram` **Auth**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `enabled` | boolean | yes | Master toggle for Telegram notifications |
+| `chat_id` | string | yes | Telegram chat or group ID |
+| `bot_token` | string | yes | Bot token from @BotFather |
+| `notifications` | object | yes | Per-category toggle map |
+
+```bash
+curl -X PUT "YOUR_API_URL/api/v1/user/notifications/telegram" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "enabled": true,
+    "chat_id": "123456789",
+    "bot_token": "110201543:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw",
+    "notifications": {
+      "security_alerts": true,
+      "server_status": true,
+      "vpn_changes": true,
+      "maintenance": false,
+      "health_alerts": true,
+      "certificate_expiry": true
+    }
+  }'
+```
+
+---
+
+### Test Telegram Notification
+
+Send a test message to the configured Telegram chat to verify connectivity.
+
+`POST /api/v1/user/notifications/telegram/test` **Auth**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/user/notifications/telegram/test" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "message": "Test message sent successfully"
+}
+```
+
+---
+
+### Validate Telegram Bot Token
+
+Verify that a bot token is valid by calling the Telegram `getMe` API.
+
+`POST /api/v1/user/notifications/telegram/validate` **Auth**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/user/notifications/telegram/validate" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "valid": true,
+  "bot_username": "privycs_alerts_bot"
+}
+```
+
+---
+
+### Get Webhook Configuration
+
+Retrieve the current webhook notification settings for the authenticated user.
+
+`GET /api/v1/user/notifications/webhook` **Auth**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/user/notifications/webhook" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "enabled": true,
+  "url": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+  "secret": "whsec_a1b2c3d4e5f6",
+  "notifications": {
+    "security_alerts": true,
+    "server_status": true,
+    "vpn_changes": true,
+    "maintenance": true,
+    "health_alerts": true,
+    "certificate_expiry": true
+  }
+}
+```
+
+---
+
+### Save Webhook Configuration
+
+Create or update webhook notification settings.
+
+`PUT /api/v1/user/notifications/webhook` **Auth**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `enabled` | boolean | yes | Master toggle for webhook notifications |
+| `url` | string | yes | HTTPS endpoint to receive POST requests |
+| `secret` | string | no | HMAC-SHA256 secret for request signing |
+| `notifications` | object | yes | Per-category toggle map |
+
+```bash
+curl -X PUT "YOUR_API_URL/api/v1/user/notifications/webhook" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "enabled": true,
+    "url": "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+    "secret": "whsec_a1b2c3d4e5f6",
+    "notifications": {
+      "security_alerts": true,
+      "server_status": true,
+      "vpn_changes": true,
+      "maintenance": true,
+      "health_alerts": true,
+      "certificate_expiry": true
+    }
+  }'
+```
+
+---
+
+### Test Webhook Notification
+
+Send a test payload to the configured webhook URL to verify connectivity and signature validation.
+
+`POST /api/v1/user/notifications/webhook/test` **Auth**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/user/notifications/webhook/test" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "message": "Test webhook delivered successfully",
+  "status_code": 200
+}
+```
+
+---
+
+### Webhook Payload Format
+
+Every webhook delivery is an HTTP POST with `Content-Type: application/json`. The body contains:
+
+```json
+{
+  "event": "agent_disconnected",
+  "severity": "warning",
+  "title": "Agent Offline: gateway-prod-01",
+  "message": "Agent gateway-prod-01 has been unreachable for 5 minutes.",
+  "category": "server_status",
+  "timestamp": "2026-03-24T14:32:00Z",
+  "metadata": {
+    "agent_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "agent_name": "gateway-prod-01",
+    "last_seen": "2026-03-24T14:27:00Z"
+  }
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `event` | string | Machine-readable event identifier |
+| `severity` | string | One of `info`, `warning`, `error`, `critical` |
+| `title` | string | Human-readable summary |
+| `message` | string | Detailed description |
+| `category` | string | Notification category (matches category toggle names) |
+| `timestamp` | string | ISO 8601 UTC timestamp |
+| `metadata` | object | Event-specific context (varies by event type) |
+
+### HMAC Signature Verification
+
+When a webhook secret is configured, every request includes the header `X-Privycs-Signature-256` containing a hex-encoded HMAC-SHA256 digest of the raw request body.
+
+**Verification example (Go):**
+
+```go
+import (
+    "crypto/hmac"
+    "crypto/sha256"
+    "encoding/hex"
+    "fmt"
+    "io"
+    "net/http"
+)
+
+func verifySignature(r *http.Request, secret string) (bool, error) {
+    body, err := io.ReadAll(r.Body)
+    if err != nil {
+        return false, err
+    }
+
+    mac := hmac.New(sha256.New, []byte(secret))
+    mac.Write(body)
+    expected := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+
+    actual := r.Header.Get("X-Privycs-Signature-256")
+    return hmac.Equal([]byte(expected), []byte(actual)), nil
+}
+```
+
+**Verification example (Python):**
+
+```python
+import hmac
+import hashlib
+
+def verify_signature(payload_body: bytes, secret: str, signature_header: str) -> bool:
+    expected = "sha256=" + hmac.new(
+        secret.encode("utf-8"),
+        payload_body,
+        hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature_header)
+```
+
+**Verification example (Node.js):**
+
+```javascript
+const crypto = require("crypto");
+
+function verifySignature(payloadBody, secret, signatureHeader) {
+  const expected =
+    "sha256=" +
+    crypto.createHmac("sha256", secret).update(payloadBody).digest("hex");
+  return crypto.timingSafeEqual(
+    Buffer.from(expected),
+    Buffer.from(signatureHeader)
+  );
+}
+```

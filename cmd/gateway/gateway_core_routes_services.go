@@ -162,6 +162,23 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 	g.registerMigrationRoutes(router, authMiddleware)
 	log.Println("Interface migration API endpoints registered")
 
+	// Notification Channel API endpoints (Telegram + Webhook)
+	router.HandleFunc("/api/v1/user/notifications/telegram",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetTelegramConfig))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/user/notifications/telegram",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveTelegramConfig))).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/user/notifications/telegram/test",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestTelegram))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/user/notifications/telegram/validate",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleValidateTelegramBot))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/user/notifications/webhook",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetWebhookConfig))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/user/notifications/webhook",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveWebhookConfig))).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/user/notifications/webhook/test",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestWebhook))).Methods("POST", "OPTIONS")
+	log.Println("Notification channel API endpoints registered (Telegram, Webhook)")
+
 	// Audit Log API endpoints
 	router.HandleFunc("/api/v1/audit/log",
 		authMiddleware.CORSMiddleware(

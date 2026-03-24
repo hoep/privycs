@@ -653,3 +653,98 @@ flows.data.forEach((f) =>
   console.log(`${f.src_ip} -> ${f.dst_ip}:${f.dst_port}`)
 );
 ```
+
+---
+
+## Audit Log API
+
+Query, filter, and export security audit events. All endpoints require admin authentication.
+
+### List Audit Events
+
+Retrieve paginated audit log entries with optional filters.
+
+`GET /api/v1/audit/log` **Admin**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `search` | string | Free-text search across usernames, IPs, and descriptions |
+| `event_type` | string | Filter by event type: `login`, `logout`, `failed_login`, `user_updated` |
+| `success` | boolean | Filter by outcome: `true` for successful, `false` for failed |
+| `start` | string | Start time in ISO 8601 format |
+| `end` | string | End time in ISO 8601 format |
+| `sort_by` | string | Column to sort by: `created_at`, `event_type`, `username` (default: `created_at`) |
+| `sort_order` | string | Sort direction: `asc` or `desc` (default: `desc`) |
+| `limit` | integer | Results per page (default: 20, max: 100) |
+| `offset` | integer | Number of results to skip for pagination |
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/audit/log?event_type=failed_login&success=false&start=2026-03-01T00:00:00Z&limit=20&offset=0" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Response:**
+
+```json
+{
+  "data": [
+    {
+      "id": 142,
+      "event_type": "failed_login",
+      "username": "admin@example.com",
+      "ip_address": "203.0.113.50",
+      "success": false,
+      "error": "invalid credentials",
+      "created_at": "2026-03-24T10:15:30Z"
+    }
+  ],
+  "total": 87,
+  "limit": 20,
+  "offset": 0
+}
+```
+
+### Audit Statistics
+
+Retrieve aggregated statistics for audit events. Accepts the same filter parameters as the list endpoint, plus an `hours` parameter for the time window.
+
+`GET /api/v1/audit/stats` **Admin**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `search` | string | Free-text search filter |
+| `event_type` | string | Filter by event type |
+| `success` | boolean | Filter by outcome |
+| `start` | string | Start time in ISO 8601 format |
+| `end` | string | End time in ISO 8601 format |
+| `hours` | integer | Alternative to start/end: look back N hours from now |
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/audit/stats?hours=24" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Response:**
+
+```json
+{
+  "total_events": 1243,
+  "successful": 1156,
+  "failed": 87,
+  "event_types": 4
+}
+```
+
+### Export Audit Log as CSV
+
+Download the filtered audit log as a CSV file. Accepts all the same filter parameters as the list endpoint. Returns a `text/csv` response with a `Content-Disposition` header.
+
+`GET /api/v1/audit/export` **Admin**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/audit/export?event_type=login&start=2026-03-01T00:00:00Z&end=2026-03-24T23:59:59Z" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -o audit-log-export.csv
+```
+
+The CSV contains the following columns: `id`, `event_type`, `username`, `ip_address`, `success`, `error`, `created_at`.
