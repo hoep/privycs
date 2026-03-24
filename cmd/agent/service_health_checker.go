@@ -125,7 +125,7 @@ func performHealthCheck(check HealthCheckRequest) HealthCheckResult {
 
 // checkTCP performs a TCP port connectivity check
 func checkTCP(ip string, port int, timeout time.Duration) error {
-	addr := fmt.Sprintf("%s:%d", ip, port)
+	addr := net.JoinHostPort(ip, fmt.Sprintf("%d", port))
 	conn, err := net.DialTimeout("tcp", addr, timeout)
 	if err != nil {
 		return fmt.Errorf("TCP connect failed: %w", err)

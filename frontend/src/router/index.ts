@@ -629,6 +629,16 @@ const routes: RouteRecordRaw[] = [
       title: 'Security'
     }
   },
+  // Audit Log
+  {
+    path: '/audit-log',
+    name: 'AuditLog',
+    component: () => import('@/views/AuditLogView.vue'),
+    meta: {
+      requiresAuth: true,
+      title: 'Audit Log'
+    }
+  },
   // Security Alerts
   {
     path: '/alerts',

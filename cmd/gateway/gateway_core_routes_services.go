@@ -162,6 +162,24 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 	g.registerMigrationRoutes(router, authMiddleware)
 	log.Println("Interface migration API endpoints registered")
 
+	// Audit Log API endpoints
+	router.HandleFunc("/api/v1/audit/log",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleListAuditLog))))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/audit/stats",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleGetAuditStats))))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/audit/export",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleExportAuditLog))))).Methods("GET", "OPTIONS")
+	log.Println("Audit log API endpoints registered")
+
 	// User self-service API endpoints (accessible by 'user' and 'admin' roles)
 	g.registerSelfServiceRoutes(router, authMiddleware)
 }

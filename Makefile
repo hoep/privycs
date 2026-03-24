@@ -136,11 +136,7 @@ publish-github-release: ## Download latest GitHub release assets and publish to 
 	fi; \
 	rm -rf /tmp/gh-release-download
 
-security-scan: ## Run full gosec security scan
-	@echo "Running gosec security scan..."
-	@gosec -fmt text -severity medium ./cmd/gateway/... ./cmd/agent/... ./cmd/privycs-connect/... 2>&1 | tail -20
-	@echo ""
-	@echo "For full JSON report: gosec -fmt json -out gosec-report.json ./cmd/gateway/... ./cmd/agent/... ./cmd/privycs-connect/..."
+# security-scan: moved to bottom of file (unified version)
 
 # Legacy latency-monitor removed - integrated into gateway
 latency-monitor: ## DEPRECATED: Latency monitoring integrated into gateway
@@ -247,27 +243,7 @@ test-integration: ## Run integration tests only
 benchmark: ## Run benchmarks
 	go test -bench=. -benchmem ./...
 
-# Cleanup
-clean: ## Clean built binaries and cache
-	@echo "Cleaning..."
-	@rm -rf $(BIN_DIR)/*
-	@go clean -cache -modcache -testcache
-	@rm -f coverage.out coverage.html unit_coverage.out
-	@echo "Clean completed"
-
-# Dependencies
-deps: ## Download dependencies
-	@echo "Downloading dependencies..."
-	@go mod download
-	@go mod tidy
-	@cd frontend && npm install
-	@echo "Dependencies updated"
-
-# Docker helpers
-docker-build: ## Build Docker images
-	@echo "Building Docker images..."
-	@docker build -t privycs/agent:latest -f docker/agent.Dockerfile .
-	@docker build -t privycs/latency-monitor:latest -f docker/latency.Dockerfile .
+# clean, deps, docker-build: moved to bottom of file (unified versions)
 
 # Quick development commands
 quick: build-all ## Quick build and test

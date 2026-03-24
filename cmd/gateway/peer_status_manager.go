@@ -14,8 +14,8 @@ type PeerStatusManager struct {
 
 	// In-memory state tracking for all peers
 	// Key: peer identifier (public_key or peer_name for overlay peers)
-	peerStates     map[string]*PeerStatusState
-	peerStatesMu   sync.RWMutex
+	peerStates   map[string]*PeerStatusState
+	peerStatesMu sync.RWMutex
 
 	// Pending status changes waiting for stabilization
 	pendingChanges   map[string]*PendingStatusChange
@@ -49,21 +49,21 @@ type PeerStatusState struct {
 	LatencyMs         float64
 	LastHandshake     *time.Time
 	LastUpdate        time.Time
-	ConsecutiveFails  int    // Track consecutive ping failures
+	ConsecutiveFails  int       // Track consecutive ping failures
 	HistoricalLatency []float64 // Last 5 latency measurements for scoring
 }
 
 // PendingStatusChange tracks a status change waiting for stabilization
 type PendingStatusChange struct {
-	PeerKey           string
-	OldConnected      bool
-	NewConnected      bool
-	OldHealth         string
-	NewHealth         string
-	LatencyMs         float64
-	DetectedAt        time.Time
-	StabilizeTimer    *time.Timer
-	ChangeType        string // "connection", "health", "both"
+	PeerKey        string
+	OldConnected   bool
+	NewConnected   bool
+	OldHealth      string
+	NewHealth      string
+	LatencyMs      float64
+	DetectedAt     time.Time
+	StabilizeTimer *time.Timer
+	ChangeType     string // "connection", "health", "both"
 }
 
 // PeerStatusUpdate represents a batched status update for the database
@@ -84,10 +84,10 @@ type PeerStatusUpdate struct {
 type StatusUpdateSource string
 
 const (
-	SourceMetricsWriter   StatusUpdateSource = "metrics_writer"
-	SourceTrafficHandler  StatusUpdateSource = "traffic_handler"
-	SourceSyncHandler     StatusUpdateSource = "sync_handler"
-	SourceOverlayStatus   StatusUpdateSource = "overlay_status"
+	SourceMetricsWriter  StatusUpdateSource = "metrics_writer"
+	SourceTrafficHandler StatusUpdateSource = "traffic_handler"
+	SourceSyncHandler    StatusUpdateSource = "sync_handler"
+	SourceOverlayStatus  StatusUpdateSource = "overlay_status"
 )
 
 // Debounce durations
@@ -660,51 +660,9 @@ func (psm *PeerStatusManager) writeRegularPeerStatus(update *PeerStatusUpdate) {
 
 // writeOverlayPeerStatus writes status for overlay/namespace peers
 // DISABLED: DirectHealthChecker now handles overlay peer health with REAL ping tests
+// This function intentionally does nothing -- overlay health is managed by DirectHealthChecker
 func (psm *PeerStatusManager) writeOverlayPeerStatus(update *PeerStatusUpdate) {
-	// Skip overlay peers - DirectHealthChecker is the sole source of truth for overlay health
-	// This prevents the broken multi-factor scoring from overwriting correct ping-based health
-	return
-
-	query := `
-		UPDATE wireguard_peers
-		SET is_connected = $1,
-		    is_active = $1,
-		    health_status = $2,
-		    last_health_check = $3,
-		    updated_at = NOW()
-	`
-	args := []interface{}{update.IsConnected, update.HealthStatus, update.Timestamp}
-	argIdx := 4
-
-	if update.LatencyMs != nil {
-		query += `, latency_ms = $` + string(rune('0'+argIdx))
-		args = append(args, *update.LatencyMs)
-		argIdx++
-	}
-
-	if update.LastHandshake != nil {
-		query += `, last_handshake = $` + string(rune('0'+argIdx))
-		args = append(args, *update.LastHandshake)
-		argIdx++
-	}
-
-	query += ` WHERE peer_name = $` + string(rune('0'+argIdx)) + ` AND network_namespace IS NOT NULL`
-	args = append(args, update.PeerName)
-
-	result, err := psm.db.Exec(query, args...)
-	if err != nil {
-		log.Printf("[PeerStatusManager] Failed to update overlay peer %s: %v", update.PeerName, err)
-		return
-	}
-
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected > 0 {
-		log.Printf("[PeerStatusManager] Updated overlay peer %s: connected=%v, health=%s",
-			update.PeerName, update.IsConnected, update.HealthStatus)
-
-		// Log to overlay_endpoint_history
-		psm.logOverlayHealthChange(update)
-	}
+	// Skip overlay peers - DirectHealthChecker is the sole source of truth
 }
 
 // logOverlayHealthChange logs health changes to the history table

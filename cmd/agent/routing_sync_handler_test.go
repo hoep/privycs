@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -346,7 +345,4 @@ func TestIPRouteCommandConstruction(t *testing.T) {
 	}
 }
 
-// Helper to check string contains substring
-func contains(s, substr string) bool {
-	return strings.Contains(s, substr)
-}
+// contains helper removed - use strings.Contains directly or the one in ipsec_overlay_state.go

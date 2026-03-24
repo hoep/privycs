@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'mtu-discovery',
+    title: 'MTU: The Silent Performance Killer in Every VPN Deployment',
+    date: '2026-03-24',
+    category: 'Tools',
+    readTime: '9 min',
+    excerpt: 'Wrong MTU causes fragmentation, black holes, and hanging connections. Privycs sets the correct value automatically per protocol and encapsulation depth, and verifies it with live ICMP probes.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'subnet-calculator',
     title: 'The Subnet Calculator That Actually Understands Split Tunneling',
     date: '2026-03-23',

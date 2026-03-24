@@ -88,7 +88,7 @@ func (c *OpenVPNManagementClient) Connect() error {
 	defer c.mutex.Unlock()
 
 	// Connect to management interface
-	addr := fmt.Sprintf("%s:%d", c.address, c.port)
+	addr := net.JoinHostPort(c.address, fmt.Sprintf("%d", c.port))
 	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
 	if err != nil {
 		return fmt.Errorf("failed to connect to %s: %v", addr, err)
