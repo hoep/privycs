@@ -245,6 +245,11 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	gateway.notificationDispatcher.Start()
 	log.Printf("[INFO] Notification dispatcher initialized (Pushover, Email, Telegram, Webhook)")
 
+	// Initialize Backup Scheduler for automatic backups
+	gateway.backupScheduler = NewBackupScheduler(gateway)
+	gateway.backupScheduler.Start()
+	log.Printf("[INFO] Backup scheduler initialized")
+
 	// Initialize Health Monitor for agent/VPN/certificate monitoring
 	gateway.healthMonitor = NewHealthMonitor(
 		func() *sql.DB { return connectionPool.GetDB() },

@@ -26,11 +26,11 @@ import (
 // Backed-up directories and paths:
 //   - /etc/wireguard/
 //   - /etc/swanctl/conf.d/, /etc/swanctl/x509/, /etc/swanctl/x509ca/, /etc/swanctl/private/
-//   - /etc/openvpn/server/, /etc/openvpn/client/
+//   - /etc/openvpn/server/, /etc/openvpn/client/, /etc/openvpn/scripts/, /etc/openvpn/pki/
 //   - /etc/iptables/
 //   - /etc/sysctl.d/ (99-privycs* only)
 //   - /etc/coredns/
-//   - /etc/dnsmasq.d/ (privycs* only)
+//   - /etc/dnsmasq.d/ (all .conf files)
 //   - /var/lib/privycs/ (runtime state)
 
 const agentBackupDir = "/var/backups/privycs"
@@ -45,6 +45,9 @@ var agentBackupDirs = []string{
 	"/etc/swanctl/private",
 	"/etc/openvpn/server",
 	"/etc/openvpn/client",
+	"/etc/openvpn/scripts",
+	"/etc/openvpn/pki",
+	"/etc/openvpn/overlays",
 	"/etc/iptables",
 	"/etc/coredns",
 	"/var/lib/privycs",
@@ -54,7 +57,9 @@ var agentBackupDirs = []string{
 // only want specific files (not the entire directory).
 var agentBackupGlobs = []string{
 	"/etc/sysctl.d/99-privycs*.conf",
-	"/etc/dnsmasq.d/privycs*.conf",
+	"/etc/dnsmasq.d/*.conf",
+	"/etc/swanctl/swanctl.conf",
+	"/etc/openvpn/update-resolv-conf",
 }
 
 // handleAgentBackupCreate collects config files and creates a tar.gz archive.

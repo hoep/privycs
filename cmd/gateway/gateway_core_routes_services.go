@@ -162,6 +162,17 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 	g.registerMigrationRoutes(router, authMiddleware)
 	log.Println("Interface migration API endpoints registered")
 
+	// Backup Schedule API endpoints
+	router.HandleFunc("/api/v1/backup/schedule",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupSchedule))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/schedule",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupSchedule))).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/schedule/run-now",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerBackupNow))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/schedule/retention-now",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunRetentionNow))).Methods("POST", "OPTIONS")
+	log.Println("Backup schedule API endpoints registered")
+
 	// Notification Channel API endpoints (Telegram + Webhook)
 	router.HandleFunc("/api/v1/user/notifications/telegram",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetTelegramConfig))).Methods("GET", "OPTIONS")

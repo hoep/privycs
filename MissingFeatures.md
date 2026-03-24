@@ -10,23 +10,25 @@
 
 Diese Features sind Voraussetzung fuer einen stabilen Produktions-Release.
 
-### 1.1 Automatische Backups + Schneller Restore
+### 1.1 Automatische Backups + Schneller Restore -- ERLEDIGT
 
-**Prioritaet:** KRITISCH
-**Aufwand:** 3-4 Tage
+**Status:** ABGESCHLOSSEN (v0.7.6.233, 24. Maerz 2026)
 
-Automatisierter Backup-Scheduler mit verschluesseltem Remote-Storage.
-Bei Server-Ausfall: neuen Server mit `install.sh --restore backup.tar.gz` in 15 Minuten aufsetzen.
+Implementiert:
+- Automatischer pg_dump Scheduler (taeglich, konfigurierbare Uhrzeit)
+- 3 unabhaengige Backup-Typen: DB, Gateway Config, Agent Config
+- Per-Typ Retention Policies (1-365 Tage, unabhaengig konfigurierbar)
+- Remote Agent Retention via WebSocket delete commands
+- Frontend: Auto-Backup Panel unter Settings > Maintenance
+- API: GET/PUT /api/v1/backup/schedule, POST run-now, POST retention-now
+- Notification Integration (maintenance category)
+- Dokumentierte Restore-Prozeduren (DB, Gateway, Agent, Full DR)
 
-**Scope:**
-- Automatischer `pg_dump` Scheduler (taeglich, konfigurierbar)
-- Backup-Archiv: DB Dump + WireGuard Configs + Certs + secrets.env + nginx Config
-- Verschluesselung mit Master Key (AES-256-GCM)
-- Upload zu Remote-Storage (S3-kompatibel, SFTP, lokaler Pfad)
-- Restore-Kommando: `install.sh --restore backup.tar.gz`
-- Backup-Retention Policy (X Tage behalten, aeltere loeschen)
-- Frontend: Backup-Status, manuelle Ausloesung, Restore-Anleitung unter /settings
-- Backup-Integritaets-Check (SHA-256 Checksum, Test-Restore)
+Offen fuer spaeter:
+- Verschluesselung der Backup-Dateien mit Master Key
+- Remote-Storage Upload (S3, SFTP)
+- install.sh --restore Integration
+- SHA-256 Integrity Check
 
 ### 1.2 Config Export/Import
 
@@ -43,20 +45,20 @@ Server-Migration ohne Neueinrichtung.
 - CLI: `privycs-gateway export config.tar.gz` / `privycs-gateway import config.tar.gz`
 - Verschluesselung mit Passwort oder Master Key
 
-### 1.3 Notification Channels
+### 1.3 Notification Channels -- ERLEDIGT
 
-**Prioritaet:** HOCH
-**Aufwand:** 2-3 Tage
+**Status:** ABGESCHLOSSEN (v0.7.6.232, 24. Maerz 2026)
 
-Pushover existiert. Weitere Channels fuer breitere Nutzerbasis.
+Implementiert:
+- Telegram Bot Integration (Bot Token + Chat ID, validate, test)
+- Webhook (HTTP POST mit JSON Payload, HMAC-SHA256 Signing)
+- Per-Category Routing (6 Kategorien pro Channel)
+- Critical Event Override
+- Frontend: TelegramWebhookSettings.vue unter User Settings > Notifications
+- API: 7 Endpoints fuer Telegram/Webhook CRUD + Test + Validate
+- Encrypted token storage (AES-256-GCM)
 
-**Scope:**
-- E-Mail Alerts (SMTP Config existiert bereits, Alert-Templates fehlen)
-- Telegram Bot Integration (Bot Token + Chat ID)
-- Webhook (generischer HTTP POST mit JSON Payload)
-- Notification-Routing: welcher Channel fuer welche Event-Kategorie
-- Events: Agent Disconnect/Connect, CrowdSec Ban, Zertifikat-Ablauf, Disk-Space Warning, Update verfuegbar
-- Frontend: Channel-Management unter /settings/notifications
+Offen: E-Mail Alert Templates (SMTP Config existiert, Templates fehlen)
 
 ### 1.4 Zertifikat-Management Dashboard
 
@@ -73,19 +75,19 @@ Zentrale Uebersicht aller Zertifikate mit Ablauf-Warnungen.
 - Warnung 30/14/7 Tage vor Ablauf (Notification Channel)
 - Frontend: Zertifikat-Tabelle unter /settings/ssl oder eigene Seite
 
-### 1.5 Audit Log UI
+### 1.5 Audit Log UI -- ERLEDIGT
 
-**Prioritaet:** MITTEL
-**Aufwand:** 1-2 Tage
+**Status:** ABGESCHLOSSEN (v0.7.6.232, 24. Maerz 2026)
 
-Die Audit-Daten existieren in der DB (audit_log Tabelle). UI fehlt.
-
-**Scope:**
-- Durchsuchbare Tabelle mit Filter: User, Action, Zeitraum, Severity
-- Sortierbar nach Datum, User, Action
-- Detail-Ansicht pro Eintrag (vollstaendige Event-Daten)
-- Export als CSV/JSON
-- Frontend: Eigene Seite unter /security/audit oder /settings/audit
+Implementiert:
+- Durchsuchbare Tabelle mit HeadlessUI Filter-Dropdowns
+- Filter: Suchtext, Event Type, Success/Failure, Zeitraum (1h/6h/24h/7d/30d/all)
+- Sortierbar nach allen Spalten (ChevronDown/Up/UpDown Icons)
+- Stats Cards (Total Events, Today, Failed, Unique IPs) -- reagieren auf Filter
+- Pagination im Card Header
+- CSV Export
+- API: GET /api/v1/audit/log, GET /api/v1/audit/stats, GET /api/v1/audit/export
+- Frontend: /security/audit (AuditLogView.vue)
 
 ---
 
@@ -93,27 +95,24 @@ Die Audit-Daten existieren in der DB (audit_log Tabelle). UI fehlt.
 
 Technische Schuld und Qualitaetsverbesserungen fuer langfristige Wartbarkeit.
 
-### 2.1 Go Vet/Lint Cleanup
+### 2.1 Go Vet/Lint Cleanup -- ERLEDIGT
 
-**Prioritaet:** MITTEL
-**Aufwand:** 1 Tag
+**Status:** ABGESCHLOSSEN (v0.7.6.232, 24. Maerz 2026)
 
-**Bekannte Warnings:**
-- `peer_status_manager.go:668` -- unreachable code
-- `routing_sync_handler_test.go:350` -- redeclared variable
-- `openvpn/manager.go:705-706` -- undefined strings import
-- Unformatierte Go-Dateien (gofmt Violations bei einigen Aenderungen)
+Behoben:
+- peer_status_manager.go: 40 Zeilen unreachable dead code entfernt
+- routing_sync_handler_test.go: Duplicate contains() entfernt
+- openvpn/manager.go: Missing strings import hinzugefuegt
+- IPv6 net.JoinHostPort Fixes in openvpn_management_client.go und service_health_checker.go
 
-### 2.2 Makefile Fix
+### 2.2 Makefile Fix -- ERLEDIGT
 
-**Prioritaet:** MITTEL
-**Aufwand:** 0.5 Tage
+**Status:** ABGESCHLOSSEN (v0.7.6.232, 24. Maerz 2026)
 
-**Bekannte Probleme:**
-- ldflags Shell Escaping bei Multi-Line Format (bereits auf Single-Line gefixt)
-- `make gateway` schlug lange mit Error 1 fehl wegen fehlendem sudo bei cp
-- Duplizierte Targets (security-scan, deps, docker-build, clean) mit Override-Warnings
-- Wildcard Dependencies `$(GO_FILES)` nicht zuverlaessig
+Behoben:
+- 4 duplizierte Targets entfernt (security-scan, deps, docker-build, clean)
+- Zero Makefile warnings
+- ldflags Single-Line Format funktional
 
 ### 2.3 Performance Profile Fixes
 

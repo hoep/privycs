@@ -657,3 +657,134 @@ function verifySignature(payloadBody, secret, signatureHeader) {
   );
 }
 ```
+
+---
+
+## Backup Schedule API
+
+Endpoints for managing the automatic backup scheduler. All endpoints require admin authentication.
+
+---
+
+### Get Backup Schedule
+
+Retrieve the current backup schedule configuration and last run status.
+
+`GET /api/v1/backup/schedule` **Admin**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/backup/schedule" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "config": {
+    "enabled": true,
+    "retention_db": "30",
+    "retention_gateway": "30",
+    "retention_agents": "7",
+    "location": "/var/backups/privycs",
+    "schedule_hour": 3,
+    "schedule_minute": 0,
+    "include_db": true,
+    "include_gateway": true,
+    "include_agents": true,
+    "last_run": "2026-03-24T03:00:15Z",
+    "last_status": "success",
+    "last_error": null
+  }
+}
+```
+
+---
+
+### Update Backup Schedule
+
+Update one or more backup schedule settings. Only include fields you want to change.
+
+`PUT /api/v1/backup/schedule` **Admin**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `enabled` | boolean | Master toggle for automatic backups |
+| `retention_db` | string | Days to keep database backups |
+| `retention_gateway` | string | Days to keep gateway config backups |
+| `retention_agents` | string | Days to keep agent config backups |
+| `schedule_hour` | integer | Hour (0-23) for daily backup |
+| `schedule_minute` | integer | Minute (0-59) for daily backup |
+| `include_db` | boolean | Include database in backups |
+| `include_gateway` | boolean | Include gateway config in backups |
+| `include_agents` | boolean | Include agent configs in backups |
+
+```bash
+curl -X PUT "YOUR_API_URL/api/v1/backup/schedule" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "enabled": true,
+    "retention_db": "90",
+    "retention_agents": "7",
+    "schedule_hour": 2,
+    "schedule_minute": 30
+  }'
+```
+
+Response:
+
+```json
+{
+  "success": true
+}
+```
+
+---
+
+### Trigger Backup Now
+
+Run an immediate backup of all enabled types without waiting for the schedule.
+
+`POST /api/v1/backup/schedule/run-now` **Admin**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/backup/schedule/run-now" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "message": "Backup triggered"
+}
+```
+
+The backup runs asynchronously. Poll `GET /api/v1/backup/schedule` to check `last_run` and `last_status` for completion.
+
+---
+
+### Run Retention Cleanup
+
+Immediately enforce retention policies on all backup types, including remote agent cleanup.
+
+`POST /api/v1/backup/schedule/retention-now` **Admin**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/backup/schedule/retention-now" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "message": "Retention cleanup triggered"
+}
+```
+
+This deletes local backups older than the configured retention period and sends delete commands to remote agents via WebSocket for their expired backups. At least one backup per type is always preserved.

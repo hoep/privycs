@@ -105,9 +105,10 @@ type Gateway struct {
 	peerStateChangeMutex    sync.Mutex
 	// External Threat Intelligence Service
 	threatIntelService *ThreatIntelService
-	// Notification and Health Monitoring
+	// Notification, Health Monitoring, and Backup
 	notificationDispatcher *NotificationDispatcher
 	healthMonitor          *HealthMonitor
+	backupScheduler        *BackupScheduler
 	// Notification thresholds
 	thresholdService *NotificationThresholdService
 	flappingDetector *FlappingDetector

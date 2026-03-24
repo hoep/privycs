@@ -1,5 +1,152 @@
 <template>
   <div>
+    <!-- ===== AUTO-BACKUP SCHEDULE ===== -->
+    <div class="card mb-8">
+      <div class="px-6 py-5 border-b border-border">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
+              <ClockIcon class="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 class="text-lg font-semibold text-text">Automatic Backups</h2>
+              <p class="text-sm text-text-secondary">Schedule daily backups with retention policy</p>
+            </div>
+          </div>
+          <button @click="schedule.enabled = !schedule.enabled; saveSchedule()" type="button"
+            :class="[schedule.enabled ? 'bg-primary-600' : 'bg-surface-secondary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors']">
+            <span :class="[schedule.enabled ? 'translate-x-5' : 'translate-x-0', 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform']" />
+          </button>
+        </div>
+      </div>
+      <div v-if="schedule.enabled" class="p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- Schedule Time -->
+          <div>
+            <label class="block text-sm font-medium text-text mb-1">Daily at</label>
+            <div class="flex items-center gap-1">
+              <select v-model.number="schedule.schedule_hour" @change="saveSchedule"
+                class="rounded-lg border-0 py-2 px-3 text-sm text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600">
+                <option v-for="h in 24" :key="h-1" :value="h-1">{{ String(h-1).padStart(2,'0') }}</option>
+              </select>
+              <span class="text-text font-semibold">:</span>
+              <select v-model.number="schedule.schedule_minute" @change="saveSchedule"
+                class="rounded-lg border-0 py-2 px-3 text-sm text-text ring-1 ring-inset ring-border bg-background focus:ring-2 focus:ring-primary-600">
+                <option :value="0">00</option>
+                <option :value="15">15</option>
+                <option :value="30">30</option>
+                <option :value="45">45</option>
+              </select>
+            </div>
+          </div>
+          <!-- Retention (per type) -->
+          <div>
+            <label class="block text-sm font-medium text-text mb-2">Retention Policy</label>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-text-secondary">Database</span>
+                <Menu as="div" class="relative">
+                  <MenuButton class="inline-flex items-center gap-x-1.5 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors">
+                    {{ schedule.retention_db }} days
+                    <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
+                  </MenuButton>
+                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                    <MenuItems class="absolute right-0 z-10 mt-1 w-28 rounded-lg bg-surface border border-border shadow-lg">
+                      <div class="py-1">
+                        <MenuItem v-for="d in retentionOptions" :key="d" v-slot="{ active }">
+                          <button @click="schedule.retention_db = String(d); saveSchedule()" :class="[active ? 'bg-surface-hover' : '', 'px-3 py-2 text-xs w-full text-left text-text']">{{ d }} days</button>
+                        </MenuItem>
+                      </div>
+                    </MenuItems>
+                  </transition>
+                </Menu>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-text-secondary">Gateway Config</span>
+                <Menu as="div" class="relative">
+                  <MenuButton class="inline-flex items-center gap-x-1.5 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors">
+                    {{ schedule.retention_gateway }} days
+                    <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
+                  </MenuButton>
+                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                    <MenuItems class="absolute right-0 z-10 mt-1 w-28 rounded-lg bg-surface border border-border shadow-lg">
+                      <div class="py-1">
+                        <MenuItem v-for="d in retentionOptions" :key="d" v-slot="{ active }">
+                          <button @click="schedule.retention_gateway = String(d); saveSchedule()" :class="[active ? 'bg-surface-hover' : '', 'px-3 py-2 text-xs w-full text-left text-text']">{{ d }} days</button>
+                        </MenuItem>
+                      </div>
+                    </MenuItems>
+                  </transition>
+                </Menu>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-text-secondary">Agent Config</span>
+                <Menu as="div" class="relative">
+                  <MenuButton class="inline-flex items-center gap-x-1.5 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover transition-colors">
+                    {{ schedule.retention_agents }} days
+                    <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
+                  </MenuButton>
+                  <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                    <MenuItems class="absolute right-0 z-10 mt-1 w-28 rounded-lg bg-surface border border-border shadow-lg">
+                      <div class="py-1">
+                        <MenuItem v-for="d in retentionOptions" :key="d" v-slot="{ active }">
+                          <button @click="schedule.retention_agents = String(d); saveSchedule()" :class="[active ? 'bg-surface-hover' : '', 'px-3 py-2 text-xs w-full text-left text-text']">{{ d }} days</button>
+                        </MenuItem>
+                      </div>
+                    </MenuItems>
+                  </transition>
+                </Menu>
+              </div>
+            </div>
+          </div>
+          <!-- Last Run -->
+          <div>
+            <label class="block text-sm font-medium text-text mb-1">Last backup</label>
+            <p class="text-sm text-text-secondary py-2">
+              <span v-if="schedule.last_run" :class="schedule.last_status === 'success' ? 'text-success-600' : 'text-warning-600'">
+                {{ schedule.last_status === 'success' ? 'OK' : schedule.last_status }} -- {{ formatBackupTime(schedule.last_run) }}
+              </span>
+              <span v-else class="text-text-tertiary">Never</span>
+            </p>
+          </div>
+        </div>
+        <!-- Include Toggles -->
+        <div class="flex flex-wrap gap-4">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" v-model="schedule.include_db" @change="saveSchedule"
+              class="rounded border-border text-primary-600 focus:ring-primary-500" />
+            <span class="text-sm text-text">Database</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" v-model="schedule.include_gateway" @change="saveSchedule"
+              class="rounded border-border text-primary-600 focus:ring-primary-500" />
+            <span class="text-sm text-text">Gateway Config</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" v-model="schedule.include_agents" @change="saveSchedule"
+              class="rounded border-border text-primary-600 focus:ring-primary-500" />
+            <span class="text-sm text-text">Agent Configs</span>
+          </label>
+        </div>
+        <!-- Actions -->
+        <div class="flex gap-3">
+          <button @click="saveSchedule" :disabled="savingSchedule"
+            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
+            {{ savingSchedule ? 'Saving...' : 'Save Settings' }}
+          </button>
+          <button @click="runBackupNow" :disabled="runningNow"
+            class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
+            {{ runningNow ? 'Running...' : 'Run Backup Now' }}
+          </button>
+          <button @click="runRetentionNow" :disabled="cleaningUp"
+            class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
+            {{ cleaningUp ? 'Cleaning...' : 'Run Retention Cleanup' }}
+          </button>
+        </div>
+        <p v-if="schedule.last_error" class="text-xs text-warning-600">{{ schedule.last_error }}</p>
+      </div>
+    </div>
+
     <!-- ===== DATABASE BACKUPS SECTION ===== -->
     <div class="flex items-center justify-between mb-6">
       <div>
@@ -373,7 +520,7 @@
               </td>
               <td class="px-6 py-4">
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  {{ backup.agent_hostname || backup.agent_id || 'unknown' }}
+                  {{ backup.agent_id || 'unknown' }}
                 </span>
               </td>
               <td class="px-6 py-4 text-sm text-text-secondary">{{ backup.size_human }}</td>
@@ -457,7 +604,77 @@ import {
   ServerStackIcon,
   ShieldCheckIcon,
   XMarkIcon,
+  ClockIcon,
+  ChevronDownIcon,
 } from '@heroicons/vue/24/outline'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
+
+// ===== AUTO-BACKUP SCHEDULE STATE =====
+const retentionOptions = [1, 3, 7, 14, 30, 60, 90, 180, 365]
+
+const schedule = reactive({
+  enabled: false, schedule_hour: 3, schedule_minute: 0,
+  retention_db: '30', retention_gateway: '30', retention_agents: '30',
+  include_db: true, include_gateway: true, include_agents: true,
+  last_run: null, last_status: null, last_error: null,
+})
+const runningNow = ref(false)
+const cleaningUp = ref(false)
+const savingSchedule = ref(false)
+
+async function loadSchedule() {
+  try {
+    const data = await apiRequest('/api/v1/backup/schedule')
+    if (data.config) Object.assign(schedule, data.config)
+  } catch { /* ignore */ }
+}
+
+async function saveSchedule() {
+  savingSchedule.value = true
+  try {
+    await apiRequest('/api/v1/backup/schedule', { method: 'PUT', data: schedule })
+  } catch (e) { console.error('Failed to save schedule:', e) }
+  finally { savingSchedule.value = false }
+}
+
+async function runBackupNow() {
+  runningNow.value = true
+  try {
+    await apiRequest('/api/v1/backup/schedule/run-now', { method: 'POST' })
+    // Poll for completion and auto-refresh
+    const pollInterval = setInterval(async () => {
+      await loadSchedule()
+      if (schedule.last_status) {
+        clearInterval(pollInterval)
+        runningNow.value = false
+        refreshBackups()
+        refreshGatewayBackups()
+        refreshAgentBackups()
+      }
+    }, 5000)
+    // Timeout after 5 minutes
+    setTimeout(() => { clearInterval(pollInterval); runningNow.value = false }, 300000)
+  } catch { runningNow.value = false }
+}
+
+async function runRetentionNow() {
+  cleaningUp.value = true
+  try {
+    await apiRequest('/api/v1/backup/schedule/retention-now', { method: 'POST' })
+    setTimeout(() => {
+      refreshBackups()
+      refreshGatewayBackups()
+      refreshAgentBackups()
+      cleaningUp.value = false
+    }, 3000)
+  } catch { cleaningUp.value = false }
+}
+
+function formatBackupTime(t) {
+  if (!t) return 'Never'
+  const d = new Date(t)
+  return d.toLocaleString()
+}
 
 // ===== DATABASE BACKUP STATE =====
 const backups = ref([])
@@ -1010,6 +1227,7 @@ function stopPolling() {
 }
 
 onMounted(() => {
+  loadSchedule()
   refreshBackups()
   refreshGatewayBackups()
   refreshAgentBackups()

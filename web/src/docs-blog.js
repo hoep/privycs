@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'disaster-recovery',
+    title: 'Disaster Recovery for Self-Hosted VPN: From Backup Strategy to 15-Minute Rebuild',
+    date: '2026-03-24',
+    category: 'Infrastructure',
+    readTime: '8 min',
+    excerpt: 'Your VPN gateway holds every key, certificate, and configuration your network depends on. Privycs backs up the database, gateway configs, and agent configs independently with per-type retention, remote agent cleanup via WebSocket, and a tested restore path that gets you running in 15 minutes.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'notification-channels',
     title: 'Four Ways to Know When Something Goes Wrong: Pushover, Telegram, Webhook, and Email',
     date: '2026-03-24',

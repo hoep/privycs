@@ -1,0 +1,154 @@
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"net/http"
+)
+
+// HandleGetBackupSchedule returns the auto-backup configuration
+func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request) {
+	db := g.connectionPool.GetDB()
+
+	var config struct {
+		Enabled          bool    `json:"enabled"`
+		RetentionDB      string  `json:"retention_db"`
+		RetentionGateway string  `json:"retention_gateway"`
+		RetentionAgents  string  `json:"retention_agents"`
+		Location         string  `json:"location"`
+		Hour             int     `json:"schedule_hour"`
+		Minute           int     `json:"schedule_minute"`
+		IncludeDB        bool    `json:"include_db"`
+		IncludeGateway   bool    `json:"include_gateway"`
+		IncludeAgents    bool    `json:"include_agents"`
+		LastRun          *string `json:"last_run"`
+		LastStatus       *string `json:"last_status"`
+		LastError        *string `json:"last_error"`
+	}
+
+	err := db.QueryRow(`
+		SELECT COALESCE(backup_automatic_backups, true),
+			COALESCE(backup_retention_db, backup_retention, '30'),
+			COALESCE(backup_retention_gateway, backup_retention, '30'),
+			COALESCE(backup_retention_agents, backup_retention, '30'),
+			COALESCE(backup_location, '/var/backups/privycs'),
+			COALESCE(backup_schedule_hour, 3),
+			COALESCE(backup_schedule_minute, 0),
+			COALESCE(backup_include_db, true),
+			COALESCE(backup_include_gateway, true),
+			COALESCE(backup_include_agents, true),
+			backup_last_run::text,
+			backup_last_status,
+			backup_last_error
+		FROM server_settings WHERE id = 1
+	`).Scan(&config.Enabled, &config.RetentionDB, &config.RetentionGateway, &config.RetentionAgents,
+		&config.Location, &config.Hour, &config.Minute,
+		&config.IncludeDB, &config.IncludeGateway, &config.IncludeAgents,
+		&config.LastRun, &config.LastStatus, &config.LastError)
+	if err != nil {
+		log.Printf("[Backup] Failed to read schedule: %v", err)
+		http.Error(w, "Failed to read backup config", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"config":  config,
+	})
+}
+
+// HandleUpdateBackupSchedule updates the auto-backup configuration
+func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled          *bool   `json:"enabled"`
+		RetentionDB      *string `json:"retention_db"`
+		RetentionGateway *string `json:"retention_gateway"`
+		RetentionAgents  *string `json:"retention_agents"`
+		ScheduleHour     *int    `json:"schedule_hour"`
+		ScheduleMinute   *int    `json:"schedule_minute"`
+		IncludeDB        *bool   `json:"include_db"`
+		IncludeGateway   *bool   `json:"include_gateway"`
+		IncludeAgents    *bool   `json:"include_agents"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", http.StatusBadRequest)
+		return
+	}
+
+	db := g.connectionPool.GetDB()
+
+	if req.Enabled != nil {
+		db.Exec("UPDATE server_settings SET backup_automatic_backups = $1 WHERE id = 1", *req.Enabled)
+	}
+	if req.RetentionDB != nil {
+		db.Exec("UPDATE server_settings SET backup_retention_db = $1 WHERE id = 1", *req.RetentionDB)
+	}
+	if req.RetentionGateway != nil {
+		db.Exec("UPDATE server_settings SET backup_retention_gateway = $1 WHERE id = 1", *req.RetentionGateway)
+	}
+	if req.RetentionAgents != nil {
+		db.Exec("UPDATE server_settings SET backup_retention_agents = $1 WHERE id = 1", *req.RetentionAgents)
+	}
+	if req.ScheduleHour != nil {
+		db.Exec("UPDATE server_settings SET backup_schedule_hour = $1 WHERE id = 1", *req.ScheduleHour)
+	}
+	if req.ScheduleMinute != nil {
+		db.Exec("UPDATE server_settings SET backup_schedule_minute = $1 WHERE id = 1", *req.ScheduleMinute)
+	}
+	if req.IncludeDB != nil {
+		db.Exec("UPDATE server_settings SET backup_include_db = $1 WHERE id = 1", *req.IncludeDB)
+	}
+	if req.IncludeGateway != nil {
+		db.Exec("UPDATE server_settings SET backup_include_gateway = $1 WHERE id = 1", *req.IncludeGateway)
+	}
+	if req.IncludeAgents != nil {
+		db.Exec("UPDATE server_settings SET backup_include_agents = $1 WHERE id = 1", *req.IncludeAgents)
+	}
+
+	log.Printf("[Backup] Schedule updated")
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+}
+
+// HandleTriggerBackupNow triggers an immediate backup run
+func (g *Gateway) HandleTriggerBackupNow(w http.ResponseWriter, r *http.Request) {
+	if g.backupScheduler == nil {
+		http.Error(w, "Backup scheduler not available", http.StatusServiceUnavailable)
+		return
+	}
+
+	config := g.backupScheduler.getConfig()
+	go g.backupScheduler.runBackup(config)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Backup triggered",
+	})
+}
+
+// HandleRunRetentionNow triggers immediate retention cleanup
+func (g *Gateway) HandleRunRetentionNow(w http.ResponseWriter, r *http.Request) {
+	if g.backupScheduler == nil {
+		http.Error(w, "Backup scheduler not available", http.StatusServiceUnavailable)
+		return
+	}
+
+	config := g.backupScheduler.getConfig()
+	go func() {
+		// Local retention
+		g.backupScheduler.enforceRetentionForPattern(config.location, "privycs_backup_*.sql.gz", config.retentionDaysDB, "DB")
+		g.backupScheduler.enforceRetentionForPattern(config.location, "gateway_backup_*.tar.gz", config.retentionDaysGW, "Gateway")
+		g.backupScheduler.enforceRetentionForPattern(config.location, "agent_backup_*.tar.gz", config.retentionDaysAgent, "Agent (local)")
+		// Remote agent retention
+		g.backupScheduler.enforceRemoteAgentRetention(config.retentionDaysAgent)
+	}()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Retention cleanup triggered",
+	})
+}

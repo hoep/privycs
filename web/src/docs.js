@@ -61,6 +61,12 @@ export const adminNav = [
         ]
     },
     {
+        title: 'Backup & Recovery',
+        items: [
+            { slug: 'backup-restore', title: 'Backup & Disaster Recovery', file: 'backup-restore.md' },
+        ]
+    },
+    {
         title: 'Administration',
         items: [
             { slug: 'settings', title: 'Settings Reference', file: 'settings.md' },

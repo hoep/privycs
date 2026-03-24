@@ -169,6 +169,27 @@ Enrich security data with external threat feeds.
 
 ---
 
+## Automatic Backups
+
+**Route**: Settings > Maintenance > Auto-Backup
+
+See [Backup & Disaster Recovery](backup-restore.md) for the full guide including restore procedures.
+
+### Quick Reference
+
+| Section | What you configure |
+|---------|-------------------|
+| **Schedule** | Enable/disable, time of day (HH:MM) |
+| **Scope** | Include database, gateway config, agent configs |
+| **DB Retention** | How long to keep database backups (1-365 days) |
+| **Gateway Retention** | How long to keep gateway config backups (1-365 days) |
+| **Agent Retention** | How long to keep agent config backups (1-365 days) |
+| **Last Run** | Timestamp, status, and error details of the last backup |
+| **Run Backup Now** | Trigger immediate backup of all enabled types |
+| **Run Retention Cleanup** | Immediately delete expired backups (local + remote agents) |
+
+---
+
 ## Database Maintenance
 
 **Route**: Settings > Maintenance
