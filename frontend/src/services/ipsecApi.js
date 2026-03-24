@@ -1052,17 +1052,17 @@ export async function getIPSecConnectionRouting(connectionId) {
 // Bypass Networks (Split Tunneling)
 // ============================================================================
 
-export async function listIPSecBypassNetworks(connectionId) {
+export async function listIPSecBypassNetworks(connectionId, networkType = 'bypass') {
   if (!connectionId) throw new Error('Connection ID is required')
-  return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks`, {
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks?network_type=${networkType}`, {
     method: 'GET'
   })
 }
 
-export async function addIPSecBypassNetwork(connectionId, data) {
+export async function addIPSecBypassNetwork(connectionId, data, networkType = 'bypass') {
   if (!connectionId) throw new Error('Connection ID is required')
   if (!data.network) throw new Error('Network CIDR is required')
-  return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks`, {
+  return await apiRequest(`${API_BASE}/connections/${connectionId}/bypass-networks?network_type=${networkType}`, {
     method: 'POST',
     data
   })

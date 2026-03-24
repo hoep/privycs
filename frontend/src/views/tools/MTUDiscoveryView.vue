@@ -75,11 +75,40 @@
       <!-- Middle + Right: Results -->
       <div class="lg:col-span-2 space-y-4">
 
-        <!-- Recommendation Banner -->
+        <!-- Interface Recommendations Panel -->
+        <div v-if="recommendations.length > 0" class="bg-surface border border-border rounded-xl overflow-hidden">
+          <div class="px-4 py-3 bg-surface-secondary border-b border-border">
+            <h3 class="text-sm font-semibold text-text">Interface MTU Configuration</h3>
+          </div>
+          <div class="divide-y divide-border">
+            <div v-for="rec in recommendations" :key="rec.interface_name" class="px-4 py-3">
+              <div class="flex items-center justify-between mb-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-semibold text-text">{{ rec.interface_name }}</span>
+                  <span class="text-xs px-1.5 py-0.5 rounded bg-surface-tertiary text-text-secondary">{{ rec.interface_role }}</span>
+                  <span class="text-xs px-1.5 py-0.5 rounded bg-surface-tertiary text-text-tertiary">{{ rec.encapsulation_info }}</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="text-xs text-text-tertiary">Server: <span class="font-mono font-semibold text-text">{{ rec.current_mtu }}</span></span>
+                  <span v-if="rec.client_mtu" class="text-xs text-text-tertiary">Client: <span class="font-mono font-semibold text-text">{{ rec.client_mtu }}</span></span>
+                  <span v-if="rec.needs_fix" class="text-xs font-medium text-warning-600">Mismatch</span>
+                  <button v-if="rec.needs_fix" @click="fixMTU(rec)" :disabled="fixingMTU === rec.interface_name"
+                    class="px-2.5 py-1 text-xs font-medium text-white bg-warning-600 hover:bg-warning-700 rounded-md disabled:opacity-50 transition-colors">
+                    {{ fixingMTU === rec.interface_name ? 'Fixing...' : `Fix to ${rec.recommended_mtu}` }}
+                  </button>
+                  <span v-else class="text-xs font-medium text-success-600">OK</span>
+                </div>
+              </div>
+              <p class="text-xs text-text-tertiary leading-relaxed">{{ rec.explanation }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Discovery Recommendation Banner -->
         <div v-if="recommendation" class="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-xl p-4 flex items-start gap-3">
           <LightBulbIcon class="w-5 h-5 text-primary-600 dark:text-primary-400 mt-0.5 flex-shrink-0" />
           <div>
-            <p class="text-sm font-semibold text-primary-800 dark:text-primary-200">Recommended MTU: {{ recommendation.mtu }}</p>
+            <p class="text-sm font-semibold text-primary-800 dark:text-primary-200">Discovered Optimal MTU: {{ recommendation.mtu }}</p>
             <p class="text-xs text-primary-700 dark:text-primary-300 mt-0.5">{{ recommendation.reason }}</p>
           </div>
         </div>
@@ -118,7 +147,7 @@
                 </div>
                 <div>
                   <p class="text-lg font-bold text-primary-600 dark:text-primary-400">{{ calcOptimalMTU(result) }}</p>
-                  <p class="text-xs text-text-tertiary">Optimal WG MTU</p>
+                  <p class="text-xs text-text-tertiary">{{ optimalMTULabel(result) }}</p>
                 </div>
                 <div class="text-right ml-auto">
                   <p class="text-sm font-mono" :class="result.delta > 0 ? 'text-success-600' : result.delta < 0 ? 'text-danger-600' : 'text-text-secondary'">
@@ -139,7 +168,7 @@
                 <th class="px-4 py-2.5 text-left text-xs font-semibold text-text-secondary uppercase">Target</th>
                 <th class="px-4 py-2.5 text-left text-xs font-semibold text-text-secondary uppercase">Config MTU</th>
                 <th class="px-4 py-2.5 text-left text-xs font-semibold text-text-secondary uppercase">Path MTU</th>
-                <th class="px-4 py-2.5 text-left text-xs font-semibold text-text-secondary uppercase">Optimal WG</th>
+                <th class="px-4 py-2.5 text-left text-xs font-semibold text-text-secondary uppercase">Recommended</th>
                 <th class="px-4 py-2.5 text-left text-xs font-semibold text-text-secondary uppercase">Delta</th>
                 <th class="px-4 py-2.5 text-left text-xs font-semibold text-text-secondary uppercase">Status</th>
                 <th class="px-4 py-2.5 text-left text-xs font-semibold text-text-secondary uppercase">Time</th>
@@ -192,6 +221,8 @@ const agents = ref([])
 const selectedAgent = ref('')
 const interfaces = ref([])
 const loadingInterfaces = ref(false)
+const recommendations = ref([])
+const fixingMTU = ref('')
 const selectedTargets = ref([])
 const search = ref('')
 const running = ref(false)
@@ -210,12 +241,34 @@ const filteredInterfaces = computed(() => {
 const completedCount = computed(() => results.value.filter(r => r.discovered_mtu).length)
 const completedResults = computed(() => results.value.filter(r => r.discovered_mtu || r.status === 'unreachable'))
 
-// Calculate optimal WireGuard MTU from discovered path MTU
-// WireGuard overhead: 60 bytes IPv4 (20 IP + 8 UDP + 32 WG), 80 bytes IPv6
+// Calculate recommended client MTU from discovered tunnel MTU based on interface role
+//
+// Key insight: The MTU Discovery pings INSIDE the tunnel. The discovered value
+// IS the tunnel capacity. For normal clients, the client MTU equals the discovered
+// value (the WG overhead is handled by the tunnel, not the application).
+//
+// For overlay providers, the discovered value is the OUTER tunnel capacity.
+// Shielded clients need: discovered - 60 (inner WG overhead) - 20 (safety margin)
+// because their packets go through TWO WireGuard tunnels.
 function calcOptimalMTU(result) {
   if (!result.discovered_mtu) return '-'
-  const overhead = 60 // WireGuard IPv4 overhead
-  return Math.max(1280, result.discovered_mtu - overhead)
+  const role = result.interface_role || 'server'
+
+  if (role === 'overlay_providers') {
+    // Provider tunnel: discovered is outer tunnel capacity
+    // Shielded client MTU = discovered - 60 (inner WG) - 20 (safety)
+    return Math.max(1280, result.discovered_mtu - 80)
+  }
+  // Normal/routing/overlay_clients: discovered IS the correct client MTU
+  // The WG overhead is added OUTSIDE the tunnel by the WireGuard kernel module
+  return result.discovered_mtu
+}
+
+// Human-readable label for the optimal MTU column
+function optimalMTULabel(result) {
+  const role = result.interface_role || 'server'
+  if (role === 'overlay_providers') return 'Shielded Client MTU'
+  return 'Recommended MTU'
 }
 
 // Recommendation based on lowest discovered MTU across all results
@@ -223,18 +276,28 @@ const recommendation = computed(() => {
   const completed = completedResults.value.filter(r => r.discovered_mtu > 0)
   if (completed.length === 0) return null
 
-  const lowestPath = Math.min(...completed.map(r => r.discovered_mtu))
-  const optimalWG = Math.max(1280, lowestPath - 60)
-  const allConfigured = completed.map(r => r.config_mtu)
-  const currentConfig = allConfigured[0] || 1420
+  // Group by role for more accurate recommendations
+  const clientPeers = completed.filter(r => !['overlay_providers', 'routing'].includes(r.interface_role))
+  const providerPeers = completed.filter(r => r.interface_role === 'overlay_providers')
 
-  if (optimalWG === currentConfig) {
-    return { mtu: optimalWG, reason: `Current configuration (${currentConfig}) matches the optimal value. No changes needed.` }
+  // For provider peers: the relevant metric is the client MTU
+  if (providerPeers.length > 0 && clientPeers.length === 0) {
+    const lowestProvider = Math.min(...providerPeers.map(r => r.discovered_mtu))
+    const clientMTU = Math.max(1280, lowestProvider - 80)
+    return { mtu: clientMTU, reason: `Lowest provider tunnel MTU is ${lowestProvider}. Recommended shielded client MTU: ${clientMTU} (${lowestProvider} - 60 inner WG - 20 safety). Provider interface MTU ${lowestProvider} is correct.` }
   }
-  if (optimalWG < currentConfig) {
-    return { mtu: optimalWG, reason: `Lowest path MTU is ${lowestPath}. Subtract 60 bytes WireGuard overhead. Current config ${currentConfig} is ${currentConfig - optimalWG} bytes too high -- may cause fragmentation.` }
+
+  // For client peers: discovered tunnel MTU IS the correct client MTU
+  const lowestPath = Math.min(...clientPeers.length > 0 ? clientPeers.map(r => r.discovered_mtu) : completed.map(r => r.discovered_mtu))
+  const currentConfig = (clientPeers.length > 0 ? clientPeers[0] : completed[0])?.config_mtu || 1420
+
+  if (lowestPath === currentConfig) {
+    return { mtu: lowestPath, reason: `Tunnel MTU ${lowestPath} matches client configuration (${currentConfig}). No changes needed.` }
   }
-  return { mtu: optimalWG, reason: `Lowest path MTU is ${lowestPath}. Current config ${currentConfig} leaves ${optimalWG - currentConfig} bytes of unused headroom. Consider increasing to ${optimalWG} for better throughput.` }
+  if (lowestPath < currentConfig) {
+    return { mtu: lowestPath, reason: `Tunnel supports max ${lowestPath} bytes but client config is ${currentConfig}. Reduce client MTU to ${lowestPath} to avoid fragmentation.` }
+  }
+  return { mtu: currentConfig, reason: `Tunnel supports ${lowestPath} bytes, client config is ${currentConfig}. Configuration is safe (${lowestPath - currentConfig} bytes headroom).` }
 })
 
 function matchesSearch(peer) {
@@ -245,15 +308,23 @@ function matchesSearch(peer) {
 
 function makePeerTarget(iface, peer) {
   const ip = peer.ping_target || (peer.allowed_ips || '').split(',')[0].split('/')[0].trim()
+  const proto = iface.protocol || 'wireguard'
+  // Only use source_if for non-overlay WireGuard interfaces
+  // Overlay clients (shielded) and OpenVPN/IPSec: ping without interface binding
+  const isOverlay = (iface.role || '').includes('overlay')
+  const sourceIf = (proto === 'wireguard' && !peer.namespace && !isOverlay) ? iface.name : ''
   return {
-    id: `peer-${peer.id}`,
+    id: `${proto}-${peer.id}`,
     name: peer.name,
     target_ip: ip || '1.1.1.1',
     target_ip_alt: peer.ping_target_alt || '',
-    namespace: '',
-    source_if: iface.name,
+    namespace: peer.namespace || '',
+    source_if: sourceIf,
     ipv6: ip.includes(':'),
     config_mtu: iface.client_mtu || iface.mtu || 1420,
+    interface_role: iface.role || 'server',
+    interface_mtu: iface.mtu || 1420,
+    protocol: proto,
   }
 }
 
@@ -284,12 +355,39 @@ async function loadAgents() {
   } catch { agents.value = [] }
 }
 
+async function loadRecommendations() {
+  if (!selectedAgent.value) { recommendations.value = []; return }
+  try {
+    const data = await apiRequest(`/api/v1/tools/mtu-discovery/${selectedAgent.value}/recommendations`)
+    recommendations.value = data.recommendations || []
+  } catch { recommendations.value = [] }
+}
+
+async function fixMTU(rec) {
+  fixingMTU.value = rec.interface_name
+  try {
+    await apiRequest(`/api/v1/tools/mtu-discovery/${selectedAgent.value}/fix-mtu`, {
+      method: 'PUT',
+      data: { interface_name: rec.interface_name, new_mtu: rec.recommended_mtu }
+    })
+    await loadRecommendations()
+    await loadInterfaces()
+  } catch (e) {
+    console.error('MTU fix failed:', e)
+  } finally {
+    fixingMTU.value = ''
+  }
+}
+
 async function loadInterfaces() {
   if (!selectedAgent.value) { interfaces.value = []; return }
   loadingInterfaces.value = true
   try {
-    const data = await apiRequest(`/api/v1/tools/mtu-discovery/${selectedAgent.value}/interfaces`)
-    interfaces.value = data.interfaces || []
+    const [ifData] = await Promise.all([
+      apiRequest(`/api/v1/tools/mtu-discovery/${selectedAgent.value}/interfaces`),
+      loadRecommendations()
+    ])
+    interfaces.value = ifData.interfaces || []
   } catch { interfaces.value = [] }
   finally { loadingInterfaces.value = false }
 }
@@ -297,7 +395,7 @@ async function loadInterfaces() {
 async function startDiscovery() {
   if (selectedTargets.value.length === 0 || !selectedAgent.value) return
   running.value = true
-  results.value = selectedTargets.value.map(t => ({ target_id: t.id, name: t.name, config_mtu: t.config_mtu, progress: 0, message: 'Queued...' }))
+  results.value = selectedTargets.value.map(t => ({ target_id: t.id, name: t.name, config_mtu: t.config_mtu, interface_role: t.interface_role, interface_mtu: t.interface_mtu, progress: 0, message: 'Queued...' }))
 
   try {
     const data = await apiRequest(`/api/v1/tools/mtu-discovery/${selectedAgent.value}/start`, {

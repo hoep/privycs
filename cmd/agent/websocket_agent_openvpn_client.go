@@ -217,14 +217,14 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"client_name":       clientName,
-			"certificate_pem":   string(certPEM),
-			"private_key_pem":   string(keyPEM),
-			"serial_number":     cert.SerialNumber.String(),
-			"fingerprint":       fingerprintHex,
-			"issued_at":         cert.NotBefore.Unix(),
-			"expires_at":        cert.NotAfter.Unix(),
-			"ca_id":             int(caID),
+			"client_name":     clientName,
+			"certificate_pem": string(certPEM),
+			"private_key_pem": string(keyPEM),
+			"serial_number":   cert.SerialNumber.String(),
+			"fingerprint":     fingerprintHex,
+			"issued_at":       cert.NotBefore.Unix(),
+			"expires_at":      cert.NotAfter.Unix(),
+			"ca_id":           int(caID),
 		},
 	}
 }
@@ -364,9 +364,14 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		for _, network := range networks {
 			network = strings.TrimSpace(network)
 			if network != "" {
-				// Convert CIDR to OpenVPN route format and add net_gateway
-				routeStr := cidrToOpenVPNRoute(network)
-				ccdConfig.WriteString(fmt.Sprintf("push \"route %s net_gateway\"\n", routeStr))
+				if strings.Contains(network, ":") {
+					// IPv6: use route-ipv6 with CIDR notation
+					ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s net_gateway\"\n", network))
+				} else {
+					// IPv4: convert CIDR to dotted netmask format
+					routeStr := cidrToOpenVPNRoute(network)
+					ccdConfig.WriteString(fmt.Sprintf("push \"route %s net_gateway\"\n", routeStr))
+				}
 			}
 		}
 		logger.Info("Added %d excluded networks (net_gateway) to CCD for client %s", len(networks), clientName)

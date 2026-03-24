@@ -1152,26 +1152,26 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	var networks []PeerBypassNetworkEntry
 
 	// IPSec connections use ipsec_bypass_networks table (separate from peer_bypass_networks)
-	// IPSec does not support excluded networks yet
 	if clientType == ClientTypeIPSec {
 		ipsecRows, err := db.QueryContext(ctx, `
-			SELECT network, enabled
+			SELECT network, enabled, COALESCE(network_type, 'bypass')
 			FROM ipsec_bypass_networks
-			WHERE connection_id = $1
+			WHERE connection_id = $1 AND COALESCE(network_type, 'bypass') = $2
 			ORDER BY priority ASC, created_at ASC
-		`, clientID)
+		`, clientID, networkType)
 		if err == nil {
 			defer ipsecRows.Close()
 			for ipsecRows.Next() {
 				var network string
 				var enabled bool
-				if err := ipsecRows.Scan(&network, &enabled); err != nil {
+				var ntype string
+				if err := ipsecRows.Scan(&network, &enabled, &ntype); err != nil {
 					continue
 				}
 				entry := PeerBypassNetworkEntry{
 					Network:     network,
 					Enabled:     enabled,
-					NetworkType: "bypass",
+					NetworkType: ntype,
 				}
 				if name, ok := networkNames[network]; ok {
 					entry.NetworkName = name
@@ -1296,11 +1296,11 @@ func (m *OverlayClientRoutingManager) AddPeerBypassNetwork(
 	var query string
 	if clientType == ClientTypeIPSec {
 		query = `
-			INSERT INTO ipsec_bypass_networks (connection_id, network, enabled, priority)
-			VALUES ($1, $2, true, 100)
-			ON CONFLICT (connection_id, network) DO NOTHING
+			INSERT INTO ipsec_bypass_networks (connection_id, network, enabled, priority, network_type)
+			VALUES ($1, $2, true, 100, $3)
+			ON CONFLICT (connection_id, network, network_type) DO NOTHING
 		`
-		_, err = db.ExecContext(ctx, query, clientID, network)
+		_, err = db.ExecContext(ctx, query, clientID, network, nt)
 	} else if clientType == ClientTypeOpenVPN {
 		query = `
 			INSERT INTO peer_bypass_networks (openvpn_client_id, network, enabled, priority, network_type)
@@ -1349,7 +1349,7 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 	// Delete from appropriate bypass networks table based on client type
 	var query string
 	if clientType == ClientTypeIPSec {
-		query = `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1 AND network = $2`
+		query = `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
 	} else if clientType == ClientTypeOpenVPN {
 		query = `DELETE FROM peer_bypass_networks WHERE openvpn_client_id = $1 AND network = $2 AND COALESCE(network_type, 'bypass') = $3`
 	} else {
@@ -1358,11 +1358,7 @@ func (m *OverlayClientRoutingManager) DeletePeerBypassNetwork(
 
 	var result sql.Result
 	var err error
-	if clientType == ClientTypeIPSec {
-		result, err = db.ExecContext(ctx, query, clientID, network)
-	} else {
-		result, err = db.ExecContext(ctx, query, clientID, network, nt)
-	}
+	result, err = db.ExecContext(ctx, query, clientID, network, nt)
 
 	if err == nil {
 		rowsAffected, _ := result.RowsAffected()

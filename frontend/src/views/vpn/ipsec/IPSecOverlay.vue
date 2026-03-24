@@ -612,6 +612,50 @@
                 </div>
                 <p v-else class="text-xs text-text-secondary italic">No bypass networks configured</p>
               </div>
+
+              <!-- Excluded Networks (client-side local routing via net_gateway) -->
+              <div class="mt-3">
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-medium text-text">Excluded Networks</label>
+                  <button
+                    @click="conn.showExcludedForm = !conn.showExcludedForm"
+                    class="text-xs text-warning-600 hover:text-warning-500 font-medium"
+                  >
+                    + Add Excluded
+                  </button>
+                </div>
+                <div v-if="conn.showExcludedForm" class="flex items-center space-x-2 mb-2">
+                  <input
+                    v-model="conn.newExcludedNetwork"
+                    type="text"
+                    placeholder="e.g. 10.0.0.0/8"
+                    class="block w-48 rounded-lg border-0 py-1 px-2 text-xs text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-warning-600 bg-background font-mono"
+                    @keyup.enter="addExcludedNetwork(conn)"
+                  />
+                  <button
+                    @click="addExcludedNetwork(conn)"
+                    class="text-xs text-success-600 hover:text-success-500"
+                  >Save</button>
+                  <button
+                    @click="conn.showExcludedForm = false"
+                    class="text-xs text-text-secondary hover:text-text"
+                  >Cancel</button>
+                </div>
+                <div v-if="conn.excludedNetworks && conn.excludedNetworks.length > 0" class="flex flex-wrap gap-1">
+                  <span
+                    v-for="en in conn.excludedNetworks"
+                    :key="en.id"
+                    class="inline-flex items-center rounded-full bg-warning-100 dark:bg-warning-900/20 px-2.5 py-0.5 text-xs font-mono text-warning-800 dark:text-warning-300"
+                  >
+                    {{ en.network }}
+                    <button
+                      @click="removeExcludedNetwork(conn, en)"
+                      class="ml-1 text-warning-500 hover:text-danger-500"
+                    >&times;</button>
+                  </span>
+                </div>
+                <p v-else class="text-xs text-text-secondary italic">No excluded networks (all traffic through VPN)</p>
+              </div>
             </div>
           </div>
         </div>
@@ -1285,6 +1329,13 @@ async function fetchClientConnections() {
       } catch (e) {
         // No bypass networks
       }
+
+      try {
+        const excluded = await listIPSecBypassNetworks(conn.id, 'excluded')
+        conn.excludedNetworks = excluded.networks || []
+      } catch (e) {
+        // No excluded networks
+      }
     }
 
     clientConnections.value = connList
@@ -1348,6 +1399,32 @@ async function removeBypassNetwork(conn, bn) {
   } catch (error) {
     console.error('Failed to remove bypass network:', error)
     toast.error(`Failed to remove bypass network: ${error.message}`)
+  }
+}
+
+async function addExcludedNetwork(conn) {
+  if (!conn.newExcludedNetwork) return
+  try {
+    await addIPSecBypassNetwork(conn.id, { network: conn.newExcludedNetwork }, 'excluded')
+    toast.success(`Excluded network added: ${conn.newExcludedNetwork}`)
+    conn.showExcludedForm = false
+    conn.newExcludedNetwork = ''
+    const excluded = await listIPSecBypassNetworks(conn.id, 'excluded')
+    conn.excludedNetworks = excluded.networks || []
+  } catch (error) {
+    console.error('Failed to add excluded network:', error)
+    toast.error(`Failed to add excluded network: ${error.message}`)
+  }
+}
+
+async function removeExcludedNetwork(conn, en) {
+  try {
+    await deleteIPSecBypassNetwork(conn.id, en.id)
+    toast.success(`Excluded network removed: ${en.network}`)
+    conn.excludedNetworks = conn.excludedNetworks.filter(n => n.id !== en.id)
+  } catch (error) {
+    console.error('Failed to remove excluded network:', error)
+    toast.error(`Failed to remove excluded network: ${error.message}`)
   }
 }
 

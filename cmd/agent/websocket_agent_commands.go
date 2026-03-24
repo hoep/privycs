@@ -68,6 +68,8 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.generateWireguardKeypair(args)
 	case "read_wireguard_preshared_keys":
 		return w.readWireGuardPresharedKeysCommand(args)
+	case "update_interface_mtu":
+		return w.updateInterfaceMTU(args)
 	case "crowdsec_block_ip":
 		return w.crowdsecBlockIP(args)
 	case "crowdsec_unblock_ip":

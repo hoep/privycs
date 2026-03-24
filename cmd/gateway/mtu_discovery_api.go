@@ -176,9 +176,13 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 				}
 			}
 
-			// Overlay providers: use endpoint IP (they have 0.0.0.0/0 as allowed_ips)
-			if (ifRole == "overlay_providers" || pingTarget == "" || pingTarget == "0.0.0.0") && endpoint != nil && *endpoint != "" {
-				// Extract IP from endpoint (format: IP:port or [IPv6]:port)
+			// Overlay providers: ping 1.1.1.1 from INSIDE the namespace
+			// Namespace convention: ns-{peer_name}
+			if ifRole == "overlay_providers" && peerName != nil {
+				pingTarget = "1.1.1.1"
+				peer["namespace"] = "ns-" + *peerName
+			} else if (pingTarget == "" || pingTarget == "0.0.0.0") && endpoint != nil && *endpoint != "" {
+				// Fallback: use endpoint IP
 				ep := *endpoint
 				if strings.HasPrefix(ep, "[") {
 					ep = strings.TrimPrefix(ep, "[")
@@ -196,6 +200,154 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 	}
 	if currentGroup != nil {
 		interfaces = append(interfaces, currentGroup)
+	}
+
+	// OpenVPN interfaces + clients
+	ovpnRows, err := db.Query(`
+		SELECT oi.id, oi.interface_name, oi.interface_role, oi.device_type,
+			oc.id as client_id, oc.client_name, oc.assigned_ip, oc.is_connected
+		FROM openvpn_interfaces oi
+		LEFT JOIN openvpn_clients oc ON oc.interface_id = oi.id
+		WHERE oi.agent_id = $1
+		ORDER BY oi.interface_name, oc.client_name`, agentID)
+	if err == nil {
+		currentIF = ""
+		currentGroup = nil
+		for ovpnRows.Next() {
+			var ifID int
+			var ifName, ifRole, deviceType string
+			var clientID *int
+			var clientName, assignedIP *string
+			var isConn *bool
+
+			if err := ovpnRows.Scan(&ifID, &ifName, &ifRole, &deviceType,
+				&clientID, &clientName, &assignedIP, &isConn); err != nil {
+				continue
+			}
+
+			if ifName != currentIF {
+				if currentGroup != nil {
+					interfaces = append(interfaces, currentGroup)
+				}
+				// OpenVPN MTU: 1420 normal, 1320 overlay
+				ovpnMTU := 1420
+				clientMTU := 1420
+				if ifRole == "overlay_clients" {
+					ovpnMTU = 1320
+					clientMTU = 1320
+				}
+				currentGroup = map[string]interface{}{
+					"id":         ifID,
+					"name":       ifName,
+					"address":    "",
+					"mtu":        ovpnMTU,
+					"client_mtu": clientMTU,
+					"role":       ifRole,
+					"protocol":   "openvpn",
+					"peers":      make([]map[string]interface{}, 0),
+				}
+				currentIF = ifName
+			}
+
+			if clientID != nil && clientName != nil {
+				ip := ""
+				if assignedIP != nil {
+					ip = *assignedIP
+				}
+				peer := map[string]interface{}{
+					"id":           *clientID,
+					"name":         *clientName,
+					"is_connected": isConn != nil && *isConn,
+					"allowed_ips":  ip,
+					"ping_target":  ip,
+				}
+				peers := currentGroup["peers"].([]map[string]interface{})
+				currentGroup["peers"] = append(peers, peer)
+			}
+		}
+		ovpnRows.Close()
+		if currentGroup != nil {
+			interfaces = append(interfaces, currentGroup)
+		}
+	}
+
+	// IPSec interfaces + connections
+	ipsecRows, err := db.Query(`
+		SELECT ii.id, ii.interface_name, ii.interface_role,
+			ic.id as conn_id, ic.connection_name, ic.virtual_ip, ic.is_connected, ic.remote_address
+		FROM ipsec_interfaces ii
+		LEFT JOIN ipsec_connections ic ON ic.interface_id = ii.id
+		WHERE ii.agent_id = $1
+		ORDER BY ii.interface_name, ic.connection_name`, agentID)
+	if err == nil {
+		currentIF = ""
+		currentGroup = nil
+		for ipsecRows.Next() {
+			var ifID int
+			var ifName, ifRole string
+			var connID *int
+			var connName, virtualIP, remoteAddr *string
+			var isConn *bool
+
+			if err := ipsecRows.Scan(&ifID, &ifName, &ifRole,
+				&connID, &connName, &virtualIP, &isConn, &remoteAddr); err != nil {
+				continue
+			}
+
+			if ifName != currentIF {
+				if currentGroup != nil {
+					interfaces = append(interfaces, currentGroup)
+				}
+				// IPSec MTU: 1400 normal, 1320 overlay
+				ipsecMTU := 1400
+				clientMTU := 1400
+				if ifRole == "overlay_clients" {
+					ipsecMTU = 1320
+					clientMTU = 1320
+				}
+				currentGroup = map[string]interface{}{
+					"id":         ifID,
+					"name":       ifName,
+					"address":    "",
+					"mtu":        ipsecMTU,
+					"client_mtu": clientMTU,
+					"role":       ifRole,
+					"protocol":   "ipsec",
+					"peers":      make([]map[string]interface{}, 0),
+				}
+				currentIF = ifName
+			}
+
+			if connID != nil && connName != nil {
+				// IPSec: ping the virtual IP if available, else remote address
+				pingTarget := ""
+				if virtualIP != nil && *virtualIP != "" {
+					pingTarget = *virtualIP
+				} else if remoteAddr != nil && *remoteAddr != "" {
+					pingTarget = *remoteAddr
+				}
+				peer := map[string]interface{}{
+					"id":           *connID,
+					"name":         *connName,
+					"is_connected": isConn != nil && *isConn,
+					"ping_target":  pingTarget,
+				}
+				if virtualIP != nil {
+					peer["allowed_ips"] = *virtualIP
+				}
+				// IPSec overlay: use ipsec namespace
+				if ifRole == "overlay_clients" && connName != nil {
+					peer["namespace"] = "ns-ipsec-" + *connName
+					peer["ping_target"] = "1.1.1.1"
+				}
+				peers := currentGroup["peers"].([]map[string]interface{})
+				currentGroup["peers"] = append(peers, peer)
+			}
+		}
+		ipsecRows.Close()
+		if currentGroup != nil {
+			interfaces = append(interfaces, currentGroup)
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")

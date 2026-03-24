@@ -323,3 +323,102 @@ func (w *WebSocketAgent) readWireGuardPresharedKeysCommand(args map[string]inter
 		},
 	}
 }
+
+// updateInterfaceMTU updates the MTU in the .conf file and restarts the interface
+func (w *WebSocketAgent) updateInterfaceMTU(args map[string]interface{}) *CommandResult {
+	interfaceName, _ := args["interface"].(string)
+	mtuFloat, _ := args["mtu"].(float64)
+	mtu := int(mtuFloat)
+
+	if interfaceName == "" || mtu < 1280 || mtu > 1500 {
+		return &CommandResult{Success: false, Error: "invalid interface name or MTU value"}
+	}
+
+	confPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
+	logger.Info("Updating MTU for %s to %d in %s", interfaceName, mtu, confPath)
+
+	// Read current config
+	cmd := execCommand("cat", confPath)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to read config: %v", err)}
+	}
+
+	// Update or insert MTU line in [Interface] section
+	lines := strings.Split(string(output), "\n")
+	var newLines []string
+	mtuWritten := false
+	inInterface := false
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+
+		if trimmed == "[Interface]" {
+			inInterface = true
+			newLines = append(newLines, line)
+			continue
+		}
+		if strings.HasPrefix(trimmed, "[") && trimmed != "[Interface]" {
+			// Entering a new section - if MTU not written yet, insert before this section
+			if inInterface && !mtuWritten {
+				newLines = append(newLines, fmt.Sprintf("MTU = %d", mtu))
+				mtuWritten = true
+			}
+			inInterface = false
+			newLines = append(newLines, line)
+			continue
+		}
+
+		if inInterface && strings.HasPrefix(trimmed, "MTU") && strings.Contains(trimmed, "=") {
+			// Replace existing MTU line
+			newLines = append(newLines, fmt.Sprintf("MTU = %d", mtu))
+			mtuWritten = true
+			continue
+		}
+
+		newLines = append(newLines, line)
+	}
+
+	// If still in [Interface] and MTU not written (no [Peer] section yet or EOF)
+	if !mtuWritten {
+		// Insert after [Interface] line
+		var finalLines []string
+		for _, line := range newLines {
+			finalLines = append(finalLines, line)
+			if strings.TrimSpace(line) == "[Interface]" {
+				finalLines = append(finalLines, fmt.Sprintf("MTU = %d", mtu))
+				mtuWritten = true
+			}
+		}
+		newLines = finalLines
+	}
+
+	// Write back
+	newContent := strings.Join(newLines, "\n")
+	if err := writeFileWithSudo(confPath, []byte(newContent), 0600); err != nil {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to write config: %v", err)}
+	}
+
+	// Restart interface
+	logger.Info("Restarting interface %s after MTU change", interfaceName)
+	downCmd := execCommand("wg-quick", "down", interfaceName)
+	downCmd.Run() // Ignore error if not running
+
+	upCmd := execCommand("wg-quick", "up", interfaceName)
+	if upOutput, err := upCmd.CombinedOutput(); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("interface restart failed: %v: %s", err, string(upOutput)),
+		}
+	}
+
+	logger.Info("Interface %s restarted with MTU %d", interfaceName, mtu)
+	return &CommandResult{
+		Success: true,
+		Result: map[string]interface{}{
+			"interface": interfaceName,
+			"mtu":       mtu,
+			"restarted": true,
+		},
+	}
+}

@@ -365,12 +365,16 @@ func (g *Gateway) HandleListIPSecBypassNetworks(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	networkType := r.URL.Query().Get("network_type")
+	if networkType == "" {
+		networkType = "bypass"
+	}
 	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
 		SELECT id, connection_id, network, COALESCE(description, ''), enabled, priority, created_at
 		FROM ipsec_bypass_networks
-		WHERE connection_id = $1
+		WHERE connection_id = $1 AND COALESCE(network_type, 'bypass') = $2
 		ORDER BY priority ASC, created_at ASC
-	`, connectionID)
+	`, connectionID, networkType)
 	if err != nil {
 		log.Printf("ERROR: Failed to list bypass networks: %v", err)
 		http.Error(w, "Database error", http.StatusInternalServerError)
@@ -423,13 +427,17 @@ func (g *Gateway) HandleAddIPSecBypassNetwork(w http.ResponseWriter, r *http.Req
 		priority = 100
 	}
 
-	// Insert bypass network
+	// Insert bypass/excluded network
+	networkType := r.URL.Query().Get("network_type")
+	if networkType == "" {
+		networkType = "bypass"
+	}
 	var entryID int
 	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		INSERT INTO ipsec_bypass_networks (connection_id, network, description, priority)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO ipsec_bypass_networks (connection_id, network, description, priority, network_type)
+		VALUES ($1, $2, $3, $4, $5)
 		RETURNING id
-	`, connectionID, req.Network, req.Description, priority).Scan(&entryID)
+	`, connectionID, req.Network, req.Description, priority, networkType).Scan(&entryID)
 
 	if err != nil {
 		log.Printf("ERROR: Failed to add bypass network: %v", err)
@@ -497,10 +505,18 @@ func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.
 // HELPER FUNCTIONS
 // ============================================================================
 
-// sendIPSecBypassNetworksToAgent sends current bypass networks for a connection to the agent.
+// sendIPSecBypassNetworksToAgent sends current bypass and excluded networks for a connection to the agent.
 func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connectionID int, clientIP string, agentID string) {
-	networks, err := g.getIPSecBypassNetworkStrings(ctx, connectionID)
-	if err != nil || len(networks) == 0 {
+	bypassNetworks, err := g.getIPSecNetworksByType(ctx, connectionID, "bypass")
+	if err != nil {
+		bypassNetworks = []string{}
+	}
+	excludedNetworks, err := g.getIPSecNetworksByType(ctx, connectionID, "excluded")
+	if err != nil {
+		excludedNetworks = []string{}
+	}
+
+	if len(bypassNetworks) == 0 && len(excludedNetworks) == 0 {
 		return
 	}
 
@@ -509,12 +525,36 @@ func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connection
 		"args": map[string]interface{}{
 			"connection_id":     connectionID,
 			"client_virtual_ip": clientIP,
-			"networks":          networks,
+			"networks":          bypassNetworks,
+			"excluded_networks": excludedNetworks,
 		},
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
-	logger.Info("Sent IPSec bypass networks for connection %d: %d networks", connectionID, len(networks))
+	logger.Info("Sent IPSec networks for connection %d: %d bypass, %d excluded", connectionID, len(bypassNetworks), len(excludedNetworks))
+}
+
+// getIPSecNetworksByType returns enabled networks of a specific type for a connection.
+func (g *Gateway) getIPSecNetworksByType(ctx context.Context, connectionID int, networkType string) ([]string, error) {
+	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
+		SELECT network
+		FROM ipsec_bypass_networks
+		WHERE connection_id = $1 AND enabled = true AND COALESCE(network_type, 'bypass') = $2
+		ORDER BY priority ASC
+	`, connectionID, networkType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var networks []string
+	for rows.Next() {
+		var network string
+		if err := rows.Scan(&network); err == nil {
+			networks = append(networks, network)
+		}
+	}
+	return networks, nil
 }
 
 // syncIPSecBypassNetworksToAgent fetches connection info and syncs bypass networks.

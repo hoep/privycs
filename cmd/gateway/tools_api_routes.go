@@ -178,6 +178,18 @@ func (g *Gateway) registerToolsRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleMTUDiscoveryStart))))).Methods("POST", "OPTIONS")
 
+	router.HandleFunc("/api/v1/tools/mtu-discovery/{agent_id}/recommendations",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleMTURecommendations))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/tools/mtu-discovery/{agent_id}/fix-mtu",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleFixMTU))))).Methods("PUT", "OPTIONS")
+
 	router.HandleFunc("/api/v1/tools/mtu-discovery/{agent_id}/interfaces",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
