@@ -3,8 +3,10 @@
     <!-- Header -->
     <div class="p-6 border-b border-border">
       <div class="flex items-center justify-between">
-        <h3 class="text-xl font-semibold text-text flex items-center space-x-2">
-          <component :is="ClockIcon" class="h-6 w-6 text-secondary-600" />
+        <h3 class="text-xl font-semibold text-text flex items-center space-x-3">
+          <div class="p-2 rounded-lg bg-secondary-600">
+            <component :is="ClockIcon" class="h-5 w-5 text-white" />
+          </div>
           <span>Live Activity</span>
         </h3>
         <!-- Time Range Filters -->

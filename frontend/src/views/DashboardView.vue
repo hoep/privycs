@@ -359,9 +359,18 @@
         <RealtimeMetricsPanel />
       </div>
 
-      <!-- Live Activity - Real-time System, Peer & Interface Events -->
-      <div class="mb-8">
+      <!-- Bandwidth + Certificates - 2/3 + 1/3 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div class="lg:col-span-2">
+          <BandwidthTrendCard />
+        </div>
+        <CertExpiryCard />
+      </div>
+
+      <!-- Live Activity + Security Events - Side by Side -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         <LiveActivityCard />
+        <SecurityEventsCard />
       </div>
 
       <!-- Enhanced Quick Actions -->
@@ -423,6 +432,7 @@
           </router-link>
         </div>
       </div>
+
     </div>
   </div>
 </template>
@@ -457,6 +467,9 @@ import {
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
 import RealtimeAlertsPanel from '@/components/dashboard/RealtimeAlertsPanel.vue'
 import LiveActivityCard from '@/components/dashboard/LiveActivityCard.vue'
+import BandwidthTrendCard from '@/components/dashboard/BandwidthTrendCard.vue'
+import SecurityEventsCard from '@/components/dashboard/SecurityEventsCard.vue'
+import CertExpiryCard from '@/components/dashboard/CertExpiryCard.vue'
 import SystemHealthGauge from '@/components/charts/SystemHealthGauge.vue'
 import SitesLatencyMiniChart from '@/components/charts/SitesLatencyMiniChart.vue'
 import { useHybridMetrics } from '@/composables/useHybridMetrics'

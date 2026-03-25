@@ -192,6 +192,13 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleListRemoteBackups))).Methods("GET", "OPTIONS")
 	log.Println("Backup mount API endpoints registered")
 
+	// Dashboard API endpoints
+	router.HandleFunc("/api/v1/metrics/bandwidth/history",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/dashboard/geo",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleDashboardGeo))).Methods("GET", "OPTIONS")
+	log.Println("Dashboard API endpoints registered")
+
 	// Notification Channel API endpoints (Telegram + Webhook)
 	router.HandleFunc("/api/v1/user/notifications/telegram",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetTelegramConfig))).Methods("GET", "OPTIONS")
