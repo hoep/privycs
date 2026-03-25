@@ -65,34 +65,34 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	interfaceIDStr := vars["interface_id"]
 	interfaceID, err := strconv.Atoi(interfaceIDStr)
 	if err != nil {
-		http.Error(w, `{"success":false,"error":"invalid interface_id"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"invalid interface_id"}`, nil)
 		return
 	}
 
 	var req CreateWireGuardPeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"success":false,"error":"invalid request body"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"invalid request body"}`, nil)
 		return
 	}
 
 	// Validate required fields
 	if req.PeerName == "" {
-		http.Error(w, `{"success":false,"error":"peer_name is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"peer_name is required"}`, nil)
 		return
 	}
 
 	// Validate peer name for placeholder patterns and invalid characters
 	if strings.ContainsAny(req.PeerName, "<>\"'\\;&|`$(){}[]") {
-		http.Error(w, `{"success":false,"error":"peer_name contains invalid characters"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"peer_name contains invalid characters"}`, nil)
 		return
 	}
 	if peerNamePlaceholderPattern.MatchString(req.PeerName) {
-		http.Error(w, `{"success":false,"error":"peer_name appears to be a placeholder - please provide a meaningful name"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"peer_name appears to be a placeholder - please provide a meaningful name"}`, nil)
 		return
 	}
 
 	if len(req.AllowedIPs) == 0 {
-		http.Error(w, `{"success":false,"error":"allowed_ips is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"allowed_ips is required"}`, nil)
 		return
 	}
 
@@ -118,7 +118,7 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 
 	if err != nil {
 		log.Printf("[ERROR] Failed to get interface: %v", err)
-		http.Error(w, `{"success":false,"error":"interface not found"}`, http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, `{"success":false,"error":"interface not found"}`, nil)
 		return
 	}
 
@@ -127,7 +127,7 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	privateKey, publicKey, presharedKey, err := g.GenerateWireGuardKeypair(agentID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to generate keypair: %v", err)
-		http.Error(w, fmt.Sprintf(`{"success":false,"error":"failed to generate keys: %v"}`, err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"success":false,"error":"failed to generate keys: %v"}`, err), nil)
 		return
 	}
 
@@ -137,14 +137,14 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	privateKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, privateKey)
 	if err != nil {
 		log.Printf("[ERROR] Failed to encrypt private key: %v", err)
-		http.Error(w, `{"success":false,"error":"failed to encrypt private key"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt private key"}`, nil)
 		return
 	}
 
 	presharedKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, presharedKey)
 	if err != nil {
 		log.Printf("[ERROR] Failed to encrypt preshared key: %v", err)
-		http.Error(w, `{"success":false,"error":"failed to encrypt preshared key"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt preshared key"}`, nil)
 		return
 	}
 
@@ -172,7 +172,7 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 
 	if err != nil {
 		log.Printf("[ERROR] Failed to insert peer into database: %v", err)
-		http.Error(w, `{"success":false,"error":"failed to create peer in database"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to create peer in database"}`, nil)
 		return
 	}
 

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -223,7 +222,7 @@ func handleListNetworks(w http.ResponseWriter, r *http.Request, repo *RoutingRep
 	networks, err := repo.ListNetworks(ctx, activeOnly, networkType, location, nil)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to list networks: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to list networks: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list networks", err)
 		return
 	}
 
@@ -242,14 +241,14 @@ func handleGetNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRepos
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid network ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid network ID", nil)
 		return
 	}
 
 	network, err := repo.GetNetworkByID(ctx, id)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get network %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Network not found: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Network not found", err)
 		return
 	}
 
@@ -266,7 +265,7 @@ func handleCreateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 
 	var network Network
 	if err := json.NewDecoder(r.Body).Decode(&network); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -275,7 +274,7 @@ func handleCreateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 
 	if err := repo.CreateNetwork(ctx, &network); err != nil {
 		log.Printf("[RoutingAPI] Failed to create network: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to create network: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create network", err)
 		return
 	}
 
@@ -295,13 +294,13 @@ func handleUpdateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid network ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid network ID", nil)
 		return
 	}
 
 	var network Network
 	if err := json.NewDecoder(r.Body).Decode(&network); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -311,7 +310,7 @@ func handleUpdateNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 
 	if err := repo.UpdateNetwork(ctx, &network); err != nil {
 		log.Printf("[RoutingAPI] Failed to update network %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to update network: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update network", err)
 		return
 	}
 
@@ -330,13 +329,13 @@ func handleDeleteNetwork(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid network ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid network ID", nil)
 		return
 	}
 
 	if err := repo.DeleteNetwork(ctx, id); err != nil {
 		log.Printf("[RoutingAPI] Failed to delete network %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to delete network: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete network", err)
 		return
 	}
 
@@ -360,7 +359,7 @@ func handleListRouteTemplates(w http.ResponseWriter, r *http.Request, repo *Rout
 	templates, err := repo.ListRouteTemplates(ctx, activeOnly, nil)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to list route templates: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to list route templates: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list route templates", err)
 		return
 	}
 
@@ -379,14 +378,14 @@ func handleGetRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Routin
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid route template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid route template ID", nil)
 		return
 	}
 
 	template, err := repo.GetRouteTemplateByID(ctx, id)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get route template %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Route template not found: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Route template not found", err)
 		return
 	}
 
@@ -403,7 +402,7 @@ func handleCreateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 
 	var template RouteTemplate
 	if err := json.NewDecoder(r.Body).Decode(&template); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -412,7 +411,7 @@ func handleCreateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 
 	if err := repo.CreateRouteTemplate(ctx, &template); err != nil {
 		log.Printf("[RoutingAPI] Failed to create route template: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to create route template: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create route template", err)
 		return
 	}
 
@@ -432,13 +431,13 @@ func handleUpdateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid route template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid route template ID", nil)
 		return
 	}
 
 	var template RouteTemplate
 	if err := json.NewDecoder(r.Body).Decode(&template); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -448,7 +447,7 @@ func handleUpdateRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 
 	if err := repo.UpdateRouteTemplate(ctx, &template); err != nil {
 		log.Printf("[RoutingAPI] Failed to update route template %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to update route template: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update route template", err)
 		return
 	}
 
@@ -467,13 +466,13 @@ func handleDeleteRouteTemplate(w http.ResponseWriter, r *http.Request, repo *Rou
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid route template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid route template ID", nil)
 		return
 	}
 
 	if err := repo.DeleteRouteTemplate(ctx, id); err != nil {
 		log.Printf("[RoutingAPI] Failed to delete route template %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to delete route template: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete route template", err)
 		return
 	}
 

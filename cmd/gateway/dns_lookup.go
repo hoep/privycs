@@ -21,7 +21,7 @@ type DNSLookupResponse struct {
 func (g *Gateway) HandleDNSLookup(w http.ResponseWriter, r *http.Request) {
 	// Only allow GET requests
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 

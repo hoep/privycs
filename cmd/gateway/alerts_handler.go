@@ -50,13 +50,13 @@ func (h *AlertsHandler) RegisterRoutes(router *mux.Router, authMiddleware *AuthM
 // CreateAlert handles POST /api/v1/alerts/create
 func (h *AlertsHandler) CreateAlert(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
 	var alert SystemAlert
 	if err := json.NewDecoder(r.Body).Decode(&alert); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -97,7 +97,7 @@ func (h *AlertsHandler) CreateAlert(w http.ResponseWriter, r *http.Request) {
 
 	// Save to database
 	if err := h.repository.CreateAlert(&alert); err != nil {
-		http.Error(w, fmt.Sprintf("Failed to create alert: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create alert", err)
 		return
 	}
 
@@ -111,13 +111,13 @@ func (h *AlertsHandler) CreateAlert(w http.ResponseWriter, r *http.Request) {
 // GetActiveAlerts handles GET /api/v1/alerts/active
 func (h *AlertsHandler) GetActiveAlerts(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
 	alerts, err := h.repository.GetActiveAlerts()
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get active alerts: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get active alerts", err)
 		return
 	}
 
@@ -132,7 +132,7 @@ func (h *AlertsHandler) GetActiveAlerts(w http.ResponseWriter, r *http.Request) 
 // GetAlertHistory handles GET /api/v1/alerts/history
 func (h *AlertsHandler) GetAlertHistory(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
@@ -149,7 +149,7 @@ func (h *AlertsHandler) GetAlertHistory(w http.ResponseWriter, r *http.Request) 
 
 	alerts, err := h.repository.GetAlertHistory(hours, category, severity)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get alert history: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get alert history", err)
 		return
 	}
 
@@ -167,13 +167,13 @@ func (h *AlertsHandler) GetAlertHistory(w http.ResponseWriter, r *http.Request) 
 // GetAlertStatistics handles GET /api/v1/alerts/statistics
 func (h *AlertsHandler) GetAlertStatistics(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
 	stats, err := h.repository.GetAlertStatistics()
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get alert statistics: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get alert statistics", err)
 		return
 	}
 
@@ -188,7 +188,7 @@ func (h *AlertsHandler) GetAlertStatistics(w http.ResponseWriter, r *http.Reques
 // AcknowledgeAlert handles POST /api/v1/alerts/acknowledge
 func (h *AlertsHandler) AcknowledgeAlert(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
@@ -198,12 +198,12 @@ func (h *AlertsHandler) AcknowledgeAlert(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
 	if req.AlertID == "" {
-		http.Error(w, "alert_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "alert_id is required", nil)
 		return
 	}
 
@@ -213,9 +213,9 @@ func (h *AlertsHandler) AcknowledgeAlert(w http.ResponseWriter, r *http.Request)
 
 	if err := h.repository.AcknowledgeAlert(req.AlertID, req.AcknowledgedBy); err != nil {
 		if strings.Contains(err.Error(), "not found") {
-			http.Error(w, err.Error(), http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, err.Error(), err)
 		} else {
-			http.Error(w, fmt.Sprintf("Failed to acknowledge alert: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to acknowledge alert", err)
 		}
 		return
 	}
@@ -230,7 +230,7 @@ func (h *AlertsHandler) AcknowledgeAlert(w http.ResponseWriter, r *http.Request)
 // ResolveAlert handles POST /api/v1/alerts/resolve
 func (h *AlertsHandler) ResolveAlert(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
@@ -241,12 +241,12 @@ func (h *AlertsHandler) ResolveAlert(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
 	if req.AlertID == "" {
-		http.Error(w, "alert_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "alert_id is required", nil)
 		return
 	}
 
@@ -260,9 +260,9 @@ func (h *AlertsHandler) ResolveAlert(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.repository.ResolveAlert(req.AlertID, req.Method, req.ResolvedBy); err != nil {
 		if strings.Contains(err.Error(), "not found") {
-			http.Error(w, err.Error(), http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, err.Error(), err)
 		} else {
-			http.Error(w, fmt.Sprintf("Failed to resolve alert: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to resolve alert", err)
 		}
 		return
 	}
@@ -279,12 +279,12 @@ func (h *AlertsHandler) ResolveAlert(w http.ResponseWriter, r *http.Request) {
 // AutoResolveOldAlerts handles POST /api/v1/alerts/auto-resolve
 func (h *AlertsHandler) AutoResolveOldAlerts(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
 	if err := h.repository.AutoResolveOldAlerts(); err != nil {
-		http.Error(w, fmt.Sprintf("Failed to auto-resolve alerts: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to auto-resolve alerts", err)
 		return
 	}
 

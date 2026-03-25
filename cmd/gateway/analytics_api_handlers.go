@@ -72,7 +72,7 @@ func (g *Gateway) RegisterAnalyticsRoutes(router *mux.Router) {
 func (g *Gateway) handleGetNetworkMetrics(w http.ResponseWriter, r *http.Request) {
 	agentID, from, to, err := parseAnalyticsQueryParams(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -83,7 +83,7 @@ func (g *Gateway) handleGetNetworkMetrics(w http.ResponseWriter, r *http.Request
 	metrics, err := repo.GetNetworkMetrics(ctx, agentID, from, to)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get network metrics for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve network metrics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve network metrics", nil)
 		return
 	}
 
@@ -98,7 +98,7 @@ func (g *Gateway) handleGetNetworkMetrics(w http.ResponseWriter, r *http.Request
 func (g *Gateway) handleGetNetworkTraffic(w http.ResponseWriter, r *http.Request) {
 	agentID, from, to, err := parseAnalyticsQueryParams(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -109,7 +109,7 @@ func (g *Gateway) handleGetNetworkTraffic(w http.ResponseWriter, r *http.Request
 	traffic, err := repo.GetNetworkTraffic(ctx, agentID, from, to)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get network traffic for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve network traffic", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve network traffic", nil)
 		return
 	}
 
@@ -124,7 +124,7 @@ func (g *Gateway) handleGetNetworkTraffic(w http.ResponseWriter, r *http.Request
 func (g *Gateway) handleGetNetworkInterfaces(w http.ResponseWriter, r *http.Request) {
 	agentID, from, to, err := parseAnalyticsQueryParams(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -135,7 +135,7 @@ func (g *Gateway) handleGetNetworkInterfaces(w http.ResponseWriter, r *http.Requ
 	interfaces, err := repo.GetInterfaceStats(ctx, agentID, from, to)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get interface stats for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve interface statistics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface statistics", nil)
 		return
 	}
 
@@ -154,7 +154,7 @@ func (g *Gateway) handleGetNetworkInterfaces(w http.ResponseWriter, r *http.Requ
 func (g *Gateway) handleGetVPNMetrics(w http.ResponseWriter, r *http.Request) {
 	agentID, from, to, err := parseAnalyticsQueryParams(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -165,7 +165,7 @@ func (g *Gateway) handleGetVPNMetrics(w http.ResponseWriter, r *http.Request) {
 	metrics, err := repo.GetVPNMetrics(ctx, agentID, from, to)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get VPN metrics for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve VPN metrics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve VPN metrics", nil)
 		return
 	}
 
@@ -180,7 +180,7 @@ func (g *Gateway) handleGetVPNMetrics(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) handleGetVPNTraffic(w http.ResponseWriter, r *http.Request) {
 	agentID, from, to, err := parseAnalyticsQueryParams(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -191,7 +191,7 @@ func (g *Gateway) handleGetVPNTraffic(w http.ResponseWriter, r *http.Request) {
 	traffic, err := repo.GetVPNTraffic(ctx, agentID, from, to)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get VPN traffic for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve VPN traffic", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve VPN traffic", nil)
 		return
 	}
 
@@ -206,7 +206,7 @@ func (g *Gateway) handleGetVPNTraffic(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) handleGetVPNPeers(w http.ResponseWriter, r *http.Request) {
 	agentID, from, to, err := parseAnalyticsQueryParams(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -217,7 +217,7 @@ func (g *Gateway) handleGetVPNPeers(w http.ResponseWriter, r *http.Request) {
 	peers, err := repo.GetPeerStats(ctx, agentID, from, to)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get peer stats for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve peer statistics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve peer statistics", nil)
 		return
 	}
 

@@ -61,7 +61,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
 	}
 
@@ -73,7 +73,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 	if req.Type != nil {
 		validTypes := map[string]bool{"smb": true, "nfs": true, "sftp": true}
 		if !validTypes[*req.Type] {
-			http.Error(w, "Invalid mount type. Must be smb, nfs, or sftp", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid mount type. Must be smb, nfs, or sftp", nil)
 			return
 		}
 		db.Exec("UPDATE server_settings SET backup_mount_type = $1 WHERE id = 1", *req.Type)
@@ -91,7 +91,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.Password)
 		if err != nil {
 			log.Printf("[BackupMount] Failed to encrypt password: %v", err)
-			http.Error(w, "Encryption failed", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Encryption failed", nil)
 			return
 		}
 		db.Exec("UPDATE server_settings SET backup_mount_password_encrypted = $1 WHERE id = 1", encrypted)
@@ -100,7 +100,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.SSHKey)
 		if err != nil {
 			log.Printf("[BackupMount] Failed to encrypt SSH key: %v", err)
-			http.Error(w, "Encryption failed", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Encryption failed", nil)
 			return
 		}
 		db.Exec("UPDATE server_settings SET backup_mount_ssh_key_encrypted = $1 WHERE id = 1", encrypted)
@@ -250,7 +250,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 		decrypted, err := g.agentKeyManager.decryptKey(config.PasswordEncrypted)
 		if err != nil {
 			g.updateMountStatus("error", "Failed to decrypt password")
-			http.Error(w, "Failed to decrypt credentials", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to decrypt credentials", nil)
 			return
 		}
 		config.Password = decrypted
@@ -259,7 +259,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 		decrypted, err := g.agentKeyManager.decryptKey(config.SSHKeyEncrypted)
 		if err != nil {
 			g.updateMountStatus("error", "Failed to decrypt SSH key")
-			http.Error(w, "Failed to decrypt credentials", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to decrypt credentials", nil)
 			return
 		}
 		config.SSHKey = decrypted

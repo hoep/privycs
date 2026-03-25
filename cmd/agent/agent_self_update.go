@@ -10,13 +10,343 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/hoep/privycs/internal/version"
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// updateMarkerSuffix is appended to the binary path to create the update marker file.
+// The marker contains the Unix timestamp when the update was initiated.
+const updateMarkerSuffix = ".update-marker"
+
+// updatePreviousSuffix is the backup binary created during the update process.
+const updatePreviousSuffix = ".previous"
+
+// rollbackGracePeriod is the maximum age of an update marker for rollback to trigger.
+// If the marker is older than this, we assume the update succeeded at some point.
+const rollbackGracePeriod = 2 * time.Minute
+
+// healthCheckStabilizationDelay is how long the agent waits after connecting
+// before running the post-update health check, allowing services to stabilize.
+const healthCheckStabilizationDelay = 10 * time.Second
+
+// healthCheckConfirmDelay is how long the agent runs successfully before
+// removing the update marker (confirming the update is healthy).
+const healthCheckConfirmDelay = 30 * time.Second
+
+// checkAndRollbackAfterCrash detects if the agent crashed shortly after a binary
+// update and rolls back to the previous binary. This must be called very early
+// in main(), before any heavy initialization.
+//
+// Logic:
+//  1. If {binary}.update-marker exists AND was written < 2 minutes ago
+//  2. AND {binary}.previous exists
+//  3. Then this is a post-update restart that crashed before health confirmation
+//  4. Restore the previous binary and exit (systemd restarts with old binary)
+//
+// Returns true if a rollback was performed and the process should exit.
+func checkAndRollbackAfterCrash() bool {
+	currentBinary, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	currentBinary, err = filepath.EvalSymlinks(currentBinary)
+	if err != nil {
+		return false
+	}
+
+	markerPath := currentBinary + updateMarkerSuffix
+	previousPath := currentBinary + updatePreviousSuffix
+
+	// Check if marker file exists
+	markerData, err := os.ReadFile(markerPath)
+	if err != nil {
+		// No marker = no recent update, nothing to do
+		return false
+	}
+
+	// Check if previous binary exists
+	if _, err := os.Stat(previousPath); os.IsNotExist(err) {
+		// No backup to rollback to - remove stale marker
+		os.Remove(markerPath)
+		return false
+	}
+
+	// Parse marker timestamp
+	markerTimestamp, err := strconv.ParseInt(strings.TrimSpace(string(markerData)), 10, 64)
+	if err != nil {
+		// Corrupt marker - remove it
+		os.Remove(markerPath)
+		return false
+	}
+
+	markerTime := time.Unix(markerTimestamp, 0)
+	markerAge := time.Since(markerTime)
+
+	// If marker is too old, the update was successful at some earlier run
+	// but the marker was not cleaned up (e.g., unclean shutdown unrelated to update)
+	if markerAge > rollbackGracePeriod {
+		logger.Info("Update marker found but aged %v (> %v) - assuming previous update was healthy, cleaning up",
+			markerAge.Round(time.Second), rollbackGracePeriod)
+		os.Remove(markerPath)
+		os.Remove(previousPath)
+		return false
+	}
+
+	// Marker is fresh (< 2 minutes) - this means we crashed shortly after update
+	logger.Warning("ROLLBACK: Agent crashed after update (marker age: %v). Rolling back to previous binary.",
+		markerAge.Round(time.Second))
+
+	// Restore previous binary
+	if err := os.Rename(previousPath, currentBinary); err != nil {
+		logger.Error("ROLLBACK FAILED: Could not restore previous binary: %v", err)
+		return false
+	}
+
+	// Remove the marker so we do not loop
+	os.Remove(markerPath)
+
+	logger.Warning("ROLLBACK: Previous binary restored at %s. Exiting for systemd restart with rolled-back binary.", currentBinary)
+
+	// Write a rollback indicator file so the next startup can report it to the gateway
+	rollbackIndicatorPath := currentBinary + ".rollback-pending"
+	_ = os.WriteFile(rollbackIndicatorPath, []byte(fmt.Sprintf("%d", time.Now().Unix())), 0644)
+
+	return true
+}
+
+// createUpdateMarker writes the update marker file with the current Unix timestamp.
+// This is called just before os.Exit(0) in the update flow, so that on the next
+// startup the agent knows it was just updated.
+func createUpdateMarker() error {
+	currentBinary, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("failed to determine executable path: %w", err)
+	}
+	currentBinary, err = filepath.EvalSymlinks(currentBinary)
+	if err != nil {
+		return fmt.Errorf("failed to resolve symlinks: %w", err)
+	}
+
+	markerPath := currentBinary + updateMarkerSuffix
+	data := []byte(fmt.Sprintf("%d", time.Now().Unix()))
+	if err := os.WriteFile(markerPath, data, 0644); err != nil {
+		return fmt.Errorf("failed to write update marker: %w", err)
+	}
+
+	logger.Info("Update marker written at %s", markerPath)
+	return nil
+}
+
+// hasUpdateMarker checks if the update marker file exists and is recent,
+// indicating the agent was just updated and needs health verification.
+func hasUpdateMarker() bool {
+	currentBinary, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	currentBinary, err = filepath.EvalSymlinks(currentBinary)
+	if err != nil {
+		return false
+	}
+
+	markerPath := currentBinary + updateMarkerSuffix
+	_, err = os.Stat(markerPath)
+	return err == nil
+}
+
+// hasRollbackIndicator checks if a rollback happened on the previous startup
+// and returns true if we need to report rollback to the gateway.
+func hasRollbackIndicator() bool {
+	currentBinary, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	currentBinary, err = filepath.EvalSymlinks(currentBinary)
+	if err != nil {
+		return false
+	}
+
+	rollbackPath := currentBinary + ".rollback-pending"
+	_, err = os.Stat(rollbackPath)
+	return err == nil
+}
+
+// removeRollbackIndicator removes the rollback indicator file after reporting.
+func removeRollbackIndicator() {
+	currentBinary, err := os.Executable()
+	if err != nil {
+		return
+	}
+	currentBinary, _ = filepath.EvalSymlinks(currentBinary)
+	os.Remove(currentBinary + ".rollback-pending")
+}
+
+// removeUpdateMarker removes the update marker, confirming the update is healthy.
+func removeUpdateMarker() {
+	currentBinary, err := os.Executable()
+	if err != nil {
+		return
+	}
+	currentBinary, _ = filepath.EvalSymlinks(currentBinary)
+	markerPath := currentBinary + updateMarkerSuffix
+	if err := os.Remove(markerPath); err != nil && !os.IsNotExist(err) {
+		logger.Warning("Failed to remove update marker: %v", err)
+	} else {
+		logger.Info("Update marker removed - update confirmed healthy")
+	}
+	// Also clean up the backup binary since the update is confirmed good
+	previousPath := currentBinary + updatePreviousSuffix
+	if err := os.Remove(previousPath); err != nil && !os.IsNotExist(err) {
+		logger.Debug("Failed to remove previous binary backup: %v", err)
+	}
+}
+
+// postUpdateHealthCheck runs after the agent reconnects to the gateway following
+// a binary update. It verifies that the agent is operational and reports health
+// status to the gateway.
+//
+// This function should be called from the post-authentication flow.
+func (w *WebSocketAgent) postUpdateHealthCheck() {
+	// Check for rollback first - if this agent just rolled back, report it
+	if hasRollbackIndicator() {
+		logger.Warning("Reporting rollback status to gateway")
+		w.sendBinaryUpdateStatus("rollback", 0, "agent crashed after update - rolled back to previous binary")
+		removeRollbackIndicator()
+		return
+	}
+
+	// Check if we were just updated (marker file exists)
+	if !hasUpdateMarker() {
+		return
+	}
+
+	logger.Info("Post-update health check: waiting %v for services to stabilize...", healthCheckStabilizationDelay)
+	time.Sleep(healthCheckStabilizationDelay)
+
+	// Run health checks
+	checks := w.runHealthChecks()
+
+	// Determine overall health
+	overallHealthy := true
+	for _, check := range checks {
+		if !check.healthy {
+			overallHealthy = false
+			break
+		}
+	}
+
+	// Build check results for the status message
+	checkResults := make([]map[string]interface{}, 0, len(checks))
+	for _, check := range checks {
+		checkResults = append(checkResults, map[string]interface{}{
+			"name":    check.name,
+			"healthy": check.healthy,
+			"detail":  check.detail,
+		})
+	}
+
+	state := "healthy"
+	if !overallHealthy {
+		state = "degraded"
+	}
+
+	logger.Info("Post-update health check complete: state=%s, checks=%d", state, len(checks))
+
+	// Send health status to gateway
+	msg := GatewayMessage{
+		Type:      "agent_binary_update_health",
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"state":   state,
+			"version": version.Version,
+			"build":   version.BuildNumber,
+			"checks":  checkResults,
+		},
+	}
+	if err := w.sendMessage(msg); err != nil {
+		logger.Warning("Failed to send post-update health status: %v", err)
+	}
+
+	// Wait for the confirmation delay before removing the marker.
+	// If the agent crashes during this window, the next startup will rollback.
+	logger.Info("Post-update health check: waiting %v before confirming update...", healthCheckConfirmDelay)
+	time.Sleep(healthCheckConfirmDelay)
+
+	// All good - remove the marker to confirm the update
+	removeUpdateMarker()
+}
+
+// healthCheckResult holds the result of a single health check.
+type healthCheckResult struct {
+	name    string
+	healthy bool
+	detail  string
+}
+
+// runHealthChecks performs basic health checks to verify the agent is operational.
+func (w *WebSocketAgent) runHealthChecks() []healthCheckResult {
+	var results []healthCheckResult
+
+	// Check 1: Agent config is readable
+	configCheck := healthCheckResult{name: "config_readable", healthy: true, detail: "agent configuration loaded"}
+	if w.config == nil || w.config.AgentID == "" {
+		configCheck.healthy = false
+		configCheck.detail = "agent configuration not loaded or agent ID empty"
+	}
+	results = append(results, configCheck)
+
+	// Check 2: WebSocket connection is active
+	wsCheck := healthCheckResult{name: "websocket_connected", healthy: true, detail: "connected to gateway"}
+	w.mutex.RLock()
+	connected := w.authenticated && w.conn != nil
+	w.mutex.RUnlock()
+	if !connected {
+		wsCheck.healthy = false
+		wsCheck.detail = "not connected to gateway"
+	}
+	results = append(results, wsCheck)
+
+	// Check 3: WireGuard interfaces are up (if any existed before update)
+	wgCheck := healthCheckResult{name: "wireguard_interfaces", healthy: true}
+	wgOutput, err := exec.Command("wg", "show", "interfaces").Output()
+	if err != nil {
+		// wg not installed or no interfaces - not a failure, just informational
+		wgCheck.detail = "wireguard not available or no interfaces configured"
+	} else {
+		interfaces := strings.TrimSpace(string(wgOutput))
+		if interfaces == "" {
+			wgCheck.detail = "no wireguard interfaces active"
+		} else {
+			wgCheck.detail = fmt.Sprintf("active interfaces: %s", interfaces)
+		}
+	}
+	results = append(results, wgCheck)
+
+	// Check 4: systemd service is running (agent itself via systemd)
+	svcCheck := healthCheckResult{name: "systemd_service", healthy: true}
+	svcOutput, err := exec.Command("systemctl", "is-active", "privycs-agent").Output()
+	if err != nil {
+		svcCheck.detail = "could not check systemd service status"
+	} else {
+		status := strings.TrimSpace(string(svcOutput))
+		if status == "active" {
+			svcCheck.detail = "privycs-agent service is active"
+		} else {
+			svcCheck.healthy = false
+			svcCheck.detail = fmt.Sprintf("privycs-agent service status: %s", status)
+		}
+	}
+	results = append(results, svcCheck)
+
+	return results
+}
 
 // handleAgentBinaryUpdate processes the agent_binary_update command from the gateway.
 // This is a long-running operation (downloads a ~30 MB binary), so it runs in its own goroutine.
@@ -222,6 +552,12 @@ func (w *WebSocketAgent) downloadAndApplyUpdate(downloadURL, expectedChecksum st
 func (w *WebSocketAgent) restartSelf() {
 	logger.Info("Binary update complete, restarting via systemd...")
 	w.sendBinaryUpdateStatus("restarting", 100, "")
+
+	// Create update marker BEFORE exiting so the next startup knows it was just updated.
+	// If the new binary crashes, the marker enables automatic rollback.
+	if err := createUpdateMarker(); err != nil {
+		logger.Warning("Failed to create update marker (rollback will not be available): %v", err)
+	}
 
 	// Give the WebSocket message time to flush
 	time.Sleep(500 * time.Millisecond)

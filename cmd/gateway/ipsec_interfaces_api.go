@@ -64,7 +64,7 @@ func (g *Gateway) HandleGetIPSecInterfaces(w http.ResponseWriter, r *http.Reques
 	interfaces, total, err := g.getIPSecInterfaces(r.Context(), filter)
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec interfaces: %v", err)
-		http.Error(w, "Failed to retrieve interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
 		return
 	}
 
@@ -88,18 +88,18 @@ func (g *Gateway) HandleGetIPSecInterface(w http.ResponseWriter, r *http.Request
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	iface, err := g.getIPSecInterfaceByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -123,32 +123,32 @@ func (g *Gateway) HandleGetIPSecInterface(w http.ResponseWriter, r *http.Request
 func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Request) {
 	var req CreateIPSecInterfaceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate required fields
 	if req.AgentID == "" || req.InterfaceName == "" {
-		http.Error(w, "agent_id and interface_name are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id and interface_name are required", nil)
 		return
 	}
 
 	if req.AuthMethod == "" {
-		http.Error(w, "auth_method is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "auth_method is required", nil)
 		return
 	}
 
 	// Verify agent exists and is connected
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
 	// Check for existing interface with same name
 	existing, _ := g.getIPSecInterfaceByName(r.Context(), req.AgentID, req.InterfaceName)
 	if existing != nil {
-		http.Error(w, "Interface with this name already exists", http.StatusConflict)
+		respondWithError(w, http.StatusConflict, "Interface with this name already exists", nil)
 		return
 	}
 
@@ -174,7 +174,7 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	created, err := g.createIPSecInterface(r.Context(), &req)
 	if err != nil {
 		log.Printf("ERROR: Failed to create IPSec interface in DB: %v", err)
-		http.Error(w, "Failed to create interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create interface", nil)
 		return
 	}
 
@@ -202,32 +202,32 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	var req UpdateIPSecInterfaceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Get existing interface
 	existing, err := g.getIPSecInterfaceByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -277,7 +277,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to update IPSec interface on agent: %v", err)
-		http.Error(w, "Failed to update interface on agent: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update interface on agent", err)
 		return
 	}
 
@@ -285,7 +285,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
 			log.Printf("ERROR: Agent reported failure: %s", errMsg)
-			http.Error(w, "Interface update failed: "+errMsg, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Interface update failed: "+errMsg, nil)
 			return
 		}
 	}
@@ -294,7 +294,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	updated, err := g.updateIPSecInterface(r.Context(), id, &req)
 	if err != nil {
 		log.Printf("ERROR: Failed to update IPSec interface in DB: %v", err)
-		http.Error(w, "Failed to update interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update interface", nil)
 		return
 	}
 
@@ -310,19 +310,19 @@ func (g *Gateway) HandleDeleteIPSecInterface(w http.ResponseWriter, r *http.Requ
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	// Get existing interface
 	existing, err := g.getIPSecInterfaceByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -358,7 +358,7 @@ func (g *Gateway) HandleDeleteIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// Delete from database
 	if err := g.deleteIPSecInterface(r.Context(), id); err != nil {
 		log.Printf("ERROR: Failed to delete IPSec interface from DB: %v", err)
-		http.Error(w, "Failed to delete interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete interface", nil)
 		return
 	}
 
@@ -373,26 +373,26 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	// Get existing interface
 	existing, err := g.getIPSecInterfaceByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -527,7 +527,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to start IPSec interface on agent: %v", err)
-		http.Error(w, "Failed to start interface on agent: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to start interface on agent", err)
 		return
 	}
 
@@ -535,7 +535,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
 			log.Printf("ERROR: Agent reported failure: %s", errMsg)
-			http.Error(w, "Interface start failed: "+errMsg, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Interface start failed: "+errMsg, nil)
 			return
 		}
 	}
@@ -560,26 +560,26 @@ func (g *Gateway) HandleStopIPSecInterface(w http.ResponseWriter, r *http.Reques
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	// Get existing interface
 	existing, err := g.getIPSecInterfaceByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -599,7 +599,7 @@ func (g *Gateway) HandleStopIPSecInterface(w http.ResponseWriter, r *http.Reques
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to stop IPSec interface on agent: %v", err)
-		http.Error(w, "Failed to stop interface on agent: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to stop interface on agent", err)
 		return
 	}
 
@@ -607,7 +607,7 @@ func (g *Gateway) HandleStopIPSecInterface(w http.ResponseWriter, r *http.Reques
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
 			log.Printf("ERROR: Agent reported failure: %s", errMsg)
-			http.Error(w, "Interface stop failed: "+errMsg, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Interface stop failed: "+errMsg, nil)
 			return
 		}
 	}
@@ -632,26 +632,26 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	// Get existing interface
 	existing, err := g.getIPSecInterfaceByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -783,7 +783,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	resp, err := g.sendCommandWithTimeout(agent, msg, 90*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to restart IPSec interface on agent: %v", err)
-		http.Error(w, "Failed to restart interface on agent: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to restart interface on agent", err)
 		return
 	}
 
@@ -791,7 +791,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
 			log.Printf("ERROR: Agent reported failure: %s", errMsg)
-			http.Error(w, "Interface restart failed: "+errMsg, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Interface restart failed: "+errMsg, nil)
 			return
 		}
 	}
@@ -816,19 +816,19 @@ func (g *Gateway) HandleGetIPSecInterfaceStatus(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	// Get existing interface
 	existing, err := g.getIPSecInterfaceByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -900,7 +900,7 @@ func (g *Gateway) HandleSetIPSecAutostart(w http.ResponseWriter, r *http.Request
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -908,26 +908,26 @@ func (g *Gateway) HandleSetIPSecAutostart(w http.ResponseWriter, r *http.Request
 		Enabled bool `json:"enabled"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Get existing interface
 	existing, err := g.getIPSecInterfaceByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	// Update autostart in database
 	if err := g.updateIPSecInterfaceAutostart(r.Context(), id, req.Enabled); err != nil {
 		log.Printf("ERROR: Failed to update IPSec interface autostart: %v", err)
-		http.Error(w, "Failed to update autostart", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update autostart", nil)
 		return
 	}
 
@@ -1727,18 +1727,18 @@ func (g *Gateway) HandleListIPSecEAPUsers(w http.ResponseWriter, r *http.Request
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	// Verify interface exists
 	_, err = g.getIPSecInterfaceByID(r.Context(), interfaceID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -1751,7 +1751,7 @@ func (g *Gateway) HandleListIPSecEAPUsers(w http.ResponseWriter, r *http.Request
 	`, interfaceID)
 	if err != nil {
 		log.Printf("ERROR: Failed to list EAP users: %v", err)
-		http.Error(w, "Failed to list EAP users", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list EAP users", nil)
 		return
 	}
 	defer rows.Close()
@@ -1792,34 +1792,34 @@ func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	var req CreateIPSecEAPUserRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate
 	if req.Username == "" {
-		http.Error(w, "Username is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Username is required", nil)
 		return
 	}
 	if len(req.Password) < 6 {
-		http.Error(w, "Password must be at least 6 characters", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Password must be at least 6 characters", nil)
 		return
 	}
 
 	// Verify interface exists
 	existing, err := g.getIPSecInterfaceByID(r.Context(), interfaceID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -1833,11 +1833,11 @@ func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 	`, interfaceID, req.Username, req.Password).Scan(&userID)
 	if err != nil {
 		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
-			http.Error(w, fmt.Sprintf("User '%s' already exists for this interface", req.Username), http.StatusConflict)
+			respondWithError(w, http.StatusConflict, fmt.Sprintf("User '%s' already exists for this interface", req.Username), nil)
 			return
 		}
 		log.Printf("ERROR: Failed to create EAP user: %v", err)
-		http.Error(w, "Failed to create EAP user", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create EAP user", nil)
 		return
 	}
 
@@ -1860,7 +1860,7 @@ func (g *Gateway) HandleDeleteIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 	vars := mux.Vars(r)
 	userID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid user ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid user ID", nil)
 		return
 	}
 
@@ -1873,18 +1873,18 @@ func (g *Gateway) HandleDeleteIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 		"SELECT username, interface_id FROM ipsec_eap_users WHERE id = $1", userID,
 	).Scan(&username, &interfaceID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "EAP user not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "EAP user not found", nil)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Failed to retrieve EAP user", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve EAP user", nil)
 		return
 	}
 
 	_, err = db.ExecContext(r.Context(), "DELETE FROM ipsec_eap_users WHERE id = $1", userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to delete EAP user %d: %v", userID, err)
-		http.Error(w, "Failed to delete EAP user", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete EAP user", nil)
 		return
 	}
 

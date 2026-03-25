@@ -294,7 +294,7 @@ func (am *AuthMiddleware) rateLimitHandler(next http.HandlerFunc, maxReqs int, w
 		bucket.count++
 		if bucket.count > maxReqs {
 			w.Header().Set("Retry-After", fmt.Sprintf("%d", int(bucket.resetAt.Sub(now).Seconds())))
-			http.Error(w, "Rate limit exceeded", http.StatusTooManyRequests)
+			respondWithError(w, http.StatusTooManyRequests, "Rate limit exceeded", nil)
 			return
 		}
 

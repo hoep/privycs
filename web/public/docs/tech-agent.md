@@ -417,3 +417,47 @@ Config sync via `wireguard_interface_sync` message carries the full interface co
 - If no pong received within 45 seconds, connection is considered dead
 - On disconnect, agent cleans up and enters exponential backoff reconnect loop
 - Gateway updates `agent_last_seen` timestamp on every received message (not just heartbeats)
+
+---
+
+## Self-Update and Rollback
+
+### Binary Update
+
+The agent receives `agent_binary_update` messages from the gateway containing a download URL, expected checksum, and file size. The update sequence:
+
+1. Download new binary to a temp file on the same filesystem
+2. Verify SHA256 checksum and file size
+3. Back up current binary to `{path}.previous`
+4. Atomic rename of new binary into place (same filesystem guarantees atomicity)
+5. Create `{path}.update-marker` with timestamp
+6. `os.Exit(0)` -- systemd restarts with the new binary
+
+### Crash Rollback
+
+On every startup, before any initialization, the agent checks for a recent crash after update:
+
+- If `{binary}.update-marker` exists and is < 2 minutes old, AND `{binary}.previous` exists: the agent just crashed after an update
+- The previous binary is restored and the agent exits for restart
+- A `.rollback-pending` file signals the next startup to report the rollback to the gateway
+
+### Post-Update Health Check
+
+After reconnecting with a new version, the agent waits 10 seconds then runs health checks:
+
+| Check | What it verifies |
+|-------|-----------------|
+| Config | Agent configuration file is readable |
+| WebSocket | Connection to gateway is active |
+| WireGuard | At least one WireGuard interface is up (if any configured) |
+| systemd | The privycs-agent service is in active state |
+
+Results are sent to the gateway as `agent_binary_update_health` with state `healthy`, `degraded`, or `rollback`. The update marker is removed after 30 seconds of healthy operation.
+
+---
+
+## Performance Profile Sync
+
+On every startup, the agent reads `/proc/sys/fs/file-max` and synchronizes systemd `LimitNOFILE` for all Privycs services via drop-in override files at `/etc/systemd/system/{service}.service.d/fd-limit.conf`. This ensures that kernel-level file descriptor limits set by sysctl performance profiles are also applied as per-process limits in systemd.
+
+The sync also runs reactively whenever a performance profile change is applied via the UI.

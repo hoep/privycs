@@ -66,7 +66,7 @@ func (gw *Gateway) GetAggregationConfig(w http.ResponseWriter, r *http.Request) 
 			}
 		} else {
 			logger.Error("Failed to get aggregation config: %v", err)
-			http.Error(w, "Failed to get aggregation config", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to get aggregation config", nil)
 			return
 		}
 	}
@@ -89,21 +89,21 @@ type UpdateAggregationConfigRequest struct {
 func (gw *Gateway) UpdateAggregationConfig(w http.ResponseWriter, r *http.Request) {
 	var req UpdateAggregationConfigRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate intervals
 	if req.Timeseries1MinInterval < 1 || req.Timeseries1MinInterval > 60 {
-		http.Error(w, "Timeseries→1min interval must be between 1 and 60 minutes", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Timeseries→1min interval must be between 1 and 60 minutes", nil)
 		return
 	}
 	if req.OneMin5MinInterval < 1 || req.OneMin5MinInterval > 60 {
-		http.Error(w, "1min→5min interval must be between 1 and 60 minutes", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "1min→5min interval must be between 1 and 60 minutes", nil)
 		return
 	}
 	if req.FiveMinHourlyInterval < 1 || req.FiveMinHourlyInterval > 1440 {
-		http.Error(w, "5min→hourly interval must be between 1 and 1440 minutes", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "5min→hourly interval must be between 1 and 1440 minutes", nil)
 		return
 	}
 
@@ -114,7 +114,7 @@ func (gw *Gateway) UpdateAggregationConfig(w http.ResponseWriter, r *http.Reques
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		logger.Error("Failed to start transaction: %v", err)
-		http.Error(w, "Failed to update configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update configuration", nil)
 		return
 	}
 	defer tx.Rollback()
@@ -123,7 +123,7 @@ func (gw *Gateway) UpdateAggregationConfig(w http.ResponseWriter, r *http.Reques
 	_, err = tx.ExecContext(ctx, "UPDATE data_retention_aggregation_config SET enabled = false WHERE enabled = true")
 	if err != nil {
 		logger.Error("Failed to disable old config: %v", err)
-		http.Error(w, "Failed to update configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update configuration", nil)
 		return
 	}
 
@@ -152,14 +152,14 @@ func (gw *Gateway) UpdateAggregationConfig(w http.ResponseWriter, r *http.Reques
 
 	if err != nil {
 		logger.Error("Failed to insert new config: %v", err)
-		http.Error(w, "Failed to update configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update configuration", nil)
 		return
 	}
 
 	// Commit transaction
 	if err := tx.Commit(); err != nil {
 		logger.Error("Failed to commit transaction: %v", err)
-		http.Error(w, "Failed to update configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update configuration", nil)
 		return
 	}
 
@@ -200,7 +200,7 @@ func (gw *Gateway) GetAggregationConfigHistory(w http.ResponseWriter, r *http.Re
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
 		logger.Error("Failed to get aggregation config history: %v", err)
-		http.Error(w, "Failed to get configuration history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get configuration history", nil)
 		return
 	}
 	defer rows.Close()

@@ -275,7 +275,7 @@ func (rl *RateLimiter) SecurityRateLimitMiddleware(operation string, tokensRequi
 				w.Header().Set("Retry-After", fmt.Sprintf("%.0f", result.RetryAfter.Seconds()))
 
 				log.Printf("SECURITY: Rate limit exceeded for %s operation from IP %s", operation, clientIP)
-				http.Error(w, "Rate limit exceeded. Too many requests.", http.StatusTooManyRequests)
+				respondWithError(w, http.StatusTooManyRequests, "Rate limit exceeded. Too many requests.", nil)
 				return
 			}
 

@@ -81,7 +81,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "authentication required", nil)
 		return
 	}
 
@@ -89,14 +89,14 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	interfaceIDStr := vars["id"]
 	interfaceID, err := strconv.Atoi(interfaceIDStr)
 	if err != nil {
-		http.Error(w, `{"error":"invalid interface ID"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
 	var req AddPeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("[ERROR] Failed to decode peer request: %v", err)
-		http.Error(w, fmt.Sprintf(`{"error":"invalid request body: %v"}`, err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"error":"invalid request body: %v"}`, err), nil)
 		return
 	}
 
@@ -115,14 +115,14 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	if err := g.validateAddPeerRequest(&req, isVPNProvider); err != nil {
 		log.Printf("[ERROR] Validation failed: %v", err)
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"error":"%v"}`, err), nil)
 		return
 	}
 
 	agentID, interfaceName, err := g.getInterfaceAgentInfo(ctx, interfaceID)
 	if err != nil {
 		log.Printf("[ERROR] Interface not found: %v", err)
-		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, fmt.Sprintf(`{"error":"%v"}`, err), nil)
 		return
 	}
 
@@ -135,7 +135,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		privateKeyEncrypted, err = encryptWithAgentKey(g.agentKeyManager, agentID, req.PrivateKey)
 		if err != nil {
 			log.Printf("[ERROR] Failed to encrypt private key: %v", err)
-			http.Error(w, `{"error":"failed to encrypt private key"}`, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to encrypt private key", nil)
 			return
 		}
 	}
@@ -143,7 +143,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		presharedKeyEncrypted, err = encryptWithAgentKey(g.agentKeyManager, agentID, req.PresharedKey)
 		if err != nil {
 			log.Printf("[ERROR] Failed to encrypt preshared key: %v", err)
-			http.Error(w, `{"error":"failed to encrypt preshared key"}`, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to encrypt preshared key", nil)
 			return
 		}
 	}
@@ -153,10 +153,10 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		log.Printf("[ERROR] Database insert failed: %v", err)
 		// Check for duplicate key constraint violation
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique constraint") {
-			http.Error(w, `{"error":"a peer with this public key already exists on this interface"}`, http.StatusConflict)
+			respondWithError(w, http.StatusConflict, "a peer with this public key already exists on this interface", nil)
 			return
 		}
-		http.Error(w, fmt.Sprintf(`{"error":"database error: %v"}`, err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"error":"database error: %v"}`, err), nil)
 		return
 	}
 
@@ -166,12 +166,12 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 		if errors.Is(err, context.DeadlineExceeded) {
 			log.Printf("[ERROR] Command timeout for peer %d - agent may be hung or unreachable", peerID)
 			g.rollbackPeerCreation(ctx, peerID)
-			http.Error(w, `{"error":"agent command timeout - peer creation failed"}`, http.StatusGatewayTimeout)
+			respondWithError(w, http.StatusGatewayTimeout, "agent command timeout - peer creation failed", nil)
 			return
 		}
 
 		g.rollbackPeerCreation(ctx, peerID)
-		http.Error(w, fmt.Sprintf(`{"error":"failed to add peer to agent: %v"}`, err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"error":"failed to add peer to agent: %v"}`, err), nil)
 		return
 	}
 
@@ -690,7 +690,7 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -701,7 +701,7 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 	`, interfaceID).Scan(&address)
 
 	if err != nil {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 
@@ -722,7 +722,7 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 		SELECT allowed_ips FROM wireguard_peers WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''
 	`, interfaceID)
 	if err != nil {
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 	defer rows.Close()

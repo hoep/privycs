@@ -87,18 +87,18 @@ func (g *Gateway) RegisterCrowdSecDeployRoutes(router *mux.Router, authMiddlewar
 // handleCrowdSecDeployWithSession starts a CrowdSec deployment and returns a session ID for progress streaming
 func (g *Gateway) handleCrowdSecDeployWithSession(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		AgentID       string `json:"agent_id"`
-		ConfigureIPSet bool  `json:"configure_ipset"`
-		StartService  bool  `json:"start_service"`
+		AgentID        string `json:"agent_id"`
+		ConfigureIPSet bool   `json:"configure_ipset"`
+		StartService   bool   `json:"start_service"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"success":false,"error":"Invalid JSON"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"Invalid JSON"}`, nil)
 		return
 	}
 
 	if req.AgentID == "" {
-		http.Error(w, `{"success":false,"error":"agent_id is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"agent_id is required"}`, nil)
 		return
 	}
 
@@ -108,7 +108,7 @@ func (g *Gateway) handleCrowdSecDeployWithSession(w http.ResponseWriter, r *http
 	g.agentsMutex.RUnlock()
 
 	if !exists || agent == nil {
-		http.Error(w, `{"success":false,"error":"Agent not connected"}`, http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, `{"success":false,"error":"Agent not connected"}`, nil)
 		return
 	}
 
@@ -136,7 +136,7 @@ func (g *Gateway) handleCrowdSecDeployWithSession(w http.ResponseWriter, r *http
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		http.Error(w, `{"success":false,"error":"Failed to send command to agent"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to send command to agent"}`, nil)
 		return
 	}
 
@@ -157,19 +157,19 @@ func (g *Gateway) handleCrowdSecInstallStream(w http.ResponseWriter, r *http.Req
 	sessionID := vars["session_id"]
 
 	if sessionID == "" {
-		http.Error(w, "session_id required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "session_id required", nil)
 		return
 	}
 
 	// Validate JWT from query parameter (WebSocket can't send custom headers)
 	token := r.URL.Query().Get("token")
 	if token == "" {
-		http.Error(w, "token required", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "token required", nil)
 		return
 	}
 
 	if _, err := g.ValidateAuthToken(token); err != nil {
-		http.Error(w, "invalid token", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "invalid token", nil)
 		return
 	}
 

@@ -100,13 +100,13 @@ type NamespaceInfo struct {
 func (h *OverlayNamespaceAPIHandler) HandleActivatePeer(w http.ResponseWriter, r *http.Request) {
 	var req ActivatePeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate
 	if req.PeerID <= 0 || req.InterfaceID <= 0 {
-		http.Error(w, "peer_id and interface_id are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "peer_id and interface_id are required", nil)
 		return
 	}
 
@@ -165,12 +165,12 @@ func (h *OverlayNamespaceAPIHandler) HandleActivatePeer(w http.ResponseWriter, r
 func (h *OverlayNamespaceAPIHandler) HandleDeactivatePeer(w http.ResponseWriter, r *http.Request) {
 	var req DeactivatePeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.PeerID <= 0 {
-		http.Error(w, "peer_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "peer_id is required", nil)
 		return
 	}
 
@@ -243,7 +243,7 @@ func (h *OverlayNamespaceAPIHandler) HandleListNamespaces(w http.ResponseWriter,
 
 	if err != nil {
 		logger.Error("Failed to query peer namespaces: %v", err)
-		http.Error(w, "Database query failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
 		return
 	}
 	defer rows.Close()
@@ -295,7 +295,7 @@ func (h *OverlayNamespaceAPIHandler) HandleGetNamespaceStatus(w http.ResponseWri
 	namespace := vars["namespace"]
 
 	if namespace == "" {
-		http.Error(w, "namespace is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "namespace is required", nil)
 		return
 	}
 
@@ -338,7 +338,7 @@ func (h *OverlayNamespaceAPIHandler) HandleCleanupOrphanedNamespaces(w http.Resp
 	err := h.manager.CleanupOrphanedNamespaces(r.Context())
 	if err != nil {
 		logger.Error("Failed to cleanup orphaned namespaces: %v", err)
-		http.Error(w, fmt.Sprintf("Cleanup failed: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Cleanup failed", err)
 		return
 	}
 
@@ -357,7 +357,7 @@ func (h *OverlayNamespaceAPIHandler) HandleCleanupOrphanedNamespaces(w http.Resp
 func (h *OverlayNamespaceAPIHandler) HandleSyncNamespaces(w http.ResponseWriter, r *http.Request) {
 	var req SyncRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -392,7 +392,7 @@ func (h *OverlayNamespaceAPIHandler) HandleSyncNamespaces(w http.ResponseWriter,
 
 	if err != nil {
 		logger.Error("Failed to query valid peers: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 	defer rows.Close()
@@ -422,7 +422,7 @@ func (h *OverlayNamespaceAPIHandler) HandleGetAutostartPeers(w http.ResponseWrit
 	agentID := vars["agent_id"]
 
 	if agentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
@@ -450,7 +450,7 @@ func (h *OverlayNamespaceAPIHandler) HandleGetAutostartPeers(w http.ResponseWrit
 
 	if err != nil {
 		logger.Error("Failed to query autostart peers: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 	defer rows.Close()

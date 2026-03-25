@@ -82,7 +82,7 @@ func (g *Gateway) HandleListAllDomainRoutingGroups(w http.ResponseWriter, r *htt
 	groups, err := repo.ListAllGroups(ctx)
 	if err != nil {
 		log.Printf("ERROR: Failed to list all domain routing groups: %v", err)
-		http.Error(w, "Failed to list groups", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list groups", nil)
 		return
 	}
 
@@ -101,7 +101,7 @@ func (g *Gateway) HandleListDomainRoutingGroups(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	agentID := vars["agentId"]
 	if agentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
@@ -112,7 +112,7 @@ func (g *Gateway) HandleListDomainRoutingGroups(w http.ResponseWriter, r *http.R
 	groups, err := repo.ListGroups(ctx, agentID)
 	if err != nil {
 		log.Printf("ERROR: Failed to list domain routing groups: %v", err)
-		http.Error(w, "Failed to list groups", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list groups", nil)
 		return
 	}
 
@@ -131,35 +131,35 @@ func (g *Gateway) HandleCreateDomainRoutingGroup(w http.ResponseWriter, r *http.
 	vars := mux.Vars(r)
 	agentID := vars["agentId"]
 	if agentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
 	var req DomainRoutingGroupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.GroupName == "" {
-		http.Error(w, "group_name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "group_name is required", nil)
 		return
 	}
 	if req.ExitProtocol == "" {
-		http.Error(w, "exit_protocol is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_protocol is required", nil)
 		return
 	}
 
 	// Validate exit_protocol
 	validProtocols := map[string]bool{"wireguard": true, "openvpn": true, "ipsec": true, "default": true}
 	if !validProtocols[strings.ToLower(req.ExitProtocol)] {
-		http.Error(w, "exit_protocol must be wireguard, openvpn, ipsec, or default", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_protocol must be wireguard, openvpn, ipsec, or default", nil)
 		return
 	}
 
 	// exit_id is required for VPN protocols, optional (0) for default gateway
 	if req.ExitID == 0 && strings.ToLower(req.ExitProtocol) != "default" {
-		http.Error(w, "exit_id is required for VPN protocols", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_id is required for VPN protocols", nil)
 		return
 	}
 
@@ -200,11 +200,11 @@ func (g *Gateway) HandleCreateDomainRoutingGroup(w http.ResponseWriter, r *http.
 
 	if err := repo.CreateGroup(ctx, group); err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
-			http.Error(w, fmt.Sprintf("Group '%s' already exists for this agent", req.GroupName), http.StatusConflict)
+			respondWithError(w, http.StatusConflict, fmt.Sprintf("Group '%s' already exists for this agent", req.GroupName), nil)
 			return
 		}
 		log.Printf("ERROR: Failed to create domain routing group: %v", err)
-		http.Error(w, "Failed to create group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create group", nil)
 		return
 	}
 
@@ -224,7 +224,7 @@ func (g *Gateway) HandleGetDomainRoutingGroup(w http.ResponseWriter, r *http.Req
 	vars := mux.Vars(r)
 	groupID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid group ID", nil)
 		return
 	}
 
@@ -235,11 +235,11 @@ func (g *Gateway) HandleGetDomainRoutingGroup(w http.ResponseWriter, r *http.Req
 	group, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Group not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to get domain routing group: %v", err)
-		http.Error(w, "Failed to get group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get group", nil)
 		return
 	}
 
@@ -251,13 +251,13 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 	vars := mux.Vars(r)
 	groupID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid group ID", nil)
 		return
 	}
 
 	var req DomainRoutingGroupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -270,11 +270,11 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 	existing, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Group not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to get group for update: %v", err)
-		http.Error(w, "Failed to get group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get group", nil)
 		return
 	}
 
@@ -311,11 +311,11 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 
 	if err := repo.UpdateGroup(ctx, groupID, groupName, description, exitProtocol, exitID, enabled, dnsIntercept, autoResolve, conntrackDiscovery); err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Group not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to update domain routing group: %v", err)
-		http.Error(w, "Failed to update group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update group", nil)
 		return
 	}
 
@@ -335,7 +335,7 @@ func (g *Gateway) HandleDeleteDomainRoutingGroup(w http.ResponseWriter, r *http.
 	vars := mux.Vars(r)
 	groupID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid group ID", nil)
 		return
 	}
 
@@ -348,11 +348,11 @@ func (g *Gateway) HandleDeleteDomainRoutingGroup(w http.ResponseWriter, r *http.
 	existing, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Group not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to get group for delete: %v", err)
-		http.Error(w, "Failed to get group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get group", nil)
 		return
 	}
 
@@ -360,7 +360,7 @@ func (g *Gateway) HandleDeleteDomainRoutingGroup(w http.ResponseWriter, r *http.
 
 	if err := repo.DeleteGroup(ctx, groupID); err != nil {
 		log.Printf("ERROR: Failed to delete domain routing group: %v", err)
-		http.Error(w, "Failed to delete group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete group", nil)
 		return
 	}
 
@@ -380,25 +380,25 @@ func (g *Gateway) HandleAddDomainRoutingRule(w http.ResponseWriter, r *http.Requ
 	vars := mux.Vars(r)
 	groupID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid group ID", nil)
 		return
 	}
 
 	var req DomainRoutingRuleRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.DomainPattern == "" {
-		http.Error(w, "domain_pattern is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "domain_pattern is required", nil)
 		return
 	}
 
 	// Basic domain validation
 	req.DomainPattern = strings.TrimSpace(strings.ToLower(req.DomainPattern))
 	if strings.ContainsAny(req.DomainPattern, " \t\n\r") {
-		http.Error(w, "domain_pattern must not contain whitespace", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "domain_pattern must not contain whitespace", nil)
 		return
 	}
 
@@ -411,18 +411,18 @@ func (g *Gateway) HandleAddDomainRoutingRule(w http.ResponseWriter, r *http.Requ
 	group, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Group not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to verify group: %v", err)
-		http.Error(w, "Failed to verify group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to verify group", nil)
 		return
 	}
 
 	rule, err := repo.AddRule(ctx, groupID, req.DomainPattern, req.RuleType)
 	if err != nil {
 		log.Printf("ERROR: Failed to add domain routing rule: %v", err)
-		http.Error(w, "Failed to add rule", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to add rule", nil)
 		return
 	}
 
@@ -442,7 +442,7 @@ func (g *Gateway) HandleRemoveDomainRoutingRule(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	ruleID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid rule ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid rule ID", nil)
 		return
 	}
 
@@ -456,23 +456,23 @@ func (g *Gateway) HandleRemoveDomainRoutingRule(w http.ResponseWriter, r *http.R
 	err = g.dbManager.GetDB().QueryRowContext(ctx,
 		"SELECT group_id FROM domain_routing_rules WHERE id = $1", ruleID).Scan(&groupID)
 	if err != nil {
-		http.Error(w, "Rule not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Rule not found", nil)
 		return
 	}
 
 	group, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
-		http.Error(w, "Failed to find parent group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to find parent group", nil)
 		return
 	}
 
 	if err := repo.RemoveRule(ctx, ruleID); err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Rule not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Rule not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to remove domain routing rule: %v", err)
-		http.Error(w, "Failed to remove rule", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to remove rule", nil)
 		return
 	}
 
@@ -491,7 +491,7 @@ func (g *Gateway) HandleForceSyncDomainRouting(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	groupID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid group ID", nil)
 		return
 	}
 
@@ -502,10 +502,10 @@ func (g *Gateway) HandleForceSyncDomainRouting(w http.ResponseWriter, r *http.Re
 	group, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Group not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
-		http.Error(w, "Failed to get group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get group", nil)
 		return
 	}
 
@@ -560,26 +560,26 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 	vars := mux.Vars(r)
 	agentID := vars["agentId"]
 	if agentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
 	var req DomainRoutingPresetRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Preset == "" && req.TemplateID == 0 {
-		http.Error(w, "preset or template_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "preset or template_id is required", nil)
 		return
 	}
 	if req.ExitProtocol == "" {
-		http.Error(w, "exit_protocol is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_protocol is required", nil)
 		return
 	}
 	if req.ExitID == 0 && strings.ToLower(req.ExitProtocol) != "default" {
-		http.Error(w, "exit_id is required for VPN protocols", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_id is required for VPN protocols", nil)
 		return
 	}
 
@@ -598,15 +598,15 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 	}
 	if err != nil {
 		if strings.Contains(err.Error(), "unknown preset") {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, err.Error(), err)
 			return
 		}
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
-			http.Error(w, "A group with this preset name already exists for this agent", http.StatusConflict)
+			respondWithError(w, http.StatusConflict, "A group with this preset name already exists for this agent", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to create group from preset: %v", err)
-		http.Error(w, "Failed to create group from preset", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create group from preset", nil)
 		return
 	}
 
@@ -633,7 +633,7 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	groupID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid group ID", nil)
 		return
 	}
 
@@ -644,11 +644,11 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 	group, err := repo.GetGroup(ctx, groupID)
 	if err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Group not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to get group for test: %v", err)
-		http.Error(w, "Failed to get group", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get group", nil)
 		return
 	}
 
@@ -658,7 +658,7 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -682,7 +682,7 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 	responseChan, requestID, err := g.sendAgentCommand(agent, "domain_routing_test", data)
 	if err != nil {
 		log.Printf("ERROR: Failed to send domain_routing_test to agent %s: %v", group.AgentID, err)
-		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", nil)
 		return
 	}
 	defer g.cleanupPendingCommand(requestID, responseChan)
@@ -692,7 +692,7 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, response.Data)
 	case <-time.After(30 * time.Second):
-		http.Error(w, "Timeout waiting for agent test results", http.StatusGatewayTimeout)
+		respondWithError(w, http.StatusGatewayTimeout, "Timeout waiting for agent test results", nil)
 	}
 }
 
@@ -746,7 +746,7 @@ func (g *Gateway) HandleListDomainServiceTemplates(w http.ResponseWriter, r *htt
 	templates, err := repo.ListTemplates(ctx)
 	if err != nil {
 		log.Printf("ERROR: Failed to list templates: %v", err)
-		http.Error(w, "Failed to list templates", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list templates", nil)
 		return
 	}
 
@@ -765,7 +765,7 @@ func (g *Gateway) HandleGetDomainServiceTemplate(w http.ResponseWriter, r *http.
 	vars := mux.Vars(r)
 	templateID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
@@ -776,11 +776,11 @@ func (g *Gateway) HandleGetDomainServiceTemplate(w http.ResponseWriter, r *http.
 	tmpl, err := repo.GetTemplate(ctx, templateID)
 	if err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Template not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Template not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to get template: %v", err)
-		http.Error(w, "Failed to get template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get template", nil)
 		return
 	}
 
@@ -791,12 +791,12 @@ func (g *Gateway) HandleGetDomainServiceTemplate(w http.ResponseWriter, r *http.
 func (g *Gateway) HandleCreateDomainServiceTemplate(w http.ResponseWriter, r *http.Request) {
 	var req DomainServiceTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Name == "" {
-		http.Error(w, "name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "name is required", nil)
 		return
 	}
 	if req.DisplayName == "" {
@@ -823,11 +823,11 @@ func (g *Gateway) HandleCreateDomainServiceTemplate(w http.ResponseWriter, r *ht
 
 	if err := repo.CreateTemplate(ctx, tmpl); err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
-			http.Error(w, fmt.Sprintf("Template '%s' already exists", req.Name), http.StatusConflict)
+			respondWithError(w, http.StatusConflict, fmt.Sprintf("Template '%s' already exists", req.Name), nil)
 			return
 		}
 		log.Printf("ERROR: Failed to create template: %v", err)
-		http.Error(w, "Failed to create template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create template", nil)
 		return
 	}
 
@@ -844,13 +844,13 @@ func (g *Gateway) HandleUpdateDomainServiceTemplate(w http.ResponseWriter, r *ht
 	vars := mux.Vars(r)
 	templateID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
 	var req DomainServiceTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -862,10 +862,10 @@ func (g *Gateway) HandleUpdateDomainServiceTemplate(w http.ResponseWriter, r *ht
 	existing, err := repo.GetTemplate(ctx, templateID)
 	if err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Template not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Template not found", nil)
 			return
 		}
-		http.Error(w, "Failed to get template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get template", nil)
 		return
 	}
 
@@ -885,7 +885,7 @@ func (g *Gateway) HandleUpdateDomainServiceTemplate(w http.ResponseWriter, r *ht
 
 	if err := repo.UpdateTemplate(ctx, templateID, displayName, description, icon, category); err != nil {
 		log.Printf("ERROR: Failed to update template: %v", err)
-		http.Error(w, "Failed to update template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update template", nil)
 		return
 	}
 
@@ -902,7 +902,7 @@ func (g *Gateway) HandleDeleteDomainServiceTemplate(w http.ResponseWriter, r *ht
 	vars := mux.Vars(r)
 	templateID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
@@ -912,15 +912,15 @@ func (g *Gateway) HandleDeleteDomainServiceTemplate(w http.ResponseWriter, r *ht
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
 	if err := repo.DeleteTemplate(ctx, templateID); err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Template not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Template not found", nil)
 			return
 		}
 		if strings.Contains(err.Error(), "cannot delete built-in") {
-			http.Error(w, err.Error(), http.StatusForbidden)
+			respondWithError(w, http.StatusForbidden, err.Error(), err)
 			return
 		}
 		log.Printf("ERROR: Failed to delete template: %v", err)
-		http.Error(w, "Failed to delete template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete template", nil)
 		return
 	}
 
@@ -937,18 +937,18 @@ func (g *Gateway) HandleAddDomainServiceTemplateDomain(w http.ResponseWriter, r 
 	vars := mux.Vars(r)
 	templateID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
 	var req DomainServiceTemplateDomainRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.DomainPattern == "" {
-		http.Error(w, "domain_pattern is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "domain_pattern is required", nil)
 		return
 	}
 
@@ -962,21 +962,21 @@ func (g *Gateway) HandleAddDomainServiceTemplateDomain(w http.ResponseWriter, r 
 	// Verify template exists
 	if _, err := repo.GetTemplate(ctx, templateID); err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Template not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Template not found", nil)
 			return
 		}
-		http.Error(w, "Failed to verify template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to verify template", nil)
 		return
 	}
 
 	domain, err := repo.AddTemplateDomain(ctx, templateID, req.DomainPattern)
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique") {
-			http.Error(w, "Domain already exists in template", http.StatusConflict)
+			respondWithError(w, http.StatusConflict, "Domain already exists in template", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to add template domain: %v", err)
-		http.Error(w, "Failed to add domain", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to add domain", nil)
 		return
 	}
 
@@ -991,7 +991,7 @@ func (g *Gateway) HandleRemoveDomainServiceTemplateDomain(w http.ResponseWriter,
 	vars := mux.Vars(r)
 	domainID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid domain ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid domain ID", nil)
 		return
 	}
 
@@ -1001,11 +1001,11 @@ func (g *Gateway) HandleRemoveDomainServiceTemplateDomain(w http.ResponseWriter,
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
 	if err := repo.RemoveTemplateDomain(ctx, domainID); err != nil {
 		if err.Error() == "not found" {
-			http.Error(w, "Domain not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Domain not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to remove template domain: %v", err)
-		http.Error(w, "Failed to remove domain", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to remove domain", nil)
 		return
 	}
 

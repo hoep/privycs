@@ -39,7 +39,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 
 	events, err := g.queryActivityEvents(timeFilter, limit)
 	if err != nil {
-		http.Error(w, "Failed to query activity events", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query activity events", nil)
 		return
 	}
 

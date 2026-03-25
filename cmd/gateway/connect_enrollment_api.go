@@ -40,12 +40,12 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 		MaxUses        int    `json:"max_uses"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Label == "" || req.InterfaceID <= 0 {
-		http.Error(w, "label and interface_id are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "label and interface_id are required", nil)
 		return
 	}
 
@@ -82,7 +82,7 @@ func (g *Gateway) HandleCreateConnectEnrollmentToken(w http.ResponseWriter, r *h
 
 	if err := g.CreateConnectEnrollmentToken(ctx, token); err != nil {
 		logger.Error("Failed to create connect enrollment token: %v", err)
-		http.Error(w, "Failed to create enrollment token", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create enrollment token", nil)
 		return
 	}
 
@@ -104,7 +104,7 @@ func (g *Gateway) HandleGetConnectEnrollmentTokens(w http.ResponseWriter, r *htt
 
 	tokens, err := g.GetConnectEnrollmentTokens(ctx, interfaceID)
 	if err != nil {
-		http.Error(w, "Failed to list enrollment tokens", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list enrollment tokens", nil)
 		return
 	}
 
@@ -122,18 +122,18 @@ func (g *Gateway) HandleGetConnectEnrollmentTokens(w http.ResponseWriter, r *htt
 func (g *Gateway) HandleRevokeConnectEnrollmentToken(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(mux.Vars(r)["id"])
 	if id <= 0 {
-		http.Error(w, "Invalid token ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid token ID", nil)
 		return
 	}
 
 	if r.URL.Query().Get("permanent") == "true" {
 		if err := g.DeleteConnectEnrollmentToken(r.Context(), id); err != nil {
-			http.Error(w, "Failed to delete token", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to delete token", nil)
 			return
 		}
 	} else {
 		if err := g.RevokeConnectEnrollmentToken(r.Context(), id); err != nil {
-			http.Error(w, "Failed to revoke token", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to revoke token", nil)
 			return
 		}
 	}
@@ -149,12 +149,12 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 
 	var req ConnectEnrollmentRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"success":false,"error":"invalid request body"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"invalid request body"}`, nil)
 		return
 	}
 
 	if req.Token == "" {
-		http.Error(w, `{"success":false,"error":"token is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"token is required"}`, nil)
 		return
 	}
 
@@ -162,7 +162,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	token, err := g.ValidateAndConsumeConnectToken(ctx, req.Token)
 	if err != nil {
 		logger.Warning("Connect enrollment failed: %v", err)
-		http.Error(w, fmt.Sprintf(`{"success":false,"error":"%s"}`, err.Error()), http.StatusForbidden)
+		respondWithError(w, http.StatusForbidden, fmt.Sprintf(`{"success":false,"error":"%s"}`, err.Error()), nil)
 		return
 	}
 
@@ -179,7 +179,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	`, token.InterfaceID).Scan(&agentID, &ifaceName, &address, &listenPort, &serverPublicKey)
 	if err != nil {
 		logger.Error("Connect enrollment: interface %d not found: %v", token.InterfaceID, err)
-		http.Error(w, `{"success":false,"error":"interface not found"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"interface not found"}`, nil)
 		return
 	}
 
@@ -187,7 +187,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	nextIP, err := g.allocateNextPeerIP(ctx, token.InterfaceID, address)
 	if err != nil {
 		logger.Error("Connect enrollment: IP allocation failed: %v", err)
-		http.Error(w, `{"success":false,"error":"failed to allocate IP address"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to allocate IP address"}`, nil)
 		return
 	}
 
@@ -198,17 +198,17 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 		logger.Warning("Connect enrollment: agent keygen failed, generating locally: %v", err)
 		privateKey, err = generateWireGuardPrivateKey()
 		if err != nil {
-			http.Error(w, `{"success":false,"error":"failed to generate keys"}`, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to generate keys"}`, nil)
 			return
 		}
 		publicKey, err = deriveWireGuardPublicKey(privateKey)
 		if err != nil {
-			http.Error(w, `{"success":false,"error":"failed to derive public key"}`, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to derive public key"}`, nil)
 			return
 		}
 		presharedKey, err = generateWireGuardPresharedKey()
 		if err != nil {
-			http.Error(w, `{"success":false,"error":"failed to generate preshared key"}`, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to generate preshared key"}`, nil)
 			return
 		}
 	}
@@ -216,12 +216,12 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// 5. Encrypt keys for storage
 	privateKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, privateKey)
 	if err != nil {
-		http.Error(w, `{"success":false,"error":"failed to encrypt keys"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt keys"}`, nil)
 		return
 	}
 	presharedKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, presharedKey)
 	if err != nil {
-		http.Error(w, `{"success":false,"error":"failed to encrypt keys"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt keys"}`, nil)
 		return
 	}
 
@@ -244,7 +244,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
 	if err != nil {
 		logger.Error("Connect enrollment: failed to create peer: %v", err)
-		http.Error(w, `{"success":false,"error":"failed to create peer"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to create peer"}`, nil)
 		return
 	}
 
@@ -336,14 +336,14 @@ func (g *Gateway) HandleConnectRefresh(w http.ResponseWriter, r *http.Request) {
 	// Extract and validate connect JWT from Authorization header
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, "Bearer ") {
-		http.Error(w, `{"error":"missing authorization"}`, http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "missing authorization", nil)
 		return
 	}
 	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 
 	peerID, err := g.ValidateConnectClientJWT(ctx, tokenStr)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"%s"}`, err.Error()), http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, fmt.Sprintf(`{"error":"%s"}`, err.Error()), nil)
 		return
 	}
 
@@ -356,7 +356,7 @@ func (g *Gateway) HandleConnectRefresh(w http.ResponseWriter, r *http.Request) {
 		WHERE p.id = $1
 	`, peerID).Scan(&agentID)
 	if err != nil {
-		http.Error(w, `{"error":"peer not found"}`, http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
 	}
 

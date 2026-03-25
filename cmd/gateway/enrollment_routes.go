@@ -46,12 +46,12 @@ type CreateEnrollmentTokenRequest struct {
 func (g *Gateway) handleCreateEnrollmentToken(w http.ResponseWriter, r *http.Request) {
 	var req CreateEnrollmentTokenRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Label == "" {
-		http.Error(w, "Label is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Label is required", nil)
 		return
 	}
 	if req.ExpiryHours <= 0 {
@@ -68,7 +68,7 @@ func (g *Gateway) handleCreateEnrollmentToken(w http.ResponseWriter, r *http.Req
 	token, err := svc.GenerateEnrollmentToken(ctx, req.Label, req.Location, req.ExpiryHours, req.MaxUses, nil, req.Tags)
 	if err != nil {
 		log.Printf("ERROR: Failed to create enrollment token: %v", err)
-		http.Error(w, "Failed to create enrollment token", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create enrollment token", nil)
 		return
 	}
 
@@ -86,7 +86,7 @@ func (g *Gateway) handleListEnrollmentTokens(w http.ResponseWriter, r *http.Requ
 	tokens, err := svc.ListEnrollmentTokens(ctx)
 	if err != nil {
 		log.Printf("ERROR: Failed to list enrollment tokens: %v", err)
-		http.Error(w, "Failed to list enrollment tokens", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list enrollment tokens", nil)
 		return
 	}
 
@@ -127,7 +127,7 @@ func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Req
 	idStr := vars["id"]
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		http.Error(w, "Invalid token ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid token ID", nil)
 		return
 	}
 
@@ -140,7 +140,7 @@ func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Req
 	if r.URL.Query().Get("purge") == "true" {
 		if err := svc.DeleteEnrollmentToken(ctx, id); err != nil {
 			log.Printf("ERROR: Failed to delete enrollment token %d: %v", id, err)
-			http.Error(w, fmt.Sprintf("Failed to delete token: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Failed to delete token", err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -152,7 +152,7 @@ func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Req
 
 	if err := svc.RevokeEnrollmentToken(ctx, id); err != nil {
 		log.Printf("ERROR: Failed to revoke enrollment token %d: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to revoke token: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Failed to revoke token", err)
 		return
 	}
 
@@ -168,7 +168,7 @@ func (g *Gateway) handleGetInstallScript(w http.ResponseWriter, r *http.Request)
 	idStr := vars["id"]
 	id, err := strconv.Atoi(idStr)
 	if err != nil {
-		http.Error(w, "Invalid token ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid token ID", nil)
 		return
 	}
 
@@ -178,12 +178,12 @@ func (g *Gateway) handleGetInstallScript(w http.ResponseWriter, r *http.Request)
 	svc := NewEnrollmentService(g.dbManager.GetDB())
 	token, err := svc.GetEnrollmentToken(ctx, id)
 	if err != nil {
-		http.Error(w, "Token not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Token not found", nil)
 		return
 	}
 
 	if token.IsRevoked || time.Now().After(token.ExpiresAt) || token.UseCount >= token.MaxUses {
-		http.Error(w, "Token is no longer valid", http.StatusGone)
+		respondWithError(w, http.StatusGone, "Token is no longer valid", nil)
 		return
 	}
 

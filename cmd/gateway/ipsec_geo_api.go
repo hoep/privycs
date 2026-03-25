@@ -33,14 +33,14 @@ func (g *Gateway) HandleIPSecClientsGeoGraph(w http.ResponseWriter, r *http.Requ
 
 	_, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "authentication required", nil)
 		return
 	}
 
 	response, err := g.buildIPSecClientsGeoGraph(ctx)
 	if err != nil {
 		log.Printf("[ERROR] Failed to build IPSec clients geo graph: %v", err)
-		http.Error(w, `{"error":"failed to build geo graph"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to build geo graph", nil)
 		return
 	}
 

@@ -20,7 +20,7 @@ func (g *Gateway) HandleWorldMapData(w http.ResponseWriter, r *http.Request) {
 	data, err := os.ReadFile("static/maps/world.json")
 	if err != nil {
 		log.Printf("[ERROR] Failed to read world map data: %v", err)
-		http.Error(w, `{"error":"failed to load map data"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to load map data", nil)
 		return
 	}
 
@@ -28,7 +28,7 @@ func (g *Gateway) HandleWorldMapData(w http.ResponseWriter, r *http.Request) {
 	var geoJSON interface{}
 	if err := json.Unmarshal(data, &geoJSON); err != nil {
 		log.Printf("[ERROR] Invalid world map JSON: %v", err)
-		http.Error(w, `{"error":"invalid map data"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "invalid map data", nil)
 		return
 	}
 

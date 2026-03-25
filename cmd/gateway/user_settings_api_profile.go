@@ -14,7 +14,7 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -59,7 +59,7 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query user profile: %v", err)
-		http.Error(w, "Failed to load profile", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load profile", nil)
 		return
 	}
 
@@ -77,7 +77,7 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -87,7 +87,7 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 	var profile UserProfile
 	if err := json.NewDecoder(r.Body).Decode(&profile); err != nil {
 		log.Printf("ERROR: Failed to decode profile data: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -107,7 +107,7 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 
 	if err != nil {
 		log.Printf("ERROR: Failed to update user profile: %v", err)
-		http.Error(w, "Failed to update profile", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update profile", nil)
 		return
 	}
 

@@ -11,7 +11,7 @@ import (
 func (g *Gateway) HandleGetTelegramConfig(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -24,7 +24,7 @@ func (g *Gateway) HandleGetTelegramConfig(w http.ResponseWriter, r *http.Request
 		SELECT COALESCE(telegram_enabled, false), telegram_chat_id, telegram_notifications
 		FROM user_settings WHERE user_id = $1`, claims.UserID).Scan(&enabled, &chatID, &notifJSON)
 	if err != nil && err != sql.ErrNoRows {
-		http.Error(w, "Failed to load config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load config", nil)
 		return
 	}
 
@@ -46,7 +46,7 @@ func (g *Gateway) HandleGetTelegramConfig(w http.ResponseWriter, r *http.Request
 func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -57,7 +57,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 		Notifications map[string]interface{} `json:"notifications"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
 	}
 
@@ -69,7 +69,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 	if req.BotToken != "" && g.agentKeyManager != nil {
 		encrypted, err := g.agentKeyManager.EncryptKey(req.BotToken)
 		if err != nil {
-			http.Error(w, "Failed to encrypt token", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt token", nil)
 			return
 		}
 		tokenEnc = encrypted
@@ -85,7 +85,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 			claims.UserID, req.Enabled, req.ChatID, tokenEnc, notifJSON)
 		if err != nil {
 			log.Printf("[Telegram] Save failed: %v", err)
-			http.Error(w, "Failed to save config", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to save config", nil)
 			return
 		}
 	} else {
@@ -97,7 +97,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 			claims.UserID, req.Enabled, req.ChatID, notifJSON)
 		if err != nil {
 			log.Printf("[Telegram] Save failed: %v", err)
-			http.Error(w, "Failed to save config", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to save config", nil)
 			return
 		}
 	}
@@ -110,12 +110,12 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 func (g *Gateway) HandleTestTelegram(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
 	if g.notificationDispatcher.telegramService == nil {
-		http.Error(w, "Telegram service not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Telegram service not available", nil)
 		return
 	}
 
@@ -138,12 +138,12 @@ func (g *Gateway) HandleValidateTelegramBot(w http.ResponseWriter, r *http.Reque
 		BotToken string `json:"bot_token"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.BotToken == "" {
-		http.Error(w, "bot_token required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "bot_token required", nil)
 		return
 	}
 
 	if g.notificationDispatcher.telegramService == nil {
-		http.Error(w, "Telegram service not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Telegram service not available", nil)
 		return
 	}
 
@@ -162,7 +162,7 @@ func (g *Gateway) HandleValidateTelegramBot(w http.ResponseWriter, r *http.Reque
 func (g *Gateway) HandleGetWebhookConfig(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -175,7 +175,7 @@ func (g *Gateway) HandleGetWebhookConfig(w http.ResponseWriter, r *http.Request)
 		SELECT COALESCE(webhook_enabled, false), webhook_url, webhook_secret, webhook_notifications
 		FROM user_settings WHERE user_id = $1`, claims.UserID).Scan(&enabled, &webhookURL, &secret, &notifJSON)
 	if err != nil && err != sql.ErrNoRows {
-		http.Error(w, "Failed to load config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load config", nil)
 		return
 	}
 
@@ -200,7 +200,7 @@ func (g *Gateway) HandleGetWebhookConfig(w http.ResponseWriter, r *http.Request)
 func (g *Gateway) HandleSaveWebhookConfig(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -211,7 +211,7 @@ func (g *Gateway) HandleSaveWebhookConfig(w http.ResponseWriter, r *http.Request
 		Notifications map[string]interface{} `json:"notifications"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
 	}
 
@@ -226,7 +226,7 @@ func (g *Gateway) HandleSaveWebhookConfig(w http.ResponseWriter, r *http.Request
 		claims.UserID, req.Enabled, req.URL, req.Secret, notifJSON)
 	if err != nil {
 		log.Printf("[Webhook] Save failed: %v", err)
-		http.Error(w, "Failed to save config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to save config", nil)
 		return
 	}
 
@@ -238,12 +238,12 @@ func (g *Gateway) HandleSaveWebhookConfig(w http.ResponseWriter, r *http.Request
 func (g *Gateway) HandleTestWebhook(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
 	if g.notificationDispatcher.webhookService == nil {
-		http.Error(w, "Webhook service not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Webhook service not available", nil)
 		return
 	}
 

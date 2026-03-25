@@ -57,14 +57,14 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 	var req ImportInterfaceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		logger.Error("Invalid request body: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate country code (required)
 	req.CountryCode = strings.ToUpper(strings.TrimSpace(req.CountryCode))
 	if len(req.CountryCode) != 2 {
-		http.Error(w, "country_code is required (ISO 3166-1 alpha-2, e.g., DE, US, FR)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "country_code is required (ISO 3166-1 alpha-2, e.g., DE, US, FR)", nil)
 		return
 	}
 
@@ -72,7 +72,7 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 	decoded, err := base64.StdEncoding.DecodeString(req.ConfigFile)
 	if err != nil {
 		logger.Error("Base64 decode failed: %v", err)
-		http.Error(w, "Invalid base64 encoding", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid base64 encoding", nil)
 		return
 	}
 
@@ -81,17 +81,17 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 	parsedConfig, err := parser.Parse(string(decoded))
 	if err != nil {
 		logger.Error("Parse config failed: %v", err)
-		http.Error(w, fmt.Sprintf("Parse config failed: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Parse config failed", err)
 		return
 	}
 
 	// Validate
 	if parsedConfig.InterfaceSection == nil {
-		http.Error(w, "No [Interface] section found in config", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "No [Interface] section found in config", nil)
 		return
 	}
 	if len(parsedConfig.Peers) == 0 {
-		http.Error(w, "No [Peer] section found in config", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "No [Peer] section found in config", nil)
 		return
 	}
 
@@ -102,7 +102,7 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 	interfaceID, isNewInterface, err := h.findOrCreateInterface(r.Context(), iface, &req)
 	if err != nil {
 		logger.Error("Interface operation failed: %v", err)
-		http.Error(w, fmt.Sprintf("Interface operation failed: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Interface operation failed", err)
 		return
 	}
 
@@ -111,7 +111,7 @@ func (h *OverlayInterfaceImportHandler) HandleImportInterface(w http.ResponseWri
 	peerID, isPeerNew, isDuplicate, err := h.findOrCreatePeer(r.Context(), interfaceID, &peer, req.CountryCode, interfaceAddress)
 	if err != nil {
 		logger.Error("Peer operation failed: %v", err)
-		http.Error(w, fmt.Sprintf("Peer operation failed: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Peer operation failed", err)
 		return
 	}
 

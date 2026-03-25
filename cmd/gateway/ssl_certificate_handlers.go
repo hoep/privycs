@@ -27,7 +27,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %s", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -49,12 +49,12 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "SSL configuration not found for this domain. Please configure SSL settings first.", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "SSL configuration not found for this domain. Please configure SSL settings first.", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("Error loading SSL configuration: %v", err)
-		http.Error(w, "Failed to load SSL configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load SSL configuration", nil)
 		return
 	}
 
@@ -62,19 +62,19 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	var dnsCredentials map[string]string
 	if err := json.Unmarshal(config.DNSCredentials, &dnsCredentials); err != nil {
 		log.Printf("Error parsing DNS credentials: %v", err)
-		http.Error(w, "Invalid DNS credentials format", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Invalid DNS credentials format", nil)
 		return
 	}
 
 	apiToken, ok := dnsCredentials["apiToken"]
 	if !ok || apiToken == "" {
-		http.Error(w, "API token not found in DNS credentials", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "API token not found in DNS credentials", nil)
 		return
 	}
 
 	// Validate required fields
 	if config.Email == "" || config.DNSProvider == "" {
-		http.Error(w, "Incomplete SSL configuration. Please update your SSL settings.", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Incomplete SSL configuration. Please update your SSL settings.", nil)
 		return
 	}
 
@@ -86,7 +86,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	cloudflareIniPath, err := helper.createCloudflareConfig(apiToken)
 	if err != nil {
 		h.logDeployment(domain, "generation", "failed", "error", err.Error(), 100)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -96,7 +96,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	certbotWorkDir, certbotConfigDir, certbotLogsDir, err := helper.createWorkingDirectories()
 	if err != nil {
 		h.logDeployment(domain, "generation", "failed", "error", err.Error(), 100)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -107,13 +107,13 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	// Validate command and arguments
 	if err := security.ValidateCommand("sudo"); err != nil {
 		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Command validation failed: %v", err), 100)
-		http.Error(w, "Command validation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Command validation failed", nil)
 		return
 	}
 
 	if err := security.ValidateArguments(cmdArgs); err != nil {
 		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Argument validation failed: %v", err), 100)
-		http.Error(w, "Argument validation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Argument validation failed", nil)
 		return
 	}
 
@@ -166,7 +166,7 @@ func (h *SSLAPIHandler) RenewCertificate(w http.ResponseWriter, r *http.Request)
 	config, err := loadPrivycsConfig()
 	if err != nil {
 		h.logDeployment(domain, "renewal", "failed", "error", fmt.Sprintf("Failed to load config: %s", err), 100)
-		http.Error(w, "Failed to load configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load configuration", nil)
 		return
 	}
 	scriptPath := config.SSL.Scripts.RenewCertificates
@@ -174,20 +174,20 @@ func (h *SSLAPIHandler) RenewCertificate(w http.ResponseWriter, r *http.Request)
 	// Validate command and path
 	if err := security.ValidateCommand("bash"); err != nil {
 		h.logDeployment(domain, "renewal", "failed", "error", fmt.Sprintf("Command validation failed: %v", err), 100)
-		http.Error(w, "Command validation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Command validation failed", nil)
 		return
 	}
 
 	if err := security.ValidatePathWithBase(scriptPath, config.SSL.ScriptsPath); err != nil {
 		h.logDeployment(domain, "renewal", "failed", "error", fmt.Sprintf("Script path validation failed: %v", err), 100)
-		http.Error(w, "Invalid script path", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid script path", nil)
 		return
 	}
 
 	bashArgs := []string{scriptPath}
 	if err := security.ValidateArguments(bashArgs); err != nil {
 		h.logDeployment(domain, "renewal", "failed", "error", fmt.Sprintf("Argument validation failed: %v", err), 100)
-		http.Error(w, "Argument validation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Argument validation failed", nil)
 		return
 	}
 
@@ -207,7 +207,7 @@ func (h *SSLAPIHandler) RenewCertificate(w http.ResponseWriter, r *http.Request)
 
 	if err != nil {
 		h.logDeployment(domain, "renewal", "failed", "error", string(output), 100)
-		http.Error(w, fmt.Sprintf("Certificate renewal failed: %s", output), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Certificate renewal failed: "+string(output), nil)
 		return
 	}
 
@@ -241,7 +241,7 @@ func (h *SSLAPIHandler) DeployCertificate(w http.ResponseWriter, r *http.Request
 	config, err := loadPrivycsConfig()
 	if err != nil {
 		h.logDeployment(domain, "deployment", "failed", "error", fmt.Sprintf("Failed to load config: %s", err), 100)
-		http.Error(w, "Failed to load configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load configuration", nil)
 		return
 	}
 	scriptPath := config.SSL.Scripts.DeployCertificates
@@ -249,20 +249,20 @@ func (h *SSLAPIHandler) DeployCertificate(w http.ResponseWriter, r *http.Request
 	// Validate command and path
 	if err := security.ValidateCommand("bash"); err != nil {
 		h.logDeployment(domain, "deployment", "failed", "error", fmt.Sprintf("Command validation failed: %v", err), 100)
-		http.Error(w, "Command validation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Command validation failed", nil)
 		return
 	}
 
 	if err := security.ValidatePathWithBase(scriptPath, config.SSL.ScriptsPath); err != nil {
 		h.logDeployment(domain, "deployment", "failed", "error", fmt.Sprintf("Script path validation failed: %v", err), 100)
-		http.Error(w, "Invalid script path", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid script path", nil)
 		return
 	}
 
 	deployArgs := []string{scriptPath}
 	if err := security.ValidateArguments(deployArgs); err != nil {
 		h.logDeployment(domain, "deployment", "failed", "error", fmt.Sprintf("Argument validation failed: %v", err), 100)
-		http.Error(w, "Argument validation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Argument validation failed", nil)
 		return
 	}
 
@@ -275,7 +275,7 @@ func (h *SSLAPIHandler) DeployCertificate(w http.ResponseWriter, r *http.Request
 
 	if err != nil {
 		h.logDeployment(domain, "deployment", "failed", "error", string(output), 100)
-		http.Error(w, fmt.Sprintf("Certificate deployment failed: %s", output), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Certificate deployment failed: "+string(output), nil)
 		return
 	}
 
@@ -321,20 +321,20 @@ func (h *SSLAPIHandler) ExportCertificate(w http.ResponseWriter, r *http.Request
 	// Get certificate path from config
 	config, err := loadPrivycsConfig()
 	if err != nil {
-		http.Error(w, "Failed to load configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load configuration", nil)
 		return
 	}
 	certPath := filepath.Join(config.SSL.BasePath, "ssl", "privycs.crt")
 
 	// Validate path to prevent directory traversal
 	if err := security.ValidatePathWithBase(certPath, config.SSL.BasePath); err != nil {
-		http.Error(w, "Invalid certificate path", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid certificate path", nil)
 		return
 	}
 
 	certData, err := os.ReadFile(certPath) // #nosec G304 -- path validated by security.ValidatePathWithBase above
 	if err != nil {
-		http.Error(w, "Certificate not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Certificate not found", nil)
 		return
 	}
 

@@ -117,13 +117,13 @@ func NewShieldProviderLinkManager(getDB func() *sql.DB, gateway *Gateway) *Shiel
 func (g *Gateway) HandleCreateShieldProviderLink(w http.ResponseWriter, r *http.Request) {
 	var req CreateShieldLinkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate request
 	if err := validateCreateShieldLinkRequest(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -136,7 +136,7 @@ func (g *Gateway) HandleCreateShieldProviderLink(w http.ResponseWriter, r *http.
 	shieldInfo, err := manager.getShieldInterfaceInfo(ctx, req.ShieldInterfaceID, req.ShieldInterfaceType)
 	if err != nil {
 		logger.Error("Shield interface not found: %v", err)
-		http.Error(w, fmt.Sprintf("Shield interface not found: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Shield interface not found", err)
 		return
 	}
 
@@ -144,7 +144,7 @@ func (g *Gateway) HandleCreateShieldProviderLink(w http.ResponseWriter, r *http.
 	providerInfo, err := manager.getProviderInfo(ctx, req.ProviderType, req.ProviderID)
 	if err != nil {
 		logger.Error("Provider not found: %v", err)
-		http.Error(w, fmt.Sprintf("Provider not found: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", err)
 		return
 	}
 
@@ -152,7 +152,7 @@ func (g *Gateway) HandleCreateShieldProviderLink(w http.ResponseWriter, r *http.
 	link, err := manager.createLink(ctx, shieldInfo, providerInfo)
 	if err != nil {
 		logger.Error("Failed to create shield-provider link: %v", err)
-		http.Error(w, "Failed to create link", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create link", nil)
 		return
 	}
 
@@ -227,7 +227,7 @@ func (g *Gateway) HandleListShieldProviderLinks(w http.ResponseWriter, r *http.R
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		logger.Error("Failed to list shield-provider links: %v", err)
-		http.Error(w, "Failed to list links", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list links", nil)
 		return
 	}
 	defer rows.Close()
@@ -308,7 +308,7 @@ func (g *Gateway) HandleListAvailableProviders(w http.ResponseWriter, r *http.Re
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		logger.Error("Failed to list available providers: %v", err)
-		http.Error(w, "Failed to list providers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list providers", nil)
 		return
 	}
 	defer rows.Close()
@@ -361,7 +361,7 @@ func (g *Gateway) HandleActivateShieldProviderLink(w http.ResponseWriter, r *htt
 
 	linkID, err := strconv.Atoi(linkIDStr)
 	if err != nil {
-		http.Error(w, "Invalid link ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid link ID", nil)
 		return
 	}
 
@@ -374,7 +374,7 @@ func (g *Gateway) HandleActivateShieldProviderLink(w http.ResponseWriter, r *htt
 	link, err := manager.getLinkByID(ctx, linkID)
 	if err != nil {
 		logger.Error("Link not found: %v", err)
-		http.Error(w, "Link not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Link not found", nil)
 		return
 	}
 
@@ -393,7 +393,7 @@ func (g *Gateway) HandleActivateShieldProviderLink(w http.ResponseWriter, r *htt
 	// Update status to activating
 	if err := manager.updateLinkStatus(ctx, linkID, "activating", ""); err != nil {
 		logger.Error("Failed to update link status: %v", err)
-		http.Error(w, "Failed to update link status", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update link status", nil)
 		return
 	}
 
@@ -417,7 +417,7 @@ func (g *Gateway) HandleDeactivateShieldProviderLink(w http.ResponseWriter, r *h
 
 	linkID, err := strconv.Atoi(linkIDStr)
 	if err != nil {
-		http.Error(w, "Invalid link ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid link ID", nil)
 		return
 	}
 
@@ -430,7 +430,7 @@ func (g *Gateway) HandleDeactivateShieldProviderLink(w http.ResponseWriter, r *h
 	link, err := manager.getLinkByID(ctx, linkID)
 	if err != nil {
 		logger.Error("Link not found: %v", err)
-		http.Error(w, "Link not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Link not found", nil)
 		return
 	}
 
@@ -449,7 +449,7 @@ func (g *Gateway) HandleDeactivateShieldProviderLink(w http.ResponseWriter, r *h
 	// Update status to deactivating
 	if err := manager.updateLinkStatus(ctx, linkID, "deactivating", ""); err != nil {
 		logger.Error("Failed to update link status: %v", err)
-		http.Error(w, "Failed to update link status", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update link status", nil)
 		return
 	}
 
@@ -473,7 +473,7 @@ func (g *Gateway) HandleDeleteShieldProviderLink(w http.ResponseWriter, r *http.
 
 	linkID, err := strconv.Atoi(linkIDStr)
 	if err != nil {
-		http.Error(w, "Invalid link ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid link ID", nil)
 		return
 	}
 
@@ -486,7 +486,7 @@ func (g *Gateway) HandleDeleteShieldProviderLink(w http.ResponseWriter, r *http.
 	link, err := manager.getLinkByID(ctx, linkID)
 	if err != nil {
 		logger.Error("Link not found: %v", err)
-		http.Error(w, "Link not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Link not found", nil)
 		return
 	}
 
@@ -501,7 +501,7 @@ func (g *Gateway) HandleDeleteShieldProviderLink(w http.ResponseWriter, r *http.
 	_, err = db.ExecContext(ctx, `DELETE FROM overlay_shield_provider_links WHERE id = $1`, linkID)
 	if err != nil {
 		logger.Error("Failed to delete link: %v", err)
-		http.Error(w, "Failed to delete link", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete link", nil)
 		return
 	}
 

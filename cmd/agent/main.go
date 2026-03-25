@@ -87,6 +87,11 @@ func (a *Agent) Start(ctx context.Context) error {
 	}
 	logger.Info("VPN manager initialized successfully")
 
+	// Proactively sync systemd FD limits with current fs.file-max at startup.
+	// Performance profiles set fs.file-max via sysctl but systemd LimitNOFILE
+	// may still be at the old/default value after a reboot.
+	syncFDLimitsFromSystem()
+
 	// WebSocket-only architecture - no HTTP services needed
 	logger.Info("Using WebSocket-only communication via Gateway")
 
@@ -332,6 +337,14 @@ func main() {
 	// Print version information
 	version.PrintVersion("Agent")
 	fmt.Println()
+
+	// CRITICAL: Check for post-update crash rollback BEFORE any heavy initialization.
+	// If the agent crashed shortly after a binary update, restore the previous binary
+	// and exit immediately so systemd restarts with the known-good binary.
+	if checkAndRollbackAfterCrash() {
+		fmt.Fprintf(os.Stderr, "ROLLBACK: Previous binary restored. Exiting for systemd restart.\n")
+		os.Exit(0)
+	}
 
 	serverID, location, apiPort := getAgentConfigFromJSON()
 

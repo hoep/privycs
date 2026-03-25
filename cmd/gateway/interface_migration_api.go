@@ -12,7 +12,7 @@ import (
 func (g *Gateway) HandleMigrationPreview(w http.ResponseWriter, r *http.Request) {
 	var req MigrationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -39,7 +39,7 @@ func (g *Gateway) HandleMigrationPreview(w http.ResponseWriter, r *http.Request)
 func (g *Gateway) HandleMigrationExecute(w http.ResponseWriter, r *http.Request) {
 	var req MigrationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -76,7 +76,7 @@ func (g *Gateway) HandleMigrationExecute(w http.ResponseWriter, r *http.Request)
 func (g *Gateway) HandleMigrationJobs(w http.ResponseWriter, r *http.Request) {
 	jobs, err := g.migrationService.ListJobs()
 	if err != nil {
-		http.Error(w, "Failed to list jobs", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list jobs", nil)
 		return
 	}
 
@@ -94,7 +94,7 @@ func (g *Gateway) HandleMigrationJobStatus(w http.ResponseWriter, r *http.Reques
 
 	job, err := g.migrationService.GetJob(jobID)
 	if err != nil {
-		http.Error(w, "Job not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Job not found", nil)
 		return
 	}
 
@@ -136,12 +136,12 @@ func (g *Gateway) HandleMigrationCancel(w http.ResponseWriter, r *http.Request) 
 	db := g.connectionPool.GetDB()
 	result, err := db.Exec(`DELETE FROM interface_migration_jobs WHERE id = $1 AND status = 'pending'`, jobID)
 	if err != nil {
-		http.Error(w, "Failed to cancel job", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to cancel job", nil)
 		return
 	}
 	rows, _ := result.RowsAffected()
 	if rows == 0 {
-		http.Error(w, "Job not found or not in pending state", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Job not found or not in pending state", nil)
 		return
 	}
 

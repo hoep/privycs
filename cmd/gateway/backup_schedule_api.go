@@ -47,7 +47,7 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 		&config.LastRun, &config.LastStatus, &config.LastError)
 	if err != nil {
 		log.Printf("[Backup] Failed to read schedule: %v", err)
-		http.Error(w, "Failed to read backup config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to read backup config", nil)
 		return
 	}
 
@@ -73,7 +73,7 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 		BackupLocation   *string `json:"backup_location"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
 	}
 
@@ -119,7 +119,7 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 // HandleTriggerBackupNow triggers an immediate backup run
 func (g *Gateway) HandleTriggerBackupNow(w http.ResponseWriter, r *http.Request) {
 	if g.backupScheduler == nil {
-		http.Error(w, "Backup scheduler not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Backup scheduler not available", nil)
 		return
 	}
 
@@ -136,7 +136,7 @@ func (g *Gateway) HandleTriggerBackupNow(w http.ResponseWriter, r *http.Request)
 // HandleRunRetentionNow triggers immediate retention cleanup
 func (g *Gateway) HandleRunRetentionNow(w http.ResponseWriter, r *http.Request) {
 	if g.backupScheduler == nil {
-		http.Error(w, "Backup scheduler not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Backup scheduler not available", nil)
 		return
 	}
 

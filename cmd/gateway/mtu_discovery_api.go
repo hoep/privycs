@@ -30,12 +30,12 @@ func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if len(req.Targets) == 0 {
-		http.Error(w, "No targets specified", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "No targets specified", nil)
 		return
 	}
 
@@ -44,7 +44,7 @@ func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request
 	// Send typed message to agent via WebSocket
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -59,7 +59,7 @@ func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request
 
 	if err := agent.SendCommand(msg); err != nil {
 		log.Printf("[MTU Discovery] Failed to send command to agent %s: %v", agentID, err)
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -92,7 +92,7 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 		ORDER BY wi.interface_name, wp.peer_name`, agentID)
 	if err != nil {
 		log.Printf("[MTU Discovery] Failed to query interfaces: %v", err)
-		http.Error(w, "Failed to load interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load interfaces", nil)
 		return
 	}
 	defer rows.Close()

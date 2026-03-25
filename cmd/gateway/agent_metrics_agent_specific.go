@@ -60,7 +60,7 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 	agentID := vars["agentId"]
 
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
 
@@ -105,7 +105,7 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 
 	rows, err := h.gateway.dbManager.GetDB().Query(query, agentID, limit)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to query system metrics: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query system metrics", err)
 		return
 	}
 	defer func() {
@@ -189,7 +189,7 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 	agentID := vars["agentId"]
 
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
 
@@ -254,7 +254,7 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 
 	rows, err := h.gateway.dbManager.GetDB().Query(query, agentID, limit)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to query network metrics: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query network metrics", err)
 		return
 	}
 	defer func() {
@@ -296,13 +296,13 @@ func (h *AgentMetricsAPIHandler) handleAgentClientBreakdown(w http.ResponseWrite
 	vars := mux.Vars(r)
 	agentID := vars["agentId"]
 	if agentID == "" {
-		http.Error(w, "Missing agentId", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing agentId", nil)
 		return
 	}
 
 	db := h.gateway.dbManager.GetDB()
 	if db == nil {
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
 
@@ -339,7 +339,7 @@ func (h *AgentMetricsAPIHandler) handleAgentClientBreakdown(w http.ResponseWrite
 	err := db.QueryRowContext(r.Context(), query, agentID).Scan(&wgClients, &ovpnClients, &ipsecClients)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query client breakdown for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to query client breakdown", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query client breakdown", nil)
 		return
 	}
 
@@ -363,13 +363,13 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 	vars := mux.Vars(r)
 	agentID := vars["agentId"]
 	if agentID == "" {
-		http.Error(w, "Missing agentId", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing agentId", nil)
 		return
 	}
 
 	db := h.gateway.dbManager.GetDB()
 	if db == nil {
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
 
@@ -427,7 +427,7 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 	rows, err := db.QueryContext(r.Context(), wgQuery, agentID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query WG client history for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to query client history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query client history", nil)
 		return
 	}
 	defer rows.Close()

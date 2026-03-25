@@ -84,7 +84,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 	rows, err := g.dbManager.GetDB().Query(query, args...)
 	if err != nil {
 		log.Printf("ERROR: Failed to query interfaces: %v", err)
-		http.Error(w, "Failed to retrieve interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
 		return
 	}
 	defer func() {
@@ -245,13 +245,13 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query interface: %v", err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -358,7 +358,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) {
 	var req InterfaceCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -368,19 +368,19 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 
 	// Validate required fields
 	if req.AgentID == "" || req.InterfaceName == "" {
-		http.Error(w, "agent_id and interface_name are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id and interface_name are required", nil)
 		return
 	}
 
 	if len(req.Address) == 0 {
-		http.Error(w, "at least one address is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "at least one address is required", nil)
 		return
 	}
 
 	// Validate Role+Mode combination (NEW: v0.7.1.2 compliance)
 	if statusCode, errMsg := validateRoleModeCombination(req); statusCode != 0 {
 		log.Printf("ERROR: Role+Mode validation failed: %s", errMsg)
-		http.Error(w, errMsg, statusCode)
+		respondWithError(w, statusCode, errMsg, nil)
 		return
 	}
 
@@ -394,13 +394,13 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		privateKey, err := generateWireGuardPrivateKey()
 		if err != nil {
 			log.Printf("ERROR: Failed to generate private key: %v", err)
-			http.Error(w, "Failed to generate private key", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to generate private key", nil)
 			return
 		}
 		publicKey, err := deriveWireGuardPublicKey(privateKey)
 		if err != nil {
 			log.Printf("ERROR: Failed to derive public key: %v", err)
-			http.Error(w, "Failed to derive public key", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to derive public key", nil)
 			return
 		}
 		req.PrivateKey = privateKey
@@ -412,14 +412,14 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	configContent, err := g.buildWireGuardConfigWithRoleMode(req)
 	if err != nil {
 		log.Printf("ERROR: Failed to build WireGuard config: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to generate interface configuration: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate interface configuration", err)
 		return
 	}
 
 	// Send command to agent
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -442,7 +442,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to send command to agent: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
 		return
 	}
 
@@ -451,7 +451,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	if !success {
 		errorMsg, _ := response.Data["error"].(string)
 		log.Printf("ERROR: Agent command failed: %s", errorMsg)
-		http.Error(w, fmt.Sprintf("Agent failed to create interface: %s", errorMsg), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Agent failed to create interface: "+errorMsg, nil)
 		return
 	}
 

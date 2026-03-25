@@ -61,20 +61,20 @@ func (h *TaxonomyAPIHandler) HandleGetDomains(w http.ResponseWriter, r *http.Req
 	// Extract agent_id from query parameters
 	agentID := r.URL.Query().Get("agent_id")
 	if agentID == "" {
-		http.Error(w, `{"error":"agent_id is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
 	// Input sanitization - agentID should be alphanumeric with hyphens
 	if !isValidAgentID(agentID) {
-		http.Error(w, `{"error":"invalid agent_id format"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid agent_id format", nil)
 		return
 	}
 
 	domains, err := h.repo.GetAllDomains(ctx, agentID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get domains for agent %s: %v", agentID, err)
-		http.Error(w, `{"error":"failed to retrieve threat domains"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to retrieve threat domains", nil)
 		return
 	}
 
@@ -98,33 +98,33 @@ func (h *TaxonomyAPIHandler) HandleGetDomainStatistics(w http.ResponseWriter, r 
 	vars := mux.Vars(r)
 	domain := vars["domain"]
 	if domain == "" {
-		http.Error(w, `{"error":"domain is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "domain is required", nil)
 		return
 	}
 
 	// Extract agent_id from query parameters
 	agentID := r.URL.Query().Get("agent_id")
 	if agentID == "" {
-		http.Error(w, `{"error":"agent_id is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
 	// Input sanitization
 	if !isValidAgentID(agentID) {
-		http.Error(w, `{"error":"invalid agent_id format"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid agent_id format", nil)
 		return
 	}
 
 	// Validate domain name (must be one of the 6 valid domains)
 	if !ValidDomains()[domain] {
-		http.Error(w, `{"error":"invalid domain name"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid domain name", nil)
 		return
 	}
 
 	stats, err := h.repo.GetDomainStatistics(ctx, agentID, domain)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get domain statistics for %s (agent %s): %v", domain, agentID, err)
-		http.Error(w, `{"error":"failed to retrieve domain statistics"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to retrieve domain statistics", nil)
 		return
 	}
 
@@ -148,20 +148,20 @@ func (h *TaxonomyAPIHandler) HandleGetCategories(w http.ResponseWriter, r *http.
 	// Extract domain from query parameters
 	domain := r.URL.Query().Get("domain")
 	if domain == "" {
-		http.Error(w, `{"error":"domain is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "domain is required", nil)
 		return
 	}
 
 	// Validate domain name
 	if !ValidDomains()[domain] {
-		http.Error(w, `{"error":"invalid domain name"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid domain name", nil)
 		return
 	}
 
 	categories, err := h.repo.GetCategoriesByDomain(ctx, domain)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get categories for domain %s: %v", domain, err)
-		http.Error(w, `{"error":"failed to retrieve categories"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to retrieve categories", nil)
 		return
 	}
 
@@ -187,20 +187,20 @@ func (h *TaxonomyAPIHandler) HandleGetDomainCategories(w http.ResponseWriter, r 
 	vars := mux.Vars(r)
 	domain := vars["domain"]
 	if domain == "" {
-		http.Error(w, `{"error":"domain is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "domain is required", nil)
 		return
 	}
 
 	// Validate domain name
 	if !ValidDomains()[domain] {
-		http.Error(w, `{"error":"invalid domain name"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid domain name", nil)
 		return
 	}
 
 	categories, err := h.repo.GetCategoriesByDomain(ctx, domain)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get categories for domain %s: %v", domain, err)
-		http.Error(w, `{"error":"failed to retrieve categories"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to retrieve categories", nil)
 		return
 	}
 
@@ -223,14 +223,14 @@ func (h *TaxonomyAPIHandler) HandleGetCategoryDetails(w http.ResponseWriter, r *
 	vars := mux.Vars(r)
 	categoryID := vars["category_id"]
 	if categoryID == "" {
-		http.Error(w, `{"error":"category_id is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "category_id is required", nil)
 		return
 	}
 
 	// Try to get category details from database
 	// Note: This is a stub as the actual repository method may not exist
 	// In a real implementation, we would call h.repo.GetCategoryByID(ctx, categoryID)
-	http.Error(w, `{"error":"category details not implemented"}`, http.StatusNotImplemented)
+	respondWithError(w, http.StatusNotImplemented, "category details not implemented", nil)
 }
 
 // ============================================================================
@@ -248,19 +248,19 @@ func (h *TaxonomyAPIHandler) HandleClassifyThreat(w http.ResponseWriter, r *http
 	// Parse and validate request
 	var req ClassifyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
 	if req.Source == "" {
-		http.Error(w, `{"error":"source is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "source is required", nil)
 		return
 	}
 
 	// Classify threat by source
 	mapping, err := h.classifyThreatBySource(ctx, req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 

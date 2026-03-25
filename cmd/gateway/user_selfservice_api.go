@@ -15,13 +15,13 @@ import (
 func (g *Gateway) HandleSelfProfile(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
 	user, err := g.authManager.GetAuthService().GetUserByID(claims.UserID)
 	if err != nil {
-		http.Error(w, "User not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "User not found", nil)
 		return
 	}
 
@@ -43,7 +43,7 @@ func (g *Gateway) HandleSelfProfile(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -53,7 +53,7 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 		Email     string `json:"email"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -65,7 +65,7 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 		req.FirstName, req.LastName, req.Email, claims.UserID)
 	if err != nil {
 		log.Printf("[SelfService] Failed to update profile for %s: %v", claims.UserID, err)
-		http.Error(w, "Failed to update profile", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update profile", nil)
 		return
 	}
 
@@ -77,7 +77,7 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -86,17 +86,17 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 		NewPassword     string `json:"new_password"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.CurrentPassword == "" || req.NewPassword == "" {
-		http.Error(w, "Both current and new password are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Both current and new password are required", nil)
 		return
 	}
 
 	if len(req.NewPassword) < 8 {
-		http.Error(w, "New password must be at least 8 characters", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "New password must be at least 8 characters", nil)
 		return
 	}
 
@@ -104,19 +104,19 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 	authService := g.authManager.GetAuthService()
 	user, err := authService.GetUserByID(claims.UserID)
 	if err != nil {
-		http.Error(w, "User not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "User not found", nil)
 		return
 	}
 
 	if err := authService.VerifyPassword(user.PasswordHash, req.CurrentPassword); err != nil {
-		http.Error(w, "Current password is incorrect", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Current password is incorrect", nil)
 		return
 	}
 
 	// Hash and update new password
 	hashedPassword, err := authService.HashPassword(req.NewPassword)
 	if err != nil {
-		http.Error(w, "Failed to process password", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to process password", nil)
 		return
 	}
 
@@ -124,7 +124,7 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 	_, err = db.Exec(`UPDATE users SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
 		hashedPassword, claims.UserID)
 	if err != nil {
-		http.Error(w, "Failed to update password", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update password", nil)
 		return
 	}
 
@@ -136,7 +136,7 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -216,14 +216,14 @@ func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
 	vars := mux.Vars(r)
 	deviceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid device ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid device ID", nil)
 		return
 	}
 
@@ -234,27 +234,27 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 	case "wireguard":
 		result, err := db.Exec(`DELETE FROM wireguard_peers WHERE id = $1 AND user_id = $2`, deviceID, claims.UserID)
 		if err != nil {
-			http.Error(w, "Failed to delete device", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
 			return
 		}
 		rows, _ := result.RowsAffected()
 		if rows == 0 {
-			http.Error(w, "Device not found or not owned by you", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Device not found or not owned by you", nil)
 			return
 		}
 	case "ipsec":
 		result, err := db.Exec(`DELETE FROM ipsec_connections WHERE id = $1 AND user_id = $2`, deviceID, claims.UserID)
 		if err != nil {
-			http.Error(w, "Failed to delete device", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
 			return
 		}
 		rows, _ := result.RowsAffected()
 		if rows == 0 {
-			http.Error(w, "Device not found or not owned by you", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Device not found or not owned by you", nil)
 			return
 		}
 	default:
-		http.Error(w, "type parameter required (wireguard or ipsec)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "type parameter required (wireguard or ipsec)", nil)
 		return
 	}
 
@@ -266,7 +266,7 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 func (g *Gateway) HandleSelfSessions(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -277,7 +277,7 @@ func (g *Gateway) HandleSelfSessions(w http.ResponseWriter, r *http.Request) {
 		WHERE user_id = $1 AND revoked = false
 		ORDER BY last_activity DESC`, claims.UserID)
 	if err != nil {
-		http.Error(w, "Failed to load sessions", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load sessions", nil)
 		return
 	}
 	defer rows.Close()
@@ -309,7 +309,7 @@ func (g *Gateway) HandleSelfSessions(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) HandleSelfRevokeSession(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -320,12 +320,12 @@ func (g *Gateway) HandleSelfRevokeSession(w http.ResponseWriter, r *http.Request
 	result, err := db.Exec(`UPDATE user_sessions SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE (id::text = $1 OR session_token = $1) AND user_id = $2`, sessionID, claims.UserID)
 	if err != nil {
-		http.Error(w, "Failed to revoke session", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to revoke session", nil)
 		return
 	}
 	rows, _ := result.RowsAffected()
 	if rows == 0 {
-		http.Error(w, "Session not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Session not found", nil)
 		return
 	}
 
@@ -337,14 +337,14 @@ func (g *Gateway) HandleSelfRevokeSession(w http.ResponseWriter, r *http.Request
 func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
 	vars := mux.Vars(r)
 	deviceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid device ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid device ID", nil)
 		return
 	}
 
@@ -370,10 +370,10 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 		&endpoint)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			http.Error(w, "Device not found or not owned by you", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Device not found or not owned by you", nil)
 		} else {
 			log.Printf("[SelfService] Config query failed: %v", err)
-			http.Error(w, "Failed to load config", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to load config", nil)
 		}
 		return
 	}
@@ -384,14 +384,14 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 		decrypted, decErr := g.agentKeyManager.decryptKey(privateKeyEnc.String)
 		if decErr != nil {
 			log.Printf("[SelfService] Failed to decrypt private key for peer %d: %v", deviceID, decErr)
-			http.Error(w, "Config not available (key encrypted)", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Config not available (key encrypted)", nil)
 			return
 		}
 		privateKey = decrypted
 	}
 
 	if privateKey == "" {
-		http.Error(w, "Config not available (no private key stored)", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Config not available (no private key stored)", nil)
 		return
 	}
 

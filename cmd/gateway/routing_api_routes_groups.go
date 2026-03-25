@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -25,7 +24,7 @@ func handleListAgentGroups(w http.ResponseWriter, r *http.Request, repo *Routing
 	groups, err := repo.ListAgentGroups(ctx, activeOnly)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to list agent groups: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to list agent groups: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list agent groups", err)
 		return
 	}
 
@@ -44,14 +43,14 @@ func handleGetAgentGroup(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid agent group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid agent group ID", nil)
 		return
 	}
 
 	group, err := repo.GetAgentGroupByID(ctx, id)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get agent group %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Agent group not found: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent group not found", err)
 		return
 	}
 
@@ -68,7 +67,7 @@ func handleCreateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 
 	var group AgentGroup
 	if err := json.NewDecoder(r.Body).Decode(&group); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -77,7 +76,7 @@ func handleCreateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 
 	if err := repo.CreateAgentGroup(ctx, &group); err != nil {
 		log.Printf("[RoutingAPI] Failed to create agent group: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to create agent group: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create agent group", err)
 		return
 	}
 
@@ -97,13 +96,13 @@ func handleUpdateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid agent group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid agent group ID", nil)
 		return
 	}
 
 	var group AgentGroup
 	if err := json.NewDecoder(r.Body).Decode(&group); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -113,7 +112,7 @@ func handleUpdateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 
 	if err := repo.UpdateAgentGroup(ctx, &group); err != nil {
 		log.Printf("[RoutingAPI] Failed to update agent group %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to update agent group: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update agent group", err)
 		return
 	}
 
@@ -132,13 +131,13 @@ func handleDeleteAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid agent group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid agent group ID", nil)
 		return
 	}
 
 	if err := repo.DeleteAgentGroup(ctx, id); err != nil {
 		log.Printf("[RoutingAPI] Failed to delete agent group %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to delete agent group: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete agent group", err)
 		return
 	}
 
@@ -156,14 +155,14 @@ func handleGetGroupMembers(w http.ResponseWriter, r *http.Request, repo *Routing
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid agent group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid agent group ID", nil)
 		return
 	}
 
 	members, err := repo.GetGroupMembers(ctx, id)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get group members for %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to get group members: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get group members", err)
 		return
 	}
 
@@ -182,7 +181,7 @@ func handleAddAgentToGroup(w http.ResponseWriter, r *http.Request, repo *Routing
 	vars := mux.Vars(r)
 	groupID, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid agent group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid agent group ID", nil)
 		return
 	}
 
@@ -190,12 +189,12 @@ func handleAddAgentToGroup(w http.ResponseWriter, r *http.Request, repo *Routing
 		AgentID string `json:"agent_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
 	if request.AgentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
@@ -204,7 +203,7 @@ func handleAddAgentToGroup(w http.ResponseWriter, r *http.Request, repo *Routing
 
 	if err := repo.AddAgentToGroup(ctx, groupID, request.AgentID, nil); err != nil {
 		log.Printf("[RoutingAPI] Failed to add agent to group: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to add agent to group: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to add agent to group", err)
 		return
 	}
 
@@ -222,19 +221,19 @@ func handleRemoveAgentFromGroup(w http.ResponseWriter, r *http.Request, repo *Ro
 	vars := mux.Vars(r)
 	groupID, err := uuid.Parse(vars["groupId"])
 	if err != nil {
-		http.Error(w, "Invalid agent group ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid agent group ID", nil)
 		return
 	}
 
 	agentID := vars["agentId"]
 	if agentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
 	if err := repo.RemoveAgentFromGroup(ctx, groupID, agentID); err != nil {
 		log.Printf("[RoutingAPI] Failed to remove agent from group: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to remove agent from group: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to remove agent from group", err)
 		return
 	}
 
@@ -262,14 +261,14 @@ func handleGetAgentRoutes(w http.ResponseWriter, r *http.Request, repo *RoutingR
 	agentID := vars["agentId"]
 
 	if agentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
 	routes, err := repo.GetRoutesForAgent(ctx, agentID)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get routes for agent %s: %v", agentID, err)
-		http.Error(w, fmt.Sprintf("Failed to get agent routes: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get agent routes", err)
 		return
 	}
 
@@ -293,7 +292,7 @@ func handleGetRoutingStatistics(w http.ResponseWriter, r *http.Request, repo *Ro
 	stats, err := repo.GetRoutingStatistics(ctx)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get routing statistics: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to get routing statistics: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get routing statistics", err)
 		return
 	}
 

@@ -150,7 +150,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 
 	if err != nil {
 		log.Printf("[ERROR] Failed to fetch peer config: %v", err)
-		http.Error(w, `{"error":"peer not found"}`, http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
 	}
 
@@ -301,7 +301,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			decryptedKey, err = g.agentKeyManager.decryptKey(*privateKeyEncrypted)
 			if err != nil {
 				log.Printf("[ERROR] Failed to decrypt peer private key with both agent and master key: %v", err)
-				http.Error(w, `{"error":"failed to decrypt private key"}`, http.StatusInternalServerError)
+				respondWithError(w, http.StatusInternalServerError, "failed to decrypt private key", nil)
 				return
 			}
 		}

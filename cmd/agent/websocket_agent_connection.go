@@ -158,6 +158,11 @@ func (w *WebSocketAgent) connect() error {
 	// Start IPSec SA monitor to detect IKEv2 client connections/disconnections
 	go w.startIPSecSAMonitor()
 
+	// Run post-update health check if the agent was just updated (or rolled back).
+	// This runs in a goroutine because it includes stabilization delays and should
+	// not block the connection flow.
+	go w.postUpdateHealthCheck()
+
 	logger.Info("DEBUG: connect() COMPLETED successfully")
 	return nil
 }

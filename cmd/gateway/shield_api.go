@@ -202,7 +202,7 @@ func (g *Gateway) HandleGetActiveShields(w http.ResponseWriter, r *http.Request)
 	rows, err := g.dbManager.GetDB().QueryContext(ctx, query, args...)
 	if err != nil {
 		logger.Error("Failed to query active shields: %v", err)
-		http.Error(w, "Database query failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
 		return
 	}
 	defer rows.Close()
@@ -368,7 +368,7 @@ func (g *Gateway) HandleGetShieldDetails(w http.ResponseWriter, r *http.Request)
 
 	if err != nil {
 		logger.Error("Failed to get shield details for peer %s: %v", peerID, err)
-		http.Error(w, "Shield not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Shield not found", nil)
 		return
 	}
 
@@ -401,13 +401,13 @@ func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request)
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		logger.Error("Invalid request body: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Input validation
 	if req.NewExitPeerID <= 0 {
-		http.Error(w, "Invalid exit peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit peer ID", nil)
 		return
 	}
 
@@ -424,7 +424,7 @@ func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request)
 
 	if err != nil {
 		logger.Error("Invalid exit peer ID %d: %v", req.NewExitPeerID, err)
-		http.Error(w, "Invalid exit peer", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit peer", nil)
 		return
 	}
 
@@ -438,7 +438,7 @@ func (g *Gateway) HandleChangeShieldExit(w http.ResponseWriter, r *http.Request)
 
 	if err != nil {
 		logger.Error("Failed to update routing rule: %v", err)
-		http.Error(w, "Database update failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database update failed", nil)
 		return
 	}
 
@@ -602,7 +602,7 @@ func (g *Gateway) HandleGetExitPoints(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		logger.Error("Failed to query exit points: %v", err)
-		http.Error(w, "Database query failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
 		return
 	}
 	defer rows.Close()

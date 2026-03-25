@@ -216,7 +216,7 @@ type PgRepackStatus struct {
 func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *http.Request) {
 	db := h.getDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -230,7 +230,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 		&overview.DatabaseName, &overview.DatabaseSizeBytes)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get database info: %v", err)
-		http.Error(w, "Failed to get database info", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get database info", nil)
 		return
 	}
 	overview.DatabaseSizeHuman = formatBytes(overview.DatabaseSizeBytes)
@@ -273,7 +273,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 	`)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get table stats: %v", err)
-		http.Error(w, "Failed to get table statistics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get table statistics", nil)
 		return
 	}
 	defer rows.Close()
@@ -372,7 +372,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWriter, r *http.Request) {
 	db := h.getDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -399,7 +399,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWrite
 	`)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get autovacuum config: %v", err)
-		http.Error(w, "Failed to get autovacuum configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get autovacuum configuration", nil)
 		return
 	}
 	defer rows.Close()
@@ -449,35 +449,35 @@ func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWrite
 func (h *DBMaintenanceAPIHandler) HandleUpdateAutovacuumConfig(w http.ResponseWriter, r *http.Request) {
 	db := h.getDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
 	var config AutovacuumConfig
 	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate parameters
 	if config.AutovacuumVacuumThreshold < 0 {
-		http.Error(w, "autovacuum_vacuum_threshold must be >= 0", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "autovacuum_vacuum_threshold must be >= 0", nil)
 		return
 	}
 	if config.AutovacuumAnalyzeThreshold < 0 {
-		http.Error(w, "autovacuum_analyze_threshold must be >= 0", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "autovacuum_analyze_threshold must be >= 0", nil)
 		return
 	}
 	if config.AutovacuumVacuumScaleFactor < 0 || config.AutovacuumVacuumScaleFactor > 1 {
-		http.Error(w, "autovacuum_vacuum_scale_factor must be between 0 and 1", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "autovacuum_vacuum_scale_factor must be between 0 and 1", nil)
 		return
 	}
 	if config.AutovacuumAnalyzeScaleFactor < 0 || config.AutovacuumAnalyzeScaleFactor > 1 {
-		http.Error(w, "autovacuum_analyze_scale_factor must be between 0 and 1", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "autovacuum_analyze_scale_factor must be between 0 and 1", nil)
 		return
 	}
 	if config.AutovacuumNaptime < 1 {
-		http.Error(w, "autovacuum_naptime must be >= 1", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "autovacuum_naptime must be >= 1", nil)
 		return
 	}
 
@@ -544,13 +544,13 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateAutovacuumConfig(w http.ResponseWr
 func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http.Request) {
 	db := h.getDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
 	var req VacuumRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -594,7 +594,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http
 	if req.TableName != "" {
 		// Validate table name to prevent SQL injection
 		if !isValidTableName(req.TableName) {
-			http.Error(w, "Invalid table name", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid table name", nil)
 			return
 		}
 		cmd.WriteString(" ")
@@ -641,7 +641,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http
 func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http.Request) {
 	db := h.getDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -661,13 +661,13 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 	var count int
 	err := db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&count)
 	if err != nil || count == 0 {
-		http.Error(w, "pg_repack extension not installed. Please install it first.", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "pg_repack extension not installed. Please install it first.", nil)
 		return
 	}
 
 	var req RepackRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -680,7 +680,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 	tableName := ""
 	if req.TableName != "" {
 		if !isValidTableName(req.TableName) {
-			http.Error(w, "Invalid table name", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid table name", nil)
 			return
 		}
 		args = append(args, "-t", req.TableName)
@@ -742,7 +742,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetMaintenanceOperations(w http.Response
 func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *http.Request) {
 	db := h.getDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -767,7 +767,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 	var sqlCmd string
 	if tableName != "" {
 		if !isValidTableName(tableName) {
-			http.Error(w, "Invalid table name", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid table name", nil)
 			return
 		}
 		sqlCmd = fmt.Sprintf("REINDEX TABLE CONCURRENTLY %s", tableName)
@@ -815,7 +815,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 func (h *DBMaintenanceAPIHandler) HandleGetPgRepackStatus(w http.ResponseWriter, r *http.Request) {
 	db := h.getDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -880,7 +880,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetPgRepackStatus(w http.ResponseWriter,
 func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r *http.Request) {
 	db := h.getDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -939,7 +939,7 @@ func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r
 func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *http.Request) {
 	db := h.getDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -960,7 +960,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *htt
 	var cmd string
 	if tableName != "" {
 		if !isValidTableName(tableName) {
-			http.Error(w, "Invalid table name", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid table name", nil)
 			return
 		}
 		cmd = fmt.Sprintf("ANALYZE %s", tableName)
@@ -1394,19 +1394,19 @@ func (h *DBMaintenanceAPIHandler) HandleGetScheduledConfig(w http.ResponseWriter
 func (h *DBMaintenanceAPIHandler) HandleUpdateScheduledConfig(w http.ResponseWriter, r *http.Request) {
 	var cfg ScheduledMaintenanceConfig
 	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate interval (1-168 hours = 1 hour to 1 week)
 	if cfg.IntervalHours < 1 || cfg.IntervalHours > 168 {
-		http.Error(w, "interval_hours must be between 1 and 168", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interval_hours must be between 1 and 168", nil)
 		return
 	}
 
 	worker := GetScheduledMaintenanceWorker(h.getDB())
 	if err := worker.UpdateConfig(cfg); err != nil {
-		http.Error(w, fmt.Sprintf("Failed to update config: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update config", err)
 		return
 	}
 

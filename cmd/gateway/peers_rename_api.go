@@ -3,7 +3,6 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -42,13 +41,13 @@ type PeerRenameRequest struct {
 // This endpoint renames an overlay/vpn-exit peer including namespace and config file
 func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	if g.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database not available", nil)
 		return
 	}
 
 	db := g.dbManager.GetDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -57,19 +56,19 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	peerIDStr := vars["id"]
 	peerID, err := strconv.Atoi(peerIDStr)
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
 	// Parse request body
 	var req PeerRenameRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.NewPeerName == "" {
-		http.Error(w, "new_peer_name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "new_peer_name is required", nil)
 		return
 	}
 
@@ -91,24 +90,24 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	`, peerID).Scan(&oldPeerName, &peerType, &interfaceID, &agentID, &networkNamespace)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Peer not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("[ERROR] Failed to fetch peer details for rename: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
 	// Validate: only overlay/vpn-exit peers can be renamed via this endpoint
 	if peerType != "vpn_exit" {
-		http.Error(w, "Only vpn_exit peers can be renamed via this endpoint", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Only vpn_exit peers can be renamed via this endpoint", nil)
 		return
 	}
 
 	// Check if new name would be same as old
 	if oldPeerName == req.NewPeerName {
-		http.Error(w, "New peer name is same as current name", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "New peer name is same as current name", nil)
 		return
 	}
 
@@ -116,11 +115,11 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	var existingID int
 	err = db.QueryRow(`SELECT id FROM wireguard_peers WHERE peer_name = $1`, req.NewPeerName).Scan(&existingID)
 	if err == nil {
-		http.Error(w, "A peer with this name already exists", http.StatusConflict)
+		respondWithError(w, http.StatusConflict, "A peer with this name already exists", nil)
 		return
 	} else if err != sql.ErrNoRows {
 		log.Printf("[ERROR] Failed to check for existing peer name: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -134,7 +133,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 	`, peerID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to mark peer %d for rename: %v", peerID, err)
-		http.Error(w, "Failed to initiate rename", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to initiate rename", nil)
 		return
 	}
 
@@ -149,7 +148,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 		// Agent offline - revert pending_rename
 		log.Printf("[ERROR] Agent %s not connected - reverting pending_rename for peer %d", agentID, peerID)
 		_, _ = db.Exec(`UPDATE wireguard_peers SET pending_rename = false, is_active = true WHERE id = $1`, peerID)
-		http.Error(w, "Agent not connected - cannot rename peer", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename peer", nil)
 		return
 	}
 
@@ -205,7 +204,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 		delete(g.peerCommands, requestID)
 		g.peerCommandsMutex.Unlock()
 
-		http.Error(w, fmt.Sprintf("Failed to send rename command to agent: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to send rename command to agent", err)
 		return
 	}
 

@@ -281,7 +281,7 @@ func (lm *LatencyMonitor) HandleLatencyAPI(w http.ResponseWriter, r *http.Reques
 	}
 
 	if r.Method != "GET" {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 

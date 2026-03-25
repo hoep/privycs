@@ -96,7 +96,7 @@ func (g *Gateway) HandleConnectBinaryDownload(w http.ResponseWriter, r *http.Req
 
 	arches, ok := validCombos[targetOS]
 	if !ok {
-		http.Error(w, fmt.Sprintf("Unsupported OS: %s. Supported: linux, darwin, windows", targetOS), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, fmt.Sprintf("Unsupported OS: %s. Supported: linux, darwin, windows", targetOS), nil)
 		return
 	}
 
@@ -108,7 +108,7 @@ func (g *Gateway) HandleConnectBinaryDownload(w http.ResponseWriter, r *http.Req
 		}
 	}
 	if !validArch {
-		http.Error(w, fmt.Sprintf("Unsupported arch: %s for %s. Supported: %s", targetArch, targetOS, strings.Join(arches, ", ")), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, fmt.Sprintf("Unsupported arch: %s for %s. Supported: %s", targetArch, targetOS, strings.Join(arches, ", ")), nil)
 		return
 	}
 
@@ -125,7 +125,7 @@ func (g *Gateway) HandleConnectBinaryDownload(w http.ResponseWriter, r *http.Req
 	data, err := os.ReadFile(binaryPath)
 	if err != nil {
 		logger.Error("Binary not found: %s (%v)", binaryPath, err)
-		http.Error(w, fmt.Sprintf("Binary not available for %s/%s", targetOS, targetArch), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, fmt.Sprintf("Binary not available for %s/%s", targetOS, targetArch), nil)
 		return
 	}
 

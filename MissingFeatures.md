@@ -96,43 +96,40 @@ Behoben:
 - Zero Makefile warnings
 - ldflags Single-Line Format funktional
 
-### 2.3 Performance Profile Fixes
+### 2.3 Performance Profile Fixes -- ERLEDIGT
 
-**Prioritaet:** MITTEL
-**Aufwand:** 2 Tage
+**Status:** ABGESCHLOSSEN (v0.7.6.241, 25. Maerz 2026)
 
-**Bekannte Gaps:**
-- sysctl Profiles (small/medium/large) setzen `fs.file-max` global, aber `LimitNOFILE` in systemd Units wird nicht angepasst
-- `config/systemd/privycs-gateway.service` im Repo hat `LimitNOFILE=1024` (gefaehrlich niedrig)
-- `install.sh` generiert `LimitNOFILE=65535` (korrekt), aber Profile-Aenderungen aktualisieren systemd nicht
-- Packages und Kernel Module Felder im System Config sind TODO Stubs
-- Keine Validierung ob gesetzte sysctl Werte tatsaechlich angenommen wurden
+Behoben:
+- Agent liest fs.file-max beim Start und synchronisiert systemd LimitNOFILE via Drop-In Override
+- install.sh liest aktuellen fs.file-max statt hardcoded 65535 (Minimum 65535)
+- systemd Template im Repo mit erklaerenden Kommentaren
+- syncFDLimitsFromSystem() laeuft bei jedem Agent-Start (auch nach Reboot)
 
-### 2.4 Agent Auto-Update Verbesserung
+Offen: Packages/Kernel Module Felder im System Config sind weiterhin TODO Stubs
 
-**Prioritaet:** MITTEL
-**Aufwand:** 2-3 Tage
+### 2.4 Agent Auto-Update Verbesserung -- ERLEDIGT
 
-**Fehlend:**
-- Kein Rollback bei fehlgeschlagenem Update (Binary Backup vor Replace)
-- Kein Health-Check nach Update (Gateway pruefen ob Agent nach Restart gesund)
-- Kein Staging (Update auf einem Agent testen bevor alle aktualisiert werden)
-- Kein Changelog/Release Notes Display im Frontend
-- Version-Pinning (bestimmte Agents auf bestimmter Version halten)
+**Status:** ABGESCHLOSSEN (v0.7.6.241, 25. Maerz 2026)
 
-### 2.5 Error Handling Konsistenz
+Implementiert:
+- Automatischer Rollback bei Crash nach Update (Marker-File + Timer-basierte Erkennung)
+- Post-Update Health Check (10s Stabilisierung, 4 Checks: Config, WebSocket, WireGuard, systemd)
+- Health-Status an Gateway (healthy/degraded/rollback)
+- Gateway wartet auf Health-Check vor Completion (60s Timeout, dann completed_no_health_check)
+- Rollback-Erkennung und Reporting an Gateway
 
-**Prioritaet:** NIEDRIG
-**Aufwand:** 2 Tage
+Offen: Staging (einzelner Agent zuerst), Changelog/Release Notes, Version-Pinning
 
-**Problem:**
-- Inkonsistente API Error Responses:
-  - Manche: `{"error":"message"}`
-  - Manche: `{"success":false,"message":"..."}`
-  - Manche: Plain Text HTTP Error
-  - Manche: `{"status":"error","data":{"message":"..."}}`
-- Fehlende CORS Headers bei einigen Error Responses
-- Fehlende Request Validation bei einigen Endpoints (akzeptieren leere Bodies)
+### 2.5 Error Handling Konsistenz -- ERLEDIGT
+
+**Status:** ABGESCHLOSSEN (v0.7.6.241, 25. Maerz 2026)
+
+Behoben:
+- Alle http.Error() Aufrufe durch respondWithError() ersetzt (130 Dateien)
+- Einheitliches JSON Format: {"success": false, "message": "...", "error": "..."}
+- CORS-sichere Responses ueberall (Content-Type: application/json)
+- 6 unused fmt Imports entfernt
 
 ---
 

@@ -22,7 +22,7 @@ func (g *Gateway) GetOAuthProvidersHandler(w http.ResponseWriter, r *http.Reques
 	providers, err := g.oauthService.GetProviders(enabledOnly)
 	if err != nil {
 		log.Printf("Failed to get OAuth providers: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -63,11 +63,11 @@ func (g *Gateway) GetOAuthProviderHandler(w http.ResponseWriter, r *http.Request
 	provider, err := g.oauthService.GetProvider(providerID)
 	if err != nil {
 		if err.Error() == "OAuth provider not found" {
-			http.Error(w, "Provider not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 			return
 		}
 		log.Printf("Failed to get OAuth provider %s: %v", providerID, err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -90,7 +90,7 @@ func (g *Gateway) GetOAuthProviderConfigHandler(w http.ResponseWriter, r *http.R
 	providers, err := g.oauthService.GetProviders(false)
 	if err != nil {
 		log.Printf("Failed to get OAuth providers: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -113,43 +113,43 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	// Already validated by RequireUserOrAdmin middleware
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve user claims", nil)
 		return
 	}
 
 	var provider OAuthProvider
 	if err := json.NewDecoder(r.Body).Decode(&provider); err != nil {
-		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid JSON", nil)
 		return
 	}
 
 	// Validate required fields
 	if provider.Name == "" {
-		http.Error(w, "Provider name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Provider name is required", nil)
 		return
 	}
 	if provider.ProviderType == "" {
-		http.Error(w, "Provider type is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Provider type is required", nil)
 		return
 	}
 	if provider.ClientID == "" {
-		http.Error(w, "Client ID is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Client ID is required", nil)
 		return
 	}
 	if provider.ClientSecret == "" {
-		http.Error(w, "Client secret is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Client secret is required", nil)
 		return
 	}
 	if provider.AuthURL == "" {
-		http.Error(w, "Authorization URL is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Authorization URL is required", nil)
 		return
 	}
 	if provider.TokenURL == "" {
-		http.Error(w, "Token URL is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Token URL is required", nil)
 		return
 	}
 	if provider.UserInfoURL == "" {
-		http.Error(w, "User info URL is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "User info URL is required", nil)
 		return
 	}
 	if len(provider.Scopes) == 0 {
@@ -170,10 +170,10 @@ func (g *Gateway) CreateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	err := g.oauthService.CreateProvider(&provider, claims.UserID)
 	if err != nil {
 		if err.Error() == "name, provider_type, and client_id are required" {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, err.Error(), err)
 			return
 		}
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -196,7 +196,7 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	// Already validated by RequireUserOrAdmin middleware
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve user claims", nil)
 		return
 	}
 
@@ -205,18 +205,18 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 
 	var updates OAuthProvider
 	if err := json.NewDecoder(r.Body).Decode(&updates); err != nil {
-		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid JSON", nil)
 		return
 	}
 
 	err := g.oauthService.UpdateProvider(providerID, &updates, claims.UserID)
 	if err != nil {
 		if err.Error() == "OAuth provider not found" {
-			http.Error(w, "Provider not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 			return
 		}
 		log.Printf("Failed to update OAuth provider %s: %v", providerID, err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -238,15 +238,15 @@ func (g *Gateway) DeleteOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 	err := g.oauthService.DeleteProvider(providerID)
 	if err != nil {
 		if err.Error() == "OAuth provider not found" {
-			http.Error(w, "Provider not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 			return
 		}
 		if err.Error() == fmt.Sprintf("cannot delete provider: %d user accounts are linked to this provider", 0) {
-			http.Error(w, "Cannot delete provider: user accounts are linked to this provider", http.StatusConflict)
+			respondWithError(w, http.StatusConflict, "Cannot delete provider: user accounts are linked to this provider", nil)
 			return
 		}
 		log.Printf("Failed to delete OAuth provider %s: %v", providerID, err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -297,12 +297,12 @@ func (g *Gateway) StartOAuthHandler(w http.ResponseWriter, r *http.Request) {
 	provider, err := g.oauthService.GetProvider(providerID)
 	if err != nil {
 		log.Printf("OAuth provider %s not found: %v", providerID, err)
-		http.Error(w, "Provider not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
 
 	if !provider.Enabled {
-		http.Error(w, "Provider is disabled", http.StatusForbidden)
+		respondWithError(w, http.StatusForbidden, "Provider is disabled", nil)
 		return
 	}
 
@@ -324,7 +324,7 @@ func (g *Gateway) StartOAuthHandler(w http.ResponseWriter, r *http.Request) {
 	state, err := g.oauthService.CreateOAuthState(providerID, originalURL, userAgent, ipAddress)
 	if err != nil {
 		log.Printf("Failed to create OAuth state: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -483,7 +483,7 @@ func (g *Gateway) GetUserOAuthAccountsHandler(w http.ResponseWriter, r *http.Req
 	// Already validated by RequireUserOrAdmin middleware
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve user claims", nil)
 		return
 	}
 
@@ -491,7 +491,7 @@ func (g *Gateway) GetUserOAuthAccountsHandler(w http.ResponseWriter, r *http.Req
 	accounts, err := g.getUserOAuthAccounts(claims.UserID)
 	if err != nil {
 		log.Printf("Failed to get OAuth accounts for user %s: %v", claims.UserID, err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -509,7 +509,7 @@ func (g *Gateway) UnlinkOAuthAccountHandler(w http.ResponseWriter, r *http.Reque
 	// Already validated by RequireUserOrAdmin middleware
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, "Failed to retrieve user claims", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve user claims", nil)
 		return
 	}
 
@@ -519,11 +519,11 @@ func (g *Gateway) UnlinkOAuthAccountHandler(w http.ResponseWriter, r *http.Reque
 	err := g.unlinkOAuthAccount(claims.UserID, accountID)
 	if err != nil {
 		if err.Error() == "OAuth account not found" {
-			http.Error(w, "Account not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Account not found", nil)
 			return
 		}
 		log.Printf("Failed to unlink OAuth account %s for user %s: %v", accountID, claims.UserID, err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 

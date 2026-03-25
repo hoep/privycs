@@ -30,13 +30,16 @@ type agentBinaryChecksumCache struct {
 
 // agentBinaryUpdateState tracks an in-progress binary update for a single agent.
 type agentBinaryUpdateState struct {
-	AgentID    string    `json:"agent_id"`
-	CommandID  string    `json:"command_id"`
-	State      string    `json:"state"` // downloading, verifying, replacing, restarting, complete, failed
-	Progress   int       `json:"progress"`
-	Error      string    `json:"error,omitempty"`
-	StartedAt  time.Time `json:"started_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	AgentID          string                   `json:"agent_id"`
+	CommandID        string                   `json:"command_id"`
+	State            string                   `json:"state"` // downloading, verifying, replacing, restarting, awaiting_health, complete, complete_no_health_check, rollback, failed
+	Progress         int                      `json:"progress"`
+	Error            string                   `json:"error,omitempty"`
+	StartedAt        time.Time                `json:"started_at"`
+	UpdatedAt        time.Time                `json:"updated_at"`
+	HealthState      string                   `json:"health_state,omitempty"`       // healthy, degraded, or empty
+	HealthChecks     []map[string]interface{} `json:"health_checks,omitempty"`      // Individual health check results
+	HealthReceivedAt *time.Time               `json:"health_received_at,omitempty"` // When health report was received
 }
 
 var (
@@ -166,7 +169,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		http.Error(w, "Agent not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
 		return
 	}
 
@@ -203,7 +206,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 	checksum, fileSize, err := g.getAgentBinaryChecksum()
 	if err != nil {
 		log.Printf("ERROR: Failed to compute agent binary checksum: %v", err)
-		http.Error(w, "Failed to prepare update: agent binary not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to prepare update: agent binary not available", nil)
 		return
 	}
 
@@ -225,7 +228,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 
 	if err := agent.SendCommand(updateMsg); err != nil {
 		log.Printf("ERROR: Failed to send binary update command to agent %s: %v", agentID, err)
-		http.Error(w, "Failed to send update command to agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to send update command to agent", nil)
 		return
 	}
 
@@ -259,7 +262,7 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 	checksum, fileSize, err := g.getAgentBinaryChecksum()
 	if err != nil {
 		log.Printf("ERROR: Failed to compute agent binary checksum for bulk update: %v", err)
-		http.Error(w, "Failed to prepare update: agent binary not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to prepare update: agent binary not available", nil)
 		return
 	}
 
@@ -277,8 +280,8 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 	if len(agents) == 0 {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"message":       "all agents are up to date",
-			"agents_total":  len(g.agents),
+			"message":        "all agents are up to date",
+			"agents_total":   len(g.agents),
 			"agents_updated": 0,
 		})
 		return
@@ -380,7 +383,10 @@ func (g *Gateway) handleAllAgentsBinaryUpdateStatus(w http.ResponseWriter, r *ht
 		binaryUpdateStatesMu.Lock()
 		if state, ok := binaryUpdateStates[agent.ID]; ok {
 			// Auto-expire stale pending/in-progress states after 5 minutes
+			// (but not awaiting_health - that has its own timeout watcher)
 			if state.State != "complete" && state.State != "failed" &&
+				state.State != "awaiting_health" && state.State != "completed_no_health_check" &&
+				state.State != "rollback" &&
 				time.Since(state.UpdatedAt) > 5*time.Minute {
 				state.State = "failed"
 				state.Error = "timeout: no status update received"
@@ -391,6 +397,11 @@ func (g *Gateway) handleAllAgentsBinaryUpdateStatus(w http.ResponseWriter, r *ht
 			entry["update_error"] = state.Error
 			entry["update_started_at"] = state.StartedAt
 			entry["update_updated_at"] = state.UpdatedAt
+			if state.HealthState != "" {
+				entry["health_state"] = state.HealthState
+				entry["health_checks"] = state.HealthChecks
+				entry["health_received_at"] = state.HealthReceivedAt
+			}
 		}
 		binaryUpdateStatesMu.Unlock()
 
@@ -438,9 +449,16 @@ func (g *Gateway) handleAgentBinaryUpdateStatusMessage(agent *AgentConnection, m
 	g.broadcastBinaryUpdateStatus(agent.ID, state, int(progress), errMsg)
 }
 
+// healthCheckTimeout is how long the gateway waits for a health check message
+// from the agent after it reconnects with the new version, before marking
+// the update as completed without health verification.
+const healthCheckTimeout = 60 * time.Second
+
 // checkAndCompleteBinaryUpdate checks if an agent was in "restarting" state from a
-// binary update and has now reconnected with the expected version. If so, it transitions
-// the update state to "complete" and broadcasts the status to the frontend.
+// binary update and has now reconnected with the expected version. Instead of marking
+// complete immediately, it transitions to "awaiting_health" and waits for the agent
+// to send its post-update health check. A timeout ensures the update is not stuck
+// indefinitely if the health check never arrives.
 // This should be called after agent authentication when the agent's Version is set.
 func (g *Gateway) checkAndCompleteBinaryUpdate(agent *AgentConnection) {
 	binaryUpdateStatesMu.Lock()
@@ -452,14 +470,19 @@ func (g *Gateway) checkAndCompleteBinaryUpdate(agent *AgentConnection) {
 
 	localVersion, _ := g.getLocalAgentVersion()
 	if agent.Version == localVersion {
-		state.State = "complete"
-		state.Progress = 100
+		state.State = "awaiting_health"
+		state.Progress = 95
 		state.Error = ""
 		state.UpdatedAt = time.Now()
 		binaryUpdateStatesMu.Unlock()
 
-		log.Printf("INFO: Agent %s binary update completed - reconnected with version %s", agent.ID, agent.Version)
-		g.broadcastBinaryUpdateStatus(agent.ID, "complete", 100, "")
+		log.Printf("INFO: Agent %s reconnected with correct version %s - awaiting health check (timeout: %v)",
+			agent.ID, agent.Version, healthCheckTimeout)
+		g.broadcastBinaryUpdateStatus(agent.ID, "awaiting_health", 95, "")
+
+		// Start timeout goroutine: if no health check arrives within the timeout,
+		// mark as completed without health verification (warning state)
+		go g.healthCheckTimeoutWatcher(agent.ID, time.Now())
 	} else {
 		// Agent reconnected but version doesn't match - mark as failed
 		state.State = "failed"
@@ -471,6 +494,110 @@ func (g *Gateway) checkAndCompleteBinaryUpdate(agent *AgentConnection) {
 			agent.ID, agent.Version, localVersion)
 		g.broadcastBinaryUpdateStatus(agent.ID, "failed", 0, state.Error)
 	}
+}
+
+// healthCheckTimeoutWatcher waits for the health check timeout and, if the state
+// is still "awaiting_health", transitions it to "completed_no_health_check".
+func (g *Gateway) healthCheckTimeoutWatcher(agentID string, awaitStarted time.Time) {
+	time.Sleep(healthCheckTimeout)
+
+	binaryUpdateStatesMu.Lock()
+	state, ok := binaryUpdateStates[agentID]
+	if !ok || state.State != "awaiting_health" {
+		// State already changed (health check arrived, or something else happened)
+		binaryUpdateStatesMu.Unlock()
+		return
+	}
+
+	state.State = "completed_no_health_check"
+	state.Progress = 100
+	state.Error = "health check not received within timeout - update assumed successful"
+	state.UpdatedAt = time.Now()
+	binaryUpdateStatesMu.Unlock()
+
+	log.Printf("WARNING: Agent %s binary update completed but no health check received within %v",
+		agentID, healthCheckTimeout)
+	g.broadcastBinaryUpdateStatus(agentID, "completed_no_health_check", 100,
+		"health check not received within timeout - update assumed successful")
+}
+
+// handleAgentBinaryUpdateHealthMessage processes agent_binary_update_health messages
+// from agents reporting their post-update health status.
+func (g *Gateway) handleAgentBinaryUpdateHealthMessage(agent *AgentConnection, msg GatewayMessage) {
+	healthState, _ := msg.Data["state"].(string)
+	agentVersion, _ := msg.Data["version"].(string)
+	agentBuild, _ := msg.Data["build"].(string)
+
+	// Extract health check results
+	var healthChecks []map[string]interface{}
+	if checksRaw, ok := msg.Data["checks"]; ok {
+		if checksSlice, ok := checksRaw.([]interface{}); ok {
+			for _, c := range checksSlice {
+				if checkMap, ok := c.(map[string]interface{}); ok {
+					healthChecks = append(healthChecks, checkMap)
+				}
+			}
+		}
+	}
+
+	log.Printf("INFO: Agent %s post-update health report: state=%s version=%s/%s checks=%d",
+		agent.ID, healthState, agentVersion, agentBuild, len(healthChecks))
+
+	// Log individual check results
+	for _, check := range healthChecks {
+		name, _ := check["name"].(string)
+		healthy, _ := check["healthy"].(bool)
+		detail, _ := check["detail"].(string)
+		log.Printf("INFO: Agent %s health check: %s healthy=%v detail=%s", agent.ID, name, healthy, detail)
+	}
+
+	now := time.Now()
+
+	binaryUpdateStatesMu.Lock()
+	state, ok := binaryUpdateStates[agent.ID]
+	if !ok {
+		// No tracked update state - create one for logging purposes
+		state = &agentBinaryUpdateState{
+			AgentID:   agent.ID,
+			StartedAt: now,
+		}
+		binaryUpdateStates[agent.ID] = state
+	}
+
+	// Handle rollback state from the agent
+	if healthState == "rollback" {
+		errMsg, _ := msg.Data["error"].(string)
+		state.State = "rollback"
+		state.Progress = 0
+		state.Error = errMsg
+		state.HealthState = "rollback"
+		state.HealthChecks = healthChecks
+		state.HealthReceivedAt = &now
+		state.UpdatedAt = now
+		binaryUpdateStatesMu.Unlock()
+
+		log.Printf("WARNING: Agent %s reported rollback after binary update: %s", agent.ID, errMsg)
+		g.broadcastBinaryUpdateStatus(agent.ID, "rollback", 0, errMsg)
+		return
+	}
+
+	// Transition from awaiting_health to complete
+	finalState := "complete"
+	if healthState == "degraded" {
+		finalState = "complete" // Still complete, but with degraded health info
+	}
+
+	state.State = finalState
+	state.Progress = 100
+	state.Error = ""
+	state.HealthState = healthState
+	state.HealthChecks = healthChecks
+	state.HealthReceivedAt = &now
+	state.UpdatedAt = now
+	binaryUpdateStatesMu.Unlock()
+
+	log.Printf("INFO: Agent %s binary update fully complete with health=%s", agent.ID, healthState)
+	g.broadcastBinaryUpdateStatus(agent.ID, finalState, 100, "")
 }
 
 // broadcastBinaryUpdateStatus sends binary update progress to connected browser clients.

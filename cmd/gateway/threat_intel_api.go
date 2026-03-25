@@ -13,7 +13,7 @@ import (
 func (g *Gateway) handleThreatIntelLookup(w http.ResponseWriter, r *http.Request) {
 	ip := r.URL.Query().Get("ip")
 	if ip == "" {
-		http.Error(w, "IP address is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "IP address is required", nil)
 		return
 	}
 
@@ -33,10 +33,10 @@ func (g *Gateway) handleThreatIntelLookup(w http.ResponseWriter, r *http.Request
 			return
 		}
 		if strings.Contains(err.Error(), "private IP") {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, err.Error(), err)
 			return
 		}
-		http.Error(w, "Lookup failed: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Lookup failed", err)
 		return
 	}
 
@@ -54,18 +54,18 @@ func (g *Gateway) handleThreatIntelLookup(w http.ResponseWriter, r *http.Request
 func (g *Gateway) handleThreatIntelBatchLookup(w http.ResponseWriter, r *http.Request) {
 	var req ThreatIntelBatchLookupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if len(req.IPs) == 0 {
-		http.Error(w, "At least one IP address is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "At least one IP address is required", nil)
 		return
 	}
 
 	// Increased limit for bulk preloading (e.g., ban lists)
 	if len(req.IPs) > 100 {
-		http.Error(w, "Maximum 100 IPs per batch request", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Maximum 100 IPs per batch request", nil)
 		return
 	}
 
@@ -109,19 +109,19 @@ func (g *Gateway) handleGetThreatIntelSettings(w http.ResponseWriter, r *http.Re
 func (g *Gateway) handleUpdateThreatIntelSettings(w http.ResponseWriter, r *http.Request) {
 	var req ThreatIntelSettingsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate cache TTL if provided
 	if req.CacheTTLHours != nil && (*req.CacheTTLHours < 1 || *req.CacheTTLHours > 168) {
-		http.Error(w, "Cache TTL must be between 1 and 168 hours", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Cache TTL must be between 1 and 168 hours", nil)
 		return
 	}
 
 	if err := g.threatIntelService.UpdateSettings(&req); err != nil {
 		logger.Error("[ThreatIntel] Failed to update settings: %v", err)
-		http.Error(w, "Failed to update settings", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
 		return
 	}
 
@@ -151,7 +151,7 @@ func (g *Gateway) handleThreatIntelStatus(w http.ResponseWriter, r *http.Request
 func (g *Gateway) handleClearThreatIntelCache(w http.ResponseWriter, r *http.Request) {
 	if err := g.threatIntelService.ClearCache(); err != nil {
 		logger.Error("[ThreatIntel] Failed to clear cache: %v", err)
-		http.Error(w, "Failed to clear cache", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to clear cache", nil)
 		return
 	}
 

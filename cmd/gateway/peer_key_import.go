@@ -34,18 +34,18 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 
 	var req ImportPrivateKeyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, `{"error":"invalid request body"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
 	if req.PrivateKey == "" {
-		http.Error(w, `{"error":"private_key is required"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "private_key is required", nil)
 		return
 	}
 
 	// Validate private key format (base64, 44 chars for WireGuard)
 	if len(req.PrivateKey) != 44 {
-		http.Error(w, `{"error":"invalid private key format"}`, http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid private key format", nil)
 		return
 	}
 
@@ -58,7 +58,7 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 	var exists bool
 	err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM wireguard_peers WHERE id = $1)", peerID).Scan(&exists)
 	if err != nil || !exists {
-		http.Error(w, `{"error":"peer not found"}`, http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
 	}
 
@@ -66,7 +66,7 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 	encryptedPrivateKey, err := g.agentKeyManager.EncryptKey(req.PrivateKey)
 	if err != nil {
 		log.Printf("[ERROR] Failed to encrypt private key for peer %s: %v", peerID, err)
-		http.Error(w, `{"error":"failed to encrypt private key"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to encrypt private key", nil)
 		return
 	}
 
@@ -76,7 +76,7 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.PresharedKey)
 		if err != nil {
 			log.Printf("[ERROR] Failed to encrypt preshared key for peer %s: %v", peerID, err)
-			http.Error(w, `{"error":"failed to encrypt preshared key"}`, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to encrypt preshared key", nil)
 			return
 		}
 		encryptedPresharedKey = &encrypted
@@ -95,7 +95,7 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 	_, err = db.ExecContext(ctx, updateQuery, encryptedPrivateKey, encryptedPresharedKey, peerID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to update peer %s with encrypted keys: %v", peerID, err)
-		http.Error(w, `{"error":"failed to save encrypted keys"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to save encrypted keys", nil)
 		return
 	}
 
@@ -122,7 +122,7 @@ func (g *Gateway) handleDeletePeerKeys(w http.ResponseWriter, r *http.Request) {
 	var exists bool
 	err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM wireguard_peers WHERE id = $1)", peerID).Scan(&exists)
 	if err != nil || !exists {
-		http.Error(w, `{"error":"peer not found"}`, http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
 	}
 
@@ -139,7 +139,7 @@ func (g *Gateway) handleDeletePeerKeys(w http.ResponseWriter, r *http.Request) {
 	_, err = db.ExecContext(ctx, updateQuery, peerID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to delete keys for peer %s: %v", peerID, err)
-		http.Error(w, `{"error":"failed to delete keys"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to delete keys", nil)
 		return
 	}
 

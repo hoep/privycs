@@ -52,7 +52,7 @@ func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request
 	rows, err := h.getDB().Query(query, args...)
 	if err != nil {
 		log.Printf("Error fetching deployment logs: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 	defer func() {
@@ -121,7 +121,7 @@ func (h *SSLAPIHandler) ClearDeploymentLogs(w http.ResponseWriter, r *http.Reque
 	result, err := h.getDB().Exec(query, args...)
 	if err != nil {
 		log.Printf("Error clearing deployment logs: %v", err)
-		http.Error(w, "Failed to clear logs", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to clear logs", nil)
 		return
 	}
 
@@ -148,7 +148,7 @@ func (h *SSLAPIHandler) StreamDeploymentLogs(w http.ResponseWriter, r *http.Requ
 
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Streaming not supported", nil)
 		return
 	}
 

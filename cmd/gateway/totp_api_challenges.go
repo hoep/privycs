@@ -13,7 +13,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	var req TOTPChallengeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode TOTP challenge request: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -30,14 +30,14 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
 		log.Printf("ERROR: Missing or invalid Authorization header in TOTP challenge")
-		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Authentication required", nil)
 		return
 	}
 
 	token := strings.TrimPrefix(authHeader, "Bearer ")
 	if token == "" {
 		log.Printf("ERROR: Empty Bearer token in TOTP challenge")
-		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Authentication required", nil)
 		return
 	}
 
@@ -45,7 +45,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	gateway, ok := api.gateway.(*Gateway)
 	if !ok {
 		log.Printf("ERROR: Failed to get gateway instance for token validation")
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -53,7 +53,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	claims, err := gateway.ValidateAuthToken(token)
 	if err != nil {
 		log.Printf("ERROR: JWT token validation failed in TOTP challenge: %v", err)
-		http.Error(w, "Invalid or expired token", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Invalid or expired token", nil)
 		return
 	}
 
@@ -88,7 +88,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 	user, err := gateway.authManager.GetAuthService().GetUserByID(claims.UserID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get user for MFA completion: %v", err)
-		http.Error(w, "User not found", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "User not found", nil)
 		return
 	}
 
@@ -99,7 +99,7 @@ func (api *TOTPApi) TOTPChallenge(w http.ResponseWriter, r *http.Request) {
 		user, ipAddress, userAgent, true, []string{"totp"}, false)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate MFA-verified tokens: %v", err)
-		http.Error(w, "Token generation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Token generation failed", nil)
 		return
 	}
 
@@ -128,7 +128,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	var req TOTPChallengeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode backup code challenge request: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -145,14 +145,14 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
 		log.Printf("ERROR: Missing or invalid Authorization header in backup code challenge")
-		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Authentication required", nil)
 		return
 	}
 
 	token := strings.TrimPrefix(authHeader, "Bearer ")
 	if token == "" {
 		log.Printf("ERROR: Empty Bearer token in backup code challenge")
-		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Authentication required", nil)
 		return
 	}
 
@@ -160,7 +160,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	gateway, ok := api.gateway.(*Gateway)
 	if !ok {
 		log.Printf("ERROR: Failed to get gateway instance for backup code token validation")
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -168,7 +168,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	claims, err := gateway.ValidateAuthToken(token)
 	if err != nil {
 		log.Printf("ERROR: JWT token validation failed in backup code challenge: %v", err)
-		http.Error(w, "Invalid or expired token", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Invalid or expired token", nil)
 		return
 	}
 
@@ -203,7 +203,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 	user, err := gateway.authManager.GetAuthService().GetUserByID(claims.UserID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get user for backup code MFA completion: %v", err)
-		http.Error(w, "User not found", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "User not found", nil)
 		return
 	}
 
@@ -214,7 +214,7 @@ func (api *TOTPApi) BackupCodeChallenge(w http.ResponseWriter, r *http.Request) 
 		user, ipAddress, userAgent, true, []string{"backup-code"}, false)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate MFA-verified tokens for backup code: %v", err)
-		http.Error(w, "Token generation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Token generation failed", nil)
 		return
 	}
 

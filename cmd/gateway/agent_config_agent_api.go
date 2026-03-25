@@ -39,13 +39,13 @@ func (g *Gateway) handleGetDesiredState(w http.ResponseWriter, r *http.Request) 
 	)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Module configuration not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Module configuration not found", nil)
 		return
 	}
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query desired state: %v", err)
-		http.Error(w, "Failed to query desired state", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query desired state", nil)
 		return
 	}
 
@@ -64,7 +64,7 @@ func (g *Gateway) handleReportActualState(w http.ResponseWriter, r *http.Request
 
 	var req ReportActualStateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -85,7 +85,7 @@ func (g *Gateway) handleReportActualState(w http.ResponseWriter, r *http.Request
 
 	if err != nil {
 		log.Printf("ERROR: Failed to update actual state: %v", err)
-		http.Error(w, "Failed to update actual state", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update actual state", nil)
 		return
 	}
 
@@ -113,7 +113,7 @@ func (g *Gateway) handleReportDrift(w http.ResponseWriter, r *http.Request) {
 
 	var req ReportDriftRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -198,14 +198,14 @@ func (g *Gateway) handleGetActiveFirewallRules(w http.ResponseWriter, r *http.Re
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
 	responseChan, requestID, err := g.sendAgentCommand(agent, "get_active_firewall_rules", map[string]interface{}{})
 	if err != nil {
 		log.Printf("ERROR: Failed to send get_active_firewall_rules request to agent %s: %v", agentID, err)
-		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", nil)
 		return
 	}
 	defer g.cleanupPendingCommand(requestID, responseChan)
@@ -215,7 +215,7 @@ func (g *Gateway) handleGetActiveFirewallRules(w http.ResponseWriter, r *http.Re
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, response.Data)
 	case <-time.After(10 * time.Second):
-		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
+		respondWithError(w, http.StatusGatewayTimeout, "Timeout waiting for agent response", nil)
 	}
 }
 
@@ -229,7 +229,7 @@ func (g *Gateway) handleRemoveActiveFirewallRule(w http.ResponseWriter, r *http.
 		Rule    map[string]interface{} `json:"rule"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -238,7 +238,7 @@ func (g *Gateway) handleRemoveActiveFirewallRule(w http.ResponseWriter, r *http.
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -248,7 +248,7 @@ func (g *Gateway) handleRemoveActiveFirewallRule(w http.ResponseWriter, r *http.
 	})
 	if err != nil {
 		log.Printf("ERROR: Failed to send remove_firewall_rule request to agent %s: %v", agentID, err)
-		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", nil)
 		return
 	}
 	defer g.cleanupPendingCommand(requestID, responseChan)
@@ -258,6 +258,6 @@ func (g *Gateway) handleRemoveActiveFirewallRule(w http.ResponseWriter, r *http.
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, response.Data)
 	case <-time.After(10 * time.Second):
-		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
+		respondWithError(w, http.StatusGatewayTimeout, "Timeout waiting for agent response", nil)
 	}
 }

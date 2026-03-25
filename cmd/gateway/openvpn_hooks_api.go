@@ -20,19 +20,19 @@ func (g *Gateway) HandleGetOpenVPNHooks(w http.ResponseWriter, r *http.Request) 
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["interface_id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := repo.GetByID(r.Context(), interfaceID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", interfaceID, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -51,7 +51,7 @@ func (g *Gateway) HandleUpdateOpenVPNHook(w http.ResponseWriter, r *http.Request
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["interface_id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -64,7 +64,7 @@ func (g *Gateway) HandleUpdateOpenVPNHook(w http.ResponseWriter, r *http.Request
 	}
 
 	if !validHooks[hookType] {
-		http.Error(w, "Invalid hook type", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid hook type", nil)
 		return
 	}
 
@@ -73,19 +73,19 @@ func (g *Gateway) HandleUpdateOpenVPNHook(w http.ResponseWriter, r *http.Request
 		Script  string `json:"script,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := repo.GetByID(r.Context(), interfaceID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", interfaceID, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -114,12 +114,12 @@ func (g *Gateway) HandleOpenVPNAuthHook(w http.ResponseWriter, r *http.Request) 
 
 	if err := json.NewDecoder(r.Body).Decode(&authReq); err != nil {
 		log.Printf("ERROR: Invalid auth hook request: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if authReq.InterfaceName == "" || authReq.Username == "" || authReq.Password == "" || authReq.AgentID == "" {
-		http.Error(w, "interface_name, username, password, and agent_id are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interface_name, username, password, and agent_id are required", nil)
 		return
 	}
 

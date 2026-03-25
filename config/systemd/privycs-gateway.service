@@ -35,6 +35,9 @@ StandardError=journal
 SyslogIdentifier=privycs-gateway
 
 # Resource limits
+# LimitNOFILE is the minimum default; performance profiles (small/medium/large)
+# override this via systemd drop-in at /etc/systemd/system/privycs-gateway.service.d/fd-limit.conf
+# to match the profile's fs.file-max value. The agent syncs this on every startup.
 LimitNOFILE=65535
 LimitNPROC=4096
 

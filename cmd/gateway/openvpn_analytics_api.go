@@ -33,7 +33,7 @@ func (g *Gateway) HandleGetOpenVPNMetrics(w http.ResponseWriter, r *http.Request
 	interfaces, _, err := interfaceRepo.GetAll(r.Context(), filters)
 	if err != nil {
 		log.Printf("ERROR: Failed to get interfaces for metrics: %v", err)
-		http.Error(w, "Failed to retrieve metrics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve metrics", nil)
 		return
 	}
 
@@ -107,7 +107,7 @@ func (g *Gateway) HandleGetOpenVPNClientStats(w http.ResponseWriter, r *http.Req
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
@@ -115,7 +115,7 @@ func (g *Gateway) HandleGetOpenVPNClientStats(w http.ResponseWriter, r *http.Req
 	stats, err := analyticsRepo.GetClientStats(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to get client stats for %d: %v", id, err)
-		http.Error(w, "Failed to retrieve client statistics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client statistics", nil)
 		return
 	}
 
@@ -129,7 +129,7 @@ func (g *Gateway) HandleGetOpenVPNInterfaceStats(w http.ResponseWriter, r *http.
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -137,7 +137,7 @@ func (g *Gateway) HandleGetOpenVPNInterfaceStats(w http.ResponseWriter, r *http.
 	stats, err := analyticsRepo.GetInterfaceStats(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface stats for %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface statistics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface statistics", nil)
 		return
 	}
 
@@ -168,7 +168,7 @@ func (g *Gateway) HandleGetOpenVPNTopClients(w http.ResponseWriter, r *http.Requ
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -183,12 +183,12 @@ func (g *Gateway) HandleGetOpenVPNTopClients(w http.ResponseWriter, r *http.Requ
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	_, err = interfaceRepo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -196,7 +196,7 @@ func (g *Gateway) HandleGetOpenVPNTopClients(w http.ResponseWriter, r *http.Requ
 	topClients, err := analyticsRepo.GetTopClients(r.Context(), id, limit)
 	if err != nil {
 		log.Printf("ERROR: Failed to get top clients for interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve top clients", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve top clients", nil)
 		return
 	}
 
@@ -215,7 +215,7 @@ func (g *Gateway) HandleGetOpenVPNConnectionHistory(w http.ResponseWriter, r *ht
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -230,12 +230,12 @@ func (g *Gateway) HandleGetOpenVPNConnectionHistory(w http.ResponseWriter, r *ht
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	_, err = interfaceRepo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -243,7 +243,7 @@ func (g *Gateway) HandleGetOpenVPNConnectionHistory(w http.ResponseWriter, r *ht
 	history, err := analyticsRepo.GetConnectionHistory(r.Context(), id, hours)
 	if err != nil {
 		log.Printf("ERROR: Failed to get connection history for interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve connection history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection history", nil)
 		return
 	}
 

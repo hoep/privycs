@@ -21,7 +21,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -31,14 +31,14 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	var req ChangePasswordRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("ERROR: Failed to decode password change request: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate request
 	if req.CurrentPassword == "" || req.NewPassword == "" {
 		log.Printf("ERROR: Missing required fields in password change request")
-		http.Error(w, "Current password and new password are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Current password and new password are required", nil)
 		return
 	}
 
@@ -59,7 +59,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 
 	if err != nil {
 		log.Printf("ERROR: Failed to retrieve user password for verification: %v", err)
-		http.Error(w, "Failed to verify current password", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to verify current password", nil)
 		return
 	}
 
@@ -78,7 +78,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	hashedNewPassword, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
 	if err != nil {
 		log.Printf("ERROR: Failed to hash new password: %v", err)
-		http.Error(w, "Failed to process new password", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to process new password", nil)
 		return
 	}
 
@@ -93,7 +93,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 
 	if err != nil {
 		log.Printf("ERROR: Failed to update user password: %v", err)
-		http.Error(w, "Failed to update password", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update password", nil)
 		return
 	}
 

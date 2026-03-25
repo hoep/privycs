@@ -18,12 +18,12 @@ import (
 
 // IPSecConnectionTemplate represents a reusable IPSec connection configuration
 type IPSecConnectionTemplate struct {
-	ID            int        `json:"id"`
-	TemplateName  string     `json:"template_name"`
-	InterfaceID   *int       `json:"interface_id,omitempty"`
-	InterfaceName string     `json:"interface_name,omitempty"`
-	Description   string     `json:"description,omitempty"`
-	TemplateType  string     `json:"template_type"`
+	ID            int    `json:"id"`
+	TemplateName  string `json:"template_name"`
+	InterfaceID   *int   `json:"interface_id,omitempty"`
+	InterfaceName string `json:"interface_name,omitempty"`
+	Description   string `json:"description,omitempty"`
+	TemplateType  string `json:"template_type"`
 
 	// Traffic Selectors
 	LocalTS  []string `json:"local_ts"`
@@ -73,24 +73,24 @@ type IPSecConnectionTemplate struct {
 
 // CreateIPSecTemplateRequest is the API request for creating a template
 type CreateIPSecTemplateRequest struct {
-	TemplateName  string   `json:"template_name" validate:"required,min=1,max=100"`
-	InterfaceID   *int     `json:"interface_id,omitempty"`
-	Description   string   `json:"description,omitempty"`
-	TemplateType  string   `json:"template_type,omitempty"`
-	LocalTS       []string `json:"local_ts,omitempty"`
-	RemoteTS      []string `json:"remote_ts,omitempty"`
-	AuthMethod    string   `json:"auth_method,omitempty"`
-	IKEVersion    int      `json:"ike_version,omitempty"`
-	IKEProposals  []string `json:"ike_proposals,omitempty"`
-	IKELifetime   string   `json:"ike_lifetime,omitempty"`
-	ESPProposals  []string `json:"esp_proposals,omitempty"`
-	ChildLifetime string   `json:"child_lifetime,omitempty"`
-	DPDDelay      string   `json:"dpd_delay,omitempty"`
-	DPDTimeout    string   `json:"dpd_timeout,omitempty"`
-	DPDAction     string   `json:"dpd_action,omitempty"`
-	StartAction   string   `json:"start_action,omitempty"`
-	CloseAction   string   `json:"close_action,omitempty"`
-	Mode          string   `json:"mode,omitempty"`
+	TemplateName   string   `json:"template_name" validate:"required,min=1,max=100"`
+	InterfaceID    *int     `json:"interface_id,omitempty"`
+	Description    string   `json:"description,omitempty"`
+	TemplateType   string   `json:"template_type,omitempty"`
+	LocalTS        []string `json:"local_ts,omitempty"`
+	RemoteTS       []string `json:"remote_ts,omitempty"`
+	AuthMethod     string   `json:"auth_method,omitempty"`
+	IKEVersion     int      `json:"ike_version,omitempty"`
+	IKEProposals   []string `json:"ike_proposals,omitempty"`
+	IKELifetime    string   `json:"ike_lifetime,omitempty"`
+	ESPProposals   []string `json:"esp_proposals,omitempty"`
+	ChildLifetime  string   `json:"child_lifetime,omitempty"`
+	DPDDelay       string   `json:"dpd_delay,omitempty"`
+	DPDTimeout     string   `json:"dpd_timeout,omitempty"`
+	DPDAction      string   `json:"dpd_action,omitempty"`
+	StartAction    string   `json:"start_action,omitempty"`
+	CloseAction    string   `json:"close_action,omitempty"`
+	Mode           string   `json:"mode,omitempty"`
 	RekeyTime      string   `json:"rekey_time,omitempty"`
 	ReauthTime     string   `json:"reauth_time,omitempty"`
 	Fragmentation  string   `json:"fragmentation,omitempty"`
@@ -101,24 +101,24 @@ type CreateIPSecTemplateRequest struct {
 
 // UpdateIPSecTemplateRequest is the API request for updating a template
 type UpdateIPSecTemplateRequest struct {
-	TemplateName  *string  `json:"template_name,omitempty"`
-	InterfaceID   *int     `json:"interface_id,omitempty"`
-	Description   *string  `json:"description,omitempty"`
-	TemplateType  *string  `json:"template_type,omitempty"`
-	LocalTS       []string `json:"local_ts,omitempty"`
-	RemoteTS      []string `json:"remote_ts,omitempty"`
-	AuthMethod    *string  `json:"auth_method,omitempty"`
-	IKEVersion    *int     `json:"ike_version,omitempty"`
-	IKEProposals  []string `json:"ike_proposals,omitempty"`
-	IKELifetime   *string  `json:"ike_lifetime,omitempty"`
-	ESPProposals  []string `json:"esp_proposals,omitempty"`
-	ChildLifetime *string  `json:"child_lifetime,omitempty"`
-	DPDDelay      *string  `json:"dpd_delay,omitempty"`
-	DPDTimeout    *string  `json:"dpd_timeout,omitempty"`
-	DPDAction     *string  `json:"dpd_action,omitempty"`
-	StartAction   *string  `json:"start_action,omitempty"`
-	CloseAction   *string  `json:"close_action,omitempty"`
-	Mode          *string  `json:"mode,omitempty"`
+	TemplateName   *string  `json:"template_name,omitempty"`
+	InterfaceID    *int     `json:"interface_id,omitempty"`
+	Description    *string  `json:"description,omitempty"`
+	TemplateType   *string  `json:"template_type,omitempty"`
+	LocalTS        []string `json:"local_ts,omitempty"`
+	RemoteTS       []string `json:"remote_ts,omitempty"`
+	AuthMethod     *string  `json:"auth_method,omitempty"`
+	IKEVersion     *int     `json:"ike_version,omitempty"`
+	IKEProposals   []string `json:"ike_proposals,omitempty"`
+	IKELifetime    *string  `json:"ike_lifetime,omitempty"`
+	ESPProposals   []string `json:"esp_proposals,omitempty"`
+	ChildLifetime  *string  `json:"child_lifetime,omitempty"`
+	DPDDelay       *string  `json:"dpd_delay,omitempty"`
+	DPDTimeout     *string  `json:"dpd_timeout,omitempty"`
+	DPDAction      *string  `json:"dpd_action,omitempty"`
+	StartAction    *string  `json:"start_action,omitempty"`
+	CloseAction    *string  `json:"close_action,omitempty"`
+	Mode           *string  `json:"mode,omitempty"`
 	RekeyTime      *string  `json:"rekey_time,omitempty"`
 	ReauthTime     *string  `json:"reauth_time,omitempty"`
 	Fragmentation  *string  `json:"fragmentation,omitempty"`
@@ -155,7 +155,7 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 
 	rows, err := db.Query(query)
 	if err != nil {
-		http.Error(w, "Failed to fetch templates", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch templates", nil)
 		return
 	}
 	defer rows.Close()
@@ -180,7 +180,7 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 			&t.InterfaceName,
 		)
 		if err != nil {
-			http.Error(w, "Failed to scan template", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to scan template", nil)
 			return
 		}
 
@@ -240,7 +240,7 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
@@ -281,11 +281,11 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 		&t.InterfaceName,
 	)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Template not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Template not found", nil)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Failed to fetch template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch template", nil)
 		return
 	}
 
@@ -338,13 +338,13 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Request) {
 	var req CreateIPSecTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate required fields
 	if strings.TrimSpace(req.TemplateName) == "" {
-		http.Error(w, "template_name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "template_name is required", nil)
 		return
 	}
 
@@ -463,10 +463,10 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		if strings.Contains(err.Error(), "unique_ipsec_template_name") ||
 			strings.Contains(err.Error(), "unique_ipsec_template_per_interface") {
-			http.Error(w, "Template name already exists", http.StatusConflict)
+			respondWithError(w, http.StatusConflict, "Template name already exists", nil)
 			return
 		}
-		http.Error(w, "Failed to create template: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create template", err)
 		return
 	}
 
@@ -517,13 +517,13 @@ func (g *Gateway) HandleUpdateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
 	var req UpdateIPSecTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -533,17 +533,17 @@ func (g *Gateway) HandleUpdateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	var createdBy sql.NullString
 	err = db.QueryRow("SELECT created_by FROM ipsec_connection_templates WHERE id = $1", id).Scan(&createdBy)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Template not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Template not found", nil)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Failed to fetch template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch template", nil)
 		return
 	}
 
 	// Prevent modification of system templates
 	if createdBy.Valid && createdBy.String == "system" {
-		http.Error(w, "Cannot modify system templates", http.StatusForbidden)
+		respondWithError(w, http.StatusForbidden, "Cannot modify system templates", nil)
 		return
 	}
 
@@ -674,7 +674,7 @@ func (g *Gateway) HandleUpdateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	}
 
 	if len(setClauses) == 0 {
-		http.Error(w, "No fields to update", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "No fields to update", nil)
 		return
 	}
 
@@ -689,10 +689,10 @@ func (g *Gateway) HandleUpdateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		if strings.Contains(err.Error(), "unique_ipsec_template_name") ||
 			strings.Contains(err.Error(), "unique_ipsec_template_per_interface") {
-			http.Error(w, "Template name already exists", http.StatusConflict)
+			respondWithError(w, http.StatusConflict, "Template name already exists", nil)
 			return
 		}
-		http.Error(w, "Failed to update template: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update template", err)
 		return
 	}
 
@@ -710,7 +710,7 @@ func (g *Gateway) HandleDeleteIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
@@ -719,13 +719,13 @@ func (g *Gateway) HandleDeleteIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	// Delete the template
 	result, err := db.Exec("DELETE FROM ipsec_connection_templates WHERE id = $1", id)
 	if err != nil {
-		http.Error(w, "Failed to delete template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete template", nil)
 		return
 	}
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		http.Error(w, "Template not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Template not found", nil)
 		return
 	}
 
@@ -742,7 +742,7 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -769,7 +769,7 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 
 	rows, err := db.Query(query, interfaceID)
 	if err != nil {
-		http.Error(w, "Failed to fetch templates", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch templates", nil)
 		return
 	}
 	defer rows.Close()
@@ -794,7 +794,7 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 			&t.InterfaceName,
 		)
 		if err != nil {
-			http.Error(w, "Failed to scan template", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to scan template", nil)
 			return
 		}
 

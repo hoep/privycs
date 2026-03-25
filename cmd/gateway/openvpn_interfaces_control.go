@@ -32,25 +32,25 @@ func (g *Gateway) prepareOpenVPNControlContext(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return nil, false
 	}
 
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return nil, false
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return nil, false
 	}
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return nil, false
 	}
 
@@ -192,7 +192,7 @@ func (g *Gateway) HandleGetOpenVPNInterfaceStatus(w http.ResponseWriter, r *http
 
 	response, err := g.sendCommandWithTimeout(ctx.Agent, msg, 10*time.Second)
 	if err != nil {
-		http.Error(w, "Failed to get interface status: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get interface status", err)
 		return
 	}
 
@@ -207,7 +207,7 @@ func (g *Gateway) HandleSetOpenVPNAutostart(w http.ResponseWriter, r *http.Reque
 		Autostart bool `json:"autostart"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -224,7 +224,7 @@ func (g *Gateway) HandleSetOpenVPNAutostart(w http.ResponseWriter, r *http.Reque
 
 	if err != nil {
 		log.Printf("ERROR: Failed to send autostart command to agent: %v", err)
-		http.Error(w, "Failed to communicate with agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", nil)
 		return
 	}
 
@@ -235,7 +235,7 @@ func (g *Gateway) HandleSetOpenVPNAutostart(w http.ResponseWriter, r *http.Reque
 
 		if response == nil {
 			log.Printf("ERROR: No response received from agent for autostart command")
-			http.Error(w, "Agent did not respond", http.StatusGatewayTimeout)
+			respondWithError(w, http.StatusGatewayTimeout, "Agent did not respond", nil)
 			return
 		}
 
@@ -272,6 +272,6 @@ func (g *Gateway) HandleSetOpenVPNAutostart(w http.ResponseWriter, r *http.Reque
 	case <-time.After(10 * time.Second):
 		g.cleanupPendingCommand(requestID, responseChan)
 		log.Printf("ERROR: Timeout waiting for agent response on autostart command")
-		http.Error(w, "Timeout waiting for agent response", http.StatusGatewayTimeout)
+		respondWithError(w, http.StatusGatewayTimeout, "Timeout waiting for agent response", nil)
 	}
 }

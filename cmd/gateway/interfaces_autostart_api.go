@@ -25,13 +25,13 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 
 	interfaceID, err := strconv.Atoi(interfaceIDStr)
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	var req AutostartRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -47,14 +47,14 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", interfaceID, err)
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 
 	// Get connected agent
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -101,7 +101,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to send autostart command: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
 		return
 	}
 
@@ -109,7 +109,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 	if !success {
 		errorMsg, _ := response.Data["error"].(string)
 		log.Printf("ERROR: Agent failed to set autostart: %s", errorMsg)
-		http.Error(w, fmt.Sprintf("Agent failed: %s", errorMsg), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Agent failed: "+errorMsg, nil)
 		return
 	}
 
@@ -145,7 +145,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Request) {
 	agentID := r.URL.Query().Get("agent_id")
 	if agentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
@@ -160,7 +160,7 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 	`, agentID)
 	if err != nil {
 		log.Printf("ERROR: Failed to query autostart interfaces: %v", err)
-		http.Error(w, "Failed to query interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query interfaces", nil)
 		return
 	}
 	defer rows.Close()

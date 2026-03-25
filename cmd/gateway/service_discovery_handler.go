@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -56,7 +55,7 @@ func (g *Gateway) handleListServices(w http.ResponseWriter, r *http.Request) {
 	services, err := repo.ListServices(ctx, networkID, healthStatus, search)
 	if err != nil {
 		log.Printf("ERROR: Failed to list services: %v", err)
-		http.Error(w, "Failed to list services", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list services", nil)
 		return
 	}
 
@@ -71,24 +70,24 @@ func (g *Gateway) handleListServices(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 	var req CreateServiceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.NetworkID == "" || req.ServiceName == "" || req.Protocol == "" || req.Port == 0 || req.InternalIP == "" {
-		http.Error(w, "network_id, service_name, protocol, port, and internal_ip are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "network_id, service_name, protocol, port, and internal_ip are required", nil)
 		return
 	}
 
 	// Validate protocol
 	validProtocols := map[string]bool{"tcp": true, "udp": true, "http": true, "https": true, "grpc": true}
 	if !validProtocols[req.Protocol] {
-		http.Error(w, "Invalid protocol. Must be one of: tcp, udp, http, https, grpc", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid protocol. Must be one of: tcp, udp, http, https, grpc", nil)
 		return
 	}
 
 	if req.Port < 1 || req.Port > 65535 {
-		http.Error(w, "Port must be between 1 and 65535", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Port must be between 1 and 65535", nil)
 		return
 	}
 
@@ -125,7 +124,7 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 	id, err := repo.CreateService(ctx, svc)
 	if err != nil {
 		log.Printf("ERROR: Failed to create service: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to create service: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create service", err)
 		return
 	}
 
@@ -154,7 +153,7 @@ func (g *Gateway) handleGetService(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid service ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid service ID", nil)
 		return
 	}
 
@@ -164,7 +163,7 @@ func (g *Gateway) handleGetService(w http.ResponseWriter, r *http.Request) {
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	svc, err := repo.GetService(ctx, id)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Service not found: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Service not found", err)
 		return
 	}
 
@@ -177,13 +176,13 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid service ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid service ID", nil)
 		return
 	}
 
 	var req UpdateServiceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -207,7 +206,7 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 
 	if err := repo.UpdateService(ctx, id, svc); err != nil {
 		log.Printf("ERROR: Failed to update service %d: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to update service: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update service", err)
 		return
 	}
 
@@ -228,7 +227,7 @@ func (g *Gateway) handleDeleteService(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid service ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid service ID", nil)
 		return
 	}
 
@@ -237,7 +236,7 @@ func (g *Gateway) handleDeleteService(w http.ResponseWriter, r *http.Request) {
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	if err := repo.DeleteService(ctx, id); err != nil {
-		http.Error(w, fmt.Sprintf("Failed to delete service: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Failed to delete service", err)
 		return
 	}
 
@@ -262,7 +261,7 @@ func (g *Gateway) handleServiceDashboard(w http.ResponseWriter, r *http.Request)
 	stats, err := repo.GetDashboardStats(ctx)
 	if err != nil {
 		log.Printf("ERROR: Failed to get service dashboard stats: %v", err)
-		http.Error(w, "Failed to get dashboard stats", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get dashboard stats", nil)
 		return
 	}
 
@@ -275,7 +274,7 @@ func (g *Gateway) handleTriggerHealthCheck(w http.ResponseWriter, r *http.Reques
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid service ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid service ID", nil)
 		return
 	}
 
@@ -285,7 +284,7 @@ func (g *Gateway) handleTriggerHealthCheck(w http.ResponseWriter, r *http.Reques
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	svc, err := repo.GetService(ctx, id)
 	if err != nil {
-		http.Error(w, "Service not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Service not found", nil)
 		return
 	}
 
@@ -303,7 +302,7 @@ func (g *Gateway) handleServiceHealthHistory(w http.ResponseWriter, r *http.Requ
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid service ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid service ID", nil)
 		return
 	}
 
@@ -321,7 +320,7 @@ func (g *Gateway) handleServiceHealthHistory(w http.ResponseWriter, r *http.Requ
 	history, err := repo.GetHealthHistory(ctx, id, limit)
 	if err != nil {
 		log.Printf("ERROR: Failed to get health history for service %d: %v", id, err)
-		http.Error(w, "Failed to get health history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get health history", nil)
 		return
 	}
 
@@ -344,7 +343,7 @@ func (g *Gateway) handleNetworkServices(w http.ResponseWriter, r *http.Request) 
 	services, err := repo.GetServicesByNetwork(ctx, networkID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get services for network %s: %v", networkID, err)
-		http.Error(w, "Failed to get network services", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get network services", nil)
 		return
 	}
 

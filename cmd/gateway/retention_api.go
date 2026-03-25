@@ -102,7 +102,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetRetentionPolicies(w http.ResponseWr
 	rows, err := db.Query(query)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query retention policies: %v", err)
-		http.Error(w, "Failed to retrieve retention policies", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve retention policies", nil)
 		return
 	}
 	defer rows.Close()
@@ -138,19 +138,19 @@ func (h *RetentionPolicyAPIHandler) HandleGetRetentionPolicies(w http.ResponseWr
 func (h *RetentionPolicyAPIHandler) HandleUpdateRetentionPolicy(w http.ResponseWriter, r *http.Request) {
 	var policy RetentionPolicy
 	if err := json.NewDecoder(r.Body).Decode(&policy); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validation
 	if policy.RetentionDays < 1 {
-		http.Error(w, "retention_days must be greater than 0", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "retention_days must be greater than 0", nil)
 		return
 	}
 
 	validTiers := map[string]bool{"raw": true, "1min": true, "5min": true, "hourly": true, "daily": true, "weekly": true, "monthly": true}
 	if !validTiers[policy.AggregationTier] {
-		http.Error(w, "invalid aggregation_tier", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid aggregation_tier", nil)
 		return
 	}
 
@@ -176,7 +176,7 @@ func (h *RetentionPolicyAPIHandler) HandleUpdateRetentionPolicy(w http.ResponseW
 
 	if err != nil {
 		log.Printf("[ERROR] Failed to update retention policy for %s: %v", policy.TableName, err)
-		http.Error(w, "Failed to update retention policy", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update retention policy", nil)
 		return
 	}
 
@@ -212,7 +212,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageUsage(w http.ResponseWriter,
 	rows, err := db.Query(query)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query storage usage: %v", err)
-		http.Error(w, "Failed to retrieve storage usage", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve storage usage", nil)
 		return
 	}
 	defer rows.Close()

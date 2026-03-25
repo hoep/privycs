@@ -154,12 +154,12 @@ func (g *Gateway) HandleFixMTU(w http.ResponseWriter, r *http.Request) {
 		NewMTU        int    `json:"new_mtu"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
 	}
 
 	if req.NewMTU < 1280 || req.NewMTU > 1500 {
-		http.Error(w, "MTU must be between 1280 and 1500", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "MTU must be between 1280 and 1500", nil)
 		return
 	}
 
@@ -171,12 +171,12 @@ func (g *Gateway) HandleFixMTU(w http.ResponseWriter, r *http.Request) {
 		req.NewMTU, agentID, req.InterfaceName)
 	if err != nil {
 		log.Printf("[MTU Fix] DB update failed: %v", err)
-		http.Error(w, "Failed to update database", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update database", nil)
 		return
 	}
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 

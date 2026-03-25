@@ -445,3 +445,59 @@ For local backups (DB, gateway), files are copied with `cp -p`. For agent backup
 ### WebSocket Panic Recovery
 
 The read loop in `websocket_connection_handler.go` spawns goroutines for JSON parsing and message enqueuing. If the agent disconnects while a goroutine is still running, sending on the closed `messageQueue` channel would panic. A `defer recover()` in each goroutine catches this and logs a warning instead of crashing the gateway process.
+
+---
+
+## Agent Binary Update System
+
+### Update Flow
+
+The gateway pushes binary updates to agents via WebSocket. The full flow:
+
+1. Admin triggers update via `POST /api/v1/admin/agents/{id}/binary-update` (single) or `POST /api/v1/admin/agents/binary-update` (bulk)
+2. Gateway computes SHA256 checksum of the local agent binary and sends `agent_binary_update` WebSocket message
+3. Agent downloads the binary over HTTPS, verifies checksum and file size
+4. Agent backs up the current binary to `{path}.previous`
+5. Atomic rename of new binary into place
+6. Agent creates an update marker file (`{path}.update-marker`) with timestamp
+7. Agent calls `os.Exit(0)` -- systemd `Restart=always` brings it back with the new binary
+
+### Automatic Rollback
+
+On every startup, the agent runs `checkAndRollbackAfterCrash()` before any initialization:
+
+1. Check if `{binary}.update-marker` exists and is less than 2 minutes old
+2. Check if `{binary}.previous` exists (the backup from step 4 above)
+3. If both conditions met: restore the previous binary via `os.Rename`, write a `.rollback-pending` indicator, and exit for systemd restart
+4. On the next startup with the old binary, the rollback is reported to the gateway
+
+This catches the case where a new binary crashes immediately after update -- the marker file is still fresh, the previous backup exists, so the agent reverts automatically.
+
+### Post-Update Health Check
+
+After a successful update and reconnection, the agent runs `postUpdateHealthCheck()`:
+
+1. Wait 10 seconds for services to stabilize
+2. Run 4 health checks: config readable, WebSocket connected, WireGuard interfaces up, systemd service active
+3. Send `agent_binary_update_health` message to gateway with state `healthy` or `degraded` plus individual check results
+4. Wait 30 seconds, then remove the update marker (confirming health)
+
+The gateway tracks this via `checkAndCompleteBinaryUpdate()`:
+- On agent reconnect with correct version: transition to `awaiting_health` state
+- On health message received: transition to `completed` with health details
+- 60-second timeout: transition to `completed_no_health_check` (warning state)
+- On rollback message: mark update as `rollback` (failed state)
+
+### Error Response Consistency
+
+All gateway API endpoints use the centralized `respondWithError()` helper (defined in `network_access_api_routes_core.go`). The unified format is:
+
+```json
+{
+  "success": false,
+  "message": "Human-readable description",
+  "error": "technical error detail (optional)"
+}
+```
+
+This ensures CORS headers are always set (via `respondWithJSON()` which sets `Content-Type: application/json`) and clients can rely on a single error format across all 300+ endpoints.

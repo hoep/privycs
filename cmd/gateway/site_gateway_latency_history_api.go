@@ -58,7 +58,7 @@ func (h *SiteLatencyHistoryAPIHandler) HandleGetHistory(w http.ResponseWriter, r
 	timeRange := r.URL.Query().Get("time_range") // "1h", "1d", "1w", "1m", "1y"
 
 	if agentID == "" || gatewayID == "" {
-		http.Error(w, "agent_id and gateway_id required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id and gateway_id required", nil)
 		return
 	}
 
@@ -84,7 +84,7 @@ func (h *SiteLatencyHistoryAPIHandler) HandleGetHistory(w http.ResponseWriter, r
 		startTime = endTime.Add(-365 * 24 * time.Hour)
 		tableName = "site_gateway_latency_daily" // Daily aggregates for 1 year
 	default:
-		http.Error(w, "invalid time_range (use: 1h, 1d, 1w, 1m, 1y)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid time_range (use: 1h, 1d, 1w, 1m, 1y)", nil)
 		return
 	}
 
@@ -92,7 +92,7 @@ func (h *SiteLatencyHistoryAPIHandler) HandleGetHistory(w http.ResponseWriter, r
 	history, err := h.getLatencyHistory(agentID, gatewayID, startTime, endTime, tableName)
 	if err != nil {
 		log.Printf("[SiteLatencyHistoryAPI] ERROR: Failed to get history: %v", err)
-		http.Error(w, "failed to get latency history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get latency history", nil)
 		return
 	}
 
@@ -100,7 +100,7 @@ func (h *SiteLatencyHistoryAPIHandler) HandleGetHistory(w http.ResponseWriter, r
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(history); err != nil {
 		log.Printf("[SiteLatencyHistoryAPI] ERROR: Failed to encode response: %v", err)
-		http.Error(w, "failed to encode response", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to encode response", nil)
 		return
 	}
 }

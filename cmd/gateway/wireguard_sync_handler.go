@@ -16,33 +16,33 @@ func wireGuardSyncHandler(w http.ResponseWriter, r *http.Request) {
 	// Authenticate agent
 	agentID := r.Header.Get("X-Agent-ID")
 	if agentID == "" {
-		http.Error(w, "Missing agent ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing agent ID", nil)
 		return
 	}
 
 	// Verify agent token
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !isValidAgentToken(agentID, token) {
-		http.Error(w, "Invalid agent token", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Invalid agent token", nil)
 		return
 	}
 
 	// Parse payload
 	var payload InterfaceSyncPayload
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid JSON payload", nil)
 		return
 	}
 
 	// Validate payload
 	if payload.AgentID != agentID {
-		http.Error(w, "Agent ID mismatch", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Agent ID mismatch", nil)
 		return
 	}
 
 	// Store encrypted interface data in database
 	// NOTE: This now happens via WebSocket in handleWireGuardSync
-	http.Error(w, "This endpoint is deprecated. Use WebSocket communication.", http.StatusNotImplemented)
+	respondWithError(w, http.StatusNotImplemented, "This endpoint is deprecated. Use WebSocket communication.", nil)
 }
 
 // InterfaceSyncPayload matches the agent payload structure
@@ -117,7 +117,7 @@ func wireGuardBatchSyncHandler(w http.ResponseWriter, r *http.Request) {
 	// Authenticate agent
 	agentID := r.Header.Get("X-Agent-ID")
 	if agentID == "" {
-		http.Error(w, "Missing agent ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing agent ID", nil)
 		return
 	}
 
@@ -127,11 +127,11 @@ func wireGuardBatchSyncHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid JSON payload", nil)
 		return
 	}
 
 	// Process each interface
 	// NOTE: This now happens via WebSocket in handleWireGuardSync
-	http.Error(w, "This endpoint is deprecated. Use WebSocket communication.", http.StatusNotImplemented)
+	respondWithError(w, http.StatusNotImplemented, "This endpoint is deprecated. Use WebSocket communication.", nil)
 }

@@ -31,7 +31,7 @@ func (g *Gateway) handleUpdatePublicEndpoints(w http.ResponseWriter, r *http.Req
 	var req UpdateEndpointsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("[ERROR] Failed to decode endpoint update request for agent %s: %v", agentID, err)
-		http.Error(w, "Invalid request body: "+err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -51,7 +51,7 @@ func (g *Gateway) handleAgentReportPublicEndpoints(w http.ResponseWriter, r *htt
 
 	var req UpdateEndpointsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -72,7 +72,7 @@ func (g *Gateway) handleAgentReportPublicEndpoints(w http.ResponseWriter, r *htt
 		if json.Unmarshal([]byte(desiredState), &existingConfig) == nil {
 			if managed, ok := existingConfig["managed_by_gateway"].(bool); ok && managed {
 				log.Printf("[WARNING] Agent %s tried to auto-report endpoints, but configuration is managed by gateway - REJECTING", agentID)
-				http.Error(w, "Endpoint configuration is managed by gateway - auto-detection not allowed", http.StatusForbidden)
+				respondWithError(w, http.StatusForbidden, "Endpoint configuration is managed by gateway - auto-detection not allowed", nil)
 				return
 			}
 		}
@@ -102,13 +102,13 @@ func (g *Gateway) handleGetEndpointConfig(w http.ResponseWriter, r *http.Request
 
 	if err == sql.ErrNoRows {
 		// No managed config exists - agent can auto-detect
-		http.Error(w, "No endpoint configuration found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "No endpoint configuration found", nil)
 		return
 	}
 
 	if err != nil {
 		log.Printf("[ERROR] Failed to query endpoint config: %v", err)
-		http.Error(w, "Failed to query endpoint config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query endpoint config", nil)
 		return
 	}
 
@@ -150,7 +150,7 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 
 	if err != nil {
 		log.Printf("ERROR: Failed to update public endpoints: %v", err)
-		http.Error(w, "Failed to update public endpoints", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update public endpoints", nil)
 		return
 	}
 

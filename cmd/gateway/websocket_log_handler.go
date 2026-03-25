@@ -14,8 +14,8 @@ import (
 // partitionCache tracks which monthly partitions have been verified/created
 // to avoid checking on every log insert
 var (
-	partitionCache     = make(map[string]bool)
-	partitionCacheMu   sync.Mutex
+	partitionCache   = make(map[string]bool)
+	partitionCacheMu sync.Mutex
 )
 
 // ensureAgentLogsPartition creates the monthly partition for agent_logs if it doesn't exist.
@@ -290,7 +290,7 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
 	}
 
@@ -300,7 +300,7 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		http.Error(w, "Agent not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
 		return
 	}
 
@@ -335,7 +335,7 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 			"message": "Log configuration updated",
 		})
 	default:
-		http.Error(w, "Failed to send config to agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to send config to agent", nil)
 	}
 }
 
@@ -343,7 +343,7 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 func (g *Gateway) handleGetLogConfig(w http.ResponseWriter, r *http.Request) {
 	agentID := r.URL.Query().Get("agent_id")
 	if agentID == "" {
-		http.Error(w, "agent_id required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id required", nil)
 		return
 	}
 

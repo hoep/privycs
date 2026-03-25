@@ -41,7 +41,7 @@ type DetectModeResponse struct {
 func (g *Gateway) HandleDetectInterfaceMode(w http.ResponseWriter, r *http.Request) {
 	var req DetectModeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -73,13 +73,13 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 	`, interfaceID).Scan(&agentID, &interfaceName, &listenPort)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query interface: %v", err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -93,7 +93,7 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 
 	if err != nil {
 		log.Printf("ERROR: Failed to count peers: %v", err)
-		http.Error(w, "Failed to analyze interface peers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to analyze interface peers", nil)
 		return
 	}
 
@@ -128,7 +128,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query interfaces: %v", err)
-		http.Error(w, "Failed to retrieve interfaces for backfill", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces for backfill", nil)
 		return
 	}
 	defer func() {

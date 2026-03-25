@@ -29,7 +29,7 @@ func handleListRouteAssignments(w http.ResponseWriter, r *http.Request, repo *Ro
 	assignments, err := repo.ListRouteAssignments(ctx, enabledOnly, targetType)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to list route assignments: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to list route assignments: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list route assignments", err)
 		return
 	}
 
@@ -48,14 +48,14 @@ func handleGetRouteAssignment(w http.ResponseWriter, r *http.Request, repo *Rout
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid route assignment ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid route assignment ID", nil)
 		return
 	}
 
 	assignment, err := repo.GetRouteAssignmentByID(ctx, id)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get route assignment %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Route assignment not found: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Route assignment not found", err)
 		return
 	}
 
@@ -72,18 +72,18 @@ func handleCreateRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 
 	var assignment RouteAssignment
 	if err := json.NewDecoder(r.Body).Decode(&assignment); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
 	if err := validateRouteAssignmentInput(&assignment); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
 	if err := repo.CreateRouteAssignment(ctx, &assignment); err != nil {
 		log.Printf("[RoutingAPI] Failed to create route assignment: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to create route assignment: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create route assignment", err)
 		return
 	}
 
@@ -128,27 +128,27 @@ func handleUpdateRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 
 	id, err := parseRouteAssignmentID(r)
 	if err != nil {
-		http.Error(w, "Invalid route assignment ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid route assignment ID", nil)
 		return
 	}
 
 	oldAssignment, err := repo.GetRouteAssignmentByID(ctx, id)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get old route assignment %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Route assignment not found: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Route assignment not found", err)
 		return
 	}
 
 	var assignment RouteAssignment
 	if err := json.NewDecoder(r.Body).Decode(&assignment); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
 	assignment.ID = id
 	if err := repo.UpdateRouteAssignment(ctx, &assignment); err != nil {
 		log.Printf("[RoutingAPI] Failed to update route assignment %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to update route assignment: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update route assignment", err)
 		return
 	}
 
@@ -196,7 +196,7 @@ func handleEnableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 	vars := mux.Vars(r)
 	id, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid route assignment ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid route assignment ID", nil)
 		return
 	}
 
@@ -204,13 +204,13 @@ func handleEnableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 	assignment, err := repo.GetRouteAssignmentByID(ctx, id)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get route assignment %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to get route assignment: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Failed to get route assignment", err)
 		return
 	}
 
 	if err := repo.EnableRouteAssignment(ctx, id); err != nil {
 		log.Printf("[RoutingAPI] Failed to enable route assignment %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to enable route assignment: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to enable route assignment", err)
 		return
 	}
 
@@ -243,14 +243,14 @@ func handleDisableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *
 
 	id, err := parseRouteAssignmentID(r)
 	if err != nil {
-		http.Error(w, "Invalid route assignment ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid route assignment ID", nil)
 		return
 	}
 
 	assignment, err := repo.GetRouteAssignmentByID(ctx, id)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get route assignment %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to get route assignment: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Failed to get route assignment", err)
 		return
 	}
 
@@ -258,7 +258,7 @@ func handleDisableRouteAssignment(w http.ResponseWriter, r *http.Request, repo *
 
 	if err := repo.DisableRouteAssignment(ctx, id); err != nil {
 		log.Printf("[RoutingAPI] Failed to disable route assignment %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to disable route assignment: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to disable route assignment", err)
 		return
 	}
 
@@ -300,14 +300,14 @@ func handleDeleteRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 
 	id, err := parseRouteAssignmentID(r)
 	if err != nil {
-		http.Error(w, "Invalid route assignment ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid route assignment ID", nil)
 		return
 	}
 
 	assignment, err := repo.GetRouteAssignmentByID(ctx, id)
 	if err != nil {
 		log.Printf("[RoutingAPI] Failed to get route assignment %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to get route assignment: %v", err), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Failed to get route assignment", err)
 		return
 	}
 
@@ -315,7 +315,7 @@ func handleDeleteRouteAssignment(w http.ResponseWriter, r *http.Request, repo *R
 
 	if err := repo.DeleteRouteAssignment(ctx, id); err != nil {
 		log.Printf("[RoutingAPI] Failed to delete route assignment %s: %v", id, err)
-		http.Error(w, fmt.Sprintf("Failed to delete route assignment: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete route assignment", err)
 		return
 	}
 

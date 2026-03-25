@@ -70,7 +70,7 @@ func (g *Gateway) HandleListOpenVPNOverlayProviders(w http.ResponseWriter, r *ht
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to list OpenVPN overlay providers: %v", err)
-		http.Error(w, "Failed to list providers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list providers", nil)
 		return
 	}
 
@@ -82,20 +82,20 @@ func (g *Gateway) HandleListOpenVPNOverlayProviders(w http.ResponseWriter, r *ht
 		activeExits, _ := exitRepo.CountActiveByProvider(ctx, p.ID)
 
 		response = append(response, map[string]interface{}{
-			"id":            p.ID,
-			"agent_id":      p.AgentID,
-			"name":          p.Name,
-			"description":   p.Description,
-			"provider_type": p.ProviderType.String(),
-			"auth_type":     p.AuthType.String(),
+			"id":             p.ID,
+			"agent_id":       p.AgentID,
+			"name":           p.Name,
+			"description":    p.Description,
+			"provider_type":  p.ProviderType.String(),
+			"auth_type":      p.AuthType.String(),
 			"default_cipher": p.DefaultCipher,
-			"default_auth":  p.DefaultAuth,
-			"use_dco":       p.UseDCO,
-			"enabled":       p.Enabled,
-			"total_exits":   totalExits,
-			"active_exits":  activeExits,
-			"created_at":    p.CreatedAt,
-			"updated_at":    p.UpdatedAt,
+			"default_auth":   p.DefaultAuth,
+			"use_dco":        p.UseDCO,
+			"enabled":        p.Enabled,
+			"total_exits":    totalExits,
+			"active_exits":   activeExits,
+			"created_at":     p.CreatedAt,
+			"updated_at":     p.UpdatedAt,
 		})
 	}
 
@@ -110,7 +110,7 @@ func (g *Gateway) HandleGetOpenVPNOverlayProvider(w http.ResponseWriter, r *http
 	vars := mux.Vars(r)
 	providerID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
@@ -121,11 +121,11 @@ func (g *Gateway) HandleGetOpenVPNOverlayProvider(w http.ResponseWriter, r *http
 	provider, err := repo.GetByID(ctx, providerID)
 	if err != nil {
 		if err.Error() == "provider not found" {
-			http.Error(w, "Provider not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to get OpenVPN overlay provider: %v", err)
-		http.Error(w, "Failed to get provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get provider", nil)
 		return
 	}
 
@@ -136,27 +136,27 @@ func (g *Gateway) HandleGetOpenVPNOverlayProvider(w http.ResponseWriter, r *http
 
 	g.respondJSON(w, map[string]interface{}{
 		"provider": map[string]interface{}{
-			"id":            provider.ID,
-			"agent_id":      provider.AgentID,
-			"name":          provider.Name,
-			"description":   provider.Description,
-			"provider_type": provider.ProviderType.String(),
-			"auth_type":     provider.AuthType.String(),
-			"has_ca":        provider.CACertificate != "",
+			"id":              provider.ID,
+			"agent_id":        provider.AgentID,
+			"name":            provider.Name,
+			"description":     provider.Description,
+			"provider_type":   provider.ProviderType.String(),
+			"auth_type":       provider.AuthType.String(),
+			"has_ca":          provider.CACertificate != "",
 			"has_client_cert": provider.ClientCertificate != nil && *provider.ClientCertificate != "",
-			"has_tls_auth":  provider.TLSAuthKey != nil && *provider.TLSAuthKey != "",
-			"has_tls_crypt": provider.TLSCryptKey != nil && *provider.TLSCryptKey != "",
-			"has_userpass":  provider.AuthUsername != nil && *provider.AuthUsername != "",
-			"default_cipher": provider.DefaultCipher,
-			"default_auth":  provider.DefaultAuth,
-			"use_dco":       provider.UseDCO,
-			"extra_options": provider.ExtraOptions,
-			"enabled":       provider.Enabled,
-			"total_exits":   totalExits,
-			"active_exits":  activeExits,
-			"created_at":    provider.CreatedAt,
-			"updated_at":    provider.UpdatedAt,
-			"created_by":    provider.CreatedBy,
+			"has_tls_auth":    provider.TLSAuthKey != nil && *provider.TLSAuthKey != "",
+			"has_tls_crypt":   provider.TLSCryptKey != nil && *provider.TLSCryptKey != "",
+			"has_userpass":    provider.AuthUsername != nil && *provider.AuthUsername != "",
+			"default_cipher":  provider.DefaultCipher,
+			"default_auth":    provider.DefaultAuth,
+			"use_dco":         provider.UseDCO,
+			"extra_options":   provider.ExtraOptions,
+			"enabled":         provider.Enabled,
+			"total_exits":     totalExits,
+			"active_exits":    activeExits,
+			"created_at":      provider.CreatedAt,
+			"updated_at":      provider.UpdatedAt,
+			"created_by":      provider.CreatedBy,
 		},
 	})
 }
@@ -165,12 +165,12 @@ func (g *Gateway) HandleGetOpenVPNOverlayProvider(w http.ResponseWriter, r *http
 func (g *Gateway) HandleCreateOpenVPNOverlayProvider(w http.ResponseWriter, r *http.Request) {
 	var req OpenVPNOverlayProviderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.AgentID == "" || req.Name == "" {
-		http.Error(w, "agent_id and name are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id and name are required", nil)
 		return
 	}
 
@@ -192,7 +192,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 		userEmail,
 	)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Validation failed: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Validation failed", err)
 		return
 	}
 
@@ -248,7 +248,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 
 	if err := manager.CreateProvider(ctx, provider); err != nil {
 		log.Printf("ERROR: Failed to create OpenVPN overlay provider: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to create provider: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create provider", err)
 		return
 	}
 
@@ -266,13 +266,13 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 	vars := mux.Vars(r)
 	providerID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
 	var req OpenVPNOverlayProviderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -283,10 +283,10 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 	provider, err := repo.GetByID(ctx, providerID)
 	if err != nil {
 		if err.Error() == "provider not found" {
-			http.Error(w, "Provider not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 			return
 		}
-		http.Error(w, "Failed to get provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get provider", nil)
 		return
 	}
 
@@ -344,7 +344,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 
 	if err := repo.Update(ctx, provider); err != nil {
 		log.Printf("ERROR: Failed to update OpenVPN overlay provider: %v", err)
-		http.Error(w, "Failed to update provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update provider", nil)
 		return
 	}
 
@@ -361,7 +361,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 	vars := mux.Vars(r)
 	providerID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
@@ -374,7 +374,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 
 	if err := manager.DeleteProvider(ctx, providerID); err != nil {
 		log.Printf("ERROR: Failed to delete OpenVPN overlay provider: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to delete provider: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete provider", err)
 		return
 	}
 
@@ -391,7 +391,7 @@ func (g *Gateway) HandleToggleOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 	vars := mux.Vars(r)
 	providerID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
@@ -399,7 +399,7 @@ func (g *Gateway) HandleToggleOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 		Enabled bool `json:"enabled"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -409,7 +409,7 @@ func (g *Gateway) HandleToggleOpenVPNOverlayProvider(w http.ResponseWriter, r *h
 	repo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
 	if err := repo.SetEnabled(ctx, providerID, req.Enabled); err != nil {
 		log.Printf("ERROR: Failed to toggle OpenVPN overlay provider: %v", err)
-		http.Error(w, "Failed to toggle provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to toggle provider", nil)
 		return
 	}
 
@@ -460,7 +460,7 @@ func (g *Gateway) HandleListOpenVPNOverlayExits(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	providerID, err := strconv.Atoi(vars["provider_id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
@@ -487,7 +487,7 @@ func (g *Gateway) HandleListOpenVPNOverlayExits(w http.ResponseWriter, r *http.R
 
 	if err != nil {
 		log.Printf("ERROR: Failed to list OpenVPN overlay exits: %v", err)
-		http.Error(w, "Failed to list exits", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list exits", nil)
 		return
 	}
 
@@ -521,7 +521,7 @@ func (g *Gateway) HandleGetOpenVPNOverlayExit(w http.ResponseWriter, r *http.Req
 	vars := mux.Vars(r)
 	exitID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
@@ -532,11 +532,11 @@ func (g *Gateway) HandleGetOpenVPNOverlayExit(w http.ResponseWriter, r *http.Req
 	exit, err := repo.GetByID(ctx, exitID)
 	if err != nil {
 		if err.Error() == "exit not found" {
-			http.Error(w, "Exit not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to get OpenVPN overlay exit: %v", err)
-		http.Error(w, "Failed to get exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get exit", nil)
 		return
 	}
 
@@ -558,7 +558,7 @@ func (g *Gateway) HandleGetOpenVPNOverlayExit(w http.ResponseWriter, r *http.Req
 func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.Request) {
 	var req OpenVPNOverlayExitRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -569,26 +569,26 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	}
 
 	if req.ProviderID <= 0 || req.ExitName == "" || serverHostname == "" {
-		http.Error(w, "provider_id, exit_name, and server_hostname (or remote_host) are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "provider_id, exit_name, and server_hostname (or remote_host) are required", nil)
 		return
 	}
 
 	// Validate exit name for namespace-safe characters (same as WireGuard peer validation)
 	// Exit names are used in namespace naming: ns-ovpn-{exit_name}
 	if strings.ContainsAny(req.ExitName, "<>\"'\\;&|`$(){}[] ") {
-		http.Error(w, "exit_name contains invalid characters (spaces and special characters not allowed)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_name contains invalid characters (spaces and special characters not allowed)", nil)
 		return
 	}
 
 	// Validate against placeholder patterns
 	if exitNamePlaceholderPattern.MatchString(req.ExitName) {
-		http.Error(w, "exit_name appears to be a placeholder - please provide a meaningful name", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_name appears to be a placeholder - please provide a meaningful name", nil)
 		return
 	}
 
 	// Validate naming convention compliance (alphanumeric, dash, underscore only)
 	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(req.ExitName) {
-		http.Error(w, "exit_name must contain only letters, numbers, dashes, and underscores", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_name must contain only letters, numbers, dashes, and underscores", nil)
 		return
 	}
 
@@ -611,7 +611,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	// Create exit entity
 	exit, err := entities.NewOpenVPNOverlayExit(req.ProviderID, req.ExitName, serverHostname, port, protocol)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Validation failed: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Validation failed", err)
 		return
 	}
 
@@ -621,7 +621,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	}
 	if req.ServerIP != "" {
 		if err := exit.SetServerIP(req.ServerIP); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid server_ip: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid server_ip", err)
 			return
 		}
 	}
@@ -638,13 +638,13 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	}
 	if req.CountryCode != "" {
 		if err := exit.SetGeoLocation(req.CountryCode, req.CountryName, req.City, req.Region, req.Latitude, req.Longitude); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid geo location: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid geo location", err)
 			return
 		}
 	}
 	if req.Weight > 0 {
 		if err := exit.SetWeight(req.Weight); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid weight: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid weight", err)
 			return
 		}
 	}
@@ -659,7 +659,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		encryptedPassword, err := g.agentKeyManager.EncryptKey(req.AuthPassword)
 		if err != nil {
 			log.Printf("ERROR: Failed to encrypt exit auth password: %v", err)
-			http.Error(w, "Failed to encrypt credentials", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
 			return
 		}
 		exit.AuthPasswordEncrypted = &encryptedPassword
@@ -689,7 +689,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 
 	if err := manager.CreateExit(ctx, exit); err != nil {
 		log.Printf("ERROR: Failed to create OpenVPN overlay exit: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to create exit: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create exit", err)
 		return
 	}
 
@@ -707,13 +707,13 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	vars := mux.Vars(r)
 	exitID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
 	var req OpenVPNOverlayExitRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -724,10 +724,10 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	exit, err := repo.GetByID(ctx, exitID)
 	if err != nil {
 		if err.Error() == "exit not found" {
-			http.Error(w, "Exit not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 			return
 		}
-		http.Error(w, "Failed to get exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get exit", nil)
 		return
 	}
 
@@ -743,21 +743,21 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
 		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
 		if err != nil {
-			http.Error(w, "Provider not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 			return
 		}
 
 		// Get agent connection
 		agent := g.GetAgentByID(provider.AgentID)
 		if agent == nil {
-			http.Error(w, "Agent not connected - cannot rename exit (name change requires agent)", http.StatusServiceUnavailable)
+			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename exit (name change requires agent)", nil)
 			return
 		}
 
 		// Check if new name already exists for this provider
 		_, err = repo.GetByProviderAndName(ctx, exit.ProviderID, renameReq.NewExitName)
 		if err == nil {
-			http.Error(w, "An exit with this name already exists for this provider", http.StatusConflict)
+			respondWithError(w, http.StatusConflict, "An exit with this name already exists for this provider", nil)
 			return
 		}
 
@@ -816,7 +816,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		response, err := g.sendCommandWithTimeout(agent, commandMsg, 45*time.Second)
 		if err != nil {
 			log.Printf("ERROR: Failed to communicate with agent for rename: %v", err)
-			http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
 			return
 		}
 
@@ -827,7 +827,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 				log.Printf("INFO: Exit %d has no namespace to rename (inactive), proceeding with DB update only", exitID)
 			} else {
 				log.Printf("ERROR: Agent rename failed: %s", errorMsg)
-				http.Error(w, fmt.Sprintf("Rename failed: %s", errorMsg), http.StatusInternalServerError)
+				respondWithError(w, http.StatusInternalServerError, "Rename failed: "+errorMsg, nil)
 				return
 			}
 		} else {
@@ -841,7 +841,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 
 		if err := repo.Update(ctx, exit); err != nil {
 			log.Printf("ERROR: Failed to update exit in database after successful rename: %v", err)
-			http.Error(w, "Agent rename succeeded but database update failed", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Agent rename succeeded but database update failed", nil)
 			return
 		}
 
@@ -870,7 +870,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	}
 	if req.ServerIP != "" {
 		if err := exit.SetServerIP(req.ServerIP); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid server_ip: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid server_ip", err)
 			return
 		}
 	}
@@ -885,13 +885,13 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	}
 	if req.CountryCode != "" {
 		if err := exit.SetGeoLocation(req.CountryCode, req.CountryName, req.City, req.Region, req.Latitude, req.Longitude); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid geo location: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid geo location", err)
 			return
 		}
 	}
 	if req.Weight > 0 {
 		if err := exit.SetWeight(req.Weight); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid weight: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid weight", err)
 			return
 		}
 	}
@@ -906,7 +906,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		encryptedPassword, err := g.agentKeyManager.EncryptKey(req.AuthPassword)
 		if err != nil {
 			log.Printf("ERROR: Failed to encrypt exit auth password: %v", err)
-			http.Error(w, "Failed to encrypt credentials", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to encrypt credentials", nil)
 			return
 		}
 		exit.AuthPasswordEncrypted = &encryptedPassword
@@ -922,7 +922,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 
 	if err := repo.Update(ctx, exit); err != nil {
 		log.Printf("ERROR: Failed to update OpenVPN overlay exit: %v", err)
-		http.Error(w, "Failed to update exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update exit", nil)
 		return
 	}
 
@@ -984,7 +984,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	vars := mux.Vars(r)
 	exitID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
@@ -999,11 +999,11 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	exit, err := exitRepo.GetByID(ctx, exitID)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
-			http.Error(w, "Exit not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to fetch exit %d: %v", exitID, err)
-		http.Error(w, "Failed to fetch exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch exit", nil)
 		return
 	}
 
@@ -1012,13 +1012,13 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
 		if err != nil {
 			log.Printf("ERROR: Failed to fetch provider for exit %d: %v", exitID, err)
-			http.Error(w, "Failed to fetch provider", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to fetch provider", nil)
 			return
 		}
 
 		agent := g.GetAgentByID(provider.AgentID)
 		if agent == nil {
-			http.Error(w, "Agent not connected - cannot deactivate active exit for deletion", http.StatusServiceUnavailable)
+			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot deactivate active exit for deletion", nil)
 			return
 		}
 
@@ -1043,7 +1043,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
 		if err != nil {
 			log.Printf("ERROR: Failed to deactivate exit %d before deletion: %v", exitID, err)
-			http.Error(w, fmt.Sprintf("Failed to deactivate exit: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to deactivate exit", err)
 			return
 		}
 
@@ -1051,7 +1051,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 		if !success {
 			errorMsg, _ := response.Data["error"].(string)
 			log.Printf("ERROR: Agent failed to deactivate exit %d: %s", exitID, errorMsg)
-			http.Error(w, fmt.Sprintf("Failed to deactivate exit: %s", errorMsg), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to deactivate exit: "+errorMsg, nil)
 			return
 		}
 
@@ -1083,7 +1083,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	// Now delete the exit from database
 	if err := exitRepo.Delete(ctx, exitID); err != nil {
 		log.Printf("ERROR: Failed to delete OpenVPN overlay exit %d: %v", exitID, err)
-		http.Error(w, fmt.Sprintf("Failed to delete exit: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete exit", err)
 		return
 	}
 
@@ -1106,17 +1106,17 @@ type MultiDeleteOpenVPNExitsRequest struct {
 func (g *Gateway) HandleMultiDeleteOpenVPNOverlayExits(w http.ResponseWriter, r *http.Request) {
 	var req MultiDeleteOpenVPNExitsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if len(req.ExitIDs) == 0 {
-		http.Error(w, "No exit IDs provided", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "No exit IDs provided", nil)
 		return
 	}
 
 	if len(req.ExitIDs) > 100 {
-		http.Error(w, "Cannot delete more than 100 exits at once", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Cannot delete more than 100 exits at once", nil)
 		return
 	}
 
@@ -1288,7 +1288,7 @@ func (g *Gateway) HandleActivateOpenVPNOverlayExit(w http.ResponseWriter, r *htt
 	vars := mux.Vars(r)
 	exitID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
@@ -1299,21 +1299,21 @@ func (g *Gateway) HandleActivateOpenVPNOverlayExit(w http.ResponseWriter, r *htt
 	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
 	exit, err := exitRepo.GetByID(ctx, exitID)
 	if err != nil {
-		http.Error(w, "Exit not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 		return
 	}
 
 	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
 	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
 	if err != nil {
-		http.Error(w, "Provider not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
 
 	// Get agent connection
 	agent := g.GetAgentByID(provider.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -1352,7 +1352,7 @@ func (g *Gateway) HandleActivateOpenVPNOverlayExit(w http.ResponseWriter, r *htt
 	// Generate OpenVPN configuration content
 	configContent := g.generateOpenVPNOverlayConfig(exit, provider)
 	if configContent == "" {
-		http.Error(w, "Failed to generate OpenVPN configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate OpenVPN configuration", nil)
 		return
 	}
 
@@ -1386,14 +1386,14 @@ func (g *Gateway) HandleActivateOpenVPNOverlayExit(w http.ResponseWriter, r *htt
 
 	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
 		return
 	}
 
 	success, _ := response.Data["success"].(bool)
 	if !success {
 		errorMsg, _ := response.Data["error"].(string)
-		http.Error(w, fmt.Sprintf("Activation failed: %s", errorMsg), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Activation failed: "+errorMsg, nil)
 		return
 	}
 
@@ -1415,7 +1415,7 @@ func (g *Gateway) HandleDeactivateOpenVPNOverlayExit(w http.ResponseWriter, r *h
 	vars := mux.Vars(r)
 	exitID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
@@ -1426,21 +1426,21 @@ func (g *Gateway) HandleDeactivateOpenVPNOverlayExit(w http.ResponseWriter, r *h
 	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
 	exit, err := exitRepo.GetByID(ctx, exitID)
 	if err != nil {
-		http.Error(w, "Exit not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 		return
 	}
 
 	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
 	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
 	if err != nil {
-		http.Error(w, "Provider not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
 
 	// Get agent connection
 	agent := g.GetAgentByID(provider.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -1461,14 +1461,14 @@ func (g *Gateway) HandleDeactivateOpenVPNOverlayExit(w http.ResponseWriter, r *h
 
 	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
 		return
 	}
 
 	success, _ := response.Data["success"].(bool)
 	if !success {
 		errorMsg, _ := response.Data["error"].(string)
-		http.Error(w, fmt.Sprintf("Deactivation failed: %s", errorMsg), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Deactivation failed: "+errorMsg, nil)
 		return
 	}
 
@@ -1490,7 +1490,7 @@ func (g *Gateway) HandleGetOpenVPNOverlayExitStatus(w http.ResponseWriter, r *ht
 	vars := mux.Vars(r)
 	exitID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
@@ -1501,14 +1501,14 @@ func (g *Gateway) HandleGetOpenVPNOverlayExitStatus(w http.ResponseWriter, r *ht
 	exitRepo := persistence.NewPostgresOpenVPNOverlayExitRepository(g.dbManager.GetDB())
 	exit, err := exitRepo.GetByID(ctx, exitID)
 	if err != nil {
-		http.Error(w, "Exit not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 		return
 	}
 
 	providerRepo := persistence.NewPostgresOpenVPNOverlayProviderRepository(g.dbManager.GetDB())
 	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
 	if err != nil {
-		http.Error(w, "Provider not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
 
@@ -1517,11 +1517,11 @@ func (g *Gateway) HandleGetOpenVPNOverlayExitStatus(w http.ResponseWriter, r *ht
 	if agent == nil {
 		// Return database status if agent not connected
 		g.respondJSON(w, map[string]interface{}{
-			"exit_id":       exit.ID,
-			"exit_name":     exit.ExitName,
-			"is_active":     exit.IsActive,
-			"health_status": exit.HealthStatus.String(),
-			"latency_ms":    exit.LatencyMs,
+			"exit_id":         exit.ID,
+			"exit_name":       exit.ExitName,
+			"is_active":       exit.IsActive,
+			"health_status":   exit.HealthStatus.String(),
+			"latency_ms":      exit.LatencyMs,
 			"agent_connected": false,
 		})
 		return
@@ -1545,13 +1545,13 @@ func (g *Gateway) HandleGetOpenVPNOverlayExitStatus(w http.ResponseWriter, r *ht
 	if err != nil {
 		// Return database status on agent error
 		g.respondJSON(w, map[string]interface{}{
-			"exit_id":       exit.ID,
-			"exit_name":     exit.ExitName,
-			"is_active":     exit.IsActive,
-			"health_status": exit.HealthStatus.String(),
-			"latency_ms":    exit.LatencyMs,
+			"exit_id":         exit.ID,
+			"exit_name":       exit.ExitName,
+			"is_active":       exit.IsActive,
+			"health_status":   exit.HealthStatus.String(),
+			"latency_ms":      exit.LatencyMs,
 			"agent_connected": true,
-			"agent_error":   err.Error(),
+			"agent_error":     err.Error(),
 		})
 		return
 	}
@@ -1574,24 +1574,24 @@ func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	vars := mux.Vars(r)
 	exitID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
 	var req RenameOpenVPNExitRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.NewExitName == "" {
-		http.Error(w, "new_exit_name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "new_exit_name is required", nil)
 		return
 	}
 
 	// Validate exit name for namespace-safe characters
 	if strings.ContainsAny(req.NewExitName, "<>\"'\\;&|`$(){}[] ") {
-		http.Error(w, "new_exit_name contains invalid characters (spaces and special characters not allowed)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "new_exit_name contains invalid characters (spaces and special characters not allowed)", nil)
 		return
 	}
 
@@ -1606,11 +1606,11 @@ func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	exit, err := exitRepo.GetByID(ctx, exitID)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
-			http.Error(w, "Exit not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to fetch exit %d: %v", exitID, err)
-		http.Error(w, "Failed to fetch exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to fetch exit", nil)
 		return
 	}
 
@@ -1618,28 +1618,28 @@ func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 
 	// Check if new name is same as old
 	if oldExitName == req.NewExitName {
-		http.Error(w, "New exit name is same as current name", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "New exit name is same as current name", nil)
 		return
 	}
 
 	// Check if new name already exists for this provider
 	_, err = exitRepo.GetByProviderAndName(ctx, exit.ProviderID, req.NewExitName)
 	if err == nil {
-		http.Error(w, "An exit with this name already exists for this provider", http.StatusConflict)
+		respondWithError(w, http.StatusConflict, "An exit with this name already exists for this provider", nil)
 		return
 	}
 
 	// Get provider for agent info
 	provider, err := providerRepo.GetByID(ctx, exit.ProviderID)
 	if err != nil {
-		http.Error(w, "Provider not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
 
 	// Get agent connection
 	agent := g.GetAgentByID(provider.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected - cannot rename exit", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename exit", nil)
 		return
 	}
 
@@ -1700,7 +1700,7 @@ func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	response, err := g.sendCommandWithTimeout(agent, commandMsg, 45*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to communicate with agent for rename: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
 		return
 	}
 
@@ -1712,7 +1712,7 @@ func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 			log.Printf("INFO: Exit %d has no namespace to rename (inactive), proceeding with DB update only", exitID)
 		} else {
 			log.Printf("ERROR: Agent rename failed: %s", errorMsg)
-			http.Error(w, fmt.Sprintf("Rename failed: %s", errorMsg), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Rename failed: "+errorMsg, nil)
 			return
 		}
 	} else {
@@ -1727,7 +1727,7 @@ func (g *Gateway) HandleRenameOpenVPNOverlayExit(w http.ResponseWriter, r *http.
 	if err := exitRepo.Update(ctx, exit); err != nil {
 		log.Printf("ERROR: Failed to update exit in database after successful rename: %v", err)
 		// Note: The agent has already renamed - this is a partial failure
-		http.Error(w, "Agent rename succeeded but database update failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Agent rename succeeded but database update failed", nil)
 		return
 	}
 
@@ -1982,7 +1982,7 @@ func (g *Gateway) HandleGetOpenVPNOverlayExitHistory(w http.ResponseWriter, r *h
 	providers, err := providerRepo.ListAll(ctx)
 	if err != nil {
 		log.Printf("ERROR: Failed to get OpenVPN overlay providers: %v", err)
-		http.Error(w, "Failed to get providers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get providers", nil)
 		return
 	}
 

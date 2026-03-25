@@ -97,7 +97,7 @@ func (h *SystemUpdatesAPIHandler) HandleCheckUpdates(w http.ResponseWriter, r *h
 	log.Printf("[SystemUpdates] Detected package manager: %s", pm)
 
 	if pm == GatewayPMUnknown {
-		http.Error(w, "No supported package manager found (apt, pacman, dnf, yum, zypper, apk)", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "No supported package manager found (apt, pacman, dnf, yum, zypper, apk)", nil)
 		return
 	}
 
@@ -112,7 +112,7 @@ func (h *SystemUpdatesAPIHandler) HandleCheckUpdates(w http.ResponseWriter, r *h
 	// Get upgradable packages
 	packages, err := getGatewayUpgradablePackages(pm)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to check updates: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to check updates", err)
 		return
 	}
 
@@ -142,7 +142,7 @@ func (h *SystemUpdatesAPIHandler) HandleUpgrade(w http.ResponseWriter, r *http.R
 
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "Streaming not supported", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Streaming not supported", nil)
 		return
 	}
 

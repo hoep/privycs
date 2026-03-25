@@ -59,7 +59,7 @@ func (g *Gateway) HandleGetOpenVPNInterfaces(w http.ResponseWriter, r *http.Requ
 	interfaces, total, err := repo.GetAll(r.Context(), filters)
 	if err != nil {
 		log.Printf("ERROR: Failed to get OpenVPN interfaces: %v", err)
-		http.Error(w, "Failed to retrieve interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
 		return
 	}
 
@@ -101,19 +101,19 @@ func (g *Gateway) HandleGetOpenVPNInterface(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get OpenVPN interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -154,25 +154,25 @@ func (g *Gateway) HandleGetOpenVPNInterface(w http.ResponseWriter, r *http.Reque
 func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Request) {
 	var req OpenVPNInterfaceCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.AgentID == "" || req.InterfaceName == "" {
-		http.Error(w, "agent_id and interface_name are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id and interface_name are required", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	existing, _ := repo.GetByName(r.Context(), req.AgentID, req.InterfaceName)
 	if existing != nil {
-		http.Error(w, "Interface with this name already exists", http.StatusConflict)
+		respondWithError(w, http.StatusConflict, "Interface with this name already exists", nil)
 		return
 	}
 
@@ -180,7 +180,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	if req.InterfaceRole != "" && req.InterfaceMode != "" {
 		if statusCode, errMsg := validateOpenVPNRoleModeCombination(req); statusCode != 0 {
 			log.Printf("ERROR: OpenVPN Role+Mode validation failed: %s", errMsg)
-			http.Error(w, errMsg, statusCode)
+			respondWithError(w, statusCode, errMsg, nil)
 			return
 		}
 	}
@@ -229,17 +229,17 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			Timestamp: time.Now(),
 			RequestID: uuid.New().String(),
 			Data: map[string]interface{}{
-				"interface_name": req.InterfaceName,
-				"interface_type": req.InterfaceType,
-				"interface_role": req.InterfaceRole,
-				"interface_mode": req.InterfaceMode,
-				"listen_port":    req.ListenPort,
-				"protocol":       req.Protocol,
-				"server_network": req.ServerNetwork,
-				"push_dns":       resolvedDNS,
-				"cipher":         req.Cipher,
+				"interface_name":  req.InterfaceName,
+				"interface_type":  req.InterfaceType,
+				"interface_role":  req.InterfaceRole,
+				"interface_mode":  req.InterfaceMode,
+				"listen_port":     req.ListenPort,
+				"protocol":        req.Protocol,
+				"server_network":  req.ServerNetwork,
+				"push_dns":        resolvedDNS,
+				"cipher":          req.Cipher,
 				"use_existing_ca": true, // Tell agent to skip CA generation
-				"ca_id":          req.CAID,
+				"ca_id":           req.CAID,
 			},
 		}
 
@@ -247,7 +247,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second) // Faster without PKI generation
 		if err != nil {
 			log.Printf("ERROR: Failed to create interface on agent: %v", err)
-			http.Error(w, "Failed to create interface on agent: "+err.Error(), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to create interface on agent", err)
 			return
 		}
 
@@ -255,7 +255,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			if success, _ := resp.Data["success"].(bool); !success {
 				errMsg, _ := resp.Data["error"].(string)
 				log.Printf("ERROR: Agent reported failure: %s", errMsg)
-				http.Error(w, "Interface creation failed: "+errMsg, http.StatusInternalServerError)
+				respondWithError(w, http.StatusInternalServerError, "Interface creation failed: "+errMsg, nil)
 				return
 			}
 			// Extract any additional data from agent response
@@ -294,14 +294,14 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		resp, err := g.sendCommandWithTimeout(agent, msg, 120*time.Second) // PKI generation takes time
 		if err != nil {
 			log.Printf("ERROR: Failed to create interface on agent: %v", err)
-			http.Error(w, "Failed to create interface on agent: "+err.Error(), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to create interface on agent", err)
 			return
 		}
 
 		// Process agent response
 		if resp == nil || resp.Data == nil {
 			log.Printf("ERROR: Empty response from agent for interface creation")
-			http.Error(w, "Empty response from agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Empty response from agent", nil)
 			return
 		}
 
@@ -309,7 +309,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		if !success {
 			errMsg, _ := resp.Data["error"].(string)
 			log.Printf("ERROR: Agent reported failure: %s", errMsg)
-			http.Error(w, "Interface creation failed: "+errMsg, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Interface creation failed: "+errMsg, nil)
 			return
 		}
 
@@ -445,7 +445,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	created, err := repo.Create(r.Context(), dbReq)
 	if err != nil {
 		log.Printf("ERROR: Failed to create interface: %v", err)
-		http.Error(w, "Failed to create interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create interface", nil)
 		return
 	}
 
@@ -494,13 +494,13 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	var req OpenVPNInterfaceCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -508,7 +508,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	if req.InterfaceRole != "" && req.InterfaceMode != "" {
 		if statusCode, errMsg := validateOpenVPNRoleModeCombination(req); statusCode != 0 {
 			log.Printf("ERROR: OpenVPN Role+Mode validation failed: %s", errMsg)
-			http.Error(w, errMsg, statusCode)
+			respondWithError(w, statusCode, errMsg, nil)
 			return
 		}
 	}
@@ -516,12 +516,12 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	existing, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -669,7 +669,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	updated, err := repo.Update(r.Context(), id, updateReq)
 	if err != nil {
 		log.Printf("ERROR: Failed to update interface: %v", err)
-		http.Error(w, "Failed to update interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update interface", nil)
 		return
 	}
 
@@ -691,18 +691,18 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -728,7 +728,7 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 
 	if err := repo.Delete(r.Context(), id); err != nil {
 		log.Printf("ERROR: Failed to delete interface: %v", err)
-		http.Error(w, "Failed to delete interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete interface", nil)
 		return
 	}
 
@@ -1089,18 +1089,18 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		InterfaceMode string `json:"interface_mode,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.AgentID == "" || req.InterfaceName == "" {
-		http.Error(w, "agent_id and interface_name are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id and interface_name are required", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -1108,7 +1108,7 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	repo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	existing, _ := repo.GetByName(r.Context(), req.AgentID, req.InterfaceName)
 	if existing != nil {
-		http.Error(w, "Interface already exists in database", http.StatusConflict)
+		respondWithError(w, http.StatusConflict, "Interface already exists in database", nil)
 		return
 	}
 
@@ -1127,13 +1127,13 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to get PKI data from agent: %v", err)
-		http.Error(w, "Failed to get PKI data from agent: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get PKI data from agent", err)
 		return
 	}
 
 	if resp == nil || resp.Data == nil {
 		log.Printf("ERROR: Empty response from agent")
-		http.Error(w, "Empty response from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Empty response from agent", nil)
 		return
 	}
 
@@ -1141,14 +1141,14 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	if !success {
 		errMsg, _ := resp.Data["error"].(string)
 		log.Printf("ERROR: Agent reported failure: %s", errMsg)
-		http.Error(w, "Failed to read PKI data: "+errMsg, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to read PKI data: "+errMsg, nil)
 		return
 	}
 
 	result, ok := resp.Data["result"].(map[string]interface{})
 	if !ok {
 		log.Printf("ERROR: Invalid result format from agent")
-		http.Error(w, "Invalid response format from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Invalid response format from agent", nil)
 		return
 	}
 
@@ -1167,7 +1167,7 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	isRunning, _ := result["is_running"].(bool)
 
 	if caCert == "" || caKey == "" {
-		http.Error(w, "CA certificate or key not found on agent", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "CA certificate or key not found on agent", nil)
 		return
 	}
 
@@ -1195,7 +1195,7 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	createdCA, err := caRepo.Create(r.Context(), caReq)
 	if err != nil {
 		log.Printf("ERROR: Failed to create CA: %v", err)
-		http.Error(w, "Failed to create CA: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create CA", err)
 		return
 	}
 	log.Printf("INFO: Created CA %d (%s) for interface %s", createdCA.ID, caName, req.InterfaceName)
@@ -1269,7 +1269,7 @@ func (g *Gateway) HandleImportOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		log.Printf("ERROR: Failed to create interface: %v", err)
 		// Rollback CA creation
 		_ = caRepo.Delete(r.Context(), createdCA.ID)
-		http.Error(w, "Failed to create interface: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create interface", err)
 		return
 	}
 

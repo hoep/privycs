@@ -73,7 +73,7 @@ func (h *WebPKIAPIHandler) HandleTrustPackageDownload(w http.ResponseWriter, r *
 	ca, err := GetOrCreateWebCA(ctx, db)
 	if err != nil {
 		logger.Error("Web PKI: failed to get/create CA for trust package: %v", err)
-		http.Error(w, "Failed to generate trust package", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate trust package", nil)
 		return
 	}
 
@@ -81,7 +81,7 @@ func (h *WebPKIAPIHandler) HandleTrustPackageDownload(w http.ResponseWriter, r *
 	settings, err := GetGlobalDNSSettings(ctx, db)
 	if err != nil {
 		logger.Error("Web PKI: failed to get DNS settings for trust package: %v", err)
-		http.Error(w, "Failed to generate trust package", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate trust package", nil)
 		return
 	}
 
@@ -120,13 +120,13 @@ func (h *WebPKIAPIHandler) HandleTrustPackageDownload(w http.ResponseWriter, r *
 		filename = "privycs-web-ca.pem"
 
 	default:
-		http.Error(w, "Unknown platform", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Unknown platform", nil)
 		return
 	}
 
 	if err != nil {
 		logger.Error("Web PKI: failed to generate %s trust package: %v", platform, err)
-		http.Error(w, "Failed to generate trust package", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate trust package", nil)
 		return
 	}
 
@@ -158,9 +158,9 @@ func (h *WebPKIAPIHandler) HandleWebCAStatus(w http.ResponseWriter, r *http.Requ
 	if ca == nil {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success":    true,
-			"ca_exists":  false,
-			"message":    "No Web CA exists yet. It will be created when you save DNS settings.",
+			"success":   true,
+			"ca_exists": false,
+			"message":   "No Web CA exists yet. It will be created when you save DNS settings.",
 		})
 		return
 	}

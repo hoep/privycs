@@ -25,7 +25,7 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 	// Decode and validate raw metrics data
 	rawData, err := g.decodeAndValidateMetricsRequest(r, agentID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -33,7 +33,7 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 	req, err := g.convertRawMetricsToStruct(rawData, agentID)
 	if err != nil {
 		log.Printf("ERROR: Failed to convert metrics data: %v", err)
-		http.Error(w, "Failed to process metrics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to process metrics", nil)
 		return
 	}
 
@@ -41,7 +41,7 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.RecordMetrics(req); err != nil {
 		log.Printf("ERROR: Failed to record CrowdSec metrics for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to record metrics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to record metrics", nil)
 		return
 	}
 
@@ -99,7 +99,7 @@ func (g *Gateway) handleReportCrowdSecAlert(w http.ResponseWriter, r *http.Reque
 	// Accept raw JSON map from cscli alerts list -o json
 	var rawAlert map[string]interface{}
 	if err := json.NewDecoder(r.Body).Decode(&rawAlert); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -110,7 +110,7 @@ func (g *Gateway) handleReportCrowdSecAlert(w http.ResponseWriter, r *http.Reque
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.CreateAlert(alert); err != nil {
 		log.Printf("ERROR: Failed to create CrowdSec alert for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to create alert", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create alert", nil)
 		return
 	}
 
@@ -235,7 +235,7 @@ func (g *Gateway) handleReportCrowdSecDecision(w http.ResponseWriter, r *http.Re
 
 	var req CrowdSecDecision
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -246,7 +246,7 @@ func (g *Gateway) handleReportCrowdSecDecision(w http.ResponseWriter, r *http.Re
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.CreateDecision(&req); err != nil {
 		log.Printf("ERROR: Failed to create CrowdSec decision for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to create decision", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create decision", nil)
 		return
 	}
 

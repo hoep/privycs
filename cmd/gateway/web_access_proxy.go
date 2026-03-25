@@ -39,7 +39,7 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	resource := h.repo.GetResourceByHost(host)
 	if resource == nil {
 		// Not a known web access host - return 404
-		http.Error(w, "Not Found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Not Found", nil)
 		return
 	}
 
@@ -69,13 +69,13 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 
 	// Check MFA requirement
 	if resource.RequireMFA && !claims.MFAVerified {
-		http.Error(w, "MFA verification required", http.StatusForbidden)
+		respondWithError(w, http.StatusForbidden, "MFA verification required", nil)
 		return
 	}
 
 	// Check ACL (allowed users/groups)
 	if !h.isUserAllowed(claims, resource) {
-		http.Error(w, "Access denied", http.StatusForbidden)
+		respondWithError(w, http.StatusForbidden, "Access denied", nil)
 		return
 	}
 

@@ -96,7 +96,7 @@ func (g *Gateway) HandleListUnifiedInterfaces(w http.ResponseWriter, r *http.Req
 	result, err := g.unifiedVPNRepo.ListInterfaces(ctx, filter)
 	if err != nil {
 		log.Printf("[ERROR] HandleListUnifiedInterfaces: %v", err)
-		http.Error(w, "failed to list interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to list interfaces", nil)
 		return
 	}
 
@@ -113,7 +113,7 @@ func (g *Gateway) HandleGetUnifiedInterfaceStats(w http.ResponseWriter, r *http.
 	stats, err := g.unifiedVPNRepo.GetInterfaceStats(ctx)
 	if err != nil {
 		log.Printf("[ERROR] HandleGetUnifiedInterfaceStats: %v", err)
-		http.Error(w, "failed to get stats", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get stats", nil)
 		return
 	}
 
@@ -131,25 +131,25 @@ func (g *Gateway) HandleGetUnifiedInterface(w http.ResponseWriter, r *http.Reque
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
 	// Validate protocol
 	if protocol != "wireguard" && protocol != "openvpn" && protocol != "ipsec" {
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleGetUnifiedInterface: %v", err)
-		http.Error(w, "failed to get interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
 
 	if iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
@@ -163,21 +163,21 @@ func (g *Gateway) HandleGetUnifiedInterface(w http.ResponseWriter, r *http.Reque
 func (g *Gateway) HandleCreateUnifiedInterface(w http.ResponseWriter, r *http.Request) {
 	var req CreateUnifiedInterfaceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
 	// Basic validation
 	if req.Protocol == "" {
-		http.Error(w, "protocol is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "protocol is required", nil)
 		return
 	}
 	if req.AgentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 	if req.InterfaceName == "" {
-		http.Error(w, "interface_name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interface_name is required", nil)
 		return
 	}
 
@@ -188,9 +188,9 @@ func (g *Gateway) HandleCreateUnifiedInterface(w http.ResponseWriter, r *http.Re
 	case "openvpn":
 		g.createOpenVPNInterfaceUnified(w, r, req)
 	case "ipsec":
-		http.Error(w, "IPSec not yet implemented", http.StatusNotImplemented)
+		respondWithError(w, http.StatusNotImplemented, "IPSec not yet implemented", nil)
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 	}
 }
 
@@ -222,7 +222,7 @@ func (g *Gateway) createWireGuardInterfaceUnified(w http.ResponseWriter, r *http
 
 	if err := g.sendUnifiedVPNCommand(req.AgentID, "update_wireguard_config", cmdData); err != nil {
 		log.Printf("[ERROR] createWireGuardInterfaceUnified sendCommand: %v", err)
-		http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 		return
 	}
 
@@ -258,7 +258,7 @@ func (g *Gateway) createOpenVPNInterfaceUnified(w http.ResponseWriter, r *http.R
 
 	if err := g.sendUnifiedVPNCommand(req.AgentID, "openvpn_create_interface", cmdData); err != nil {
 		log.Printf("[ERROR] createOpenVPNInterfaceUnified sendCommand: %v", err)
-		http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 		return
 	}
 
@@ -279,7 +279,7 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
@@ -287,17 +287,17 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleUpdateUnifiedInterface get: %v", err)
-		http.Error(w, "failed to get interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
 	if iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
 	var req UpdateUnifiedInterfaceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
@@ -320,7 +320,7 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 		}
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "update_wireguard_config", cmdData); err != nil {
 			log.Printf("[ERROR] HandleUpdateUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -342,12 +342,12 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 		}
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_update_interface", cmdData); err != nil {
 			log.Printf("[ERROR] HandleUpdateUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
@@ -365,7 +365,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
@@ -373,11 +373,11 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleDeleteUnifiedInterface get: %v", err)
-		http.Error(w, "failed to get interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
 	if iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
@@ -410,7 +410,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 		}
 
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
@@ -449,7 +449,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 
 	if dbErr != nil {
 		log.Printf("[ERROR] HandleDeleteUnifiedInterface DB delete: %v", dbErr)
-		http.Error(w, "failed to delete interface from database", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to delete interface from database", nil)
 		return
 	}
 
@@ -473,13 +473,13 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil || iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
@@ -490,7 +490,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			log.Printf("[ERROR] HandleStartUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -499,7 +499,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			log.Printf("[ERROR] HandleStartUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -508,33 +508,33 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		ipsecIface, err := g.getIPSecInterfaceByID(ctx, id)
 		if err != nil {
 			log.Printf("[ERROR] HandleStartUnifiedInterface getIPSecInterfaceByID: %v", err)
-			http.Error(w, "failed to get IPSec configuration", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to get IPSec configuration", nil)
 			return
 		}
 
 		// Build configuration data for the agent
 		configData := map[string]interface{}{
-			"interface_name":   ipsecIface.InterfaceName,
-			"interface_id":     id,
-			"interface_type":   ipsecIface.InterfaceType,
-			"version":          ipsecIface.IKEVersion,
-			"local_addrs":      ipsecIface.LocalAddrs,
-			"remote_addrs":     ipsecIface.RemoteAddrs,
-			"local_port":       ipsecIface.ListenPort,
-			"ike_proposals":    ipsecIface.IKEProposals,
-			"esp_proposals":    ipsecIface.ESPProposals,
-			"ike_lifetime":     ipsecIface.IKELifetime,
-			"esp_lifetime":     ipsecIface.ESPLifetime,
-			"dpd_delay":        ipsecIface.DPDDelay,
-			"dpd_timeout":      ipsecIface.DPDTimeout,
-			"auth_method":      ipsecIface.AuthMethod,
-			"local_id":         ipsecIface.LocalID,
-			"remote_id":        ipsecIface.RemoteID,
-			"local_ts":         ipsecIface.LocalTS,
-			"remote_ts":        ipsecIface.RemoteTS,
-			"mode":             "tunnel",
-			"start_action":     "trap",
-			"create_config":    true, // Signal agent to create config if missing
+			"interface_name": ipsecIface.InterfaceName,
+			"interface_id":   id,
+			"interface_type": ipsecIface.InterfaceType,
+			"version":        ipsecIface.IKEVersion,
+			"local_addrs":    ipsecIface.LocalAddrs,
+			"remote_addrs":   ipsecIface.RemoteAddrs,
+			"local_port":     ipsecIface.ListenPort,
+			"ike_proposals":  ipsecIface.IKEProposals,
+			"esp_proposals":  ipsecIface.ESPProposals,
+			"ike_lifetime":   ipsecIface.IKELifetime,
+			"esp_lifetime":   ipsecIface.ESPLifetime,
+			"dpd_delay":      ipsecIface.DPDDelay,
+			"dpd_timeout":    ipsecIface.DPDTimeout,
+			"auth_method":    ipsecIface.AuthMethod,
+			"local_id":       ipsecIface.LocalID,
+			"remote_id":      ipsecIface.RemoteID,
+			"local_ts":       ipsecIface.LocalTS,
+			"remote_ts":      ipsecIface.RemoteTS,
+			"mode":           "tunnel",
+			"start_action":   "trap",
+			"create_config":  true, // Signal agent to create config if missing
 		}
 
 		// Add virtual IP pool if set (dual-stack: IPv4 + auto-generated IPv6 ULA)
@@ -557,7 +557,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		// IPSec start is async because swanctl config generation + load can take >60s
 		agent := g.GetAgentByID(iface.AgentID)
 		if agent == nil {
-			http.Error(w, "agent not connected", http.StatusServiceUnavailable)
+			respondWithError(w, http.StatusServiceUnavailable, "agent not connected", nil)
 			return
 		}
 		startMsg := GatewayMessage{
@@ -591,7 +591,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		}()
 
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
@@ -609,13 +609,13 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil || iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
@@ -625,7 +625,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			log.Printf("[ERROR] HandleStopUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -634,7 +634,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			log.Printf("[ERROR] HandleStopUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -644,7 +644,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 			"interface_id":   id,
 		}); err != nil {
 			log.Printf("[ERROR] HandleStopUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -654,7 +654,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 		}
 
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
@@ -672,13 +672,13 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil || iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
@@ -688,7 +688,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			log.Printf("[ERROR] HandleRestartUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -697,7 +697,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
 			log.Printf("[ERROR] HandleRestartUnifiedInterface sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -706,7 +706,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 		// (stopping connections, reloading certs, re-establishing SAs)
 		agent := g.GetAgentByID(iface.AgentID)
 		if agent == nil {
-			http.Error(w, "agent not connected", http.StatusServiceUnavailable)
+			respondWithError(w, http.StatusServiceUnavailable, "agent not connected", nil)
 			return
 		}
 		restartMsg := GatewayMessage{
@@ -739,7 +739,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 		}()
 
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
@@ -757,13 +757,13 @@ func (g *Gateway) HandleGetUnifiedInterfaceStatus(w http.ResponseWriter, r *http
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil || iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
@@ -787,13 +787,13 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil || iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
@@ -801,7 +801,7 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 		Autostart bool `json:"autostart"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
@@ -813,7 +813,7 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 			"autostart":      req.Autostart,
 		}); err != nil {
 			log.Printf("[ERROR] HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -823,7 +823,7 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 			"autostart":      req.Autostart,
 		}); err != nil {
 			log.Printf("[ERROR] HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -831,12 +831,12 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 		// Use existing IPSec autostart update function
 		if err := g.updateIPSecInterfaceAutostart(ctx, id, req.Autostart); err != nil {
 			log.Printf("[ERROR] HandleSetUnifiedInterfaceAutostart ipsec update: %v", err)
-			http.Error(w, "failed to update autostart", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to update autostart", nil)
 			return
 		}
 
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 

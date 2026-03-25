@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -118,7 +117,7 @@ func (h *AgentMetricsAPIHandler) HandleAgentSummary(w http.ResponseWriter, r *ht
 
 	summary, err := h.gateway.dbManager.GetAgentSummary()
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get agent summary: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get agent summary", err)
 		return
 	}
 
@@ -180,7 +179,7 @@ func (h *AgentMetricsAPIHandler) HandleVPNAggregated(w http.ResponseWriter, r *h
 
 	vpnMetrics, err := h.gateway.dbManager.GetVPNAggregatedMetrics()
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get VPN aggregated metrics: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get VPN aggregated metrics", err)
 		return
 	}
 
@@ -238,7 +237,7 @@ func (h *AgentMetricsAPIHandler) HandleAgentStatus(w http.ResponseWriter, r *htt
 
 	agentStatus, err := h.gateway.dbManager.GetAgentStatusBreakdown()
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get agent status breakdown: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get agent status breakdown", err)
 		return
 	}
 
@@ -367,6 +366,6 @@ func (h *AgentMetricsAPIHandler) checkMetricsFlow(now time.Time) MetricsFlow {
 func (h *AgentMetricsAPIHandler) sendJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		http.Error(w, fmt.Sprintf("Failed to encode JSON response: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to encode JSON response", err)
 	}
 }

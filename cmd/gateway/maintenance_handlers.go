@@ -12,7 +12,7 @@ import (
 // HandleGetWorkerStatus returns the current status of the AggregationWorker
 func (g *Gateway) HandleGetWorkerStatus(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
@@ -31,7 +31,7 @@ func (g *Gateway) HandleGetWorkerStatus(w http.ResponseWriter, r *http.Request) 
 
 	if err != nil {
 		log.Printf("[Maintenance] Error getting worker config: %v", err)
-		http.Error(w, "Failed to get worker configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get worker configuration", nil)
 		return
 	}
 
@@ -64,7 +64,7 @@ func (g *Gateway) HandleGetWorkerStatus(w http.ResponseWriter, r *http.Request) 
 // HandleGetAggregationCompleteness analyzes gaps in aggregation data
 func (g *Gateway) HandleGetAggregationCompleteness(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
@@ -87,19 +87,19 @@ func (g *Gateway) HandleGetAggregationCompleteness(w http.ResponseWriter, r *htt
 // HandleBackfillAggregations triggers a backfill operation
 func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
 	var req BackfillRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate request
 	if req.TableName == "" {
-		http.Error(w, "table_name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "table_name is required", nil)
 		return
 	}
 
@@ -264,7 +264,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 		}
 
 	default:
-		http.Error(w, "Unsupported table for backfill", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Unsupported table for backfill", nil)
 		return
 	}
 
@@ -297,27 +297,27 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 // HandleBackfillGap backfills a specific gap in aggregation data
 func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
 	var req GapBackfillRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate request
 	if req.TableName == "" {
-		http.Error(w, "table_name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "table_name is required", nil)
 		return
 	}
 	if req.StartTime.IsZero() || req.EndTime.IsZero() {
-		http.Error(w, "start_time and end_time are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "start_time and end_time are required", nil)
 		return
 	}
 	if req.EndTime.Before(req.StartTime) {
-		http.Error(w, "end_time must be after start_time", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "end_time must be after start_time", nil)
 		return
 	}
 

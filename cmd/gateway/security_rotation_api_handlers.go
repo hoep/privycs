@@ -21,7 +21,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -30,14 +30,14 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		log.Printf("ERROR: Failed to parse database password rotation request: %v", err)
-		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
 		return
 	}
 
 	// Validate input
 	if req.NewPassword == "" || req.Username == "" {
 		log.Printf("ERROR: Missing required fields for database password rotation")
-		http.Error(w, "Missing required fields: new_password, username", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing required fields: new_password, username", nil)
 		return
 	}
 
@@ -74,7 +74,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	err = api.testDatabaseConnection()
 	if err != nil {
 		log.Printf("ERROR: Current database connection test failed: %v", err)
-		http.Error(w, "Current database connection is not healthy", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Current database connection is not healthy", nil)
 		return
 	}
 
@@ -82,7 +82,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 	err = api.alterDatabaseUserPassword(req.Username, req.NewPassword)
 	if err != nil {
 		log.Printf("ERROR: Failed to alter database user password: %v", err)
-		http.Error(w, "Failed to update database password", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update database password", nil)
 		return
 	}
 
@@ -92,7 +92,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 		log.Printf("ERROR: New database connection test failed: %v", err)
 		// Attempt to rollback password change
 		api.logPasswordRotationFailure(req.Username, err)
-		http.Error(w, "New database connection test failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "New database connection test failed", nil)
 		return
 	}
 
@@ -107,7 +107,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 				"status":        "connection_pool_failure",
 				"error":         err.Error(),
 			})
-			http.Error(w, "Connection pool update failed after password change", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Connection pool update failed after password change", nil)
 			return
 		}
 		log.Printf("SUCCESS: Connection pool hot-swap completed for user %s", req.Username)
@@ -127,7 +127,7 @@ func (api *SecurityRotationAPI) RotateDatabasePassword(w http.ResponseWriter, r 
 			"status":        "config_update_failure",
 			"error":         err.Error(),
 		})
-		http.Error(w, "Password rotated but configuration update failed - manual intervention required", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Password rotated but configuration update failed - manual intervention required", nil)
 		return
 	}
 	log.Printf("SUCCESS: Configuration file updated with new database password")
@@ -155,7 +155,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -164,14 +164,14 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		log.Printf("ERROR: Failed to parse JWT secret rotation request: %v", err)
-		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
 		return
 	}
 
 	// Validate input
 	if req.NewSecret == "" {
 		log.Printf("ERROR: Missing required field for JWT secret rotation: new_secret")
-		http.Error(w, "Missing required field: new_secret", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing required field: new_secret", nil)
 		return
 	}
 
@@ -179,7 +179,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 	validationResult, err := api.securityValidator.ValidateJWTSecretRotation(r, req.NewSecret)
 	if err != nil {
 		log.Printf("ERROR: JWT secret validation failed: %v", err)
-		http.Error(w, "Security validation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Security validation failed", nil)
 		return
 	}
 
@@ -210,7 +210,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 		err = api.jwtManager.RotateSecret(req.NewSecret)
 		if err != nil {
 			log.Printf("ERROR: Failed to rotate JWT secret: %v", err)
-			http.Error(w, "Failed to rotate JWT secret", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to rotate JWT secret", nil)
 			return
 		}
 
@@ -223,7 +223,7 @@ func (api *SecurityRotationAPI) RotateJWTSecret(w http.ResponseWriter, r *http.R
 		err = api.updateJWTSecret(req.NewSecret)
 		if err != nil {
 			log.Printf("ERROR: Failed to update JWT secret: %v", err)
-			http.Error(w, "Failed to update JWT secret", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to update JWT secret", nil)
 			return
 		}
 		log.Printf("INFO: JWT secret updated in configuration")
@@ -265,7 +265,7 @@ func (api *SecurityRotationAPI) ValidatePassword(w http.ResponseWriter, r *http.
 	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
 	if !ok {
 		log.Printf("ERROR: No user claims found in context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -276,7 +276,7 @@ func (api *SecurityRotationAPI) ValidatePassword(w http.ResponseWriter, r *http.
 	err := json.NewDecoder(r.Body).Decode(&req)
 	if err != nil {
 		log.Printf("ERROR: Failed to parse password validation request: %v", err)
-		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
 		return
 	}
 
@@ -300,7 +300,7 @@ func (api *SecurityRotationAPI) GeneratePassword(w http.ResponseWriter, r *http.
 	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
 	if !ok {
 		log.Printf("ERROR: No user claims found in context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -329,7 +329,7 @@ func (api *SecurityRotationAPI) GeneratePassword(w http.ResponseWriter, r *http.
 	password, err := validator.GenerateSecurePassword(req.Length)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate password for user %s: %v", claims.UserID, err)
-		http.Error(w, "Failed to generate password", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate password", nil)
 		return
 	}
 

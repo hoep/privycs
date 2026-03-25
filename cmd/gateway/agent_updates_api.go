@@ -51,7 +51,7 @@ func (h *AgentUpdatesAPIHandler) HandleCheckAgentUpdates(w http.ResponseWriter, 
 	h.gateway.agentsMutex.RUnlock()
 
 	if !exists {
-		http.Error(w, "Agent not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
 		return
 	}
 
@@ -82,7 +82,7 @@ func (h *AgentUpdatesAPIHandler) HandleCheckAgentUpdates(w http.ResponseWriter, 
 	case agent.commandChannel <- command:
 		log.Printf("[AgentUpdates] Sent check updates command to agent %s", agentID)
 	default:
-		http.Error(w, "Agent command channel full", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent command channel full", nil)
 		return
 	}
 
@@ -107,7 +107,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpgradeAgent(w http.ResponseWriter, r *ht
 	h.gateway.agentsMutex.RUnlock()
 
 	if !exists {
-		http.Error(w, "Agent not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not connected", nil)
 		return
 	}
 
@@ -138,7 +138,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpgradeAgent(w http.ResponseWriter, r *ht
 	case agent.commandChannel <- command:
 		log.Printf("[AgentUpdates] Sent upgrade command to agent %s", agentID)
 	default:
-		http.Error(w, "Agent command channel full", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent command channel full", nil)
 		return
 	}
 

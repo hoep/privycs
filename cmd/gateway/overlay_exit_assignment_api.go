@@ -69,18 +69,18 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 	onlyHealthy := r.URL.Query().Get("healthy_only") == "true"
 
 	if interfaceIDStr == "" || interfaceVPNType == "" {
-		http.Error(w, "interface_id and interface_vpn_type are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interface_id and interface_vpn_type are required", nil)
 		return
 	}
 
 	interfaceID, err := strconv.Atoi(interfaceIDStr)
 	if err != nil {
-		http.Error(w, "invalid interface_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface_id", nil)
 		return
 	}
 
 	if interfaceVPNType != "wireguard" && interfaceVPNType != "openvpn" {
-		http.Error(w, "interface_vpn_type must be 'wireguard' or 'openvpn'", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interface_vpn_type must be 'wireguard' or 'openvpn'", nil)
 		return
 	}
 
@@ -134,7 +134,7 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 
 	if err != nil {
 		log.Printf("ERROR: Failed to get exit assignments: %v", err)
-		http.Error(w, "Failed to retrieve exit assignments", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit assignments", nil)
 		return
 	}
 	defer rows.Close()
@@ -196,23 +196,23 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Request) {
 	var req ExitAssignmentCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate required fields
 	if req.InterfaceID <= 0 || req.InterfaceVPNType == "" || req.ExitID == "" || req.ExitVPNType == "" {
-		http.Error(w, "interface_id, interface_vpn_type, exit_id, and exit_vpn_type are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interface_id, interface_vpn_type, exit_id, and exit_vpn_type are required", nil)
 		return
 	}
 
 	if req.InterfaceVPNType != "wireguard" && req.InterfaceVPNType != "openvpn" {
-		http.Error(w, "interface_vpn_type must be 'wireguard' or 'openvpn'", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interface_vpn_type must be 'wireguard' or 'openvpn'", nil)
 		return
 	}
 
 	if req.ExitVPNType != "wireguard" && req.ExitVPNType != "openvpn" {
-		http.Error(w, "exit_vpn_type must be 'wireguard' or 'openvpn'", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_vpn_type must be 'wireguard' or 'openvpn'", nil)
 		return
 	}
 
@@ -235,7 +235,7 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 			SELECT EXISTS(SELECT 1 FROM wireguard_interfaces WHERE id = $1 AND interface_role IN ('overlay_providers', 'overlay_clients'))
 		`, req.InterfaceID).Scan(&interfaceExists)
 		if err != nil || !interfaceExists {
-			http.Error(w, "WireGuard overlay interface not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "WireGuard overlay interface not found", nil)
 			return
 		}
 	} else {
@@ -243,7 +243,7 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 			SELECT EXISTS(SELECT 1 FROM openvpn_interfaces WHERE id = $1 AND interface_role IN ('overlay_providers', 'overlay_clients'))
 		`, req.InterfaceID).Scan(&interfaceExists)
 		if err != nil || !interfaceExists {
-			http.Error(w, "OpenVPN overlay interface not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "OpenVPN overlay interface not found", nil)
 			return
 		}
 	}
@@ -261,7 +261,7 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 			)
 		`, req.ExitID).Scan(&exitExists)
 		if err != nil || !exitExists {
-			http.Error(w, "WireGuard exit (wireguard_peer on overlay_providers interface) not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "WireGuard exit (wireguard_peer on overlay_providers interface) not found", nil)
 			return
 		}
 	} else {
@@ -269,7 +269,7 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 			SELECT EXISTS(SELECT 1 FROM openvpn_overlay_exits WHERE id::VARCHAR(36) = $1)
 		`, req.ExitID).Scan(&exitExists)
 		if err != nil || !exitExists {
-			http.Error(w, "OpenVPN exit (openvpn_overlay_exits) not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "OpenVPN exit (openvpn_overlay_exits) not found", nil)
 			return
 		}
 	}
@@ -294,10 +294,10 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 	if err != nil {
 		log.Printf("ERROR: Failed to create exit assignment: %v", err)
 		if isExitAssignmentUniqueViolation(err) {
-			http.Error(w, "This exit is already assigned to this interface", http.StatusConflict)
+			respondWithError(w, http.StatusConflict, "This exit is already assigned to this interface", nil)
 			return
 		}
-		http.Error(w, "Failed to create exit assignment", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create exit assignment", nil)
 		return
 	}
 
@@ -319,13 +319,13 @@ func (g *Gateway) HandleUpdateExitAssignment(w http.ResponseWriter, r *http.Requ
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid assignment ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid assignment ID", nil)
 		return
 	}
 
 	var req ExitAssignmentUpdateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -335,7 +335,7 @@ func (g *Gateway) HandleUpdateExitAssignment(w http.ResponseWriter, r *http.Requ
 		SELECT EXISTS(SELECT 1 FROM overlay_provider_interface_exits WHERE id = $1)
 	`, id).Scan(&exists)
 	if err != nil || !exists {
-		http.Error(w, "Assignment not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Assignment not found", nil)
 		return
 	}
 
@@ -355,7 +355,7 @@ func (g *Gateway) HandleUpdateExitAssignment(w http.ResponseWriter, r *http.Requ
 	}
 
 	if len(updates) == 0 {
-		http.Error(w, "No updates provided", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "No updates provided", nil)
 		return
 	}
 
@@ -371,7 +371,7 @@ func (g *Gateway) HandleUpdateExitAssignment(w http.ResponseWriter, r *http.Requ
 
 	if err != nil {
 		log.Printf("ERROR: Failed to update exit assignment: %v", err)
-		http.Error(w, "Failed to update exit assignment", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update exit assignment", nil)
 		return
 	}
 
@@ -390,7 +390,7 @@ func (g *Gateway) HandleDeleteExitAssignment(w http.ResponseWriter, r *http.Requ
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid assignment ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid assignment ID", nil)
 		return
 	}
 
@@ -399,13 +399,13 @@ func (g *Gateway) HandleDeleteExitAssignment(w http.ResponseWriter, r *http.Requ
 	`, id)
 	if err != nil {
 		log.Printf("ERROR: Failed to delete exit assignment: %v", err)
-		http.Error(w, "Failed to delete exit assignment", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete exit assignment", nil)
 		return
 	}
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		http.Error(w, "Assignment not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Assignment not found", nil)
 		return
 	}
 
@@ -425,12 +425,12 @@ func (g *Gateway) HandleGetInterfacesForExit(w http.ResponseWriter, r *http.Requ
 	exitVPNType := r.URL.Query().Get("exit_vpn_type")
 
 	if exitID == "" || exitVPNType == "" {
-		http.Error(w, "exit_id and exit_vpn_type are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_id and exit_vpn_type are required", nil)
 		return
 	}
 
 	if exitVPNType != "wireguard" && exitVPNType != "openvpn" {
-		http.Error(w, "exit_vpn_type must be 'wireguard' or 'openvpn'", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_vpn_type must be 'wireguard' or 'openvpn'", nil)
 		return
 	}
 
@@ -454,7 +454,7 @@ func (g *Gateway) HandleGetInterfacesForExit(w http.ResponseWriter, r *http.Requ
 
 	if err != nil {
 		log.Printf("ERROR: Failed to get interfaces for exit: %v", err)
-		http.Error(w, "Failed to retrieve interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
 		return
 	}
 	defer rows.Close()

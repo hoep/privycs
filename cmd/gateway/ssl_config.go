@@ -279,12 +279,12 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 	)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Configuration not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Configuration not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("Error fetching SSL configuration: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -350,7 +350,7 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 		}
 	} else if err != nil {
 		log.Printf("Error fetching SSL configuration: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -377,7 +377,7 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -409,7 +409,7 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 
 	if err != nil {
 		log.Printf("Error saving SSL configuration: %v", err)
-		http.Error(w, "Failed to save configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to save configuration", nil)
 		return
 	}
 

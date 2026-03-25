@@ -83,12 +83,12 @@ func (g *Gateway) handleGetLatestMetrics(w http.ResponseWriter, r *http.Request)
 	metrics, err := repo.GetLatestCommonMetrics(ctx, agentID, source)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get latest metrics for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve metrics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve metrics", nil)
 		return
 	}
 
 	if metrics == nil {
-		http.Error(w, "No metrics found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "No metrics found", nil)
 		return
 	}
 
@@ -108,7 +108,7 @@ func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request
 	// Parse time range parameters
 	timeParams, err := parseTimeRangeParams(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -138,7 +138,7 @@ func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request
 	history, err := repo.GetCommonMetricsHistory(ctx, agentID, timeParams.Source, timeParams.From, timeParams.To)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get metrics history for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve metrics history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve metrics history", nil)
 		return
 	}
 
@@ -162,14 +162,14 @@ func (g *Gateway) handleGetSourceSpecific(w http.ResponseWriter, r *http.Request
 
 	// Validate source
 	if source != "crowdsec" && source != "suricata" {
-		http.Error(w, "Invalid source (must be 'crowdsec' or 'suricata')", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid source (must be 'crowdsec' or 'suricata')", nil)
 		return
 	}
 
 	// Parse time range parameters
 	timeParams, err := parseTimeRangeParams(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -180,7 +180,7 @@ func (g *Gateway) handleGetSourceSpecific(w http.ResponseWriter, r *http.Request
 	metrics, err := repo.GetSourceSpecificMetrics(ctx, agentID, source, timeParams.From, timeParams.To)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get source-specific metrics for %s/%s: %v", agentID, source, err)
-		http.Error(w, "Failed to retrieve source-specific metrics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve source-specific metrics", nil)
 		return
 	}
 
@@ -206,19 +206,19 @@ func (g *Gateway) handleGetBanStatistics(w http.ResponseWriter, r *http.Request)
 	interval := r.URL.Query().Get("interval") // Required: "minute", "hour", "day"
 
 	if fromStr == "" || toStr == "" || interval == "" {
-		http.Error(w, "Missing required parameters: from, to, interval", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing required parameters: from, to, interval", nil)
 		return
 	}
 
 	from, err := time.Parse(time.RFC3339, fromStr)
 	if err != nil {
-		http.Error(w, "Invalid 'from' timestamp format (use RFC3339)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid 'from' timestamp format (use RFC3339)", nil)
 		return
 	}
 
 	to, err := time.Parse(time.RFC3339, toStr)
 	if err != nil {
-		http.Error(w, "Invalid 'to' timestamp format (use RFC3339)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid 'to' timestamp format (use RFC3339)", nil)
 		return
 	}
 
@@ -229,7 +229,7 @@ func (g *Gateway) handleGetBanStatistics(w http.ResponseWriter, r *http.Request)
 	stats, err := repo.GetBanStatistics(ctx, agentID, from, to, interval)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get ban statistics for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve ban statistics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve ban statistics", nil)
 		return
 	}
 
@@ -255,19 +255,19 @@ func (g *Gateway) handleGetBanReleaseStatistics(w http.ResponseWriter, r *http.R
 	interval := r.URL.Query().Get("interval") // Required: "minute", "hour", "day"
 
 	if fromStr == "" || toStr == "" || interval == "" {
-		http.Error(w, "Missing required parameters: from, to, interval", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing required parameters: from, to, interval", nil)
 		return
 	}
 
 	from, err := time.Parse(time.RFC3339, fromStr)
 	if err != nil {
-		http.Error(w, "Invalid 'from' timestamp format (use RFC3339)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid 'from' timestamp format (use RFC3339)", nil)
 		return
 	}
 
 	to, err := time.Parse(time.RFC3339, toStr)
 	if err != nil {
-		http.Error(w, "Invalid 'to' timestamp format (use RFC3339)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid 'to' timestamp format (use RFC3339)", nil)
 		return
 	}
 
@@ -278,7 +278,7 @@ func (g *Gateway) handleGetBanReleaseStatistics(w http.ResponseWriter, r *http.R
 	stats, err := repo.GetBanReleaseStatistics(ctx, agentID, from, to, interval)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get ban release statistics for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve ban release statistics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve ban release statistics", nil)
 		return
 	}
 
@@ -350,7 +350,7 @@ func (g *Gateway) handleAdaptiveMetricsHistory(req AdaptiveMetricsRequest) {
 	data, selection, err := adaptiveRepo.GetSecurityMetricsCommon(req.Ctx, req.From, req.To, agentIDPtr, sourcePtr)
 	if err != nil {
 		log.Printf("[ERROR] Adaptive metrics history failed: %v", err)
-		http.Error(req.Response, err.Error(), http.StatusInternalServerError)
+		respondWithError(req.Response, http.StatusInternalServerError, "Adaptive metrics history failed", err)
 		return
 	}
 

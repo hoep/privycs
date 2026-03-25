@@ -18,14 +18,14 @@ func (g *Gateway) handleAgentConfigReport(w http.ResponseWriter, r *http.Request
 	var req ReportActualStateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		log.Printf("[ERROR] Failed to decode actual state report from agent %s: %v", agentID, err)
-		http.Error(w, "Invalid request body: "+err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
 	// Validate agent ID matches
 	if req.AgentID != agentID {
 		log.Printf("[ERROR] Agent ID mismatch in report: URL=%s, Body=%s", agentID, req.AgentID)
-		http.Error(w, "Agent ID mismatch", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Agent ID mismatch", nil)
 		return
 	}
 
@@ -35,7 +35,7 @@ func (g *Gateway) handleAgentConfigReport(w http.ResponseWriter, r *http.Request
 	// Update agent config module in database
 	if err := g.updateAgentActualState(&req); err != nil {
 		log.Printf("[ERROR] Failed to update actual state in database: %v", err)
-		http.Error(w, "Failed to update actual state", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update actual state", nil)
 		return
 	}
 

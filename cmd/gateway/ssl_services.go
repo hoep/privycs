@@ -31,7 +31,7 @@ func (h *SSLAPIHandler) GetServiceStatus(w http.ResponseWriter, r *http.Request)
 	rows, err := h.getDB().Query(query, domain)
 	if err != nil {
 		log.Printf("Error fetching service status: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 	defer func() {
@@ -82,7 +82,7 @@ func (h *SSLAPIHandler) ReloadServices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 

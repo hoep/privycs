@@ -20,12 +20,12 @@ func (h *SSLAPIHandler) ConfigureAutoRenewal(w http.ResponseWriter, r *http.Requ
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Domain == "" {
-		http.Error(w, "Domain is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Domain is required", nil)
 		return
 	}
 
@@ -76,13 +76,13 @@ func (h *SSLAPIHandler) GetAutoRenewalStatus(w http.ResponseWriter, r *http.Requ
 	domain := vars["domain"]
 
 	if domain == "" {
-		http.Error(w, "Domain is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Domain is required", nil)
 		return
 	}
 
 	enabled, schedule, err := h.checkAutoRenewalStatus(domain)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to check auto-renewal status: %s", err.Error()), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to check auto-renewal status", err)
 		return
 	}
 

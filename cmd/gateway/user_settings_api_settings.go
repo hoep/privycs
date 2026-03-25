@@ -28,7 +28,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -128,7 +128,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		err = api.getDB().QueryRow(createQuery, userID).Scan(&settings.ID, &settings.CreatedAt, &settings.UpdatedAt)
 		if err != nil {
 			log.Printf("ERROR: Failed to create default settings: %v", err)
-			http.Error(w, "Failed to create settings", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to create settings", nil)
 			return
 		}
 
@@ -164,7 +164,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		settings.UserUIThemes = make(map[string]interface{})
 	} else if err != nil {
 		log.Printf("ERROR: Failed to query settings: %v", err)
-		http.Error(w, "Failed to retrieve settings", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve settings", nil)
 		return
 	} else {
 		// Parse email notifications JSON
@@ -235,7 +235,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -246,7 +246,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	err := json.NewDecoder(r.Body).Decode(&settings)
 	if err != nil {
 		log.Printf("ERROR: Failed to parse request: %v", err)
-		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
 		return
 	}
 
@@ -259,7 +259,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	_, err = api.getDB().Exec(insertQuery, userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to ensure settings exist: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -267,7 +267,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	emailNotificationsJSON, err := json.Marshal(settings.EmailNotifications)
 	if err != nil {
 		log.Printf("ERROR: Failed to marshal email_notifications: %v", err)
-		http.Error(w, "Invalid email notifications format", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid email notifications format", nil)
 		return
 	}
 
@@ -305,7 +305,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		timeoutInt32, err := safeIntToInt32(*settings.SessionTimeout)
 		if err != nil {
 			log.Printf("ERROR: Invalid session timeout value: %v", err)
-			http.Error(w, "Invalid session timeout value", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid session timeout value", nil)
 			return
 		}
 		sessionTimeout = sql.NullInt32{Int32: timeoutInt32, Valid: true}
@@ -340,7 +340,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 
 	if err != nil {
 		log.Printf("ERROR: Failed to update settings: %v", err)
-		http.Error(w, "Failed to update settings", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
 		return
 	}
 
@@ -375,7 +375,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -386,7 +386,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	err := json.NewDecoder(r.Body).Decode(&updates)
 	if err != nil {
 		log.Printf("ERROR: Failed to parse request: %v", err)
-		http.Error(w, "Invalid request format", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
 		return
 	}
 
@@ -399,7 +399,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	_, err = api.getDB().Exec(insertQuery, userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to ensure settings exist: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -407,7 +407,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	updatesJSON, err := json.Marshal(updates)
 	if err != nil {
 		log.Printf("ERROR: Failed to marshal updates: %v", err)
-		http.Error(w, "Invalid updates format", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid updates format", nil)
 		return
 	}
 
@@ -416,7 +416,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	err = api.getDB().QueryRow("SELECT update_user_settings($1, $2)", userID, updatesJSON).Scan(&success)
 	if err != nil {
 		log.Printf("ERROR: Failed to update settings: %v", err)
-		http.Error(w, "Failed to update settings", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
 		return
 	}
 

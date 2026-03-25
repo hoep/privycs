@@ -18,13 +18,13 @@ import (
 
 func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	if g.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database not available", nil)
 		return
 	}
 
 	db := g.dbManager.GetDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -91,7 +91,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	rows, err := db.Query(query)
 	if err != nil {
 		log.Printf("Failed to query peers: %v", err)
-		http.Error(w, "Failed to query peers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query peers", nil)
 		return
 	}
 	defer func() {
@@ -247,13 +247,13 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 // HandleUpdatePeer updates peer metadata (database only, not agent config)
 func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	if g.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database not available", nil)
 		return
 	}
 
 	db := g.dbManager.GetDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -262,30 +262,30 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	peerIDStr := vars["id"]
 	peerID, err := strconv.Atoi(peerIDStr)
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
 	// Parse request body
 	var updateData struct {
-		PeerName            string   `json:"peer_name"`
-		PeerType            string   `json:"peer_type"`
-		PublicKey           string   `json:"public_key"`
-		AllowedIPs          []string `json:"allowed_ips"`
-		WgInterfaceIP       *string  `json:"wg_interface_ip"`
-		WgInterfaceIPv6     *string  `json:"wg_interface_ipv6"`
-		PeerNetworks        *string  `json:"peer_networks"`
-		ServerNetworks      *string  `json:"server_networks"`
-		Endpoint            string   `json:"endpoint"`
-		PersistentKeepalive int      `json:"persistent_keepalive"`
+		PeerName            string     `json:"peer_name"`
+		PeerType            string     `json:"peer_type"`
+		PublicKey           string     `json:"public_key"`
+		AllowedIPs          []string   `json:"allowed_ips"`
+		WgInterfaceIP       *string    `json:"wg_interface_ip"`
+		WgInterfaceIPv6     *string    `json:"wg_interface_ipv6"`
+		PeerNetworks        *string    `json:"peer_networks"`
+		ServerNetworks      *string    `json:"server_networks"`
+		Endpoint            string     `json:"endpoint"`
+		PersistentKeepalive int        `json:"persistent_keepalive"`
 		PresharedKey        string     `json:"preshared_key"`
 		UserID              *string    `json:"user_id"`
-		ExpiresAt           *time.Time `json:"expires_at"`           // null = permanent, ISO8601 = TTL
-		ClearExpiry         bool       `json:"clear_expiry"`         // true = remove expiry (make permanent)
+		ExpiresAt           *time.Time `json:"expires_at"`   // null = permanent, ISO8601 = TTL
+		ClearExpiry         bool       `json:"clear_expiry"` // true = remove expiry (make permanent)
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -315,7 +315,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		Scan(&currentPeerType, &currentPeerName, &existingWgInterfaceIP)
 	if err != nil {
 		log.Printf("Failed to get current peer data for %d: %v", peerID, err)
-		http.Error(w, "Peer not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return
 	}
 
@@ -325,7 +325,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	if currentPeerType == "vpn_exit" && updateData.PeerName != "" && updateData.PeerName != currentPeerName {
 		log.Printf("[WARNING] Blocked attempt to rename vpn_exit peer %d from '%s' to '%s' via general update endpoint",
 			peerID, currentPeerName, updateData.PeerName)
-		http.Error(w, "vpn_exit peers cannot be renamed via this endpoint. Use PUT /api/v1/peers/{id}/rename instead", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "vpn_exit peers cannot be renamed via this endpoint. Use PUT /api/v1/peers/{id}/rename instead", nil)
 		return
 	}
 
@@ -391,7 +391,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		expiresAtParam = nil // Explicitly set to NULL (permanent)
 	} else if updateData.ExpiresAt != nil {
 		if updateData.ExpiresAt.Before(time.Now().Add(15 * time.Minute)) {
-			http.Error(w, "expires_at must be at least 15 minutes in the future", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "expires_at must be at least 15 minutes in the future", nil)
 			return
 		}
 		expiresAtParam = updateData.ExpiresAt
@@ -464,19 +464,19 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		log.Printf("Failed to update peer %d: %v", peerID, err)
-		http.Error(w, "Failed to update peer", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update peer", nil)
 		return
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		log.Printf("Failed to get rows affected: %v", err)
-		http.Error(w, "Failed to verify update", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to verify update", nil)
 		return
 	}
 
 	if rowsAffected == 0 {
-		http.Error(w, "Peer not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return
 	}
 
@@ -505,13 +505,13 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 // HandleDeletePeer sends delete command to agent, waits for success, then deletes from DB
 func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	if g.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database not available", nil)
 		return
 	}
 
 	db := g.dbManager.GetDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
@@ -520,7 +520,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	peerIDStr := vars["id"]
 	peerID, err := strconv.Atoi(peerIDStr)
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
@@ -546,12 +546,12 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		&interfaceRole, &networkNamespace, &peerName)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Peer not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("Error fetching peer details: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -569,7 +569,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		`, peerID)
 		if err != nil {
 			log.Printf("[ERROR] Failed to mark overlay provider peer %d for deletion: %v", peerID, err)
-			http.Error(w, "Failed to mark peer for deletion", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to mark peer for deletion", nil)
 			return
 		}
 
@@ -588,7 +588,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			// Agent offline - revert pending_deletion flag
 			log.Printf("[ERROR] Agent %s not connected - reverting pending_deletion for overlay peer %d", agentID, peerID)
 			_, _ = db.Exec(`UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, peerID)
-			http.Error(w, "Agent not connected - cannot cleanup namespace", http.StatusServiceUnavailable)
+			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot cleanup namespace", nil)
 			return
 		}
 
@@ -646,7 +646,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			delete(g.peerCommands, requestID)
 			g.peerCommandsMutex.Unlock()
 
-			http.Error(w, fmt.Sprintf("Failed to send cleanup command to agent: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to send cleanup command to agent", err)
 			return
 		}
 
@@ -670,7 +670,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	`, peerID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to mark peer %d for deletion: %v", peerID, err)
-		http.Error(w, "Failed to mark peer for deletion", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to mark peer for deletion", nil)
 		return
 	}
 
@@ -697,7 +697,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			// Agent offline - revert pending_deletion flag
 			log.Printf("[ERROR] Agent %s not connected - reverting pending_deletion for peer %d", agentID, peerID)
 			_, _ = db.Exec(`UPDATE wireguard_peers SET pending_deletion = false, in_config_file = true WHERE id = $1`, peerID)
-			http.Error(w, "Agent not connected - cannot delete peer from config", http.StatusServiceUnavailable)
+			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot delete peer from config", nil)
 			return
 		}
 
@@ -746,7 +746,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			delete(g.peerCommands, requestID)
 			g.peerCommandsMutex.Unlock()
 
-			http.Error(w, fmt.Sprintf("Failed to send delete command to agent: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to send delete command to agent", err)
 			return
 		}
 
@@ -758,7 +758,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		_, err = db.Exec(`DELETE FROM wireguard_peers WHERE id = $1`, peerID)
 		if err != nil {
 			log.Printf("[ERROR] Failed to delete orphaned peer %d from database: %v", peerID, err)
-			http.Error(w, "Failed to delete orphaned peer from database", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to delete orphaned peer from database", nil)
 			return
 		}
 	}

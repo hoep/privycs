@@ -32,7 +32,7 @@ func (g *Gateway) handleGetCrowdSecStatus(w http.ResponseWriter, r *http.Request
 	metrics, err := repo.GetMetricsHistory(agentID, from, to)
 	if err != nil {
 		log.Printf("ERROR: Failed to get CrowdSec metrics for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to get metrics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get metrics", nil)
 		return
 	}
 
@@ -40,7 +40,7 @@ func (g *Gateway) handleGetCrowdSecStatus(w http.ResponseWriter, r *http.Request
 	stats, err := repo.GetStatistics(agentID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get CrowdSec statistics for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to get statistics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get statistics", nil)
 		return
 	}
 
@@ -236,7 +236,7 @@ func (g *Gateway) handleGetCrowdSecMetricsHistory(w http.ResponseWriter, r *http
 
 	if err != nil {
 		log.Printf("ERROR: Failed to get CrowdSec metrics history for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to get metrics history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get metrics history", nil)
 		return
 	}
 
@@ -269,7 +269,7 @@ func (g *Gateway) handleGetDecisionsHistory(w http.ResponseWriter, r *http.Reque
 	history, err := repo.GetDecisionsHistoryByOrigin(timeRange.from, timeRange.to, timeRange.interval, origin, agentID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get decisions history: %v", err)
-		http.Error(w, "Failed to get decisions history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get decisions history", nil)
 		return
 	}
 
@@ -292,21 +292,21 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 
 	var req CrowdSecDecisionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate IP/CIDR using security package
 	isIP, isCIDR, err := validateIPOrCIDRInput(req.IPAddress)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Invalid IP/CIDR: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid IP/CIDR", err)
 		return
 	}
 
 	// Parse IP for database storage (use first IP from CIDR or single IP)
 	ipAddress := parseIPForStorage(req.IPAddress, isIP, isCIDR)
 	if ipAddress == nil {
-		http.Error(w, "Failed to parse IP address", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Failed to parse IP address", nil)
 		return
 	}
 
@@ -317,7 +317,7 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	// Calculate ban duration
 	banConfig, err := calculateBanConfig(req.Duration, req.IPAddress)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Invalid duration: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid duration", err)
 		return
 	}
 
@@ -326,7 +326,7 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	existingDecision, err := repo.GetDecisionByIP(agentID, ipAddress)
 	if err != nil {
 		log.Printf("ERROR: Failed to check existing decision for agent %s, IP %s: %v", agentID, ipAddress, err)
-		http.Error(w, "Failed to check existing bans", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to check existing bans", nil)
 		return
 	}
 	if existingDecision != nil {
@@ -345,7 +345,7 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	decision := createDecision(agentID, ipAddress, req, username, banConfig)
 	if err := storeDecision(g, agentID, decision); err != nil {
 		log.Printf("ERROR: Failed to store decision for agent %s, IP %s: %v", agentID, ipAddress, err)
-		http.Error(w, fmt.Sprintf("Failed to create block: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create block", err)
 		return
 	}
 
@@ -372,14 +372,14 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 		IPAddress string `json:"ip_address"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate IP address
 	ipAddress := net.ParseIP(req.IPAddress)
 	if ipAddress == nil {
-		http.Error(w, "Invalid IP address", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid IP address", nil)
 		return
 	}
 
@@ -387,7 +387,7 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.DeleteDecision(agentID, ipAddress); err != nil {
 		log.Printf("ERROR: Failed to delete decision for agent %s: %v", agentID, err)
-		http.Error(w, fmt.Sprintf("Failed to unblock IP: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to unblock IP", err)
 		return
 	}
 

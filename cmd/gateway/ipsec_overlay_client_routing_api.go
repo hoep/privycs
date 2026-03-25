@@ -68,18 +68,18 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 	vars := mux.Vars(r)
 	connectionID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
 		return
 	}
 
 	var req AssignIPSecRoutingRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.ExitID == 0 {
-		http.Error(w, "exit_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_id is required", nil)
 		return
 	}
 
@@ -97,23 +97,23 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 	`, connectionID).Scan(&virtualIP, &interfaceName, &agentID, &interfaceRole)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Connection not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec connection %d: %v", connectionID, err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
 	// Validate interface role
 	if interfaceRole != "overlay_clients" {
-		http.Error(w, "Connection interface must have role 'overlay_clients'", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Connection interface must have role 'overlay_clients'", nil)
 		return
 	}
 
 	if !virtualIP.Valid || virtualIP.String == "" {
-		http.Error(w, "Connection has no virtual IP assigned (client must connect first)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Connection has no virtual IP assigned (client must connect first)", nil)
 		return
 	}
 
@@ -128,17 +128,17 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 	`, req.ExitID).Scan(&exitName, &exitNamespace, &exitActive)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Exit not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec exit %d: %v", req.ExitID, err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
 	if !exitNamespace.Valid || exitNamespace.String == "" {
-		http.Error(w, "Exit has no namespace (create exit first)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Exit has no namespace (create exit first)", nil)
 		return
 	}
 
@@ -183,7 +183,7 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 
 		if err != nil {
 			log.Printf("ERROR: Failed to insert routing rule: %v", err)
-			http.Error(w, "Failed to create routing rule", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to create routing rule", nil)
 			return
 		}
 	}
@@ -235,7 +235,7 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 	vars := mux.Vars(r)
 	connectionID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
 		return
 	}
 
@@ -252,12 +252,12 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 	`, connectionID).Scan(&virtualIP, &agentID)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Connection not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get connection %d: %v", connectionID, err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -268,7 +268,7 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 	`, connectionID)
 	if err != nil {
 		log.Printf("ERROR: Failed to delete routing rule: %v", err)
-		http.Error(w, "Failed to delete routing rule", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete routing rule", nil)
 		return
 	}
 
@@ -307,7 +307,7 @@ func (g *Gateway) HandleGetIPSecConnectionRouting(w http.ResponseWriter, r *http
 	vars := mux.Vars(r)
 	connectionID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
 		return
 	}
 
@@ -333,7 +333,7 @@ func (g *Gateway) HandleGetIPSecConnectionRouting(w http.ResponseWriter, r *http
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get routing assignment for connection %d: %v", connectionID, err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -361,7 +361,7 @@ func (g *Gateway) HandleListIPSecBypassNetworks(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	connectionID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
 		return
 	}
 
@@ -377,7 +377,7 @@ func (g *Gateway) HandleListIPSecBypassNetworks(w http.ResponseWriter, r *http.R
 	`, connectionID, networkType)
 	if err != nil {
 		log.Printf("ERROR: Failed to list bypass networks: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 	defer rows.Close()
@@ -406,18 +406,18 @@ func (g *Gateway) HandleAddIPSecBypassNetwork(w http.ResponseWriter, r *http.Req
 	vars := mux.Vars(r)
 	connectionID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
 		return
 	}
 
 	var req AddIPSecBypassNetworkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Network == "" {
-		http.Error(w, "network is required (CIDR notation, e.g. 192.168.1.0/24)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "network is required (CIDR notation, e.g. 192.168.1.0/24)", nil)
 		return
 	}
 
@@ -441,7 +441,7 @@ func (g *Gateway) HandleAddIPSecBypassNetwork(w http.ResponseWriter, r *http.Req
 
 	if err != nil {
 		log.Printf("ERROR: Failed to add bypass network: %v", err)
-		http.Error(w, "Failed to add bypass network (check for duplicates)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Failed to add bypass network (check for duplicates)", nil)
 		return
 	}
 
@@ -463,12 +463,12 @@ func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.
 	vars := mux.Vars(r)
 	connectionID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid connection ID", nil)
 		return
 	}
 	networkID, err := strconv.Atoi(vars["networkId"])
 	if err != nil {
-		http.Error(w, "Invalid network ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid network ID", nil)
 		return
 	}
 
@@ -480,13 +480,13 @@ func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.
 	`, networkID, connectionID)
 	if err != nil {
 		log.Printf("ERROR: Failed to delete bypass network: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
 	rowsDeleted, _ := result.RowsAffected()
 	if rowsDeleted == 0 {
-		http.Error(w, "Bypass network not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Bypass network not found", nil)
 		return
 	}
 

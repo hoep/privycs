@@ -3,7 +3,6 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strconv"
 
@@ -64,7 +63,7 @@ func (h *OverlayRoutingAPIHandler) HandleListRoutingInterfaces(
 	providers, err := providerRepo.ListAll(r.Context())
 	if err != nil {
 		logger.Error("List routing interfaces failed: %v", err)
-		http.Error(w, "Failed to list routing interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list routing interfaces", nil)
 		return
 	}
 
@@ -88,19 +87,19 @@ func (h *OverlayRoutingAPIHandler) HandleLinkRoutingInterfaces(
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	var req LinkRoutingInterfacesRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	providerIDs, err := parseProviderIDs(req.RoutingInterfaceIDs)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -108,7 +107,7 @@ func (h *OverlayRoutingAPIHandler) HandleLinkRoutingInterfaces(
 	if req.CurrentProviderID != nil {
 		id, err := uuid.Parse(*req.CurrentProviderID)
 		if err != nil {
-			http.Error(w, "Invalid current provider ID", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid current provider ID", nil)
 			return
 		}
 		currentProviderID = &id
@@ -125,7 +124,7 @@ func (h *OverlayRoutingAPIHandler) HandleLinkRoutingInterfaces(
 	response, err := h.linkUseCase.Execute(r.Context(), useCaseReq)
 	if err != nil {
 		logger.Error("Link routing interfaces failed: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to link routing interfaces: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to link routing interfaces", err)
 		return
 	}
 
@@ -140,13 +139,13 @@ func (h *OverlayRoutingAPIHandler) HandleUnlinkRoutingInterface(
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	providerID, err := uuid.Parse(vars["provider_id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
@@ -155,7 +154,7 @@ func (h *OverlayRoutingAPIHandler) HandleUnlinkRoutingInterface(
 
 	if err := providerRepo.UnlinkFromInterface(r.Context(), interfaceID, providerID); err != nil {
 		logger.Error("Unlink routing interface failed: %v", err)
-		http.Error(w, "Failed to unlink routing interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to unlink routing interface", nil)
 		return
 	}
 
@@ -184,19 +183,19 @@ func (h *OverlayRoutingAPIHandler) HandleConfigureGeoRules(
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	var req ConfigureGeoRulesRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	rules, err := parseGeoRules(req.Rules)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -210,7 +209,7 @@ func (h *OverlayRoutingAPIHandler) HandleConfigureGeoRules(
 	response, err := h.configureGeoRulesUseCase.Execute(r.Context(), useCaseReq)
 	if err != nil {
 		logger.Error("Configure geo-rules failed: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to configure geo-rules: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to configure geo-rules", err)
 		return
 	}
 
@@ -225,7 +224,7 @@ func (h *OverlayRoutingAPIHandler) HandleListGeoRules(
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -235,7 +234,7 @@ func (h *OverlayRoutingAPIHandler) HandleListGeoRules(
 	rules, err := ruleRepo.ListGeoRules(r.Context(), interfaceID)
 	if err != nil {
 		logger.Error("List geo-rules failed: %v", err)
-		http.Error(w, "Failed to list geo-rules", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list geo-rules", nil)
 		return
 	}
 

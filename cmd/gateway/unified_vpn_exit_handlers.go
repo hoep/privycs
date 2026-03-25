@@ -64,7 +64,7 @@ func (g *Gateway) HandleListUnifiedExitPoints(w http.ResponseWriter, r *http.Req
 	result, err := g.unifiedVPNRepo.ListExitPoints(ctx, filter)
 	if err != nil {
 		log.Printf("[ERROR] HandleListUnifiedExitPoints: %v", err)
-		http.Error(w, "failed to list exit points", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to list exit points", nil)
 		return
 	}
 
@@ -82,25 +82,25 @@ func (g *Gateway) HandleGetUnifiedExitPoint(w http.ResponseWriter, r *http.Reque
 	protocol := vars["protocol"]
 	idStr := vars["id"]
 	if protocol == "" || idStr == "" {
-		http.Error(w, "protocol and id are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "protocol and id are required", nil)
 		return
 	}
 
 	// Validate protocol
 	if protocol != "wireguard" && protocol != "openvpn" && protocol != "ipsec" {
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
 	exitPoint, err := g.unifiedVPNRepo.GetExitPoint(ctx, protocol, idStr)
 	if err != nil {
 		log.Printf("[ERROR] HandleGetUnifiedExitPoint: %v", err)
-		http.Error(w, "failed to get exit point", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get exit point", nil)
 		return
 	}
 
 	if exitPoint == nil {
-		http.Error(w, "exit point not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "exit point not found", nil)
 		return
 	}
 
@@ -117,7 +117,7 @@ func (g *Gateway) HandleGetExitPointStats(w http.ResponseWriter, r *http.Request
 	stats, err := g.unifiedVPNRepo.GetExitPointStats(ctx)
 	if err != nil {
 		log.Printf("[ERROR] HandleGetExitPointStats: %v", err)
-		http.Error(w, "failed to get exit point stats", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get exit point stats", nil)
 		return
 	}
 
@@ -136,19 +136,19 @@ func (g *Gateway) HandleGetInterfaceExitPoints(w http.ResponseWriter, r *http.Re
 	protocol := vars["protocol"]
 	idStr := vars["id"]
 	if protocol == "" || idStr == "" {
-		http.Error(w, "protocol and id are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "protocol and id are required", nil)
 		return
 	}
 
 	interfaceID, err := strconv.Atoi(idStr)
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
 	// Validate protocol
 	if protocol != "wireguard" && protocol != "openvpn" && protocol != "ipsec" {
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
@@ -156,11 +156,11 @@ func (g *Gateway) HandleGetInterfaceExitPoints(w http.ResponseWriter, r *http.Re
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, interfaceID)
 	if err != nil {
 		log.Printf("[ERROR] HandleGetInterfaceExitPoints get interface: %v", err)
-		http.Error(w, "failed to get interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
 	if iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
@@ -168,7 +168,7 @@ func (g *Gateway) HandleGetInterfaceExitPoints(w http.ResponseWriter, r *http.Re
 	exits, err := g.unifiedVPNRepo.GetInterfaceExitPoints(ctx, protocol, interfaceID)
 	if err != nil {
 		log.Printf("[ERROR] HandleGetInterfaceExitPoints: %v", err)
-		http.Error(w, "failed to get exit points", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get exit points", nil)
 		return
 	}
 

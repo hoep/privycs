@@ -20,7 +20,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 
 	var req InterfaceCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -32,13 +32,13 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	).Scan(&agentID, &interfaceName)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query interface: %v", err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -53,7 +53,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// Validate Role+Mode combination (NEW: v0.7.1.2 compliance)
 	if statusCode, errMsg := validateRoleModeCombination(req); statusCode != 0 {
 		log.Printf("ERROR: Role+Mode validation failed: %s", errMsg)
-		http.Error(w, errMsg, statusCode)
+		respondWithError(w, statusCode, errMsg, nil)
 		return
 	}
 
@@ -61,14 +61,14 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	configContent, err := g.buildWireGuardConfigWithRoleMode(req)
 	if err != nil {
 		log.Printf("ERROR: Failed to build WireGuard config: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to generate interface configuration: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate interface configuration", err)
 		return
 	}
 
 	// Send command to agent
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -88,14 +88,14 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 
 	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
 		return
 	}
 
 	success, _ := response.Data["success"].(bool)
 	if !success {
 		errorMsg, _ := response.Data["error"].(string)
-		http.Error(w, fmt.Sprintf("Agent failed to update interface: %s", errorMsg), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Agent failed to update interface: "+errorMsg, nil)
 		return
 	}
 
@@ -173,12 +173,12 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 	).Scan(&agentID, &interfaceName, &interfaceRole)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 
 	if err != nil {
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -270,7 +270,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 				log.Printf("WARN: Agent %s not connected, force deleting interface %s from DB only", agentID, interfaceName)
 				goto deleteFromDB
 			}
-			http.Error(w, "Agent not found or not connected. Use ?force=true to delete orphaned DB entry.", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Agent not found or not connected. Use ?force=true to delete orphaned DB entry.", nil)
 			return
 		}
 
@@ -293,7 +293,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 				log.Printf("WARN: Failed to communicate with agent, force deleting interface %s from DB: %v", interfaceName, err)
 				goto deleteFromDB
 			}
-			http.Error(w, fmt.Sprintf("Failed to communicate with agent: %v. Use ?force=true to delete orphaned DB entry.", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to communicate with agent: %v. Use ?force=true to delete orphaned DB entry.", err), nil)
 			return
 		}
 
@@ -304,7 +304,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 				log.Printf("WARN: Agent failed to delete interface, force deleting from DB: %s", errorMsg)
 				goto deleteFromDB
 			}
-			http.Error(w, fmt.Sprintf("Agent failed to delete interface: %s. Use ?force=true to delete orphaned DB entry.", errorMsg), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Agent failed to delete interface: %s. Use ?force=true to delete orphaned DB entry.", errorMsg), nil)
 			return
 		}
 	}
@@ -320,7 +320,7 @@ deleteFromDB:
 	_, err = g.dbManager.GetDB().Exec("DELETE FROM wireguard_interfaces WHERE id = $1", interfaceID)
 	if err != nil {
 		log.Printf("ERROR: Failed to delete interface from database: %v", err)
-		http.Error(w, "Failed to delete interface from database", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete interface from database", nil)
 		return
 	}
 

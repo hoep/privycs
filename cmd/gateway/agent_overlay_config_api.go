@@ -21,7 +21,7 @@ func (g *Gateway) handleGetAgentOverlayConfig(w http.ResponseWriter, r *http.Req
 	agentID := vars["agent_id"]
 
 	if agentID == "" {
-		http.Error(w, "agent_id required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id required", nil)
 		return
 	}
 
@@ -48,7 +48,7 @@ func (g *Gateway) handleGetAgentOverlayConfig(w http.ResponseWriter, r *http.Req
 		}
 	} else if err != nil {
 		logger.Error("Failed to load overlay config for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to load configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load configuration", nil)
 		return
 	}
 
@@ -65,13 +65,13 @@ func (g *Gateway) handleUpdateAgentOverlayConfig(w http.ResponseWriter, r *http.
 	agentID := vars["agent_id"]
 
 	if agentID == "" {
-		http.Error(w, "agent_id required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id required", nil)
 		return
 	}
 
 	var config AgentOverlayConfig
 	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -101,13 +101,13 @@ func (g *Gateway) handleUpdateAgentOverlayConfig(w http.ResponseWriter, r *http.
 
 	if err != nil {
 		logger.Error("Failed to update overlay config for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to update configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update configuration", nil)
 		return
 	}
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		http.Error(w, "Agent not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found", nil)
 		return
 	}
 

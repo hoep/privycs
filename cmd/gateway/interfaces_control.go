@@ -106,12 +106,12 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	`, interfaceID).Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("Error fetching interface: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -141,7 +141,7 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	g.logInterfaceControlEvent(dbInterfaceID, interfaceName, agentID, "start", userEmail.(string), success, errMsg, command)
 
 	if !success {
-		http.Error(w, fmt.Sprintf("Failed to send command to agent: %v", err), http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Failed to send command to agent", err)
 		return
 	}
 
@@ -175,7 +175,7 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 	`, interfaceID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get peers for overlay interface %d: %v", interfaceID, err)
-		http.Error(w, "Failed to get peers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
 		return
 	}
 	defer rows.Close()
@@ -309,12 +309,12 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	`, interfaceID).Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("Error fetching interface: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -344,7 +344,7 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	g.logInterfaceControlEvent(dbInterfaceID, interfaceName, agentID, "stop", userEmail.(string), success, errMsg, command)
 
 	if !success {
-		http.Error(w, fmt.Sprintf("Failed to send command to agent: %v", err), http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Failed to send command to agent", err)
 		return
 	}
 
@@ -378,7 +378,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 	`, interfaceID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get peers for overlay interface %d: %v", interfaceID, err)
-		http.Error(w, "Failed to get peers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
 		return
 	}
 	defer rows.Close()
@@ -507,12 +507,12 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	`, interfaceID).Scan(&dbInterfaceID, &agentID, &interfaceName, &interfaceRole)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("Error fetching interface: %v", err)
-		http.Error(w, "Database error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
@@ -542,7 +542,7 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	g.logInterfaceControlEvent(dbInterfaceID, interfaceName, agentID, "restart", userEmail.(string), success, errMsg, command)
 
 	if !success {
-		http.Error(w, fmt.Sprintf("Failed to send command to agent: %v", err), http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Failed to send command to agent", err)
 		return
 	}
 
@@ -576,7 +576,7 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 	`, interfaceID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get peers for overlay interface %d: %v", interfaceID, err)
-		http.Error(w, "Failed to get peers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
 		return
 	}
 	defer rows.Close()

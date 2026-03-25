@@ -97,7 +97,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderPeers(w http.Response
 	rows, err := db.Query(query, args...)
 	if err != nil {
 		logger.Error("Failed to list provider peers: %v", err)
-		http.Error(w, "Failed to list provider peers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list provider peers", nil)
 		return
 	}
 	defer rows.Close()
@@ -169,7 +169,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleGetProviderPeer(w http.ResponseWr
 
 	peerID, err := strconv.Atoi(peerIDStr)
 	if err != nil {
-		http.Error(w, "invalid peer_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid peer_id", nil)
 		return
 	}
 
@@ -199,12 +199,12 @@ func (api *SimplifiedOverlayProviderAPI) HandleGetProviderPeer(w http.ResponseWr
 	)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "provider peer not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "provider peer not found", nil)
 		return
 	}
 	if err != nil {
 		logger.Error("Failed to get provider peer: %v", err)
-		http.Error(w, "Failed to get provider peer", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get provider peer", nil)
 		return
 	}
 
@@ -249,7 +249,7 @@ type ActivateProviderPeerRequest struct {
 func (api *SimplifiedOverlayProviderAPI) HandleActivateProviderPeer(w http.ResponseWriter, r *http.Request) {
 	var req ActivateProviderPeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
@@ -261,12 +261,12 @@ func (api *SimplifiedOverlayProviderAPI) HandleActivateProviderPeer(w http.Respo
 	`, req.PeerID).Scan(&interfaceID)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "provider peer not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "provider peer not found", nil)
 		return
 	}
 	if err != nil {
 		logger.Error("Failed to get peer interface: %v", err)
-		http.Error(w, "Failed to get peer", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get peer", nil)
 		return
 	}
 
@@ -274,7 +274,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleActivateProviderPeer(w http.Respo
 	ctx := r.Context()
 	if err := api.namespaceManager.ActivatePeerNamespace(ctx, req.PeerID, interfaceID); err != nil {
 		logger.Error("Failed to activate provider peer %d: %v", req.PeerID, err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -295,7 +295,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeactivateProviderPeer(w http.Res
 
 	peerID, err := strconv.Atoi(peerIDStr)
 	if err != nil {
-		http.Error(w, "invalid peer_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid peer_id", nil)
 		return
 	}
 
@@ -307,12 +307,12 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeactivateProviderPeer(w http.Res
 	`, peerID).Scan(&interfaceID)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "provider peer not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "provider peer not found", nil)
 		return
 	}
 	if err != nil {
 		logger.Error("Failed to get peer interface: %v", err)
-		http.Error(w, "Failed to get peer", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get peer", nil)
 		return
 	}
 
@@ -320,7 +320,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeactivateProviderPeer(w http.Res
 	ctx := r.Context()
 	if err := api.namespaceManager.DeactivatePeerNamespace(ctx, peerID, interfaceID); err != nil {
 		logger.Error("Failed to deactivate provider peer %d: %v", peerID, err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -353,13 +353,13 @@ func (api *SimplifiedOverlayProviderAPI) HandleUpdateProviderPeer(w http.Respons
 
 	peerID, err := strconv.Atoi(peerIDStr)
 	if err != nil {
-		http.Error(w, "invalid peer_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid peer_id", nil)
 		return
 	}
 
 	var req UpdateProviderPeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
@@ -377,7 +377,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleUpdateProviderPeer(w http.Respons
 
 	if err != nil {
 		logger.Error("Failed to update provider peer: %v", err)
-		http.Error(w, "Failed to update provider peer", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update provider peer", nil)
 		return
 	}
 
@@ -402,7 +402,7 @@ type SelectBestProviderRequest struct {
 func (api *SimplifiedOverlayProviderAPI) HandleSelectBestProvider(w http.ResponseWriter, r *http.Request) {
 	var req SelectBestProviderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
@@ -415,12 +415,12 @@ func (api *SimplifiedOverlayProviderAPI) HandleSelectBestProvider(w http.Respons
 
 	if err != nil {
 		logger.Error("Failed to select best provider: %v", err)
-		http.Error(w, "Failed to select best provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to select best provider", nil)
 		return
 	}
 
 	if !peerID.Valid {
-		http.Error(w, "No healthy provider found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "No healthy provider found", nil)
 		return
 	}
 
@@ -450,7 +450,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSelectBestProvider(w http.Respons
 
 	if err != nil {
 		logger.Error("Failed to get selected provider: %v", err)
-		http.Error(w, "Failed to get selected provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get selected provider", nil)
 		return
 	}
 
@@ -505,13 +505,13 @@ type SetRoutingRuleRequest struct {
 func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWriter, r *http.Request) {
 	var req SetRoutingRuleRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
 	// Validate: either peer_id or peer_country_code must be set, not both
 	if (req.PeerID == nil && req.PeerCountryCode == "") || (req.PeerID != nil && req.PeerCountryCode != "") {
-		http.Error(w, "exactly one of peer_id or peer_country_code must be set", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exactly one of peer_id or peer_country_code must be set", nil)
 		return
 	}
 
@@ -537,7 +537,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 		`, req.ServerInterfaceID, *req.PeerID, req.RoutingProviderPeerID, req.RoutingPolicy, req.Priority).Scan(&ruleID)
 		if err != nil {
 			logger.Error("Failed to set routing rule: %v", err)
-			http.Error(w, "Failed to set routing rule", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to set routing rule", nil)
 			return
 		}
 
@@ -564,7 +564,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 		`, req.ServerInterfaceID, req.PeerCountryCode, req.RoutingProviderPeerID, req.RoutingPolicy, req.Priority).Scan(&ruleID)
 		if err != nil {
 			logger.Error("Failed to set routing rule: %v", err)
-			http.Error(w, "Failed to set routing rule", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to set routing rule", nil)
 			return
 		}
 	}
@@ -583,13 +583,13 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 func (api *SimplifiedOverlayProviderAPI) HandleGetRoutingRules(w http.ResponseWriter, r *http.Request) {
 	interfaceIDStr := r.URL.Query().Get("interface_id")
 	if interfaceIDStr == "" {
-		http.Error(w, "interface_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interface_id is required", nil)
 		return
 	}
 
 	interfaceID, err := strconv.Atoi(interfaceIDStr)
 	if err != nil {
-		http.Error(w, "invalid interface_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface_id", nil)
 		return
 	}
 
@@ -609,7 +609,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleGetRoutingRules(w http.ResponseWr
 
 	if err != nil {
 		logger.Error("Failed to get routing rules: %v", err)
-		http.Error(w, "Failed to get routing rules", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get routing rules", nil)
 		return
 	}
 	defer rows.Close()
@@ -683,7 +683,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeleteRoutingRule(w http.Response
 
 	ruleID, err := strconv.Atoi(ruleIDStr)
 	if err != nil {
-		http.Error(w, "invalid rule_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid rule_id", nil)
 		return
 	}
 
@@ -692,13 +692,13 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeleteRoutingRule(w http.Response
 	result, err := db.Exec(`DELETE FROM peer_routing_rules WHERE id = $1`, ruleID)
 	if err != nil {
 		logger.Error("Failed to delete routing rule: %v", err)
-		http.Error(w, "Failed to delete routing rule", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete routing rule", nil)
 		return
 	}
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		http.Error(w, "routing rule not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "routing rule not found", nil)
 		return
 	}
 
@@ -718,7 +718,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleHealthCheckProviderPeer(w http.Re
 
 	peerID, err := strconv.Atoi(peerIDStr)
 	if err != nil {
-		http.Error(w, "invalid peer_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid peer_id", nil)
 		return
 	}
 
@@ -733,12 +733,12 @@ func (api *SimplifiedOverlayProviderAPI) HandleHealthCheckProviderPeer(w http.Re
 	`, peerID).Scan(&namespace, &currentHealthStatus)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "provider peer not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "provider peer not found", nil)
 		return
 	}
 	if err != nil {
 		logger.Error("Failed to get peer: %v", err)
-		http.Error(w, "Failed to get peer", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get peer", nil)
 		return
 	}
 
@@ -829,7 +829,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderInterfaces(w http.Res
 
 	if err != nil {
 		logger.Error("Failed to list provider interfaces: %v", err)
-		http.Error(w, "Failed to list provider interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list provider interfaces", nil)
 		return
 	}
 	defer rows.Close()
@@ -908,7 +908,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSyncOverlayStatus(w http.Response
 	`)
 	if err != nil {
 		logger.Error("Failed to get overlay agents: %v", err)
-		http.Error(w, "Failed to get overlay interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get overlay interfaces", nil)
 		return
 	}
 	defer rows.Close()

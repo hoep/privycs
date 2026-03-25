@@ -61,12 +61,12 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 
 	// Validate limit
 	if limit < 1 || limit > 200 {
-		http.Error(w, "limit must be between 1 and 200", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "limit must be between 1 and 200", nil)
 		return
 	}
 
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database unavailable", nil)
 		return
 	}
 
@@ -81,7 +81,7 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 	serverID := "privycs-server" // Default server ID
 	rows, err := h.gateway.dbManager.GetDB().Query(query, serverID, limit)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to query server metrics history: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query server metrics history", err)
 		return
 	}
 	defer func() {
@@ -94,14 +94,14 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 	for rows.Next() {
 		var metric ServerHistoricalMetric
 		if err := rows.Scan(&metric.Timestamp, &metric.CPUUsagePercent, &metric.MemoryUsagePercent, &metric.DiskUsagePercent); err != nil {
-			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to scan row", err)
 			return
 		}
 		metrics = append(metrics, metric)
 	}
 
 	if err := rows.Err(); err != nil {
-		http.Error(w, fmt.Sprintf("Row iteration error: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Row iteration error", err)
 		return
 	}
 
@@ -134,12 +134,12 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 
 	// Validate limit
 	if limit < 1 || limit > 200 {
-		http.Error(w, "limit must be between 1 and 200", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "limit must be between 1 and 200", nil)
 		return
 	}
 
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database unavailable", nil)
 		return
 	}
 
@@ -159,7 +159,7 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 	agentID := "agent-privycs-dev" // Default agent ID
 	rows, err := h.gateway.dbManager.GetDB().Query(query, agentID, limit)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to query VPN metrics history: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query VPN metrics history", err)
 		return
 	}
 	defer func() {
@@ -174,7 +174,7 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 		var latencyMS *float64 // Nullable for cases where all values are 0
 		var throughputBytes *float64
 		if err := rows.Scan(&metric.Timestamp, &latencyMS, &throughputBytes); err != nil {
-			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to scan row", err)
 			return
 		}
 
@@ -197,7 +197,7 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 	}
 
 	if err := rows.Err(); err != nil {
-		http.Error(w, fmt.Sprintf("Row iteration error: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Row iteration error", err)
 		return
 	}
 
@@ -243,13 +243,13 @@ type BandwidthHistoricalPoint struct {
 // handleCurrentBandwidth returns current total bandwidth across all agents
 func (h *AgentMetricsAPIHandler) handleCurrentBandwidth(w http.ResponseWriter, r *http.Request) {
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database unavailable", nil)
 		return
 	}
 
 	vpnMetrics, err := h.gateway.dbManager.GetVPNAggregatedMetrics()
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get bandwidth: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get bandwidth", err)
 		return
 	}
 
@@ -273,12 +273,12 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 	}
 
 	if limit < 1 || limit > 200 {
-		http.Error(w, "limit must be between 1 and 200", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "limit must be between 1 and 200", nil)
 		return
 	}
 
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database unavailable", nil)
 		return
 	}
 
@@ -333,7 +333,7 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 
 	rows, err := h.gateway.dbManager.GetDB().Query(query, limit+1, limit)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to query bandwidth history: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query bandwidth history", err)
 		return
 	}
 	defer func() {
@@ -346,14 +346,14 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 	for rows.Next() {
 		var point BandwidthHistoricalPoint
 		if err := rows.Scan(&point.Timestamp, &point.RxBytesPerSec, &point.TxBytesPerSec, &point.BandwidthMbps); err != nil {
-			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to scan row", err)
 			return
 		}
 		dataPoints = append(dataPoints, point)
 	}
 
 	if err := rows.Err(); err != nil {
-		http.Error(w, fmt.Sprintf("Row iteration error: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Row iteration error", err)
 		return
 	}
 
@@ -387,7 +387,7 @@ type ConnectedClientsHistoryPoint struct {
 // handleConnectedClientsHistory returns historical connected clients data
 func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWriter, r *http.Request) {
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database unavailable", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database unavailable", nil)
 		return
 	}
 
@@ -613,7 +613,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 
 	rows, err := h.gateway.dbManager.GetDB().Query(query, args...)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to query connected clients history: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query connected clients history", err)
 		return
 	}
 	defer func() {
@@ -626,14 +626,14 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 	for rows.Next() {
 		var point ConnectedClientsHistoryPoint
 		if err := rows.Scan(&point.Timestamp, &point.ConnectedClients); err != nil {
-			http.Error(w, fmt.Sprintf("Failed to scan row: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to scan row", err)
 			return
 		}
 		dataPoints = append(dataPoints, point)
 	}
 
 	if err := rows.Err(); err != nil {
-		http.Error(w, fmt.Sprintf("Row iteration error: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Row iteration error", err)
 		return
 	}
 

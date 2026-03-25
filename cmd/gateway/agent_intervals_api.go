@@ -11,12 +11,12 @@ import (
 
 // AgentIntervalsConfig represents agent monitoring intervals
 type AgentIntervalsConfig struct {
-	MetricsCollectionInterval   string `json:"metrics_collection_interval"`
-	VPNMonitorInterval          string `json:"vpn_monitor_interval"`           // Renamed from wireguard_monitor_interval
-	CrowdSecReportInterval      string `json:"crowdsec_report_interval"`
-	FirewallDriftCheckInterval  string `json:"firewall_drift_check_interval"`
-	VPNTrafficMetricsInterval   string `json:"vpn_traffic_metrics_interval"`   // NEW: Shield + OpenVPN traffic
-	OverlayHealthCheckInterval  string `json:"overlay_health_check_interval"`  // NEW: WG + OVPN overlay health
+	MetricsCollectionInterval  string `json:"metrics_collection_interval"`
+	VPNMonitorInterval         string `json:"vpn_monitor_interval"` // Renamed from wireguard_monitor_interval
+	CrowdSecReportInterval     string `json:"crowdsec_report_interval"`
+	FirewallDriftCheckInterval string `json:"firewall_drift_check_interval"`
+	VPNTrafficMetricsInterval  string `json:"vpn_traffic_metrics_interval"`  // NEW: Shield + OpenVPN traffic
+	OverlayHealthCheckInterval string `json:"overlay_health_check_interval"` // NEW: WG + OVPN overlay health
 }
 
 // handleGetAgentIntervals returns current intervals for an agent
@@ -26,7 +26,7 @@ func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request
 	agentID := vars["agent_id"]
 
 	if agentID == "" {
-		http.Error(w, "agent_id required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id required", nil)
 		return
 	}
 
@@ -57,16 +57,16 @@ func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request
 		// Agent not found, return defaults
 		// CRITICAL: OverlayHealthCheckInterval reduced from 5m to 1m for faster exit failure detection
 		intervals = AgentIntervalsConfig{
-			MetricsCollectionInterval:   "2s",
-			VPNMonitorInterval:          "2s",
-			CrowdSecReportInterval:      "5m",
-			FirewallDriftCheckInterval:  "30s",
-			VPNTrafficMetricsInterval:   "30s",
-			OverlayHealthCheckInterval:  "1m",
+			MetricsCollectionInterval:  "2s",
+			VPNMonitorInterval:         "2s",
+			CrowdSecReportInterval:     "5m",
+			FirewallDriftCheckInterval: "30s",
+			VPNTrafficMetricsInterval:  "30s",
+			OverlayHealthCheckInterval: "1m",
 		}
 	} else if err != nil {
 		logger.Error("Failed to load intervals for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to load configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to load configuration", nil)
 		return
 	}
 
@@ -83,13 +83,13 @@ func (g *Gateway) handleUpdateAgentIntervals(w http.ResponseWriter, r *http.Requ
 	agentID := vars["agent_id"]
 
 	if agentID == "" {
-		http.Error(w, "agent_id required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id required", nil)
 		return
 	}
 
 	var intervals AgentIntervalsConfig
 	if err := json.NewDecoder(r.Body).Decode(&intervals); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -119,13 +119,13 @@ func (g *Gateway) handleUpdateAgentIntervals(w http.ResponseWriter, r *http.Requ
 
 	if err != nil {
 		logger.Error("Failed to update intervals for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to update configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update configuration", nil)
 		return
 	}
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		http.Error(w, "Agent not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found", nil)
 		return
 	}
 

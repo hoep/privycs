@@ -39,8 +39,8 @@ func (e *AuthError) Error() string {
 // writeAuthError writes authentication error response
 func writeAuthError(w http.ResponseWriter, err error) {
 	if authErr, ok := err.(*AuthError); ok {
-		http.Error(w, authErr.Message, authErr.StatusCode)
+		respondWithError(w, authErr.StatusCode, authErr.Message, nil)
 	} else {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 	}
 }

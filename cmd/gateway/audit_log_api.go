@@ -103,7 +103,7 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 	rows, err := db.Query(query, args...)
 	if err != nil {
 		log.Printf("[AuditLog] Query failed: %v", err)
-		http.Error(w, "Failed to query audit log", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query audit log", nil)
 		return
 	}
 	defer rows.Close()
@@ -240,7 +240,7 @@ func (g *Gateway) HandleExportAuditLog(w http.ResponseWriter, r *http.Request) {
 			success, COALESCE(error_message, ''), created_at
 		FROM auth_audit_log ORDER BY created_at DESC LIMIT 10000`)
 	if err != nil {
-		http.Error(w, "Export failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Export failed", nil)
 		return
 	}
 	defer rows.Close()

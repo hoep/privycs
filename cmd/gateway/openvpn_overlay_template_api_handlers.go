@@ -59,7 +59,7 @@ func (g *Gateway) HandleListOpenVPNOverlayExitTemplates(w http.ResponseWriter, r
 	if providerIDStr != "" {
 		providerID, parseErr := strconv.Atoi(providerIDStr)
 		if parseErr != nil {
-			http.Error(w, "Invalid provider_id", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid provider_id", nil)
 			return
 		}
 		templates, err = repo.GetByProviderID(ctx, providerID)
@@ -69,7 +69,7 @@ func (g *Gateway) HandleListOpenVPNOverlayExitTemplates(w http.ResponseWriter, r
 
 	if err != nil {
 		log.Printf("ERROR: Failed to list OpenVPN overlay exit templates: %v", err)
-		http.Error(w, "Failed to list templates", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list templates", nil)
 		return
 	}
 
@@ -89,7 +89,7 @@ func (g *Gateway) HandleGetOpenVPNOverlayExitTemplate(w http.ResponseWriter, r *
 	vars := mux.Vars(r)
 	templateID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
@@ -100,11 +100,11 @@ func (g *Gateway) HandleGetOpenVPNOverlayExitTemplate(w http.ResponseWriter, r *
 	template, err := repo.GetByID(ctx, templateID)
 	if err != nil {
 		if err.Error() == "template not found" {
-			http.Error(w, "Template not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Template not found", nil)
 			return
 		}
 		log.Printf("ERROR: Failed to get OpenVPN overlay exit template: %v", err)
-		http.Error(w, "Failed to get template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get template", nil)
 		return
 	}
 
@@ -118,7 +118,7 @@ func (g *Gateway) HandleListOpenVPNOverlayExitTemplatesByProvider(w http.Respons
 	vars := mux.Vars(r)
 	providerID, err := strconv.Atoi(vars["provider_id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
@@ -129,7 +129,7 @@ func (g *Gateway) HandleListOpenVPNOverlayExitTemplatesByProvider(w http.Respons
 	templates, err := repo.GetByProviderID(ctx, providerID)
 	if err != nil {
 		log.Printf("ERROR: Failed to list OpenVPN overlay exit templates: %v", err)
-		http.Error(w, "Failed to list templates", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list templates", nil)
 		return
 	}
 
@@ -148,12 +148,12 @@ func (g *Gateway) HandleListOpenVPNOverlayExitTemplatesByProvider(w http.Respons
 func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, r *http.Request) {
 	var req OpenVPNOverlayExitTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.ProviderID <= 0 || req.TemplateName == "" {
-		http.Error(w, "provider_id and template_name are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "provider_id and template_name are required", nil)
 		return
 	}
 
@@ -169,7 +169,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	// Create template entity
 	template, err := entities.NewOpenVPNOverlayExitTemplate(req.ProviderID, req.TemplateName)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Validation failed: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Validation failed", err)
 		return
 	}
 
@@ -187,7 +187,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 			protocol = "udp"
 		}
 		if err := template.SetConnectionDefaults(port, protocol); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid connection defaults: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid connection defaults", err)
 			return
 		}
 	}
@@ -207,19 +207,19 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	// Set geo preferences
 	if len(req.PreferredCountries) > 0 {
 		if err := template.SetPreferredCountries(req.PreferredCountries); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid preferred countries: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid preferred countries", err)
 			return
 		}
 	}
 	if len(req.ExcludedCountries) > 0 {
 		if err := template.SetExcludedCountries(req.ExcludedCountries); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid excluded countries: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid excluded countries", err)
 			return
 		}
 	}
 	if req.PreferredRegion != "" {
 		if err := template.SetPreferredRegion(req.PreferredRegion); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid preferred region: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid preferred region", err)
 			return
 		}
 	}
@@ -227,13 +227,13 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	// Set routing configuration
 	if req.DefaultWeight > 0 {
 		if err := template.SetWeight(req.DefaultWeight); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid weight: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid weight", err)
 			return
 		}
 	}
 	if req.RoutingMode != "" {
 		if err := template.SetRoutingMode(req.RoutingMode); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid routing mode: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid routing mode", err)
 			return
 		}
 	}
@@ -244,13 +244,13 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 		failoverThreshold = 3
 	}
 	if err := template.SetFailoverConfig(req.FailoverEnabled, failoverThreshold); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid failover config: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid failover config", err)
 		return
 	}
 
 	if req.HealthCheckInterval > 0 {
 		if err := template.SetHealthCheckInterval(req.HealthCheckInterval); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid health check interval: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid health check interval", err)
 			return
 		}
 	}
@@ -262,13 +262,13 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	template.SetAutostart(req.Autostart)
 	if req.MaxAutostarted > 0 {
 		if err := template.SetMaxAutostarted(req.MaxAutostarted); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid max autostarted: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid max autostarted", err)
 			return
 		}
 	}
 	if len(req.AutostartRegions) > 0 {
 		if err := template.SetAutostartRegions(req.AutostartRegions); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid autostart regions: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid autostart regions", err)
 			return
 		}
 	}
@@ -276,7 +276,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	// Set max connections
 	if req.MaxConnections > 0 {
 		if err := template.SetMaxConnections(req.MaxConnections); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid max connections: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid max connections", err)
 			return
 		}
 	}
@@ -287,7 +287,7 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	repo := persistence.NewPostgresOpenVPNOverlayExitTemplateRepository(g.dbManager.GetDB())
 	if err := repo.Create(ctx, template); err != nil {
 		log.Printf("ERROR: Failed to create OpenVPN overlay exit template: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to create template: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create template", err)
 		return
 	}
 
@@ -305,13 +305,13 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	vars := mux.Vars(r)
 	templateID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
 	var req OpenVPNOverlayExitTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -322,10 +322,10 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	template, err := repo.GetByID(ctx, templateID)
 	if err != nil {
 		if err.Error() == "template not found" {
-			http.Error(w, "Template not found", http.StatusNotFound)
+			respondWithError(w, http.StatusNotFound, "Template not found", nil)
 			return
 		}
-		http.Error(w, "Failed to get template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get template", nil)
 		return
 	}
 
@@ -346,7 +346,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 			protocol = template.DefaultProtocol
 		}
 		if err := template.SetConnectionDefaults(port, protocol); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid connection defaults: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid connection defaults", err)
 			return
 		}
 	}
@@ -364,39 +364,39 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 
 	if req.PreferredCountries != nil {
 		if err := template.SetPreferredCountries(req.PreferredCountries); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid preferred countries: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid preferred countries", err)
 			return
 		}
 	}
 	if req.ExcludedCountries != nil {
 		if err := template.SetExcludedCountries(req.ExcludedCountries); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid excluded countries: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid excluded countries", err)
 			return
 		}
 	}
 	if req.PreferredRegion != "" {
 		if err := template.SetPreferredRegion(req.PreferredRegion); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid preferred region: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid preferred region", err)
 			return
 		}
 	}
 
 	if req.DefaultWeight > 0 {
 		if err := template.SetWeight(req.DefaultWeight); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid weight: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid weight", err)
 			return
 		}
 	}
 	if req.RoutingMode != "" {
 		if err := template.SetRoutingMode(req.RoutingMode); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid routing mode: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid routing mode", err)
 			return
 		}
 	}
 
 	if req.FailoverThreshold > 0 {
 		if err := template.SetFailoverConfig(req.FailoverEnabled, req.FailoverThreshold); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid failover config: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid failover config", err)
 			return
 		}
 	} else {
@@ -405,7 +405,7 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 
 	if req.HealthCheckInterval > 0 {
 		if err := template.SetHealthCheckInterval(req.HealthCheckInterval); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid health check interval: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid health check interval", err)
 			return
 		}
 	}
@@ -415,28 +415,28 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 
 	if req.MaxAutostarted >= 0 {
 		if err := template.SetMaxAutostarted(req.MaxAutostarted); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid max autostarted: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid max autostarted", err)
 			return
 		}
 	}
 
 	if req.AutostartRegions != nil {
 		if err := template.SetAutostartRegions(req.AutostartRegions); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid autostart regions: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid autostart regions", err)
 			return
 		}
 	}
 
 	if req.MaxConnections > 0 {
 		if err := template.SetMaxConnections(req.MaxConnections); err != nil {
-			http.Error(w, fmt.Sprintf("Invalid max connections: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid max connections", err)
 			return
 		}
 	}
 
 	if err := repo.Update(ctx, template); err != nil {
 		log.Printf("ERROR: Failed to update OpenVPN overlay exit template: %v", err)
-		http.Error(w, "Failed to update template", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update template", nil)
 		return
 	}
 
@@ -453,7 +453,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	vars := mux.Vars(r)
 	templateID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid template ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid template ID", nil)
 		return
 	}
 
@@ -463,7 +463,7 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	repo := persistence.NewPostgresOpenVPNOverlayExitTemplateRepository(g.dbManager.GetDB())
 	if err := repo.Delete(ctx, templateID); err != nil {
 		log.Printf("ERROR: Failed to delete OpenVPN overlay exit template: %v", err)
-		http.Error(w, fmt.Sprintf("Failed to delete template: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete template", err)
 		return
 	}
 

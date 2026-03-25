@@ -76,7 +76,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	var req SelectExitRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		logger.Error("SelectExit: Invalid request body: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -85,13 +85,13 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 	if req.ClientPeerID == 0 {
 		logger.Error("SelectExit: client_peer_id is required")
-		http.Error(w, "client_peer_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "client_peer_id is required", nil)
 		return
 	}
 
 	if req.ProviderInterfaceID == 0 {
 		logger.Error("SelectExit: provider_interface_id is required (client_peer_id=%d)", req.ClientPeerID)
-		http.Error(w, "provider_interface_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "provider_interface_id is required", nil)
 		return
 	}
 
@@ -129,7 +129,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if clientProtocol == "" {
-		http.Error(w, "Client not found in wireguard_peers, openvpn_clients, or ipsec_connections", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Client not found in wireguard_peers, openvpn_clients, or ipsec_connections", nil)
 		return
 	}
 
@@ -197,7 +197,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		logger.Error("Failed to select exit: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -215,7 +215,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		`, req.ClientPeerID).Scan(&serverInterfaceID)
 		if err != nil {
 			logger.Error("Failed to get IPSec connection overlay provider interface: %v", err)
-			http.Error(w, "Failed to get client interface (no overlay provider configured for IPSec interface)", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Failed to get client interface (no overlay provider configured for IPSec interface)", nil)
 			return
 		}
 		logger.Debug("SelectExit: IPSec connection %d using overlay_provider_interface_id=%d", req.ClientPeerID, serverInterfaceID)
@@ -230,7 +230,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 		if err != nil {
 			logger.Error("Failed to store routing rule for IPSec connection: %v", err)
-			http.Error(w, "Failed to store routing rule", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to store routing rule", nil)
 			return
 		}
 
@@ -272,7 +272,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		`, req.ClientPeerID).Scan(&serverInterfaceID)
 		if err != nil {
 			logger.Error("Failed to get OpenVPN client overlay provider interface: %v", err)
-			http.Error(w, "Failed to get client interface (no overlay provider configured)", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Failed to get client interface (no overlay provider configured)", nil)
 			return
 		}
 		logger.Debug("SelectExit: OpenVPN client %d using overlay_provider_interface_id=%d", req.ClientPeerID, serverInterfaceID)
@@ -288,7 +288,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 		if err != nil {
 			logger.Error("Failed to store routing rule for OpenVPN client: %v", err)
-			http.Error(w, "Failed to store routing rule", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to store routing rule", nil)
 			return
 		}
 
@@ -302,7 +302,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 			`, req.ClientPeerID).Scan(&serverInterfaceID)
 			if err != nil {
 				logger.Error("Failed to get peer interface: %v", err)
-				http.Error(w, "Failed to get peer interface", http.StatusInternalServerError)
+				respondWithError(w, http.StatusInternalServerError, "Failed to get peer interface", nil)
 				return
 			}
 		}
@@ -334,7 +334,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 
 		if err != nil {
 			logger.Error("Failed to store routing rule: %v", err)
-			http.Error(w, "Failed to store routing rule", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to store routing rule", nil)
 			return
 		}
 
@@ -370,7 +370,7 @@ func (g *Gateway) HandleListAvailableExits(w http.ResponseWriter, r *http.Reques
 		`).Scan(&defaultID)
 
 		if err != nil {
-			http.Error(w, "provider_interface_id is required", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "provider_interface_id is required", nil)
 			return
 		}
 		providerInterfaceID = defaultID
@@ -381,7 +381,7 @@ func (g *Gateway) HandleListAvailableExits(w http.ResponseWriter, r *http.Reques
 
 	if err != nil {
 		logger.Error("Failed to list exits: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -412,7 +412,7 @@ func (g *Gateway) HandleListAvailableRegions(w http.ResponseWriter, r *http.Requ
 
 	if err != nil {
 		logger.Error("Failed to list regions: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -433,23 +433,23 @@ func (g *Gateway) HandleSetPeerExit(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
 	var req SetPeerExitRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.ExitPeerID == 0 {
-		http.Error(w, "exit_peer_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_peer_id is required", nil)
 		return
 	}
 
 	if req.ServerInterfaceID == 0 {
-		http.Error(w, "server_interface_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "server_interface_id is required", nil)
 		return
 	}
 
@@ -458,7 +458,7 @@ func (g *Gateway) HandleSetPeerExit(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		logger.Error("Failed to set manual exit: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -478,7 +478,7 @@ func (g *Gateway) HandleGetPeerExit(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
@@ -508,7 +508,7 @@ func (g *Gateway) HandleGetPeerRouting(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	clientID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
@@ -613,18 +613,18 @@ func (g *Gateway) HandleSetRoundRobin(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
 	var req SetRoundRobinRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.ServerInterfaceID == 0 {
-		http.Error(w, "server_interface_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "server_interface_id is required", nil)
 		return
 	}
 
@@ -641,7 +641,7 @@ func (g *Gateway) HandleSetRoundRobin(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		logger.Error("Failed to set round robin config: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -659,7 +659,7 @@ func (g *Gateway) HandleListBypassNetworks(w http.ResponseWriter, r *http.Reques
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["interfaceId"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -668,7 +668,7 @@ func (g *Gateway) HandleListBypassNetworks(w http.ResponseWriter, r *http.Reques
 
 	if err != nil {
 		logger.Error("Failed to list bypass networks: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -691,18 +691,18 @@ func (g *Gateway) HandleAddBypassNetwork(w http.ResponseWriter, r *http.Request)
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["interfaceId"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	var req AddBypassNetworkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Network == "" {
-		http.Error(w, "network is required (CIDR notation)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "network is required (CIDR notation)", nil)
 		return
 	}
 
@@ -715,7 +715,7 @@ func (g *Gateway) HandleAddBypassNetwork(w http.ResponseWriter, r *http.Request)
 
 	if err != nil {
 		logger.Error("Failed to add bypass network: %v", err)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -735,7 +735,7 @@ func (g *Gateway) HandleDeleteBypassNetwork(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	networkID, err := strconv.Atoi(vars["networkId"])
 	if err != nil {
-		http.Error(w, "Invalid network ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid network ID", nil)
 		return
 	}
 
@@ -749,7 +749,7 @@ func (g *Gateway) HandleDeleteBypassNetwork(w http.ResponseWriter, r *http.Reque
 
 	if err != nil {
 		logger.Error("Failed to delete bypass network: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -769,7 +769,7 @@ func (g *Gateway) HandleGetPeerGeoInfo(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
@@ -791,7 +791,7 @@ func (g *Gateway) HandleGetPeerGeoInfo(w http.ResponseWriter, r *http.Request) {
 	`, peerID).Scan(&lastSeenIP, &countryCode, &city, &latitude, &longitude, &rttMs)
 
 	if err != nil {
-		http.Error(w, "Peer not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return
 	}
 
@@ -817,18 +817,18 @@ func (g *Gateway) HandleUpdatePeerGeoInfo(w http.ResponseWriter, r *http.Request
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
 	var req UpdatePeerGeoRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.ClientIP == "" {
-		http.Error(w, "client_ip is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "client_ip is required", nil)
 		return
 	}
 
@@ -837,7 +837,7 @@ func (g *Gateway) HandleUpdatePeerGeoInfo(w http.ResponseWriter, r *http.Request
 
 	if err != nil {
 		logger.Error("Failed to update geo info: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -981,7 +981,7 @@ func (g *Gateway) HandleListPeerBypassNetworks(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
@@ -1006,7 +1006,7 @@ func (g *Gateway) HandleListPeerBypassNetworks(w http.ResponseWriter, r *http.Re
 			return
 		}
 		logger.Error("Failed to list peer %s networks for peer %d: %v", networkType, peerID, err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -1030,18 +1030,18 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
 	var req AddPeerBypassNetworkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Network == "" {
-		http.Error(w, "network is required (CIDR notation)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "network is required (CIDR notation)", nil)
 		return
 	}
 
@@ -1055,7 +1055,7 @@ func (g *Gateway) HandleAddPeerBypassNetwork(w http.ResponseWriter, r *http.Requ
 
 	if err != nil {
 		logger.Error("Failed to add peer %s network: %v", req.NetworkType, err)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -1086,18 +1086,18 @@ func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	peerID, err := strconv.Atoi(vars["peerId"])
 	if err != nil {
-		http.Error(w, "Invalid peer ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid peer ID", nil)
 		return
 	}
 
 	var req DeletePeerBypassNetworkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Network == "" {
-		http.Error(w, "network is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "network is required", nil)
 		return
 	}
 
@@ -1111,7 +1111,7 @@ func (g *Gateway) HandleDeletePeerBypassNetwork(w http.ResponseWriter, r *http.R
 
 	if err != nil {
 		logger.Error("Failed to delete peer %s network: %v", req.NetworkType, err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 

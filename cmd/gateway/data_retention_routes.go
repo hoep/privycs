@@ -191,7 +191,7 @@ func (h *DataRetentionAPIHandler) handleGetJobHistory(w http.ResponseWriter, r *
 	db := h.gateway.dbManager.GetDB()
 	rows, err := db.Query(query, args...)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 	defer rows.Close()
@@ -222,7 +222,7 @@ func (h *DataRetentionAPIHandler) handleGetJobHistory(w http.ResponseWriter, r *
 			&job.RowsProcessed, &job.TriggeredBy, &job.IsDryRun, &job.ErrorMessage,
 		)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 			return
 		}
 		jobs = append(jobs, job)

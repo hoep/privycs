@@ -86,7 +86,7 @@ func (api *PasskeyAPI) BeginPasskeyRegistration(w http.ResponseWriter, r *http.R
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -119,7 +119,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -502,7 +502,7 @@ func (api *PasskeyAPI) ListUserPasskeys(w http.ResponseWriter, r *http.Request) 
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -535,7 +535,7 @@ func (api *PasskeyAPI) DeletePasskey(w http.ResponseWriter, r *http.Request) {
 	claims, ok := GetUserClaims(r)
 	if !ok {
 		log.Printf("ERROR: Failed to get user claims from context")
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 

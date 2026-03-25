@@ -72,14 +72,14 @@ func (g *Gateway) HandleGetVPNSoftwareStatus(w http.ResponseWriter, r *http.Requ
 	agentID := vars["agent-id"]
 
 	if agentID == "" {
-		http.Error(w, "agent-id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent-id is required", nil)
 		return
 	}
 
 	// Get agent connection
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -99,12 +99,12 @@ func (g *Gateway) HandleGetVPNSoftwareStatus(w http.ResponseWriter, r *http.Requ
 	resp, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to get VPN software status from agent %s: %v", agentID, err)
-		http.Error(w, "Failed to get software status: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get software status", err)
 		return
 	}
 
 	if resp == nil || resp.Data == nil {
-		http.Error(w, "No response from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "No response from agent", nil)
 		return
 	}
 
@@ -126,18 +126,18 @@ func (g *Gateway) HandleInstallVPNSoftware(w http.ResponseWriter, r *http.Reques
 	agentID := vars["agent-id"]
 
 	if agentID == "" {
-		http.Error(w, "agent-id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent-id is required", nil)
 		return
 	}
 
 	var req VPNSoftwareInstallRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Software == "" {
-		http.Error(w, "software is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "software is required", nil)
 		return
 	}
 
@@ -148,14 +148,14 @@ func (g *Gateway) HandleInstallVPNSoftware(w http.ResponseWriter, r *http.Reques
 		"strongswan": true,
 	}
 	if !validSoftware[req.Software] {
-		http.Error(w, "Invalid software name", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid software name", nil)
 		return
 	}
 
 	// Get agent connection
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -180,12 +180,12 @@ func (g *Gateway) HandleInstallVPNSoftware(w http.ResponseWriter, r *http.Reques
 	resp, err := g.sendCommandWithTimeout(agent, msg, 5*time.Minute)
 	if err != nil {
 		log.Printf("ERROR: Failed to install %s on agent %s: %v", req.Software, agentID, err)
-		http.Error(w, "Failed to install software: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to install software", err)
 		return
 	}
 
 	if resp == nil || resp.Data == nil {
-		http.Error(w, "No response from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "No response from agent", nil)
 		return
 	}
 
@@ -200,24 +200,24 @@ func (g *Gateway) HandleEnableVPNSoftware(w http.ResponseWriter, r *http.Request
 	agentID := vars["agent-id"]
 
 	if agentID == "" {
-		http.Error(w, "agent-id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent-id is required", nil)
 		return
 	}
 
 	var req VPNSoftwareServiceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Software == "" {
-		http.Error(w, "software is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "software is required", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -237,12 +237,12 @@ func (g *Gateway) HandleEnableVPNSoftware(w http.ResponseWriter, r *http.Request
 	resp, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to enable %s on agent %s: %v", req.Software, agentID, err)
-		http.Error(w, "Failed to enable service: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to enable service", err)
 		return
 	}
 
 	if resp == nil || resp.Data == nil {
-		http.Error(w, "No response from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "No response from agent", nil)
 		return
 	}
 
@@ -257,24 +257,24 @@ func (g *Gateway) HandleDisableVPNSoftware(w http.ResponseWriter, r *http.Reques
 	agentID := vars["agent-id"]
 
 	if agentID == "" {
-		http.Error(w, "agent-id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent-id is required", nil)
 		return
 	}
 
 	var req VPNSoftwareServiceRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Software == "" {
-		http.Error(w, "software is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "software is required", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(agentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -294,12 +294,12 @@ func (g *Gateway) HandleDisableVPNSoftware(w http.ResponseWriter, r *http.Reques
 	resp, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to disable %s on agent %s: %v", req.Software, agentID, err)
-		http.Error(w, "Failed to disable service: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to disable service", err)
 		return
 	}
 
 	if resp == nil || resp.Data == nil {
-		http.Error(w, "No response from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "No response from agent", nil)
 		return
 	}
 

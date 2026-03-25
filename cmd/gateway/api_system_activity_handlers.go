@@ -12,7 +12,7 @@ import (
 
 func (g *Gateway) handleGetSystemActivity(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
@@ -88,7 +88,7 @@ func (g *Gateway) handleGetSystemActivity(w http.ResponseWriter, r *http.Request
 	rows, err := g.dbManager.GetDB().Query(query, args...)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query system activity events: %v", err)
-		http.Error(w, "Database query failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
 		return
 	}
 	defer func() {

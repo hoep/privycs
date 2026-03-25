@@ -119,7 +119,7 @@ func (g *Gateway) handleCrowdSecDeploy(w http.ResponseWriter, r *http.Request) {
 	req, err := g.parseCrowdSecDeployRequest(r)
 	if err != nil {
 		log.Printf("ERROR: Failed to parse deploy request: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 

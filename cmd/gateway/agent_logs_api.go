@@ -153,13 +153,13 @@ func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
 
 	duration, err := parseTimeRange(timeRange)
 	if err != nil {
-		http.Error(w, "Invalid time_range parameter", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid time_range parameter", nil)
 		return
 	}
 
 	if g.dbManager == nil || g.dbManager.GetDB() == nil {
 		log.Printf("[ERROR] Database not available for agent logs query")
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
 
@@ -169,12 +169,12 @@ func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
 	logs, err := queryAndParseAgentLogs(g.dbManager.GetDB(), query, args)
 	if err != nil {
 		log.Printf("[ERROR] Failed to retrieve logs: %v", err)
-		http.Error(w, "Failed to retrieve logs", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve logs", nil)
 		return
 	}
 
 	if err := sendLogsResponse(w, logs, timeRange, agentID); err != nil {
 		log.Printf("[ERROR] Failed to send response: %v", err)
-		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to encode response", nil)
 	}
 }

@@ -57,7 +57,7 @@ func (g *Gateway) RegisterSiteGatewayLatencyRoutes(router *mux.Router) {
 func (g *Gateway) handleGetLatestSiteGatewayLatency(w http.ResponseWriter, r *http.Request) {
 	agentID := r.URL.Query().Get("agent_id")
 	if agentID == "" {
-		http.Error(w, "Missing required parameter: agent_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing required parameter: agent_id", nil)
 		return
 	}
 
@@ -66,7 +66,7 @@ func (g *Gateway) handleGetLatestSiteGatewayLatency(w http.ResponseWriter, r *ht
 
 	// Get latest latency for all servers
 	if g.latencyRepo == nil {
-		http.Error(w, "Latency repository not initialized", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Latency repository not initialized", nil)
 		log.Printf("[ERROR] Latency repository is nil")
 		return
 	}
@@ -74,14 +74,14 @@ func (g *Gateway) handleGetLatestSiteGatewayLatency(w http.ResponseWriter, r *ht
 	summaries, err := g.latencyRepo.GetLatestByAgent(agentID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get latest latency for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve site gateway latency", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve site gateway latency", nil)
 		return
 	}
 
 	// Handle context cancellation
 	select {
 	case <-ctx.Done():
-		http.Error(w, "Request timeout", http.StatusRequestTimeout)
+		respondWithError(w, http.StatusRequestTimeout, "Request timeout", nil)
 		return
 	default:
 	}
@@ -105,7 +105,7 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 	agentID := r.URL.Query().Get("agent_id")
 	gatewayID := r.URL.Query().Get("gateway_id")
 	if agentID == "" || gatewayID == "" {
-		http.Error(w, "Missing required parameters: agent_id and gateway_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing required parameters: agent_id and gateway_id", nil)
 		return
 	}
 
@@ -147,7 +147,7 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 		tableName = "site_gateway_latency_daily" // Daily aggregates for 1 year
 		timeColumn = "time"
 	default:
-		http.Error(w, "Invalid time_range (use: 1h, 6h, 1d, 1w, 1m, 1y)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid time_range (use: 1h, 6h, 1d, 1w, 1m, 1y)", nil)
 		return
 	}
 
@@ -158,18 +158,18 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 		var err error
 		startTime, err = time.Parse(time.RFC3339, fromStr)
 		if err != nil {
-			http.Error(w, "Invalid 'from' timestamp format (use RFC3339)", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid 'from' timestamp format (use RFC3339)", nil)
 			return
 		}
 
 		endTime, err = time.Parse(time.RFC3339, toStr)
 		if err != nil {
-			http.Error(w, "Invalid 'to' timestamp format (use RFC3339)", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid 'to' timestamp format (use RFC3339)", nil)
 			return
 		}
 
 		if endTime.Before(startTime) {
-			http.Error(w, "'to' timestamp must be after 'from' timestamp", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "'to' timestamp must be after 'from' timestamp", nil)
 			return
 		}
 	}
@@ -181,14 +181,14 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 	history, err := g.getLatencyHistoryFromTable(agentID, gatewayID, startTime, endTime, tableName, timeColumn)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get latency history from %s for %s/%s: %v", tableName, agentID, gatewayID, err)
-		http.Error(w, "Failed to retrieve latency history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve latency history", nil)
 		return
 	}
 
 	// Handle context cancellation
 	select {
 	case <-ctx.Done():
-		http.Error(w, "Request timeout", http.StatusRequestTimeout)
+		respondWithError(w, http.StatusRequestTimeout, "Request timeout", nil)
 		return
 	default:
 	}
@@ -204,7 +204,7 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 func (g *Gateway) handleGetServerHealthRanking(w http.ResponseWriter, r *http.Request) {
 	agentID := r.URL.Query().Get("agent_id")
 	if agentID == "" {
-		http.Error(w, "Missing required parameter: agent_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Missing required parameter: agent_id", nil)
 		return
 	}
 
@@ -212,21 +212,21 @@ func (g *Gateway) handleGetServerHealthRanking(w http.ResponseWriter, r *http.Re
 	defer cancel()
 
 	if g.latencyRepo == nil {
-		http.Error(w, "Latency repository not initialized", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Latency repository not initialized", nil)
 		return
 	}
 
 	rankings, err := g.latencyRepo.GetServerHealthRanking(agentID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get server health ranking for %s: %v", agentID, err)
-		http.Error(w, "Failed to retrieve server health ranking", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve server health ranking", nil)
 		return
 	}
 
 	// Handle context cancellation
 	select {
 	case <-ctx.Done():
-		http.Error(w, "Request timeout", http.StatusRequestTimeout)
+		respondWithError(w, http.StatusRequestTimeout, "Request timeout", nil)
 		return
 	default:
 	}
@@ -258,21 +258,21 @@ func (g *Gateway) handleGetAllAgentsHealthRanking(w http.ResponseWriter, r *http
 	defer cancel()
 
 	if g.latencyRepo == nil {
-		http.Error(w, "Latency repository not initialized", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Latency repository not initialized", nil)
 		return
 	}
 
 	rankings, err := g.latencyRepo.GetAllAgentsHealthRanking()
 	if err != nil {
 		log.Printf("[ERROR] Failed to get all agents health ranking: %v", err)
-		http.Error(w, "Failed to retrieve all agents health ranking", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve all agents health ranking", nil)
 		return
 	}
 
 	// Handle context cancellation
 	select {
 	case <-ctx.Done():
-		http.Error(w, "Request timeout", http.StatusRequestTimeout)
+		respondWithError(w, http.StatusRequestTimeout, "Request timeout", nil)
 		return
 	default:
 	}
@@ -341,7 +341,7 @@ func (g *Gateway) handleGetLatencySummary(w http.ResponseWriter, r *http.Request
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get latency summary: %v", err)
-		http.Error(w, "Failed to retrieve latency summary", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve latency summary", nil)
 		return
 	}
 	defer rows.Close()
@@ -364,7 +364,7 @@ func (g *Gateway) handleGetLatencySummary(w http.ResponseWriter, r *http.Request
 	// Handle context cancellation
 	select {
 	case <-ctx.Done():
-		http.Error(w, "Request timeout", http.StatusRequestTimeout)
+		respondWithError(w, http.StatusRequestTimeout, "Request timeout", nil)
 		return
 	default:
 	}

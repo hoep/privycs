@@ -29,7 +29,7 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query agents: %v", err)
-		http.Error(w, "Failed to query agents", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query agents", nil)
 		return
 	}
 	defer func() {
@@ -181,13 +181,13 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if err == sql.ErrNoRows {
-		http.Error(w, "Agent not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found", nil)
 		return
 	}
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query agent: %v", err)
-		http.Error(w, "Failed to query agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query agent", nil)
 		return
 	}
 
@@ -238,7 +238,7 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query modules: %v", err)
-		http.Error(w, "Failed to query modules", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query modules", nil)
 		return
 	}
 	defer func() {
@@ -322,7 +322,7 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query drift: %v", err)
-		http.Error(w, "Failed to query drift", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query drift", nil)
 		return
 	}
 	defer func() {

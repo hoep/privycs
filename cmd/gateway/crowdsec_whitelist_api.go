@@ -56,14 +56,14 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 
 	var req WhitelistEntryRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate CIDR notation
 	isIP, isCIDR, err := security.ValidateIPOrCIDR(req.CIDRNotation)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Invalid IP/CIDR: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid IP/CIDR", err)
 		return
 	}
 
@@ -95,7 +95,7 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
 	if err := repo.CreateEntry(entry); err != nil {
 		log.Printf("[ERROR] Failed to create whitelist entry for agent %s: %v", agentID, err)
-		http.Error(w, "Failed to create whitelist entry", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create whitelist entry", nil)
 		return
 	}
 
@@ -125,20 +125,20 @@ func (g *Gateway) handleUpdateWhitelistEntry(w http.ResponseWriter, r *http.Requ
 
 	entryID, err := strconv.ParseInt(entryIDStr, 10, 64)
 	if err != nil {
-		http.Error(w, "Invalid entry ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid entry ID", nil)
 		return
 	}
 
 	var req WhitelistEntryRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate CIDR notation
 	isIP, _, err := security.ValidateIPOrCIDR(req.CIDRNotation)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Invalid IP/CIDR: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid IP/CIDR", err)
 		return
 	}
 
@@ -164,7 +164,7 @@ func (g *Gateway) handleUpdateWhitelistEntry(w http.ResponseWriter, r *http.Requ
 
 	if err := repo.UpdateEntry(entry); err != nil {
 		log.Printf("[ERROR] Failed to update whitelist entry %d for agent %s: %v", entryID, agentID, err)
-		http.Error(w, "Failed to update whitelist entry", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update whitelist entry", nil)
 		return
 	}
 
@@ -193,7 +193,7 @@ func (g *Gateway) handleDeleteWhitelistEntry(w http.ResponseWriter, r *http.Requ
 
 	entryID, err := strconv.ParseInt(entryIDStr, 10, 64)
 	if err != nil {
-		http.Error(w, "Invalid entry ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid entry ID", nil)
 		return
 	}
 
@@ -201,7 +201,7 @@ func (g *Gateway) handleDeleteWhitelistEntry(w http.ResponseWriter, r *http.Requ
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
 	if err := repo.DeleteEntryByID(entryID, agentID); err != nil {
 		log.Printf("[ERROR] Failed to delete whitelist entry %d for agent %s: %v", entryID, agentID, err)
-		http.Error(w, "Failed to delete whitelist entry", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete whitelist entry", nil)
 		return
 	}
 

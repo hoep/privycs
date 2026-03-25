@@ -25,7 +25,7 @@ func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Reques
 	rows, err := h.getDB().Query(query)
 	if err != nil {
 		log.Printf("Error fetching SSL dashboard: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 	defer func() {
@@ -115,7 +115,7 @@ func (h *SSLAPIHandler) GetHealthMetrics(w http.ResponseWriter, r *http.Request)
 	rows, err := h.getDB().Query(fmt.Sprintf(query, interval), domain)
 	if err != nil {
 		log.Printf("Error fetching health metrics: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 	defer func() {
@@ -164,18 +164,18 @@ func (h *SSLAPIHandler) RunHealthCheck(w http.ResponseWriter, r *http.Request) {
 
 	// Validate command and path
 	if err := security.ValidateCommand("bash"); err != nil {
-		http.Error(w, fmt.Sprintf("Command validation failed: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Command validation failed", err)
 		return
 	}
 
 	if err := security.ValidatePathWithBase(scriptPath, config.SSL.ScriptsPath); err != nil {
-		http.Error(w, "Invalid script path", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid script path", nil)
 		return
 	}
 
 	bashArgs := []string{scriptPath}
 	if err := security.ValidateArguments(bashArgs); err != nil {
-		http.Error(w, "Argument validation failed", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Argument validation failed", nil)
 		return
 	}
 

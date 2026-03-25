@@ -43,7 +43,7 @@ func (g *Gateway) HandleGetIPSecOverlayProviders(w http.ResponseWriter, r *http.
 	providers, total, err := g.getIPSecOverlayProviders(r.Context(), agentID, providerType, limit, offset)
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec overlay providers: %v", err)
-		http.Error(w, "Failed to retrieve providers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve providers", nil)
 		return
 	}
 
@@ -67,18 +67,18 @@ func (g *Gateway) HandleGetIPSecOverlayProvider(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
 	provider, err := g.getIPSecOverlayProviderByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Provider not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec overlay provider %d: %v", id, err)
-		http.Error(w, "Failed to retrieve provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
 
@@ -91,28 +91,28 @@ func (g *Gateway) HandleGetIPSecOverlayProvider(w http.ResponseWriter, r *http.R
 func (g *Gateway) HandleCreateIPSecOverlayProvider(w http.ResponseWriter, r *http.Request) {
 	var req CreateIPSecOverlayProviderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate required fields
 	if req.AgentID == "" || req.Name == "" {
-		http.Error(w, "agent_id and name are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id and name are required", nil)
 		return
 	}
 	if req.ProviderType == "" {
-		http.Error(w, "provider_type is required (mullvad, nordvpn, custom)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "provider_type is required (mullvad, nordvpn, custom)", nil)
 		return
 	}
 	if req.AuthMethod == "" {
-		http.Error(w, "auth_method is required (psk, certificate, eap)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "auth_method is required (psk, certificate, eap)", nil)
 		return
 	}
 
 	// Verify agent exists
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -120,7 +120,7 @@ func (g *Gateway) HandleCreateIPSecOverlayProvider(w http.ResponseWriter, r *htt
 	created, err := g.createIPSecOverlayProvider(r.Context(), &req)
 	if err != nil {
 		log.Printf("ERROR: Failed to create IPSec overlay provider: %v", err)
-		http.Error(w, "Failed to create provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create provider", nil)
 		return
 	}
 
@@ -135,25 +135,25 @@ func (g *Gateway) HandleUpdateIPSecOverlayProvider(w http.ResponseWriter, r *htt
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
 	var req CreateIPSecOverlayProviderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Get existing provider
 	existing, err := g.getIPSecOverlayProviderByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Provider not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec overlay provider %d: %v", id, err)
-		http.Error(w, "Failed to retrieve provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
 
@@ -161,7 +161,7 @@ func (g *Gateway) HandleUpdateIPSecOverlayProvider(w http.ResponseWriter, r *htt
 	updated, err := g.updateIPSecOverlayProvider(r.Context(), id, &req)
 	if err != nil {
 		log.Printf("ERROR: Failed to update IPSec overlay provider: %v", err)
-		http.Error(w, "Failed to update provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update provider", nil)
 		return
 	}
 
@@ -176,26 +176,26 @@ func (g *Gateway) HandleDeleteIPSecOverlayProvider(w http.ResponseWriter, r *htt
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid provider ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid provider ID", nil)
 		return
 	}
 
 	// Get existing provider
 	_, err = g.getIPSecOverlayProviderByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Provider not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec overlay provider %d: %v", id, err)
-		http.Error(w, "Failed to retrieve provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
 
 	// Delete provider
 	if err := g.deleteIPSecOverlayProvider(r.Context(), id); err != nil {
 		log.Printf("ERROR: Failed to delete IPSec overlay provider: %v", err)
-		http.Error(w, "Failed to delete provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete provider", nil)
 		return
 	}
 
@@ -252,7 +252,7 @@ func (g *Gateway) HandleGetIPSecOverlayExits(w http.ResponseWriter, r *http.Requ
 	exits, total, err := g.getIPSecOverlayExits(r.Context(), filter)
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec overlay exits: %v", err)
-		http.Error(w, "Failed to retrieve exits", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exits", nil)
 		return
 	}
 
@@ -276,18 +276,18 @@ func (g *Gateway) HandleGetIPSecOverlayExit(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
 	exit, err := g.getIPSecOverlayExitByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Exit not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec overlay exit %d: %v", id, err)
-		http.Error(w, "Failed to retrieve exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit", nil)
 		return
 	}
 
@@ -300,29 +300,29 @@ func (g *Gateway) HandleGetIPSecOverlayExit(w http.ResponseWriter, r *http.Reque
 func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Request) {
 	var req CreateIPSecOverlayExitRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate required fields
 	if req.ProviderID <= 0 {
-		http.Error(w, "provider_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "provider_id is required", nil)
 		return
 	}
 	if req.ExitName == "" || req.ServerHostname == "" {
-		http.Error(w, "exit_name and server_hostname are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "exit_name and server_hostname are required", nil)
 		return
 	}
 
 	// Verify provider exists
 	provider, err := g.getIPSecOverlayProviderByID(r.Context(), req.ProviderID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Provider not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get provider for exit: %v", err)
-		http.Error(w, "Failed to verify provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to verify provider", nil)
 		return
 	}
 
@@ -334,7 +334,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	// Verify agent is connected
 	agent := g.GetAgentByID(provider.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -358,7 +358,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to create IPSec overlay exit on agent: %v", err)
-		http.Error(w, "Failed to create exit on agent: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create exit on agent", err)
 		return
 	}
 
@@ -367,7 +367,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
 			log.Printf("ERROR: Agent reported failure: %s", errMsg)
-			http.Error(w, "Exit creation failed: "+errMsg, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Exit creation failed: "+errMsg, nil)
 			return
 		}
 		// Extract namespace info from response
@@ -388,7 +388,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	created, err := g.createIPSecOverlayExit(r.Context(), &req, nsName, vethHostIP, vethNsIP)
 	if err != nil {
 		log.Printf("ERROR: Failed to create IPSec overlay exit in DB: %v", err)
-		http.Error(w, "Failed to create exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create exit", nil)
 		return
 	}
 
@@ -403,19 +403,19 @@ func (g *Gateway) HandleDeleteIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
 	// Get existing exit
 	exit, err := g.getIPSecOverlayExitByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Exit not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec overlay exit %d: %v", id, err)
-		http.Error(w, "Failed to retrieve exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit", nil)
 		return
 	}
 
@@ -452,7 +452,7 @@ func (g *Gateway) HandleDeleteIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	// Delete from database
 	if err := g.deleteIPSecOverlayExit(r.Context(), id); err != nil {
 		log.Printf("ERROR: Failed to delete IPSec overlay exit from DB: %v", err)
-		http.Error(w, "Failed to delete exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete exit", nil)
 		return
 	}
 
@@ -465,19 +465,19 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
 	// Get exit
 	exit, err := g.getIPSecOverlayExitByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Exit not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec overlay exit %d: %v", id, err)
-		http.Error(w, "Failed to retrieve exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit", nil)
 		return
 	}
 
@@ -485,14 +485,14 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 	provider, err := g.getIPSecOverlayProviderByID(r.Context(), exit.ProviderID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get provider for exit %d: %v", id, err)
-		http.Error(w, "Failed to retrieve provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(provider.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -521,7 +521,7 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 	resp, err := g.sendCommandWithTimeout(agent, msg, 120*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to connect IPSec overlay exit on agent: %v", err)
-		http.Error(w, "Failed to connect exit on agent: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to connect exit on agent", err)
 		return
 	}
 
@@ -529,7 +529,7 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
 			log.Printf("ERROR: Agent reported failure: %s", errMsg)
-			http.Error(w, "Exit connection failed: "+errMsg, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Exit connection failed: "+errMsg, nil)
 			return
 		}
 	}
@@ -552,19 +552,19 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid exit ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid exit ID", nil)
 		return
 	}
 
 	// Get exit
 	exit, err := g.getIPSecOverlayExitByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Exit not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Exit not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get IPSec overlay exit %d: %v", id, err)
-		http.Error(w, "Failed to retrieve exit", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit", nil)
 		return
 	}
 
@@ -572,14 +572,14 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 	provider, err := g.getIPSecOverlayProviderByID(r.Context(), exit.ProviderID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get provider for exit %d: %v", id, err)
-		http.Error(w, "Failed to retrieve provider", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
 
 	// Verify agent is connected
 	agent := g.GetAgentByID(provider.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not connected", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
@@ -599,7 +599,7 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Failed to disconnect IPSec overlay exit on agent: %v", err)
-		http.Error(w, "Failed to disconnect exit on agent: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to disconnect exit on agent", err)
 		return
 	}
 
@@ -607,7 +607,7 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
 			log.Printf("ERROR: Agent reported failure: %s", errMsg)
-			http.Error(w, "Exit disconnection failed: "+errMsg, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Exit disconnection failed: "+errMsg, nil)
 			return
 		}
 	}

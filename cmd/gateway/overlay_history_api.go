@@ -55,7 +55,7 @@ func (h *OverlayHistoryAPIHandler) HandleGetEndpointHistory(
 ) {
 	interfaceID, err := h.parseInterfaceID(r)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -65,7 +65,7 @@ func (h *OverlayHistoryAPIHandler) HandleGetEndpointHistory(
 	response, err := h.buildHistoryResponse(r.Context(), interfaceID, limit, offset)
 	if err != nil {
 		logger.Error("Build history response failed: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -167,23 +167,23 @@ func (h *OverlayHistoryAPIHandler) respondJSON(
 
 // OverlayEndpointHistoryEntry represents a unified history entry
 type OverlayEndpointHistoryEntry struct {
-	ID            int64      `json:"id"`
-	EventType     string     `json:"event_type"`
-	CreatedAt     time.Time  `json:"created_at"`
-	PeerID        *int       `json:"peer_id,omitempty"`
-	PeerName      string     `json:"peer_name,omitempty"`
-	PeerCountry   string     `json:"peer_country,omitempty"`
-	OldStatus     string     `json:"old_status,omitempty"`
-	NewStatus     string     `json:"new_status,omitempty"`
-	ExitPeerID    *int       `json:"exit_peer_id,omitempty"`
-	ExitPeerName  string     `json:"exit_peer_name,omitempty"`
-	ExitEndpoint  string     `json:"exit_endpoint,omitempty"`
-	ExitCountry   string     `json:"exit_country,omitempty"`
-	LatencyMs     *float64   `json:"latency_ms,omitempty"`
-	RoutingPolicy string     `json:"routing_policy,omitempty"`
-	TriggerReason string     `json:"trigger_reason,omitempty"`
-	AgentID       string     `json:"agent_id,omitempty"`
-	EventSummary  string     `json:"event_summary,omitempty"`
+	ID            int64     `json:"id"`
+	EventType     string    `json:"event_type"`
+	CreatedAt     time.Time `json:"created_at"`
+	PeerID        *int      `json:"peer_id,omitempty"`
+	PeerName      string    `json:"peer_name,omitempty"`
+	PeerCountry   string    `json:"peer_country,omitempty"`
+	OldStatus     string    `json:"old_status,omitempty"`
+	NewStatus     string    `json:"new_status,omitempty"`
+	ExitPeerID    *int      `json:"exit_peer_id,omitempty"`
+	ExitPeerName  string    `json:"exit_peer_name,omitempty"`
+	ExitEndpoint  string    `json:"exit_endpoint,omitempty"`
+	ExitCountry   string    `json:"exit_country,omitempty"`
+	LatencyMs     *float64  `json:"latency_ms,omitempty"`
+	RoutingPolicy string    `json:"routing_policy,omitempty"`
+	TriggerReason string    `json:"trigger_reason,omitempty"`
+	AgentID       string    `json:"agent_id,omitempty"`
+	EventSummary  string    `json:"event_summary,omitempty"`
 }
 
 // HistoryStats contains aggregated counts for each event type
@@ -274,7 +274,7 @@ func (h *OverlayHistoryAPIHandler) HandleGetOverlayEndpointHistory(w http.Respon
 	rows, err := h.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		logger.Error("Query overlay endpoint history failed: %v", err)
-		http.Error(w, "Failed to query history", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query history", nil)
 		return
 	}
 	defer rows.Close()

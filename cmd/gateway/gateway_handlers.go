@@ -47,13 +47,13 @@ func (h *APIHandlers) HandleConfig(w http.ResponseWriter, r *http.Request) {
 	// Load and return the privycs.json configuration
 	configData, err := os.ReadFile("config/privycs.json")
 	if err != nil {
-		http.Error(w, "Configuration not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Configuration not found", nil)
 		return
 	}
 
 	var config map[string]interface{}
 	if err := json.Unmarshal(configData, &config); err != nil {
-		http.Error(w, "Invalid configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Invalid configuration", nil)
 		return
 	}
 

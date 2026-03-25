@@ -33,14 +33,14 @@ func (g *Gateway) HandleOpenVPNClientsGeoGraph(w http.ResponseWriter, r *http.Re
 
 	_, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "authentication required", nil)
 		return
 	}
 
 	response, err := g.buildOpenVPNClientsGeoGraph(ctx)
 	if err != nil {
 		log.Printf("[ERROR] Failed to build OpenVPN clients geo graph: %v", err)
-		http.Error(w, `{"error":"failed to build geo graph"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to build geo graph", nil)
 		return
 	}
 

@@ -38,13 +38,13 @@ func (h *ServerMetricsAPIHandler) HandleLatestServerMetrics(w http.ResponseWrite
 	}
 
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
 
 	metric, err := h.gateway.dbManager.GetLatestServerMetric(serverID)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get latest metrics: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get latest metrics", err)
 		return
 	}
 
@@ -71,13 +71,13 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsHistory(w http.ResponseWrit
 	}
 
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
 
 	cpuPoints, memoryPoints, err := h.gateway.dbManager.GetServerMetricsHistory(serverID, duration)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get metrics history: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get metrics history", err)
 		return
 	}
 
@@ -112,7 +112,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsTimeSeries(w http.ResponseW
 	if startTimeStr != "" {
 		startTime, err = time.Parse(time.RFC3339, startTimeStr)
 		if err != nil {
-			http.Error(w, "Invalid start time format", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid start time format", nil)
 			return
 		}
 	} else {
@@ -122,7 +122,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsTimeSeries(w http.ResponseW
 	if endTimeStr != "" {
 		endTime, err = time.Parse(time.RFC3339, endTimeStr)
 		if err != nil {
-			http.Error(w, "Invalid end time format", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid end time format", nil)
 			return
 		}
 	} else {
@@ -130,13 +130,13 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsTimeSeries(w http.ResponseW
 	}
 
 	if h.gateway.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
 
 	series, err := h.gateway.dbManager.GetServerMetricTimeSeries(serverID, metricName, startTime, endTime)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to get time series: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get time series", err)
 		return
 	}
 
@@ -193,7 +193,7 @@ func (h *ServerMetricsAPIHandler) HandleServersList(w http.ResponseWriter, r *ht
 // HandleServerMetricsCleanup manually triggers cleanup of old metrics
 func (h *ServerMetricsAPIHandler) HandleServerMetricsCleanup(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
@@ -207,13 +207,13 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsCleanup(w http.ResponseWrit
 	}
 
 	if h.gateway.dbManager == nil || h.gateway.dbManager.serverMetricsRepository == nil {
-		http.Error(w, "Database not available", http.StatusServiceUnavailable)
+		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
 
 	deletedCount, err := h.gateway.dbManager.serverMetricsRepository.CleanupOldMetrics(retentionDays)
 	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to cleanup metrics: %v", err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to cleanup metrics", err)
 		return
 	}
 

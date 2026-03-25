@@ -92,7 +92,7 @@ func (g *Gateway) handleListCommands(w http.ResponseWriter, r *http.Request) {
 	commands, total, err := g.queryCommands(ctx, state, agentID, limit, offset)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query commands: %v", err)
-		http.Error(w, "Failed to retrieve commands", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve commands", nil)
 		return
 	}
 
@@ -112,14 +112,14 @@ func (g *Gateway) handleGetCommand(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	commandID, err := uuid.Parse(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid command ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid command ID", nil)
 		return
 	}
 
 	cmd, err := g.commandTracker.GetCommand(commandID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get command %s: %v", commandID, err)
-		http.Error(w, "Command not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Command not found", nil)
 		return
 	}
 
@@ -136,7 +136,7 @@ func (g *Gateway) handleGetAgentCommands(w http.ResponseWriter, r *http.Request)
 	agentID := vars["agent_id"]
 
 	if agentID == "" {
-		http.Error(w, "Agent ID is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Agent ID is required", nil)
 		return
 	}
 
@@ -155,14 +155,14 @@ func (g *Gateway) handleGetAgentCommands(w http.ResponseWriter, r *http.Request)
 func (g *Gateway) handleCreateCommand(w http.ResponseWriter, r *http.Request) {
 	var req CreateCommandRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Get user from context
 	userID, username, err := getUserFromContext(r)
 	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -188,7 +188,7 @@ func (g *Gateway) handleCreateCommand(w http.ResponseWriter, r *http.Request) {
 
 	if err := g.commandTracker.SendCommand(ctx, cmd); err != nil {
 		log.Printf("[ERROR] Failed to send command: %v", err)
-		http.Error(w, "Failed to create command", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create command", nil)
 		return
 	}
 
@@ -212,7 +212,7 @@ func (g *Gateway) handleGetCommandStats(w http.ResponseWriter, r *http.Request) 
 	stats, err := g.getCommandStatistics(ctx)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get command stats: %v", err)
-		http.Error(w, "Failed to retrieve statistics", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve statistics", nil)
 		return
 	}
 

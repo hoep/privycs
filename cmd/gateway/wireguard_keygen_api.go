@@ -42,14 +42,14 @@ func (g *Gateway) HandleGenerateKeyPair(w http.ResponseWriter, r *http.Request) 
 	// Generate private key using wg genkey
 	privateKey, err := generateWireGuardPrivateKey()
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"failed to generate private key: %v"}`, err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"error":"failed to generate private key: %v"}`, err), nil)
 		return
 	}
 
 	// Derive public key from private key using wg pubkey
 	publicKey, err := deriveWireGuardPublicKey(privateKey)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"failed to derive public key: %v"}`, err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"error":"failed to derive public key: %v"}`, err), nil)
 		return
 	}
 
@@ -67,7 +67,7 @@ func (g *Gateway) HandleGeneratePresharedKey(w http.ResponseWriter, r *http.Requ
 	// Generate preshared key using wg genpsk
 	presharedKey, err := generateWireGuardPresharedKey()
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":"failed to generate preshared key: %v"}`, err), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"error":"failed to generate preshared key: %v"}`, err), nil)
 		return
 	}
 

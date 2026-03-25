@@ -90,7 +90,7 @@ func (g *Gateway) HandleGetOpenVPNClients(w http.ResponseWriter, r *http.Request
 	clients, total, err := repo.GetAll(r.Context(), filters)
 	if err != nil {
 		log.Printf("ERROR: Failed to get OpenVPN clients: %v", err)
-		http.Error(w, "Failed to retrieve clients", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve clients", nil)
 		return
 	}
 
@@ -117,19 +117,19 @@ func (g *Gateway) HandleGetOpenVPNClient(w http.ResponseWriter, r *http.Request)
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Client not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get OpenVPN client %d: %v", id, err)
-		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
 
@@ -151,68 +151,68 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	var req OpenVPNClientCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.ClientName == "" {
-		http.Error(w, "client_name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "client_name is required", nil)
 		return
 	}
 
 	// Validate client name for namespace-safe characters (same as WireGuard peer validation)
 	// These characters could cause issues in namespace naming, shell commands, or config files
 	if strings.ContainsAny(req.ClientName, "<>\"'\\;&|`$(){}[] ") {
-		http.Error(w, "client_name contains invalid characters (spaces and special characters not allowed)", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "client_name contains invalid characters (spaces and special characters not allowed)", nil)
 		return
 	}
 
 	// Validate against placeholder patterns
 	if clientNamePlaceholderPattern.MatchString(req.ClientName) {
-		http.Error(w, "client_name appears to be a placeholder - please provide a meaningful name", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "client_name appears to be a placeholder - please provide a meaningful name", nil)
 		return
 	}
 
 	// Validate naming convention compliance (alphanumeric, dash, underscore only)
 	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(req.ClientName) {
-		http.Error(w, "client_name must contain only letters, numbers, dashes, and underscores", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "client_name must contain only letters, numbers, dashes, and underscores", nil)
 		return
 	}
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), interfaceID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", interfaceID, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
 	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	existing, _ := clientRepo.GetByName(r.Context(), interfaceID, req.ClientName)
 	if existing != nil {
-		http.Error(w, "Client with this name already exists", http.StatusConflict)
+		respondWithError(w, http.StatusConflict, "Client with this name already exists", nil)
 		return
 	}
 
 	// Get CA data for certificate generation
 	if iface.CAID == nil {
-		http.Error(w, "Interface has no CA configured", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Interface has no CA configured", nil)
 		return
 	}
 
@@ -220,7 +220,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	ca, err := caRepo.GetByID(r.Context(), *iface.CAID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get CA %d: %v", *iface.CAID, err)
-		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
@@ -231,7 +231,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		decrypted, err := g.agentKeyManager.decryptKey(caKey)
 		if err != nil {
 			log.Printf("ERROR: Failed to decrypt CA key: %v", err)
-			http.Error(w, "Failed to decrypt CA key", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to decrypt CA key", nil)
 			return
 		}
 		caKey = decrypted
@@ -283,7 +283,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	created, err := clientRepo.Create(r.Context(), dbReq)
 	if err != nil {
 		log.Printf("ERROR: Failed to create client: %v", err)
-		http.Error(w, "Failed to create client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create client", nil)
 		return
 	}
 
@@ -310,7 +310,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		log.Printf("ERROR: Agent certificate generation failed: %v", err)
 		// Delete the client entry since cert generation failed
 		_ = clientRepo.Delete(r.Context(), created.ID)
-		http.Error(w, "Certificate generation failed: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Certificate generation failed", err)
 		return
 	}
 
@@ -318,7 +318,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if resp == nil || resp.Data == nil {
 		log.Printf("ERROR: Empty response from agent for certificate generation")
 		_ = clientRepo.Delete(r.Context(), created.ID)
-		http.Error(w, "Empty response from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Empty response from agent", nil)
 		return
 	}
 
@@ -327,7 +327,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		errMsg, _ := resp.Data["error"].(string)
 		log.Printf("ERROR: Agent reported failure: %s", errMsg)
 		_ = clientRepo.Delete(r.Context(), created.ID)
-		http.Error(w, "Certificate generation failed: "+errMsg, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Certificate generation failed: "+errMsg, nil)
 		return
 	}
 
@@ -336,7 +336,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		log.Printf("ERROR: Invalid result format from agent")
 		_ = clientRepo.Delete(r.Context(), created.ID)
-		http.Error(w, "Invalid response format from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Invalid response format from agent", nil)
 		return
 	}
 
@@ -350,7 +350,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if certPEM == "" || keyPEM == "" {
 		log.Printf("ERROR: Agent returned empty certificate or key")
 		_ = clientRepo.Delete(r.Context(), created.ID)
-		http.Error(w, "Agent returned empty certificate data", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Agent returned empty certificate data", nil)
 		return
 	}
 
@@ -369,7 +369,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	})
 	if err != nil {
 		log.Printf("ERROR: Failed to update client certificate in DB: %v", err)
-		http.Error(w, "Failed to store certificate", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to store certificate", nil)
 		return
 	}
 
@@ -441,7 +441,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	updatedClient, err := clientRepo.GetByID(r.Context(), created.ID)
 	if err != nil {
 		log.Printf("ERROR: Failed to fetch updated client: %v", err)
-		http.Error(w, "Client created but failed to fetch updated data", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Client created but failed to fetch updated data", nil)
 		return
 	}
 
@@ -458,25 +458,25 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
 	var req OpenVPNClientCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	existing, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Client not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get client %d: %v", id, err)
-		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
 
@@ -549,7 +549,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	updated, err := repo.Update(r.Context(), id, dbReq)
 	if err != nil {
 		log.Printf("ERROR: Failed to update client: %v", err)
-		http.Error(w, "Failed to update client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update client", nil)
 		return
 	}
 
@@ -633,7 +633,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	updated, err = repo.GetByID(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to fetch updated client: %v", err)
-		http.Error(w, "Client updated but failed to fetch updated data", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Client updated but failed to fetch updated data", nil)
 		return
 	}
 
@@ -649,24 +649,24 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Client not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
 	}
 	if err != nil {
-		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
 
 	// Check if already pending deletion
 	if client.PendingDeletion {
-		http.Error(w, "Client deletion already in progress", http.StatusConflict)
+		respondWithError(w, http.StatusConflict, "Client deletion already in progress", nil)
 		return
 	}
 
@@ -675,7 +675,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", client.InterfaceID, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
@@ -685,7 +685,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		log.Printf("WARNING: Agent %s not connected, deleting client %d directly from DB", iface.AgentID, id)
 		if err := repo.Delete(r.Context(), id); err != nil {
 			log.Printf("ERROR: Failed to delete client: %v", err)
-			http.Error(w, "Failed to delete client", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to delete client", nil)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -699,7 +699,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	// Mark as pending deletion
 	if err := repo.SetPendingDeletion(r.Context(), id, true); err != nil {
 		log.Printf("ERROR: Failed to mark client as pending deletion: %v", err)
-		http.Error(w, "Failed to initiate deletion", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to initiate deletion", nil)
 		return
 	}
 
@@ -721,7 +721,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		// Agent command failed - rollback pending_deletion
 		log.Printf("ERROR: Agent command failed for client %d deletion: %v", id, err)
 		_ = repo.SetPendingDeletion(r.Context(), id, false)
-		http.Error(w, "Failed to delete client on agent: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete client on agent", err)
 		return
 	}
 
@@ -735,7 +735,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			}
 			log.Printf("ERROR: Agent reported failure for client %d deletion: %s", id, errMsg)
 			_ = repo.SetPendingDeletion(r.Context(), id, false)
-			http.Error(w, "Agent failed to delete client: "+errMsg, http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Agent failed to delete client: "+errMsg, nil)
 			return
 		}
 	}
@@ -743,7 +743,7 @@ func (g *Gateway) HandleDeleteOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	// Agent success - delete from database
 	if err := repo.Delete(r.Context(), id); err != nil {
 		log.Printf("ERROR: Failed to delete client from DB after agent success: %v", err)
-		http.Error(w, "Failed to complete deletion", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to complete deletion", nil)
 		return
 	}
 
@@ -760,42 +760,42 @@ func (g *Gateway) HandleDisconnectOpenVPNClient(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Client not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get client %d: %v", id, err)
-		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
 
 	if !client.IsConnected {
-		http.Error(w, "Client is not connected", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Client is not connected", nil)
 		return
 	}
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", client.InterfaceID, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -836,48 +836,48 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Client not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get client %d: %v", id, err)
-		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
 
 	if client.CertificateRevoked {
-		http.Error(w, "Cannot regenerate certificate for revoked client", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Cannot regenerate certificate for revoked client", nil)
 		return
 	}
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", client.InterfaceID, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
 	// Get CA data for certificate generation
 	if iface.CAID == nil {
-		http.Error(w, "Interface has no CA configured", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Interface has no CA configured", nil)
 		return
 	}
 
@@ -885,7 +885,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 	ca, err := caRepo.GetByID(r.Context(), *iface.CAID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get CA %d: %v", *iface.CAID, err)
-		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
@@ -895,7 +895,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 		decrypted, err := g.agentKeyManager.decryptKey(caKey)
 		if err != nil {
 			log.Printf("ERROR: Failed to decrypt CA key: %v", err)
-			http.Error(w, "Failed to decrypt CA key", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to decrypt CA key", nil)
 			return
 		}
 		caKey = decrypted
@@ -922,14 +922,14 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
 		log.Printf("ERROR: Agent certificate generation failed: %v", err)
-		http.Error(w, "Certificate generation failed: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Certificate generation failed", err)
 		return
 	}
 
 	// Process agent response
 	if resp == nil || resp.Data == nil {
 		log.Printf("ERROR: Empty response from agent for certificate generation")
-		http.Error(w, "Empty response from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Empty response from agent", nil)
 		return
 	}
 
@@ -937,7 +937,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 	if !success {
 		errMsg, _ := resp.Data["error"].(string)
 		log.Printf("ERROR: Agent reported failure: %s", errMsg)
-		http.Error(w, "Certificate generation failed: "+errMsg, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Certificate generation failed: "+errMsg, nil)
 		return
 	}
 
@@ -945,7 +945,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 	result, ok := resp.Data["result"].(map[string]interface{})
 	if !ok {
 		log.Printf("ERROR: Invalid result format from agent")
-		http.Error(w, "Invalid response format from agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Invalid response format from agent", nil)
 		return
 	}
 
@@ -958,7 +958,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 
 	if certPEM == "" || keyPEM == "" {
 		log.Printf("ERROR: Agent returned empty certificate or key")
-		http.Error(w, "Agent returned empty certificate data", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Agent returned empty certificate data", nil)
 		return
 	}
 
@@ -978,7 +978,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 
 	if err := repo.UpdateCertificate(r.Context(), id, certUpdate); err != nil {
 		log.Printf("ERROR: Failed to update client certificate: %v", err)
-		http.Error(w, "Failed to save certificate", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to save certificate", nil)
 		return
 	}
 
@@ -992,7 +992,7 @@ func (g *Gateway) HandleRegenerateOpenVPNClientCert(w http.ResponseWriter, r *ht
 	updated, err := repo.GetByID(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to fetch updated client: %v", err)
-		http.Error(w, "Certificate saved but failed to fetch updated data", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Certificate saved but failed to fetch updated data", nil)
 		return
 	}
 
@@ -1009,7 +1009,7 @@ func (g *Gateway) HandleTriggerMissingOpenVPNRouting(w http.ResponseWriter, r *h
 	triggered, err := g.TriggerMissingOpenVPNRouting()
 	if err != nil {
 		log.Printf("ERROR: Failed to trigger missing OpenVPN routing: %v", err)
-		http.Error(w, "Failed to trigger routing: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to trigger routing", err)
 		return
 	}
 
@@ -1028,7 +1028,7 @@ func (g *Gateway) HandleRepairEmptyOpenVPNRouting(w http.ResponseWriter, r *http
 	repaired, err := g.RepairEmptyOpenVPNRoutingTables()
 	if err != nil {
 		log.Printf("ERROR: Failed to repair empty OpenVPN routing tables: %v", err)
-		http.Error(w, "Failed to repair routing: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to repair routing", err)
 		return
 	}
 

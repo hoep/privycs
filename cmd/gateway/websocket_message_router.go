@@ -337,6 +337,11 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Received agent_binary_update_status from agent %s", agent.ID)
 		g.handleAgentBinaryUpdateStatusMessage(agent, msg)
 
+	// Agent Binary Update Health Check (post-update verification)
+	case "agent_binary_update_health":
+		logger.Debug("Received agent_binary_update_health from agent %s", agent.ID)
+		g.handleAgentBinaryUpdateHealthMessage(agent, msg)
+
 	// Agent Config Backup Responses
 	case "agent_backup_status":
 		logger.Debug("Received agent_backup_status from agent %s", agent.ID)

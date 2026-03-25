@@ -22,7 +22,7 @@ func (g *Gateway) HandleGetNATTraversalConfig(w http.ResponseWriter, r *http.Req
 	cfg, err := g.GetNATTraversalConfig(ctx)
 	if err != nil {
 		logger.Error("Failed to get NAT traversal config: %v", err)
-		http.Error(w, "Failed to get NAT traversal config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get NAT traversal config", nil)
 		return
 	}
 
@@ -36,30 +36,30 @@ func (g *Gateway) HandleUpdateNATTraversalConfig(w http.ResponseWriter, r *http.
 	ctx := r.Context()
 	var req NATTraversalConfigUpdateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate port ranges
 	if req.STUNPort != nil && (*req.STUNPort < 1 || *req.STUNPort > 65535) {
-		http.Error(w, "STUN port must be between 1 and 65535", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "STUN port must be between 1 and 65535", nil)
 		return
 	}
 	if req.TURNRelayPortMin != nil && req.TURNRelayPortMax != nil {
 		if *req.TURNRelayPortMin >= *req.TURNRelayPortMax {
-			http.Error(w, "Relay port min must be less than max", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Relay port min must be less than max", nil)
 			return
 		}
 	}
 	if req.TURNMaxAllocations != nil && *req.TURNMaxAllocations < 1 {
-		http.Error(w, "Max allocations must be at least 1", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Max allocations must be at least 1", nil)
 		return
 	}
 
 	cfg, err := g.UpdateNATTraversalConfig(ctx, &req)
 	if err != nil {
 		logger.Error("Failed to update NAT traversal config: %v", err)
-		http.Error(w, "Failed to update NAT traversal config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update NAT traversal config", nil)
 		return
 	}
 
@@ -82,7 +82,7 @@ func (g *Gateway) HandleGetNATTraversalStatus(w http.ResponseWriter, r *http.Req
 	ctx := r.Context()
 	cfg, err := g.GetNATTraversalConfig(ctx)
 	if err != nil {
-		http.Error(w, "Failed to get config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get config", nil)
 		return
 	}
 
@@ -111,12 +111,12 @@ func (g *Gateway) HandleGenerateTURNCredential(w http.ResponseWriter, r *http.Re
 	ctx := r.Context()
 	var req NATTraversalCredentialRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.AgentID == "" {
-		http.Error(w, "agent_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
 		return
 	}
 
@@ -130,7 +130,7 @@ func (g *Gateway) HandleGenerateTURNCredential(w http.ResponseWriter, r *http.Re
 	cred, err := credService.GenerateCredential(ctx, &req, userID)
 	if err != nil {
 		logger.Error("Failed to generate TURN credential: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -147,7 +147,7 @@ func (g *Gateway) HandleGetNATTraversalSessions(w http.ResponseWriter, r *http.R
 	sessions, err := g.GetActiveNATTraversalSessions(ctx, agentID)
 	if err != nil {
 		logger.Error("Failed to get NAT traversal sessions: %v", err)
-		http.Error(w, "Failed to get sessions", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get sessions", nil)
 		return
 	}
 
@@ -169,12 +169,12 @@ func (g *Gateway) HandleDeleteNATTraversalSession(w http.ResponseWriter, r *http
 	vars := mux.Vars(r)
 	sessionID := 0
 	if _, err := fmt.Sscan(vars["id"], &sessionID); err != nil {
-		http.Error(w, "Invalid session ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid session ID", nil)
 		return
 	}
 
 	if err := g.ForceEndNATTraversalSession(ctx, sessionID); err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, err.Error(), err)
 		return
 	}
 
@@ -196,7 +196,7 @@ func (g *Gateway) HandleGetAgentTCPTunnelConfig(w http.ResponseWriter, r *http.R
 
 	cfg, err := g.GetNATTraversalAgentConfig(ctx, agentID)
 	if err != nil {
-		http.Error(w, "Failed to get TCP tunnel config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get TCP tunnel config", nil)
 		return
 	}
 
@@ -215,7 +215,7 @@ func (g *Gateway) HandleUpdateAgentTCPTunnelConfig(w http.ResponseWriter, r *htt
 		TCPTunnelPort    int  `json:"tcp_tunnel_port"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -225,7 +225,7 @@ func (g *Gateway) HandleUpdateAgentTCPTunnelConfig(w http.ResponseWriter, r *htt
 
 	cfg, err := g.UpsertNATTraversalAgentConfig(ctx, agentID, req.TCPTunnelEnabled, req.TCPTunnelPort)
 	if err != nil {
-		http.Error(w, "Failed to update TCP tunnel config", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update TCP tunnel config", nil)
 		return
 	}
 
@@ -273,7 +273,7 @@ func (g *Gateway) HandleGetTCPTunnels(w http.ResponseWriter, r *http.Request) {
 
 	tunnels, err := g.GetTCPTunnels(ctx, agentID)
 	if err != nil {
-		http.Error(w, "Failed to get TCP tunnels", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get TCP tunnels", nil)
 		return
 	}
 	if tunnels == nil {
@@ -295,12 +295,12 @@ func (g *Gateway) HandleCreateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 		TCPPort     int `json:"tcp_port,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.InterfaceID <= 0 {
-		http.Error(w, "interface_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interface_id is required", nil)
 		return
 	}
 
@@ -314,7 +314,7 @@ func (g *Gateway) HandleCreateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 		WHERE id = $1 AND agent_id = $2
 	`, req.InterfaceID, agentID).Scan(&ifName, &listenPort)
 	if err != nil {
-		http.Error(w, "Interface not found for this agent", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found for this agent", nil)
 		return
 	}
 
@@ -323,7 +323,7 @@ func (g *Gateway) HandleCreateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 	if tcpPort < 1 || tcpPort > 65535 {
 		tcpPort, err = g.GetNextAvailableTCPPort(ctx, agentID)
 		if err != nil {
-			http.Error(w, "Failed to allocate TCP port", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to allocate TCP port", nil)
 			return
 		}
 	}
@@ -338,7 +338,7 @@ func (g *Gateway) HandleCreateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := g.CreateTCPTunnel(ctx, tunnel); err != nil {
-		http.Error(w, "Failed to create TCP tunnel", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create TCP tunnel", nil)
 		return
 	}
 
@@ -364,17 +364,17 @@ func (g *Gateway) HandleUpdateTCPTunnel(w http.ResponseWriter, r *http.Request) 
 		TCPPort *int  `json:"tcp_port,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.TCPPort != nil && (*req.TCPPort < 1 || *req.TCPPort > 65535) {
-		http.Error(w, "TCP port must be between 1 and 65535", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "TCP port must be between 1 and 65535", nil)
 		return
 	}
 
 	if err := g.UpdateTCPTunnel(ctx, id, req.Enabled, req.TCPPort); err != nil {
-		http.Error(w, "Failed to update TCP tunnel", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update TCP tunnel", nil)
 		return
 	}
 
@@ -404,7 +404,7 @@ func (g *Gateway) HandleDeleteTCPTunnel(w http.ResponseWriter, r *http.Request) 
 	db.QueryRowContext(ctx, `SELECT agent_id FROM tcp_tunnels WHERE id = $1`, id).Scan(&agentID)
 
 	if err := g.DeleteTCPTunnel(ctx, id); err != nil {
-		http.Error(w, "Failed to delete TCP tunnel", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete TCP tunnel", nil)
 		return
 	}
 
@@ -457,4 +457,3 @@ func (g *Gateway) pushTCPTunnelsToAgent(agentID string) {
 		logger.Error("Failed to push TCP tunnels to agent %s: %v", agentID, err)
 	}
 }
-

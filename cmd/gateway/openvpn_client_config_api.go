@@ -27,7 +27,7 @@ func (g *Gateway) HandleDownloadOpenVPNClientConfig(w http.ResponseWriter, r *ht
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
@@ -38,17 +38,17 @@ func (g *Gateway) HandleDownloadOpenVPNClientConfig(w http.ResponseWriter, r *ht
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Client not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get client %d: %v", id, err)
-		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
 
 	if client.CertificateRevoked {
-		http.Error(w, "Client certificate is revoked", http.StatusForbidden)
+		respondWithError(w, http.StatusForbidden, "Client certificate is revoked", nil)
 		return
 	}
 
@@ -56,7 +56,7 @@ func (g *Gateway) HandleDownloadOpenVPNClientConfig(w http.ResponseWriter, r *ht
 	config, err := configGen.GenerateClientConfig(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate config for client %d: %v", id, err)
-		http.Error(w, "Failed to generate configuration: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", err)
 		return
 	}
 
@@ -72,7 +72,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
@@ -91,17 +91,17 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Client not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get client %d: %v", id, err)
-		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
 
 	if client.CertificateRevoked {
-		http.Error(w, "Client certificate is revoked", http.StatusForbidden)
+		respondWithError(w, http.StatusForbidden, "Client certificate is revoked", nil)
 		return
 	}
 
@@ -110,7 +110,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	config, err := configGen.GenerateClientConfig(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate config for QR code: %v", err)
-		http.Error(w, "Failed to generate configuration", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", nil)
 		return
 	}
 
@@ -119,11 +119,11 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	if len(config) > 2900 {
 		// Config too large for QR code - return metadata for alternative download
 		g.respondJSON(w, map[string]interface{}{
-			"success":     false,
-			"error":       "config_too_large",
-			"message":     "Configuration too large for QR code (" + strconv.Itoa(len(config)) + " bytes). OpenVPN configs with embedded certificates typically exceed QR code capacity. Please use file download instead.",
-			"config_size": len(config),
-			"max_size":    2900,
+			"success":      false,
+			"error":        "config_too_large",
+			"message":      "Configuration too large for QR code (" + strconv.Itoa(len(config)) + " bytes). OpenVPN configs with embedded certificates typically exceed QR code capacity. Please use file download instead.",
+			"config_size":  len(config),
+			"max_size":     2900,
 			"download_url": "/api/v1/openvpn/clients/" + strconv.Itoa(id) + "/config",
 		})
 		return
@@ -133,7 +133,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	qrCode, err := qr.Encode(config, qr.L, qr.Unicode)
 	if err != nil {
 		log.Printf("ERROR: Failed to encode QR code: %v", err)
-		http.Error(w, "Failed to generate QR code", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate QR code", nil)
 		return
 	}
 
@@ -141,7 +141,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	qrCode, err = barcode.Scale(qrCode, size, size)
 	if err != nil {
 		log.Printf("ERROR: Failed to scale QR code: %v", err)
-		http.Error(w, "Failed to scale QR code", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to scale QR code", nil)
 		return
 	}
 
@@ -159,7 +159,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 		var buf = new(bytesBuffer)
 		if err := png.Encode(buf, qrCode); err != nil {
 			log.Printf("ERROR: Failed to encode PNG to buffer: %v", err)
-			http.Error(w, "Failed to generate QR code", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to generate QR code", nil)
 			return
 		}
 
@@ -196,7 +196,7 @@ func (g *Gateway) HandleGetUserOpenVPNConfig(w http.ResponseWriter, r *http.Requ
 	userID := vars["user_id"]
 
 	if userID == "" {
-		http.Error(w, "User ID is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "User ID is required", nil)
 		return
 	}
 
@@ -204,7 +204,7 @@ func (g *Gateway) HandleGetUserOpenVPNConfig(w http.ResponseWriter, r *http.Requ
 	clients, err := repo.GetByUserID(r.Context(), userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get clients for user %s: %v", userID, err)
-		http.Error(w, "Failed to retrieve client configurations", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client configurations", nil)
 		return
 	}
 
@@ -260,7 +260,7 @@ func (g *Gateway) HandleGetOpenVPNClientConfigMetadata(w http.ResponseWriter, r 
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
@@ -268,7 +268,7 @@ func (g *Gateway) HandleGetOpenVPNClientConfigMetadata(w http.ResponseWriter, r 
 	metadata, err := configGen.GetConfigMetadata(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to get config metadata for client %d: %v", id, err)
-		http.Error(w, "Failed to retrieve configuration metadata: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve configuration metadata", err)
 		return
 	}
 
@@ -285,7 +285,7 @@ func (g *Gateway) HandleRegenerateOpenVPNInterfaceConfigs(w http.ResponseWriter,
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
@@ -293,7 +293,7 @@ func (g *Gateway) HandleRegenerateOpenVPNInterfaceConfigs(w http.ResponseWriter,
 	err = configGen.RegenerateAllClientConfigs(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to regenerate configs for interface %d: %v", id, err)
-		http.Error(w, "Failed to regenerate configurations: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to regenerate configurations", err)
 		return
 	}
 
@@ -302,9 +302,9 @@ func (g *Gateway) HandleRegenerateOpenVPNInterfaceConfigs(w http.ResponseWriter,
 	g.dbManager.GetDB().QueryRow("SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND certificate_revoked = false", id).Scan(&count)
 
 	g.respondJSON(w, map[string]interface{}{
-		"success":        true,
-		"message":        "Configuration files regenerated successfully",
-		"interface_id":   id,
+		"success":         true,
+		"message":         "Configuration files regenerated successfully",
+		"interface_id":    id,
 		"clients_updated": count,
 	})
 }
@@ -315,24 +315,24 @@ func (g *Gateway) HandlePreviewOpenVPNClientConfig(w http.ResponseWriter, r *htt
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Client not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get client %d: %v", id, err)
-		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
 
 	if client.CertificateRevoked {
-		http.Error(w, "Client certificate is revoked", http.StatusForbidden)
+		respondWithError(w, http.StatusForbidden, "Client certificate is revoked", nil)
 		return
 	}
 
@@ -340,7 +340,7 @@ func (g *Gateway) HandlePreviewOpenVPNClientConfig(w http.ResponseWriter, r *htt
 	config, err := configGen.GenerateClientConfig(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate config for client %d: %v", id, err)
-		http.Error(w, "Failed to generate configuration: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", err)
 		return
 	}
 

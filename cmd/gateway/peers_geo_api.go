@@ -68,14 +68,14 @@ func (g *Gateway) HandlePeersGeoGraph(w http.ResponseWriter, r *http.Request) {
 
 	_, ok := GetUserClaims(r)
 	if !ok {
-		http.Error(w, `{"error":"authentication required"}`, http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "authentication required", nil)
 		return
 	}
 
 	response, err := g.buildPeersGeoGraph(ctx)
 	if err != nil {
 		log.Printf("[ERROR] Failed to build peers geo graph: %v", err)
-		http.Error(w, `{"error":"failed to build geo graph"}`, http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to build geo graph", nil)
 		return
 	}
 

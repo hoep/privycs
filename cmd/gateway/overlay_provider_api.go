@@ -145,7 +145,7 @@ func (h *OverlayProviderAPIHandler) HandleImportProvider(w http.ResponseWriter, 
 	var req ImportProviderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		logger.Error("Invalid request body: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -164,7 +164,7 @@ func (h *OverlayProviderAPIHandler) HandleImportProvider(w http.ResponseWriter, 
 	result, err := h.importUseCase.Execute(r.Context(), importReq)
 	if err != nil {
 		logger.Error("Import provider failed: %v", err)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -199,7 +199,7 @@ func (h *OverlayProviderAPIHandler) HandleListProviders(w http.ResponseWriter, r
 
 	if err != nil {
 		logger.Error("List providers failed: %v", err)
-		http.Error(w, "Failed to list providers", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to list providers", nil)
 		return
 	}
 	defer providers.Close()
@@ -268,7 +268,7 @@ func (h *OverlayProviderAPIHandler) HandleActivateProvider(w http.ResponseWriter
 	var req ActivateProviderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		logger.Error("Invalid request body: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -282,7 +282,7 @@ func (h *OverlayProviderAPIHandler) HandleActivateProvider(w http.ResponseWriter
 	result, err := h.activateUseCase.Execute(r.Context(), activateReq)
 	if err != nil {
 		logger.Error("Activate provider failed: %v", err)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -302,7 +302,7 @@ func (h *OverlayProviderAPIHandler) HandleHealthCheckProvider(w http.ResponseWri
 
 	providerID, err := uuid.Parse(providerIDStr)
 	if err != nil {
-		http.Error(w, "invalid provider_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid provider_id", nil)
 		return
 	}
 
@@ -316,7 +316,7 @@ func (h *OverlayProviderAPIHandler) HandleHealthCheckProvider(w http.ResponseWri
 	result, err := h.healthCheckUseCase.Execute(r.Context(), healthReq)
 	if err != nil {
 		logger.Error("Health check failed: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
 
@@ -330,7 +330,7 @@ func (h *OverlayProviderAPIHandler) HandleDeleteProvider(w http.ResponseWriter, 
 
 	providerID, err := uuid.Parse(providerIDStr)
 	if err != nil {
-		http.Error(w, "invalid provider_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid provider_id", nil)
 		return
 	}
 
@@ -342,7 +342,7 @@ func (h *OverlayProviderAPIHandler) HandleDeleteProvider(w http.ResponseWriter, 
 	result, err := h.deleteUseCase.Execute(r.Context(), deleteReq)
 	if err != nil {
 		logger.Error("Delete provider failed: %v", err)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -444,7 +444,7 @@ func (h *OverlayProviderAPIHandler) HandleSetRoutingPolicy(w http.ResponseWriter
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		logger.Error("Invalid request body: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -453,7 +453,7 @@ func (h *OverlayProviderAPIHandler) HandleSetRoutingPolicy(w http.ResponseWriter
 	if req.FallbackProviderID != nil {
 		id, err := uuid.Parse(*req.FallbackProviderID)
 		if err != nil {
-			http.Error(w, "Invalid fallback_provider_id", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Invalid fallback_provider_id", nil)
 			return
 		}
 		fallbackID = &id
@@ -477,7 +477,7 @@ func (h *OverlayProviderAPIHandler) HandleSetRoutingPolicy(w http.ResponseWriter
 	result, err := h.setPolicyUseCase.Execute(r.Context(), setPolicyReq)
 	if err != nil {
 		logger.Error("Set routing policy failed: %v", err)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -488,13 +488,13 @@ func (h *OverlayProviderAPIHandler) HandleSetRoutingPolicy(w http.ResponseWriter
 func (h *OverlayProviderAPIHandler) HandleGetRoutingPolicy(w http.ResponseWriter, r *http.Request) {
 	interfaceIDStr := r.URL.Query().Get("interface_id")
 	if interfaceIDStr == "" {
-		http.Error(w, "interface_id is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "interface_id is required", nil)
 		return
 	}
 
 	interfaceID, err := strconv.Atoi(interfaceIDStr)
 	if err != nil {
-		http.Error(w, "invalid interface_id", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface_id", nil)
 		return
 	}
 
@@ -506,7 +506,7 @@ func (h *OverlayProviderAPIHandler) HandleGetRoutingPolicy(w http.ResponseWriter
 	result, err := h.getPolicyUseCase.Execute(r.Context(), getPolicyReq)
 	if err != nil {
 		logger.Error("Get routing policy failed: %v", err)
-		http.Error(w, err.Error(), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, err.Error(), err)
 		return
 	}
 
@@ -522,7 +522,7 @@ func (h *OverlayProviderAPIHandler) HandleSelectBestEndpoint(w http.ResponseWrit
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		logger.Error("Invalid request body: %v", err)
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -536,7 +536,7 @@ func (h *OverlayProviderAPIHandler) HandleSelectBestEndpoint(w http.ResponseWrit
 	result, err := h.selectEndpointUseCase.Execute(r.Context(), selectReq)
 	if err != nil {
 		logger.Error("Select best endpoint failed: %v", err)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 

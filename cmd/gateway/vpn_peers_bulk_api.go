@@ -79,26 +79,26 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 	interfaceIDStr := vars["id"]
 	interfaceID, err := strconv.Atoi(interfaceIDStr)
 	if err != nil {
-		http.Error(w, "Invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
 		return
 	}
 
 	// Check if database is available
 	if g.dbManager == nil {
-		http.Error(w, "Database not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database not available", nil)
 		return
 	}
 
 	db := g.dbManager.GetDB()
 	if db == nil {
-		http.Error(w, "Database connection not available", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
 		return
 	}
 
 	// Parse request body
 	var request usecases.BulkPeerOperation
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid request body: %v", err), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
@@ -107,7 +107,7 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 
 	// Validate interface exists and user has access
 	if err := g.validateInterfaceAccess(ctx, db, interfaceID); err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, err.Error(), err)
 		return
 	}
 
@@ -121,13 +121,13 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 		peersToDelete, err := g.markPeersForBulkDeletion(ctx, db, request.Peers)
 		if err != nil {
 			log.Printf("[BULK] Failed to mark peers for deletion: %v", err)
-			http.Error(w, fmt.Sprintf("Failed to prepare bulk deletion: %v", err), http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "Failed to prepare bulk deletion", err)
 			return
 		}
 
 		if len(peersToDelete) == 0 {
 			log.Printf("[BULK] No valid peers found for deletion")
-			http.Error(w, "No valid peers found for deletion", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "No valid peers found for deletion", nil)
 			return
 		}
 
@@ -149,7 +149,7 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 		result, err = bulkUseCase.Execute(ctx, &request)
 		if err != nil {
 			log.Printf("Bulk peer operation failed: %v", err)
-			http.Error(w, fmt.Sprintf("Bulk operation failed: %v", err), http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "Bulk operation failed", err)
 			return
 		}
 

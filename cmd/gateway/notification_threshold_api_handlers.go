@@ -63,7 +63,7 @@ func (api *NotificationThresholdAPI) handleThresholds(w http.ResponseWriter, r *
 	case http.MethodOptions:
 		w.WriteHeader(http.StatusOK)
 	default:
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 	}
 }
 
@@ -71,14 +71,14 @@ func (api *NotificationThresholdAPI) handleThresholds(w http.ResponseWriter, r *
 func (api *NotificationThresholdAPI) GetThresholds(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
 	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
 	thresholds, err := api.thresholdService.GetThresholds(r.Context(), claims.UserID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get thresholds for user %s: %v", claims.UserID, err)
-		http.Error(w, "Failed to get thresholds", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get thresholds", nil)
 		return
 	}
 
@@ -90,19 +90,19 @@ func (api *NotificationThresholdAPI) GetThresholds(w http.ResponseWriter, r *htt
 func (api *NotificationThresholdAPI) UpdateThresholds(w http.ResponseWriter, r *http.Request) {
 	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
 	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
 	var thresholds NotificationThresholds
 	if err := json.NewDecoder(r.Body).Decode(&thresholds); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate thresholds
 	if err := api.validateThresholds(&thresholds); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
 
@@ -111,14 +111,14 @@ func (api *NotificationThresholdAPI) UpdateThresholds(w http.ResponseWriter, r *
 
 	if err := api.thresholdService.UpdateThresholds(r.Context(), claims.UserID, &thresholds); err != nil {
 		log.Printf("[ERROR] Failed to update thresholds for user %s: %v", claims.UserID, err)
-		http.Error(w, "Failed to update thresholds", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update thresholds", nil)
 		return
 	}
 
 	// Return updated thresholds
 	updated, err := api.thresholdService.GetThresholds(r.Context(), claims.UserID)
 	if err != nil {
-		http.Error(w, "Failed to get updated thresholds", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to get updated thresholds", nil)
 		return
 	}
 
@@ -134,7 +134,7 @@ func (api *NotificationThresholdAPI) GetPresets(w http.ResponseWriter, r *http.R
 	}
 
 	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
@@ -154,13 +154,13 @@ func (api *NotificationThresholdAPI) ApplyPreset(w http.ResponseWriter, r *http.
 	}
 
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
 	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
 	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
@@ -168,7 +168,7 @@ func (api *NotificationThresholdAPI) ApplyPreset(w http.ResponseWriter, r *http.
 		Preset string `json:"preset"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
@@ -182,14 +182,14 @@ func (api *NotificationThresholdAPI) ApplyPreset(w http.ResponseWriter, r *http.
 	case "balanced":
 		preset = PresetBalanced
 	default:
-		http.Error(w, "Invalid preset. Must be one of: relaxed, balanced, aggressive", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid preset. Must be one of: relaxed, balanced, aggressive", nil)
 		return
 	}
 
 	thresholds, err := api.thresholdService.ApplyPreset(r.Context(), claims.UserID, preset)
 	if err != nil {
 		log.Printf("[ERROR] Failed to apply preset %s for user %s: %v", preset, claims.UserID, err)
-		http.Error(w, "Failed to apply preset", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to apply preset", nil)
 		return
 	}
 
@@ -205,20 +205,20 @@ func (api *NotificationThresholdAPI) ResetToDefaults(w http.ResponseWriter, r *h
 	}
 
 	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		respondWithError(w, http.StatusMethodNotAllowed, "Method not allowed", nil)
 		return
 	}
 
 	claims, ok := r.Context().Value("user_claims").(*JWTClaims)
 	if !ok || claims == nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
 	thresholds, err := api.thresholdService.ApplyPreset(r.Context(), claims.UserID, PresetBalanced)
 	if err != nil {
 		log.Printf("[ERROR] Failed to reset thresholds for user %s: %v", claims.UserID, err)
-		http.Error(w, "Failed to reset thresholds", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to reset thresholds", nil)
 		return
 	}
 

@@ -53,7 +53,7 @@ func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.getDB().Query(query, args...)
 	if err != nil {
 		log.Printf("Error fetching events: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 	defer func() {

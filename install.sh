@@ -920,6 +920,14 @@ CF_INI
 create_services() {
     log_step "Creating systemd Services"
 
+    # Determine LimitNOFILE from current system fs.file-max (set by performance profiles)
+    # with a minimum of 65535 to ensure sane defaults even without a profile applied
+    SYSTEM_FILE_MAX=$(cat /proc/sys/fs/file-max 2>/dev/null || echo 65535)
+    if [ "$SYSTEM_FILE_MAX" -lt 65535 ]; then
+        SYSTEM_FILE_MAX=65535
+    fi
+    log_ok "Using LimitNOFILE=$SYSTEM_FILE_MAX (from fs.file-max, min 65535)"
+
     # Gateway service
     cat > /etc/systemd/system/privycs-gateway.service << SERVICE
 [Unit]
@@ -937,7 +945,7 @@ Restart=always
 RestartSec=5
 EnvironmentFile=$PRIVYCS_CONFIG/secrets.env
 Environment=DATABASE_URL=postgres://$PRIVYCS_USER:$DB_PASSWORD@localhost:5432/privycs?sslmode=require
-LimitNOFILE=65535
+LimitNOFILE=$SYSTEM_FILE_MAX
 
 [Install]
 WantedBy=multi-user.target
@@ -958,7 +966,7 @@ WorkingDirectory=$PRIVYCS_HOME/bin
 ExecStart=$PRIVYCS_HOME/bin/agent
 Restart=always
 RestartSec=5
-LimitNOFILE=65535
+LimitNOFILE=$SYSTEM_FILE_MAX
 
 [Install]
 WantedBy=multi-user.target
@@ -968,7 +976,7 @@ SERVICE
     mkdir -p /etc/systemd/system/dnsmasq.service.d
     cat > /etc/systemd/system/dnsmasq.service.d/fd-limit.conf << FD
 [Service]
-LimitNOFILE=65535
+LimitNOFILE=$SYSTEM_FILE_MAX
 FD
 
     systemctl daemon-reload

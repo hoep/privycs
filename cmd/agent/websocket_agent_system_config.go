@@ -311,6 +311,31 @@ func applyPrlimitToRunningServices(fileMax string) {
 	}
 }
 
+// syncFDLimitsFromSystem reads the current fs.file-max from /proc/sys/fs/file-max
+// and aligns systemd LimitNOFILE overrides for privycs services.
+// This ensures that after a reboot or fresh start, systemd limits match the kernel
+// setting configured by performance profiles (small/medium/large).
+func syncFDLimitsFromSystem() {
+	data, err := os.ReadFile("/proc/sys/fs/file-max")
+	if err != nil {
+		logger.Warning("Failed to read /proc/sys/fs/file-max for startup FD sync: %v", err)
+		return
+	}
+
+	fileMax := strings.TrimSpace(string(data))
+	if fileMax == "" {
+		logger.Warning("Empty fs.file-max value from /proc/sys/fs/file-max, skipping FD sync")
+		return
+	}
+
+	logger.Info("Startup FD limit sync: current fs.file-max=%s, aligning systemd LimitNOFILE", fileMax)
+	if err := ensureServiceFDLimits(fileMax); err != nil {
+		logger.Warning("Startup FD limit sync failed: %v", err)
+	} else {
+		logger.Info("Startup FD limit sync completed successfully")
+	}
+}
+
 // applySysctlParameters applies sysctl parameters and makes them persistent
 func (w *WebSocketAgent) applySysctlParameters(params map[string]interface{}) (map[string]string, error) {
 	applied := make(map[string]string)

@@ -56,7 +56,7 @@ func getKeySource() string {
 func (g *Gateway) HandleGenerateKey(w http.ResponseWriter, r *http.Request) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
-		http.Error(w, "Failed to generate key", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate key", nil)
 		return
 	}
 
@@ -74,12 +74,12 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 		NewKey string `json:"new_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request", nil)
 		return
 	}
 
 	if len(req.NewKey) < 32 {
-		http.Error(w, "Key must be at least 32 characters", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Key must be at least 32 characters", nil)
 		return
 	}
 
@@ -91,7 +91,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 	db := g.connectionPool.GetDB()
 	tx, err := db.Begin()
 	if err != nil {
-		http.Error(w, "Failed to start transaction", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to start transaction", nil)
 		return
 	}
 
@@ -200,7 +200,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 
 	if err := tx.Commit(); err != nil {
 		tx.Rollback()
-		http.Error(w, "Transaction failed: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Transaction failed", err)
 		return
 	}
 
@@ -238,7 +238,7 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 		WHERE wp.preshared_key_encrypted IS NOT NULL AND wp.preshared_key_encrypted <> ''
 		AND wi.interface_role NOT IN ('overlay_providers', 'overlay')`)
 	if err != nil {
-		http.Error(w, "Failed to query interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query interfaces", nil)
 		return
 	}
 

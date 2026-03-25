@@ -17,7 +17,7 @@ func (g *Gateway) handleAgentBinaryDownload(w http.ResponseWriter, r *http.Reque
 	execPath, err := os.Executable()
 	if err != nil {
 		log.Printf("ERROR: Failed to determine executable path: %v", err)
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
 
@@ -28,7 +28,7 @@ func (g *Gateway) handleAgentBinaryDownload(w http.ResponseWriter, r *http.Reque
 	info, err := os.Stat(agentPath)
 	if err != nil {
 		log.Printf("ERROR: Agent binary not found at %s: %v", agentPath, err)
-		http.Error(w, "Agent binary not available. Compile with: make agent", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent binary not available. Compile with: make agent", nil)
 		return
 	}
 

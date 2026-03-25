@@ -64,7 +64,7 @@ func (g *Gateway) HandleListUnifiedConnections(w http.ResponseWriter, r *http.Re
 	result, err := g.unifiedVPNRepo.ListConnections(ctx, filter)
 	if err != nil {
 		log.Printf("[ERROR] HandleListUnifiedConnections: %v", err)
-		http.Error(w, "failed to list connections", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to list connections", nil)
 		return
 	}
 
@@ -144,13 +144,13 @@ func (g *Gateway) HandleGetInterfaceConnections(w http.ResponseWriter, r *http.R
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
 	// Validate protocol
 	if protocol != "wireguard" && protocol != "openvpn" && protocol != "ipsec" {
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
@@ -158,11 +158,11 @@ func (g *Gateway) HandleGetInterfaceConnections(w http.ResponseWriter, r *http.R
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleGetInterfaceConnections get interface: %v", err)
-		http.Error(w, "failed to get interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
 	if iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
@@ -170,7 +170,7 @@ func (g *Gateway) HandleGetInterfaceConnections(w http.ResponseWriter, r *http.R
 	connections, err := g.unifiedVPNRepo.GetInterfaceConnections(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleGetInterfaceConnections: %v", err)
-		http.Error(w, "failed to get connections", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get connections", nil)
 		return
 	}
 
@@ -191,25 +191,25 @@ func (g *Gateway) HandleGetUnifiedConnection(w http.ResponseWriter, r *http.Requ
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid connection ID", nil)
 		return
 	}
 
 	// Validate protocol
 	if protocol != "wireguard" && protocol != "openvpn" && protocol != "ipsec" {
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
 	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleGetUnifiedConnection: %v", err)
-		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get connection", nil)
 		return
 	}
 
 	if conn == nil {
-		http.Error(w, "connection not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "connection not found", nil)
 		return
 	}
 
@@ -227,7 +227,7 @@ func (g *Gateway) HandleCreateUnifiedConnection(w http.ResponseWriter, r *http.R
 	protocol := vars["protocol"]
 	interfaceID, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid interface ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid interface ID", nil)
 		return
 	}
 
@@ -235,23 +235,23 @@ func (g *Gateway) HandleCreateUnifiedConnection(w http.ResponseWriter, r *http.R
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, interfaceID)
 	if err != nil {
 		log.Printf("[ERROR] HandleCreateUnifiedConnection get interface: %v", err)
-		http.Error(w, "failed to get interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
 	if iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 
 	var req CreateUnifiedConnectionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
 	// Basic validation
 	if req.ConnectionName == "" {
-		http.Error(w, "connection_name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "connection_name is required", nil)
 		return
 	}
 
@@ -262,9 +262,9 @@ func (g *Gateway) HandleCreateUnifiedConnection(w http.ResponseWriter, r *http.R
 	case "openvpn":
 		g.createOpenVPNConnectionUnified(w, r, iface, req)
 	case "ipsec":
-		http.Error(w, "IPSec connections not yet implemented", http.StatusNotImplemented)
+		respondWithError(w, http.StatusNotImplemented, "IPSec connections not yet implemented", nil)
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 	}
 }
 
@@ -272,7 +272,7 @@ func (g *Gateway) HandleCreateUnifiedConnection(w http.ResponseWriter, r *http.R
 func (g *Gateway) createWireGuardConnectionUnified(w http.ResponseWriter, r *http.Request, iface *UnifiedVPNInterface, req CreateUnifiedConnectionRequest) {
 	// WireGuard requires public_key for peers
 	if req.PublicKey == nil || *req.PublicKey == "" {
-		http.Error(w, "public_key is required for WireGuard peers", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "public_key is required for WireGuard peers", nil)
 		return
 	}
 
@@ -307,7 +307,7 @@ func (g *Gateway) createWireGuardConnectionUnified(w http.ResponseWriter, r *htt
 
 	if err := g.sendUnifiedVPNCommand(iface.AgentID, "add_wireguard_peer", cmdData); err != nil {
 		log.Printf("[ERROR] createWireGuardConnectionUnified sendCommand: %v", err)
-		http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 		return
 	}
 
@@ -350,7 +350,7 @@ func (g *Gateway) createOpenVPNConnectionUnified(w http.ResponseWriter, r *http.
 
 	if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_create_client", cmdData); err != nil {
 		log.Printf("[ERROR] createOpenVPNConnectionUnified sendCommand: %v", err)
-		http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 		return
 	}
 
@@ -371,7 +371,7 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid connection ID", nil)
 		return
 	}
 
@@ -379,17 +379,17 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleUpdateUnifiedConnection get: %v", err)
-		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get connection", nil)
 		return
 	}
 	if conn == nil {
-		http.Error(w, "connection not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "connection not found", nil)
 		return
 	}
 
 	var req UpdateUnifiedConnectionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
 		return
 	}
 
@@ -420,7 +420,7 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 			}
 			if dbErr != nil {
 				log.Printf("[ERROR] HandleUpdateUnifiedConnection user_id update: %v", dbErr)
-				http.Error(w, "failed to update user assignment", http.StatusInternalServerError)
+				respondWithError(w, http.StatusInternalServerError, "failed to update user assignment", nil)
 				return
 			}
 			log.Printf("[INFO] Updated %s connection %d user_id to %q", protocol, id, userID)
@@ -467,7 +467,7 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 
 			if err := g.sendUnifiedVPNCommand(conn.AgentID, "peer.update", cmdData); err != nil {
 				log.Printf("[ERROR] HandleUpdateUnifiedConnection sendCommand: %v", err)
-				http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+				respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 				return
 			}
 
@@ -494,7 +494,7 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 
 			if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_update_client_ccd", cmdData); err != nil {
 				log.Printf("[ERROR] HandleUpdateUnifiedConnection sendCommand: %v", err)
-				http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+				respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 				return
 			}
 
@@ -503,7 +503,7 @@ func (g *Gateway) HandleUpdateUnifiedConnection(w http.ResponseWriter, r *http.R
 			log.Printf("[INFO] IPSec connection %d updated (DB fields only)", id)
 
 		default:
-			http.Error(w, "unsupported protocol", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 			return
 		}
 	}
@@ -522,7 +522,7 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid connection ID", nil)
 		return
 	}
 
@@ -530,11 +530,11 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleDeleteUnifiedConnection get: %v", err)
-		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get connection", nil)
 		return
 	}
 	if conn == nil {
-		http.Error(w, "connection not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "connection not found", nil)
 		return
 	}
 
@@ -551,7 +551,7 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 
 		if err := g.sendUnifiedVPNCommand(conn.AgentID, "remove_wireguard_peer", cmdData); err != nil {
 			log.Printf("[ERROR] HandleDeleteUnifiedConnection sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
@@ -565,12 +565,12 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 
 		if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_delete_client", cmdData); err != nil {
 			log.Printf("[ERROR] HandleDeleteUnifiedConnection sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
@@ -589,7 +589,7 @@ func (g *Gateway) HandleDisconnectUnifiedConnection(w http.ResponseWriter, r *ht
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid connection ID", nil)
 		return
 	}
 
@@ -597,11 +597,11 @@ func (g *Gateway) HandleDisconnectUnifiedConnection(w http.ResponseWriter, r *ht
 	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleDisconnectUnifiedConnection get: %v", err)
-		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get connection", nil)
 		return
 	}
 	if conn == nil {
-		http.Error(w, "connection not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "connection not found", nil)
 		return
 	}
 
@@ -609,12 +609,12 @@ func (g *Gateway) HandleDisconnectUnifiedConnection(w http.ResponseWriter, r *ht
 	switch protocol {
 	case "wireguard":
 		// WireGuard peers cannot be disconnected - they are stateless
-		http.Error(w, "WireGuard peers cannot be forcibly disconnected", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "WireGuard peers cannot be forcibly disconnected", nil)
 		return
 
 	case "openvpn":
 		if !conn.IsConnected {
-			http.Error(w, "client is not connected", http.StatusBadRequest)
+			respondWithError(w, http.StatusBadRequest, "client is not connected", nil)
 			return
 		}
 
@@ -628,12 +628,12 @@ func (g *Gateway) HandleDisconnectUnifiedConnection(w http.ResponseWriter, r *ht
 
 		if err := g.sendUnifiedVPNCommand(conn.AgentID, "openvpn_disconnect_client", cmdData); err != nil {
 			log.Printf("[ERROR] HandleDisconnectUnifiedConnection sendCommand: %v", err)
-			http.Error(w, "failed to send command to agent", http.StatusInternalServerError)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return
 	}
 
@@ -651,7 +651,7 @@ func (g *Gateway) HandleDownloadUnifiedConnectionConfig(w http.ResponseWriter, r
 	protocol := vars["protocol"]
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "invalid connection ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "invalid connection ID", nil)
 		return
 	}
 
@@ -659,11 +659,11 @@ func (g *Gateway) HandleDownloadUnifiedConnectionConfig(w http.ResponseWriter, r
 	conn, err := g.unifiedVPNRepo.GetConnection(ctx, protocol, id)
 	if err != nil {
 		log.Printf("[ERROR] HandleDownloadUnifiedConnectionConfig get: %v", err)
-		http.Error(w, "failed to get connection", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "failed to get connection", nil)
 		return
 	}
 	if conn == nil {
-		http.Error(w, "connection not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "connection not found", nil)
 		return
 	}
 
@@ -674,7 +674,7 @@ func (g *Gateway) HandleDownloadUnifiedConnectionConfig(w http.ResponseWriter, r
 	case "openvpn":
 		g.downloadOpenVPNClientConfig(w, r, conn)
 	default:
-		http.Error(w, "unsupported protocol", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 	}
 }
 
@@ -685,7 +685,7 @@ func (g *Gateway) downloadWireGuardPeerConfig(w http.ResponseWriter, r *http.Req
 	// Get the interface for this connection
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, "wireguard", conn.InterfaceID)
 	if err != nil || iface == nil {
-		http.Error(w, "interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "interface not found", nil)
 		return
 	}
 

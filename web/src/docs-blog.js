@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'agent-update-rollback',
+    title: 'Zero-Downtime Agent Updates with Automatic Rollback',
+    date: '2026-03-25',
+    category: 'Infrastructure',
+    readTime: '7 min',
+    excerpt: 'Push binary updates to remote agents, verify with SHA256, and if the new version crashes the agent reverts automatically. Post-update health checks confirm WireGuard interfaces, WebSocket connectivity, and systemd service state before marking the update complete.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'disaster-recovery',
     title: 'Disaster Recovery for Self-Hosted VPN: From Backup Strategy to 15-Minute Rebuild',
     date: '2026-03-24',

@@ -31,7 +31,7 @@ func (g *Gateway) HandleGetOpenVPNCAs(w http.ResponseWriter, r *http.Request) {
 	cas, total, err := repo.GetAll(r.Context(), filters)
 	if err != nil {
 		log.Printf("ERROR: Failed to get OpenVPN CAs: %v", err)
-		http.Error(w, "Failed to retrieve CAs", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CAs", nil)
 		return
 	}
 
@@ -89,19 +89,19 @@ func (g *Gateway) HandleGetOpenVPNCA(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid CA ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "CA not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get OpenVPN CA %d: %v", id, err)
-		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
@@ -156,7 +156,7 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid CA ID", nil)
 		return
 	}
 
@@ -165,12 +165,12 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	// Check if CA exists
 	ca, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "CA not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
-		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
@@ -180,7 +180,7 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	if err == nil {
 		for _, iface := range interfaces {
 			if iface.CAID != nil && *iface.CAID == id {
-				http.Error(w, fmt.Sprintf("CA is in use by interface '%s'. Please unlink or delete the interface first.", iface.InterfaceName), http.StatusConflict)
+				respondWithError(w, http.StatusConflict, fmt.Sprintf("CA is in use by interface '%s'. Please unlink or delete the interface first.", iface.InterfaceName), nil)
 				return
 			}
 		}
@@ -190,7 +190,7 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	err = repo.Delete(r.Context(), id)
 	if err != nil {
 		log.Printf("ERROR: Failed to delete CA %d: %v", id, err)
-		http.Error(w, "Failed to delete CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to delete CA", nil)
 		return
 	}
 
@@ -214,18 +214,18 @@ func (g *Gateway) HandleCreateOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 		ValidDays  int    `json:"valid_days,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Name == "" || req.AgentID == "" {
-		http.Error(w, "name and agent_id are required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "name and agent_id are required", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(req.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -255,7 +255,7 @@ func (g *Gateway) HandleCreateOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 
 	response, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		http.Error(w, "Failed to create CA: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to create CA", err)
 		return
 	}
 
@@ -271,7 +271,7 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid CA ID", nil)
 		return
 	}
 
@@ -279,18 +279,18 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	if req.Name == "" {
-		http.Error(w, "name is required", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "name is required", nil)
 		return
 	}
 
 	// Validate name format (alphanumeric, hyphens, underscores, max 64 chars)
 	if len(req.Name) > 64 {
-		http.Error(w, "name must be 64 characters or less", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "name must be 64 characters or less", nil)
 		return
 	}
 
@@ -299,12 +299,12 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	// Check if CA exists
 	ca, err := repo.GetByIDPublic(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "CA not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
-		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
@@ -315,10 +315,10 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		log.Printf("ERROR: Failed to rename CA %d: %v", id, err)
 		if err.Error() == fmt.Sprintf("CA name '%s' already exists on this agent", req.Name) {
-			http.Error(w, err.Error(), http.StatusConflict)
+			respondWithError(w, http.StatusConflict, err.Error(), err)
 			return
 		}
-		http.Error(w, "Failed to rename CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to rename CA", nil)
 		return
 	}
 
@@ -339,42 +339,42 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid client ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Client not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Client not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get client %d: %v", id, err)
-		http.Error(w, "Failed to retrieve client", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
 
 	if client.CertificateRevoked {
-		http.Error(w, "Client certificate is already revoked", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Client certificate is already revoked", nil)
 		return
 	}
 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
 	if err == sql.ErrNoRows {
-		http.Error(w, "Interface not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get interface %d: %v", client.InterfaceID, err)
-		http.Error(w, "Failed to retrieve interface", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(iface.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -391,7 +391,7 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 
 	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
-		http.Error(w, "Failed to revoke certificate: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to revoke certificate", err)
 		return
 	}
 
@@ -412,25 +412,25 @@ func (g *Gateway) HandleUpdateOpenVPNCRL(w http.ResponseWriter, r *http.Request)
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid CA ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "CA not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
-		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(ca.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -446,7 +446,7 @@ func (g *Gateway) HandleUpdateOpenVPNCRL(w http.ResponseWriter, r *http.Request)
 
 	_, err = g.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
-		http.Error(w, "Failed to update CRL: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to update CRL", err)
 		return
 	}
 
@@ -463,24 +463,24 @@ func (g *Gateway) HandleGetOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid CA ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByID(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "CA not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
-		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
 	if ca.CRL == nil || *ca.CRL == "" {
-		http.Error(w, "CRL not yet generated for this CA", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "CRL not yet generated for this CA", nil)
 		return
 	}
 
@@ -496,7 +496,7 @@ func (g *Gateway) HandleGetOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
 	interfaces, _, err := interfaceRepo.GetAll(r.Context(), &OpenVPNInterfaceListFilters{})
 	if err != nil {
 		log.Printf("ERROR: Failed to get interfaces: %v", err)
-		http.Error(w, "Failed to retrieve interfaces", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
 		return
 	}
 
@@ -544,7 +544,7 @@ func (g *Gateway) HandleGenerateDHParams(w http.ResponseWriter, r *http.Request)
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid CA ID", nil)
 		return
 	}
 
@@ -556,25 +556,25 @@ func (g *Gateway) HandleGenerateDHParams(w http.ResponseWriter, r *http.Request)
 	}
 
 	if req.KeySize != 2048 && req.KeySize != 4096 {
-		http.Error(w, "key_size must be 2048 or 4096", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "key_size must be 2048 or 4096", nil)
 		return
 	}
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "CA not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
-		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(ca.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -591,7 +591,7 @@ func (g *Gateway) HandleGenerateDHParams(w http.ResponseWriter, r *http.Request)
 
 	response, err := g.sendCommandWithTimeout(agent, msg, 300*time.Second)
 	if err != nil {
-		http.Error(w, "Failed to generate DH params: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate DH params", err)
 		return
 	}
 
@@ -609,25 +609,25 @@ func (g *Gateway) HandleGenerateTLSAuth(w http.ResponseWriter, r *http.Request) 
 	vars := mux.Vars(r)
 	id, err := strconv.Atoi(vars["id"])
 	if err != nil {
-		http.Error(w, "Invalid CA ID", http.StatusBadRequest)
+		respondWithError(w, http.StatusBadRequest, "Invalid CA ID", nil)
 		return
 	}
 
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	ca, err := repo.GetByIDPublic(r.Context(), id)
 	if err == sql.ErrNoRows {
-		http.Error(w, "CA not found", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "CA not found", nil)
 		return
 	}
 	if err != nil {
 		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
-		http.Error(w, "Failed to retrieve CA", http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
 	agent := g.GetAgentByID(ca.AgentID)
 	if agent == nil {
-		http.Error(w, "Agent not found or not connected", http.StatusNotFound)
+		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
 		return
 	}
 
@@ -643,7 +643,7 @@ func (g *Gateway) HandleGenerateTLSAuth(w http.ResponseWriter, r *http.Request) 
 
 	response, err := g.sendCommandWithTimeout(agent, msg, 10*time.Second)
 	if err != nil {
-		http.Error(w, "Failed to generate TLS auth key: "+err.Error(), http.StatusInternalServerError)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate TLS auth key", err)
 		return
 	}
 
