@@ -928,3 +928,70 @@ Response:
   "server": "nas.local"
 }
 ```
+
+---
+
+### Migrate Backups to Remote
+
+Copy or move local backups (DB, gateway, and agent) to the mounted remote share. Agent backups are downloaded from connected agents via WebSocket.
+
+`POST /api/v1/backup/mount/migrate` **Admin**
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `mode` | string | `copy` | `copy` keeps local files, `move` deletes them after transfer |
+
+```bash
+# Copy local backups to remote (keep originals)
+curl -X POST "YOUR_API_URL/api/v1/backup/mount/migrate" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"mode": "copy"}'
+
+# Move local backups to remote (delete originals)
+curl -X POST "YOUR_API_URL/api/v1/backup/mount/migrate" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"mode": "move"}'
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "message": "Copy complete: 4 transferred, 2 already on remote, 0 failed",
+  "migrated": 4,
+  "skipped": 2,
+  "failed": 0
+}
+```
+
+Files already present on the remote share are skipped. In `move` mode, skipped files are also deleted locally since the remote copy already exists. Agent backups on the agents themselves are never deleted.
+
+---
+
+### List Remote Files
+
+List all backup files present on the mounted remote share. Used by the frontend to show "Remote" badges on agent backups.
+
+`GET /api/v1/backup/mount/remote-files` **Admin**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/backup/mount/remote-files" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "mounted": true,
+  "files": {
+    "privycs_backup_20260325_030026.sql.gz": true,
+    "gateway_backup_privycs-dev_20260325_030354.tar.gz": true,
+    "agent_backup_wireguard-branch_20260325_030354.tar.gz": true
+  }
+}
+```

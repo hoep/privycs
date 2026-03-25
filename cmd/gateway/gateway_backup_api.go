@@ -120,8 +120,11 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 	opID := setOperationRunning("gateway_backup_create", "")
 
 	go func() {
+		// Use active backup location (local or remote mount)
+		backupDir := h.getActiveBackupDir()
+
 		// Ensure backup directory exists
-		if err := os.MkdirAll(gatewayBackupDir, 0750); err != nil {
+		if err := os.MkdirAll(backupDir, 0750); err != nil {
 			setOperationCompleted("gateway_backup_create", false, "", fmt.Sprintf("Failed to create backup dir: %v", err))
 			return
 		}
@@ -133,7 +136,7 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 		}
 		timestamp := time.Now().Format("20060102_150405")
 		filename := fmt.Sprintf("%s%s_%s.tar.gz", gatewayBackupPrefix, hostname, timestamp)
-		archivePath := filepath.Join(gatewayBackupDir, filename)
+		archivePath := filepath.Join(backupDir, filename)
 
 		// Build list of existing paths to include
 		var tarPaths []string
@@ -226,43 +229,88 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 	})
 }
 
+// getActiveBackupDir returns the current backup location from DB or default
+func (h *GatewayBackupHandler) getActiveBackupDir() string {
+	db := h.gateway.connectionPool.GetDB()
+	var loc string
+	err := db.QueryRow("SELECT COALESCE(backup_location, '/var/backups/privycs') FROM server_settings WHERE id = 1").Scan(&loc)
+	if err != nil || loc == "" {
+		return gatewayBackupDir
+	}
+	return loc
+}
+
+// findGatewayBackupFile searches both active and local dirs for a gateway backup
+func (h *GatewayBackupHandler) findGatewayBackupFile(name string) string {
+	activeDir := h.getActiveBackupDir()
+	path := filepath.Join(activeDir, name)
+	if _, err := os.Stat(path); err == nil {
+		return path
+	}
+	if activeDir != gatewayBackupDir {
+		path = filepath.Join(gatewayBackupDir, name)
+		if _, err := os.Stat(path); err == nil {
+			return path
+		}
+	}
+	return ""
+}
+
 // HandleListGatewayBackups returns a list of available gateway backups.
 func (h *GatewayBackupHandler) HandleListGatewayBackups(w http.ResponseWriter, r *http.Request) {
-	entries, err := os.ReadDir(gatewayBackupDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			respondWithJSON(w, http.StatusOK, map[string]interface{}{
-				"success": true,
-				"data":    []BackupInfo{},
-				"count":   0,
-			})
-			return
-		}
-		respondWithError(w, http.StatusInternalServerError, "Failed to read backup directory", err)
-		return
+	activeDir := h.getActiveBackupDir()
+
+	// Scan both local and remote (if different)
+	dirs := []struct {
+		path     string
+		location string
+	}{
+		{activeDir, "remote"},
+	}
+	if activeDir != gatewayBackupDir {
+		dirs = append(dirs, struct {
+			path     string
+			location string
+		}{gatewayBackupDir, "local"})
+	} else {
+		dirs[0].location = "local"
 	}
 
 	var backups []BackupInfo
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if !strings.HasPrefix(name, gatewayBackupPrefix) || !strings.HasSuffix(name, ".tar.gz") {
-			continue
-		}
+	seen := map[string]bool{}
 
-		info, err := entry.Info()
+	for _, d := range dirs {
+		entries, err := os.ReadDir(d.path)
 		if err != nil {
 			continue
 		}
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			name := entry.Name()
+			if !strings.HasPrefix(name, gatewayBackupPrefix) || !strings.HasSuffix(name, ".tar.gz") {
+				continue
+			}
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
 
-		backups = append(backups, BackupInfo{
-			Name:      name,
-			Size:      info.Size(),
-			SizeHuman: formatFileSize(info.Size()),
-			CreatedAt: info.ModTime(),
-		})
+			info, err := entry.Info()
+			if err != nil {
+				continue
+			}
+
+			backups = append(backups, BackupInfo{
+				Name:      name,
+				Size:      info.Size(),
+				SizeHuman: formatFileSize(info.Size()),
+				CreatedAt: info.ModTime(),
+				Location:  d.location,
+				Path:      d.path,
+			})
+		}
 	}
 
 	// Sort newest first
@@ -274,7 +322,7 @@ func (h *GatewayBackupHandler) HandleListGatewayBackups(w http.ResponseWriter, r
 		"success":         true,
 		"data":            backups,
 		"count":           len(backups),
-		"backup_location": gatewayBackupDir,
+		"backup_location": activeDir,
 	})
 }
 
@@ -288,14 +336,14 @@ func (h *GatewayBackupHandler) HandleDownloadGatewayBackup(w http.ResponseWriter
 		return
 	}
 
-	backupPath := filepath.Join(gatewayBackupDir, name)
+	backupPath := h.findGatewayBackupFile(name)
+	if backupPath == "" {
+		respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
+		return
+	}
 
 	info, err := os.Stat(backupPath)
 	if err != nil {
-		if os.IsNotExist(err) {
-			respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
-			return
-		}
 		respondWithError(w, http.StatusInternalServerError, "Failed to access backup file", err)
 		return
 	}
@@ -317,9 +365,8 @@ func (h *GatewayBackupHandler) HandleDeleteGatewayBackup(w http.ResponseWriter, 
 		return
 	}
 
-	backupPath := filepath.Join(gatewayBackupDir, name)
-
-	if _, err := os.Stat(backupPath); os.IsNotExist(err) {
+	backupPath := h.findGatewayBackupFile(name)
+	if backupPath == "" {
 		respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
 		return
 	}

@@ -186,6 +186,10 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUnmountBackup))).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/backup/mount/status",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetMountStatus))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/mount/migrate",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMigrateBackups))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/mount/remote-files",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleListRemoteBackups))).Methods("GET", "OPTIONS")
 	log.Println("Backup mount API endpoints registered")
 
 	// Notification Channel API endpoints (Telegram + Webhook)

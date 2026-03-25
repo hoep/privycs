@@ -208,8 +208,11 @@ See [Backup & Disaster Recovery](backup-restore.md#remote-backup-storage) for th
 | **Mount Options** | Protocol-specific options (e.g. `vers=3.0` for SMB) |
 | **Test Connection** | Verify mount, write, and unmount without persisting |
 | **Mount / Unmount** | Activate or deactivate the remote mount |
+| **Backup Destination** | Choose where new backups go: Remote or Local (visible when mounted) |
+| **Copy to Remote** | Copy all local backups to the remote share (originals remain) |
+| **Move to Remote** | Copy to remote and delete local source files |
 
-Credentials are encrypted with AES-256-GCM in the database. The mount persists across reboots via fstab (SMB/NFS) or a systemd mount unit (SFTP).
+Credentials are encrypted with AES-256-GCM in the database. The mount persists across reboots via fstab (SMB/NFS) or a systemd mount unit (SFTP). Agent backups on the agents are never deleted by copy/move operations.
 
 ---
 

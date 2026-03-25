@@ -115,6 +115,13 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 		// This allows the next WebSocket frame to be read immediately.
 		agentRef := agent
 		go func(data []byte, mt int) {
+			// Recover from panic if messageQueue was closed between read and enqueue
+			defer func() {
+				if r := recover(); r != nil {
+					log.Printf("[WebSocket] Recovered from send-on-closed-channel for agent %s: %v", agentRef.ID, r)
+				}
+			}()
+
 			// Handle gzip-compressed messages (detected by magic bytes 0x1f 0x8b)
 			jsonData := data
 			if len(data) >= 2 && data[0] == 0x1f && data[1] == 0x8b {

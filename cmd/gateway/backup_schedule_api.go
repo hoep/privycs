@@ -70,6 +70,7 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 		IncludeDB        *bool   `json:"include_db"`
 		IncludeGateway   *bool   `json:"include_gateway"`
 		IncludeAgents    *bool   `json:"include_agents"`
+		BackupLocation   *string `json:"backup_location"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request", http.StatusBadRequest)
@@ -104,6 +105,9 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 	}
 	if req.IncludeAgents != nil {
 		db.Exec("UPDATE server_settings SET backup_include_agents = $1 WHERE id = 1", *req.IncludeAgents)
+	}
+	if req.BackupLocation != nil {
+		db.Exec("UPDATE server_settings SET backup_location = $1 WHERE id = 1", *req.BackupLocation)
 	}
 
 	log.Printf("[Backup] Schedule updated")

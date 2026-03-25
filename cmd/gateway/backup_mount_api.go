@@ -1,13 +1,16 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+	"time"
 )
 
 // HandleGetBackupMount returns the current remote mount configuration
@@ -216,6 +219,22 @@ func (g *Gateway) HandleTestBackupMount(w http.ResponseWriter, r *http.Request) 
 func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 	config := g.readMountConfig()
 
+	// Check if already mounted
+	mounted, freeSpace, _ := g.checkMountStatus(config.MountPoint)
+	if mounted {
+		// Already mounted -- update status and return success
+		g.updateMountStatus("mounted", "")
+		db := g.connectionPool.GetDB()
+		db.Exec("UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success":    true,
+			"message":    fmt.Sprintf("Already mounted at %s", config.MountPoint),
+			"free_space": freeSpace,
+		})
+		return
+	}
+
 	if config.Type == "" || config.Server == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
@@ -268,7 +287,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 	g.updateMountStatus("mounted", "")
 
 	// Get free space
-	_, freeSpace, _ := g.checkMountStatus(config.MountPoint)
+	_, freeSpace, _ = g.checkMountStatus(config.MountPoint)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -334,4 +353,234 @@ func (g *Gateway) HandleGetMountStatus(w http.ResponseWriter, r *http.Request) {
 		"type":        config.Type,
 		"server":      config.Server,
 	})
+}
+
+// HandleMigrateBackups copies or moves local backups to the remote mount
+func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Mode string `json:"mode"` // "copy" (default) or "move"
+	}
+	json.NewDecoder(r.Body).Decode(&req)
+	if req.Mode == "" {
+		req.Mode = "copy"
+	}
+	deleteSource := req.Mode == "move"
+
+	config := g.readMountConfig()
+
+	mounted, _, _ := g.checkMountStatus(config.MountPoint)
+	if !mounted {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Remote storage is not mounted",
+		})
+		return
+	}
+
+	localDir := "/var/backups/privycs"
+	if config.MountPoint == localDir {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "No remote mount configured",
+		})
+		return
+	}
+
+	// Find local backup files to migrate
+	entries, err := os.ReadDir(localDir)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Failed to read local backup directory: " + err.Error(),
+		})
+		return
+	}
+
+	var migrated, skipped, failed int
+
+	// 1. Migrate local backup files (DB + gateway + local agent backups)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		isDBBackup := strings.HasPrefix(name, "privycs_backup_") && strings.HasSuffix(name, ".sql.gz")
+		isGWBackup := strings.HasPrefix(name, "gateway_backup_") && strings.HasSuffix(name, ".tar.gz")
+		isAgentBackup := strings.HasPrefix(name, "agent_backup_") && strings.HasSuffix(name, ".tar.gz")
+		if !isDBBackup && !isGWBackup && !isAgentBackup {
+			continue
+		}
+
+		dst := filepath.Join(config.MountPoint, name)
+		src := filepath.Join(localDir, name)
+		if _, err := os.Stat(dst); err == nil {
+			// Already on remote -- for move, delete the local copy
+			if deleteSource {
+				exec.Command("sudo", "rm", "-f", src).Run()
+			}
+			skipped++
+			continue
+		}
+		output, err := exec.Command("cp", "-p", src, dst).CombinedOutput()
+		if err != nil {
+			log.Printf("[BackupMount] Failed to migrate %s: %v: %s", name, err, string(output))
+			failed++
+			continue
+		}
+		migrated++
+		if deleteSource {
+			if err := exec.Command("sudo", "rm", "-f", src).Run(); err != nil {
+				log.Printf("[BackupMount] Copied %s but failed to delete source: %v", name, err)
+			} else {
+				log.Printf("[BackupMount] Moved %s to remote storage", name)
+			}
+		} else {
+			log.Printf("[BackupMount] Copied %s to remote storage", name)
+		}
+	}
+
+	// 2. Sync agent backups from remote agents via WebSocket
+	g.agentsMutex.RLock()
+	agents := make([]*AgentConnection, 0, len(g.agents))
+	for _, agent := range g.agents {
+		agents = append(agents, agent)
+	}
+	g.agentsMutex.RUnlock()
+
+	agentBackupCacheMutex.RLock()
+	caches := make(map[string]*perAgentBackupCache)
+	for k, v := range agentBackupCaches {
+		caches[k] = v
+	}
+	agentBackupCacheMutex.RUnlock()
+
+	for _, agent := range agents {
+		cache, exists := caches[agent.ID]
+		if !exists || cache == nil {
+			continue
+		}
+		for _, raw := range cache.Backups {
+			backup, ok := raw.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			name, _ := backup["name"].(string)
+			if name == "" {
+				continue
+			}
+
+			dst := filepath.Join(config.MountPoint, name)
+			if _, err := os.Stat(dst); err == nil {
+				skipped++
+				continue
+			}
+
+			// Download from agent via WebSocket
+			fileData := g.downloadAgentBackupSync(agent, name)
+			if fileData == nil {
+				log.Printf("[BackupMount] Failed to download %s from agent %s", name, agent.ID)
+				failed++
+				continue
+			}
+
+			if err := os.WriteFile(dst, fileData, 0644); err != nil {
+				log.Printf("[BackupMount] Failed to write %s to remote: %v", name, err)
+				failed++
+				continue
+			}
+			migrated++
+			log.Printf("[BackupMount] Synced agent backup %s from %s to remote", name, agent.ID)
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": fmt.Sprintf("%s complete: %d transferred, %d already on remote, %d failed",
+			map[bool]string{true: "Move", false: "Copy"}[deleteSource], migrated, skipped, failed),
+		"migrated": migrated,
+		"skipped":  skipped,
+		"failed":   failed,
+	})
+}
+
+// HandleListRemoteBackups lists all backup files on the remote mount
+func (g *Gateway) HandleListRemoteBackups(w http.ResponseWriter, r *http.Request) {
+	config := g.readMountConfig()
+	mounted, _, _ := g.checkMountStatus(config.MountPoint)
+
+	files := map[string]bool{}
+	if mounted {
+		entries, err := os.ReadDir(config.MountPoint)
+		if err == nil {
+			for _, e := range entries {
+				if !e.IsDir() {
+					files[e.Name()] = true
+				}
+			}
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"mounted": mounted,
+		"files":   files,
+	})
+}
+
+// downloadAgentBackupSync downloads a backup file from an agent synchronously
+func (g *Gateway) downloadAgentBackupSync(agent *AgentConnection, filename string) []byte {
+	requestID := fmt.Sprintf("migrate-download-%s-%d", agent.ID, time.Now().UnixNano())
+
+	responseChan := make(chan *GatewayMessage, 1)
+	g.pendingCommandsMutex.Lock()
+	if g.pendingCommands == nil {
+		g.pendingCommands = make(map[string]chan *GatewayMessage)
+	}
+	g.pendingCommands[requestID] = responseChan
+	g.pendingCommandsMutex.Unlock()
+
+	defer func() {
+		g.pendingCommandsMutex.Lock()
+		delete(g.pendingCommands, requestID)
+		g.pendingCommandsMutex.Unlock()
+	}()
+
+	msg := GatewayMessage{
+		Type:      "agent_backup.download",
+		AgentID:   agent.ID,
+		Timestamp: time.Now(),
+		RequestID: requestID,
+		Data: map[string]interface{}{
+			"request_id": requestID,
+			"filename":   filename,
+		},
+	}
+
+	if err := agent.SendMessage(msg); err != nil {
+		return nil
+	}
+
+	select {
+	case resp := <-responseChan:
+		success, _ := resp.Data["success"].(bool)
+		if !success {
+			return nil
+		}
+		encoded, _ := resp.Data["data"].(string)
+		if encoded == "" {
+			return nil
+		}
+		data, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil {
+			return nil
+		}
+		return data
+	case <-time.After(120 * time.Second):
+		return nil
+	}
 }

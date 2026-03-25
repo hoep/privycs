@@ -426,3 +426,22 @@ The gateway runs as user `privycs`, so mount operations use `exec.Command("sudo"
 SFTP uses a systemd mount unit instead of fstab because sshfs (FUSE-based) requires network and user session context that fstab entries do not guarantee at boot time.
 
 **On gateway startup**, `ensureMountOnBoot()` runs in a goroutine (30s timeout) to restore the mount without blocking service initialization. If mount fails, backups fall back to the local directory.
+
+### Consolidated Backup Listing
+
+The backup list APIs (`HandleListBackups`, `HandleListGatewayBackups`) scan both the active backup location and the local fallback directory. A `seen` map prevents duplicates. Each entry includes a `location` field (`"local"` or `"remote"`).
+
+Download and delete operations use `findBackupFile()` / `findGatewayBackupFile()` which search both paths, so files are accessible regardless of where they are stored.
+
+### Backup Migration (Copy/Move)
+
+`HandleMigrateBackups` supports two modes via the `mode` JSON field:
+
+- `copy` -- transfers files to remote, keeps local originals
+- `move` -- transfers files to remote, deletes local originals (including skipped files that already exist on remote)
+
+For local backups (DB, gateway), files are copied with `cp -p`. For agent backups, the gateway downloads each file from the agent via WebSocket (`agent_backup.download` with base64 encoding) and writes it to the remote share. Agent backups on the agents themselves are never deleted by the migration.
+
+### WebSocket Panic Recovery
+
+The read loop in `websocket_connection_handler.go` spawns goroutines for JSON parsing and message enqueuing. If the agent disconnects while a goroutine is still running, sending on the closed `messageQueue` channel would panic. A `defer recover()` in each goroutine catches this and logs a warning instead of crashing the gateway process.

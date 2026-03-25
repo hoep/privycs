@@ -91,24 +91,30 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 
 	var cmd *exec.Cmd
 
+	// Sanitize share path and options
+	share := strings.TrimSpace(config.Share)
+	options := strings.TrimSpace(config.Options)
+
 	switch config.Type {
 	case "smb":
 		if err := g.writeCIFSCredentials(config.Username, config.Password); err != nil {
 			return fmt.Errorf("failed to write CIFS credentials: %w", err)
 		}
+		// SMB share path: strip leading slashes (UNC format is //<server>/<share>)
+		share = strings.TrimLeft(share, "/")
 		opts := fmt.Sprintf("credentials=%s,uid=%s,gid=%s",
 			cifsCredentialsPath, currentUser.Username, currentUser.Username)
-		if config.Options != "" {
-			opts += "," + config.Options
+		if options != "" {
+			opts += "," + options
 		}
-		source := fmt.Sprintf("//%s/%s", config.Server, config.Share)
+		source := fmt.Sprintf("//%s/%s", config.Server, share)
 		cmd = exec.Command("sudo", "mount", "-t", "cifs", source, config.MountPoint, "-o", opts)
 
 	case "nfs":
-		source := fmt.Sprintf("%s:%s", config.Server, config.Share)
+		source := fmt.Sprintf("%s:%s", config.Server, share)
 		args := []string{"mount", "-t", "nfs", source, config.MountPoint}
-		if config.Options != "" {
-			args = append(args, "-o", config.Options)
+		if options != "" {
+			args = append(args, "-o", options)
 		}
 		cmd = exec.Command("sudo", args...)
 
@@ -116,10 +122,10 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 		if err := g.writeSFTPKey(config.SSHKey); err != nil {
 			return fmt.Errorf("failed to write SFTP key: %w", err)
 		}
-		source := fmt.Sprintf("%s@%s:%s", config.Username, config.Server, config.Share)
+		source := fmt.Sprintf("%s@%s:%s", config.Username, config.Server, share)
 		opts := fmt.Sprintf("IdentityFile=%s,allow_other,StrictHostKeyChecking=accept-new", sftpKeyPath)
-		if config.Options != "" {
-			opts += "," + config.Options
+		if options != "" {
+			opts += "," + options
 		}
 		cmd = exec.Command("sudo", "sshfs", source, config.MountPoint, "-o", opts)
 
@@ -199,19 +205,21 @@ func (g *Gateway) writeFstabEntry(config BackupMountConfig) error {
 	}
 
 	// Build new fstab entry
+	share := strings.TrimLeft(strings.TrimSpace(config.Share), "/")
+	options := strings.TrimSpace(config.Options)
 	var entry string
 	switch config.Type {
 	case "smb":
 		opts := fmt.Sprintf("credentials=%s,uid=privycs,gid=privycs,_netdev,nofail", cifsCredentialsPath)
-		if config.Options != "" {
-			opts += "," + config.Options
+		if options != "" {
+			opts += "," + options
 		}
 		entry = fmt.Sprintf("//%s/%s %s cifs %s 0 0 %s",
-			config.Server, config.Share, config.MountPoint, opts, fstabMarker)
+			config.Server, share, config.MountPoint, opts, fstabMarker)
 	case "nfs":
 		opts := "_netdev,nofail"
-		if config.Options != "" {
-			opts += "," + config.Options
+		if options != "" {
+			opts += "," + options
 		}
 		entry = fmt.Sprintf("%s:%s %s nfs %s 0 0 %s",
 			config.Server, config.Share, config.MountPoint, opts, fstabMarker)

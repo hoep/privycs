@@ -48,6 +48,8 @@ type BackupInfo struct {
 	Size      int64     `json:"size"`
 	SizeHuman string    `json:"size_human"`
 	CreatedAt time.Time `json:"created_at"`
+	Location  string    `json:"location,omitempty"` // "local" or "remote"
+	Path      string    `json:"path,omitempty"`     // full directory path
 }
 
 // getBackupLocation reads the backup location from server_settings or returns default
@@ -58,6 +60,26 @@ func (h *BackupRestoreHandler) getBackupLocation() string {
 		return "/var/backups/privycs"
 	}
 	return location.String
+}
+
+// findBackupFile searches both active and local directories for a backup file
+func (h *BackupRestoreHandler) findBackupFile(name string) string {
+	activeDir := h.getBackupLocation()
+	localDir := "/var/backups/privycs"
+
+	// Check active location first
+	path := filepath.Join(activeDir, name)
+	if _, err := os.Stat(path); err == nil {
+		return path
+	}
+	// Check local fallback
+	if activeDir != localDir {
+		path = filepath.Join(localDir, name)
+		if _, err := os.Stat(path); err == nil {
+			return path
+		}
+	}
+	return ""
 }
 
 // getDBConfig reads database configuration from privycs.json
@@ -211,46 +233,63 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 
 // HandleListBackups returns a list of available backups
 func (h *BackupRestoreHandler) HandleListBackups(w http.ResponseWriter, r *http.Request) {
-	backupDir := h.getBackupLocation()
+	activeDir := h.getBackupLocation()
+	localDir := "/var/backups/privycs"
 
-	entries, err := os.ReadDir(backupDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			respondWithJSON(w, http.StatusOK, map[string]interface{}{
-				"success": true,
-				"data":    []BackupInfo{},
-				"count":   0,
-			})
-			return
-		}
-		respondWithError(w, http.StatusInternalServerError, "Failed to read backup directory", err)
-		return
+	// Scan both local and remote (if different) for a consolidated view
+	dirs := []struct {
+		path     string
+		location string
+	}{
+		{activeDir, "remote"},
+	}
+	if activeDir != localDir {
+		dirs = append(dirs, struct {
+			path     string
+			location string
+		}{localDir, "local"})
+	} else {
+		dirs[0].location = "local"
 	}
 
 	var backups []BackupInfo
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		if !strings.HasPrefix(name, "privycs_backup_") {
-			continue
-		}
-		if !strings.HasSuffix(name, ".sql.gz") && !strings.HasSuffix(name, ".sql") {
-			continue
-		}
+	seen := map[string]bool{}
 
-		info, err := entry.Info()
+	for _, d := range dirs {
+		entries, err := os.ReadDir(d.path)
 		if err != nil {
 			continue
 		}
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			name := entry.Name()
+			if !strings.HasPrefix(name, "privycs_backup_") {
+				continue
+			}
+			if !strings.HasSuffix(name, ".sql.gz") && !strings.HasSuffix(name, ".sql") {
+				continue
+			}
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
 
-		backups = append(backups, BackupInfo{
-			Name:      name,
-			Size:      info.Size(),
-			SizeHuman: formatFileSize(info.Size()),
-			CreatedAt: info.ModTime(),
-		})
+			info, err := entry.Info()
+			if err != nil {
+				continue
+			}
+
+			backups = append(backups, BackupInfo{
+				Name:      name,
+				Size:      info.Size(),
+				SizeHuman: formatFileSize(info.Size()),
+				CreatedAt: info.ModTime(),
+				Location:  d.location,
+				Path:      d.path,
+			})
+		}
 	}
 
 	// Sort by creation date, newest first
@@ -262,7 +301,7 @@ func (h *BackupRestoreHandler) HandleListBackups(w http.ResponseWriter, r *http.
 		"success":         true,
 		"data":            backups,
 		"count":           len(backups),
-		"backup_location": backupDir,
+		"backup_location": activeDir,
 	})
 }
 
@@ -278,16 +317,14 @@ func (h *BackupRestoreHandler) HandleDownloadBackup(w http.ResponseWriter, r *ht
 		return
 	}
 
-	backupDir := h.getBackupLocation()
-	backupPath := filepath.Join(backupDir, name)
+	backupPath := h.findBackupFile(name)
+	if backupPath == "" {
+		respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
+		return
+	}
 
-	// Verify file exists
 	info, err := os.Stat(backupPath)
 	if err != nil {
-		if os.IsNotExist(err) {
-			respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
-			return
-		}
 		respondWithError(w, http.StatusInternalServerError, "Failed to access backup file", err)
 		return
 	}
@@ -414,10 +451,8 @@ func (h *BackupRestoreHandler) HandleDeleteBackup(w http.ResponseWriter, r *http
 		return
 	}
 
-	backupDir := h.getBackupLocation()
-	backupPath := filepath.Join(backupDir, name)
-
-	if _, err := os.Stat(backupPath); os.IsNotExist(err) {
+	backupPath := h.findBackupFile(name)
+	if backupPath == "" {
 		respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
 		return
 	}

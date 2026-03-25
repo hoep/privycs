@@ -116,9 +116,37 @@ Backups can be written to a remote share (SMB/CIFS, NFS, or SFTP) instead of the
 
 When mounted, the status indicator shows a green dot with available free space. The mount persists across reboots via `/etc/fstab` (SMB/NFS) or a systemd mount unit (SFTP).
 
+### Backup Destination
+
+When a remote share is mounted, a **New backups destination** dropdown appears. You can choose between:
+
+- **Remote** -- new scheduled DB and gateway backups are written directly to the remote share (default when mounted)
+- **Local** -- new backups are written to `/var/backups/privycs` on the local disk, even though a remote share is available
+
+Agent backups always originate on the agent server itself. They can be synced to the remote share using the copy/move buttons.
+
+### Copy and Move to Remote
+
+Two buttons migrate existing local backups to the remote share:
+
+- **Copy to Remote** -- copies all local DB, gateway, and agent backups to the remote share. Originals remain on the local disk. Agent backups are downloaded from each connected agent via WebSocket and written to the share.
+- **Move to Remote** -- same as copy, but deletes the local source files after successful transfer. Files that already exist on the remote share are also deleted locally. Agent backups on the agents themselves are never deleted by this operation -- only the local gateway copies.
+
+Both operations skip files that already exist on the remote share (by filename). The result shows the count of transferred, skipped, and failed files.
+
 ### Failover Behavior
 
 If the remote mount becomes unavailable during a scheduled backup, the scheduler falls back to the local directory (`/var/backups/privycs`) automatically. A warning notification is sent through the configured notification channels.
+
+### Consolidated Backup View
+
+The backup tables show files from both local and remote storage with a **Storage** badge indicating where each backup is located:
+
+- **Local** -- file is in `/var/backups/privycs` on the gateway
+- **Remote** -- file is on the mounted remote share
+- **On Agent** + **Remote** -- agent backup exists on the agent server and a copy is on the remote share
+
+Download, restore, and delete operations work transparently regardless of where the file is stored.
 
 ---
 

@@ -265,6 +265,38 @@
           </span>
         </div>
 
+        <!-- Backup destination setting -->
+        <div v-if="mount.mounted" class="flex items-center justify-between px-3 py-2.5 rounded-md bg-surface-secondary border border-border">
+          <div>
+            <p class="text-sm font-medium text-text">New backups destination</p>
+            <p class="text-xs text-text-tertiary">Where new scheduled DB and gateway backups are stored</p>
+          </div>
+          <Menu as="div" class="relative">
+            <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+              {{ backupDestination === 'remote' ? 'Remote' : 'Local' }}
+              <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute right-0 z-10 mt-1 w-44 origin-top-right rounded-md bg-surface border border-border shadow-lg">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="setBackupDestination('remote')"
+                      :class="[active ? 'bg-surface-hover' : '', backupDestination === 'remote' ? 'text-primary-600 font-medium' : 'text-text', 'flex items-center px-3 py-2 text-sm w-full text-left']">
+                      Remote ({{ mount.mount_point }})
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="setBackupDestination('local')"
+                      :class="[active ? 'bg-surface-hover' : '', backupDestination === 'local' ? 'text-primary-600 font-medium' : 'text-text', 'flex items-center px-3 py-2 text-sm w-full text-left']">
+                      Local (/var/backups/privycs)
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+        </div>
+
         <!-- Action buttons -->
         <div class="flex flex-wrap gap-3">
           <button @click="saveMount" :disabled="savingMount"
@@ -282,6 +314,14 @@
           <button v-else @click="doUnmount" :disabled="mountingStorage"
             class="px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50">
             {{ mountingStorage ? 'Unmounting...' : 'Unmount' }}
+          </button>
+          <button v-if="mount.mounted" @click="migrateBackups('copy')" :disabled="migratingBackups"
+            class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
+            {{ migratingBackups ? 'Copying...' : 'Copy to Remote' }}
+          </button>
+          <button v-if="mount.mounted" @click="migrateBackups('move')" :disabled="migratingBackups"
+            class="px-4 py-2 text-sm font-medium text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/20 disabled:opacity-50">
+            {{ migratingBackups ? 'Moving...' : 'Move to Remote' }}
           </button>
         </div>
 
@@ -368,56 +408,82 @@
       <p class="text-xs text-text-tertiary mt-1">Create your first backup to get started</p>
     </div>
 
-    <!-- Backups Table -->
-    <div v-else class="bg-surface rounded-lg border border-border overflow-hidden">
-      <table class="min-w-full divide-y divide-border">
-        <thead class="bg-surface-secondary">
-          <tr>
-            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Name</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Size</th>
-            <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Created</th>
-            <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-border">
-          <tr v-for="backup in backups" :key="backup.name" class="hover:bg-surface-secondary transition-colors">
-            <td class="px-6 py-4">
-              <div class="flex items-center space-x-2">
-                <DocumentIcon class="h-4 w-4 text-text-tertiary flex-shrink-0" />
-                <span class="text-sm font-medium text-text">{{ backup.name }}</span>
-              </div>
-            </td>
-            <td class="px-6 py-4 text-sm text-text-secondary">{{ backup.size_human }}</td>
-            <td class="px-6 py-4 text-sm text-text-secondary">{{ formatDate(backup.created_at) }}</td>
-            <td class="px-6 py-4 text-right">
-              <div class="flex items-center justify-end space-x-2">
-                <button
-                  @click="downloadBackup(backup.name)"
-                  :disabled="downloadingFiles[backup.name]"
-                  class="inline-flex items-center px-2.5 py-1 bg-surface border border-border rounded-md text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
-                >
-                  <div v-if="downloadingFiles[backup.name]" class="h-3.5 w-3.5 mr-1 animate-spin rounded-full border-2 border-primary-600 border-t-transparent" />
-                  <ArrowDownTrayIcon v-else class="h-3.5 w-3.5 mr-1" />
-                  {{ downloadingFiles[backup.name] ? 'Downloading...' : 'Download' }}
+    <!-- DB Backups Table Card -->
+    <div v-else class="bg-surface rounded-xl shadow-sm border border-border">
+      <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-text">Backups</h3>
+          <p class="text-xs text-text-secondary">{{ backups.length }} backup(s)</p>
+        </div>
+        <div v-if="backups.length > dbPerPage" class="flex items-center gap-2 text-sm text-text-secondary">
+          <span>{{ (dbPage - 1) * dbPerPage + 1 }}-{{ Math.min(dbPage * dbPerPage, sortedDbBackups.length) }} of {{ sortedDbBackups.length }}</span>
+          <button @click="dbPage--" :disabled="dbPage <= 1" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronLeftIcon class="h-4 w-4" /></button>
+          <button @click="dbPage++" :disabled="dbPage >= dbTotalPages" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronRightIcon class="h-4 w-4" /></button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-border">
+          <thead class="bg-surface-secondary">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="toggleSort('db', 'name')" class="group inline-flex items-center">
+                  Name
+                  <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="dbSort.col === 'name' && dbSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="dbSort.col === 'name' && dbSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
                 </button>
-                <button
-                  @click="confirmRestore(backup.name)"
-                  class="inline-flex items-center px-2.5 py-1 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md text-xs font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
-                >
-                  <ArrowUturnLeftIcon class="h-3.5 w-3.5 mr-1" />
-                  Restore
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="toggleSort('db', 'size')" class="group inline-flex items-center">
+                  Size
+                  <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="dbSort.col === 'size' && dbSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="dbSort.col === 'size' && dbSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
                 </button>
-                <button
-                  @click="confirmDelete(backup.name)"
-                  class="inline-flex items-center px-2.5 py-1 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
-                >
-                  <TrashIcon class="h-3.5 w-3.5" />
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Storage</th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <button @click="toggleSort('db', 'created_at')" class="group inline-flex items-center">
+                  Created
+                  <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="dbSort.col === 'created_at' && dbSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="dbSort.col === 'created_at' && dbSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
                 </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              </th>
+              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            <tr v-for="backup in paginatedDbBackups" :key="backup.name" class="hover:bg-surface-hover transition-colors">
+              <td class="px-6 py-4">
+                <div class="flex items-center space-x-2">
+                  <DocumentIcon class="h-4 w-4 text-text-tertiary flex-shrink-0" />
+                  <span class="text-sm font-medium text-text truncate max-w-xs" :title="backup.name">{{ backup.name }}</span>
+                </div>
+              </td>
+              <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ backup.size_human }}</td>
+              <td class="px-6 py-4">
+                <span v-if="backup.location" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                  :class="backup.location === 'remote' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-surface-secondary text-text-secondary border border-border'">
+                  {{ backup.location === 'remote' ? 'Remote' : 'Local' }}
+                </span>
+              </td>
+              <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ formatDate(backup.created_at) }}</td>
+              <td class="px-6 py-4 text-right">
+                <div class="flex items-center justify-end space-x-1">
+                  <button @click="downloadBackup(backup.name)" :disabled="downloadingFiles[backup.name]" title="Download"
+                    class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
+                    <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-primary-600 border-t-transparent" />
+                    <ArrowDownTrayIcon v-else class="h-4 w-4" />
+                  </button>
+                  <button @click="confirmRestore(backup.name)" title="Restore database from this backup"
+                    class="p-1.5 rounded-md text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors">
+                    <ArrowUturnLeftIcon class="h-4 w-4" />
+                  </button>
+                  <button @click="confirmDelete(backup.name)" title="Delete this backup"
+                    class="p-1.5 rounded-md text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                    <TrashIcon class="h-4 w-4" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Restore File Upload -->
@@ -516,49 +582,78 @@
         <p class="text-xs text-text-tertiary mt-1">Create your first gateway backup to protect server configurations</p>
       </div>
 
-      <!-- Gateway Backups Table -->
-      <div v-else class="bg-surface rounded-lg border border-border overflow-hidden">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
-            <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Name</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Size</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Created</th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr v-for="backup in gatewayBackups" :key="backup.name" class="hover:bg-surface-secondary transition-colors">
-              <td class="px-6 py-4">
-                <div class="flex items-center space-x-2">
-                  <ShieldCheckIcon class="h-4 w-4 text-secondary-500 flex-shrink-0" />
-                  <span class="text-sm font-medium text-text">{{ backup.name }}</span>
-                </div>
-              </td>
-              <td class="px-6 py-4 text-sm text-text-secondary">{{ backup.size_human }}</td>
-              <td class="px-6 py-4 text-sm text-text-secondary">{{ formatDate(backup.created_at) }}</td>
-              <td class="px-6 py-4 text-right">
-                <div class="flex items-center justify-end space-x-2">
-                  <button
-                    @click="downloadGatewayBackup(backup.name)"
-                    :disabled="downloadingFiles[backup.name]"
-                    class="inline-flex items-center px-2.5 py-1 bg-surface border border-border rounded-md text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
-                  >
-                    <div v-if="downloadingFiles[backup.name]" class="h-3.5 w-3.5 mr-1 animate-spin rounded-full border-2 border-secondary-600 border-t-transparent" />
-                    <ArrowDownTrayIcon v-else class="h-3.5 w-3.5 mr-1" />
-                    {{ downloadingFiles[backup.name] ? 'Downloading...' : 'Download' }}
+      <!-- Gateway Backups Table Card -->
+      <div v-else class="bg-surface rounded-xl shadow-sm border border-border">
+        <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-semibold text-text">Backups</h3>
+            <p class="text-xs text-text-secondary">{{ gatewayBackups.length }} backup(s)</p>
+          </div>
+          <div v-if="gatewayBackups.length > gwPerPage" class="flex items-center gap-2 text-sm text-text-secondary">
+            <span>{{ (gwPage - 1) * gwPerPage + 1 }}-{{ Math.min(gwPage * gwPerPage, sortedGwBackups.length) }} of {{ sortedGwBackups.length }}</span>
+            <button @click="gwPage--" :disabled="gwPage <= 1" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronLeftIcon class="h-4 w-4" /></button>
+            <button @click="gwPage++" :disabled="gwPage >= gwTotalPages" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronRightIcon class="h-4 w-4" /></button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-border">
+            <thead class="bg-surface-secondary">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="toggleSort('gw', 'name')" class="group inline-flex items-center">
+                    Name
+                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="gwSort.col === 'name' && gwSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="gwSort.col === 'name' && gwSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
                   </button>
-                  <button
-                    @click="confirmGatewayDelete(backup.name)"
-                    class="inline-flex items-center px-2.5 py-1 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
-                  >
-                    <TrashIcon class="h-3.5 w-3.5" />
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="toggleSort('gw', 'size')" class="group inline-flex items-center">
+                    Size
+                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="gwSort.col === 'size' && gwSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="gwSort.col === 'size' && gwSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
                   </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Storage</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="toggleSort('gw', 'created_at')" class="group inline-flex items-center">
+                    Created
+                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="gwSort.col === 'created_at' && gwSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="gwSort.col === 'created_at' && gwSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr v-for="backup in paginatedGwBackups" :key="backup.name" class="hover:bg-surface-hover transition-colors">
+                <td class="px-6 py-4">
+                  <div class="flex items-center space-x-2">
+                    <ShieldCheckIcon class="h-4 w-4 text-secondary-500 flex-shrink-0" />
+                    <span class="text-sm font-medium text-text truncate max-w-xs" :title="backup.name">{{ backup.name }}</span>
+                  </div>
+                </td>
+                <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ backup.size_human }}</td>
+                <td class="px-6 py-4">
+                  <span v-if="backup.location" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                    :class="backup.location === 'remote' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-surface-secondary text-text-secondary border border-border'">
+                    {{ backup.location === 'remote' ? 'Remote' : 'Local' }}
+                  </span>
+                </td>
+                <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ formatDate(backup.created_at) }}</td>
+                <td class="px-6 py-4 text-right">
+                  <div class="flex items-center justify-end space-x-1">
+                    <button @click="downloadGatewayBackup(backup.name)" :disabled="downloadingFiles[backup.name]" title="Download"
+                      class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
+                      <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-secondary-600 border-t-transparent" />
+                      <ArrowDownTrayIcon v-else class="h-4 w-4" />
+                    </button>
+                    <button @click="confirmGatewayDelete(backup.name)" title="Delete this backup"
+                      class="p-1.5 rounded-md text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                      <TrashIcon class="h-4 w-4" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -643,62 +738,97 @@
         <p class="text-xs text-text-tertiary mt-1">Create your first agent backup to protect VPN configurations</p>
       </div>
 
-      <!-- Agent Backups Table -->
-      <div v-else class="bg-surface rounded-lg border border-border overflow-hidden">
-        <table class="min-w-full divide-y divide-border">
-          <thead class="bg-surface-secondary">
-            <tr>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Name</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Agent</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Size</th>
-              <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Created</th>
-              <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border">
-            <tr v-for="backup in agentBackups" :key="backup.name" class="hover:bg-surface-secondary transition-colors">
-              <td class="px-6 py-4">
-                <div class="flex items-center space-x-2">
-                  <ServerStackIcon class="h-4 w-4 text-emerald-500 flex-shrink-0" />
-                  <span class="text-sm font-medium text-text">{{ backup.name }}</span>
-                </div>
-              </td>
-              <td class="px-6 py-4">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  {{ backup.agent_id || 'unknown' }}
-                </span>
-              </td>
-              <td class="px-6 py-4 text-sm text-text-secondary">{{ backup.size_human }}</td>
-              <td class="px-6 py-4 text-sm text-text-secondary">{{ formatDate(backup.created_at) }}</td>
-              <td class="px-6 py-4 text-right">
-                <div class="flex items-center justify-end space-x-2">
-                  <button
-                    @click="downloadAgentBackup(backup.name, backup.agent_id)"
-                    :disabled="downloadingFiles[backup.name]"
-                    class="inline-flex items-center px-2.5 py-1 bg-surface border border-border rounded-md text-xs font-medium text-text-secondary hover:bg-surface-tertiary transition-colors disabled:opacity-50"
-                  >
-                    <div v-if="downloadingFiles[backup.name]" class="h-3.5 w-3.5 mr-1 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
-                    <ArrowDownTrayIcon v-else class="h-3.5 w-3.5 mr-1" />
-                    {{ downloadingFiles[backup.name] ? 'Downloading...' : 'Download' }}
+      <!-- Agent Backups Table Card -->
+      <div v-else class="bg-surface rounded-xl shadow-sm border border-border">
+        <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-semibold text-text">Backups</h3>
+            <p class="text-xs text-text-secondary">{{ agentBackups.length }} backup(s)</p>
+          </div>
+          <div v-if="agentBackups.length > agPerPage" class="flex items-center gap-2 text-sm text-text-secondary">
+            <span>{{ (agPage - 1) * agPerPage + 1 }}-{{ Math.min(agPage * agPerPage, sortedAgBackups.length) }} of {{ sortedAgBackups.length }}</span>
+            <button @click="agPage--" :disabled="agPage <= 1" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronLeftIcon class="h-4 w-4" /></button>
+            <button @click="agPage++" :disabled="agPage >= agTotalPages" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30"><ChevronRightIcon class="h-4 w-4" /></button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-border">
+            <thead class="bg-surface-secondary">
+              <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="toggleSort('ag', 'name')" class="group inline-flex items-center">
+                    Name
+                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="agSort.col === 'name' && agSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="agSort.col === 'name' && agSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
                   </button>
-                  <button
-                    @click="confirmAgentRestore(backup.name, backup.agent_id)"
-                    class="inline-flex items-center px-2.5 py-1 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-md text-xs font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
-                  >
-                    <ArrowUturnLeftIcon class="h-3.5 w-3.5 mr-1" />
-                    Restore
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="toggleSort('ag', 'agent_id')" class="group inline-flex items-center">
+                    Agent
+                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="agSort.col === 'agent_id' && agSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="agSort.col === 'agent_id' && agSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
                   </button>
-                  <button
-                    @click="confirmAgentDelete(backup.name, backup.agent_id)"
-                    class="inline-flex items-center px-2.5 py-1 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
-                  >
-                    <TrashIcon class="h-3.5 w-3.5" />
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="toggleSort('ag', 'size')" class="group inline-flex items-center">
+                    Size
+                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="agSort.col === 'size' && agSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="agSort.col === 'size' && agSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
                   </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+                </th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Storage</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                  <button @click="toggleSort('ag', 'created_at')" class="group inline-flex items-center">
+                    Created
+                    <span class="ml-1.5 text-text-tertiary"><ChevronDownIcon v-if="agSort.col === 'created_at' && agSort.dir === 'desc'" class="h-4 w-4" /><ChevronUpIcon v-else-if="agSort.col === 'created_at' && agSort.dir === 'asc'" class="h-4 w-4" /><ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" /></span>
+                  </button>
+                </th>
+                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr v-for="backup in paginatedAgBackups" :key="backup.name" class="hover:bg-surface-hover transition-colors">
+                <td class="px-6 py-4">
+                  <div class="flex items-center space-x-2">
+                    <ServerStackIcon class="h-4 w-4 text-emerald-500 flex-shrink-0" />
+                    <span class="text-sm font-medium text-text truncate max-w-xs" :title="backup.name">{{ backup.name }}</span>
+                  </div>
+                </td>
+                <td class="px-6 py-4">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    {{ backup.agent_id || 'unknown' }}
+                  </span>
+                </td>
+                <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ backup.size_human }}</td>
+                <td class="px-6 py-4">
+                  <div class="flex flex-col gap-1">
+                    <span class="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                      On Agent
+                    </span>
+                    <span v-if="remoteAgentBackups[backup.name]" class="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      Remote
+                    </span>
+                  </div>
+                </td>
+                <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ formatDate(backup.created_at) }}</td>
+                <td class="px-6 py-4 text-right">
+                  <div class="flex items-center justify-end space-x-1">
+                    <button @click="downloadAgentBackup(backup.name, backup.agent_id)" :disabled="downloadingFiles[backup.name]" title="Download from agent"
+                      class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
+                      <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+                      <ArrowDownTrayIcon v-else class="h-4 w-4" />
+                    </button>
+                    <button @click="confirmAgentRestore(backup.name, backup.agent_id)" title="Restore config on agent"
+                      class="p-1.5 rounded-md text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors">
+                      <ArrowUturnLeftIcon class="h-4 w-4" />
+                    </button>
+                    <button @click="confirmAgentDelete(backup.name, backup.agent_id)" title="Delete from agent"
+                      class="p-1.5 rounded-md text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                      <TrashIcon class="h-4 w-4" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -751,6 +881,10 @@ import {
   XMarkIcon,
   ClockIcon,
   ChevronDownIcon,
+  ChevronUpIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronUpDownIcon,
   CloudArrowUpIcon,
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
@@ -771,7 +905,11 @@ const savingSchedule = ref(false)
 async function loadSchedule() {
   try {
     const data = await apiRequest('/api/v1/backup/schedule')
-    if (data.config) Object.assign(schedule, data.config)
+    if (data.config) {
+      Object.assign(schedule, data.config)
+      // Determine current backup destination
+      backupDestination.value = (data.config.location && data.config.location !== '/var/backups/privycs') ? 'remote' : 'local'
+    }
   } catch { /* ignore */ }
 }
 
@@ -822,6 +960,58 @@ function formatBackupTime(t) {
   return d.toLocaleString()
 }
 
+// ===== TABLE SORT & PAGINATION =====
+const dbSort = reactive({ col: 'created_at', dir: 'desc' })
+const gwSort = reactive({ col: 'created_at', dir: 'desc' })
+const agSort = reactive({ col: 'created_at', dir: 'desc' })
+const dbPage = ref(1)
+const gwPage = ref(1)
+const agPage = ref(1)
+const dbPerPage = 20
+const gwPerPage = 20
+const agPerPage = 20
+
+function toggleSort(table, col) {
+  const s = table === 'db' ? dbSort : table === 'gw' ? gwSort : agSort
+  const page = table === 'db' ? dbPage : table === 'gw' ? gwPage : agPage
+  if (s.col === col) {
+    if (s.dir === 'asc') s.dir = 'desc'
+    else if (s.dir === 'desc') { s.col = null; s.dir = null }
+  } else {
+    s.col = col; s.dir = 'asc'
+  }
+  page.value = 1
+}
+
+function sortItems(items, sort) {
+  if (!sort.col) return [...items]
+  return [...items].sort((a, b) => {
+    let va = a[sort.col], vb = b[sort.col]
+    if (sort.col === 'created_at') {
+      va = new Date(va || 0).getTime(); vb = new Date(vb || 0).getTime()
+    } else if (sort.col === 'size') {
+      va = va || 0; vb = vb || 0
+    } else {
+      va = String(va || '').toLowerCase(); vb = String(vb || '').toLowerCase()
+    }
+    if (va < vb) return sort.dir === 'asc' ? -1 : 1
+    if (va > vb) return sort.dir === 'asc' ? 1 : -1
+    return 0
+  })
+}
+
+const sortedDbBackups = computed(() => sortItems(backups.value, dbSort))
+const sortedGwBackups = computed(() => sortItems(gatewayBackups.value, gwSort))
+const sortedAgBackups = computed(() => sortItems(agentBackups.value, agSort))
+
+const dbTotalPages = computed(() => Math.ceil(sortedDbBackups.value.length / dbPerPage))
+const gwTotalPages = computed(() => Math.ceil(sortedGwBackups.value.length / gwPerPage))
+const agTotalPages = computed(() => Math.ceil(sortedAgBackups.value.length / agPerPage))
+
+const paginatedDbBackups = computed(() => sortedDbBackups.value.slice((dbPage.value - 1) * dbPerPage, dbPage.value * dbPerPage))
+const paginatedGwBackups = computed(() => sortedGwBackups.value.slice((gwPage.value - 1) * gwPerPage, gwPage.value * gwPerPage))
+const paginatedAgBackups = computed(() => sortedAgBackups.value.slice((agPage.value - 1) * agPerPage, agPage.value * agPerPage))
+
 // ===== REMOTE MOUNT STATE =====
 const mountTypes = [
   { value: 'smb', label: 'SMB/CIFS' },
@@ -840,6 +1030,9 @@ const mount = reactive({
 const savingMount = ref(false)
 const testingMount = ref(false)
 const mountingStorage = ref(false)
+const migratingBackups = ref(false)
+const remoteAgentBackups = reactive({})
+const backupDestination = ref('remote') // 'local' or 'remote'
 const showMountPassword = ref(false)
 const mountMessage = ref('')
 const mountMessageSuccess = ref(false)
@@ -945,6 +1138,48 @@ async function doUnmount() {
     mountMessage.value = 'Unmount failed: ' + (e.message || e)
     mountMessageSuccess.value = false
   } finally { mountingStorage.value = false }
+}
+
+async function setBackupDestination(dest) {
+  const location = dest === 'remote' ? mount.mount_point : '/var/backups/privycs'
+  try {
+    await apiRequest('/api/v1/backup/schedule', {
+      method: 'PUT',
+      data: { backup_location: location }
+    })
+    backupDestination.value = dest
+  } catch (e) {
+    console.error('Failed to set backup destination:', e)
+  }
+}
+
+async function loadRemoteFiles() {
+  try {
+    const data = await apiRequest('/api/v1/backup/mount/remote-files')
+    if (data.files) {
+      Object.keys(remoteAgentBackups).forEach(k => delete remoteAgentBackups[k])
+      Object.assign(remoteAgentBackups, data.files)
+    }
+  } catch { /* ignore */ }
+}
+
+async function migrateBackups(mode = 'copy') {
+  migratingBackups.value = true
+  mountMessage.value = ''
+  try {
+    const data = await apiRequest('/api/v1/backup/mount/migrate', { method: 'POST', data: { mode } })
+    mountMessage.value = data.message || 'Migration complete'
+    mountMessageSuccess.value = data.success
+    if (data.success) {
+      // Refresh all backup lists to show updated locations
+      refreshBackups()
+      refreshGatewayBackups()
+      loadRemoteFiles()
+    }
+  } catch (e) {
+    mountMessage.value = 'Migration failed: ' + (e.message || e)
+    mountMessageSuccess.value = false
+  } finally { migratingBackups.value = false }
 }
 
 // ===== DATABASE BACKUP STATE =====
@@ -1500,6 +1735,7 @@ function stopPolling() {
 onMounted(() => {
   loadSchedule()
   loadMount()
+  loadRemoteFiles()
   refreshBackups()
   refreshGatewayBackups()
   refreshAgentBackups()

@@ -16,7 +16,7 @@ A VPN platform is not a single application with a single database. It is a colle
 
 **The gateway configuration** includes nginx reverse proxy rules, Let's Encrypt certificates and ACME accounts, CoreDNS zone files and forwarder configs, dnsmasq rules, systemd service units, and the master encryption key in `/etc/privycs/secrets.env`. These files define how the gateway connects to the outside world. Without the Let's Encrypt account keys, you cannot renew your certificates. Without nginx configs, your web access domains stop working.
 
-**The agent configurations** live on remote servers -- your branch offices, cloud instances, Proxmox hosts. Each agent has its own WireGuard keys, OpenVPN certificates, IPSec configs, DNS settings, and sysctl tuning. The gateway can regenerate most of this from the database, but the process takes time and may require manual intervention for site-specific configurations.
+**The agent configurations** live on remote servers -- your branch offices, cloud instances, Proxmox hosts. Each agent has its own WireGuard keys, OpenVPN certificates, IPSec configs, DNS settings, and sysctl tuning. These files are critical: a WireGuard private key cannot be regenerated, and replacing it means reconfiguring every peer that connects to that interface.
 
 ---
 
@@ -44,6 +44,36 @@ This means retention works regardless of whether you trigger it manually or it r
 
 ---
 
+## Off-Site Storage: Mount a Remote Share
+
+Backups on the same disk as the server they protect are not really backups. If the RAID controller fails, both the live data and the backup go with it.
+
+Privycs can mount a remote share directly as the backup target. Under **Settings > Maintenance > Remote Backup Storage**, you configure the protocol (SMB/CIFS, NFS, or SFTP), enter the server and credentials, and click Mount. The mount persists across reboots via fstab or a systemd mount unit.
+
+Three protocols cover the common scenarios:
+
+- **SMB/CIFS** for NAS devices like Synology or QNAP, or Windows file shares. Credentials are encrypted with AES-256-GCM in the database and written to a protected file at mount time.
+- **NFS** for Linux-to-Linux setups where the NAS exports a directory and controls access by IP. No credentials needed on the client side.
+- **SFTP** for any server you can SSH into. Uses key-based authentication with a systemd mount unit for boot persistence.
+
+Once mounted, you choose where new backups go. A **Backup Destination** dropdown lets you switch between remote and local at any time. If the remote share becomes unreachable during a scheduled backup, the scheduler automatically falls back to the local directory and sends a warning notification.
+
+A test button verifies the full pipeline before you commit: it mounts to a temporary directory, writes a test file, verifies write access, and unmounts.
+
+---
+
+## Copy, Move, or Both
+
+Existing backups do not automatically appear on a new remote share. Two buttons handle the migration:
+
+**Copy to Remote** transfers all local backups to the remote share while keeping the originals. This is the safe option -- you can verify the remote copies before touching the local files. Agent backups are pulled from each connected agent via WebSocket and written to the share.
+
+**Move to Remote** does the same transfer but deletes the local source files afterward. Files that already exist on the remote share are also cleaned up locally. This frees disk space on the gateway server. Agent backups on the agents themselves are never deleted by either operation -- the agents keep their own copies for fast local restore.
+
+The backup tables show where each file lives with a Storage badge: Local, Remote, or for agent backups, On Agent plus Remote if a copy exists on the share. Download, restore, and delete work transparently regardless of location.
+
+---
+
 ## Recovery: The Part Nobody Tests
 
 A backup strategy without a tested recovery procedure is not a strategy. It is a hope.
@@ -52,17 +82,16 @@ The most reliable recovery test is also the simplest: restore the database to a 
 
 For gateway configs, extract the archive to a temporary directory and diff it against the live configuration. If the configs match, the backup is valid.
 
-For agent configs, the same approach works. Extract, compare, verify. The entire process takes five minutes and can be scripted into a cron job that runs weekly.
+For agent configs, download and extract. Verify the WireGuard keys, iptables rules, and sysctl settings are present. The entire verification takes five minutes.
 
-The actual recovery procedure is straightforward:
+The actual recovery procedure is four steps:
 
-1. Install Privycs on a new server.
-2. Restore the database dump with `psql`.
-3. Extract the gateway config archive to `/`.
-4. Restart all services.
-5. Wait for agents to reconnect.
+1. Install Privycs on a new server with `install.sh`.
+2. Restore the database: `gunzip -c backup.sql.gz | sudo -u postgres psql -d privycs`.
+3. Extract the gateway config: `sudo tar xzf gateway_backup.tar.gz -C /`.
+4. Restart: `./privycs-stop.sh && ./privycs-start.sh`.
 
-Step 5 is the key insight. Because agents maintain a persistent WebSocket connection to the gateway, they will automatically reconnect when DNS resolves to the new server IP. You do not need to touch any remote agent. You do not need to SSH into branch office servers. The network heals itself once the gateway is back.
+Agents reconnect automatically. Because they maintain a persistent WebSocket connection to the gateway, they will reconnect when DNS resolves to the new server IP. You do not need to touch any remote agent. You do not need to SSH into branch office servers. The network heals itself once the gateway is back.
 
 ---
 
@@ -70,37 +99,20 @@ Step 5 is the key insight. Because agents maintain a persistent WebSocket connec
 
 The backup scheduler runs inside the gateway process. Every 60 seconds, it checks whether the current time matches the configured schedule and whether a backup has already run today. If both conditions are met, it launches the backup sequence:
 
-1. Run `pg_dump` with `--clean --if-exists` flags, pipe through gzip, write to backup directory.
-2. Verify the output file exists and is larger than 1 KB (catches empty dumps from failed connections).
-3. Archive gateway config paths with `tar czf`.
-4. Send `agent_backup.create` to every connected agent via WebSocket.
-5. Run retention on all three backup types -- local files and remote agents.
-6. Update the status in the database and send a notification.
+1. Verify the remote mount is still active (fall back to local if not).
+2. Run `pg_dump` with `--clean --if-exists` flags, pipe through gzip, write to the active backup directory.
+3. Verify the output file exists and is larger than 1 KB (catches empty dumps from failed connections).
+4. Archive gateway config paths with `tar czf`.
+5. Send `agent_backup.create` to every connected agent via WebSocket.
+6. Run retention on all three backup types -- local files, remote share, and remote agents.
+7. Update the status in the database and send a notification.
 
 The entire sequence runs in a goroutine so it does not block the gateway. If any individual step fails, the others still execute, and the final status reflects which components succeeded and which failed.
 
 ---
 
-## Remote Backup Storage: Off-Site Without a Script
-
-Backups on the same disk as the server they protect are not really backups. If the RAID controller fails, both the live data and the backup go with it.
-
-Privycs can mount a remote share directly as the backup target. Under **Settings > Maintenance > Remote Backup Storage**, you configure the protocol (SMB/CIFS, NFS, or SFTP), enter the server and credentials, and click Mount. From that point on, every scheduled backup writes directly to the remote share.
-
-Three protocols cover the common scenarios:
-
-- **SMB/CIFS** for NAS devices like Synology or QNAP, or Windows file shares. Credentials are stored in `/etc/privycs/backup-cifs-credentials` with 0600 permissions and encrypted in the database with AES-256-GCM.
-- **NFS** for Linux-to-Linux setups where the NAS exports a directory and controls access by IP. No credentials needed on the client side.
-- **SFTP** for any server you can SSH into. Uses key-based authentication. The mount is handled by sshfs with a systemd mount unit for boot persistence.
-
-The mount persists across reboots. If the remote share becomes unreachable during a scheduled backup, the scheduler automatically falls back to the local directory and sends a warning notification.
-
-A test button verifies the full pipeline before you commit: it mounts to a temporary directory, writes a test file, verifies write access, and unmounts. If the test passes, the real mount will work.
-
----
-
 ## The Bottom Line
 
-Disaster recovery is not a feature you need until you need it desperately. The difference between a 15-minute recovery and a multi-day rebuild is whether you had automated backups running with tested restore procedures.
+Disaster recovery is not a feature you need until you need it desperately. The difference between a 15-minute recovery and a multi-day rebuild is whether you had automated backups running on a remote share with tested restore procedures.
 
-Privycs ships with the backup infrastructure built in. Configure it once under **Settings > Maintenance**, point it at a remote share for off-site protection, set retention policies that match your compliance requirements, and test a restore once to build confidence. The rest happens automatically every day at 3 AM.
+Privycs ships with the full backup infrastructure built in: scheduled backups with per-type retention, SMB/NFS/SFTP remote storage with automatic mount recovery, copy and move migration for existing backups, consolidated views across local and remote storage, and a four-step recovery path that gets you running in 15 minutes. Configure it once under **Settings > Maintenance** and the rest happens automatically.
