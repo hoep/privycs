@@ -147,6 +147,151 @@
       </div>
     </div>
 
+    <!-- ===== REMOTE BACKUP STORAGE ===== -->
+    <div class="card mb-8">
+      <div class="px-6 py-5 border-b border-border">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center">
+              <CloudArrowUpIcon class="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 class="text-lg font-semibold text-text">Remote Backup Storage</h2>
+              <p class="text-sm text-text-secondary">Mount SMB, NFS, or SFTP shares for off-site backups</p>
+            </div>
+          </div>
+          <button @click="mount.enabled = !mount.enabled; saveMount()" type="button"
+            :class="[mount.enabled ? 'bg-primary-600' : 'bg-surface-secondary', 'relative inline-flex h-6 w-11 items-center rounded-full transition-colors']">
+            <span :class="[mount.enabled ? 'translate-x-5' : 'translate-x-0', 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform']" />
+          </button>
+        </div>
+      </div>
+      <div v-if="mount.enabled" class="p-6 space-y-4">
+        <!-- Row 1: Protocol, Server, Share -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- Protocol dropdown (HeadlessUI Menu) -->
+          <div>
+            <label class="block text-sm font-medium text-text-secondary mb-1">Protocol</label>
+            <Menu as="div" class="relative">
+              <MenuButton class="inline-flex w-full justify-between items-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+                {{ mountTypeLabel }}
+                <ChevronDownIcon class="-mr-1 h-4 w-4 text-text-tertiary" />
+              </MenuButton>
+              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                <MenuItems class="absolute left-0 z-10 mt-1 w-full origin-top-left rounded-md bg-surface border border-border shadow-lg">
+                  <div class="py-1">
+                    <MenuItem v-for="t in mountTypes" :key="t.value" v-slot="{ active }">
+                      <button @click="mount.type = t.value"
+                        :class="[active ? 'bg-surface-hover' : '', mount.type === t.value ? 'text-primary-600 font-medium' : 'text-text', 'flex items-center px-3 py-2 text-sm w-full text-left']">
+                        {{ t.label }}
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
+          </div>
+          <!-- Server -->
+          <div>
+            <label class="block text-sm font-medium text-text-secondary mb-1">Server</label>
+            <input v-model="mount.server" type="text" placeholder="192.168.1.100 or nas.local"
+              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+          </div>
+          <!-- Share / Path -->
+          <div>
+            <label class="block text-sm font-medium text-text-secondary mb-1">{{ mount.type === 'nfs' ? 'Export Path' : 'Share Name' }}</label>
+            <input v-model="mount.share" type="text" :placeholder="mount.type === 'nfs' ? '/volume1/backups' : 'backups'"
+              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+          </div>
+        </div>
+
+        <!-- Row 2: Credentials (SMB or SFTP only) -->
+        <div v-if="mount.type === 'smb' || mount.type === 'sftp'" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-text-secondary mb-1">Username</label>
+            <input v-model="mount.username" type="text" placeholder="backup-user"
+              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+          </div>
+          <div v-if="mount.type === 'smb'">
+            <label class="block text-sm font-medium text-text-secondary mb-1">Password</label>
+            <div class="relative">
+              <input v-model="mount.password" :type="showMountPassword ? 'text' : 'password'"
+                :placeholder="mount.has_password ? '(encrypted, enter new to change)' : 'Enter password'"
+                class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary pr-10" />
+              <button @click="showMountPassword = !showMountPassword" type="button"
+                class="absolute inset-y-0 right-0 px-3 flex items-center text-text-tertiary hover:text-text">
+                <span class="text-xs">{{ showMountPassword ? 'Hide' : 'Show' }}</span>
+              </button>
+            </div>
+          </div>
+          <div v-if="mount.type === 'sftp'" class="sm:col-span-2">
+            <label class="block text-sm font-medium text-text-secondary mb-1">SSH Private Key</label>
+            <textarea v-model="mount.ssh_key" rows="4"
+              :placeholder="mount.has_ssh_key ? '(encrypted, paste new to change)' : 'Paste SSH private key (PEM format)'"
+              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text font-mono ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+          </div>
+        </div>
+
+        <!-- Row 3: Mount point + Options -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-text-secondary mb-1">Local Mount Point</label>
+            <input v-model="mount.mount_point" type="text" placeholder="/mnt/privycs-backup"
+              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-text-secondary mb-1">Mount Options <span class="text-text-tertiary font-normal">(optional)</span></label>
+            <input v-model="mount.options" type="text" placeholder="vers=3.0,sec=ntlmssp"
+              class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+          </div>
+        </div>
+
+        <!-- Status indicator -->
+        <div v-if="mount.status || mount.mounted" class="flex items-center gap-2 px-3 py-2 rounded-md"
+          :class="mount.mounted ? 'bg-emerald-50 dark:bg-emerald-900/20' : mount.status === 'error' ? 'bg-red-50 dark:bg-red-900/20' : 'bg-surface-secondary'">
+          <span class="h-2.5 w-2.5 rounded-full flex-shrink-0"
+            :class="mount.mounted ? 'bg-emerald-500' : mount.status === 'error' ? 'bg-red-500' : 'bg-text-tertiary'" />
+          <span class="text-sm" :class="mount.mounted ? 'text-emerald-700 dark:text-emerald-300' : mount.status === 'error' ? 'text-red-700 dark:text-red-300' : 'text-text-secondary'">
+            <template v-if="mount.mounted">
+              Mounted at {{ mount.mount_point }}
+              <span v-if="mount.free_space" class="ml-1 text-text-tertiary">({{ mount.free_space }} free)</span>
+            </template>
+            <template v-else-if="mount.status === 'error'">
+              Error: {{ mount.last_error }}
+            </template>
+            <template v-else>
+              Not mounted
+            </template>
+          </span>
+        </div>
+
+        <!-- Action buttons -->
+        <div class="flex flex-wrap gap-3">
+          <button @click="saveMount" :disabled="savingMount"
+            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50">
+            {{ savingMount ? 'Saving...' : 'Save Settings' }}
+          </button>
+          <button @click="testMount" :disabled="testingMount || !mount.server"
+            class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover disabled:opacity-50">
+            {{ testingMount ? 'Testing...' : 'Test Connection' }}
+          </button>
+          <button v-if="!mount.mounted" @click="doMount" :disabled="mountingStorage || !mount.server"
+            class="px-4 py-2 text-sm font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/20 disabled:opacity-50">
+            {{ mountingStorage ? 'Mounting...' : 'Mount' }}
+          </button>
+          <button v-else @click="doUnmount" :disabled="mountingStorage"
+            class="px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50">
+            {{ mountingStorage ? 'Unmounting...' : 'Unmount' }}
+          </button>
+        </div>
+
+        <!-- Test/mount result message -->
+        <p v-if="mountMessage" class="text-sm" :class="mountMessageSuccess ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
+          {{ mountMessage }}
+        </p>
+      </div>
+    </div>
+
     <!-- ===== DATABASE BACKUPS SECTION ===== -->
     <div class="flex items-center justify-between mb-6">
       <div>
@@ -588,7 +733,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { apiRequest } from '@/config/api'
 import {
   ArrowPathIcon,
@@ -606,6 +751,7 @@ import {
   XMarkIcon,
   ClockIcon,
   ChevronDownIcon,
+  CloudArrowUpIcon,
 } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 
@@ -674,6 +820,131 @@ function formatBackupTime(t) {
   if (!t) return 'Never'
   const d = new Date(t)
   return d.toLocaleString()
+}
+
+// ===== REMOTE MOUNT STATE =====
+const mountTypes = [
+  { value: 'smb', label: 'SMB/CIFS' },
+  { value: 'nfs', label: 'NFS' },
+  { value: 'sftp', label: 'SFTP (sshfs)' },
+]
+
+const mount = reactive({
+  enabled: false, type: 'smb', server: '', share: '',
+  username: '', password: '', ssh_key: '',
+  mount_point: '/mnt/privycs-backup', options: '',
+  status: null, last_error: null, free_space: null,
+  has_password: false, has_ssh_key: false, mounted: false,
+})
+
+const savingMount = ref(false)
+const testingMount = ref(false)
+const mountingStorage = ref(false)
+const showMountPassword = ref(false)
+const mountMessage = ref('')
+const mountMessageSuccess = ref(false)
+
+const mountTypeLabel = computed(() =>
+  mountTypes.find(t => t.value === mount.type)?.label || 'Select Protocol'
+)
+
+async function loadMount() {
+  try {
+    const data = await apiRequest('/api/v1/backup/mount')
+    if (data.config) {
+      mount.enabled = data.config.enabled || false
+      mount.type = data.config.type || 'smb'
+      mount.server = data.config.server || ''
+      mount.share = data.config.share || ''
+      mount.username = data.config.username || ''
+      mount.options = data.config.options || ''
+      mount.mount_point = data.config.mount_point || '/mnt/privycs-backup'
+      mount.status = data.config.status || null
+      mount.last_error = data.config.last_error || null
+      mount.free_space = data.config.free_space || null
+      mount.has_password = data.config.has_password || false
+      mount.has_ssh_key = data.config.has_ssh_key || false
+      mount.mounted = data.config.mounted || false
+      // Don't overwrite password/ssh_key fields -- they come back masked
+    }
+  } catch { /* ignore */ }
+}
+
+async function saveMount() {
+  savingMount.value = true
+  mountMessage.value = ''
+  try {
+    const payload = {
+      enabled: mount.enabled,
+      type: mount.type,
+      server: mount.server,
+      share: mount.share,
+      username: mount.username,
+      options: mount.options,
+      mount_point: mount.mount_point,
+    }
+    // Only send password/key if user entered a new one
+    if (mount.password) payload.password = mount.password
+    if (mount.ssh_key) payload.ssh_key = mount.ssh_key
+
+    await apiRequest('/api/v1/backup/mount', { method: 'PUT', data: payload })
+    mountMessage.value = 'Settings saved'
+    mountMessageSuccess.value = true
+    setTimeout(() => { mountMessage.value = '' }, 3000)
+  } catch (e) {
+    mountMessage.value = 'Failed to save: ' + (e.message || e)
+    mountMessageSuccess.value = false
+  } finally { savingMount.value = false }
+}
+
+async function testMount() {
+  testingMount.value = true
+  mountMessage.value = ''
+  try {
+    const data = await apiRequest('/api/v1/backup/mount/test', { method: 'POST' })
+    mountMessage.value = data.message || (data.success ? 'Test passed' : 'Test failed')
+    mountMessageSuccess.value = data.success
+  } catch (e) {
+    mountMessage.value = 'Test failed: ' + (e.message || e)
+    mountMessageSuccess.value = false
+  } finally { testingMount.value = false }
+}
+
+async function doMount() {
+  mountingStorage.value = true
+  mountMessage.value = ''
+  try {
+    const data = await apiRequest('/api/v1/backup/mount/mount', { method: 'POST' })
+    mountMessage.value = data.message || (data.success ? 'Mounted' : 'Mount failed')
+    mountMessageSuccess.value = data.success
+    if (data.success) {
+      mount.mounted = true
+      mount.status = 'mounted'
+      mount.free_space = data.free_space
+      mount.last_error = null
+    }
+  } catch (e) {
+    mountMessage.value = 'Mount failed: ' + (e.message || e)
+    mountMessageSuccess.value = false
+  } finally { mountingStorage.value = false }
+}
+
+async function doUnmount() {
+  mountingStorage.value = true
+  mountMessage.value = ''
+  try {
+    const data = await apiRequest('/api/v1/backup/mount/unmount', { method: 'POST' })
+    mountMessage.value = data.message || 'Unmounted'
+    mountMessageSuccess.value = data.success
+    if (data.success) {
+      mount.mounted = false
+      mount.status = 'unmounted'
+      mount.free_space = null
+    }
+  } catch (e) {
+    mountMessage.value = 'Unmount failed: ' + (e.message || e)
+    mountMessageSuccess.value = false
+  } finally { mountingStorage.value = false }
 }
 
 // ===== DATABASE BACKUP STATE =====
@@ -1228,6 +1499,7 @@ function stopPolling() {
 
 onMounted(() => {
   loadSchedule()
+  loadMount()
   refreshBackups()
   refreshGatewayBackups()
   refreshAgentBackups()

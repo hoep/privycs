@@ -250,6 +250,10 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	gateway.backupScheduler.Start()
 	log.Printf("[INFO] Backup scheduler initialized")
 
+	// Run backup mount schema migration and restore mount on boot
+	ensureBackupMountSchema(connectionPool.GetDB())
+	go gateway.ensureMountOnBoot()
+
 	// Initialize Health Monitor for agent/VPN/certificate monitoring
 	gateway.healthMonitor = NewHealthMonitor(
 		func() *sql.DB { return connectionPool.GetDB() },

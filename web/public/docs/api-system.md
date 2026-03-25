@@ -788,3 +788,143 @@ Response:
 ```
 
 This deletes local backups older than the configured retention period and sends delete commands to remote agents via WebSocket for their expired backups. At least one backup per type is always preserved.
+
+---
+
+## Backup Mount API
+
+Endpoints for managing remote backup storage mounts (SMB/CIFS, NFS, SFTP). All endpoints require admin authentication.
+
+---
+
+### Get Mount Configuration
+
+`GET /api/v1/backup/mount` **Admin**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/backup/mount" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "config": {
+    "enabled": true,
+    "type": "smb",
+    "server": "nas.local",
+    "share": "backups",
+    "username": "backup-user",
+    "has_password": true,
+    "has_ssh_key": false,
+    "options": "",
+    "mount_point": "/mnt/privycs-backup",
+    "status": "mounted",
+    "last_error": null,
+    "free_space": "1.2T",
+    "mounted": true
+  }
+}
+```
+
+Credentials (password, SSH key) are never returned in plaintext. The `has_password` and `has_ssh_key` fields indicate whether credentials are stored.
+
+---
+
+### Save Mount Configuration
+
+`PUT /api/v1/backup/mount` **Admin**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `enabled` | boolean | no | Master toggle |
+| `type` | string | no | `smb`, `nfs`, or `sftp` |
+| `server` | string | no | Server hostname or IP |
+| `share` | string | no | Share name or export path |
+| `username` | string | no | Login username (SMB/SFTP) |
+| `password` | string | no | Password (SMB only, encrypted at rest) |
+| `ssh_key` | string | no | SSH private key (SFTP only, encrypted at rest) |
+| `options` | string | no | Additional mount options |
+| `mount_point` | string | no | Local mount path (default: `/mnt/privycs-backup`) |
+
+```bash
+curl -X PUT "YOUR_API_URL/api/v1/backup/mount" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "enabled": true,
+    "type": "smb",
+    "server": "nas.local",
+    "share": "backups",
+    "username": "backup-user",
+    "password": "secret"
+  }'
+```
+
+---
+
+### Test Connection
+
+Mount to a temporary directory, write a test file, and unmount. Does not persist anything.
+
+`POST /api/v1/backup/mount/test` **Admin**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/backup/mount/test" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+### Mount Remote Storage
+
+Mount the configured share and update the backup location. Writes an fstab entry for boot persistence.
+
+`POST /api/v1/backup/mount/mount` **Admin**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/backup/mount/mount" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+### Unmount Remote Storage
+
+Unmount the share, remove the fstab entry, and reset the backup location to local storage.
+
+`POST /api/v1/backup/mount/unmount` **Admin**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/backup/mount/unmount" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+### Get Mount Status
+
+Live mount status with free space information.
+
+`GET /api/v1/backup/mount/status` **Admin**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/backup/mount/status" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "mounted": true,
+  "status": "mounted",
+  "free_space": "1.2T",
+  "mount_point": "/mnt/privycs-backup",
+  "type": "smb",
+  "server": "nas.local"
+}
+```

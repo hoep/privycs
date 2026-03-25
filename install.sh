@@ -335,7 +335,8 @@ install_dependencies() {
             dnsmasq nginx \
             postgresql postgresql-contrib \
             certbot python3-certbot-dns-cloudflare \
-            coreutils hostname kmod
+            coreutils hostname kmod \
+            cifs-utils nfs-common sshfs
 
     elif [ "$OS_FAMILY" = "rhel" ]; then
         $PKG_INSTALL epel-release 2>/dev/null || true
@@ -348,7 +349,8 @@ install_dependencies() {
             dnsmasq nginx \
             postgresql-server postgresql-contrib \
             certbot python3-certbot-dns-cloudflare \
-            coreutils hostname kmod
+            coreutils hostname kmod \
+            cifs-utils nfs-utils sshfs
     fi
 
     log_ok "Base dependencies installed"

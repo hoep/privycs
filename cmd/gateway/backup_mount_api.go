@@ -1,0 +1,337 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+// HandleGetBackupMount returns the current remote mount configuration
+func (g *Gateway) HandleGetBackupMount(w http.ResponseWriter, r *http.Request) {
+	config := g.readMountConfig()
+
+	// Check live mount status
+	mounted, freeSpace, _ := g.checkMountStatus(config.MountPoint)
+	if mounted {
+		config.Status = "mounted"
+	} else if config.Status == "mounted" {
+		config.Status = "unmounted"
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"config": map[string]interface{}{
+			"enabled":      config.Enabled,
+			"type":         config.Type,
+			"server":       config.Server,
+			"share":        config.Share,
+			"username":     config.Username,
+			"has_password": config.PasswordEncrypted != "",
+			"has_ssh_key":  config.SSHKeyEncrypted != "",
+			"options":      config.Options,
+			"mount_point":  config.MountPoint,
+			"status":       config.Status,
+			"last_error":   config.LastError,
+			"free_space":   freeSpace,
+			"mounted":      mounted,
+		},
+	})
+}
+
+// HandleUpdateBackupMount saves the remote mount configuration
+func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Enabled    *bool   `json:"enabled"`
+		Type       *string `json:"type"`
+		Server     *string `json:"server"`
+		Share      *string `json:"share"`
+		Username   *string `json:"username"`
+		Password   *string `json:"password"`
+		SSHKey     *string `json:"ssh_key"`
+		Options    *string `json:"options"`
+		MountPoint *string `json:"mount_point"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request", http.StatusBadRequest)
+		return
+	}
+
+	db := g.connectionPool.GetDB()
+
+	if req.Enabled != nil {
+		db.Exec("UPDATE server_settings SET backup_mount_enabled = $1 WHERE id = 1", *req.Enabled)
+	}
+	if req.Type != nil {
+		validTypes := map[string]bool{"smb": true, "nfs": true, "sftp": true}
+		if !validTypes[*req.Type] {
+			http.Error(w, "Invalid mount type. Must be smb, nfs, or sftp", http.StatusBadRequest)
+			return
+		}
+		db.Exec("UPDATE server_settings SET backup_mount_type = $1 WHERE id = 1", *req.Type)
+	}
+	if req.Server != nil {
+		db.Exec("UPDATE server_settings SET backup_mount_server = $1 WHERE id = 1", *req.Server)
+	}
+	if req.Share != nil {
+		db.Exec("UPDATE server_settings SET backup_mount_share = $1 WHERE id = 1", *req.Share)
+	}
+	if req.Username != nil {
+		db.Exec("UPDATE server_settings SET backup_mount_username = $1 WHERE id = 1", *req.Username)
+	}
+	if req.Password != nil && *req.Password != "" {
+		encrypted, err := g.agentKeyManager.EncryptKey(*req.Password)
+		if err != nil {
+			log.Printf("[BackupMount] Failed to encrypt password: %v", err)
+			http.Error(w, "Encryption failed", http.StatusInternalServerError)
+			return
+		}
+		db.Exec("UPDATE server_settings SET backup_mount_password_encrypted = $1 WHERE id = 1", encrypted)
+	}
+	if req.SSHKey != nil && *req.SSHKey != "" {
+		encrypted, err := g.agentKeyManager.EncryptKey(*req.SSHKey)
+		if err != nil {
+			log.Printf("[BackupMount] Failed to encrypt SSH key: %v", err)
+			http.Error(w, "Encryption failed", http.StatusInternalServerError)
+			return
+		}
+		db.Exec("UPDATE server_settings SET backup_mount_ssh_key_encrypted = $1 WHERE id = 1", encrypted)
+	}
+	if req.Options != nil {
+		db.Exec("UPDATE server_settings SET backup_mount_options = $1 WHERE id = 1", *req.Options)
+	}
+	if req.MountPoint != nil {
+		mp := *req.MountPoint
+		if mp == "" {
+			mp = "/mnt/privycs-backup"
+		}
+		db.Exec("UPDATE server_settings SET backup_mount_point = $1 WHERE id = 1", mp)
+	}
+
+	log.Printf("[BackupMount] Configuration updated")
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+}
+
+// HandleTestBackupMount tests the mount configuration without persisting
+func (g *Gateway) HandleTestBackupMount(w http.ResponseWriter, r *http.Request) {
+	config := g.readMountConfig()
+
+	if config.Type == "" || config.Server == "" || config.Share == "" {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Incomplete configuration: type, server, and share are required",
+		})
+		return
+	}
+
+	// Decrypt credentials
+	if config.PasswordEncrypted != "" {
+		decrypted, err := g.agentKeyManager.decryptKey(config.PasswordEncrypted)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": false,
+				"message": "Failed to decrypt password: " + err.Error(),
+			})
+			return
+		}
+		config.Password = decrypted
+	}
+	if config.SSHKeyEncrypted != "" {
+		decrypted, err := g.agentKeyManager.decryptKey(config.SSHKeyEncrypted)
+		if err != nil {
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": false,
+				"message": "Failed to decrypt SSH key: " + err.Error(),
+			})
+			return
+		}
+		config.SSHKey = decrypted
+	}
+
+	// Create temp mount point
+	tmpDir, err := os.MkdirTemp("", "privycs-mount-test-")
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Failed to create temp directory: " + err.Error(),
+		})
+		return
+	}
+	defer os.RemoveAll(tmpDir)
+
+	// Use temp dir as mount point for test
+	testConfig := config
+	testConfig.MountPoint = tmpDir
+
+	// Mount
+	if err := g.mountRemoteStorage(testConfig); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Mount failed: " + err.Error(),
+		})
+		return
+	}
+
+	// Test write access
+	testFile := tmpDir + "/.privycs-mount-test"
+	writeErr := exec.Command("sudo", "bash", "-c",
+		fmt.Sprintf("echo test > %s && rm -f %s", testFile, testFile)).Run()
+
+	// Unmount
+	g.unmountRemoteStorage(tmpDir)
+
+	if writeErr != nil {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Mount succeeded but write test failed: " + writeErr.Error(),
+		})
+		return
+	}
+
+	// Get free space from actual mount point
+	_, freeSpace, _ := g.checkMountStatus(config.MountPoint)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":    true,
+		"message":    "Connection test successful: mount, write, and unmount all passed",
+		"free_space": freeSpace,
+	})
+}
+
+// HandleMountBackup mounts the configured remote share
+func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
+	config := g.readMountConfig()
+
+	if config.Type == "" || config.Server == "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": "Mount configuration incomplete",
+		})
+		return
+	}
+
+	// Decrypt credentials
+	if config.PasswordEncrypted != "" {
+		decrypted, err := g.agentKeyManager.decryptKey(config.PasswordEncrypted)
+		if err != nil {
+			g.updateMountStatus("error", "Failed to decrypt password")
+			http.Error(w, "Failed to decrypt credentials", http.StatusInternalServerError)
+			return
+		}
+		config.Password = decrypted
+	}
+	if config.SSHKeyEncrypted != "" {
+		decrypted, err := g.agentKeyManager.decryptKey(config.SSHKeyEncrypted)
+		if err != nil {
+			g.updateMountStatus("error", "Failed to decrypt SSH key")
+			http.Error(w, "Failed to decrypt credentials", http.StatusInternalServerError)
+			return
+		}
+		config.SSHKey = decrypted
+	}
+
+	// Mount
+	if err := g.mountRemoteStorage(config); err != nil {
+		g.updateMountStatus("error", err.Error())
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": err.Error(),
+		})
+		return
+	}
+
+	// Write fstab/systemd entry for persistence
+	if err := g.writeFstabEntry(config); err != nil {
+		log.Printf("[BackupMount] Warning: fstab write failed (mount is active but won't persist): %v", err)
+	}
+
+	// Update backup_location to mounted path
+	db := g.connectionPool.GetDB()
+	db.Exec("UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+	g.updateMountStatus("mounted", "")
+
+	// Get free space
+	_, freeSpace, _ := g.checkMountStatus(config.MountPoint)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":    true,
+		"message":    fmt.Sprintf("Mounted %s share at %s", strings.ToUpper(config.Type), config.MountPoint),
+		"free_space": freeSpace,
+	})
+}
+
+// HandleUnmountBackup unmounts the remote share
+func (g *Gateway) HandleUnmountBackup(w http.ResponseWriter, r *http.Request) {
+	config := g.readMountConfig()
+
+	if err := g.unmountRemoteStorage(config.MountPoint); err != nil {
+		g.updateMountStatus("error", err.Error())
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"message": err.Error(),
+		})
+		return
+	}
+
+	// Remove fstab entry
+	if err := g.removeFstabEntry(config.MountPoint); err != nil {
+		log.Printf("[BackupMount] Warning: fstab cleanup failed: %v", err)
+	}
+
+	// Reset backup_location to default
+	db := g.connectionPool.GetDB()
+	db.Exec("UPDATE server_settings SET backup_location = $1 WHERE id = 1", defaultBackupPath)
+	g.updateMountStatus("unmounted", "")
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Remote storage unmounted. Backups will use local storage.",
+	})
+}
+
+// HandleGetMountStatus returns live mount status
+func (g *Gateway) HandleGetMountStatus(w http.ResponseWriter, r *http.Request) {
+	config := g.readMountConfig()
+	mounted, freeSpace, _ := g.checkMountStatus(config.MountPoint)
+
+	status := "unmounted"
+	if mounted {
+		status = "mounted"
+	}
+
+	// Update DB status if it changed
+	if config.Status != status {
+		g.updateMountStatus(status, "")
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":     true,
+		"mounted":     mounted,
+		"status":      status,
+		"free_space":  freeSpace,
+		"mount_point": config.MountPoint,
+		"type":        config.Type,
+		"server":      config.Server,
+	})
+}

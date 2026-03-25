@@ -173,6 +173,21 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunRetentionNow))).Methods("POST", "OPTIONS")
 	log.Println("Backup schedule API endpoints registered")
 
+	// Backup mount API endpoints (remote storage)
+	router.HandleFunc("/api/v1/backup/mount",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetBackupMount))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/mount",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateBackupMount))).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/mount/test",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestBackupMount))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/mount/mount",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMountBackup))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/mount/unmount",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUnmountBackup))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/backup/mount/status",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetMountStatus))).Methods("GET", "OPTIONS")
+	log.Println("Backup mount API endpoints registered")
+
 	// Notification Channel API endpoints (Telegram + Webhook)
 	router.HandleFunc("/api/v1/user/notifications/telegram",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleGetTelegramConfig))).Methods("GET", "OPTIONS")

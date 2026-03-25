@@ -30,20 +30,11 @@ Offen fuer spaeter:
 - install.sh --restore Integration
 - SHA-256 Integrity Check
 
-### 1.2 Config Export/Import
+### 1.2 Config Export/Import -- GESTRICHEN
 
-**Prioritaet:** HOCH
-**Aufwand:** 2-3 Tage
-
-Gesamte Privycs-Konfiguration als verschluesseltes Archiv exportierbar.
-Server-Migration ohne Neueinrichtung.
-
-**Scope:**
-- Export: DB Schema + Daten, WireGuard .conf Dateien, SSL Zertifikate, secrets.env, nginx Configs, CrowdSec/Suricata Configs
-- Import: Validierung, Konflikt-Erkennung (existierende Daten), Merge oder Replace
-- Frontend: Export/Import Buttons unter /settings/maintenance
-- CLI: `privycs-gateway export config.tar.gz` / `privycs-gateway import config.tar.gz`
-- Verschluesselung mit Passwort oder Master Key
+**Grund:** Durch das Backup-System (1.1) vollstaendig abgedeckt. DB Dump + Gateway Tar + Agent Tar
+enthalten alle Konfigurationsdaten. Server-Migration = Restore auf frischen Server.
+Selektiver Merge in bestehende Instanz ist ein Nischen-Szenario ohne aktuellen Bedarf.
 
 ### 1.3 Notification Channels -- ERLEDIGT
 
@@ -60,20 +51,11 @@ Implementiert:
 
 Offen: E-Mail Alert Templates (SMTP Config existiert, Templates fehlen)
 
-### 1.4 Zertifikat-Management Dashboard
+### 1.4 Zertifikat-Management Dashboard -- GESTRICHEN
 
-**Prioritaet:** HOCH
-**Aufwand:** 2 Tage
-
-Zentrale Uebersicht aller Zertifikate mit Ablauf-Warnungen.
-
-**Scope:**
-- Let's Encrypt Auto-Renewal Status und naechster Renewal-Termin
-- CA Zertifikate: Ablaufdatum, Aussteller, Verwendung
-- IPSec Client Zertifikate: Status, Ablauf, Revocation
-- OpenVPN CA + Client Certs: Status, Ablauf
-- Warnung 30/14/7 Tage vor Ablauf (Notification Channel)
-- Frontend: Zertifikat-Tabelle unter /settings/ssl oder eigene Seite
+**Grund:** Zertifikat-Ablauf-Warnungen laufen bereits ueber das Notification System (certificate_expiry
+Kategorie). IPSec/OpenVPN Cert Status ist in den jeweiligen Interface-Detailseiten einsehbar.
+Ein separates Dashboard wuerde vorhandene Informationen nur duplizieren.
 
 ### 1.5 Audit Log UI -- ERLEDIGT
 

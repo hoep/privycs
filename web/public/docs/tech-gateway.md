@@ -386,3 +386,43 @@ The gateway uses Go's goroutine-based concurrency throughout:
 - **Prepared statements** in metric writer avoid query parsing overhead on high-frequency inserts
 - **Time-aligned aggregation** ensures clean bucket boundaries and prevents data overlap
 - **Broadcast deduplication** prevents UI flooding from rapid agent events
+
+---
+
+## Backup System Architecture
+
+### Backup Scheduler
+
+The `BackupScheduler` runs inside the gateway process. It polls every 60 seconds, checking whether the current time matches the configured schedule and no backup has run today.
+
+**Source files:**
+- `cmd/gateway/backup_scheduler.go` -- Scheduler loop, backup execution, retention enforcement
+- `cmd/gateway/backup_schedule_api.go` -- REST API for schedule CRUD and manual triggers
+- `cmd/gateway/backup_mount_service.go` -- Remote storage mount/unmount, fstab management
+- `cmd/gateway/backup_mount_api.go` -- REST API for mount configuration and control
+- `cmd/gateway/backup_mount_migration.go` -- DB schema migration for mount columns
+
+**Backup execution sequence:**
+
+1. Verify mount availability (fallback to local if remote mount is down)
+2. `pg_dump -d privycs | gzip` for database backup
+3. `sudo tar czf` for gateway config files
+4. Send `agent_backup.create` WebSocket message to all connected agents
+5. Run retention (local + remote agents via `agent_backup.delete` messages)
+6. Dispatch notification (maintenance category)
+
+### Remote Mount Service
+
+The gateway runs as user `privycs`, so mount operations use `exec.Command("sudo", ...)`. Credential files are written with mode 0600.
+
+**Mount types and persistence:**
+
+| Protocol | Mount Command | Boot Persistence | Credential Storage |
+|----------|---------------|-----------------|-------------------|
+| SMB/CIFS | `mount -t cifs` | fstab entry with `_netdev,nofail` | `/etc/privycs/backup-cifs-credentials` |
+| NFS | `mount -t nfs` | fstab entry with `_netdev,nofail` | None (IP-based access) |
+| SFTP | `sshfs` | systemd mount unit | `/etc/privycs/backup-sftp-key` |
+
+SFTP uses a systemd mount unit instead of fstab because sshfs (FUSE-based) requires network and user session context that fstab entries do not guarantee at boot time.
+
+**On gateway startup**, `ensureMountOnBoot()` runs in a goroutine (30s timeout) to restore the mount without blocking service initialization. If mount fails, backups fall back to the local directory.

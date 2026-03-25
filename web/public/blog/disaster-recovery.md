@@ -81,13 +81,21 @@ The entire sequence runs in a goroutine so it does not block the gateway. If any
 
 ---
 
-## What Privycs Does Not Do (Yet)
+## Remote Backup Storage: Off-Site Without a Script
 
-The current backup system stores backups locally on the gateway and agent hosts. It does not upload to S3, SFTP, or any remote storage. If the server hosting the backups dies and takes the local disk with it, the backups are gone too.
+Backups on the same disk as the server they protect are not really backups. If the RAID controller fails, both the live data and the backup go with it.
 
-For production deployments, copy the `/var/backups/privycs/` directory to off-site storage using a simple rsync cron job, a scheduled rclone sync to S3-compatible storage, or a file-level backup tool like restic or borgbackup. The backup files are standard SQL dumps and tar archives -- any tool that can copy files can replicate them.
+Privycs can mount a remote share directly as the backup target. Under **Settings > Maintenance > Remote Backup Storage**, you configure the protocol (SMB/CIFS, NFS, or SFTP), enter the server and credentials, and click Mount. From that point on, every scheduled backup writes directly to the remote share.
 
-Encrypted remote storage upload is on the roadmap. Until then, a five-line rsync script closes the gap.
+Three protocols cover the common scenarios:
+
+- **SMB/CIFS** for NAS devices like Synology or QNAP, or Windows file shares. Credentials are stored in `/etc/privycs/backup-cifs-credentials` with 0600 permissions and encrypted in the database with AES-256-GCM.
+- **NFS** for Linux-to-Linux setups where the NAS exports a directory and controls access by IP. No credentials needed on the client side.
+- **SFTP** for any server you can SSH into. Uses key-based authentication. The mount is handled by sshfs with a systemd mount unit for boot persistence.
+
+The mount persists across reboots. If the remote share becomes unreachable during a scheduled backup, the scheduler automatically falls back to the local directory and sends a warning notification.
+
+A test button verifies the full pipeline before you commit: it mounts to a temporary directory, writes a test file, verifies write access, and unmounts. If the test passes, the real mount will work.
 
 ---
 
@@ -95,4 +103,4 @@ Encrypted remote storage upload is on the roadmap. Until then, a five-line rsync
 
 Disaster recovery is not a feature you need until you need it desperately. The difference between a 15-minute recovery and a multi-day rebuild is whether you had automated backups running with tested restore procedures.
 
-Privycs ships with the backup infrastructure built in. Configure it once under **Settings > Maintenance > Auto-Backup**, set retention policies that match your compliance requirements, and test a restore once to build confidence. The rest happens automatically every day at 3 AM.
+Privycs ships with the backup infrastructure built in. Configure it once under **Settings > Maintenance**, point it at a remote share for off-site protection, set retention policies that match your compliance requirements, and test a restore once to build confidence. The rest happens automatically every day at 3 AM.

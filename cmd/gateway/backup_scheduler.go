@@ -164,6 +164,14 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	start := time.Now()
 	var errors []string
 
+	// Verify remote mount is still active if using non-default location
+	if config.location != "/var/backups/privycs" {
+		if err := exec.Command("mountpoint", "-q", config.location).Run(); err != nil {
+			log.Printf("[BackupScheduler] Remote mount unavailable at %s, falling back to local", config.location)
+			config.location = "/var/backups/privycs"
+		}
+	}
+
 	// Ensure backup directory exists
 	os.MkdirAll(config.location, 0750)
 

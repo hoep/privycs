@@ -1,0 +1,405 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"os/user"
+	"strings"
+	"time"
+)
+
+const (
+	cifsCredentialsPath = "/etc/privycs/backup-cifs-credentials"
+	sftpKeyPath         = "/etc/privycs/backup-sftp-key"
+	fstabMarker         = "# privycs-backup-mount"
+	defaultBackupPath   = "/var/backups/privycs"
+)
+
+// BackupMountConfig holds the mount configuration
+type BackupMountConfig struct {
+	Enabled           bool
+	Type              string // smb, nfs, sftp
+	Server            string
+	Share             string
+	Username          string
+	Password          string // decrypted
+	SSHKey            string // decrypted
+	Options           string
+	MountPoint        string
+	Status            string
+	LastError         string
+	PasswordEncrypted string
+	SSHKeyEncrypted   string
+}
+
+// readMountConfig reads mount config from DB
+func (g *Gateway) readMountConfig() BackupMountConfig {
+	config := BackupMountConfig{
+		MountPoint: "/mnt/privycs-backup",
+	}
+
+	db := g.connectionPool.GetDB()
+	row := db.QueryRow(`SELECT
+		COALESCE(backup_mount_enabled, false),
+		COALESCE(backup_mount_type, ''),
+		COALESCE(backup_mount_server, ''),
+		COALESCE(backup_mount_share, ''),
+		COALESCE(backup_mount_username, ''),
+		COALESCE(backup_mount_password_encrypted, ''),
+		COALESCE(backup_mount_ssh_key_encrypted, ''),
+		COALESCE(backup_mount_options, ''),
+		COALESCE(backup_mount_point, '/mnt/privycs-backup'),
+		COALESCE(backup_mount_status, ''),
+		COALESCE(backup_mount_last_error, '')
+	FROM server_settings WHERE id = 1`)
+
+	err := row.Scan(
+		&config.Enabled, &config.Type, &config.Server, &config.Share,
+		&config.Username, &config.PasswordEncrypted, &config.SSHKeyEncrypted,
+		&config.Options, &config.MountPoint, &config.Status, &config.LastError,
+	)
+	if err != nil && err != sql.ErrNoRows {
+		log.Printf("[BackupMount] Failed to read config: %v", err)
+	}
+
+	return config
+}
+
+// updateMountStatus updates mount status and error in DB
+func (g *Gateway) updateMountStatus(status, lastError string) {
+	db := g.connectionPool.GetDB()
+	db.Exec("UPDATE server_settings SET backup_mount_status = $1, backup_mount_last_error = $2 WHERE id = 1",
+		status, lastError)
+}
+
+// mountRemoteStorage mounts the configured remote share
+func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
+	// Ensure mount point directory exists
+	if err := exec.Command("sudo", "mkdir", "-p", config.MountPoint).Run(); err != nil {
+		return fmt.Errorf("failed to create mount point %s: %w", config.MountPoint, err)
+	}
+
+	// Set ownership so privycs user can write
+	currentUser, _ := user.Current()
+	if currentUser != nil {
+		exec.Command("sudo", "chown", currentUser.Username+":"+currentUser.Username, config.MountPoint).Run()
+	}
+
+	var cmd *exec.Cmd
+
+	switch config.Type {
+	case "smb":
+		if err := g.writeCIFSCredentials(config.Username, config.Password); err != nil {
+			return fmt.Errorf("failed to write CIFS credentials: %w", err)
+		}
+		opts := fmt.Sprintf("credentials=%s,uid=%s,gid=%s",
+			cifsCredentialsPath, currentUser.Username, currentUser.Username)
+		if config.Options != "" {
+			opts += "," + config.Options
+		}
+		source := fmt.Sprintf("//%s/%s", config.Server, config.Share)
+		cmd = exec.Command("sudo", "mount", "-t", "cifs", source, config.MountPoint, "-o", opts)
+
+	case "nfs":
+		source := fmt.Sprintf("%s:%s", config.Server, config.Share)
+		args := []string{"mount", "-t", "nfs", source, config.MountPoint}
+		if config.Options != "" {
+			args = append(args, "-o", config.Options)
+		}
+		cmd = exec.Command("sudo", args...)
+
+	case "sftp":
+		if err := g.writeSFTPKey(config.SSHKey); err != nil {
+			return fmt.Errorf("failed to write SFTP key: %w", err)
+		}
+		source := fmt.Sprintf("%s@%s:%s", config.Username, config.Server, config.Share)
+		opts := fmt.Sprintf("IdentityFile=%s,allow_other,StrictHostKeyChecking=accept-new", sftpKeyPath)
+		if config.Options != "" {
+			opts += "," + config.Options
+		}
+		cmd = exec.Command("sudo", "sshfs", source, config.MountPoint, "-o", opts)
+
+	default:
+		return fmt.Errorf("unsupported mount type: %s", config.Type)
+	}
+
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("mount failed: %v: %s", err, strings.TrimSpace(string(output)))
+	}
+
+	log.Printf("[BackupMount] Successfully mounted %s at %s", config.Type, config.MountPoint)
+	return nil
+}
+
+// unmountRemoteStorage unmounts the backup share
+func (g *Gateway) unmountRemoteStorage(mountPoint string) error {
+	output, err := exec.Command("sudo", "umount", mountPoint).CombinedOutput()
+	if err != nil {
+		// Try lazy unmount as fallback
+		output, err = exec.Command("sudo", "umount", "-l", mountPoint).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("umount failed: %v: %s", err, strings.TrimSpace(string(output)))
+		}
+	}
+
+	// Cleanup credential files
+	exec.Command("sudo", "rm", "-f", cifsCredentialsPath).Run()
+	exec.Command("sudo", "rm", "-f", sftpKeyPath).Run()
+
+	log.Printf("[BackupMount] Unmounted %s", mountPoint)
+	return nil
+}
+
+// writeCIFSCredentials writes CIFS credentials file
+func (g *Gateway) writeCIFSCredentials(username, password string) error {
+	content := fmt.Sprintf("username=%s\npassword=%s\n", username, password)
+	cmd := exec.Command("sudo", "bash", "-c",
+		fmt.Sprintf("echo -n '%s' > %s && chmod 600 %s",
+			strings.ReplaceAll(content, "'", "'\\''"), cifsCredentialsPath, cifsCredentialsPath))
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("failed to write credentials: %v: %s", err, string(output))
+	}
+	return nil
+}
+
+// writeSFTPKey writes SSH private key file
+func (g *Gateway) writeSFTPKey(key string) error {
+	cmd := exec.Command("sudo", "bash", "-c",
+		fmt.Sprintf("cat > %s && chmod 600 %s", sftpKeyPath, sftpKeyPath))
+	cmd.Stdin = strings.NewReader(key)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("failed to write SSH key: %v: %s", err, string(output))
+	}
+	return nil
+}
+
+// writeFstabEntry adds a mount entry to /etc/fstab
+func (g *Gateway) writeFstabEntry(config BackupMountConfig) error {
+	// Read current fstab
+	data, err := os.ReadFile("/etc/fstab")
+	if err != nil {
+		return fmt.Errorf("failed to read fstab: %w", err)
+	}
+
+	lines := strings.Split(string(data), "\n")
+
+	// Remove existing privycs mount entry
+	var filtered []string
+	for _, line := range lines {
+		if !strings.Contains(line, fstabMarker) {
+			filtered = append(filtered, line)
+		}
+	}
+
+	// Build new fstab entry
+	var entry string
+	switch config.Type {
+	case "smb":
+		opts := fmt.Sprintf("credentials=%s,uid=privycs,gid=privycs,_netdev,nofail", cifsCredentialsPath)
+		if config.Options != "" {
+			opts += "," + config.Options
+		}
+		entry = fmt.Sprintf("//%s/%s %s cifs %s 0 0 %s",
+			config.Server, config.Share, config.MountPoint, opts, fstabMarker)
+	case "nfs":
+		opts := "_netdev,nofail"
+		if config.Options != "" {
+			opts += "," + config.Options
+		}
+		entry = fmt.Sprintf("%s:%s %s nfs %s 0 0 %s",
+			config.Server, config.Share, config.MountPoint, opts, fstabMarker)
+	case "sftp":
+		// sshfs uses systemd mount unit -- skip fstab
+		return g.writeSFTPSystemdMount(config)
+	}
+
+	filtered = append(filtered, entry)
+	newContent := strings.Join(filtered, "\n")
+
+	// Write via sudo
+	cmd := exec.Command("sudo", "tee", "/etc/fstab")
+	cmd.Stdin = strings.NewReader(newContent)
+	cmd.Stdout = nil
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to write fstab: %v: %s", err, string(output))
+	}
+
+	return nil
+}
+
+// writeSFTPSystemdMount creates a systemd mount unit for sshfs
+func (g *Gateway) writeSFTPSystemdMount(config BackupMountConfig) error {
+	// Systemd mount unit name derived from mount point
+	// /mnt/privycs-backup -> mnt-privycs\\x2dbackup.mount
+	unitName := systemdMountUnitName(config.MountPoint)
+	unitPath := "/etc/systemd/system/" + unitName
+
+	opts := fmt.Sprintf("IdentityFile=%s,allow_other,StrictHostKeyChecking=accept-new,_netdev,nofail",
+		sftpKeyPath)
+	if config.Options != "" {
+		opts += "," + config.Options
+	}
+
+	unit := fmt.Sprintf(`[Unit]
+Description=Privycs Backup SFTP Mount
+After=network-online.target
+Wants=network-online.target
+
+[Mount]
+What=%s@%s:%s
+Where=%s
+Type=fuse.sshfs
+Options=%s
+
+[Install]
+WantedBy=multi-user.target
+`, config.Username, config.Server, config.Share, config.MountPoint, opts)
+
+	cmd := exec.Command("sudo", "tee", unitPath)
+	cmd.Stdin = strings.NewReader(unit)
+	cmd.Stdout = nil
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to write systemd mount unit: %v: %s", err, string(output))
+	}
+
+	// Enable the unit
+	exec.Command("sudo", "systemctl", "daemon-reload").Run()
+	exec.Command("sudo", "systemctl", "enable", unitName).Run()
+
+	return nil
+}
+
+// systemdMountUnitName converts a mount path to a systemd mount unit name
+func systemdMountUnitName(path string) string {
+	// Remove leading slash, replace / with -, escape special chars
+	path = strings.TrimPrefix(path, "/")
+	path = strings.ReplaceAll(path, "/", "-")
+	return path + ".mount"
+}
+
+// removeFstabEntry removes the privycs mount entry from fstab
+func (g *Gateway) removeFstabEntry(mountPoint string) error {
+	data, err := os.ReadFile("/etc/fstab")
+	if err != nil {
+		return fmt.Errorf("failed to read fstab: %w", err)
+	}
+
+	lines := strings.Split(string(data), "\n")
+	var filtered []string
+	for _, line := range lines {
+		if !strings.Contains(line, fstabMarker) {
+			filtered = append(filtered, line)
+		}
+	}
+
+	newContent := strings.Join(filtered, "\n")
+	cmd := exec.Command("sudo", "tee", "/etc/fstab")
+	cmd.Stdin = strings.NewReader(newContent)
+	cmd.Stdout = nil
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to write fstab: %v: %s", err, string(output))
+	}
+
+	// Also remove systemd mount unit if it exists
+	unitName := systemdMountUnitName(mountPoint)
+	unitPath := "/etc/systemd/system/" + unitName
+	if _, err := os.Stat(unitPath); err == nil {
+		exec.Command("sudo", "systemctl", "disable", unitName).Run()
+		exec.Command("sudo", "rm", "-f", unitPath).Run()
+		exec.Command("sudo", "systemctl", "daemon-reload").Run()
+	}
+
+	return nil
+}
+
+// checkMountStatus checks if a path is a mountpoint and returns free space
+func (g *Gateway) checkMountStatus(mountPoint string) (mounted bool, freeSpace string, err error) {
+	err = exec.Command("mountpoint", "-q", mountPoint).Run()
+	if err != nil {
+		return false, "", nil
+	}
+
+	// Get free space via df
+	output, err := exec.Command("df", "-h", "--output=avail", mountPoint).CombinedOutput()
+	if err != nil {
+		return true, "unknown", nil
+	}
+
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	if len(lines) >= 2 {
+		freeSpace = strings.TrimSpace(lines[1])
+	}
+
+	return true, freeSpace, nil
+}
+
+// ensureMountOnBoot restores the remote mount if configured
+func (g *Gateway) ensureMountOnBoot() {
+	config := g.readMountConfig()
+	if !config.Enabled || config.Type == "" || config.Server == "" {
+		return
+	}
+
+	// Check if already mounted
+	mounted, _, _ := g.checkMountStatus(config.MountPoint)
+	if mounted {
+		g.updateMountStatus("mounted", "")
+		// Ensure backup_location points to mount
+		db := g.connectionPool.GetDB()
+		db.Exec("UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		log.Printf("[BackupMount] Already mounted at %s", config.MountPoint)
+		return
+	}
+
+	// Decrypt credentials
+	if config.PasswordEncrypted != "" {
+		decrypted, err := g.agentKeyManager.decryptKey(config.PasswordEncrypted)
+		if err != nil {
+			g.updateMountStatus("error", "Failed to decrypt password: "+err.Error())
+			log.Printf("[BackupMount] Failed to decrypt password: %v", err)
+			return
+		}
+		config.Password = decrypted
+	}
+	if config.SSHKeyEncrypted != "" {
+		decrypted, err := g.agentKeyManager.decryptKey(config.SSHKeyEncrypted)
+		if err != nil {
+			g.updateMountStatus("error", "Failed to decrypt SSH key: "+err.Error())
+			log.Printf("[BackupMount] Failed to decrypt SSH key: %v", err)
+			return
+		}
+		config.SSHKey = decrypted
+	}
+
+	// Attempt mount with timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	done := make(chan error, 1)
+	go func() {
+		done <- g.mountRemoteStorage(config)
+	}()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			g.updateMountStatus("error", err.Error())
+			log.Printf("[BackupMount] Boot mount failed: %v", err)
+			return
+		}
+		g.updateMountStatus("mounted", "")
+		db := g.connectionPool.GetDB()
+		db.Exec("UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		log.Printf("[BackupMount] Mounted %s at %s on boot", config.Type, config.MountPoint)
+	case <-ctx.Done():
+		g.updateMountStatus("error", "Mount timed out after 30s")
+		log.Printf("[BackupMount] Boot mount timed out for %s", config.Server)
+	}
+}

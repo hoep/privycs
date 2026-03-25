@@ -89,6 +89,39 @@ Database and gateway backups are stored in `/var/backups/privycs/` on the gatewa
 
 ---
 
+## Remote Backup Storage
+
+Backups can be written to a remote share (SMB/CIFS, NFS, or SFTP) instead of the local disk. This ensures backups survive even if the gateway server is lost completely.
+
+**Route**: Settings > Maintenance > Remote Backup Storage
+
+### Supported Protocols
+
+| Protocol | Package | Authentication | Best For |
+|----------|---------|---------------|----------|
+| **SMB/CIFS** | `cifs-utils` | Username + Password | Windows shares, NAS devices (Synology, QNAP) |
+| **NFS** | `nfs-common` | IP-based (server-side) | Linux/Unix servers, NAS devices |
+| **SFTP** | `sshfs` | Username + SSH Key | Remote servers over SSH, cloud VPS |
+
+### Configuration
+
+1. Enable the **Remote Backup Storage** toggle.
+2. Select the protocol from the dropdown.
+3. Enter the server hostname or IP and the share path.
+4. For SMB: enter username and password. For SFTP: enter username and paste the SSH private key.
+5. Optionally adjust the mount point (default: `/mnt/privycs-backup`) and mount options.
+6. Click **Save Settings** to persist the configuration.
+7. Click **Test Connection** to verify the mount works (mounts to a temp directory, writes a test file, unmounts).
+8. Click **Mount** to activate. The backup scheduler automatically writes to the mounted path.
+
+When mounted, the status indicator shows a green dot with available free space. The mount persists across reboots via `/etc/fstab` (SMB/NFS) or a systemd mount unit (SFTP).
+
+### Failover Behavior
+
+If the remote mount becomes unavailable during a scheduled backup, the scheduler falls back to the local directory (`/var/backups/privycs`) automatically. A warning notification is sent through the configured notification channels.
+
+---
+
 ## Manual Operations
 
 ### Run Backup Now

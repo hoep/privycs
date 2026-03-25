@@ -190,6 +190,29 @@ See [Backup & Disaster Recovery](backup-restore.md) for the full guide including
 
 ---
 
+## Remote Backup Storage
+
+**Route**: Settings > Maintenance > Remote Backup Storage
+
+See [Backup & Disaster Recovery](backup-restore.md#remote-backup-storage) for the full guide.
+
+### Quick Reference
+
+| Section | What you configure |
+|---------|-------------------|
+| **Protocol** | SMB/CIFS, NFS, or SFTP |
+| **Server** | Hostname or IP of the remote storage server |
+| **Share/Path** | Share name (SMB) or export path (NFS/SFTP) |
+| **Credentials** | Username + password (SMB), username + SSH key (SFTP), or none (NFS) |
+| **Mount Point** | Local path where the share is mounted (default: `/mnt/privycs-backup`) |
+| **Mount Options** | Protocol-specific options (e.g. `vers=3.0` for SMB) |
+| **Test Connection** | Verify mount, write, and unmount without persisting |
+| **Mount / Unmount** | Activate or deactivate the remote mount |
+
+Credentials are encrypted with AES-256-GCM in the database. The mount persists across reboots via fstab (SMB/NFS) or a systemd mount unit (SFTP).
+
+---
+
 ## Database Maintenance
 
 **Route**: Settings > Maintenance
