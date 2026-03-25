@@ -53,8 +53,11 @@ Approximately 30 packages are installed via the system package manager:
 - **DNS:** dnsmasq, coredns
 - **Database:** postgresql, postgresql-contrib
 - **Web:** nginx
+- **Remote Filesystems:** cifs-utils, nfs-common (nfs-utils on RHEL), sshfs
 - **Utilities:** curl, jq, openssl, certbot, unzip, tar, cron
 - **Security (optional):** crowdsec, suricata
+
+The remote filesystem packages (`cifs-utils`, `nfs-common`, `sshfs`) are required for the remote backup storage feature, which allows mounting SMB, NFS, or SFTP shares as backup targets.
 
 On Debian/Ubuntu, `apt-get` is used. On RHEL-family systems, `dnf` is used with EPEL enabled.
 
