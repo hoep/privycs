@@ -70,7 +70,31 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 			return
 		}
 
-		// Validate token with authentication service
+		// Check if token is an API key (starts with "pvcs_")
+		if strings.HasPrefix(token, "pvcs_") {
+			db := am.gateway.connectionPool.GetDB()
+			userID, email, role, scopes, err := validateAPIKey(db, token)
+			if err != nil {
+				am.sendUnauthorized(w, "Invalid or expired API key")
+				return
+			}
+
+			// Build JWTClaims-compatible object for downstream handlers
+			claims := &JWTClaims{
+				UserID:        userID,
+				Email:         email,
+				Role:          role,
+				SecurityLevel: "api_key",
+			}
+
+			// Store scopes in context for optional scope-based checks
+			ctx := context.WithValue(r.Context(), "user_claims", claims)
+			ctx = context.WithValue(ctx, "api_key_scopes", scopes)
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
+
+		// Validate token with authentication service (JWT path)
 		claims, err := am.gateway.ValidateAuthToken(token)
 		if err != nil {
 			am.sendUnauthorized(w, "Invalid or expired token")

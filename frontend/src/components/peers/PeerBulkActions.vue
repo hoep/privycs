@@ -195,6 +195,107 @@
       </Dialog>
     </TransitionRoot>
 
+    <!-- Keep-Alive Update Modal -->
+    <TransitionRoot as="template" :show="showKeepAliveModal">
+      <Dialog as="div" class="relative z-50" @close="showKeepAliveModal = false">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
+        >
+          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        </TransitionChild>
+
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+          <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <TransitionChild
+              as="template"
+              enter="ease-out duration-300"
+              enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+              enter-to="opacity-100 translate-y-0 sm:scale-100"
+              leave="ease-in duration-200"
+              leave-from="opacity-100 translate-y-0 sm:scale-100"
+              leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+            >
+              <DialogPanel
+                class="modal relative transform overflow-hidden px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md sm:p-6"
+              >
+                <div>
+                  <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
+                    <ClockIcon class="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                  </div>
+                  <div class="mt-3 text-center sm:mt-5">
+                    <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">
+                      Update Persistent Keep-Alive
+                    </DialogTitle>
+                    <div class="mt-2">
+                      <p class="text-sm text-text-secondary">
+                        Set the persistent keep-alive interval for {{ selectedPeers.length }} selected peer{{ selectedPeers.length !== 1 ? 's' : '' }}.
+                      </p>
+                    </div>
+                    <div class="mt-4">
+                      <label for="keepalive-value" class="block text-sm font-medium text-text text-left mb-1">
+                        Keep-Alive Interval (seconds)
+                      </label>
+                      <input
+                        id="keepalive-value"
+                        v-model.number="keepAliveValue"
+                        type="number"
+                        min="0"
+                        max="65535"
+                        placeholder="25"
+                        class="block w-full rounded-md border-0 py-2 px-3 text-text shadow-sm ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-surface"
+                      />
+                      <p class="mt-1 text-xs text-text-tertiary text-left">
+                        Set to 0 to disable. Recommended: 25 seconds for NAT traversal.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <!-- Progress Indicator -->
+                <div v-if="processing" class="mt-4 space-y-2">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-text-secondary">Updating peers...</span>
+                    <span class="font-medium text-text">
+                      {{ bulkProgress.processed }} / {{ bulkProgress.total }}
+                    </span>
+                  </div>
+                  <div class="w-full bg-surface-secondary rounded-full h-2">
+                    <div
+                      class="bg-primary-600 h-2 rounded-full transition-all duration-300"
+                      :style="{ width: `${(bulkProgress.processed / bulkProgress.total) * 100}%` }"
+                    ></div>
+                  </div>
+                </div>
+                <div class="mt-5 sm:mt-6 sm:flex sm:flex-row-reverse gap-3">
+                  <button
+                    @click="executeKeepAliveUpdate"
+                    type="button"
+                    class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                    :disabled="processing"
+                  >
+                    {{ processing ? 'Updating...' : 'Update' }}
+                  </button>
+                  <button
+                    @click="showKeepAliveModal = false"
+                    type="button"
+                    class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-secondary sm:mt-0 sm:w-auto"
+                    :disabled="processing"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
     <!-- Results Summary Toast -->
     <TransitionRoot
       :show="showResults"
@@ -279,6 +380,8 @@ const emit = defineEmits(['clear-selection', 'bulk-operation-complete'])
 // State
 const processing = ref(false)
 const showDeleteConfirmation = ref(false)
+const showKeepAliveModal = ref(false)
+const keepAliveValue = ref(25)
 const showResults = ref(false)
 const bulkProgress = ref({
   total: 0,
@@ -361,14 +464,130 @@ const executeBulkDelete = async () => {
   }
 }
 
-const exportSelectedConfigs = () => {
-  // TODO: Implement configuration export for selected peers
-  showToast('Configuration export feature coming soon!', 'warning')
+const exportSelectedConfigs = async () => {
+  if (props.selectedPeers.length === 0) return
+
+  try {
+    processing.value = true
+    bulkProgress.value = {
+      total: props.selectedPeers.length,
+      processed: 0
+    }
+
+    const token = localStorage.getItem('auth-token')
+    let configs = ''
+    let exportedCount = 0
+
+    for (const peer of props.selectedPeers) {
+      try {
+        const apiUrl = buildApiUrl(`/api/v1/wireguard/peers/${peer.id}/client-config`)
+        const response = await axios.get(apiUrl, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        })
+
+        if (response.data?.config) {
+          const peerLabel = peer.peer_name || `Peer ${peer.id}`
+          configs += `# --- ${peerLabel} ---\n${response.data.config}\n\n`
+          exportedCount++
+        }
+      } catch (err) {
+        console.error(`Failed to export config for peer ${peer.id}:`, err)
+      }
+
+      bulkProgress.value.processed++
+    }
+
+    if (configs) {
+      const blob = new Blob([configs], { type: 'text/plain' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `peers-export-${exportedCount}.conf`
+      anchor.click()
+      URL.revokeObjectURL(url)
+      showToast(`Exported configurations for ${exportedCount} peer${exportedCount !== 1 ? 's' : ''}`, 'success')
+    } else {
+      showToast('No configurations available for the selected peers. Private keys may not be stored.', 'warning')
+    }
+  } catch (err) {
+    console.error('Export failed:', err)
+    showToast('Configuration export failed', 'error')
+  } finally {
+    processing.value = false
+  }
 }
 
 const updateKeepAlive = () => {
-  // TODO: Implement bulk keep-alive update
-  showToast('Bulk keep-alive update feature coming soon!', 'warning')
+  keepAliveValue.value = 25
+  showKeepAliveModal.value = true
+}
+
+const executeKeepAliveUpdate = async () => {
+  if (props.selectedPeers.length === 0) return
+
+  try {
+    processing.value = true
+    bulkProgress.value = {
+      total: props.selectedPeers.length,
+      processed: 0
+    }
+
+    // Group peers by interface_id for the bulk API
+    const peersByInterface = {}
+    for (const peer of props.selectedPeers) {
+      const ifId = peer.interface_id || props.interfaceId
+      if (!peersByInterface[ifId]) peersByInterface[ifId] = []
+      peersByInterface[ifId].push({
+        id: peer.id,
+        persistent_keepalive: keepAliveValue.value
+      })
+    }
+
+    const token = localStorage.getItem('auth-token')
+    let totalSuccess = 0
+    let totalFailed = 0
+
+    for (const [interfaceId, peerList] of Object.entries(peersByInterface)) {
+      try {
+        const apiUrl = buildApiUrl(`/api/v1/vpn/interfaces/${interfaceId}/peers/bulk`)
+        const response = await axios.post(
+          apiUrl,
+          { type: 'update', peers: peerList },
+          {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            }
+          }
+        )
+        totalSuccess += response.data?.success_count || peerList.length
+        totalFailed += response.data?.failure_count || 0
+      } catch (err) {
+        console.error(`Bulk keep-alive update failed for interface ${interfaceId}:`, err)
+        totalFailed += peerList.length
+      }
+      bulkProgress.value.processed += peerList.length
+    }
+
+    showKeepAliveModal.value = false
+
+    if (totalSuccess > 0) {
+      showToast(`Updated keep-alive to ${keepAliveValue.value}s for ${totalSuccess} peer${totalSuccess !== 1 ? 's' : ''}`, 'success')
+    }
+    if (totalFailed > 0) {
+      showToast(`Failed to update ${totalFailed} peer${totalFailed !== 1 ? 's' : ''}`, 'error')
+    }
+
+    emit('bulk-operation-complete', { success_count: totalSuccess, failure_count: totalFailed })
+    clearSelection()
+  } catch (err) {
+    console.error('Keep-alive update failed:', err)
+    showToast(`Keep-alive update failed: ${err.message}`, 'error')
+  } finally {
+    processing.value = false
+  }
 }
 </script>
 

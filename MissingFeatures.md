@@ -137,44 +137,49 @@ Behoben:
 
 Differenzierende Features die Privycs von Alternativen abheben.
 
-### 3.1 Dashboard Redesign
+### 3.1 Dashboard Improvements -- ERLEDIGT
 
-**Prioritaet:** MITTEL
-**Aufwand:** 3-4 Tage
+**Status:** ABGESCHLOSSEN (v0.7.6.252, 25. Maerz 2026)
 
-**Vision:**
-- Quick-Status aller Sites auf einer interaktiven Karte (GeoIP basiert)
-- Top-5 Security Events (CrowdSec + Suricata) mit Live-Updates
-- Bandwidth-Trend (letzte 24h, 7d, 30d) aggregiert ueber alle Agents
-- Connected Clients Counter mit Trend-Indikator
-- System Health Score (Composite aus CPU, Memory, Disk, VPN Status)
-- Anpassbare Widget-Anordnung (Drag & Drop)
+Implementiert (inkrementell statt Full-Redesign):
+- Bandwidth History Chart (Upload/Download gespiegelt, 24h/7d/30d, Theme-Farben)
+- Security Events Panel mit Zeitfilter (1h/24h/7d/All), CrowdSec Decisions
+- Certificate Expiry Panel mit Fortschrittsbalken pro Domain
+- Security Badge im Header mit aktiver Ban-Anzahl
+- Bandwidth Legende mit Live-Durchschnittswerten
+- Quick Actions erweitert (Backups + Updates)
+- Backend: bandwidth history + geo API Endpoints
 
-### 3.2 API Key Management
+Offen: GeoIP-Karte (braucht mehr Sites), Widget-Anordnung, Health Score Widget
 
-**Prioritaet:** MITTEL
-**Aufwand:** 2-3 Tage
+### 3.2 API Key Management -- ERLEDIGT
 
-**Scope:**
-- Multiple API Keys pro User (nicht nur JWT Session Token)
-- Scopes: read-only, write, admin
-- Key Rotation (neuen Key generieren, alten invalidieren)
-- Usage Tracking: Requests pro Key, letzte Nutzung
-- Ablaufdatum pro Key
-- Frontend: API Key Verwaltung unter /user-settings/api-keys
+**Status:** ABGESCHLOSSEN (v0.7.6.258, 26. Maerz 2026)
 
-### 3.3 Bulk Operations
+Implementiert:
+- api_keys Tabelle mit SHA-256 Hash, Scopes, Usage Tracking, Ablaufdatum
+- Key Format: pvcs_ + 32 hex chars, Prefix fuer Anzeige
+- POST/GET/DELETE /api/v1/auth/api-keys Endpoints
+- Auth Middleware erkennt pvcs_ Prefix und validiert per Hash-Lookup
+- Scopes: read, write, admin (admin nur fuer Admin-User)
+- Request Counter und Last-Used Tracking
+- Soft-Delete via revoked_at (Audit Trail bleibt)
 
-**Prioritaet:** MITTEL
-**Aufwand:** 2 Tage
+Offen: Frontend UI unter /user-settings/api-keys
 
-**Scope:**
-- Multi-Select in Peer/Client Listen
-- Bulk Enable/Disable Peers
-- Bulk Assign User zu Peers
-- Bulk Delete mit Confirmation
-- Bulk Export Configs als ZIP (alle ausgewaehlten Peers)
-- Bulk MTU Discovery (alle ausgewaehlten Peers)
+### 3.3 Bulk Operations -- ERLEDIGT
+
+**Status:** ABGESCHLOSSEN (v0.7.6.258, 26. Maerz 2026)
+
+Implementiert (Backend existierte bereits, Frontend-Stubs ausgefuellt):
+- Multi-Select Checkboxes in Peer-Tabellen (Clients + Exit Points)
+- Floating Bulk Action Bar mit Slide-Up Animation
+- Bulk Delete mit Confirmation und Progress
+- Bulk Export Configs (pro Peer Download + Concatenation)
+- Bulk Keep-Alive Update mit Modal Dialog
+- MassDeleteIndicator Integration
+
+Offen: Bulk Assign User, Bulk MTU Discovery
 
 ### 3.4 Network Topology Visualisierung
 
