@@ -864,6 +864,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'Disk Cleanup' }
           },
           {
+            path: 'ldap-sync',
+            name: 'settings-ldap-sync',
+            component: () => import('@/views/settings/LDAPSyncSettings.vue'),
+            meta: { requiresAuth: true, title: 'LDAP Sync' }
+          },
+          {
             path: 'maintenance',
             name: 'settings-maintenance',
             component: () => import('@/views/settings/DatabaseMaintenance.vue'),

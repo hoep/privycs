@@ -46,7 +46,8 @@ import {
   ComputerDesktopIcon,
   ClipboardDocumentCheckIcon,
   KeyIcon,
-  TrashIcon
+  TrashIcon,
+  UsersIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -97,6 +98,12 @@ const sections = [
     name: 'Tools',
     icon: WrenchScrewdriverIcon,
     to: '/settings/tools'
+  },
+  {
+    id: 'ldap-sync',
+    name: 'LDAP Sync',
+    icon: UsersIcon,
+    to: '/settings/ldap-sync'
   },
   {
     id: 'disk-cleanup',

@@ -283,6 +283,15 @@ func (g *Gateway) InitializeGatewayAuth() error {
 		log.Printf("Passkey service initialized successfully for RPID: %s, RPOrigin: %s", rpID, rpOrigin)
 	}
 
+	// Wire up LDAP authentication callback so LDAP users authenticate via LDAP bind
+	authSvc := g.authManager.GetAuthService()
+	if authSvc != nil {
+		authSvc.ldapAuthFunc = func(email, password string) error {
+			return authenticateViaLDAP(g, email, password)
+		}
+		log.Println("LDAP authentication callback registered")
+	}
+
 	log.Println("Gateway authentication initialization completed")
 	return nil
 }

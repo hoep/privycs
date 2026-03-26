@@ -260,6 +260,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run disk cleanup schema migration
 	ensureDiskCleanupSchema(connectionPool.GetDB())
 
+	// Run LDAP sync schema migration
+	ensureLDAPSyncSchema(connectionPool.GetDB())
+
 	// Initialize Health Monitor for agent/VPN/certificate monitoring
 	gateway.healthMonitor = NewHealthMonitor(
 		func() *sql.DB { return connectionPool.GetDB() },

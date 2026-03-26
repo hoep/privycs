@@ -15,7 +15,8 @@ func (as *AuthService) GetUserByEmail(email string) (*User, error) {
 	query := `
 		SELECT id, email, password_hash, role, first_name, last_name, avatar, is_active,
 		       mfa_enabled, totp_enabled, passkey_enabled, last_login_at, failed_attempts,
-		       locked_until, password_changed_at, created_at, updated_at
+		       locked_until, password_changed_at, created_at, updated_at,
+		       COALESCE(ldap_source, false) as ldap_source, COALESCE(ldap_dn, '') as ldap_dn
 		FROM users
 		WHERE email = $1
 	`
@@ -29,6 +30,7 @@ func (as *AuthService) GetUserByEmail(email string) (*User, error) {
 		&user.MFAEnabled, &user.TOTPEnabled, &user.PasskeyEnabled,
 		&lastLogin, &user.FailedAttempts, &lockedUntil, &passwordChangedAt,
 		&user.CreatedAt, &user.UpdatedAt,
+		&user.LDAPSource, &user.LDAPDN,
 	)
 
 	if err != nil {
@@ -69,7 +71,8 @@ func (as *AuthService) GetUserByID(userID string) (*User, error) {
 	query := `
 		SELECT id, email, password_hash, role, first_name, last_name, avatar, is_active,
 		       mfa_enabled, totp_enabled, passkey_enabled, last_login_at, failed_attempts,
-		       locked_until, password_changed_at, created_at, updated_at
+		       locked_until, password_changed_at, created_at, updated_at,
+		       COALESCE(ldap_source, false) as ldap_source, COALESCE(ldap_dn, '') as ldap_dn
 		FROM users
 		WHERE id = $1
 	`
@@ -83,6 +86,7 @@ func (as *AuthService) GetUserByID(userID string) (*User, error) {
 		&user.MFAEnabled, &user.TOTPEnabled, &user.PasskeyEnabled,
 		&lastLogin, &user.FailedAttempts, &lockedUntil, &passwordChangedAt,
 		&user.CreatedAt, &user.UpdatedAt,
+		&user.LDAPSource, &user.LDAPDN,
 	)
 
 	if err != nil {

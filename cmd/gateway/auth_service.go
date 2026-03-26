@@ -14,9 +14,10 @@ import (
 
 // AuthService handles all authentication operations
 type AuthService struct {
-	getDB     func() *sql.DB // Function to get database connection from pool
-	jwtSecret []byte
-	config    *AuthConfig
+	getDB        func() *sql.DB // Function to get database connection from pool
+	jwtSecret    []byte
+	config       *AuthConfig
+	ldapAuthFunc func(email, password string) error // Optional LDAP authentication callback
 }
 
 // AuthConfig contains authentication configuration
@@ -69,6 +70,8 @@ type User struct {
 	PasswordChangedAt *time.Time `json:"password_changed_at"`
 	CreatedAt         time.Time  `json:"created_at"`
 	UpdatedAt         time.Time  `json:"updated_at"`
+	LDAPSource        bool       `json:"ldap_source"`
+	LDAPDN            string     `json:"ldap_dn,omitempty"`
 }
 
 // LoginRequest represents a login request
@@ -171,19 +174,33 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 		}, nil
 	}
 
-	// Verify password
-	if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
-		// Increment failed attempts
-		_ = as.IncrementFailedAttempts(user.ID)
-		as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid password")
-		return &LoginResponse{
-			Success: false,
-			Message: "Invalid credentials",
-		}, nil
-	}
+	// LDAP authentication: if user is LDAP-sourced, authenticate via LDAP bind
+	if user.LDAPSource && as.ldapAuthFunc != nil {
+		if err := as.ldapAuthFunc(req.Email, req.Password); err != nil {
+			_ = as.IncrementFailedAttempts(user.ID)
+			as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "LDAP authentication failed")
+			return &LoginResponse{
+				Success: false,
+				Message: "Invalid credentials",
+			}, nil
+		}
+		// LDAP auth succeeded -- skip bcrypt, reset failed attempts and continue
+		_ = as.ResetFailedAttempts(user.ID)
+	} else {
+		// Standard password verification via bcrypt
+		if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
+			// Increment failed attempts
+			_ = as.IncrementFailedAttempts(user.ID)
+			as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid password")
+			return &LoginResponse{
+				Success: false,
+				Message: "Invalid credentials",
+			}, nil
+		}
 
-	// Reset failed attempts on successful password verification
-	_ = as.ResetFailedAttempts(user.ID)
+		// Reset failed attempts on successful password verification
+		_ = as.ResetFailedAttempts(user.ID)
+	}
 
 	// Check if any MFA method is enabled - Intelligent Authentication Hierarchy
 	if user.TOTPEnabled || user.PasskeyEnabled {

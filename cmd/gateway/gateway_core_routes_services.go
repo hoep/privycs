@@ -201,6 +201,19 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunDiskCleanup))).Methods("POST", "OPTIONS")
 	log.Println("Disk cleanup API endpoints registered")
 
+	// LDAP Sync API endpoints
+	router.HandleFunc("/api/v1/settings/ldap",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPConfig))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/settings/ldap",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateLDAPConfig))).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/settings/ldap/test",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTestLDAPConnection))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/settings/ldap/sync",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerLDAPSync))).Methods("POST", "OPTIONS")
+	router.HandleFunc("/api/v1/settings/ldap/status",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPSyncStatus))).Methods("GET", "OPTIONS")
+	log.Println("LDAP sync API endpoints registered")
+
 	// Dashboard API endpoints
 	router.HandleFunc("/api/v1/metrics/bandwidth/history",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))).Methods("GET", "OPTIONS")

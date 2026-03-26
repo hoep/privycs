@@ -56,6 +56,11 @@ func (bs *BackupScheduler) loop() {
 		case <-bs.shutdown:
 			return
 		case now := <-ticker.C:
+			// Run scheduled LDAP sync check every 60 seconds
+			if bs.gateway != nil {
+				go runScheduledLDAPSync(bs.gateway)
+			}
+
 			config := bs.getConfig()
 			if !config.enabled {
 				continue
