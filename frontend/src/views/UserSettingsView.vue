@@ -1551,6 +1551,81 @@
           <NotificationThresholds />
         </div>
 
+        <!-- API Keys Tab -->
+        <div v-if="activeTab === 'api-keys'" class="space-y-6">
+          <div class="card">
+            <div class="px-6 py-5 border-b border-border">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                  <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
+                    <KeyIcon class="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h2 class="text-lg font-semibold text-text">API Keys</h2>
+                    <p class="text-sm text-text-secondary">Manage API keys for programmatic access to the Privycs API</p>
+                  </div>
+                </div>
+                <button @click="showCreateKeyModal = true"
+                  class="inline-flex items-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors">
+                  <PlusIcon class="h-4 w-4 mr-2" />
+                  Create Key
+                </button>
+              </div>
+            </div>
+
+            <!-- Key List -->
+            <div v-if="apiKeysLoading" class="flex items-center justify-center py-12">
+              <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
+            </div>
+
+            <div v-else-if="apiKeys.length === 0" class="text-center py-12 px-6">
+              <KeyIcon class="mx-auto h-12 w-12 text-text-tertiary" />
+              <h3 class="mt-4 text-sm font-medium text-text">No API keys</h3>
+              <p class="mt-2 text-sm text-text-secondary">Create an API key to authenticate programmatic requests.</p>
+            </div>
+
+            <div v-else class="divide-y divide-border">
+              <div v-for="key in apiKeys" :key="key.id"
+                class="px-6 py-4 flex items-center justify-between hover:bg-surface-hover transition-colors">
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-3">
+                    <span class="text-sm font-semibold text-text">{{ key.name }}</span>
+                    <code class="text-xs px-2 py-0.5 rounded-md bg-surface-secondary text-text-secondary font-mono">{{ key.prefix }}...</code>
+                    <span v-if="key.revoked_at" class="text-xs px-2 py-0.5 rounded-full bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-300">Revoked</span>
+                  </div>
+                  <div class="flex items-center gap-4 mt-1 text-xs text-text-tertiary">
+                    <span>Scopes: {{ (key.scopes || []).join(', ') || 'none' }}</span>
+                    <span>Requests: {{ key.request_count || 0 }}</span>
+                    <span v-if="key.last_used_at">Last used: {{ formatRelativeTime(key.last_used_at) }}</span>
+                    <span v-if="key.expires_at">Expires: {{ formatKeyDate(key.expires_at) }}</span>
+                  </div>
+                </div>
+                <button v-if="!key.revoked_at" @click="revokeApiKey(key)" title="Revoke this key"
+                  class="p-2 rounded-lg text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
+                  <TrashIcon class="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Newly created key display -->
+          <div v-if="newlyCreatedKey" class="card border-2 border-success-500">
+            <div class="px-6 py-5">
+              <div class="flex items-center gap-2 mb-3">
+                <CheckCircleIcon class="h-5 w-5 text-success-500" />
+                <span class="text-sm font-semibold text-text">API Key Created</span>
+              </div>
+              <p class="text-xs text-text-secondary mb-3">Copy this key now. It will not be shown again.</p>
+              <div class="flex items-center gap-2">
+                <code class="flex-1 text-sm font-mono px-3 py-2 rounded-lg bg-surface-secondary text-text border border-border select-all">{{ newlyCreatedKey }}</code>
+                <button @click="copyKeyToClipboard" class="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg transition-colors">
+                  Copy
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         </div>
       </div>
     </div>
@@ -1562,6 +1637,59 @@
       @close="showTimezoneModal = false"
       @select="onTimezoneSelect"
     />
+    <!-- Create API Key Modal -->
+    <TransitionRoot as="template" :show="showCreateKeyModal">
+      <Dialog class="relative z-50" @close="showCreateKeyModal = false">
+        <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="" leave="ease-in duration-200" leave-from="" leave-to="opacity-0">
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
+        </TransitionChild>
+        <div class="fixed inset-0 z-50 overflow-y-auto">
+          <div class="flex min-h-full items-center justify-center p-4">
+            <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+              <DialogPanel class="relative transform rounded-xl bg-surface shadow-xl transition-all sm:w-full sm:max-w-lg border border-border">
+                <div class="px-6 py-5 border-b border-border">
+                  <DialogTitle class="text-lg font-semibold text-text">Create API Key</DialogTitle>
+                  <p class="text-sm text-text-secondary mt-1">API keys provide programmatic access to the Privycs API.</p>
+                </div>
+                <div class="px-6 py-5 space-y-4">
+                  <div>
+                    <label class="block text-sm font-medium text-text-secondary mb-1">Name</label>
+                    <input v-model="newKeyName" type="text" placeholder="e.g. CI/CD Pipeline, Monitoring Script"
+                      class="w-full rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-text-secondary mb-1">Scopes</label>
+                    <div class="flex gap-3">
+                      <label v-for="scope in ['read', 'write', 'admin']" :key="scope" class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" :value="scope" v-model="newKeyScopes"
+                          class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                        <span class="text-sm text-text capitalize">{{ scope }}</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-text-secondary mb-1">Expires in (days)</label>
+                    <input v-model.number="newKeyExpiry" type="number" min="1" max="365"
+                      class="w-32 rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-primary-500" />
+                  </div>
+                </div>
+                <div class="px-6 py-4 border-t border-border flex justify-end gap-3">
+                  <button @click="showCreateKeyModal = false"
+                    class="px-4 py-2 text-sm font-medium text-text border border-border rounded-lg hover:bg-surface-hover transition-colors">
+                    Cancel
+                  </button>
+                  <button @click="createApiKey" :disabled="!newKeyName.trim()"
+                    class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 transition-colors">
+                    Create Key
+                  </button>
+                </div>
+              </DialogPanel>
+            </TransitionChild>
+          </div>
+        </div>
+      </Dialog>
+    </TransitionRoot>
+
     <!-- Password Security Check Modal -->
     <TransitionRoot as="template" :show="showPasswordModal">
       <Dialog class="relative z-50" @close="showPasswordModal = false">
@@ -2123,7 +2251,10 @@ import {
   ChevronUpDownIcon,
   GlobeAltIcon,
   CalendarIcon,
-  LanguageIcon
+  LanguageIcon,
+  KeyIcon,
+  PlusIcon,
+  TrashIcon
 } from '@heroicons/vue/24/outline'
 import { ChevronDownIcon } from '@heroicons/vue/16/solid'
 
@@ -2340,11 +2471,94 @@ const getInitialTab = () => {
 }
 const activeTab = ref(getInitialTab())
 
+// ===== API KEYS STATE =====
+const apiKeys = ref([])
+const apiKeysLoading = ref(false)
+const showCreateKeyModal = ref(false)
+const newlyCreatedKey = ref('')
+const newKeyName = ref('')
+const newKeyScopes = ref(['read'])
+const newKeyExpiry = ref(90)
+
+async function loadApiKeys() {
+  apiKeysLoading.value = true
+  try {
+    const data = await apiRequest('/api/v1/auth/api-keys')
+    apiKeys.value = data?.keys || []
+  } catch { apiKeys.value = [] }
+  finally { apiKeysLoading.value = false }
+}
+
+async function createApiKey() {
+  if (!newKeyName.value.trim()) return
+  try {
+    const data = await apiRequest('/api/v1/auth/api-keys', {
+      method: 'POST',
+      data: {
+        name: newKeyName.value.trim(),
+        scopes: newKeyScopes.value,
+        expires_in_days: newKeyExpiry.value,
+      }
+    })
+    if (data?.key) {
+      newlyCreatedKey.value = data.key
+      addToast({ type: 'success', message: 'API key created successfully' })
+      showCreateKeyModal.value = false
+      newKeyName.value = ''
+      loadApiKeys()
+    }
+  } catch (e) {
+    addToast({ type: 'error', message: 'Failed to create API key' })
+  }
+}
+
+async function revokeApiKey(key) {
+  const ok = await showConfirm('Revoke API Key', `Revoke "${key.name}" (${key.prefix}...)? This cannot be undone. Any applications using this key will lose access.`)
+  if (!ok) return
+  try {
+    await apiRequest(`/api/v1/auth/api-keys/${key.id}`, { method: 'DELETE' })
+    addToast({ type: 'success', message: 'API key revoked' })
+    loadApiKeys()
+  } catch {
+    addToast({ type: 'error', message: 'Failed to revoke key' })
+  }
+}
+
+function copyKeyToClipboard() {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(newlyCreatedKey.value)
+  } else {
+    const ta = document.createElement('textarea')
+    ta.value = newlyCreatedKey.value
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  }
+  addToast({ type: 'success', message: 'Copied to clipboard' })
+}
+
+function formatRelativeTime(ts) {
+  if (!ts) return ''
+  const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 1000)
+  if (diff < 60) return `${diff}s ago`
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
+  return `${Math.floor(diff / 86400)}d ago`
+}
+
+function formatKeyDate(ts) {
+  if (!ts) return ''
+  return new Date(ts).toLocaleDateString()
+}
+
 // Sync activeTab to URL path
 watch(activeTab, (newTab) => {
   if (newTab !== route.params.tab) {
     router.replace(`/user-settings/${newTab}`)
   }
+  // Load API keys when tab is activated
+  if (newTab === 'api-keys') loadApiKeys()
 }, { immediate: false })
 
 // Watch for URL changes (e.g., browser back/forward)
@@ -3315,6 +3529,11 @@ const userTabs = [
     id: 'notifications',
     name: 'Notifications',
     icon: BellIcon
+  },
+  {
+    id: 'api-keys',
+    name: 'API Keys',
+    icon: KeyIcon
   }
 ]
 
