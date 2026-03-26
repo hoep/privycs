@@ -45,7 +45,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { ArrowsRightLeftIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { useChartTheme } from '@/composables/useChartTheme'
@@ -215,5 +215,21 @@ async function loadData() {
   }
 }
 
-onMounted(() => loadData())
+let refreshInterval = null
+
+function setupAutoRefresh() {
+  if (refreshInterval) clearInterval(refreshInterval)
+  refreshInterval = setInterval(loadData, 60000)
+}
+
+watch(timeRange, () => setupAutoRefresh())
+
+onMounted(() => {
+  loadData()
+  setupAutoRefresh()
+})
+
+onUnmounted(() => {
+  if (refreshInterval) clearInterval(refreshInterval)
+})
 </script>
