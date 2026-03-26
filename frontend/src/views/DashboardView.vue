@@ -24,6 +24,11 @@
           <div class="flex items-center space-x-3">
             <!-- Mass Delete Indicator -->
             <MassDeleteIndicator />
+            <!-- Security badge -->
+            <div v-if="securityBadgeCount > 0" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 cursor-pointer hover:bg-error-100 dark:hover:bg-error-900/30 transition-colors" @click="router.push('/security/audit')" title="Active security events">
+              <ShieldCheckIcon class="h-4 w-4 text-error-500" />
+              <span class="text-xs font-semibold text-error-700 dark:text-error-300 tabular-nums">{{ formatSecurityCount(securityBadgeCount) }}</span>
+            </div>
             <div class="flex items-center space-x-2 text-sm text-text-secondary">
               <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
               <span>Live</span>
@@ -376,7 +381,7 @@
       <!-- Enhanced Quick Actions -->
       <div class="mb-8">
         <h3 class="text-2xl font-bold text-text mb-6">Quick Actions</h3>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
           <router-link
             to="/sites/enrollment"
             class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
@@ -430,6 +435,42 @@
             </div>
             <div class="h-1 bg-primary-500 mt-auto"></div>
           </router-link>
+
+          <router-link
+            to="/maintenance/backup"
+            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
+          >
+            <div class="p-6 flex-grow">
+              <div class="flex items-center space-x-4">
+                <div class="p-3 bg-primary-600 rounded-xl text-white">
+                  <ArchiveBoxIcon class="h-6 w-6" />
+                </div>
+                <div>
+                  <h4 class="text-lg font-semibold text-text">Backups</h4>
+                  <p class="text-sm text-text-secondary">Backup & restore</p>
+                </div>
+              </div>
+            </div>
+            <div class="h-1 bg-primary-500 mt-auto"></div>
+          </router-link>
+
+          <router-link
+            to="/settings/updates"
+            class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col"
+          >
+            <div class="p-6 flex-grow">
+              <div class="flex items-center space-x-4">
+                <div class="p-3 bg-secondary-600 rounded-xl text-white">
+                  <ArrowPathIcon class="h-6 w-6" />
+                </div>
+                <div>
+                  <h4 class="text-lg font-semibold text-text">Updates</h4>
+                  <p class="text-sm text-text-secondary">System & agent updates</p>
+                </div>
+              </div>
+            </div>
+            <div class="h-1 bg-secondary-500 mt-auto"></div>
+          </router-link>
         </div>
       </div>
 
@@ -462,6 +503,8 @@ import {
   CpuChipIcon,
   CircleStackIcon,
   BuildingOffice2Icon,
+  ArchiveBoxIcon,
+  ArrowPathIcon,
 } from '@heroicons/vue/24/outline'
 
 import RealtimeMetricsPanel from '@/components/dashboard/RealtimeMetricsPanel.vue'
@@ -503,6 +546,30 @@ const router = useRouter()
 
 // Refresh functionality
 const isRefreshing = ref(false)
+
+// Security badge count for header
+const securityBadgeCount = ref(0)
+
+function formatSecurityCount(count) {
+  if (count >= 1000000) return (count / 1000000).toFixed(1) + 'M'
+  if (count >= 1000) return (count / 1000).toFixed(1) + 'k'
+  return String(count)
+}
+
+async function loadSecurityBadge() {
+  try {
+    const agents = await apiRequest('/api/servers')
+    if (!Array.isArray(agents)) return
+    let total = 0
+    for (const agent of agents) {
+      try {
+        const resp = await apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decision-statistics`)
+        total += resp?.total_active || resp?.total_decisions || resp?.count || 0
+      } catch { /* skip */ }
+    }
+    securityBadgeCount.value = total
+  } catch { /* ignore */ }
+}
 
 // Get agentSummary from agentMetrics for the standalone VPN Status card
 const agentSummary = computed(() => agentMetrics.value?.summary?.value)
@@ -1522,6 +1589,10 @@ onMounted(() => {
 
   // Load SSL health status
   loadSSLHealth()
+
+  // Load security badge count
+  loadSecurityBadge()
+  setInterval(loadSecurityBadge, 60000)
 
   // Load per-agent latency data once servers are available
   watch(() => recentServers.value.length, (len) => {

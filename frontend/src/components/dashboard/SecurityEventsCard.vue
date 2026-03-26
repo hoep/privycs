@@ -97,7 +97,7 @@ import { apiRequest } from '@/config/api'
 
 const allEvents = ref([])
 const loading = ref(true)
-const selectedRange = ref('24h')
+const selectedRange = ref('1h')
 let refreshInterval = null
 
 const timeRanges = [

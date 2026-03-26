@@ -27,6 +27,19 @@
         No bandwidth data available
       </div>
       <v-chart v-else :option="chartOption" :autoresize="true" style="width:100%;height:200px" />
+      <!-- Legend with live averages -->
+      <div v-if="rxData.length" class="flex items-center justify-center gap-6 mt-3">
+        <div class="flex items-center gap-1.5">
+          <span class="h-2.5 w-2.5 rounded-full" :style="{ background: colors.tx }"></span>
+          <span class="text-xs text-text-secondary">Upload</span>
+          <span class="text-xs font-medium text-text tabular-nums">{{ avgTx }}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="h-2.5 w-2.5 rounded-full" :style="{ background: colors.rx }"></span>
+          <span class="text-xs text-text-secondary">Download</span>
+          <span class="text-xs font-medium text-text tabular-nums">{{ avgRx }}</span>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -157,6 +170,18 @@ const chartOption = computed(() => ({
   animationDuration: 300,
   animationEasing: 'cubicOut',
 }))
+
+const avgTx = computed(() => {
+  if (!txData.value.length) return '--'
+  const avg = txData.value.reduce((s, v) => s + v, 0) / txData.value.length
+  return formatBandwidth(avg)
+})
+
+const avgRx = computed(() => {
+  if (!rxData.value.length) return '--'
+  const avg = rxData.value.reduce((s, v) => s + Math.abs(v), 0) / rxData.value.length
+  return formatBandwidth(avg)
+})
 
 async function loadData() {
   loading.value = true

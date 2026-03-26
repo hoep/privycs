@@ -34,7 +34,7 @@
         </div>
         <div class="flex items-center justify-between mt-2">
           <span class="text-xs text-text-tertiary">Issuer: {{ cert.issuer || 'Unknown' }}</span>
-          <span v-if="cert.autoRenewal" class="text-xs text-emerald-500 font-medium">Auto-renew</span>
+          <span v-if="cert.autoRenewal" class="text-xs text-success-500 font-medium">Auto-renew</span>
         </div>
       </div>
 
