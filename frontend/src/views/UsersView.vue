@@ -83,6 +83,19 @@
               <DevicePhoneMobileIcon class="h-4 w-4" />
               <span>Devices</span>
             </button>
+            <button
+              @click="activeTab = 'ldap'"
+              :class="[
+                activeTab === 'ldap'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
+                  : 'text-text-secondary hover:text-text',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'ldap' && 'bg-primary-50 dark:bg-primary-900/20'
+              ]"
+            >
+              <Square3Stack3DIcon class="h-4 w-4" />
+              <span>AD/LDAP</span>
+            </button>
           </nav>
         </div>
       </div>
@@ -1105,6 +1118,105 @@
       </div>
       </div>
       <!-- End Devices Tab -->
+
+      <!-- AD/LDAP Tab -->
+      <div v-show="activeTab === 'ldap'">
+        <LDAPSyncSettings />
+
+        <!-- Synced Users Table -->
+        <div class="mt-8">
+          <div class="bg-surface rounded-xl shadow-sm border border-border">
+            <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-semibold text-text">Synced Users</h3>
+                <p class="text-xs text-text-secondary mt-0.5">Users imported from LDAP / Active Directory</p>
+              </div>
+              <div class="flex items-center space-x-2">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
+                  {{ ldapUsers.length }} synced
+                </span>
+                <button @click="fetchLdapUsers" class="p-1.5 rounded-lg text-text-secondary hover:text-text hover:bg-surface-hover transition-colors" title="Refresh">
+                  <ArrowPathIcon class="h-4 w-4" :class="{ 'animate-spin': loadingLdapUsers }" />
+                </button>
+              </div>
+            </div>
+
+            <div v-if="loadingLdapUsers" class="flex items-center justify-center py-12">
+              <ArrowPathIcon class="h-6 w-6 animate-spin text-text-tertiary" />
+            </div>
+
+            <div v-else-if="ldapUsers.length === 0" class="px-6 py-12 text-center">
+              <Square3Stack3DIcon class="mx-auto h-10 w-10 text-text-tertiary" />
+              <p class="mt-3 text-sm text-text-secondary">No LDAP-synced users yet</p>
+              <p class="mt-1 text-xs text-text-tertiary">Configure and run a sync to import users from your directory</p>
+            </div>
+
+            <div v-else class="overflow-x-auto">
+              <table class="min-w-full divide-y divide-border">
+                <thead class="bg-surface-secondary">
+                  <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:text-text" @click="toggleLdapSort('name')">
+                      <div class="flex items-center space-x-1">
+                        <span>Name</span>
+                        <ChevronUpDownIcon v-if="ldapSortColumn !== 'name'" class="h-3.5 w-3.5" />
+                        <ChevronUpIcon v-else-if="ldapSortOrder === 'asc'" class="h-3.5 w-3.5" />
+                        <ChevronDownIcon v-else class="h-3.5 w-3.5" />
+                      </div>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:text-text" @click="toggleLdapSort('email')">
+                      <div class="flex items-center space-x-1">
+                        <span>Email</span>
+                        <ChevronUpDownIcon v-if="ldapSortColumn !== 'email'" class="h-3.5 w-3.5" />
+                        <ChevronUpIcon v-else-if="ldapSortOrder === 'asc'" class="h-3.5 w-3.5" />
+                        <ChevronDownIcon v-else class="h-3.5 w-3.5" />
+                      </div>
+                    </th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Role</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">LDAP DN</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:text-text" @click="toggleLdapSort('updated_at')">
+                      <div class="flex items-center space-x-1">
+                        <span>Last Sync</span>
+                        <ChevronUpDownIcon v-if="ldapSortColumn !== 'updated_at'" class="h-3.5 w-3.5" />
+                        <ChevronUpIcon v-else-if="ldapSortOrder === 'asc'" class="h-3.5 w-3.5" />
+                        <ChevronDownIcon v-else class="h-3.5 w-3.5" />
+                      </div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                  <tr v-for="u in sortedLdapUsers" :key="u.id" class="hover:bg-surface-hover transition-colors">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <div class="flex items-center space-x-3">
+                        <UserAvatar :user="u" size="sm" />
+                        <div>
+                          <div class="text-sm font-medium text-text">{{ u.first_name }} {{ u.last_name }}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ u.email }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <span :class="[
+                        u.role === 'admin' ? 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300' : 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300',
+                        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium'
+                      ]">{{ u.role }}</span>
+                    </td>
+                    <td class="px-6 py-4 text-xs text-text-tertiary font-mono max-w-xs truncate" :title="u.ldap_dn">{{ u.ldap_dn || '-' }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                      <span :class="[
+                        u.status === 'active' ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300' : 'bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-300',
+                        'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium'
+                      ]">{{ u.status || 'active' }}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ formatRelativeTime(u.updated_at) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- End AD/LDAP Tab -->
     </div>
 
     <!-- Add User Modal -->
@@ -1599,6 +1711,7 @@ import { Menu, MenuButton, MenuItem, MenuItems, TransitionRoot, Dialog, DialogPa
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
+import LDAPSyncSettings from '@/views/settings/LDAPSyncSettings.vue'
 import {
   UserGroupIcon,
   CheckCircleIcon,
@@ -1626,7 +1739,8 @@ import {
   DevicePhoneMobileIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CommandLineIcon
+  CommandLineIcon,
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 
 interface User {
@@ -1677,8 +1791,8 @@ const sortOrder = ref<'asc' | 'desc' | null>(null)
 // Active tab (URL-synced via child route path)
 const route = useRoute()
 const router = useRouter()
-const userPathToTab: Record<string, string> = { 'list': 'users', 'groups': 'groups', 'devices': 'devices' }
-const userTabToPath: Record<string, string> = { 'users': 'list', 'groups': 'groups', 'devices': 'devices' }
+const userPathToTab: Record<string, string> = { 'list': 'users', 'groups': 'groups', 'devices': 'devices', 'ldap': 'ldap' }
+const userTabToPath: Record<string, string> = { 'users': 'list', 'groups': 'groups', 'devices': 'devices', 'ldap': 'ldap' }
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return userPathToTab[segment] || 'users'
@@ -2525,5 +2639,85 @@ const getOAuthProviderDisplayName = (providerType: string) => {
   }
   return names[providerType] || 'OAuth'
 }
+
+// ============================================================================
+// AD/LDAP Tab - Synced Users
+// ============================================================================
+
+const ldapUsers = ref<any[]>([])
+const loadingLdapUsers = ref(false)
+const ldapSortColumn = ref<string | null>(null)
+const ldapSortOrder = ref<'asc' | 'desc'>('asc')
+
+const fetchLdapUsers = async () => {
+  loadingLdapUsers.value = true
+  try {
+    const url = buildApiUrl('/api/v1/users?ldap_source=true')
+    const data = await apiRequest(url)
+    if (data && data.success) {
+      ldapUsers.value = (data.data || data.users || []).filter((u: any) => u.ldap_source)
+    } else {
+      ldapUsers.value = []
+    }
+  } catch {
+    ldapUsers.value = []
+  } finally {
+    loadingLdapUsers.value = false
+  }
+}
+
+const toggleLdapSort = (column: string) => {
+  if (ldapSortColumn.value === column) {
+    ldapSortOrder.value = ldapSortOrder.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    ldapSortColumn.value = column
+    ldapSortOrder.value = 'asc'
+  }
+}
+
+const sortedLdapUsers = computed(() => {
+  if (!ldapSortColumn.value) return ldapUsers.value
+  const col = ldapSortColumn.value
+  const order = ldapSortOrder.value === 'asc' ? 1 : -1
+  return [...ldapUsers.value].sort((a, b) => {
+    let valA = ''
+    let valB = ''
+    if (col === 'name') {
+      valA = `${a.first_name || ''} ${a.last_name || ''}`.toLowerCase()
+      valB = `${b.first_name || ''} ${b.last_name || ''}`.toLowerCase()
+    } else {
+      valA = String(a[col] || '').toLowerCase()
+      valB = String(b[col] || '').toLowerCase()
+    }
+    return valA < valB ? -order : valA > valB ? order : 0
+  })
+})
+
+const formatRelativeTime = (dateStr: string | null) => {
+  if (!dateStr) return 'Never'
+  try {
+    const d = new Date(dateStr)
+    const now = new Date()
+    const diff = now.getTime() - d.getTime()
+    const seconds = Math.floor(diff / 1000)
+    if (seconds < 60) return 'Just now'
+    const minutes = Math.floor(seconds / 60)
+    if (minutes < 60) return `${minutes}m ago`
+    const hours = Math.floor(minutes / 60)
+    if (hours < 24) return `${hours}h ago`
+    const days = Math.floor(hours / 24)
+    if (days < 30) return `${days}d ago`
+    return d.toLocaleDateString()
+  } catch {
+    return dateStr
+  }
+}
+
+// Fetch LDAP users when switching to the ldap tab
+watch(activeTab, (newTab) => {
+  if (newTab === 'ldap' && ldapUsers.value.length === 0) {
+    fetchLdapUsers()
+  }
+})
 
 </script>

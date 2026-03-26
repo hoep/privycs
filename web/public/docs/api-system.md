@@ -1144,3 +1144,164 @@ Soft-revokes the key (sets `revoked_at`). The key remains visible for audit purp
 curl -X DELETE "YOUR_API_URL/api/v1/auth/api-keys/KEY_UUID" \
   -H "Authorization: Bearer YOUR_TOKEN"
 ```
+
+---
+
+## LDAP Sync
+
+Endpoints for managing LDAP / Active Directory synchronization settings.
+
+---
+
+### Get LDAP Configuration
+
+`GET /api/v1/settings/ldap` **Auth**
+
+Returns the current LDAP sync configuration. The bind password is never returned in the response; instead a `has_password` boolean indicates whether one is stored.
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/settings/ldap" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "config": {
+    "enabled": true,
+    "server_url": "ldaps://dc.example.com:636",
+    "bind_dn": "CN=svc-privycs,OU=Service Accounts,DC=example,DC=com",
+    "has_password": true,
+    "base_dn": "OU=Users,DC=example,DC=com",
+    "search_filter": "(objectClass=user)",
+    "username_attr": "sAMAccountName",
+    "email_attr": "mail",
+    "firstname_attr": "givenName",
+    "lastname_attr": "sn",
+    "group_filter_enabled": true,
+    "group_dn": "CN=VPN-Users,OU=Groups,DC=example,DC=com",
+    "admin_group_dn": "CN=VPN-Admins,OU=Groups,DC=example,DC=com",
+    "default_role": "user",
+    "sync_interval_hours": 6,
+    "auto_sync_enabled": true,
+    "use_tls": true,
+    "skip_tls_verify": false
+  }
+}
+```
+
+---
+
+### Update LDAP Configuration
+
+`PUT /api/v1/settings/ldap` **Auth**
+
+Save or update the LDAP sync configuration. The `bind_password` field is optional -- omit it to keep the existing stored password.
+
+```bash
+curl -X PUT "YOUR_API_URL/api/v1/settings/ldap" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "enabled": true,
+    "server_url": "ldaps://dc.example.com:636",
+    "bind_dn": "CN=svc-privycs,OU=Service Accounts,DC=example,DC=com",
+    "bind_password": "s3cret",
+    "base_dn": "OU=Users,DC=example,DC=com",
+    "search_filter": "(objectClass=user)",
+    "username_attr": "sAMAccountName",
+    "email_attr": "mail",
+    "firstname_attr": "givenName",
+    "lastname_attr": "sn",
+    "default_role": "user",
+    "sync_interval_hours": 6,
+    "auto_sync_enabled": true,
+    "use_tls": true,
+    "skip_tls_verify": false
+  }'
+```
+
+---
+
+### Test LDAP Connection
+
+`POST /api/v1/settings/ldap/test` **Auth**
+
+Test connectivity to the configured LDAP server. Performs a bind with the provided (or stored) credentials and a base-scope search.
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/settings/ldap/test" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "server_url": "ldaps://dc.example.com:636",
+    "bind_dn": "CN=svc-privycs,OU=Service Accounts,DC=example,DC=com",
+    "bind_password": "s3cret",
+    "use_tls": true,
+    "skip_tls_verify": false,
+    "base_dn": "OU=Users,DC=example,DC=com"
+  }'
+```
+
+**Response (success):**
+```json
+{
+  "success": true,
+  "message": "Connection successful"
+}
+```
+
+**Response (failure):**
+```json
+{
+  "success": false,
+  "message": "LDAP Result Code 49 \"Invalid Credentials\""
+}
+```
+
+---
+
+### Trigger Manual Sync
+
+`POST /api/v1/settings/ldap/sync` **Auth**
+
+Trigger an immediate LDAP sync. The sync runs in the background; poll the status endpoint to track progress.
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/settings/ldap/sync" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "LDAP sync triggered"
+}
+```
+
+---
+
+### Get Sync Status
+
+`GET /api/v1/settings/ldap/status` **Auth**
+
+Returns the current sync status including last sync time, result, and any error message.
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/settings/ldap/status" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "status": {
+    "sync_running": false,
+    "last_sync_at": "2026-03-26T10:30:00Z",
+    "last_sync_result": "success",
+    "last_sync_error": ""
+  }
+}

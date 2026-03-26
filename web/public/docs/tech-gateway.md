@@ -547,3 +547,41 @@ API keys provide stateless authentication for programmatic access. Keys use the 
 6. `last_used_at` and `request_count` updated asynchronously
 
 All existing endpoints work automatically with API keys -- no per-endpoint changes needed.
+
+---
+
+## LDAP / Active Directory Sync
+
+The gateway includes a built-in LDAP sync engine that connects to Active Directory or any LDAP-compliant directory server and imports user accounts into the local database.
+
+### Architecture
+
+LDAP sync runs inside the gateway process. No external service is required.
+
+- **Configuration** is stored in the `ldap_config` database table (one row, upserted on save). The bind password is encrypted at rest using AES-256-GCM via the gateway's encryption service.
+- **Sync execution** connects to the configured LDAP server, performs a subtree search from the configured base DN, and upserts each matched entry into the `users` table with `ldap_source = true`.
+- **Auto-sync** is managed by a background ticker goroutine that fires at the configured interval. It checks `auto_sync_enabled` and `sync_interval_hours` from the stored configuration.
+- **Status tracking** records `last_sync_at`, `last_sync_result`, and `last_sync_error` in the configuration row so the UI can display sync health.
+
+### Authentication Flow
+
+When a user with `ldap_source = true` logs in:
+
+1. The `/api/v1/auth/login` handler detects the LDAP flag on the user record.
+2. Instead of comparing a local bcrypt hash, the gateway performs an LDAP bind with the user's DN and the submitted password.
+3. If the bind succeeds, a JWT is issued normally. If it fails, the login is rejected.
+4. Local users and OAuth users with the same email are never converted to LDAP users.
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `ldap_sync_api.go` | HTTP handlers for `/api/v1/settings/ldap`, `/api/v1/settings/ldap/test`, `/api/v1/settings/ldap/sync`, `/api/v1/settings/ldap/status` |
+| `ldap_sync_service.go` | LDAP connection, search, user upsert, and auto-sync ticker |
+| `ldap_auth.go` | LDAP bind authentication at login time |
+
+### Group Filtering and Role Mapping
+
+- When **group filter** is enabled, only users who are members of the configured group DN are imported.
+- Members of the **admin group DN** receive the `admin` role; all others receive the configured default role.
+- Group membership is resolved via the `memberOf` attribute on each user entry.

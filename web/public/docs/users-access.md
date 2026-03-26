@@ -177,3 +177,38 @@ Users can manage their own profile at **User Settings**:
 | **Passkeys** | Register/remove WebAuthn keys |
 | **OAuth** | Link/unlink OAuth providers |
 | **Sessions** | View and revoke active sessions |
+
+---
+
+## LDAP / Active Directory Sync
+
+Navigate to **Users > AD/LDAP**.
+
+### Overview
+
+The AD/LDAP tab lets you connect Privycs to a Microsoft Active Directory or any LDAP-compliant directory server. Once configured, user accounts are imported automatically on a schedule. LDAP-sourced users authenticate directly against the directory -- no local password is stored.
+
+### Setup Steps
+
+1. Open **Users > AD/LDAP**
+2. Enable LDAP Sync
+3. Enter your directory server URL (e.g. `ldaps://dc.example.com:636`)
+4. Enter the bind DN and password for a read-only service account
+5. Configure the search base DN and filter for your environment
+6. Optionally enable group filtering to restrict which users are imported
+7. Set role mapping: choose a default role and an admin group DN
+8. Click **Test Connection** to verify connectivity
+9. Click **Save Settings** to persist the configuration
+10. Click **Sync Now** to perform the first import
+
+### Synced Users
+
+The bottom section of the AD/LDAP tab shows a table of all users imported from the directory. Columns include name, email, assigned role, the LDAP distinguished name, account status, and last sync timestamp.
+
+### Authentication
+
+LDAP users authenticate via LDAP bind at login. Privycs connects to the directory server and verifies the submitted password directly. If the directory is unreachable, LDAP users cannot log in. Local and OAuth users are unaffected.
+
+### Auto-Sync
+
+When auto-sync is enabled, the gateway runs the import on a configurable schedule (1, 3, 6, 12, or 24 hours). New directory entries are created as users; removed entries are deactivated. The sync status panel shows the last run time and result.

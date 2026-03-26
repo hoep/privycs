@@ -593,7 +593,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/users/list'
   },
   {
-    path: '/users/:tab(list|groups|devices)',
+    path: '/users/:tab(list|groups|devices|ldap)',
     name: 'Users',
     component: () => import('@/views/UsersView.vue'),
     meta: {
@@ -864,12 +864,6 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'Disk Cleanup' }
           },
           {
-            path: 'ldap-sync',
-            name: 'settings-ldap-sync',
-            component: () => import('@/views/settings/LDAPSyncSettings.vue'),
-            meta: { requiresAuth: true, title: 'LDAP Sync' }
-          },
-          {
             path: 'maintenance',
             name: 'settings-maintenance',
             component: () => import('@/views/settings/DatabaseMaintenance.vue'),
@@ -908,6 +902,11 @@ const routes: RouteRecordRaw[] = [
         ]
       }
     ]
+  },
+  // Legacy redirect - LDAP sync moved to /users/ldap
+  {
+    path: '/settings/ldap-sync',
+    redirect: '/users/ldap'
   },
   // User Settings (for user dropdown)
   {

@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'ldap-ad-sync',
+    title: 'LDAP and Active Directory Sync: Enterprise User Management for Your VPN Platform',
+    date: '2026-03-26',
+    category: 'Identity',
+    readTime: '8 min',
+    excerpt: 'Connect Privycs to Microsoft Active Directory or Univention Corporate Server and import user accounts automatically. LDAP-sourced users authenticate directly against the directory -- no local passwords, no CSV imports, no drift between your directory and your VPN access list.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'disk-cleanup-api-keys',
     title: 'Disk Cleanup, API Keys, and the Small Things That Keep a Platform Running',
     date: '2026-03-26',

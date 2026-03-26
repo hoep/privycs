@@ -463,3 +463,56 @@ def verify_signature(payload_body, secret, signature_header):
 ### Email Setup
 
 Email notifications use the SMTP configuration from **Settings > Email**. See [Email Settings](#email-settings) above. Once SMTP is configured and working, the Email channel appears in the notification settings with the same per-category toggles as the other channels.
+
+---
+
+## LDAP / Active Directory Sync
+
+**Route**: Users > AD/LDAP
+
+Synchronize user accounts from an LDAP or Active Directory server. LDAP-sourced users authenticate directly against the directory server at login.
+
+### Connection Settings
+
+| Setting | Description |
+|---------|-------------|
+| **Server URL** | LDAP server address: `ldaps://dc.example.com:636` or `ldap://dc.example.com:389` |
+| **Bind DN** | Service account Distinguished Name |
+| **Bind Password** | Service account password (encrypted at rest) |
+| **Use TLS** | Enable StartTLS for `ldap://` connections |
+| **Skip TLS Verify** | Skip certificate validation (not recommended for production) |
+
+### Search Configuration
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| **Base DN** | | Starting point for user search (e.g. `OU=Users,DC=example,DC=com`) |
+| **Search Filter** | `(objectClass=user)` | LDAP filter to select users |
+| **Username Attribute** | `sAMAccountName` | AD/LDAP attribute for username |
+| **Email Attribute** | `mail` | Attribute for email address |
+| **First Name Attribute** | `givenName` | Attribute for first name |
+| **Last Name Attribute** | `sn` | Attribute for last name |
+
+### Role Mapping
+
+| Setting | Description |
+|---------|-------------|
+| **Default Role** | Role assigned to synced users (usually `user`) |
+| **Admin Group DN** | Members of this group get `admin` role |
+| **Group DN** | Only sync members of this group (optional) |
+| **Enable Group Filter** | Restrict sync to group members only |
+
+### Sync Schedule
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| **Enable Auto-Sync** | On | Automatically sync on a schedule |
+| **Sync Interval** | 6 hours | How often to run the sync (1, 3, 6, 12, or 24 hours) |
+
+### Authentication
+
+LDAP-sourced users authenticate via LDAP bind at login -- Privycs connects to the directory and verifies the password directly. No local password hash is stored. Existing local and OAuth users with the same email are never overwritten.
+
+### Synced Users Table
+
+The AD/LDAP tab also shows a table of all users imported from the directory with columns for name, email, role, LDAP DN, status (active/inactive), and last sync time. Use the refresh button to reload the list after a sync.
