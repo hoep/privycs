@@ -127,15 +127,8 @@ func (s *AuthSeeder) updateExistingUser(userID, password, role, firstName, lastN
 		return fmt.Errorf("failed to update user %s: %w", userID, err)
 	}
 
-	// Get user email for logging
-	user, _ := s.authService.GetUserByID(userID)
-	email := ""
-	if user != nil {
-		email = user.Email
-	}
-
-	// Log the user update
-	s.authService.LogAuthEvent(userID, email, "user_updated", "127.0.0.1", "auth-seeder", true, "User updated by system seeder")
+	// Seeder updates are routine startup operations -- no audit log entry needed
+	// to avoid noise from every gateway restart
 
 	return nil
 }

@@ -333,20 +333,26 @@ const filteredAlerts = computed(() => {
   })
 })
 
-const totalAlerts = computed(() => alerts.value.length)
+// Agent-filtered alerts (for stat cards -- filters by agent but NOT by severity)
+const agentFilteredAlerts = computed(() => {
+  if (!selectedAgentId.value) return alerts.value
+  return alerts.value.filter(a => a.agent_id === selectedAgentId.value)
+})
 
-// Severity-based counts (from all alerts, not filtered)
+const totalAlerts = computed(() => agentFilteredAlerts.value.length)
+
+// Severity-based counts (react to agent filter, show all severities)
 const criticalAlerts = computed(() => {
-  return alerts.value.filter(a => a.severity?.toLowerCase() === 'critical').length
+  return agentFilteredAlerts.value.filter(a => a.severity?.toLowerCase() === 'critical').length
 })
 const highAlerts = computed(() => {
-  return alerts.value.filter(a => a.severity?.toLowerCase() === 'high').length
+  return agentFilteredAlerts.value.filter(a => a.severity?.toLowerCase() === 'high').length
 })
 const mediumAlerts = computed(() => {
-  return alerts.value.filter(a => a.severity?.toLowerCase() === 'medium').length
+  return agentFilteredAlerts.value.filter(a => a.severity?.toLowerCase() === 'medium').length
 })
 const lowAlerts = computed(() => {
-  return alerts.value.filter(a => a.severity?.toLowerCase() === 'low').length
+  return agentFilteredAlerts.value.filter(a => a.severity?.toLowerCase() === 'low').length
 })
 
 const activeAlerts = computed(() => {
