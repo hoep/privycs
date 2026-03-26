@@ -18,6 +18,10 @@ func (g *Gateway) HandleBandwidthHistory(w http.ResponseWriter, r *http.Request)
 	now := time.Now()
 
 	switch rangeParam {
+	case "1h":
+		since = now.Add(-1 * time.Hour)
+		table = "network_metrics_1min"
+		interval = "minute"
 	case "24h":
 		since = now.Add(-24 * time.Hour)
 		table = "network_metrics_5min"
@@ -31,7 +35,7 @@ func (g *Gateway) HandleBandwidthHistory(w http.ResponseWriter, r *http.Request)
 		table = "network_metrics_daily"
 		interval = "day"
 	default:
-		respondWithError(w, http.StatusBadRequest, "Invalid range. Use 24h, 7d, or 30d", nil)
+		respondWithError(w, http.StatusBadRequest, "Invalid range. Use 1h, 24h, 7d, or 30d", nil)
 		return
 	}
 

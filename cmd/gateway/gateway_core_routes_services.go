@@ -192,6 +192,15 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleListRemoteBackups))).Methods("GET", "OPTIONS")
 	log.Println("Backup mount API endpoints registered")
 
+	// Disk Cleanup API endpoints
+	router.HandleFunc("/api/v1/settings/disk-cleanup",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetDiskCleanup))).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/settings/disk-cleanup",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateDiskCleanup))).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/api/v1/settings/disk-cleanup/run-now",
+		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunDiskCleanup))).Methods("POST", "OPTIONS")
+	log.Println("Disk cleanup API endpoints registered")
+
 	// Dashboard API endpoints
 	router.HandleFunc("/api/v1/metrics/bandwidth/history",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))).Methods("GET", "OPTIONS")

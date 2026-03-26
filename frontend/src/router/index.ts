@@ -858,6 +858,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'Threat Intelligence' }
           },
           {
+            path: 'disk-cleanup',
+            name: 'settings-disk-cleanup',
+            component: () => import('@/views/settings/DiskCleanupSettings.vue'),
+            meta: { requiresAuth: true, title: 'Disk Cleanup' }
+          },
+          {
             path: 'maintenance',
             name: 'settings-maintenance',
             component: () => import('@/views/settings/DatabaseMaintenance.vue'),

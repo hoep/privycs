@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'disk-cleanup-api-keys',
+    title: 'Disk Cleanup, API Keys, and the Small Things That Keep a Platform Running',
+    date: '2026-03-26',
+    category: 'Platform',
+    readTime: '6 min',
+    excerpt: 'Suricata writes 3 GB of stats per day. Each deployment leaves a 500 MB backup. API keys remove the browser login from automation pipelines. This release adds the maintenance features that keep a self-hosted platform healthy without constant manual attention.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'agent-update-rollback',
     title: 'Zero-Downtime Agent Updates with Automatic Rollback',
     date: '2026-03-25',

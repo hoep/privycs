@@ -216,9 +216,32 @@ Credentials are encrypted with AES-256-GCM in the database. The mount persists a
 
 ---
 
+## Disk Cleanup
+
+**Route**: Settings > Disk Cleanup
+
+Automated cleanup of log files and deployment artifacts to prevent disk space exhaustion.
+
+### Quick Reference
+
+| Section | What you configure |
+|---------|-------------------|
+| **Disk Usage** | Current usage bar with total/used/free display |
+| **Auto-Cleanup** | Enable/disable, schedule hour (0-23), runs daily |
+| **Suricata Log Retention** | Days to keep (default: 3), stats.log max size in MB (default: 500) |
+| **OpenVPN Log Retention** | Days to keep (default: 7) |
+| **PostgreSQL Log Retention** | Days to keep (default: 7) |
+| **Web Deploy Backups** | Number of old backups to keep (default: 3) |
+| **Disk Warning Threshold** | Percentage at which a notification is sent (default: 80%) |
+| **Run Cleanup Now** | Trigger immediate cleanup |
+
+Auto-cleanup runs daily after the scheduled backup (if enabled). Cleanup results are stored and displayed on the settings page. The disk warning threshold triggers a notification through all configured notification channels when exceeded.
+
+---
+
 ## Database Maintenance
 
-**Route**: Settings > Maintenance
+**Route**: Settings > DB Maintenance
 
 | Operation | What it does | When to use |
 |-----------|-------------|-------------|

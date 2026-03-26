@@ -59,8 +59,8 @@ use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer
 
 const { themeColors, tooltipColors } = useChartTheme()
 
-const ranges = ['24h', '7d', '30d']
-const timeRange = ref('24h')
+const ranges = ['1h', '24h', '7d', '30d']
+const timeRange = ref('1h')
 const loading = ref(true)
 const timeLabels = ref([])
 const rxData = ref([])
@@ -192,12 +192,12 @@ async function loadData() {
     if (Array.isArray(points) && points.length > 0) {
       timeLabels.value = points.map(p => {
         const d = new Date(p.time)
-        if (timeRange.value === '24h') return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        if (timeRange.value === '1h' || timeRange.value === '24h') return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         return d.toLocaleDateString([], { month: 'short', day: 'numeric' })
       })
 
       // Convert cumulative bytes per bucket to bytes/sec rate
-      const bucketSeconds = timeRange.value === '30d' ? 86400 : 3600
+      const bucketSeconds = timeRange.value === '1h' ? 60 : timeRange.value === '30d' ? 86400 : 3600
       // Upload positive, Download negative (mirrored chart)
       txData.value = points.map(p => Math.round((p.tx || 0) / bucketSeconds))
       rxData.value = points.map(p => -Math.round((p.rx || 0) / bucketSeconds))

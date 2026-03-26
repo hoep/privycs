@@ -501,3 +501,49 @@ All gateway API endpoints use the centralized `respondWithError()` helper (defin
 ```
 
 This ensures CORS headers are always set (via `respondWithJSON()` which sets `Content-Type: application/json`) and clients can rely on a single error format across all 300+ endpoints.
+
+---
+
+## Disk Cleanup Service
+
+The disk cleanup service prevents disk exhaustion by automatically cleaning old log files and deployment artifacts.
+
+**Source files:**
+- `cmd/gateway/disk_cleanup_service.go` -- Cleanup execution logic
+- `cmd/gateway/disk_cleanup_api.go` -- REST API + scheduled cleanup integration
+- `cmd/gateway/disk_cleanup_migration.go` -- DB schema migration
+
+**What gets cleaned:**
+
+| Target | Method | Default Retention |
+|--------|--------|-------------------|
+| Suricata logs (eve.json, fast.log) | `find -mtime +N -delete` | 3 days |
+| Suricata stats.log | Truncate if > max size | 500 MB |
+| OpenVPN logs | `find -mtime +N -delete` | 7 days |
+| PostgreSQL logs | `find -mtime +N -delete` | 7 days |
+| Web deploy backups (/var/www/*.backup.*) | Keep N newest, delete rest | 3 backups |
+
+**Scheduling:** Runs automatically after the daily backup in `backup_scheduler.go` via `runScheduledDiskCleanup()`. Can also be triggered manually via `POST /api/v1/settings/disk-cleanup/run-now`.
+
+**Disk monitoring:** `getDiskUsage()` parses `df /` output to return total/used/free/percent. The warning threshold triggers a notification when exceeded.
+
+---
+
+## API Key Authentication
+
+API keys provide stateless authentication for programmatic access. Keys use the format `pvcs_` + 32 hex characters.
+
+**Source files:**
+- `cmd/gateway/api_key_service.go` -- Key generation, validation, CRUD
+- `cmd/gateway/api_key_api.go` -- REST API handlers
+- `cmd/gateway/api_key_migration.go` -- DB schema
+
+**Authentication flow:**
+1. Client sends `Authorization: Bearer pvcs_a1b2c3...`
+2. `RequireAuthentication()` middleware detects `pvcs_` prefix
+3. Key is hashed with SHA-256 and looked up in `api_keys` table
+4. If valid (not revoked, not expired): user data loaded via JOIN with `users` table
+5. `JWTClaims`-compatible context set for downstream handlers
+6. `last_used_at` and `request_count` updated asynchronously
+
+All existing endpoints work automatically with API keys -- no per-endpoint changes needed.

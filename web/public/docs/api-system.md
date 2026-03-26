@@ -995,3 +995,152 @@ Response:
   }
 }
 ```
+
+---
+
+## Disk Cleanup API
+
+Endpoints for managing automated disk cleanup of log files and deployment artifacts.
+
+---
+
+### Get Disk Cleanup Config
+
+Returns current cleanup settings and live disk usage.
+
+`GET /api/v1/settings/disk-cleanup` **Admin**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/settings/disk-cleanup" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "config": {
+    "suricata_days": 3,
+    "openvpn_days": 7,
+    "postgresql_days": 7,
+    "web_backups_keep": 3,
+    "suricata_stats_max_mb": 500,
+    "disk_warning_percent": 80,
+    "auto_enabled": true,
+    "auto_hour": 4,
+    "last_run": "2026-03-26T04:00:15Z",
+    "last_result": "Cleaned 12 files, freed 9.5 GB"
+  },
+  "disk": {
+    "total_gb": 94,
+    "used_gb": 41,
+    "free_gb": 49,
+    "used_percent": 46
+  }
+}
+```
+
+---
+
+### Update Disk Cleanup Config
+
+`PUT /api/v1/settings/disk-cleanup` **Admin**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `suricata_days` | integer | Days to keep Suricata logs |
+| `openvpn_days` | integer | Days to keep OpenVPN logs |
+| `postgresql_days` | integer | Days to keep PostgreSQL logs |
+| `web_backups_keep` | integer | Number of web deploy backups to keep |
+| `suricata_stats_max_mb` | integer | Max size of stats.log in MB before truncation |
+| `disk_warning_percent` | integer | Disk usage percentage to trigger warning |
+| `auto_enabled` | boolean | Enable daily auto-cleanup |
+| `auto_hour` | integer | Hour (0-23) for auto-cleanup |
+
+```bash
+curl -X PUT "YOUR_API_URL/api/v1/settings/disk-cleanup" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"suricata_days": 5, "disk_warning_percent": 85}'
+```
+
+---
+
+### Run Cleanup Now
+
+Trigger immediate disk cleanup. Runs asynchronously.
+
+`POST /api/v1/settings/disk-cleanup/run-now` **Admin**
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/settings/disk-cleanup/run-now" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+## API Key Management
+
+Endpoints for creating and managing API keys for programmatic access.
+
+---
+
+### Create API Key
+
+`POST /api/v1/auth/api-keys` **Auth**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | yes | Descriptive name for the key |
+| `scopes` | string[] | no | Permissions: `read`, `write`, `admin` |
+| `expires_in_days` | integer | no | Days until expiry (default: 90) |
+
+```bash
+curl -X POST "YOUR_API_URL/api/v1/auth/api-keys" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "CI/CD Pipeline", "scopes": ["read", "write"], "expires_in_days": 90}'
+```
+
+Response (full key shown only on creation):
+
+```json
+{
+  "success": true,
+  "key": "pvcs_a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
+  "id": "uuid",
+  "name": "CI/CD Pipeline",
+  "prefix": "pvcs_a1b",
+  "scopes": ["read", "write"],
+  "expires_at": "2026-06-24T00:00:00Z"
+}
+```
+
+Use the key as a Bearer token: `Authorization: Bearer pvcs_a1b2c3d4...`
+
+---
+
+### List API Keys
+
+`GET /api/v1/auth/api-keys` **Auth**
+
+Returns all keys for the authenticated user. Admin users see all keys.
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/auth/api-keys" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+---
+
+### Revoke API Key
+
+`DELETE /api/v1/auth/api-keys/{id}` **Auth**
+
+Soft-revokes the key (sets `revoked_at`). The key remains visible for audit purposes.
+
+```bash
+curl -X DELETE "YOUR_API_URL/api/v1/auth/api-keys/KEY_UUID" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```

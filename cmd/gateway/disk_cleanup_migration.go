@@ -1,0 +1,30 @@
+package main
+
+import (
+	"database/sql"
+	"log"
+)
+
+// ensureDiskCleanupSchema adds disk cleanup columns to server_settings
+func ensureDiskCleanupSchema(db *sql.DB) {
+	columns := []string{
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_suricata_days INTEGER DEFAULT 3",
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_openvpn_days INTEGER DEFAULT 7",
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_postgresql_days INTEGER DEFAULT 7",
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_web_backups_keep INTEGER DEFAULT 3",
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_suricata_stats_max_mb INTEGER DEFAULT 500",
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_disk_warning_percent INTEGER DEFAULT 80",
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_auto_enabled BOOLEAN DEFAULT true",
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_auto_hour INTEGER DEFAULT 4",
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_last_run TIMESTAMP WITH TIME ZONE",
+		"ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS cleanup_last_result TEXT",
+	}
+
+	for _, col := range columns {
+		if _, err := db.Exec(col); err != nil {
+			log.Printf("[DiskCleanup] Migration warning: %v", err)
+		}
+	}
+
+	log.Println("[DiskCleanup] Schema migration completed")
+}

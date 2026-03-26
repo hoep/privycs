@@ -45,7 +45,8 @@ import {
   SignalIcon,
   ComputerDesktopIcon,
   ClipboardDocumentCheckIcon,
-  KeyIcon
+  KeyIcon,
+  TrashIcon
 } from '@heroicons/vue/24/outline'
 
 const sections = [
@@ -96,6 +97,12 @@ const sections = [
     name: 'Tools',
     icon: WrenchScrewdriverIcon,
     to: '/settings/tools'
+  },
+  {
+    id: 'disk-cleanup',
+    name: 'Disk Cleanup',
+    icon: TrashIcon,
+    to: '/settings/disk-cleanup'
   },
   {
     id: 'maintenance',

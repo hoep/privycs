@@ -257,6 +257,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run API keys schema migration
 	ensureAPIKeysSchema(connectionPool.GetDB())
 
+	// Run disk cleanup schema migration
+	ensureDiskCleanupSchema(connectionPool.GetDB())
+
 	// Initialize Health Monitor for agent/VPN/certificate monitoring
 	gateway.healthMonitor = NewHealthMonitor(
 		func() *sql.DB { return connectionPool.GetDB() },
