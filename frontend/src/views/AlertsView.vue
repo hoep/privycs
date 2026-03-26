@@ -54,6 +54,33 @@
                 {{ range.label }}
               </button>
             </div>
+
+            <!-- Agent Filter -->
+            <Menu as="div" class="relative inline-block">
+              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-xs font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+                {{ selectedAgentId ? getAgentName(selectedAgentId) : 'All Agents' }}
+                <ChevronDownIcon class="-mr-1 size-4 text-text-tertiary" />
+              </MenuButton>
+              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                <MenuItems class="absolute left-0 z-10 mt-2 w-64 origin-top-left rounded-md bg-surface border border-border shadow-lg">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button @click="selectedAgentId = ''; currentPage = 1"
+                        :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
+                        All Agents
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                      <button @click="selectedAgentId = agent.id; currentPage = 1"
+                        :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
+                        {{ agent.hostname || agent.id }}
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
+
             <button
               @click="refreshAlerts"
               :disabled="isRefreshing"
@@ -153,128 +180,74 @@
           </div>
         </div>
 
-        <!-- Alerts Table -->
-        <div class="card rounded-xl shadow-sm overflow-hidden">
-          <!-- Table Header with Pagination -->
-          <div class="p-6 border-b border-border">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-lg font-semibold text-text">Security Alerts</h3>
-                <p class="mt-1 text-sm text-text-secondary">CrowdSec alerts across all agents</p>
-              </div>
-              <!-- Pagination Controls -->
-              <div v-if="totalPages > 1" class="flex items-center space-x-2">
-                <button
-                  @click="currentPage = Math.max(1, currentPage - 1)"
-                  :disabled="currentPage === 1"
-                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronLeftIcon class="h-5 w-5" />
-                </button>
-                <span class="text-sm text-text-secondary">
-                  Page {{ currentPage }} of {{ totalPages }}
-                </span>
-                <button
-                  @click="currentPage = Math.min(totalPages, currentPage + 1)"
-                  :disabled="currentPage === totalPages"
-                  class="px-2 py-1 text-sm text-text-secondary hover:text-text disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ChevronRightIcon class="h-5 w-5" />
-                </button>
-              </div>
+        <!-- Alerts Card Stream -->
+        <div class="card overflow-hidden">
+          <div class="px-6 py-4 border-b border-border flex items-center justify-between">
+            <h3 class="text-base font-semibold text-text">{{ filteredAlerts.length }} Alerts</h3>
+            <div class="flex items-center gap-2 text-sm text-text-secondary">
+              <span>{{ paginationStart }}-{{ paginationEnd }} of {{ filteredAlerts.length }}</span>
+              <button @click="currentPage--" :disabled="currentPage <= 1" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30">
+                <ChevronLeftIcon class="h-4 w-4" />
+              </button>
+              <button @click="currentPage++" :disabled="currentPage >= totalPages" class="p-1 rounded hover:bg-surface-hover disabled:opacity-30">
+                <ChevronRightIcon class="h-4 w-4" />
+              </button>
             </div>
           </div>
-
-          <div class="card rounded-xl shadow-sm overflow-hidden">
-            <table class="min-w-full divide-y divide-border">
-              <thead class="bg-surface-secondary">
-                <tr>
-                  <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Agent / IP</th>
-                  <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Scenario / Category</th>
-                  <th class="px-4 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider w-[60px]">Events</th>
-                  <th class="px-4 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider w-[120px]">Time</th>
-                  <th class="px-4 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider w-[80px]">Status</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-border">
-                <tr v-if="alerts.length === 0">
-                  <td colspan="5" class="px-6 py-12 text-center">
-                    <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-secondary" />
-                    <p class="mt-2 text-sm text-text-secondary">No security alerts in selected time range</p>
-                    <p class="text-xs text-text-secondary">All systems secure</p>
-                  </td>
-                </tr>
-                <tr v-for="alert in paginatedAlerts" :key="alert.id" class="hover:bg-surface-tertiary transition-colors">
-                  <!-- Agent / IP (2-row) -->
-                  <td class="px-4 py-3">
-                    <div class="flex items-center space-x-2">
-                      <div class="flex-shrink-0 h-6 w-6 bg-surface-tertiary rounded flex items-center justify-center">
-                        <ServerIcon class="h-3.5 w-3.5 text-text-secondary" />
-                      </div>
-                      <div class="min-w-0">
-                        <div class="text-xs font-medium text-text truncate">{{ getAgentName(alert.agent_id) }}</div>
-                        <div
-                          class="flex items-center space-x-1 cursor-pointer"
-                          @mouseenter="showTooltip($event, alert.ip_address)"
-                          @mouseleave="hideTooltip"
-                        >
-                          <FlagIcon
-                            v-if="geolocationAvailable && getGeoData(alert.ip_address)"
-                            :country-code="getGeoData(alert.ip_address)?.country_code"
-                            :show-tooltip="false"
-                            size="sm"
-                          />
-                          <code class="text-xs font-mono text-text-secondary">{{ formatIP(alert.ip_address) || 'N/A' }}</code>
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <!-- Scenario / Category (2-row) -->
-                  <td class="px-4 py-3">
-                    <div class="text-xs font-medium text-text line-clamp-1">{{ formatAlertTitle(alert) }}</div>
-                    <div class="mt-0.5">
-                      <ThreatCategoryBadge
-                        v-if="alert.threat_category_name"
-                        :domain="alert.threat_domain"
-                        :category-id="alert.threat_category_id"
-                        :category-name="alert.threat_category_name"
-                        :subcategory-id="alert.threat_subcategory_id"
-                        :subcategory-name="alert.threat_subcategory_name"
-                        :severity="alert.threat_severity"
+          <div class="divide-y divide-border max-h-[600px] overflow-y-auto">
+            <!-- Empty State -->
+            <div v-if="filteredAlerts.length === 0" class="px-6 py-12 text-center">
+              <ShieldCheckIcon class="mx-auto h-12 w-12 text-text-secondary" />
+              <p class="mt-2 text-sm text-text-secondary">No security alerts in selected time range</p>
+              <p class="text-xs text-text-secondary">All systems secure</p>
+            </div>
+            <!-- Alert Cards -->
+            <div v-for="alert in paginatedAlerts" :key="alert.id"
+              class="px-6 py-4 hover:bg-surface-hover transition-colors">
+              <div class="flex items-start gap-4">
+                <!-- Severity indicator -->
+                <div class="flex-shrink-0 mt-1">
+                  <span class="h-3 w-3 rounded-full block" :class="severityDotClass(alert.severity)" />
+                </div>
+                <!-- Content -->
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2 mb-1">
+                    <div
+                      class="flex items-center gap-1 cursor-pointer"
+                      @mouseenter="showTooltip($event, alert.ip_address)"
+                      @mouseleave="hideTooltip"
+                    >
+                      <FlagIcon
+                        v-if="geolocationAvailable && getGeoData(alert.ip_address)"
+                        :country-code="getGeoData(alert.ip_address)?.country_code"
+                        :show-tooltip="false"
+                        size="sm"
                       />
-                      <span v-else class="text-xs text-text-tertiary">{{ formatAlertReason(alert) }}</span>
+                      <span class="text-sm font-semibold text-text">{{ formatIP(alert.ip_address) || 'N/A' }}</span>
                     </div>
-                  </td>
-                  <!-- Events -->
-                  <td class="px-4 py-3 text-center">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-warning-100 dark:bg-warning-900/30 text-warning-800 dark:text-warning-300">
-                      {{ alert.events_count }}
-                    </span>
-                  </td>
-                  <!-- Time -->
-                  <td class="px-4 py-3 text-xs text-text-secondary">
-                    {{ formatDate(alert.created_at) }}
-                  </td>
-                  <!-- Status -->
-                  <td class="px-4 py-3 text-center">
-                    <span v-if="alert.simulated" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300">
-                      Sim
-                    </span>
-                    <span v-else class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-error-100 dark:bg-error-900/30 text-error-800 dark:text-error-300">
-                      Active
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Footer with entries info -->
-          <div v-if="alerts.length > 0" class="px-6 py-4 bg-surface-tertiary border-t border-border">
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-text-secondary">
-                Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, alerts.length) }} of {{ alerts.length }} alert(s)
-              </span>
+                    <span class="text-xs px-2 py-0.5 rounded-full font-medium" :class="severityBadgeClass(alert.severity)">{{ alert.severity }}</span>
+                    <span v-if="alert.events_count" class="text-xs px-2 py-0.5 rounded-full bg-surface-secondary text-text-secondary">{{ alert.events_count }} events</span>
+                    <span v-if="alert.simulated" class="text-xs px-2 py-0.5 rounded-full bg-info-100 dark:bg-info-900/30 text-info-800 dark:text-info-300">Sim</span>
+                  </div>
+                  <p class="text-sm text-text truncate">{{ formatAlertTitle(alert) }}</p>
+                  <div class="mt-0.5">
+                    <ThreatCategoryBadge
+                      v-if="alert.threat_category_name"
+                      :domain="alert.threat_domain"
+                      :category-id="alert.threat_category_id"
+                      :category-name="alert.threat_category_name"
+                      :subcategory-id="alert.threat_subcategory_id"
+                      :subcategory-name="alert.threat_subcategory_name"
+                      :severity="alert.threat_severity"
+                    />
+                    <span v-else class="text-xs text-text-tertiary">{{ formatAlertReason(alert) }}</span>
+                  </div>
+                  <div class="flex items-center gap-3 mt-1 text-xs text-text-tertiary">
+                    <span>{{ getAgentName(alert.agent_id) }}</span>
+                    <span>{{ formatDate(alert.created_at) }}</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -299,8 +272,10 @@ import {
   ServerIcon,
   ShieldCheckIcon,
   ChevronLeftIcon,
-  ChevronRightIcon
+  ChevronRightIcon,
+  ChevronDownIcon
 } from '@heroicons/vue/24/outline'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { apiRequest } from '@/config/api'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { formatIP } from '@/utils/ipFormat.js'
@@ -314,6 +289,7 @@ const agents = ref([])
 const isLoading = ref(true)
 const isRefreshing = ref(false)
 const selectedTimeRange = ref('1h')
+const selectedAgentId = ref('')
 
 // Severity filter - default: critical and high only
 const selectedSeverities = ref(['critical', 'high'])
@@ -343,14 +319,17 @@ const timeRanges = [
   { label: '1Y', value: '1y' }
 ]
 
-// Filter alerts by selected severities
+// Filter alerts by selected severities and agent
 const filteredAlerts = computed(() => {
-  if (selectedSeverities.value.length === 0) {
-    return alerts.value
-  }
   return alerts.value.filter(alert => {
-    const severity = alert.severity?.toLowerCase() || 'unknown'
-    return selectedSeverities.value.includes(severity)
+    // Agent filter
+    if (selectedAgentId.value && alert.agent_id !== selectedAgentId.value) return false
+    // Severity filter
+    if (selectedSeverities.value.length > 0) {
+      const severity = alert.severity?.toLowerCase() || 'unknown'
+      if (!selectedSeverities.value.includes(severity)) return false
+    }
+    return true
   })
 })
 
@@ -390,12 +369,32 @@ const affectedAgents = computed(() => {
 const totalEvents = computed(() => filteredAlerts.value.reduce((sum, a) => sum + (a.events_count || 0), 0))
 
 // Pagination computed properties
-const totalPages = computed(() => Math.ceil(filteredAlerts.value.length / itemsPerPage.value))
+const totalPages = computed(() => Math.max(1, Math.ceil(filteredAlerts.value.length / itemsPerPage.value)))
 const paginatedAlerts = computed(() => {
   const start = (currentPage.value - 1) * itemsPerPage.value
   const end = start + itemsPerPage.value
   return filteredAlerts.value.slice(start, end)
 })
+const paginationStart = computed(() => filteredAlerts.value.length === 0 ? 0 : ((currentPage.value - 1) * itemsPerPage.value) + 1)
+const paginationEnd = computed(() => Math.min(currentPage.value * itemsPerPage.value, filteredAlerts.value.length))
+
+function severityDotClass(severity) {
+  switch (severity?.toLowerCase()) {
+    case 'critical': return 'bg-error-500'
+    case 'high': return 'bg-warning-500'
+    case 'medium': return 'bg-warning-400'
+    default: return 'bg-primary-400'
+  }
+}
+
+function severityBadgeClass(severity) {
+  switch (severity?.toLowerCase()) {
+    case 'critical': return 'bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-300'
+    case 'high': return 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300'
+    case 'medium': return 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300'
+    default: return 'bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+  }
+}
 
 onMounted(async () => {
   await checkGeolocationStatus()
