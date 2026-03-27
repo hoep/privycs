@@ -273,6 +273,27 @@
                         ></textarea>
                       </div>
                     </div>
+
+                    <!-- Excluded Networks (net_gateway) - shown in OpenVPN mode when exclusions are configured -->
+                    <div v-if="mode === 'openvpn' && excludedIPs.trim() && result" class="mt-4">
+                      <div class="flex items-center justify-between mb-2">
+                        <h4 class="text-sm font-medium text-text">
+                          Excluded Networks (net_gateway)
+                        </h4>
+                        <span class="text-xs text-text-tertiary">
+                          {{ excludedIPs.split(',').filter(s => s.trim()).length }} networks bypass VPN
+                        </span>
+                      </div>
+                      <p class="text-xs text-warning-600 dark:text-warning-400 mb-2">
+                        These networks will be routed via the client's local gateway, bypassing the VPN tunnel.
+                      </p>
+                      <textarea
+                        :value="excludedIPs.split(',').map(s => s.trim()).filter(s => s).join('\n')"
+                        readonly
+                        rows="3"
+                        class="block w-full rounded-md px-3 py-2 text-warning-900 dark:text-warning-100 shadow-sm sm:text-sm font-mono bg-warning-100 dark:bg-warning-900/40 border-warning-300 dark:border-warning-700 resize-none"
+                      ></textarea>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -335,6 +356,7 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'apply', value: string): void
+  (e: 'apply-excluded', value: string): void
 }>()
 
 // State
@@ -474,6 +496,11 @@ const applyResult = () => {
     // For WireGuard mode, emit the result as-is (already CIDR)
     const valueToEmit = props.mode === 'openvpn' ? cidrResult.value : result.value
     emit('apply', valueToEmit)
+
+    // For OpenVPN mode, also emit excluded networks as net_gateway routes
+    if (props.mode === 'openvpn' && excludedIPs.value.trim()) {
+      emit('apply-excluded', excludedIPs.value.trim())
+    }
   }
 }
 

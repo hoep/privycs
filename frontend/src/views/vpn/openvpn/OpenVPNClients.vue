@@ -2377,6 +2377,7 @@
       mode="openvpn"
       @close="showClientPushRoutesCalculator = false"
       @apply="applyClientPushRoutes"
+      @apply-excluded="applyClientExcludedNetworks"
     />
 
     <!-- Delete Confirmation Modal -->
@@ -4179,6 +4180,11 @@ const handleEditDialogClose = () => {
 const applyClientPushRoutes = (routes) => {
   editFormData.value.push_routes = routes
   showClientPushRoutesCalculator.value = false
+}
+
+// Apply excluded networks (net_gateway) from the calculator modal
+const applyClientExcludedNetworks = (excluded) => {
+  editFormData.value.excluded_networks = excluded
 }
 
 const submitEdit = async () => {
