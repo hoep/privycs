@@ -349,6 +349,38 @@
             </div>
           </div>
 
+          <!-- OpenVPN Excluded Networks (net_gateway) -->
+          <div v-if="excludedIPs && excludedIPs.trim().length > 0 && openVPNRoutes" class="bg-surface-secondary rounded-lg border border-border p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center">
+                <div class="flex-shrink-0 h-8 w-8 rounded-lg bg-warning-100 dark:bg-warning-900/30 flex items-center justify-center">
+                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="#EA7E20">
+                    <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
+                  </svg>
+                </div>
+                <div class="ml-3">
+                  <h3 class="text-sm font-medium text-text">OpenVPN Excluded Networks (net_gateway)</h3>
+                  <p class="text-xs text-text-tertiary">These networks bypass the VPN via the client's local gateway</p>
+                </div>
+              </div>
+              <button
+                @click="copyToClipboard(openVPNExcludedRoutes)"
+                :disabled="!openVPNExcludedRoutes"
+                class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md bg-surface hover:bg-surface-tertiary border border-border text-text-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ClipboardDocumentIcon class="h-3.5 w-3.5 mr-1" />
+                Copy
+              </button>
+            </div>
+            <p class="text-xs text-warning-600 dark:text-warning-400 mb-3">
+              Add these to the client's "Excluded Networks" field. They ensure traffic to these networks
+              goes through the local gateway instead of the VPN tunnel after push-reset.
+            </p>
+            <div class="min-h-[60px] max-h-[200px] overflow-y-auto rounded-md border border-warning-300 dark:border-warning-700 bg-warning-50 dark:bg-warning-900/20 p-3 font-mono text-sm">
+              <pre class="text-warning-900 dark:text-warning-100 whitespace-pre-wrap">{{ openVPNExcludedRoutes }}</pre>
+            </div>
+          </div>
+
           <!-- WireGuard Policy Routing - Platform-specific Scripts -->
           <div v-if="excludedIPs && excludedIPs.trim().length > 0" class="bg-surface-secondary rounded-lg border border-border p-6">
             <div class="flex items-center justify-between mb-4">
@@ -605,6 +637,10 @@ const result = ref('')
 const networks = ref([])
 const error = ref('')
 const openVPNRoutes = ref('')
+const openVPNExcludedRoutes = computed(() => {
+  if (!excludedIPs.value || !excludedIPs.value.trim()) return ''
+  return excludedIPs.value.split(',').map(s => s.trim()).filter(s => s).join('\n')
+})
 
 // Cloud Services IP Fetcher state
 const selectedCloudProvider = ref('microsoft')
