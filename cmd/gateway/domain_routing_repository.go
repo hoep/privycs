@@ -20,20 +20,20 @@ import (
 
 // DomainRoutingGroup represents a group of domains routed through a VPN exit
 type DomainRoutingGroup struct {
-	ID                        int                  `json:"id"`
-	AgentID                   string               `json:"agent_id"`
-	GroupName                 string               `json:"group_name"`
-	Description               string               `json:"description"`
-	ExitProtocol              string               `json:"exit_protocol"` // wireguard, openvpn, ipsec, default
-	ExitID                    int                  `json:"exit_id"`
-	Enabled                   bool                 `json:"enabled"`
-	TemplateID                *int                 `json:"template_id,omitempty"`
-	DnsInterceptEnabled       bool                 `json:"dns_intercept_enabled"`
-	AutoResolveEnabled        bool                 `json:"auto_resolve_enabled"`
-	ConntrackDiscoveryEnabled bool                 `json:"conntrack_discovery_enabled"`
-	CreatedAt                 time.Time            `json:"created_at"`
-	UpdatedAt                 time.Time            `json:"updated_at"`
-	Rules                     []DomainRoutingRule  `json:"rules,omitempty"`
+	ID                        int                 `json:"id"`
+	AgentID                   string              `json:"agent_id"`
+	GroupName                 string              `json:"group_name"`
+	Description               string              `json:"description"`
+	ExitProtocol              string              `json:"exit_protocol"` // wireguard, openvpn, ipsec, default
+	ExitID                    int                 `json:"exit_id"`
+	Enabled                   bool                `json:"enabled"`
+	TemplateID                *int                `json:"template_id,omitempty"`
+	DnsInterceptEnabled       bool                `json:"dns_intercept_enabled"`
+	AutoResolveEnabled        bool                `json:"auto_resolve_enabled"`
+	ConntrackDiscoveryEnabled bool                `json:"conntrack_discovery_enabled"`
+	CreatedAt                 time.Time           `json:"created_at"`
+	UpdatedAt                 time.Time           `json:"updated_at"`
+	Rules                     []DomainRoutingRule `json:"rules,omitempty"`
 }
 
 // DomainRoutingRule represents a single domain pattern in a routing group
@@ -58,15 +58,15 @@ type DomainRoutingPreset struct {
 
 // DomainServiceTemplate represents a DB-backed service template with domain pool
 type DomainServiceTemplate struct {
-	ID          int                          `json:"id"`
-	Name        string                       `json:"name"`
-	DisplayName string                       `json:"display_name"`
-	Description string                       `json:"description"`
-	Icon        string                       `json:"icon"`
-	Category    string                       `json:"category"`
-	IsBuiltin   bool                         `json:"is_builtin"`
-	CreatedAt   time.Time                    `json:"created_at"`
-	UpdatedAt   time.Time                    `json:"updated_at"`
+	ID          int                           `json:"id"`
+	Name        string                        `json:"name"`
+	DisplayName string                        `json:"display_name"`
+	Description string                        `json:"description"`
+	Icon        string                        `json:"icon"`
+	Category    string                        `json:"category"`
+	IsBuiltin   bool                          `json:"is_builtin"`
+	CreatedAt   time.Time                     `json:"created_at"`
+	UpdatedAt   time.Time                     `json:"updated_at"`
 	Domains     []DomainServiceTemplateDomain `json:"domains,omitempty"`
 }
 
@@ -933,6 +933,30 @@ func GetPresetServiceGroups() []DomainRoutingPreset {
 				"sentry.io",
 			},
 			// No CIDRs: DAZN uses Akamai/AWS CDN infrastructure.
+		},
+		{
+			Name:        "lufthansa_group",
+			DisplayName: "Lufthansa Group",
+			Description: "Lufthansa, Austrian, Swiss, Brussels Airlines, Eurowings and Miles & More airline services",
+			Icon:        "globe",
+			Domains: []string{
+				"lufthansa.com",
+				"lufthansa.de",
+				"lufthansa-group.com",
+				"lh.com",
+				"miles-and-more.com",
+				"austrian.com",
+				"swiss.com",
+				"brusselsairlines.com",
+				"eurowings.com",
+				"eurowings.de",
+				"discover-airlines.com",
+			},
+			CIDRs: []string{
+				"20.101.251.232/32",  // Azure backend (shared by Lufthansa, Miles&More, Brussels, Eurowings)
+				"194.107.150.145/32", // Austrian Airlines direct
+				"146.216.3.74/32",    // Swiss direct
+			},
 		},
 	}
 }

@@ -624,25 +624,53 @@
                     <!-- Agent Selector (create only) -->
                     <div v-if="!editingGroupId">
                       <label class="block text-sm font-medium text-text mb-1">Agent</label>
-                      <select v-model="ruleForm.agentId" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-1 focus:ring-primary-500">
-                        <option value="">Select agent...</option>
-                        <option v-for="agent in agents" :key="agent.id" :value="agent.id">
-                          {{ agent.id }}
-                        </option>
-                      </select>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+                          <span>{{ ruleForm.agentId || 'Select agent...' }}</span>
+                          <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
+                            <div class="py-1">
+                              <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                                <button @click="ruleForm.agentId = agent.id"
+                                  :class="[active ? 'bg-surface-hover' : '', ruleForm.agentId === agent.id ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
+                                  {{ agent.id }}
+                                </button>
+                              </MenuItem>
+                            </div>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
                     </div>
 
                     <!-- Template Selector (create only) -->
                     <div v-if="!editingGroupId">
                       <label class="block text-sm font-medium text-text mb-1">Service Template</label>
-                      <select v-model="ruleForm.templateId" @change="onTemplateSelect" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-1 focus:ring-primary-500">
-                        <option :value="0">None (custom)</option>
-                        <option v-for="tmpl in templates" :key="tmpl.id" :value="tmpl.id"
-                          :disabled="usedTemplateIdsForAgent.has(tmpl.id)"
-                          :class="{ 'opacity-50': usedTemplateIdsForAgent.has(tmpl.id) }">
-                          {{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already assigned)' : '' }}
-                        </option>
-                      </select>
+                      <Menu as="div" class="relative">
+                        <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+                          <span>{{ ruleForm.templateId ? (templates.find(t => t.id === ruleForm.templateId)?.display_name || 'Select...') : 'None (custom)' }}</span>
+                          <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                        </MenuButton>
+                        <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                          <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
+                            <div class="py-1">
+                              <MenuItem v-slot="{ active }">
+                                <button @click="ruleForm.templateId = 0; onTemplateSelect()"
+                                  :class="[active ? 'bg-surface-hover' : '', ruleForm.templateId === 0 ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
+                                  None (custom)
+                                </button>
+                              </MenuItem>
+                              <MenuItem v-for="tmpl in templates" :key="tmpl.id" v-slot="{ active }" :disabled="usedTemplateIdsForAgent.has(tmpl.id)">
+                                <button @click="ruleForm.templateId = tmpl.id; onTemplateSelect()"
+                                  :class="[active ? 'bg-surface-hover' : '', usedTemplateIdsForAgent.has(tmpl.id) ? 'opacity-50 cursor-not-allowed' : '', ruleForm.templateId === tmpl.id ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
+                                  {{ tmpl.display_name }} ({{ (tmpl.domains || []).length }} domains){{ usedTemplateIdsForAgent.has(tmpl.id) ? ' (already assigned)' : '' }}
+                                </button>
+                              </MenuItem>
+                            </div>
+                          </MenuItems>
+                        </transition>
+                      </Menu>
                     </div>
 
                     <div>
@@ -666,8 +694,8 @@
                             <p class="text-xs text-text-secondary">Route through the system's default internet connection</p>
                           </div>
                         </label>
-                        <label class="flex items-center space-x-3 p-3 rounded-lg border cursor-pointer transition-colors" :class="ruleForm.exitProtocol !== 'default' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border hover:bg-surface-secondary'">
-                          <input type="radio" v-model="ruleForm.exitProtocol" value="vpn" class="text-primary-600 focus:ring-primary-500" @change="ruleForm.exitProtocol = ''" />
+                        <label class="flex items-center space-x-3 p-3 rounded-lg border cursor-pointer transition-colors" :class="ruleForm.exitProtocol === 'vpn' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20' : 'border-border hover:bg-surface-secondary'">
+                          <input type="radio" v-model="ruleForm.exitProtocol" value="vpn" class="text-primary-600 focus:ring-primary-500" />
                           <div class="flex-1">
                             <span class="text-sm font-medium text-text">VPN Exit Point</span>
                             <p class="text-xs text-text-secondary">Route through a specific VPN tunnel</p>
@@ -676,13 +704,25 @@
                       </div>
 
                       <!-- VPN Exit Selector (shown when VPN selected) -->
-                      <div v-if="ruleForm.exitProtocol !== 'default'" class="mt-2 ml-8">
-                        <select v-model="ruleForm.exitSelection" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-1 focus:ring-primary-500">
-                          <option value="">Select VPN exit...</option>
-                          <option v-for="exit in availableExits" :key="`${exit.protocol}-${exit.exit_id}`" :value="`${exit.protocol}:${exit.exit_id}`">
-                            {{ formatExitLabel(exit) }}
-                          </option>
-                        </select>
+                      <div v-if="ruleForm.exitProtocol === 'vpn'" class="mt-2 ml-8">
+                        <Menu as="div" class="relative">
+                          <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+                            <span>{{ ruleForm.exitSelection ? formatExitLabel(availableExits.find(e => `${e.protocol}:${e.exit_id}` === ruleForm.exitSelection) || {}) || ruleForm.exitSelection : 'Select VPN exit...' }}</span>
+                            <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                          </MenuButton>
+                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                            <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
+                              <div class="py-1">
+                                <MenuItem v-for="exit in availableExits" :key="`${exit.protocol}-${exit.exit_id}`" v-slot="{ active }">
+                                  <button @click="ruleForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
+                                    :class="[active ? 'bg-surface-hover' : '', ruleForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
+                                    {{ formatExitLabel(exit) }}
+                                  </button>
+                                </MenuItem>
+                              </div>
+                            </MenuItems>
+                          </transition>
+                        </Menu>
                       </div>
                     </div>
 
@@ -792,21 +832,45 @@
                     <div class="grid grid-cols-2 gap-4">
                       <div>
                         <label class="block text-sm font-medium text-text mb-1">Icon</label>
-                        <select v-model="templateForm.icon" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-1 focus:ring-primary-500">
-                          <option value="globe">Globe</option>
-                          <option value="film">Film</option>
-                          <option value="play">Play</option>
-                          <option value="musical-note">Music</option>
-                        </select>
+                        <Menu as="div" class="relative">
+                          <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+                            <span>{{ { globe: 'Globe', film: 'Film', play: 'Play', 'musical-note': 'Music' }[templateForm.icon] || 'Globe' }}</span>
+                            <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                          </MenuButton>
+                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                            <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
+                              <div class="py-1">
+                                <MenuItem v-for="opt in [{value:'globe',label:'Globe'},{value:'film',label:'Film'},{value:'play',label:'Play'},{value:'musical-note',label:'Music'}]" :key="opt.value" v-slot="{ active }">
+                                  <button @click="templateForm.icon = opt.value"
+                                    :class="[active ? 'bg-surface-hover' : '', templateForm.icon === opt.value ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
+                                    {{ opt.label }}
+                                  </button>
+                                </MenuItem>
+                              </div>
+                            </MenuItems>
+                          </transition>
+                        </Menu>
                       </div>
                       <div>
                         <label class="block text-sm font-medium text-text mb-1">Category</label>
-                        <select v-model="templateForm.category" class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text focus:outline-none focus:ring-1 focus:ring-primary-500">
-                          <option value="streaming">Streaming</option>
-                          <option value="social">Social</option>
-                          <option value="gaming">Gaming</option>
-                          <option value="custom">Custom</option>
-                        </select>
+                        <Menu as="div" class="relative">
+                          <MenuButton class="w-full inline-flex items-center justify-between rounded-md bg-surface px-3 py-2 text-sm text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+                            <span>{{ { streaming: 'Streaming', social: 'Social', gaming: 'Gaming', custom: 'Custom' }[templateForm.category] || 'Custom' }}</span>
+                            <ChevronDownIcon class="h-4 w-4 text-text-tertiary" />
+                          </MenuButton>
+                          <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform opacity-100 scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform opacity-100 scale-100" leave-to-class="transform opacity-0 scale-95">
+                            <MenuItems class="absolute left-0 z-10 mt-1 w-full max-h-60 overflow-auto origin-top-left rounded-md bg-surface border border-border shadow-lg">
+                              <div class="py-1">
+                                <MenuItem v-for="opt in [{value:'streaming',label:'Streaming'},{value:'social',label:'Social'},{value:'gaming',label:'Gaming'},{value:'custom',label:'Custom'}]" :key="opt.value" v-slot="{ active }">
+                                  <button @click="templateForm.category = opt.value"
+                                    :class="[active ? 'bg-surface-hover' : '', templateForm.category === opt.value ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
+                                    {{ opt.label }}
+                                  </button>
+                                </MenuItem>
+                              </div>
+                            </MenuItems>
+                          </transition>
+                        </Menu>
                       </div>
                     </div>
                   </div>
@@ -971,7 +1035,8 @@ import { ref, computed, onMounted, reactive, watch, nextTick } from 'vue'
 import {
   Switch,
   Dialog, DialogPanel, DialogTitle,
-  TransitionRoot, TransitionChild
+  TransitionRoot, TransitionChild,
+  Menu, MenuButton, MenuItem, MenuItems
 } from '@headlessui/vue'
 import {
   GlobeAltIcon,
@@ -1116,7 +1181,8 @@ const canSaveRule = computed(() => {
   if (!ruleForm.value.groupName) return false
   if (!editingGroupId.value && !ruleForm.value.agentId) return false
   if (ruleForm.value.exitProtocol === 'default') return true
-  return !!ruleForm.value.exitSelection
+  if (ruleForm.value.exitProtocol === 'vpn') return !!ruleForm.value.exitSelection
+  return false
 })
 
 const usedTemplateIdsForAgent = computed(() => {
@@ -1448,13 +1514,15 @@ const openEditRuleModal = (group) => {
   ruleForm.value = {
     groupName: group.group_name,
     description: group.description || '',
-    exitProtocol: isDefault ? 'default' : group.exit_protocol,
+    exitProtocol: isDefault ? 'default' : 'vpn',
     exitSelection: isDefault ? '' : `${group.exit_protocol}:${group.exit_id}`,
     templateId: group.template_id || 0,
     dnsInterceptEnabled: group.dns_intercept_enabled !== false,
     autoResolveEnabled: group.auto_resolve_enabled !== false,
     conntrackDiscoveryEnabled: group.conntrack_discovery_enabled === true
   }
+  // Load exits for this group's agent so the VPN exit dropdown is populated
+  loadExits(group.agent_id)
   showRuleModal.value = true
 }
 
@@ -1474,10 +1542,13 @@ const saveRule = async () => {
     if (ruleForm.value.exitProtocol === 'default') {
       exitProtocol = 'default'
       exitId = 0
-    } else {
+    } else if (ruleForm.value.exitProtocol === 'vpn' && ruleForm.value.exitSelection) {
       const [proto, id] = ruleForm.value.exitSelection.split(':')
       exitProtocol = proto
       exitId = parseInt(id)
+    } else {
+      exitProtocol = 'default'
+      exitId = 0
     }
 
     if (editingGroupId.value) {
