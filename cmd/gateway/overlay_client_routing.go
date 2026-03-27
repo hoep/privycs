@@ -1227,18 +1227,28 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 	}
 
 	// If no networks found in peer_bypass_networks table, fall back to server_networks field
-	// (legacy implementation - only applies to WireGuard peers with bypass type, OpenVPN clients don't have this field)
+	// (legacy implementation - only applies to WireGuard peers on non-overlay interfaces with bypass type)
+	// NOTE: For overlay_clients, server_networks stores the CLIENT-SIDE AllowedIPs (split-tunnel CIDRs),
+	// NOT bypass networks. Only use this fallback for routing/server interfaces where server_networks
+	// truly represents bypass networks.
 	if len(networks) == 0 && clientType == ClientTypeWireGuard && ntFilter == "bypass" {
 		var serverNetworks sql.NullString
+		var interfaceRole sql.NullString
 		err := db.QueryRowContext(ctx, `
-			SELECT server_networks FROM wireguard_peers WHERE id = $1
-		`, clientID).Scan(&serverNetworks)
+			SELECT wp.server_networks, wi.interface_role
+			FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+			WHERE wp.id = $1
+		`, clientID).Scan(&serverNetworks, &interfaceRole)
 
 		if err != nil && err != sql.ErrNoRows {
 			return nil, err
 		}
 
-		if serverNetworks.Valid && serverNetworks.String != "" {
+		// Skip fallback for overlay_clients — server_networks is client AllowedIPs, not bypass networks
+		if interfaceRole.Valid && interfaceRole.String == "overlay_clients" {
+			// No fallback
+		} else if serverNetworks.Valid && serverNetworks.String != "" {
 			// Parse comma-separated networks
 			for _, network := range strings.Split(serverNetworks.String, ",") {
 				network = strings.TrimSpace(network)

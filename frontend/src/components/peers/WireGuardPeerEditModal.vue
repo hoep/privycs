@@ -130,8 +130,8 @@
             </Listbox>
           </div>
 
-          <!-- Tunnel Type Selector (for non-overlay-clients and non-provider interfaces) -->
-          <div v-if="!isOverlayClientInterface && !isProviderInterface">
+          <!-- Tunnel Type Selector -->
+          <div v-if="!isProviderInterface">
             <label class="block text-sm font-medium text-text mb-2">
               Tunnel Type
             </label>
@@ -262,21 +262,24 @@
           </div>
 
           <!-- Full Tunnel Info -->
-          <div v-if="formData.tunnel_type === 'full' && !isProviderInterface && !isOverlayClientInterface" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
+          <div v-if="formData.tunnel_type === 'full' && !isProviderInterface" class="rounded-lg border border-info-200 dark:border-info-800 bg-info-50 dark:bg-info-900/20 p-4">
             <div class="flex items-start">
               <GlobeAltIcon class="h-5 w-5 text-info-500 mt-0.5" />
               <div class="ml-3">
                 <h4 class="text-sm font-medium text-info-800 dark:text-info-400">Full Tunnel Mode</h4>
                 <p class="mt-1 text-xs text-info-700 dark:text-info-300">
-                  All traffic from this peer will be routed through the VPN server (0.0.0.0/0, ::/0).
+                  {{ isOverlayClientInterface
+                    ? 'All traffic from this peer will be routed through the VPN overlay exit provider (0.0.0.0/0, ::/0). Switch to Split Tunnel to define specific networks.'
+                    : 'All traffic from this peer will be routed through the VPN server (0.0.0.0/0, ::/0).'
+                  }}
                 </p>
               </div>
             </div>
           </div>
 
-          <!-- Bypass Networks (only for overlay_clients interfaces) -->
+          <!-- Bypass Networks (only for overlay_clients interfaces, hidden when split tunnel shows AllowedIPs) -->
           <BypassNetworkSelector
-            v-if="isOverlayClientInterface"
+            v-if="isOverlayClientInterface && formData.tunnel_type === 'full'"
             v-model="formData.bypass_networks"
           />
 
@@ -514,6 +517,14 @@ watch(() => props.open, async (isOpen) => {
       const publicKey = props.peer.public_key || props.peer.identifier || ''
 
       // Populate form
+      // For overlay_clients: the peer's allowed_ips is the server-side /32 host IP.
+      // The client-side AllowedIPs (what the client routes through the tunnel) are
+      // stored in server_networks. Show server_networks as the editable AllowedIPs.
+      const isOverlay = interfaceData.value?.interface_role === 'overlay_clients'
+      const clientAllowedIps = isOverlay && props.peer.server_networks
+        ? props.peer.server_networks
+        : (allowedIps ? (Array.isArray(allowedIps) ? allowedIps.join(', ') : allowedIps) : '')
+
       formData.value = {
         peer_name: peerName,
         peer_type: props.peer.peer_type || 'client',
@@ -523,7 +534,7 @@ watch(() => props.open, async (isOpen) => {
         tunnel_type: isSplitTunnel ? 'split' : 'full',
         server_networks: props.peer.server_networks || '',
         peer_networks: props.peer.peer_networks || '',
-        allowed_ips: allowedIps ? (Array.isArray(allowedIps) ? allowedIps.join(', ') : allowedIps) : '',
+        allowed_ips: clientAllowedIps,
         endpoint: props.peer.endpoint || '',
         persistent_keepalive: props.peer.persistent_keepalive || 25,
         bypass_networks: ''

@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -249,6 +250,34 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logger.Info("Connect enrollment: peer %d created (name=%s, ip=%s, interface=%s)", peerID, peerName, allowedIPs, ifaceName)
+
+	// 7b. Set server_networks, country_code, connected_ip from enrollment context
+	clientIP := getClientIP(r)
+	// Strip port from IP if present (e.g., "1.2.3.4:12345" -> "1.2.3.4")
+	if host, _, err := net.SplitHostPort(clientIP); err == nil {
+		clientIP = host
+	}
+	if clientIP != "" || token.ServerNetworks != "" {
+		_, _ = db.ExecContext(ctx, `
+			UPDATE wireguard_peers
+			SET connected_ip = COALESCE(NULLIF($1, ''), connected_ip),
+			    last_seen_ip = COALESCE(NULLIF($1, ''), last_seen_ip),
+			    server_networks = COALESCE(NULLIF($2, ''), server_networks)
+			WHERE id = $3
+		`, clientIP, token.ServerNetworks, peerID)
+
+		// GeoIP lookup for country flag
+		if clientIP != "" {
+			go func(ip string, pid int) {
+				geo := NewGeoIPLookup()
+				info := geo.Lookup(ip)
+				if info != nil && info.CountryCode != "" {
+					_, _ = db.Exec(`UPDATE wireguard_peers SET country_code = $1 WHERE id = $2`, info.CountryCode, pid)
+					logger.Info("Connect enrollment: peer %d geo: %s (%s)", pid, info.CountryCode, ip)
+				}
+			}(clientIP, peerID)
+		}
+	}
 
 	// 8. Add peer to running WireGuard interface via agent.
 	// Use peer.add (not add_wireguard_peer) so the peer is written to the
