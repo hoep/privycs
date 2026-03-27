@@ -226,8 +226,8 @@
                   :vpn-subnet="interfaceData?.server_network || ''"
                 />
 
-                <!-- Client-specific Push Routes (for overlay_clients) -->
-                <div v-if="isOverlayClient">
+                <!-- Client Push Routes (shown when routes exist or for overlay clients) -->
+                <div v-if="isOverlayClient || formData.push_routes">
                   <label class="block text-sm font-medium text-text mb-2">
                     Client Push Routes
                   </label>
