@@ -270,7 +270,10 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// 8b. Auto-create overlay routing if interface is overlay_clients (Shield).
 	// This triggers the same auto-routing that peer_connected would, but at
 	// enrollment time so routing is active before the client even connects.
-	go g.autoCreateWireGuardRoutingRule(ctx, agentID, peerID, peerName, token.InterfaceID, "")
+	// Use background context: the HTTP request context gets cancelled after response,
+	// which would abort the DB queries in the goroutine.
+	bgCtx := context.Background()
+	go g.autoCreateWireGuardRoutingRule(bgCtx, agentID, peerID, peerName, token.InterfaceID, "")
 
 	// 9. Create client JWT credentials for reconnect/refresh
 	jwtSecret, err := g.CreateConnectClientCredential(ctx, peerID, req.Hostname, req.OS, req.Arch, &token.ID)

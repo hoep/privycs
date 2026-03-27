@@ -467,6 +467,14 @@ const configContent = computed(() => {
   if (!configData.value) return ''
 
   const config = configData.value
+  const isLinux = selectedPlatform.value === 'linux'
+  const allowedIPs = config.allowed_ips || ''
+  const isFullTunnel = allowedIPs.includes('0.0.0.0/0')
+  // Split-tunnel with public IPs: the calculated CIDRs likely cover the endpoint IP,
+  // causing a routing loop. wg-quick handles this for 0.0.0.0/0 but NOT for split CIDRs.
+  const hasSplitPublicRoutes = !isFullTunnel && /\b(0\.0\.0\.0\/[1-7]|[1-9]\d*\.\d+\.\d+\.\d+\/[1-9])/.test(allowedIPs)
+  const needsEndpointRoute = isLinux && hasSplitPublicRoutes && config.server_endpoint
+
   let content = '[Interface]\n'
   content += `PrivateKey = ${config.peer_private_key}\n`
 
@@ -483,6 +491,14 @@ const configContent = computed(() => {
     content += `MTU = ${config.mtu}\n`
   }
 
+  // For Linux split-tunnel configs with public IP ranges: add endpoint route
+  // to prevent routing loop (encrypted WG packets must bypass the tunnel)
+  if (needsEndpointRoute) {
+    const endpoint = config.server_endpoint
+    content += `PostUp = ip route add ${endpoint} $(ip route show default | sed 's/default//') || true\n`
+    content += `PreDown = ip route del ${endpoint} || true\n`
+  }
+
   content += '\n[Peer]\n'
   content += `PublicKey = ${config.server_public_key}\n`
 
@@ -490,7 +506,7 @@ const configContent = computed(() => {
     content += `PresharedKey = ${config.preshared_key}\n`
   }
 
-  content += `AllowedIPs = ${config.allowed_ips}\n`
+  content += `AllowedIPs = ${allowedIPs}\n`
   content += `Endpoint = ${config.server_endpoint}:${config.server_port}\n`
 
   if (config.persistent_keepalive > 0) {

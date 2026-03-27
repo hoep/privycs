@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"runtime"
@@ -25,11 +26,11 @@ type enrollmentRequest struct {
 
 // enrollmentResponse matches gateway ConnectEnrollmentResponse
 type enrollmentResponse struct {
-	Success  bool   `json:"success"`
-	Error    string `json:"error,omitempty"`
-	PeerID   int    `json:"peer_id"`
-	AgentID  string `json:"agent_id"`
-	Config   struct {
+	Success bool   `json:"success"`
+	Error   string `json:"error,omitempty"`
+	PeerID  int    `json:"peer_id"`
+	AgentID string `json:"agent_id"`
+	Config  struct {
 		Interface struct {
 			PrivateKey string `json:"private_key"`
 			Address    string `json:"address"`
@@ -118,12 +119,12 @@ func RunEnroll(gatewayURL, token string, log *Logger) error {
 
 	// Save enrollment state
 	state := &ConnectState{
-		GatewayURL:  gatewayURL,
-		AgentID:     result.AgentID,
-		PeerID:      result.PeerID,
-		JWTToken:    result.JWTToken,
-		InterfName:  "privycs0",
-		EnrolledAt:  time.Now(),
+		GatewayURL: gatewayURL,
+		AgentID:    result.AgentID,
+		PeerID:     result.PeerID,
+		JWTToken:   result.JWTToken,
+		InterfName: "privycs0",
+		EnrolledAt: time.Now(),
 	}
 	if err := SaveState(state); err != nil {
 		return fmt.Errorf("failed to save state: %w", err)
@@ -300,7 +301,9 @@ func toParent16(cidr string) string {
 	return fmt.Sprintf("%s.%s.0.0/16", octets[0], octets[1])
 }
 
-// extractEndpointIP extracts the IP from an endpoint string (IP:port or [IPv6]:port)
+// extractEndpointIP extracts the IP from an endpoint string (IP:port or [IPv6]:port).
+// If the endpoint is a hostname, it resolves it to an IP address because
+// ip route add requires a numeric IP, not a hostname.
 func extractEndpointIP(endpoint string) string {
 	if endpoint == "" {
 		return ""
@@ -316,6 +319,15 @@ func extractEndpointIP(endpoint string) string {
 	host := endpoint
 	if idx := strings.LastIndex(endpoint, ":"); idx > 0 {
 		host = endpoint[:idx]
+	}
+	// If already an IP, return as-is
+	if net.ParseIP(host) != nil {
+		return host
+	}
+	// Resolve hostname to IP for use in ip route commands
+	ips, err := net.LookupHost(host)
+	if err == nil && len(ips) > 0 {
+		return ips[0]
 	}
 	return host
 }

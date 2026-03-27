@@ -213,6 +213,32 @@
                   <p class="mt-1 text-xs text-text-tertiary">
                     Networks to exclude from allowed IPs (e.g., local networks for split tunneling)
                   </p>
+
+                  <!-- Defined Networks Selector -->
+                  <div v-if="definedNetworks.length > 0" class="mt-2">
+                    <span class="text-xs font-medium text-text-secondary flex items-center gap-1 mb-1.5">
+                      <GlobeAltIcon class="h-3.5 w-3.5" />
+                      Add from Defined Networks
+                    </span>
+                    <div class="flex flex-wrap gap-1.5">
+                      <button
+                        v-for="net in definedNetworks"
+                        :key="net.id"
+                        type="button"
+                        @click="toggleDefinedNetwork(net)"
+                        :class="[
+                          'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono transition-colors',
+                          selectedDefinedNetworks.includes(net.network_cidr)
+                            ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-800 dark:text-primary-200 ring-1 ring-primary-500/30'
+                            : 'bg-surface text-text-secondary ring-1 ring-border hover:ring-primary-400 hover:text-text'
+                        ]"
+                        :title="net.network_name"
+                      >
+                        <span class="text-text-tertiary text-[10px] max-w-[60px] truncate">{{ net.network_name }}</span>
+                        <span>{{ net.network_cidr }}</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Calculate Button -->
@@ -326,9 +352,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
-import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline'
+import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon, ClipboardDocumentIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
+import { apiRequest } from '@/config/api'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import {
   calculateAllowedIPs,
@@ -369,6 +396,38 @@ const networkCount = ref(0)
 const showExclusionMenu = ref(false)
 const copySuccess = ref(false)
 
+// Defined networks from /api/v1/networks
+const definedNetworks = ref<Array<{id: number, network_name: string, network_cidr: string}>>([])
+const selectedDefinedNetworks = ref<string[]>([])
+
+onMounted(async () => {
+  try {
+    const data = await apiRequest('/api/v1/networks', { method: 'GET' })
+    definedNetworks.value = (data.networks || []).filter((n: any) => n.network_cidr)
+  } catch (err) {
+    console.error('Failed to load defined networks:', err)
+  }
+})
+
+const toggleDefinedNetwork = (net: {network_cidr: string}) => {
+  const idx = selectedDefinedNetworks.value.indexOf(net.network_cidr)
+  if (idx >= 0) {
+    selectedDefinedNetworks.value.splice(idx, 1)
+    const cidrs = excludedIPs.value.split(',').map(s => s.trim()).filter(s => s && s !== net.network_cidr)
+    excludedIPs.value = cidrs.join(', ')
+  } else {
+    selectedDefinedNetworks.value.push(net.network_cidr)
+    if (excludedIPs.value.trim()) {
+      const existing = excludedIPs.value.split(',').map(s => s.trim())
+      if (!existing.includes(net.network_cidr)) {
+        excludedIPs.value = [...existing, net.network_cidr].join(', ')
+      }
+    } else {
+      excludedIPs.value = net.network_cidr
+    }
+  }
+}
+
 // Watch for modal open to initialize values
 watch(() => props.open, (isOpen) => {
   if (isOpen) {
@@ -389,6 +448,7 @@ watch(() => props.open, (isOpen) => {
     cidrResult.value = ''
     error.value = ''
     showExclusionMenu.value = false
+    selectedDefinedNetworks.value = []
   }
 }, { immediate: true })
 
