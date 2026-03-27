@@ -1163,7 +1163,7 @@ start_services() {
         # Get a login token with the gateway's internal seeded admin
         SEED_TOKEN=$(curl -s -X POST "http://127.0.0.1:8090/api/v1/auth/login" \
             -H "Content-Type: application/json" \
-            -d '{"email":"admin@privycs.com","password":"admin"}' 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null || echo "")
+            -d '{"email":"admin@privycs.com","password":"admin123"}' 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null || echo "")
 
         if [ -n "$SEED_TOKEN" ]; then
             # Use admin API to reset password
@@ -1189,7 +1189,11 @@ except:
 
         if [ -n "$BCRYPT_HASH" ]; then
             sudo -u postgres psql -d privycs -c "
-                UPDATE users SET password_hash = '$BCRYPT_HASH' WHERE email = '$ADMIN_EMAIL';
+                UPDATE users SET password_hash = '$BCRYPT_HASH', failed_attempts = 0, locked_until = NULL WHERE email = '$ADMIN_EMAIL';
+            " 2>/dev/null || true
+            # Also reset lockout on the seeded admin account
+            sudo -u postgres psql -d privycs -c "
+                UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE email = 'admin@privycs.com';
             " 2>/dev/null || true
             log_ok "Admin password updated: $ADMIN_EMAIL"
         else
