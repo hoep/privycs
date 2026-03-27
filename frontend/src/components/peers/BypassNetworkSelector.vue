@@ -1,6 +1,6 @@
 <template>
   <div>
-    <label class="block text-sm font-medium text-text mb-2">
+    <label class="block text-sm font-medium text-text mb-2" :title="helpText">
       {{ label }}
       <span v-if="required" class="text-error-500">*</span>
       <span v-else class="text-xs text-text-tertiary ml-1">(Optional)</span>
@@ -87,11 +87,11 @@ const props = defineProps({
   },
   label: {
     type: String,
-    default: 'Bypass Networks (Split Tunneling)'
+    default: 'Bypass Networks'
   },
   helpText: {
     type: String,
-    default: 'Networks that should NOT be routed through the VPN exit. Traffic to these networks goes directly.'
+    default: 'Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content.'
   },
   required: {
     type: Boolean,

@@ -160,7 +160,7 @@
                   <!-- Allowed IPs (for templates, this defines the peer's allowed_ips pattern) -->
                   <div>
                     <div class="flex items-center justify-between">
-                      <label class="block text-sm font-medium text-text">
+                      <label class="block text-sm font-medium text-text" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">
                         Allowed IPs Pattern <span class="text-xs text-text-tertiary">(Comma-separated)</span>
                       </label>
                       <button
@@ -187,8 +187,8 @@
 
                   <!-- Server Networks (for split tunnel) -->
                   <div v-if="formData.tunnel_type === 'split'">
-                    <label class="block text-sm font-medium text-text">
-                      Server Networks <span class="text-xs text-text-tertiary">(Networks behind server)</span>
+                    <label class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                      Push Routes <span class="text-xs text-text-tertiary">(Networks behind server)</span>
                     </label>
                     <div class="mt-1">
                       <input

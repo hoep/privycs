@@ -2,7 +2,7 @@
   <div class="space-y-4">
     <!-- Server Networks Selector -->
     <div>
-      <label class="block text-sm font-medium text-text mb-2">
+      <label class="block text-sm font-medium text-text mb-2" :title="serverHelpText">
         {{ serverLabel }} <span v-if="required" class="text-error-500">*</span>
       </label>
       <div class="border border-border rounded-lg bg-background">
@@ -75,7 +75,7 @@
 
     <!-- Peer Networks Selector -->
     <div>
-      <label class="block text-sm font-medium text-text mb-2">
+      <label class="block text-sm font-medium text-text mb-2" :title="peerHelpText">
         {{ peerLabel }} <span v-if="required" class="text-error-500">*</span>
       </label>
       <div class="border border-border rounded-lg bg-background">
@@ -164,7 +164,7 @@ const props = defineProps({
   },
   serverLabel: {
     type: String,
-    default: 'Networks Behind Server'
+    default: 'Push Routes'
   },
   peerLabel: {
     type: String,
@@ -172,11 +172,11 @@ const props = defineProps({
   },
   serverHelpText: {
     type: String,
-    default: 'Server networks (used in peer AllowedIPs)'
+    default: 'Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or \'route network netmask\').'
   },
   peerHelpText: {
     type: String,
-    default: 'Networks reachable through this peer'
+    default: 'Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client\'s tunnel.'
   },
   required: {
     type: Boolean,

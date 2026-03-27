@@ -388,8 +388,8 @@
                   <!-- Allowed IPs - shown for standard and overlay_clients, NOT for overlay_providers -->
                   <div v-if="!isOverlayProviderInterface">
                     <div class="flex items-center justify-between">
-                      <label class="block text-sm font-medium text-text">
-                        {{ isOverlayClientInterface && formData.tunnel_type === 'split' ? 'Networks Through VPN' : 'Allowed IPs' }}
+                      <label class="block text-sm font-medium text-text" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">
+                        Allowed IPs
                         <span class="text-xs text-text-tertiary">(Comma-separated)</span>
                       </label>
                       <button

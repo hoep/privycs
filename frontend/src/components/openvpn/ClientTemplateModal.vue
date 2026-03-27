@@ -238,9 +238,16 @@
                   <div v-if="formData.tunnel_type === 'split' && !isProviderInterface" class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- Push Routes -->
                     <div>
-                      <label for="push-routes" class="block text-sm font-medium text-text">
-                        Push Routes (Networks TO client)
-                      </label>
+                      <div class="flex items-center justify-between mb-1">
+                        <label for="push-routes" class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                          Push Routes
+                        </label>
+                        <button type="button" @click.stop="showCalculator = true"
+                          class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500">
+                          <CalculatorIcon class="h-4 w-4" />
+                          Calculator
+                        </button>
+                      </div>
                       <NetworkSelector
                         v-model="formData.push_routes"
                         placeholder="e.g., 10.0.0.0/8, 192.168.0.0/16"
@@ -250,10 +257,10 @@
                       </p>
                     </div>
 
-                    <!-- iRoute -->
+                    <!-- Networks Behind Peer -->
                     <div>
-                      <label for="iroute" class="block text-sm font-medium text-text">
-                        iRoute (Networks FROM client)
+                      <label for="iroute" class="block text-sm font-medium text-text" title="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">
+                        Networks Behind Peer
                       </label>
                       <NetworkSelector
                         v-model="formData.iroute"
@@ -267,7 +274,7 @@
 
                   <!-- DNS Servers (hidden for overlay_providers) -->
                   <div v-if="!isProviderInterface">
-                    <label for="push-dns" class="block text-sm font-medium text-text">
+                    <label for="push-dns" class="block text-sm font-medium text-text" title="DNS servers pushed to the client for name resolution through the VPN tunnel.">
                       DNS Servers
                     </label>
                     <input
@@ -284,11 +291,20 @@
 
                   <!-- Bypass Networks (only for overlay_clients interfaces) -->
                   <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
-                    <BypassNetworkSelector v-model="formData.bypass_networks" />
-                    <p class="mt-2 text-xs text-text-secondary">
-                      Networks that should NOT be routed through the VPN exit (comma-separated CIDRs)
-                    </p>
+                    <BypassNetworkSelector
+                      v-model="formData.bypass_networks"
+                      label="Bypass Networks"
+                      helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
+                    />
                   </div>
+
+                  <!-- Excluded Networks (for all non-provider templates) -->
+                  <ExcludedNetworkSelector
+                    v-if="!isProviderInterface"
+                    v-model="formData.excluded_networks"
+                    label="Excluded Networks"
+                    helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
+                  />
 
                   <!-- Keepalive (hidden for overlay_providers) -->
                   <div v-if="!isProviderInterface" class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -378,6 +394,15 @@
       </div>
     </Dialog>
   </TransitionRoot>
+
+  <!-- Push Routes Calculator Modal -->
+  <AllowedIpsGeneratorModal
+    :open="showCalculator"
+    mode="openvpn"
+    @close="showCalculator = false"
+    @apply="applyCalculatorRoutes"
+    @apply-excluded="applyCalculatorExcluded"
+  />
 </template>
 
 <script setup>
@@ -399,8 +424,11 @@ import {
   ServerIcon,
   GlobeAltIcon
 } from '@heroicons/vue/24/outline'
+import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import NetworkSelector from '../peers/NetworkSelector.vue'
 import BypassNetworkSelector from '../peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '../peers/ExcludedNetworkSelector.vue'
+import AllowedIpsGeneratorModal from '../peers/AllowedIpsGeneratorModal.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
 import { getOpenVPNInterfaces } from '../../services/openvpnApi'
 import { createClientTemplate, updateClientTemplate } from '../../services/openvpnClientTemplatesApi'
@@ -433,6 +461,7 @@ const toast = useToast()
 const interfaces = ref([])
 const isSubmitting = ref(false)
 const isEditMode = computed(() => props.template !== null)
+const showCalculator = ref(false)
 
 // Form data
 const formData = ref({
@@ -449,7 +478,8 @@ const formData = ref({
   keepalive_timeout: 120,
   push_reset: false,
   description: '',
-  bypass_networks: ''
+  bypass_networks: '',
+  excluded_networks: ''
 })
 
 // Check if selected interface is an overlay_clients interface
@@ -531,7 +561,8 @@ const loadTemplateData = () => {
       keepalive_timeout: props.template.keepalive_timeout || 120,
       push_reset: props.template.push_reset || false,
       description: props.template.description || '',
-      bypass_networks: Array.isArray(props.template.bypass_networks) ? props.template.bypass_networks.join(',') : (props.template.bypass_networks || '')
+      bypass_networks: Array.isArray(props.template.bypass_networks) ? props.template.bypass_networks.join(',') : (props.template.bypass_networks || ''),
+      excluded_networks: Array.isArray(props.template.excluded_networks) ? props.template.excluded_networks.join(',') : (props.template.excluded_networks || '')
     }
     // Load VPN Provider defaults
     providerFormData.value = {
@@ -556,7 +587,8 @@ const resetForm = () => {
     keepalive_timeout: 120,
     push_reset: false,
     description: '',
-    bypass_networks: ''
+    bypass_networks: '',
+    excluded_networks: ''
   }
 }
 
@@ -615,7 +647,8 @@ const handleSubmit = async () => {
         keepalive_timeout: formData.value.keepalive_timeout,
         push_reset: formData.value.push_reset,
         description: formData.value.description.trim(),
-        bypass_networks: isOverlayClientInterface.value ? parseNetworks(formData.value.bypass_networks) : []
+        bypass_networks: isOverlayClientInterface.value ? parseNetworks(formData.value.bypass_networks) : [],
+        excluded_networks: parseNetworks(formData.value.excluded_networks)
       }
     }
 
@@ -638,6 +671,15 @@ const handleSubmit = async () => {
 
 const closeModal = () => {
   emit('close')
+}
+
+const applyCalculatorRoutes = (routes) => {
+  formData.value.push_routes = routes
+  showCalculator.value = false
+}
+
+const applyCalculatorExcluded = (excluded) => {
+  formData.value.excluded_networks = excluded
 }
 
 // Watchers - use immediate: true to ensure loadTemplateData runs when modal is first opened

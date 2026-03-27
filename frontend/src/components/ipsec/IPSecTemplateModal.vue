@@ -180,7 +180,7 @@
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <!-- Local Traffic Selectors -->
                       <div>
-                        <label class="block text-sm font-medium text-text">Local Networks</label>
+                        <label class="block text-sm font-medium text-text" title="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">Traffic Selectors (Local)</label>
                         <input
                           v-model="localTsInput"
                           type="text"
@@ -192,7 +192,7 @@
 
                       <!-- Remote Traffic Selectors -->
                       <div>
-                        <label class="block text-sm font-medium text-text">Remote Networks</label>
+                        <label class="block text-sm font-medium text-text" title="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">Traffic Selectors (Remote)</label>
                         <input
                           v-model="remoteTsInput"
                           type="text"
@@ -210,7 +210,7 @@
 
                     <!-- Server Networks (push_routes) -->
                     <div v-if="isOverlayClientInterface">
-                      <label class="block text-sm font-medium text-text">Server Networks (Networks Behind Server)</label>
+                      <label class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">Push Routes</label>
                       <textarea
                         v-model="formData.push_routes"
                         rows="2"
@@ -222,7 +222,7 @@
 
                     <!-- Peer Networks -->
                     <div>
-                      <label class="block text-sm font-medium text-text">Networks Behind Peer</label>
+                      <label class="block text-sm font-medium text-text" title="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">Networks Behind Peer</label>
                       <textarea
                         v-model="formData.peer_networks"
                         rows="2"

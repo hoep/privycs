@@ -142,7 +142,7 @@
                 <!-- Row 4: Traffic Selectors -->
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label class="block text-sm font-medium text-text">Local Traffic Selectors</label>
+                    <label class="block text-sm font-medium text-text" title="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">Traffic Selectors (Local)</label>
                     <div class="mt-1">
                       <input
                         v-model="localTsInput"
@@ -155,7 +155,7 @@
                   </div>
 
                   <div>
-                    <label class="block text-sm font-medium text-text">Remote Traffic Selectors</label>
+                    <label class="block text-sm font-medium text-text" title="IPSec traffic selectors define which network traffic enters the tunnel. Format: CIDR notation (e.g., 10.0.0.0/8).">Traffic Selectors (Remote)</label>
                     <div class="mt-1">
                       <input
                         v-model="remoteTsInput"

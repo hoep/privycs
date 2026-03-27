@@ -353,17 +353,50 @@
                     v-if="!isOverlayClientInterface"
                     v-model:serverNetworks="formData.server_networks"
                     v-model:peerNetworks="formData.peer_networks"
-                    serverLabel="Networks Behind Server"
-                    peerLabel="Networks Behind Client"
-                    serverHelpText="Networks this client can reach through the VPN server (push routes)"
-                    peerHelpText="Networks behind this client that the server can route to (iroute)"
+                    serverLabel="Push Routes"
+                    peerLabel="Networks Behind Peer"
+                    serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
+                    peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
                   />
 
                   <!-- Bypass Networks (only for overlay_clients interfaces) -->
                   <BypassNetworkSelector
                     v-if="isOverlayClientInterface"
                     v-model="formData.bypass_networks"
+                    label="Bypass Networks"
+                    helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
                   />
+
+                  <!-- Excluded Networks (for all client types) -->
+                  <ExcludedNetworkSelector
+                    v-model="formData.excluded_networks"
+                    :vpn-subnet="selectedInterfaceNetwork"
+                    label="Excluded Networks"
+                    helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
+                  />
+
+                  <!-- Push Routes with Calculator (for overlay_clients interfaces) -->
+                  <div v-if="isOverlayClientInterface">
+                    <div class="flex items-center justify-between mb-2">
+                      <label class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                        Push Routes
+                      </label>
+                      <button type="button" @click.stop="showCalculator = true"
+                        class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500">
+                        <CalculatorIcon class="h-4 w-4" />
+                        Calculator
+                      </button>
+                    </div>
+                    <textarea
+                      v-model="formData.server_networks"
+                      rows="3"
+                      placeholder="route 192.168.1.0 255.255.255.0&#10;route 10.0.0.0 255.0.0.0"
+                      class="w-full rounded-md border-0 py-2.5 px-3 bg-surface text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-500 font-mono text-sm"
+                    ></textarea>
+                    <p class="mt-1 text-xs text-text-secondary">
+                      Client-specific routes (one per line, format: route &lt;network&gt; &lt;netmask&gt;)
+                    </p>
+                  </div>
 
                   <!-- Error Message -->
                   <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
@@ -401,15 +434,28 @@
       </div>
     </Dialog>
   </TransitionRoot>
+
+  <!-- Push Routes Calculator Modal -->
+  <AllowedIpsGeneratorModal
+    :open="showCalculator"
+    mode="openvpn"
+    @close="showCalculator = false"
+    @apply="applyCalculatorRoutes"
+    @apply-excluded="applyCalculatorExcluded"
+  />
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import { ChevronDownIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
+import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
+import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
+import { apiRequest } from '@/config/api'
 import { getOpenVPNInterfaces, createOpenVPNClient } from '@/services/openvpnApi'
 import { listClientTemplates } from '@/services/openvpnClientTemplatesApi'
 import { getAllPeerTypes } from '@/utils/peerTypeIcons.js'
@@ -469,6 +515,7 @@ const durationOptions = [
 ]
 
 // Form state
+const showCalculator = ref(false)
 const formData = ref({
   client_name: '',
   client_type: 'laptop',
@@ -480,6 +527,7 @@ const formData = ref({
   server_networks: '',
   peer_networks: '',
   bypass_networks: '',
+  excluded_networks: '',
   expires_in_hours: 0,
 })
 
@@ -584,6 +632,7 @@ const resetForm = () => {
     server_networks: '',
     peer_networks: '',
     bypass_networks: '',
+    excluded_networks: '',
     expires_in_hours: 0,
   }
   formError.value = ''
@@ -675,6 +724,15 @@ const suggestNextAvailableIP = async (interfaceId: string) => {
   }
 }
 
+const applyCalculatorRoutes = (routes: string) => {
+  formData.value.server_networks = routes
+  showCalculator.value = false
+}
+
+const applyCalculatorExcluded = (excluded: string) => {
+  formData.value.excluded_networks = excluded
+}
+
 const saveClient = async () => {
   if (!isFormValid.value) return
 
@@ -708,6 +766,14 @@ const saveClient = async () => {
         .split(',')
         .map(n => n.trim())
         .filter(n => n)
+    }
+
+    // Add excluded_networks if provided
+    if (formData.value.excluded_networks) {
+      payload.excluded_networks = formData.value.excluded_networks
+        .split(',')
+        .map((n: string) => n.trim())
+        .filter((n: string) => n)
     }
 
     await createOpenVPNClient(formData.value.interface_id, payload)

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <label class="block text-sm font-medium text-text mb-2">
+    <label class="block text-sm font-medium text-text mb-2" :title="helpText">
       {{ label }}
       <span v-if="required" class="text-error-500">*</span>
       <span v-else class="text-xs text-text-tertiary ml-1">(Optional)</span>
@@ -87,11 +87,11 @@ const props = defineProps({
   },
   label: {
     type: String,
-    default: 'Excluded Networks (Local Routing)'
+    default: 'Excluded Networks'
   },
   helpText: {
     type: String,
-    default: 'Networks routed via the client\'s local gateway, never entering the VPN tunnel. Use for private LAN access (e.g., 192.168.0.0/16).'
+    default: 'Networks routed via the client\'s local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local.'
   },
   required: {
     type: Boolean,

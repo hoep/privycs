@@ -162,10 +162,10 @@
                     <NetworkSelector
                       v-model:server-networks="formData.server_networks"
                       v-model:peer-networks="formData.peer_networks"
-                      server-label="Networks Behind Server"
+                      server-label="Push Routes"
                       peer-label="Networks Behind Peer"
-                      server-help-text="Networks accessible through the VPN server (used in peer AllowedIPs)"
-                      peer-help-text="Local networks that should be routed through the tunnel"
+                      server-help-text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
+                      peer-help-text="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
                     />
 
                     <div v-if="!formData.server_networks && !formData.peer_networks" class="p-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-md">
@@ -260,11 +260,11 @@
 
                     <!-- Bypass Networks -->
                     <div>
-                      <label class="block text-sm font-medium text-text mb-1">
-                        VPN Exit Bypass Networks
+                      <label class="block text-sm font-medium text-text mb-1" title="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content.">
+                        Bypass Networks
                       </label>
                       <p class="text-xs text-text-secondary mb-2">
-                        Networks that should NOT be routed through VPN exits (e.g., local networks)
+                        Networks that bypass the overlay/privacy tunnel and go directly to the ISP
                       </p>
                       <NetworkSelector
                         v-model:server-networks="formData.bypass_networks"

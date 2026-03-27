@@ -1125,7 +1125,7 @@
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-text">Allowed IPs</label>
+              <label class="block text-sm font-medium text-text" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">Allowed IPs</label>
               <input
                 v-model="wgFormData.allowed_ips"
                 type="text"

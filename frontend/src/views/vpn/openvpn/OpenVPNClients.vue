@@ -2077,22 +2077,26 @@
                     v-if="!isCreatingOverlayClient"
                     v-model:serverNetworks="formData.server_networks"
                     v-model:peerNetworks="formData.peer_networks"
-                    serverLabel="Networks Behind Server"
-                    peerLabel="Networks Behind Client"
-                    serverHelpText="Networks this client can reach through the VPN server"
-                    peerHelpText="Networks behind this client that the server can route to"
+                    serverLabel="Push Routes"
+                    peerLabel="Networks Behind Peer"
+                    serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
+                    peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
                   />
 
                   <!-- Bypass Networks (only for overlay_clients interfaces) -->
                   <BypassNetworkSelector
                     v-if="isCreatingOverlayClient"
                     v-model="formData.bypass_networks"
+                    label="Bypass Networks"
+                    helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
                   />
 
                   <!-- Excluded Networks (client-side local routing) -->
                   <ExcludedNetworkSelector
                     v-model="formData.excluded_networks"
                     :vpn-subnet="createVpnSubnet"
+                    label="Excluded Networks"
+                    helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
                   />
 
                   <!-- Actions -->
@@ -2185,10 +2189,10 @@
                     v-if="!isEditingOverlayClient"
                     v-model:serverNetworks="editFormData.server_networks"
                     v-model:peerNetworks="editFormData.peer_networks"
-                    serverLabel="Networks Behind Server"
-                    peerLabel="Networks Behind Client"
-                    serverHelpText="Networks this client can reach through the VPN server"
-                    peerHelpText="Networks behind this client that the server can route to"
+                    serverLabel="Push Routes"
+                    peerLabel="Networks Behind Peer"
+                    serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
+                    peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
                   />
 
                   <!-- User Assignment -->
@@ -2312,19 +2316,23 @@
                   <BypassNetworkSelector
                     v-if="isEditingOverlayClient"
                     v-model="editFormData.bypass_networks"
+                    label="Bypass Networks"
+                    helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
                   />
 
                   <!-- Excluded Networks (client-side local routing) -->
                   <ExcludedNetworkSelector
                     v-model="editFormData.excluded_networks"
                     :vpn-subnet="editVpnSubnet"
+                    label="Excluded Networks"
+                    helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
                   />
 
-                  <!-- Client-specific Push Routes (for overlay_clients) -->
-                  <div v-if="isEditingOverlayClient">
+                  <!-- Push Routes -->
+                  <div>
                     <div class="flex items-center justify-between mb-2">
-                      <label class="block text-sm font-medium text-text">
-                        Client Push Routes
+                      <label class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                        Push Routes
                       </label>
                       <button
                         type="button"

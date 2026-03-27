@@ -241,15 +241,15 @@
             v-if="formData.tunnel_type === 'split' && isRoutingInterface"
             v-model:serverNetworks="formData.server_networks"
             v-model:peerNetworks="formData.peer_networks"
-            serverLabel="Server Networks (AllowedIPs for peer)"
-            peerLabel="Peer Networks (Routes to peer)"
-            serverHelpText="Networks this peer can access through the VPN (added to AllowedIPs)"
-            peerHelpText="Networks behind this peer that the server should route to"
+            serverLabel="Push Routes"
+            peerLabel="Networks Behind Peer"
+            serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
+            peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
           />
 
           <!-- Allowed IPs for server/standard/overlay_clients with split tunnel -->
           <div v-if="formData.tunnel_type === 'split' && (isServerOrStandardInterface || isOverlayClientInterface) && !isProviderInterface">
-            <label class="block text-sm font-medium text-text mb-1.5">
+            <label class="block text-sm font-medium text-text mb-1.5" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">
               Allowed IPs
             </label>
             <textarea

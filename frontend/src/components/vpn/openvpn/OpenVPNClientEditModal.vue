@@ -82,10 +82,10 @@
                   v-if="!isOverlayClient"
                   v-model:serverNetworks="formData.server_networks"
                   v-model:peerNetworks="formData.peer_networks"
-                  serverLabel="Networks Behind Server (Push Routes)"
-                  peerLabel="Networks Behind Client (iRoutes)"
-                  serverHelpText="Networks this client can reach through the VPN server (pushed to client)"
-                  peerHelpText="Networks behind this client that the server should route to (iroutes)"
+                  serverLabel="Push Routes"
+                  peerLabel="Networks Behind Peer"
+                  serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
+                  peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
                 />
 
                 <!-- User Assignment -->
@@ -218,19 +218,30 @@
                 <BypassNetworkSelector
                   v-if="isOverlayClient"
                   v-model="formData.bypass_networks"
+                  label="Bypass Networks"
+                  helpText="Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content."
                 />
 
                 <!-- Excluded Networks (for ALL OpenVPN clients - client-side local routing) -->
                 <ExcludedNetworkSelector
                   v-model="formData.excluded_networks"
                   :vpn-subnet="interfaceData?.server_network || ''"
+                  label="Excluded Networks"
+                  helpText="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local."
                 />
 
-                <!-- Client Push Routes (shown when routes exist or for overlay clients) -->
-                <div v-if="isOverlayClient || formData.push_routes">
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Client Push Routes
-                  </label>
+                <!-- Push Routes (shown for all clients) -->
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <label class="block text-sm font-medium text-text" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">
+                      Push Routes
+                    </label>
+                    <button type="button" @click.stop="showCalculator = true"
+                      class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500">
+                      <CalculatorIcon class="h-4 w-4" />
+                      Calculator
+                    </button>
+                  </div>
                   <textarea
                     v-model="formData.push_routes"
                     rows="3"
@@ -242,10 +253,10 @@
                   </p>
                 </div>
 
-                <!-- iRoutes (for non-overlay clients with site-to-site capability) -->
+                <!-- Networks Behind Peer (for non-overlay clients with site-to-site capability) -->
                 <div v-if="!isOverlayClient && formData.client_type === 'router'">
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Client iRoutes
+                  <label class="block text-sm font-medium text-text mb-2" title="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel.">
+                    Networks Behind Peer
                   </label>
                   <textarea
                     v-model="formData.iroutes"
@@ -282,6 +293,15 @@
       </div>
     </Dialog>
   </TransitionRoot>
+
+  <!-- Push Routes Calculator Modal -->
+  <AllowedIpsGeneratorModal
+    :open="showCalculator"
+    mode="openvpn"
+    @close="showCalculator = false"
+    @apply="applyCalculatorRoutes"
+    @apply-excluded="applyCalculatorExcluded"
+  />
 </template>
 
 <script setup>
@@ -294,12 +314,14 @@ import {
   CheckIcon,
   GlobeAltIcon
 } from '@heroicons/vue/24/outline'
+import { CalculatorIcon } from '@heroicons/vue/24/solid'
 import { apiRequest } from '@/config/api'
 import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork, listPeerExcludedNetworks, addPeerExcludedNetwork, deletePeerExcludedNetwork } from '@/services/overlayClientRoutingApi'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
+import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps({
@@ -325,6 +347,7 @@ const saving = ref(false)
 const formError = ref('')
 const users = ref([])
 const interfaceData = ref(null)
+const showCalculator = ref(false)
 
 const formData = ref({
   client_name: '',
@@ -521,5 +544,14 @@ const handleSubmit = async () => {
   } finally {
     saving.value = false
   }
+}
+
+const applyCalculatorRoutes = (routes) => {
+  formData.value.push_routes = routes
+  showCalculator.value = false
+}
+
+const applyCalculatorExcluded = (excluded) => {
+  formData.value.excluded_networks = excluded
 }
 </script>

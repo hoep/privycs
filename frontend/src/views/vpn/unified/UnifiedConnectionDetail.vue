@@ -367,7 +367,7 @@ watch([protocol, connectionId], () => {
                   <dd class="text-sm text-text font-mono break-all">{{ connection.public_key || 'N/A' }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-text-secondary">Allowed IPs</dt>
+                  <dt class="text-sm font-medium text-text-secondary" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">Allowed IPs</dt>
                   <dd class="text-sm text-text font-mono">{{ connection.allowed_ips || 'N/A' }}</dd>
                 </div>
                 <div v-if="connection.endpoint">
@@ -415,7 +415,7 @@ watch([protocol, connectionId], () => {
           <div class="px-6 py-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div v-if="connection.push_routes">
-                <h3 class="text-sm font-medium text-text-secondary mb-2">Push Routes</h3>
+                <h3 class="text-sm font-medium text-text-secondary mb-2" title="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask').">Push Routes</h3>
                 <ul class="space-y-1">
                   <li v-for="route in connection.push_routes.split(',')" :key="route" class="text-sm text-text font-mono">
                     {{ route.trim() }}
@@ -431,14 +431,14 @@ watch([protocol, connectionId], () => {
                 </ul>
               </div>
               <div v-if="excludedNetworks.length">
-                <h3 class="text-sm font-medium text-text-secondary mb-2">Excluded Networks (Local Routing)</h3>
+                <h3 class="text-sm font-medium text-text-secondary mb-2" title="Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local.">Excluded Networks</h3>
                 <ul class="space-y-1">
                   <li v-for="net in excludedNetworks" :key="net.network" class="text-sm text-warning-700 dark:text-warning-300 font-mono flex items-center gap-2">
                     <ArrowUturnLeftIcon class="h-3.5 w-3.5 text-warning-500" />
                     {{ net.network }}
                   </li>
                 </ul>
-                <p class="mt-2 text-xs text-text-tertiary">These networks are routed via the client's local gateway, bypassing the VPN tunnel.</p>
+                <p class="mt-2 text-xs text-text-tertiary">Networks routed via the client's local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local.</p>
               </div>
             </div>
           </div>

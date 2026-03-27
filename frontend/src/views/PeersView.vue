@@ -2230,18 +2230,18 @@
                 <NetworkSelector
                   v-model:serverNetworks="formData.server_networks"
                   v-model:peerNetworks="formData.peer_networks"
-                  serverLabel="Networks Behind Server"
+                  serverLabel="Push Routes"
                   peerLabel="Networks Behind Peer"
-                  serverHelpText="Networks this peer can reach through the server (goes into peer AllowedIPs)"
-                  peerHelpText="Networks reachable through this peer (goes into server AllowedIPs)"
+                  serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
+                  peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
                 />
               </div>
 
               <!-- Allowed IPs - For server/standard/overlay_clients with Split Tunnel (not overlay_providers, not routing) -->
               <div v-if="formData.tunnel_type === 'split' && !isRoutingInterface && !isProviderInterface">
                 <div class="flex items-center justify-between">
-                  <label class="block text-sm font-medium text-text">
-                    {{ isOverlayClientInterfaceSelected ? 'Networks Through VPN' : 'Allowed IPs' }}
+                  <label class="block text-sm font-medium text-text" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">
+                    Allowed IPs
                     <span class="text-xs text-text-tertiary">(Comma-separated)</span>
                   </label>
                   <button
