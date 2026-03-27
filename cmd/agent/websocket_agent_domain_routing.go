@@ -93,6 +93,8 @@ type domainRoutingState struct {
 	ipsetBridgeIPs map[string]map[string]bool
 	// ipsetToTable maps ipset name to routing table name for the bridge
 	ipsetToTable map[string]string
+	// ipsetDomains maps ipset name to domain list for proactive re-resolution
+	ipsetDomains map[string][]string
 	// stopChan signals the resolver goroutine to stop
 	stopChan chan struct{}
 	// stopBridgeChan signals the ipset bridge goroutine to stop
@@ -105,6 +107,7 @@ var drState = &domainRoutingState{
 	resolvedIPs:    make(map[int]map[string]map[string]bool),
 	ipsetBridgeIPs: make(map[string]map[string]bool),
 	ipsetToTable:   make(map[string]string),
+	ipsetDomains:   make(map[string][]string),
 }
 
 // dohProviderIPsFallback is the hardcoded fallback list used only when the
@@ -729,12 +732,14 @@ func (w *WebSocketAgent) configureDnsmasqIpsets(groups []DomainRoutingSyncGroupA
 				strings.Join(domainParts, ""), ipsetName))
 			activeGroups++
 
-			// Register bridge mapping
+			// Register bridge mapping and domain list for proactive re-resolution
 			drState.mu.Lock()
 			drState.ipsetToTable[ipsetName] = tableName
 			if drState.ipsetBridgeIPs[ipsetName] == nil {
 				drState.ipsetBridgeIPs[ipsetName] = make(map[string]bool)
 			}
+			// Store domains for this ipset so the bridge can proactively resolve them
+			drState.ipsetDomains[ipsetName] = group.Domains
 			drState.mu.Unlock()
 		}
 	}
@@ -816,7 +821,37 @@ func (w *WebSocketAgent) ipsetBridgeLoop(stopChan chan struct{}) {
 			logger.Info("ipset-to-iprule bridge stopped")
 			return
 		case <-ticker.C:
+			// Proactively resolve domains via dnsmasq to keep ipsets populated
+			// with current CDN IPs (important when clients use external DNS)
+			w.proactiveResolve()
 			w.scanIpsetsAndCreateRules()
+		}
+	}
+}
+
+// proactiveResolve queries dnsmasq for all tracked domains to keep ipsets populated.
+// This ensures CDN IPs stay fresh even when no client DNS queries happen.
+func (w *WebSocketAgent) proactiveResolve() {
+	drState.mu.Lock()
+	domainsByIpset := make(map[string][]string, len(drState.ipsetDomains))
+	for k, v := range drState.ipsetDomains {
+		domainsByIpset[k] = v
+	}
+	drState.mu.Unlock()
+
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			d := net.Dialer{Timeout: 3 * time.Second}
+			return d.DialContext(ctx, "udp", "127.0.0.1:53")
+		},
+	}
+
+	for _, domains := range domainsByIpset {
+		for _, domain := range domains {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			resolver.LookupHost(ctx, domain) // Result doesn't matter -- dnsmasq populates ipset
+			cancel()
 		}
 	}
 }
@@ -2207,7 +2242,16 @@ func (w *WebSocketAgent) testDNSResolution(domain string) map[string]interface{}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	resolver := &net.Resolver{}
+	// Use local dnsmasq (127.0.0.1:53) for DNS resolution to match
+	// the resolver that populates ipsets. Using system DNS may return
+	// different CDN endpoints than dnsmasq, causing route mismatches.
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			d := net.Dialer{Timeout: 5 * time.Second}
+			return d.DialContext(ctx, "udp", "127.0.0.1:53")
+		},
+	}
 	addrs, err := resolver.LookupHost(ctx, domain)
 	if err != nil {
 		// Bare domain failed - this is common for CDN aliases (aiv-cdn.net, nflxvideo.net)
