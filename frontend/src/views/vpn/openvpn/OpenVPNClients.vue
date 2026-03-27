@@ -4133,8 +4133,8 @@ const openEditModal = async (client) => {
     persistent_tunnel: client.persistent_tunnel !== false, // Default to true if undefined
     bypass_networks: '',
     excluded_networks: '',
-    // For overlay clients, show push_routes in multi-line format
-    push_routes: isOverlay ? (client.push_routes || []).join('\n') : ''
+    // Show push_routes in multi-line format for all client types
+    push_routes: (client.push_routes || []).join('\n')
   }
 
   // Load bypass networks for overlay_clients interfaces
@@ -4197,10 +4197,10 @@ const submitEdit = async () => {
     const iface = interfaces.value.find(i => i.id === clientToEdit.value.interface_id)
     const isOverlay = iface?.interface_role === 'overlay_clients'
 
-    // For overlay clients, use the dedicated push_routes field (newline-separated)
-    // For regular clients, use server_networks (comma-separated)
+    // Use push_routes field (newline-separated) for all client types
+    // Fall back to server_networks (comma-separated) for backwards compatibility
     let pushRoutesArray = []
-    if (isOverlay && editFormData.value.push_routes) {
+    if (editFormData.value.push_routes) {
       pushRoutesArray = editFormData.value.push_routes.split(/[\n,]/).map(n => n.trim()).filter(n => n)
     } else if (editFormData.value.server_networks) {
       pushRoutesArray = editFormData.value.server_networks.split(',').map(n => n.trim()).filter(n => n)
