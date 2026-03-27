@@ -164,7 +164,7 @@ const props = defineProps({
   },
   serverLabel: {
     type: String,
-    default: 'Push Routes'
+    default: 'Server Networks'
   },
   peerLabel: {
     type: String,

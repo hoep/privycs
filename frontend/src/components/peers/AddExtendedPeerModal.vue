@@ -430,10 +430,10 @@
                     v-if="formData.tunnel_type === 'split' && !isOverlayClientInterface"
                     v-model:serverNetworks="formData.server_networks"
                     v-model:peerNetworks="formData.peer_networks"
-                    serverLabel="Push Routes"
+                    serverLabel="Server Networks"
                     peerLabel="Networks Behind Peer"
-                    serverHelpText="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
-                    peerHelpText="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
+                    serverHelpText="Networks accessible through the VPN server. Added to the peer's AllowedIPs so traffic for these networks is routed through the WireGuard tunnel."
+                    peerHelpText="Networks that exist behind this peer (e.g., a branch office LAN). Added to the server's routing table so traffic for these networks is sent through this peer's tunnel."
                   />
 
                   <!-- Allowed IPs - shown for standard interfaces and overlay_clients (not routing with split) -->

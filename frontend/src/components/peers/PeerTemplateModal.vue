@@ -162,10 +162,10 @@
                     <NetworkSelector
                       v-model:server-networks="formData.server_networks"
                       v-model:peer-networks="formData.peer_networks"
-                      server-label="Push Routes"
+                      server-label="Server Networks"
                       peer-label="Networks Behind Peer"
-                      server-help-text="Routes pushed to the client. Traffic for these networks goes through the VPN tunnel. Format: one route per line (CIDR or 'route network netmask')."
-                      peer-help-text="Networks that exist behind this client (e.g., a branch office LAN). The server routes traffic for these networks through this client's tunnel."
+                      server-help-text="Networks accessible through the VPN server. Added to the peer's AllowedIPs so traffic for these networks is routed through the WireGuard tunnel."
+                      peer-help-text="Networks that exist behind this peer (e.g., a branch office LAN). Added to the server's routing table so traffic for these networks is sent through this peer's tunnel."
                     />
 
                     <div v-if="!formData.server_networks && !formData.peer_networks" class="p-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-md">
