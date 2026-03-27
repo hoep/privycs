@@ -2216,9 +2216,11 @@ func (w *WebSocketAgent) testIPRuleExists(cidr string, tableName string) map[str
 		return result
 	}
 
-	// Look for a rule containing both the CIDR and the table name
+	// Look for a rule containing both the CIDR (or bare IP) and the table name
+	// IP rules may store as bare IP (146.216.3.74) while CIDRs are /32
+	bareIP := strings.TrimSuffix(cidr, "/32")
 	for _, line := range strings.Split(string(out), "\n") {
-		if strings.Contains(line, cidr) && strings.Contains(line, tableName) {
+		if (strings.Contains(line, cidr) || strings.Contains(line, bareIP)) && strings.Contains(line, tableName) {
 			result["passed"] = true
 			result["detail"] = "Rule found"
 			return result
