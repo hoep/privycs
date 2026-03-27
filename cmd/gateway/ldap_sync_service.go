@@ -115,17 +115,28 @@ func connectLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 	var conn *ldap.Conn
 	var err error
 
-	if strings.HasPrefix(config.ServerURL, "ldaps://") {
-		// Direct TLS connection
-		conn, err = ldap.DialURL(config.ServerURL, ldap.DialWithTLSConfig(tlsConfig))
-		if err != nil {
-			return nil, fmt.Errorf("failed to connect to LDAPS server: %w", err)
+	// Parse host:port from URL (use Dial instead of DialURL for better port handling)
+	serverURL := strings.TrimSpace(config.ServerURL)
+
+	if strings.HasPrefix(serverURL, "ldaps://") {
+		host := strings.TrimPrefix(serverURL, "ldaps://")
+		host = strings.TrimRight(host, "/")
+		if !strings.Contains(host, ":") {
+			host += ":636"
 		}
-	} else if strings.HasPrefix(config.ServerURL, "ldap://") {
-		// Plain connection, optionally upgrade with StartTLS
-		conn, err = ldap.DialURL(config.ServerURL)
+		conn, err = ldap.DialTLS("tcp", host, tlsConfig)
 		if err != nil {
-			return nil, fmt.Errorf("failed to connect to LDAP server: %w", err)
+			return nil, fmt.Errorf("failed to connect to LDAPS %s: %w", host, err)
+		}
+	} else if strings.HasPrefix(serverURL, "ldap://") {
+		host := strings.TrimPrefix(serverURL, "ldap://")
+		host = strings.TrimRight(host, "/")
+		if !strings.Contains(host, ":") {
+			host += ":389"
+		}
+		conn, err = ldap.Dial("tcp", host)
+		if err != nil {
+			return nil, fmt.Errorf("failed to connect to LDAP %s: %w", host, err)
 		}
 		if config.UseTLS {
 			if err := conn.StartTLS(tlsConfig); err != nil {
@@ -134,7 +145,15 @@ func connectLDAP(config *LDAPConfig) (*ldap.Conn, error) {
 			}
 		}
 	} else {
-		return nil, fmt.Errorf("unsupported LDAP URL scheme: %s", config.ServerURL)
+		// Treat as plain host:port
+		host := strings.TrimRight(serverURL, "/")
+		if !strings.Contains(host, ":") {
+			host += ":389"
+		}
+		conn, err = ldap.Dial("tcp", host)
+		if err != nil {
+			return nil, fmt.Errorf("failed to connect to LDAP %s: %w", host, err)
+		}
 	}
 
 	// Bind with service account credentials
@@ -265,8 +284,9 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 		var existingLDAPSource bool
 		var existingIsActive bool
 		var existingRole string
-		err := db.QueryRow(`SELECT id, COALESCE(ldap_source, false), is_active, role FROM users WHERE email = $1`, email).
-			Scan(&existingID, &existingLDAPSource, &existingIsActive, &existingRole)
+		var existingRoleOverride bool
+		err := db.QueryRow(`SELECT id, COALESCE(ldap_source, false), is_active, role, COALESCE(role_override, false) FROM users WHERE email = $1`, email).
+			Scan(&existingID, &existingLDAPSource, &existingIsActive, &existingRole, &existingRoleOverride)
 
 		if err == sql.ErrNoRows {
 			// Create new user with random password (LDAP users authenticate via LDAP bind)
@@ -329,18 +349,35 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 			if firstName == "" {
 				firstName = lu.Username
 			}
+			// Respect role_override -- don't change role if manually overridden
+			updateRole := role
+			if existingRoleOverride {
+				updateRole = existingRole
+			}
 			_, err = db.Exec(`
 				UPDATE users SET first_name = $1, last_name = $2, role = $3,
 				       ldap_dn = $4, is_active = true, updated_at = NOW()
 				WHERE id = $5
-			`, firstName, lu.LastName, role, lu.DN, existingID)
+			`, firstName, lu.LastName, updateRole, lu.DN, existingID)
 			if err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("failed to update user %s: %v", email, err))
 				continue
 			}
 			result.Updated++
+		} else {
+			// User exists but is NOT ldap_source (local/OAuth user)
+			// Add LDAP as additional auth method without changing role or other data
+			_, err = db.Exec(`
+				UPDATE users SET ldap_source = true, ldap_dn = $1, updated_at = NOW()
+				WHERE id = $2
+			`, lu.DN, existingID)
+			if err != nil {
+				result.Errors = append(result.Errors, fmt.Sprintf("failed to add LDAP to user %s: %v", email, err))
+				continue
+			}
+			result.Updated++
+			log.Printf("[LDAP] Added LDAP auth to existing user: %s (dn=%s)", email, lu.DN)
 		}
-		// If user exists but is NOT ldap_source, skip (do not overwrite local users)
 	}
 
 	// Deactivate LDAP users that were not seen in this sync

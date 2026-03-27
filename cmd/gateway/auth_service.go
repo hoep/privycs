@@ -175,23 +175,23 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	}
 
 	// LDAP authentication: if user is LDAP-sourced, authenticate via LDAP bind
+	// Authentication: try LDAP first if available, fallback to bcrypt
+	authenticated := false
+
 	if user.LDAPSource && as.ldapAuthFunc != nil {
-		if err := as.ldapAuthFunc(req.Email, req.Password); err != nil {
-			_ = as.IncrementFailedAttempts(user.ID)
-			as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "LDAP authentication failed")
-			return &LoginResponse{
-				Success: false,
-				Message: "Invalid credentials",
-			}, nil
+		if err := as.ldapAuthFunc(req.Email, req.Password); err == nil {
+			// LDAP auth succeeded
+			authenticated = true
+			_ = as.ResetFailedAttempts(user.ID)
 		}
-		// LDAP auth succeeded -- skip bcrypt, reset failed attempts and continue
-		_ = as.ResetFailedAttempts(user.ID)
-	} else {
-		// Standard password verification via bcrypt
+		// LDAP failed -- fall through to bcrypt as fallback
+	}
+
+	if !authenticated {
+		// Standard password verification via bcrypt (also serves as fallback for LDAP users)
 		if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
-			// Increment failed attempts
 			_ = as.IncrementFailedAttempts(user.ID)
-			as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid password")
+			as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid credentials")
 			return &LoginResponse{
 				Success: false,
 				Message: "Invalid credentials",

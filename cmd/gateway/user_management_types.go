@@ -44,6 +44,9 @@ type UserDetails struct {
 	MimeType        string              `json:"mime_type,omitempty"`
 	IsOnline        bool                `json:"is_online"`
 	SessionCount    int                 `json:"session_count"`
+	LDAPSource      bool                `json:"ldap_source"`
+	LDAPDN          string              `json:"ldap_dn,omitempty"`
+	RoleOverride    bool                `json:"role_override"`
 }
 
 // RoleUpdateRequest represents a request to update user role

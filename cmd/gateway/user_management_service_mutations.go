@@ -77,7 +77,7 @@ func (s *UserManagementService) UpdateUserRole(userID, role, currentUserID strin
 		return fmt.Errorf("cannot remove admin role from yourself")
 	}
 
-	query := `UPDATE users SET role = $1, updated_at = NOW() WHERE id = $2`
+	query := `UPDATE users SET role = $1, role_override = true, updated_at = NOW() WHERE id = $2`
 	result, err := s.db.Exec(query, role, userID)
 	if err != nil {
 		return fmt.Errorf("failed to update user role: %w", err)

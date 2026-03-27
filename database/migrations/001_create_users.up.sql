@@ -32,6 +32,11 @@ CREATE TABLE users (
     -- Field-level encryption placeholder (encrypted fields)
     encrypted_data JSONB DEFAULT '{}'::jsonb,
 
+    -- LDAP/AD sync fields
+    ldap_source BOOLEAN DEFAULT false,
+    ldap_dn TEXT DEFAULT '',
+    role_override BOOLEAN DEFAULT false,
+
     CONSTRAINT users_email_check CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
     CONSTRAINT users_role_check CHECK (role IN ('admin', 'manager', 'user', 'viewer'))
 );

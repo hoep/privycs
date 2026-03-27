@@ -58,6 +58,19 @@
               <span>Users</span>
             </button>
             <button
+              @click="activeTab = 'ldap'"
+              :class="[
+                activeTab === 'ldap'
+                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
+                  : 'text-text-secondary hover:text-text',
+                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
+                activeTab === 'ldap' && 'bg-primary-50 dark:bg-primary-900/20'
+              ]"
+            >
+              <Square3Stack3DIcon class="h-4 w-4" />
+              <span>AD/LDAP</span>
+            </button>
+            <button
               @click="activeTab = 'groups'"
               :class="[
                 activeTab === 'groups'
@@ -82,19 +95,6 @@
             >
               <DevicePhoneMobileIcon class="h-4 w-4" />
               <span>Devices</span>
-            </button>
-            <button
-              @click="activeTab = 'ldap'"
-              :class="[
-                activeTab === 'ldap'
-                  ? 'text-primary-600 dark:text-primary-400 font-semibold'
-                  : 'text-text-secondary hover:text-text',
-                'flex items-center space-x-2 whitespace-nowrap py-2 px-3 rounded-lg font-medium text-sm transition-colors',
-                activeTab === 'ldap' && 'bg-primary-50 dark:bg-primary-900/20'
-              ]"
-            >
-              <Square3Stack3DIcon class="h-4 w-4" />
-              <span>AD/LDAP</span>
             </button>
           </nav>
         </div>
@@ -440,8 +440,13 @@
                         Passkey
                       </span>
 
+                      <!-- LDAP Badge -->
+                      <span v-if="(user as any).ldap_source" class="inline-flex items-center rounded-full bg-warning-500/10 px-2.5 py-0.5 text-xs font-medium text-warning-600 ring-1 ring-inset ring-warning-500/20">
+                        LDAP
+                      </span>
+
                       <!-- Password Only -->
-                      <span v-if="!(user as any).oauth_providers?.length && !user.mfa_enabled && !user.passkeys_enabled" class="text-text-secondary text-xs">
+                      <span v-if="!(user as any).oauth_providers?.length && !user.mfa_enabled && !user.passkeys_enabled && !(user as any).ldap_source" class="text-text-secondary text-xs">
                         Password
                       </span>
                     </div>
@@ -2652,13 +2657,9 @@ const ldapSortOrder = ref<'asc' | 'desc'>('asc')
 const fetchLdapUsers = async () => {
   loadingLdapUsers.value = true
   try {
-    const url = buildApiUrl('/api/v1/users?ldap_source=true')
-    const data = await apiRequest(url)
-    if (data && data.success) {
-      ldapUsers.value = (data.data || data.users || []).filter((u: any) => u.ldap_source)
-    } else {
-      ldapUsers.value = []
-    }
+    const data = await apiRequest('/api/v1/users')
+    const allUsers = data?.users || (Array.isArray(data) ? data : [])
+    ldapUsers.value = allUsers.filter((u: any) => u.ldap_source === true)
   } catch {
     ldapUsers.value = []
   } finally {
@@ -2713,11 +2714,11 @@ const formatRelativeTime = (dateStr: string | null) => {
   }
 }
 
-// Fetch LDAP users when switching to the ldap tab
+// Fetch LDAP users when switching to the ldap tab or on initial load
 watch(activeTab, (newTab) => {
-  if (newTab === 'ldap' && ldapUsers.value.length === 0) {
+  if (newTab === 'ldap') {
     fetchLdapUsers()
   }
-})
+}, { immediate: true })
 
 </script>

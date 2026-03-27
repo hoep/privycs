@@ -50,6 +50,9 @@ func (s *UserManagementService) GetUsers(params UserQueryParams) (*UserListRespo
 			u.is_active, u.is_verified, u.mfa_enabled,
 			u.created_at, u.updated_at, u.last_login_at, u.login_count,
 			u.avatar, u.mime_type,
+			COALESCE(u.ldap_source, false) as ldap_source,
+			COALESCE(u.ldap_dn, '') as ldap_dn,
+			COALESCE(u.role_override, false) as role_override,
 			(SELECT COUNT(*) FROM user_passkeys WHERE user_id = u.id) > 0 as passkeys_enabled,
 			(SELECT COUNT(*) FROM user_oauth_accounts WHERE user_id = u.id AND account_status = 'active') > 0 as oauth_enabled,
 			(SELECT COUNT(*) FROM user_sessions WHERE user_id = u.id AND expires_at > NOW()) as session_count,
@@ -126,6 +129,7 @@ func (s *UserManagementService) GetUsers(params UserQueryParams) (*UserListRespo
 			&user.IsActive, &user.IsVerified, &user.MFAEnabled,
 			&user.CreatedAt, &user.UpdatedAt, &user.LastLoginAt, &user.LoginCount,
 			&avatar, &mimeType,
+			&user.LDAPSource, &user.LDAPDN, &user.RoleOverride,
 			&user.PasskeysEnabled, &user.OAuthEnabled, &user.SessionCount, &user.IsOnline,
 		)
 		if err != nil {

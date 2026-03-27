@@ -56,5 +56,10 @@ func ensureLDAPSyncSchema(db *sql.DB) {
 		log.Printf("[LDAP] Warning: Failed to add ldap_dn column: %v", err)
 	}
 
+	_, err = db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS role_override BOOLEAN DEFAULT false`)
+	if err != nil {
+		log.Printf("[LDAP] Warning: Failed to add role_override column: %v", err)
+	}
+
 	log.Println("[LDAP] Schema migration completed")
 }

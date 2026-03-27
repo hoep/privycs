@@ -48,7 +48,7 @@ func (g *Gateway) HandleGetLDAPConfig(w http.ResponseWriter, r *http.Request) {
 		       COALESCE(sync_interval_hours, 6),
 		       COALESCE(use_tls, true), COALESCE(skip_tls_verify, false),
 		       COALESCE(sync_running, false),
-		       to_char(last_sync_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+		       to_char(last_sync_at, 'YYYY-MM-DD"T"HH24:MI:SS'),
 		       COALESCE(last_sync_result, ''), COALESCE(last_sync_error, '')
 		FROM ldap_configurations WHERE id = 1
 	`).Scan(
@@ -228,7 +228,7 @@ func (g *Gateway) HandleGetLDAPSyncStatus(w http.ResponseWriter, r *http.Request
 
 	err := db.QueryRow(`
 		SELECT sync_running,
-		       to_char(last_sync_at, 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+		       to_char(last_sync_at, 'YYYY-MM-DD"T"HH24:MI:SS'),
 		       last_sync_result, last_sync_error
 		FROM ldap_configurations WHERE id = 1
 	`).Scan(&syncRunning, &lastSyncAt, &lastSyncResult, &lastSyncError)

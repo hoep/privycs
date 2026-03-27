@@ -21,6 +21,32 @@
 
     <div v-else class="space-y-8">
 
+      <!-- Settings Toggle -->
+      <button @click="showSettings = !showSettings"
+        class="w-full flex items-center justify-between px-5 py-3 bg-surface rounded-lg border border-border hover:bg-surface-hover transition-colors">
+        <div class="flex items-center gap-3">
+          <div class="p-1.5 rounded-lg bg-primary-600">
+            <ServerStackIcon class="h-4 w-4 text-white" />
+          </div>
+          <span class="text-sm font-semibold text-text">Configuration</span>
+          <span v-if="config.enabled" class="text-xs px-2 py-0.5 rounded-full bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300">Enabled</span>
+          <span v-else class="text-xs px-2 py-0.5 rounded-full bg-surface-secondary text-text-tertiary">Disabled</span>
+        </div>
+        <ChevronDownIcon :class="['h-5 w-5 text-text-tertiary transition-transform', showSettings ? 'rotate-180' : '']" />
+      </button>
+
+      <!-- Sync Status Summary (visible when collapsed) -->
+      <div v-if="!showSettings && syncStatus.last_sync_at" class="flex items-center gap-4 px-4 py-2.5 rounded-lg bg-surface border border-border text-sm">
+        <div class="flex items-center gap-2">
+          <CheckCircleIcon v-if="!syncStatus.last_sync_error" class="h-4 w-4 text-success-500" />
+          <ExclamationCircleIcon v-else class="h-4 w-4 text-error-500" />
+          <span class="text-text-secondary">Last sync: {{ formatDate(syncStatus.last_sync_at) }}</span>
+        </div>
+        <span v-if="syncStatus.last_sync_result" class="text-text-tertiary">{{ syncStatus.last_sync_result }}</span>
+      </div>
+
+      <div v-show="showSettings" class="space-y-8">
+
       <!-- Card 1: Connection Settings -->
       <section class="bg-surface shadow rounded-lg">
         <div class="px-6 py-5 border-b border-border">
@@ -103,21 +129,6 @@
             </button>
           </div>
 
-          <!-- Test Connection -->
-          <div class="pt-3 border-t border-border">
-            <button @click="testConnection" :disabled="testingConnection"
-              class="inline-flex items-center px-4 py-2 border border-border rounded-lg shadow-sm text-sm font-medium text-text bg-surface hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed">
-              <ArrowPathIcon v-if="testingConnection" class="h-4 w-4 mr-2 animate-spin" />
-              <ServerStackIcon v-else class="h-4 w-4 mr-2" />
-              <span v-if="testingConnection">Testing...</span>
-              <span v-else>Test Connection</span>
-            </button>
-            <div v-if="testResult" class="mt-3 flex items-center space-x-2" :class="testResult.success ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'">
-              <CheckCircleIcon v-if="testResult.success" class="h-5 w-5" />
-              <ExclamationCircleIcon v-else class="h-5 w-5" />
-              <span class="text-sm">{{ testResult.message }}</span>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -389,10 +400,10 @@
 
             <!-- Last sync result -->
             <div v-if="syncStatus.last_sync_result" class="flex items-center space-x-2"
-              :class="syncStatus.last_sync_result === 'success' ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'">
-              <CheckCircleIcon v-if="syncStatus.last_sync_result === 'success'" class="h-5 w-5" />
+              :class="!syncStatus.last_sync_error ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'">
+              <CheckCircleIcon v-if="!syncStatus.last_sync_error" class="h-5 w-5" />
               <ExclamationCircleIcon v-else class="h-5 w-5" />
-              <span class="text-sm font-medium">{{ syncStatus.last_sync_result === 'success' ? 'Last sync completed successfully' : 'Last sync failed' }}</span>
+              <span class="text-sm font-medium">{{ syncStatus.last_sync_result }}</span>
             </div>
 
             <!-- Error message -->
@@ -425,6 +436,7 @@
           <span v-else>Save Settings</span>
         </button>
       </div>
+      </div><!-- end showSettings -->
     </div>
   </div>
 </template>
@@ -446,6 +458,7 @@ import {
 
 const loading = ref(true)
 const saving = ref(false)
+const showSettings = ref(false)
 const syncing = ref(false)
 const testingConnection = ref(false)
 const showPassword = ref(false)
@@ -510,16 +523,14 @@ function showMessage(text, type = 'success', duration = 5000) {
 async function loadConfig() {
   loading.value = true
   try {
-    const response = await apiRequest('/api/v1/settings/ldap', { method: 'GET' })
-    if (response.success) {
-      const data = response.config || response
+    const response = await apiRequest('/api/v1/settings/ldap')
+    const data = response?.data || response?.config || response
+    if (data) {
       Object.keys(config).forEach(key => {
-        if (key in data) {
+        if (key in data && data[key] !== null && data[key] !== undefined) {
           config[key] = data[key]
         }
       })
-    } else {
-      showMessage('Failed to load LDAP settings', 'error')
     }
   } catch (error) {
     showMessage(error.message || 'Failed to load settings', 'error')
@@ -577,16 +588,10 @@ async function testConnection() {
   testingConnection.value = true
   testResult.value = null
   try {
+    // Save config first so the backend uses current values
+    await saveConfig()
     const response = await apiRequest('/api/v1/settings/ldap/test', {
       method: 'POST',
-      data: {
-        server_url: config.server_url,
-        bind_dn: config.bind_dn,
-        bind_password: config.bind_password || undefined,
-        use_tls: config.use_tls,
-        skip_tls_verify: config.skip_tls_verify,
-        base_dn: config.base_dn,
-      }
     })
     testResult.value = {
       success: response.success,
@@ -624,9 +629,9 @@ async function triggerSync() {
 
 async function loadStatus() {
   try {
-    const response = await apiRequest('/api/v1/settings/ldap/status', { method: 'GET' })
-    if (response.success) {
-      const data = response.status || response
+    const response = await apiRequest('/api/v1/settings/ldap/status')
+    const data = response?.data || response?.status || response
+    if (data) {
       Object.keys(syncStatus).forEach(key => {
         if (key in data) {
           syncStatus[key] = data[key]
