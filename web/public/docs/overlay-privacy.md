@@ -130,7 +130,15 @@ For interfaces with multiple linked providers:
 
 ## Bypass Networks
 
-Some networks should go directly to the internet without passing through the VPN provider exit. These are called **bypass networks**.
+Bypass networks let you route specific traffic around the overlay provider exit while still keeping it inside the VPN tunnel. Traffic to bypassed destinations still travels through the VPN tunnel from the client to the Privycs agent -- the agent then routes it out through its standard internet connection (eth0) instead of forwarding it through the overlay provider.
+
+**Normal overlay flow:** Client -> VPN Tunnel -> Agent -> Overlay Exit (e.g., Mullvad) -> Internet
+
+**Bypass flow:** Client -> VPN Tunnel -> Agent -> Agent's eth0 -> Internet
+
+The destination sees the agent's public IP for bypassed traffic. The client's real IP is never exposed.
+
+This is different from **Excluded Networks** (OpenVPN `net_gateway` or omitting from WireGuard AllowedIPs), which are client-side and cause traffic to never enter the VPN tunnel at all.
 
 ### Configuring Bypass Networks
 
@@ -138,10 +146,10 @@ When editing a peer on an overlay_clients interface:
 1. Find the **Bypass Networks** section
 2. Add CIDR ranges that should bypass the overlay exit
 3. Common examples:
-   - `192.168.1.0/24` (local LAN)
-   - `10.0.0.0/8` (internal corporate network)
+   - Streaming service IP ranges (to use the agent's geo-location instead of the provider's)
+   - Banking service IP ranges (to avoid foreign IP blocks)
 
-Traffic to bypass networks goes directly from the agent, not through the VPN provider.
+Traffic to bypass networks exits through the agent's standard internet connection, not through the VPN provider exit.
 
 ---
 
@@ -207,4 +215,4 @@ The agent collects overlay metrics every 30 seconds:
 | Client connects but no internet | Verify the overlay namespace has connectivity. Check that the provider credentials are correct |
 | Slow speeds through provider | Try a provider server closer to your agent's location. Check MTU settings |
 | DNS leaks (client resolves outside VPN) | Verify CoreDNS is running. Check DNS configuration on the overlay_clients interface |
-| Can't access local LAN while connected | Add your LAN subnet to the peer's Bypass Networks |
+| Can't access local LAN while connected | Add your LAN subnet to the peer's Excluded Networks (client-side AllowedIPs exclusion) or Bypass Networks (agent-side routing via eth0) |

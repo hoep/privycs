@@ -134,7 +134,7 @@ Click **Add Peer** > **Add Simple**. This is the fastest way to add a client.
 | **Peer IP (IPv6)** | Client's IPv6 tunnel IP | No | Auto-suggested if interface has IPv6 |
 | **Tunnel Type** | Full or Split tunnel | No | Only shown for overlay_clients interfaces. Full = all traffic through VPN. Split = only specific networks |
 | **Allowed IPs** | Networks this peer can access | Auto | Auto-configured based on tunnel type |
-| **Bypass Networks** | Networks that skip the VPN | No | Only for overlay_clients. E.g., your local LAN subnet |
+| **Bypass Networks** | Networks that bypass the overlay exit (traffic still goes through VPN tunnel to agent, then exits via agent's eth0 instead of the overlay provider) | No | Only for overlay_clients. Use for destinations that should see the agent's IP instead of the provider's IP |
 
 ### Add Extended Peer (Full Configuration)
 
@@ -163,7 +163,7 @@ All fields from the Add dialogs are editable except the **Public Key** (shown re
 
 Special rules for specific interface types:
 - **Overlay Providers**: Peer name is strict (max 15 bytes, no special characters) because it becomes a Linux network namespace name
-- **Overlay Clients**: Bypass Networks section lets you add/remove networks that skip the VPN exit
+- **Overlay Clients**: Bypass Networks section lets you add/remove networks that bypass the overlay provider exit (traffic still goes through VPN to agent, but exits via agent's eth0)
 
 ### Setting Persistent Keepalive
 

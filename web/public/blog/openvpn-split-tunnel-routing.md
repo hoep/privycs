@@ -297,7 +297,7 @@ The Subnet Calculator at **/tools/subnet-calculator** generates WireGuard Allowe
 3. Click Calculate
 4. Copy the **WireGuard AllowedIPs** output -- a comma-separated list ready for the config file
 
-The calculator also generates platform-specific bypass scripts for Linux (`ip route`), macOS (`route -n`), and Windows (`route add`) that implement the same exclusions at the OS level.
+The calculator also generates platform-specific bypass scripts for Linux (`ip route`), macOS (`route -n`), and Windows (`route add`) that implement the same exclusions at the OS level. These scripts are informational -- they are not automatically applied. If you want to use them, you must manually add them to your WireGuard configuration's `PostUp`/`PostDown` directives or run them separately on the client.
 
 ### Where to Configure (WireGuard)
 
@@ -432,24 +432,47 @@ In Privycs, IPSec traffic selectors are configured per interface:
 
 Bypass networks are a Privycs-specific concept for overlay/privacy tunnels. When you route a client's traffic through a commercial VPN provider (e.g., Mullvad, IVPN) via an overlay interface, all traffic goes through that provider's exit node. Bypass networks let you punch holes in this routing for specific destinations.
 
+It is important to understand what "bypass" means here. The traffic still travels through the VPN tunnel from the client to the Privycs agent -- bypass networks do NOT cause traffic to leave the client directly. Instead, the agent routes bypassed traffic out through its own standard internet connection (eth0) rather than forwarding it into the overlay provider's exit tunnel.
+
+**Normal overlay traffic flow:**
+```
+Client -> VPN Tunnel -> Agent -> Overlay Exit (e.g., Mullvad) -> Internet
+```
+
+**Bypass network traffic flow:**
+```
+Client -> VPN Tunnel -> Agent -> Agent's eth0 (standard interface) -> Internet
+```
+
+The destination sees the agent's public IP instead of the overlay provider's IP. The client's real IP is never exposed in either case -- the VPN tunnel between client and agent is always used.
+
+### Bypass Networks vs. Excluded Networks
+
+These two concepts are often confused. They operate at different points in the network path:
+
+- **Excluded Networks** (OpenVPN `net_gateway` / omitted from WireGuard AllowedIPs): These are **client-side**. Traffic for excluded networks never enters the VPN tunnel at all. It goes directly from the client's local network interface to the destination. The flow is: `Client -> Client's local gateway -> Internet`.
+
+- **Bypass Networks** (overlay feature): These are **server-side** (agent-side). Traffic for bypassed networks still enters the VPN tunnel and reaches the agent, but the agent routes it out through its own internet connection instead of the overlay provider. The flow is: `Client -> VPN Tunnel -> Agent -> Agent's eth0 -> Internet`.
+
 ### The Use Case: Streaming and Geo-Routing
 
 You route all of a client's traffic through a Mullvad exit in Switzerland for privacy. But:
 
-- Netflix needs to see your home country IP for content licensing
+- Netflix needs to see your home country IP (the agent's IP) for content licensing
 - Your bank blocks logins from foreign IPs
-- Your local NAS should be accessed directly, not through a VPN exit 2000 km away
+- Certain services perform poorly when routed through an additional hop
 
-Bypass networks solve this by routing specific destinations around the overlay tunnel, directly through the ISP.
+Bypass networks solve this by routing specific destinations around the overlay exit tunnel, through the agent's standard internet connection instead.
 
 ### How They Work
 
-Bypass rules can be CIDR-based (e.g., `23.246.0.0/18` for a specific CDN range) or domain-based (e.g., `netflix.com`, `mybank.com`). Domain-based rules are resolved to IP addresses and translated into routing exceptions.
+Bypass rules can be CIDR-based (e.g., `23.246.0.0/18` for a specific CDN range) or domain-based (e.g., `netflix.com`, `mybank.com`). Domain-based rules are resolved to IP addresses and translated into routing exceptions on the agent.
 
 When a bypass is active:
-- Traffic to the bypassed destination goes directly through the client's ISP
-- All other traffic continues through the overlay VPN exit
+- Traffic to the bypassed destination goes through the VPN tunnel to the agent, then out through the agent's standard internet connection (eth0)
+- All other traffic goes through the VPN tunnel to the agent, then through the overlay provider's exit
 - The bypass is transparent to the application -- no proxy configuration needed
+- The destination sees the agent's public IP for bypassed traffic, and the overlay provider's IP for everything else
 
 ### Where to Configure
 
@@ -484,7 +507,7 @@ The calculator produces outputs for all three protocols simultaneously:
 
 **IPSec Traffic Selectors**: The ranges formatted as comma-separated CIDRs suitable for `remote_ts` or `local_ts` values in swanctl.conf.
 
-**Platform Bypass Scripts**: OS-specific route commands for Linux (`ip route`), macOS (`route -n add`), and Windows (`route add`) that implement the exclusions at the OS routing table level.
+**Platform Bypass Scripts**: OS-specific route commands for Linux (`ip route`), macOS (`route -n add`), and Windows (`route add`). These are informational reference output -- they are not automatically applied to any configuration. To use them, manually add them to your WireGuard `PostUp`/`PostDown` directives or execute them as standalone scripts on the client.
 
 ### Step-by-Step: Generate and Apply Split Tunnel Routes
 
@@ -629,9 +652,9 @@ Split tunnel routing in Privycs works across all three VPN protocols, but each u
 | Mechanism | OpenVPN | WireGuard | IPSec/IKEv2 |
 |-----------|---------|-----------|-------------|
 | **Route VPN traffic** | `push "route X.X.X.X Y.Y.Y.Y"` | `AllowedIPs = X.X.X.X/N` | `remote_ts = X.X.X.X/N` |
-| **Keep traffic local** | `push "route X.X.X.X Y.Y.Y.Y net_gateway"` | Omit from AllowedIPs | Omit from traffic selectors |
+| **Keep traffic local (client-side)** | `push "route X.X.X.X Y.Y.Y.Y net_gateway"` | Omit from AllowedIPs | Omit from traffic selectors |
 | **Declare networks behind peer** | `iroute X.X.X.X Y.Y.Y.Y` | Add to peer's AllowedIPs | `local_ts = X.X.X.X/N` |
-| **Bypass overlay tunnel** | Per-client bypass rules | Per-client bypass rules | Per-client bypass rules |
+| **Bypass overlay exit (agent-side)** | Per-client bypass rules | Per-client bypass rules | Per-client bypass rules |
 
 The Subnet Calculator at **/tools/subnet-calculator** generates output for all three protocols from a single calculation, eliminating the manual CIDR math that makes split tunneling error-prone.
 

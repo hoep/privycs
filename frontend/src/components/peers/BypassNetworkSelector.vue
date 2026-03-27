@@ -91,7 +91,7 @@ const props = defineProps({
   },
   helpText: {
     type: String,
-    default: 'Networks that bypass the overlay/privacy tunnel and go directly to the ISP. Used for streaming services or geo-dependent content.'
+    default: 'Networks that bypass the overlay exit tunnel. Traffic flow: Client -> VPN Tunnel -> Agent -> eth0 (standard interface) instead of Agent -> Overlay Exit. Used for local resources or geo-dependent content.'
   },
   required: {
     type: Boolean,

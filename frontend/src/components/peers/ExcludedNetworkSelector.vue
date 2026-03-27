@@ -91,7 +91,7 @@ const props = defineProps({
   },
   helpText: {
     type: String,
-    default: 'Networks routed via the client\'s local gateway, bypassing the VPN. Required for split-tunnel setups to keep local traffic local.'
+    default: 'Networks routed via the client\'s local gateway, bypassing the VPN tunnel entirely. Traffic flow: Client -> local eth0 (never enters VPN). Required after push-reset in split-tunnel setups.'
   },
   required: {
     type: Boolean,
