@@ -384,7 +384,7 @@ watch(() => props.open, async (isOpen) => {
         persistent_tunnel: props.client.persistent_tunnel !== false,
         bypass_networks: '',
         excluded_networks: '',
-        push_routes: isOverlayClient.value ? (Array.isArray(props.client.push_routes) ? props.client.push_routes.join('\n') : '') : '',
+        push_routes: Array.isArray(props.client.push_routes) ? props.client.push_routes.join('\n') : (props.client.push_routes || ''),
         iroutes: Array.isArray(props.client.iroutes) ? props.client.iroutes.join('\n') : ''
       }
 
@@ -440,14 +440,12 @@ const handleSubmit = async () => {
       persistent_tunnel: formData.value.persistent_tunnel
     }
 
-    if (isOverlayClient.value) {
-      // For overlay clients - push_routes as array
+    // Use push_routes field for all client types, fallback to server_networks
+    if (formData.value.push_routes) {
       const pushRoutesArray = formData.value.push_routes
-        ? formData.value.push_routes.split(/[\n,]/).map(r => r.trim()).filter(r => r)
-        : []
+        .split(/[\n,]/).map(r => r.trim()).filter(r => r)
       updateData.push_routes = pushRoutesArray
     } else {
-      // For regular clients - server_networks as push_routes
       const serverNetworks = formData.value.server_networks
         ? formData.value.server_networks.split(',').map(n => n.trim()).filter(n => n)
         : []
