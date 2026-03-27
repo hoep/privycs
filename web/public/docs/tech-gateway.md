@@ -370,6 +370,89 @@ The gateway uses Go's goroutine-based concurrency throughout:
 
 ---
 
+## OpenVPN CCD Generation
+
+### Overview
+
+OpenVPN uses Client Configuration Directory (CCD) files to apply per-client settings. Each file is named after the client's Common Name and is read by the OpenVPN server when that client connects. Privycs generates these files automatically from the database and deploys them to agents via WebSocket.
+
+### CCD File Location
+
+CCD files are stored on the agent at the path configured for the OpenVPN server instance, typically `/etc/openvpn/server/ccd/`. Each file is named after the client's Common Name (e.g., `/etc/openvpn/server/ccd/branch-office-01`).
+
+### CCD File Structure
+
+A generated CCD file contains some or all of these directives:
+
+```
+push-reset
+ifconfig-push 10.100.50.2 255.255.255.0
+push "route 10.100.0.0 255.255.0.0"
+push "route 192.168.1.0 255.255.255.0"
+push "route 10.0.0.0 255.0.0.0 net_gateway"
+push "route 172.16.0.0 255.240.0.0 net_gateway"
+iroute 192.168.1.0 255.255.255.0
+```
+
+### push-reset Behavior
+
+When `push-reset` is present, all server-level push directives are cleared for this client. The client receives only the directives in its CCD file. This is required for per-client split tunnel routing -- without it, server-level defaults (typically a full tunnel redirect) would conflict with client-specific routes.
+
+Privycs inserts `push-reset` automatically when the client has custom push routes or excluded networks configured.
+
+### Push Routes and the route Prefix Stripping Fix
+
+Users enter routes in CIDR notation in the UI (e.g., `10.100.0.0/16`). The gateway converts these to OpenVPN format:
+
+- CIDR `10.100.0.0/16` becomes `push "route 10.100.0.0 255.255.0.0"`
+- CIDR `192.168.1.0/24` becomes `push "route 192.168.1.0 255.255.255.0"`
+
+If the user pastes pre-formatted OpenVPN routes (e.g., `route 10.100.0.0 255.255.0.0`), the gateway strips the redundant `route` prefix before wrapping it in the `push "route ..."` directive. This prevents double-prefixed output like `push "route route 10.100.0.0 255.255.0.0"`.
+
+### Excluded Networks as net_gateway
+
+Excluded networks are written with the `net_gateway` keyword:
+
+```
+push "route 10.0.0.0 255.0.0.0 net_gateway"
+```
+
+This tells the client's OS to route traffic for this network through the client's original default gateway (before VPN connection), not through the VPN tunnel. This is critical after `push-reset` because the client loses all implicit local routing.
+
+### iroute for Networks Behind Peers
+
+`iroute` directives are server-side only -- they affect the OpenVPN server's internal routing table, not the client's OS routing table:
+
+```
+iroute 192.168.1.0 255.255.255.0
+```
+
+This tells the server: "packets destined for `192.168.1.0/24` should be forwarded through this client's tunnel." Used when a client acts as a gateway for a LAN behind it (e.g., branch office scenarios).
+
+Note that `iroute` does NOT use a `push` prefix because it is not pushed to the client.
+
+### CCD Update Flow
+
+The full lifecycle of a CCD update:
+
+1. **User edits client** in the Privycs dashboard (push routes, excluded networks, or networks behind peer)
+2. **Gateway saves to DB**: The client record in the database is updated with the new routing configuration
+3. **Gateway generates CCD content**: Converts CIDR notation to OpenVPN format, assembles all directives
+4. **Gateway sends WebSocket command**: An `openvpn_ccd_update` message is sent to the agent that hosts the OpenVPN server, containing the client Common Name and the full CCD file content
+5. **Agent writes CCD file**: The agent writes the content to `/etc/openvpn/server/ccd/<common-name>` on the filesystem
+6. **Agent sends acknowledgment**: A response message confirms the file was written successfully
+7. **Changes take effect**: For already-connected clients, the new routes take effect on the next reconnection. For new connections, they apply immediately.
+
+### Related Database Columns
+
+| Column | Table | Content |
+|--------|-------|---------|
+| `push_routes` | `openvpn_clients` | JSON array of CIDR strings to push as VPN routes |
+| `excluded_networks` | `openvpn_clients` | JSON array of CIDR strings to push as net_gateway routes |
+| `networks_behind_peer` | `openvpn_clients` | JSON array of CIDR strings for iroute directives |
+
+---
+
 ## Debugging and Operations
 
 ### Common Diagnostic Approaches

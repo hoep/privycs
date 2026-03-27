@@ -466,6 +466,55 @@ Email notifications use the SMTP configuration from **Settings > Email**. See [E
 
 ---
 
+## OpenVPN Client Routing
+
+**Route**: VPN > OpenVPN > Clients (or VPN > Unified > Connections)
+
+Per-client routing controls for OpenVPN split tunnel configurations. All settings are in the client edit modal.
+
+### Push Routes
+
+| Setting | What to enter | Notes |
+|---------|--------------|-------|
+| **Client Push Routes** | CIDR ranges, one per line | Networks routed through the VPN tunnel |
+
+Enter networks in CIDR notation (e.g., `10.100.0.0/16`). Privycs converts them to OpenVPN format (`push "route 10.100.0.0 255.255.0.0"`) and writes them to the client's CCD file.
+
+For complex split tunnel setups (e.g., "route all public IPs through VPN"), use the **Subnet Calculator** at `/tools/subnet-calculator` to generate the route list automatically.
+
+### Excluded Networks (net_gateway)
+
+| Setting | What to enter | Notes |
+|---------|--------------|-------|
+| **Excluded Networks** | CIDR ranges, one per line | Networks routed through the client's local gateway, bypassing the VPN |
+
+After `push-reset` clears server defaults, clients have no local gateway route. Without excluded networks, traffic to non-pushed destinations may be dropped or routed unpredictably. Excluded networks add explicit `net_gateway` routes so the client knows to send this traffic through its local internet connection.
+
+The Subnet Calculator outputs both push routes and excluded networks simultaneously. When you calculate split tunnel routes, copy the excluded networks output into this field.
+
+### Networks Behind Peer (iroute)
+
+| Setting | What to enter | Notes |
+|---------|--------------|-------|
+| **Networks Behind Peer** | CIDR ranges, one per line | Networks reachable through this client (e.g., a branch office LAN) |
+
+Tells the OpenVPN server to route traffic for these networks through this client's tunnel. Used when the client acts as a gateway for a LAN behind it. The client itself does not see this directive -- it is server-side only.
+
+A corresponding push route for the same network should also be configured (either server-wide or per-client) so that other clients know to send traffic for that network into the VPN.
+
+### Subnet Calculator
+
+**Route**: Tools > Subnet Calculator (`/tools/subnet-calculator`)
+
+Takes allowed IPs and excluded IPs as input and produces:
+- **WireGuard AllowedIPs** -- comma-separated CIDR list
+- **OpenVPN Push Routes** -- `push "route ..."` directives for the Client Push Routes field
+- **OpenVPN Excluded Networks** -- `push "route ... net_gateway"` directives for the Excluded Networks field
+
+The excluded networks output is displayed in a warning-colored box with a copy button.
+
+---
+
 ## LDAP / Active Directory Sync
 
 **Route**: Users > AD/LDAP

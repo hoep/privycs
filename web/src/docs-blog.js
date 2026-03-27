@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'openvpn-split-tunnel-routing',
+    title: 'Split Tunnel Routing Across All Protocols: Push Routes, Allowed IPs, and Traffic Selectors',
+    date: '2026-03-27',
+    category: 'Networking',
+    readTime: '14 min',
+    excerpt: 'OpenVPN uses push routes and net_gateway. WireGuard uses AllowedIPs. IPSec uses traffic selectors. Each protocol handles split tunneling differently, with different failure modes and different levels of ambiguity. This post covers every routing mechanism across all three protocols.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'ldap-ad-sync',
     title: 'LDAP and Active Directory Sync: Enterprise User Management for Your VPN Platform',
     date: '2026-03-26',
