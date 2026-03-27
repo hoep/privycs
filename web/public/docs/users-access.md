@@ -207,7 +207,13 @@ The bottom section of the AD/LDAP tab shows a table of all users imported from t
 
 ### Authentication
 
-LDAP users authenticate via LDAP bind at login. Privycs connects to the directory server and verifies the submitted password directly. If the directory is unreachable, LDAP users cannot log in. Local and OAuth users are unaffected.
+LDAP users authenticate via LDAP bind at login. Privycs connects to the directory server and verifies the submitted password directly. If the LDAP server is unreachable, the gateway falls back to bcrypt password verification (if a local hash exists), then to OAuth. This fallback chain ensures a temporary directory outage does not completely lock out users.
+
+**LDAP as additional auth**: If a user already exists in Privycs (via local registration or OAuth) and the LDAP sync finds a matching email in the directory, LDAP is added as an additional authentication method. The existing account and its other auth methods are preserved.
+
+### Role Override
+
+When you manually change a synced user's role in the UI (e.g., promoting them to `admin`), the system sets `role_override = true`. Future LDAP syncs will not overwrite that user's role. This is useful for granting admin access to specific individuals without adding them to the LDAP admin group.
 
 ### Auto-Sync
 

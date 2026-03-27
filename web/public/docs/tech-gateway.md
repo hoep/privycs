@@ -568,9 +568,13 @@ LDAP sync runs inside the gateway process. No external service is required.
 When a user with `ldap_source = true` logs in:
 
 1. The `/api/v1/auth/login` handler detects the LDAP flag on the user record.
-2. Instead of comparing a local bcrypt hash, the gateway performs an LDAP bind with the user's DN and the submitted password.
-3. If the bind succeeds, a JWT is issued normally. If it fails, the login is rejected.
-4. Local users and OAuth users with the same email are never converted to LDAP users.
+2. The gateway attempts an LDAP bind with the user's DN and the submitted password.
+3. If the bind succeeds, a JWT is issued normally.
+4. If the LDAP server is unreachable, the handler falls back to bcrypt verification against the local password hash (if one exists). This covers temporary directory outages without locking users out.
+5. If both LDAP bind and bcrypt fail, the login is rejected.
+6. Local users and OAuth users with the same email are never converted to LDAP users.
+
+**LDAP as additional auth method**: When the sync encounters an existing user (local or OAuth) whose email matches a directory entry, the existing account is left intact. LDAP is added as an additional authentication method rather than replacing the existing one. The user can then authenticate via any method associated with their account.
 
 ### Key Files
 
@@ -585,3 +589,13 @@ When a user with `ldap_source = true` logs in:
 - When **group filter** is enabled, only users who are members of the configured group DN are imported.
 - Members of the **admin group DN** receive the `admin` role; all others receive the configured default role.
 - Group membership is resolved via the `memberOf` attribute on each user entry.
+
+### Role Override Mechanism
+
+The `users` table includes a `role_override` boolean column (default `false`). When an administrator manually changes a synced user's role through the UI, the gateway sets `role_override = true` on that record.
+
+During each sync cycle, the upsert logic checks this flag:
+- If `role_override = false`: the user's role is set according to LDAP group membership (admin group -> `admin`, otherwise -> default role).
+- If `role_override = true`: the role field is excluded from the upsert. The manually assigned role survives the sync.
+
+This prevents the common problem of an LDAP sync demoting a hand-picked admin who is not a member of the LDAP admin group.

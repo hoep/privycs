@@ -513,6 +513,20 @@ Synchronize user accounts from an LDAP or Active Directory server. LDAP-sourced 
 
 LDAP-sourced users authenticate via LDAP bind at login -- Privycs connects to the directory and verifies the password directly. No local password hash is stored. Existing local and OAuth users with the same email are never overwritten.
 
+**Login fallback chain**: When a user with LDAP source logs in, the gateway tries LDAP bind first. If the LDAP server is unreachable, the gateway falls back to bcrypt password verification (if the user has a local password hash). If both fail, OAuth tokens are checked. This ensures that a temporary directory outage does not lock out users who also have a local password.
+
+**LDAP as additional auth**: When the sync encounters an existing local or OAuth user with the same email address, it does not replace or convert that account. Instead, LDAP is added as an additional authentication method. The user can then log in via any of their configured methods (LDAP bind, local password, or OAuth).
+
+### Role Override
+
+When an administrator manually changes a synced user's role in the Privycs UI (for example, promoting a user to `admin`), the system sets `role_override = true` on that user record. Subsequent LDAP syncs will skip the role for that user, preserving the manual assignment. This prevents the sync from demoting a hand-picked admin back to `user` just because they are not in the LDAP admin group.
+
+To re-enable LDAP-driven role assignment for a user, change their role again through the UI or remove the override flag.
+
+### Configuration Panel
+
+The connection settings, search configuration, role mapping, and sync schedule sections are displayed in a collapsible panel. Click the panel header to expand or collapse it. This keeps the page compact when you only need to review the synced users table.
+
 ### Synced Users Table
 
 The AD/LDAP tab also shows a table of all users imported from the directory with columns for name, email, role, LDAP DN, status (active/inactive), and last sync time. Use the refresh button to reload the list after a sync.

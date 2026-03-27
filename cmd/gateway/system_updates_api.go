@@ -202,15 +202,24 @@ func (h *SystemUpdatesAPIHandler) HandleUpgrade(w http.ResponseWriter, r *http.R
 		}
 	}()
 
-	// Wait for completion
-	if err := cmd.Wait(); err != nil {
-		sendStreamLine(w, flusher, "error", fmt.Sprintf("Upgrade failed: %v", err))
-		sendStreamComplete(w, flusher, false, err.Error())
-		return
-	}
+	// Wait for completion with timeout
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
 
-	sendStreamLine(w, flusher, "success", "System upgrade completed successfully!")
-	sendStreamComplete(w, flusher, true, "")
+	select {
+	case err := <-done:
+		if err != nil {
+			sendStreamLine(w, flusher, "error", fmt.Sprintf("Upgrade failed: %v", err))
+			sendStreamComplete(w, flusher, false, err.Error())
+			return
+		}
+		sendStreamLine(w, flusher, "success", "System upgrade completed successfully!")
+		sendStreamComplete(w, flusher, true, "")
+	case <-time.After(30 * time.Minute):
+		cmd.Process.Kill()
+		sendStreamLine(w, flusher, "error", "Upgrade timed out after 30 minutes")
+		sendStreamComplete(w, flusher, false, "Upgrade timed out")
+	}
 }
 
 // Helper functions
@@ -280,18 +289,18 @@ func updateGatewayPackageDatabase(pm GatewayPackageManager) error {
 
 	switch pm {
 	case GatewayPMAPT:
-		cmd = exec.Command("apt-get", "update")
+		cmd = exec.Command("sudo", "apt-get", "update", "-qq")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case GatewayPMPacman:
-		cmd = exec.Command("pacman", "-Sy", "--noconfirm")
+		cmd = exec.Command("sudo", "pacman", "-Sy", "--noconfirm")
 	case GatewayPMDNF:
-		cmd = exec.Command("dnf", "makecache", "-y")
+		cmd = exec.Command("sudo", "dnf", "makecache", "-y")
 	case GatewayPMYUM:
-		cmd = exec.Command("yum", "makecache", "-y")
+		cmd = exec.Command("sudo", "yum", "makecache", "-y")
 	case GatewayPMZypper:
-		cmd = exec.Command("zypper", "--non-interactive", "refresh")
+		cmd = exec.Command("sudo", "zypper", "--non-interactive", "refresh")
 	case GatewayPMAPK:
-		cmd = exec.Command("apk", "update")
+		cmd = exec.Command("sudo", "apk", "update")
 	default:
 		return fmt.Errorf("unsupported package manager: %s", pm)
 	}
@@ -325,18 +334,18 @@ func getGatewayUpgradeCommand(pm GatewayPackageManager) (*exec.Cmd, error) {
 
 	switch pm {
 	case GatewayPMAPT:
-		cmd = exec.Command("apt-get", "upgrade", "-y")
+		cmd = exec.Command("sudo", "apt-get", "upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case GatewayPMPacman:
-		cmd = exec.Command("pacman", "-Syu", "--noconfirm")
+		cmd = exec.Command("sudo", "pacman", "-Syu", "--noconfirm")
 	case GatewayPMDNF:
-		cmd = exec.Command("dnf", "upgrade", "-y")
+		cmd = exec.Command("sudo", "dnf", "upgrade", "-y")
 	case GatewayPMYUM:
-		cmd = exec.Command("yum", "update", "-y")
+		cmd = exec.Command("sudo", "yum", "update", "-y")
 	case GatewayPMZypper:
-		cmd = exec.Command("zypper", "--non-interactive", "update")
+		cmd = exec.Command("sudo", "zypper", "--non-interactive", "update")
 	case GatewayPMAPK:
-		cmd = exec.Command("apk", "upgrade")
+		cmd = exec.Command("sudo", "apk", "upgrade")
 	default:
 		return nil, fmt.Errorf("unsupported package manager: %s", pm)
 	}

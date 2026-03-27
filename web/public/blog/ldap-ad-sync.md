@@ -33,12 +33,12 @@ Active Directory is the most common enterprise directory. Here is how to connect
 In Active Directory Users and Computers:
 
 1. Right-click your Service Accounts OU (or any appropriate OU) and select **New > User**.
-2. Set the user logon name to `svc-privycs`.
+2. Set the user logon name to `svc-vpnsync`.
 3. Set a strong password.
 4. Check **Password never expires** and **User cannot change password**. This is a machine account, not a human account.
 5. Leave the account enabled.
 
-The resulting DN will look like: `CN=svc-privycs,OU=Service Accounts,DC=corp,DC=example,DC=com`
+The resulting DN will look like: `CN=svc-vpnsync,OU=Service Accounts,DC=corp,DC=contoso,DC=com`
 
 This account only needs read access to the directory. Do not add it to Domain Admins or any privileged group.
 
@@ -46,19 +46,19 @@ This account only needs read access to the directory. Do not add it to Domain Ad
 
 | Setting | Value |
 |---------|-------|
-| **Server URL** | `ldaps://dc01.corp.example.com:636` |
-| **Bind DN** | `CN=svc-privycs,OU=Service Accounts,DC=corp,DC=example,DC=com` |
+| **Server URL** | `ldaps://dc01.corp.contoso.com:636` |
+| **Bind DN** | `CN=svc-vpnsync,OU=Service Accounts,DC=corp,DC=contoso,DC=com` |
 | **Bind Password** | The service account password |
 | **Use TLS** | Enabled (ldaps:// already implies TLS on port 636) |
 | **Skip TLS Verify** | Disabled for production (enable only if using self-signed certs during testing) |
 
-If your domain controller does not have a trusted TLS certificate, you can use `ldap://dc01.corp.example.com:389` with **Use TLS** enabled for StartTLS.
+If your domain controller does not have a trusted TLS certificate, you can use `ldap://dc01.corp.contoso.com:389` with **Use TLS** enabled for StartTLS.
 
 ### Step 3: Configure Search Settings
 
 | Setting | Value |
 |---------|-------|
-| **Base DN** | `DC=corp,DC=example,DC=com` |
+| **Base DN** | `DC=corp,DC=contoso,DC=com` |
 | **Search Filter** | `(&(objectClass=user)(objectCategory=person)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))` |
 | **Username Attribute** | `sAMAccountName` |
 | **Email Attribute** | `mail` |
@@ -78,8 +78,8 @@ If you want a simpler filter that includes disabled accounts (and lets Privycs t
 | Setting | Value |
 |---------|-------|
 | **Enable Group Filter** | Enabled (recommended) |
-| **Group DN** | `CN=VPN-Users,OU=Security Groups,DC=corp,DC=example,DC=com` |
-| **Admin Group DN** | `CN=VPN-Admins,OU=Security Groups,DC=corp,DC=example,DC=com` |
+| **Group DN** | `CN=VPN-Users,OU=Security Groups,DC=corp,DC=contoso,DC=com` |
+| **Admin Group DN** | `CN=VPN-Admins,OU=Security Groups,DC=corp,DC=contoso,DC=com` |
 | **Default Role** | `user` |
 
 Create these groups in AD if they do not exist. Add users who should have VPN access to `VPN-Users`, and users who should administer the VPN platform to `VPN-Admins`.
@@ -105,35 +105,46 @@ On the UCS management console (or via `udm` CLI):
 
 ```
 udm users/user create \
-  --position "cn=users,dc=ucs,dc=example,dc=com" \
+  --position "cn=users,dc=ucs,dc=example,dc=org" \
   --set username=privycs-sync \
   --set lastname=Sync \
   --set firstname=Privycs \
   --set password=YourSecurePassword
 ```
 
-The resulting DN will be: `uid=privycs-sync,cn=users,dc=ucs,dc=example,dc=com`
+The resulting DN will be: `uid=privycs-sync,cn=users,dc=ucs,dc=example,dc=org`
 
-Alternatively, you can use the built-in admin account (`cn=admin,dc=ucs,dc=example,dc=com`) for testing, but a dedicated read-only service account is recommended for production.
+Alternatively, you can use the built-in admin account for testing (e.g. `Administrator@ucs.example.org`), but a dedicated read-only service account is recommended for production.
 
 ### Step 2: Configure Connection Settings
 
+UCS exposes two LDAP interfaces:
+
+- **Port 389** -- Samba/AD compatibility layer. Use this when your UCS domain runs in Samba/AD mode. Requires **StartTLS** for encryption.
+- **Port 7389** -- Native OpenLDAP backend. Use this for direct OpenLDAP access.
+
+For most UCS deployments with Samba/AD enabled, port 389 with StartTLS is the correct choice:
+
 | Setting | Value |
 |---------|-------|
-| **Server URL** | `ldaps://master.ucs.example.com:636` |
-| **Bind DN** | `uid=privycs-sync,cn=users,dc=ucs,dc=example,dc=com` |
+| **Server URL** | `ldap://ucs-master.example.org:389` |
+| **Bind DN** | `Administrator@ucs.example.org` |
 | **Bind Password** | The service account password |
-| **Use TLS** | Enabled |
-| **Skip TLS Verify** | Disabled (UCS generates its own CA; import it to your trust store, or enable this for testing) |
+| **Use TLS** | Enabled (StartTLS required on port 389) |
+| **Skip TLS Verify** | Enabled if UCS uses a self-signed certificate; disabled if you have imported the UCS CA into your trust store |
 
-Note: UCS uses `uid=` in its DN format, not `CN=` like Active Directory.
+For native OpenLDAP access, use `ldap://ucs-master.example.org:7389` with the `uid=` bind DN format instead.
+
+Note: UCS uses `uid=` in its native DN format, not `CN=` like Active Directory. When using the Samba/AD compatibility layer on port 389, you can use the `user@domain` format for the bind DN.
 
 ### Step 3: Configure Search Settings
 
+When using the Samba/AD compatibility layer (port 389), use AD-style filters:
+
 | Setting | Value |
 |---------|-------|
-| **Base DN** | `dc=ucs,dc=example,dc=com` |
-| **Search Filter** | `(&(objectClass=posixAccount)(uid=*)(!(shadowExpire=0)))` |
+| **Base DN** | `DC=ucs,DC=example,DC=org` |
+| **Search Filter** | `(&(objectClass=user)(objectCategory=person)(mail=*))` |
 | **Username Attribute** | `uid` |
 | **Email Attribute** | `mailPrimaryAddress` |
 | **First Name Attribute** | `givenName` |
@@ -141,9 +152,9 @@ Note: UCS uses `uid=` in its DN format, not `CN=` like Active Directory.
 
 Key differences from Active Directory:
 
-- **Username attribute**: UCS uses `uid` instead of `sAMAccountName`. The `sAMAccountName` attribute does not exist in standard OpenLDAP.
-- **Email attribute**: UCS stores the primary email in `mailPrimaryAddress`. The standard `mail` attribute may also work depending on your UCS configuration. Check your LDAP entries with `univention-ldapsearch uid=someuser mail mailPrimaryAddress` to see which is populated.
-- **Search filter**: `(objectClass=posixAccount)` matches UCS user objects. Adding `(uid=*)` ensures only entries with a username are returned. `(!(shadowExpire=0))` excludes locked accounts (UCS uses the POSIX shadow expiry mechanism instead of AD's `userAccountControl`).
+- **Username attribute**: UCS uses `uid` instead of `sAMAccountName` on the native OpenLDAP backend. On the Samba/AD layer (port 389), `sAMAccountName` is available.
+- **Email attribute**: UCS stores the primary email in `mailPrimaryAddress` on the native backend. On the Samba/AD layer, the standard `mail` attribute works. Check your LDAP entries with `univention-ldapsearch uid=someuser mail mailPrimaryAddress` to see which is populated.
+- **Search filter**: On the Samba/AD layer, use `(&(objectClass=user)(objectCategory=person)(mail=*))`. On the native OpenLDAP backend (port 7389), use `(&(objectClass=posixAccount)(uid=*)(!(shadowExpire=0)))` to match user objects and exclude locked accounts.
 - **Object type**: UCS also defines `univentionObjectType=users/user` on user entries. You can use `(&(univentionObjectType=users/user)(uid=*))` as an alternative filter that is more specific to UCS user objects.
 
 ### Step 4: Configure Role Mapping
@@ -151,19 +162,19 @@ Key differences from Active Directory:
 | Setting | Value |
 |---------|-------|
 | **Enable Group Filter** | Enabled (recommended) |
-| **Group DN** | `cn=vpn-users,cn=groups,dc=ucs,dc=example,dc=com` |
-| **Admin Group DN** | `cn=vpn-admins,cn=groups,dc=ucs,dc=example,dc=com` |
+| **Group DN** | `cn=vpn-users,cn=groups,dc=ucs,dc=example,dc=org` |
+| **Admin Group DN** | `cn=vpn-admins,cn=groups,dc=ucs,dc=example,dc=org` |
 | **Default Role** | `user` |
 
 Create these groups in UCS:
 
 ```
 udm groups/group create \
-  --position "cn=groups,dc=ucs,dc=example,dc=com" \
+  --position "cn=groups,dc=ucs,dc=example,dc=org" \
   --set name=vpn-users
 
 udm groups/group create \
-  --position "cn=groups,dc=ucs,dc=example,dc=com" \
+  --position "cn=groups,dc=ucs,dc=example,dc=org" \
   --set name=vpn-admins
 ```
 
@@ -183,6 +194,37 @@ Role mapping determines which Privycs role each imported user receives.
 - If an **admin group DN** is configured, any user whose `memberOf` attribute includes that DN is assigned the `admin` role instead.
 - Role assignments are re-evaluated on every sync. If a user is removed from the admin group in the directory, their Privycs role will be downgraded to the default on the next sync.
 - Local users and OAuth users are never affected by LDAP sync. If a local user exists with the same email as a directory entry, the directory entry is skipped.
+
+### Role Override
+
+Sometimes you need to promote a synced user to admin without adding them to the LDAP admin group -- for example, a contractor who needs temporary admin access.
+
+When an administrator manually changes a synced user's role through the Privycs UI, the system sets a `role_override` flag on that user record. Subsequent LDAP syncs will skip the role for that user, preserving the manual assignment. This prevents the sync from demoting a hand-picked admin back to `user` on the next cycle.
+
+To re-enable LDAP-driven role assignment, change the user's role again through the UI or clear the override.
+
+---
+
+## LDAP as Additional Auth for Existing Users
+
+When the LDAP sync finds a directory entry whose email matches an existing Privycs user (created via local registration or OAuth), it does not replace or convert that account. Instead, LDAP is added as an additional authentication method.
+
+This means:
+- An OAuth user who also exists in Active Directory can log in via either Google/GitHub/Microsoft or via LDAP bind.
+- A locally-registered user who appears in the directory can use either their local password or their directory password.
+- The user's existing role, MFA settings, and other profile data are preserved.
+
+---
+
+## Login Fallback Chain
+
+The gateway uses a multi-step authentication chain for users with `ldap_source = true`:
+
+1. **LDAP bind** -- The gateway connects to the configured directory server and attempts a bind with the user's DN and submitted password. If the bind succeeds, a JWT is issued.
+2. **bcrypt fallback** -- If the LDAP server is unreachable (network issue, maintenance window), the gateway checks whether the user has a local password hash. If so, it verifies against the bcrypt hash. This ensures a temporary directory outage does not lock out users.
+3. **OAuth check** -- If the user also has linked OAuth providers, those remain available as an independent login path.
+
+For purely LDAP-sourced users who have never set a local password, only step 1 applies. The fallback is most useful for users who were originally local or OAuth accounts and later had LDAP added as an additional auth method.
 
 ---
 

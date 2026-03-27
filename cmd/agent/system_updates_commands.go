@@ -196,20 +196,27 @@ func (w *WebSocketAgent) systemUpgrade(args map[string]interface{}) *CommandResu
 		}
 	}()
 
-	// Wait for completion
-	if err := cmd.Wait(); err != nil {
-		errMsg := fmt.Sprintf("Upgrade failed: %v", err)
+	// Wait for completion with timeout
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			errMsg := fmt.Sprintf("Upgrade failed: %v", err)
+			w.sendUpgradeOutput("error", errMsg)
+			w.sendUpgradeComplete(false, errMsg)
+			return &CommandResult{Success: false, Error: errMsg}
+		}
+		w.sendUpgradeOutput("success", "System upgrade completed successfully!")
+		w.sendUpgradeComplete(true, "")
+		return &CommandResult{Success: true, Result: "System upgrade completed successfully"}
+	case <-time.After(30 * time.Minute):
+		cmd.Process.Kill()
+		errMsg := "Upgrade timed out after 30 minutes"
 		w.sendUpgradeOutput("error", errMsg)
 		w.sendUpgradeComplete(false, errMsg)
 		return &CommandResult{Success: false, Error: errMsg}
-	}
-
-	w.sendUpgradeOutput("success", "System upgrade completed successfully!")
-	w.sendUpgradeComplete(true, "")
-
-	return &CommandResult{
-		Success: true,
-		Result:  "System upgrade completed successfully",
 	}
 }
 
@@ -350,7 +357,7 @@ func getUpgradeCommand(pm PackageManager) (*exec.Cmd, error) {
 	switch pm {
 	case PackageManagerAPT:
 		// Use dist-upgrade to handle packages that require new dependencies (like kernel packages)
-		cmd = exec.Command("sudo", "apt-get", "dist-upgrade", "-y")
+		cmd = exec.Command("sudo", "apt-get", "dist-upgrade", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold")
 		cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
 	case PackageManagerPacman:
 		cmd = exec.Command("sudo", "pacman", "-Syu", "--noconfirm")
