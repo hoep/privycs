@@ -348,8 +348,13 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				if strings.Contains(route, ":") {
 					ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s\"\n", route))
 				} else {
+					// Strip "route " prefix if already present (DB may store with or without prefix)
+					routeValue := route
+					if strings.HasPrefix(routeValue, "route ") {
+						routeValue = strings.TrimPrefix(routeValue, "route ")
+					}
 					// Convert CIDR notation (e.g., "10.0.0.0/8") to OpenVPN format (e.g., "10.0.0.0 255.0.0.0")
-					ccdConfig.WriteString(fmt.Sprintf("push \"route %s\"\n", cidrToOpenVPNRoute(route)))
+					ccdConfig.WriteString(fmt.Sprintf("push \"route %s\"\n", cidrToOpenVPNRoute(routeValue)))
 				}
 			}
 		}
