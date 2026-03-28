@@ -250,10 +250,9 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 		return result
 	}
 
-	// Step 2b: Remove all existing ip rules for this table before applying new ones.
-	// This ensures stale CIDRs (e.g., removed CloudFront blocks) are cleaned up
-	// on each sync. The rules are re-created below from the current sync payload.
-	w.removeAllDomainRoutingIPRules(tableName)
+	// Step 2b: Remove only STALE CIDR ip rules (those not in the current sync payload).
+	// Do NOT remove all rules — that would destroy bridge-generated /32 rules from ipset scans.
+	w.removeStaleIPRules(tableName, group.CIDRs)
 
 	// Step 3: Add destination-based ip rules for each CIDR range
 	cidrCount := 0
@@ -1006,6 +1005,47 @@ func (w *WebSocketAgent) removeDomainRoutingIPRule(cidr, tableName string) {
 		"lookup", tableName, "priority", strconv.Itoa(domainRoutingRulePriority))
 	if out, err := delCmd.CombinedOutput(); err != nil {
 		logger.Debug("Failed to remove ip rule to %s: %v (%s)", cidr, err, strings.TrimSpace(string(out)))
+	}
+}
+
+// removeStaleIPRules removes ip rules for CIDRs that are no longer in the sync payload.
+// Only removes rules matching CIDRs from previous syncs, preserves bridge-generated /32 rules.
+func (w *WebSocketAgent) removeStaleIPRules(tableName string, currentCIDRs []string) {
+	// Build set of current CIDRs
+	current := make(map[string]bool)
+	for _, cidr := range currentCIDRs {
+		cidr = strings.TrimSpace(cidr)
+		if cidr != "" {
+			current[cidr] = true
+		}
+	}
+
+	// List existing rules for this table
+	listCmd := execCommand("ip", "rule", "show", "priority", strconv.Itoa(domainRoutingRulePriority))
+	output, err := listCmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		if !strings.Contains(line, tableName) {
+			continue
+		}
+		// Extract CIDR from "750: from all to X.X.X.X/Y lookup tableName"
+		parts := strings.Fields(line)
+		for i, p := range parts {
+			if p == "to" && i+1 < len(parts) {
+				cidr := parts[i+1]
+				// Only remove CIDR rules (those with an explicit prefix like /8-/31).
+				// Bare IPs (no slash) are bridge-generated /32 rules — never remove them.
+				// ip rule normalizes /32 to bare IP, so "104.18.9.228" = bridge-generated.
+				isCIDR := strings.Contains(cidr, "/") && !strings.HasSuffix(cidr, "/32")
+				if isCIDR && !current[cidr] {
+					w.removeDomainRoutingIPRule(cidr, tableName)
+				}
+				break
+			}
+		}
 	}
 }
 
