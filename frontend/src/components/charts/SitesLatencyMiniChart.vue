@@ -128,14 +128,60 @@ const chartOption = computed(() => {
   const isDark = isDarkMode.value
   const hasAgentSeries = props.agentSeries && props.agentSeries.length > 0
 
-  // Build series array
+  // Build series array — Average FIRST so legend order matches tooltip order
   const series = []
 
-  // Per-agent series first (drawn behind the average line)
+  // Average/aggregate line first (legend position matches tooltip sort)
+  if (chartData.value.length > 0) {
+    series.push({
+      name: hasAgentSeries ? 'Average' : 'Latency',
+      type: 'line',
+      data: chartData.value.map(d => d.value),
+      smooth: 0.4,
+      symbol: 'circle',
+      symbolSize: 0,
+      showSymbol: false,
+      emphasis: {
+        scale: true,
+        focus: 'series',
+        itemStyle: {
+          borderWidth: 2,
+          borderColor: isDark ? '#1e293b' : '#fff',
+          shadowBlur: 8,
+          shadowColor: primaryColor
+        }
+      },
+      sampling: 'lttb',
+      itemStyle: {
+        color: primaryColor
+      },
+      lineStyle: {
+        width: hasAgentSeries ? 2 : 1.5,
+        color: primaryColor
+      },
+      areaStyle: hasAgentSeries ? null : {
+        color: {
+          type: 'linear',
+          x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [
+            { offset: 0, color: primaryColor + '40' },
+            { offset: 1, color: primaryColor + '08' }
+          ]
+        }
+      },
+      animationDuration: 500,
+      animationEasing: 'cubicOut',
+      z: 2
+    })
+  }
+
+  // Per-agent series (drawn behind the average line)
   if (hasAgentSeries) {
     props.agentSeries.forEach((agentData, index) => {
-      // Cycle through theme accent colors (skip index 0 which is used for average)
-      const colorIndex = (index % (themeColors.value.length - 1)) + 1
+      // Pick agent colors with maximum contrast to average (index 0).
+      // Order: blue(1), yellow(3), red(4), then remaining — skip index 2 (too similar to average green)
+      const contrastOrder = [1, 3, 4, 5, 2]
+      const colorIndex = contrastOrder[index % contrastOrder.length]
       const agentColor = agentData.color || themeColors.value[colorIndex] || '#888'
 
       const agentValues = (agentData.data || []).map(point => ({
@@ -162,6 +208,9 @@ const chartOption = computed(() => {
           }
         },
         sampling: 'lttb',
+        itemStyle: {
+          color: agentColor
+        },
         lineStyle: {
           width: 1.5,
           color: agentColor,
@@ -181,47 +230,6 @@ const chartOption = computed(() => {
         animationEasing: 'cubicOut',
         z: 1
       })
-    })
-  }
-
-  // Average/aggregate line (drawn on top, thicker)
-  if (chartData.value.length > 0) {
-    series.push({
-      name: hasAgentSeries ? 'Average' : 'Latency',
-      type: 'line',
-      data: chartData.value.map(d => d.value),
-      smooth: 0.4,
-      symbol: 'circle',
-      symbolSize: 0,
-      showSymbol: false,
-      emphasis: {
-        scale: true,
-        focus: 'series',
-        itemStyle: {
-          borderWidth: 2,
-          borderColor: isDark ? '#1e293b' : '#fff',
-          shadowBlur: 8,
-          shadowColor: primaryColor
-        }
-      },
-      sampling: 'lttb',
-      lineStyle: {
-        width: hasAgentSeries ? 2 : 1.5,
-        color: primaryColor
-      },
-      areaStyle: hasAgentSeries ? null : {
-        color: {
-          type: 'linear',
-          x: 0, y: 0, x2: 0, y2: 1,
-          colorStops: [
-            { offset: 0, color: primaryColor + '40' },
-            { offset: 1, color: primaryColor + '08' }
-          ]
-        }
-      },
-      animationDuration: 500,
-      animationEasing: 'cubicOut',
-      z: 2
     })
   }
 

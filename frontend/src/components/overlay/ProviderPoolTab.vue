@@ -274,6 +274,13 @@
             </tr>
           </tbody>
         </table>
+        <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+          <div class="flex items-center justify-between">
+            <span class="text-sm text-text-secondary">
+              {{ filteredProviders.length }} item(s)
+            </span>
+          </div>
+        </div>
       </div>
 
       <!-- Health View -->
@@ -383,6 +390,13 @@
               </tr>
             </tbody>
           </table>
+          <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-text-secondary">
+                {{ allProviders.length }} item(s)
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </template>

@@ -182,9 +182,11 @@
           </tbody>
         </table>
       </div>
-      <div v-if="sortedPolicies.length > 0" class="px-6 py-4 border-t border-border">
-        <div class="text-sm text-text-secondary">
-          Showing {{ ((policiesPage - 1) * pageSize) + 1 }} to {{ Math.min(policiesPage * pageSize, sortedPolicies.length) }} of {{ sortedPolicies.length }} policy/policies
+      <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-text-secondary">
+            {{ sortedPolicies.length }} item(s)
+          </span>
         </div>
       </div>
     </div>
@@ -299,9 +301,11 @@
           </tbody>
         </table>
       </div>
-      <div v-if="sortedReports.length > 0" class="px-6 py-4 border-t border-border">
-        <div class="text-sm text-text-secondary">
-          Showing {{ ((reportsPage - 1) * pageSize) + 1 }} to {{ Math.min(reportsPage * pageSize, sortedReports.length) }} of {{ sortedReports.length }} device(s)
+      <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-text-secondary">
+            {{ sortedReports.length }} item(s)
+          </span>
         </div>
       </div>
     </div>

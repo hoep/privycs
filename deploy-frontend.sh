@@ -74,21 +74,6 @@ if [ -d /var/www/privycs/downloads ]; then
     echo "Frontend archive published to www.privycs.com/downloads/"
 fi
 
-# Recompile gateway and agent with updated version string
-echo ""
-echo "Recompiling backend binaries with version $NEW_VERSION..."
-cd "$SCRIPT_DIR"
-if make gateway 2>/dev/null; then
-    echo "Gateway recompiled: $NEW_VERSION"
-else
-    echo "WARNING: Gateway compilation failed - version mismatch possible"
-fi
-if make agent 2>/dev/null; then
-    echo "Agent recompiled: $NEW_VERSION"
-else
-    echo "WARNING: Agent compilation failed - version mismatch possible"
-fi
-
 echo ""
 echo "================================================"
 echo "Frontend deployment completed successfully!"

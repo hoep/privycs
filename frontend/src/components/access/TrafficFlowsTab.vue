@@ -326,9 +326,11 @@
           </tbody>
         </table>
       </div>
-      <div v-if="sortedFlows.length > 0" class="px-6 py-4 border-t border-border">
-        <div class="text-sm text-text-secondary">
-          Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, sortedFlows.length) }} of {{ sortedFlows.length }} flow(s)
+      <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-text-secondary">
+            {{ sortedFlows.length }} item(s)
+          </span>
         </div>
       </div>
     </div>

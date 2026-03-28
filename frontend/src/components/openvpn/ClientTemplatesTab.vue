@@ -247,6 +247,13 @@
             </tr>
           </tbody>
         </table>
+        <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+          <div class="flex items-center justify-between">
+            <span class="text-sm text-text-secondary">
+              {{ filteredTemplates.length }} item(s)
+            </span>
+          </div>
+        </div>
       </div>
     </div>
 
