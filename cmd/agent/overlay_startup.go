@@ -226,9 +226,18 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		logger.Warning("No Gateway subnet for peer %s, calculated locally: %s (may collide)", peerName, vethHostIP)
 	}
 
-	// Step 1: Check config file exists
+	// Step 1: Check config file exists — generate from state if missing
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
-		return fmt.Errorf("config file not found: %s", configPath)
+		if entry.PrivateKey == "" || entry.PublicKey == "" || entry.Endpoint == "" {
+			return fmt.Errorf("config file not found and state lacks WG config data: %s", configPath)
+		}
+		logger.Info("Config file missing for %s, generating from state data", peerName)
+		config := m.generateConfigFromState(entry, entry.VethSubnet)
+		if writeErr := os.WriteFile(configPath, []byte(config), 0600); writeErr != nil {
+			return fmt.Errorf("failed to write generated config: %w", writeErr)
+		}
+		chownCmd := execCommand("chown", "root:root", configPath)
+		_ = chownCmd.Run()
 	}
 
 	// Step 2: Create namespace if not exists
@@ -573,6 +582,46 @@ func (m *OverlayStartupManager) DeactivateNamespace(peerName string, removeAutos
 	}
 
 	return m.state.Save()
+}
+
+// generateConfigFromState creates a WireGuard config file from state data.
+// Used when the config file is missing (e.g. after cleanup) but the state
+// has all required WG config data from the Gateway config sync.
+func (m *OverlayStartupManager) generateConfigFromState(entry *OverlayNamespaceEntry, vethSubnet string) string {
+	var hostIP string
+	if vethSubnet != "" {
+		hostIP, _, _, _ = parseSubnetToVethIPs(vethSubnet)
+		// Strip mask for route command
+		if idx := strings.Index(hostIP, "/"); idx > 0 {
+			hostIP = hostIP[:idx]
+		}
+	}
+
+	config := fmt.Sprintf("[Interface]\n# VPN Provider Peer: %s\nPrivateKey = %s\nMTU = 1420\nTable = off\n",
+		entry.PeerName, entry.PrivateKey)
+
+	// Add endpoint route via veth
+	endpointHost := entry.Endpoint
+	if idx := strings.LastIndex(endpointHost, ":"); idx > 0 {
+		endpointHost = endpointHost[:idx]
+	}
+	if hostIP != "" && endpointHost != "" {
+		config += fmt.Sprintf("PostUp = ip route add %s via %s dev v1-%d 2>/dev/null || true\n",
+			endpointHost, hostIP, entry.PeerID)
+		config += fmt.Sprintf("PreDown = ip route del %s 2>/dev/null || true\n", endpointHost)
+	}
+
+	config += fmt.Sprintf("\n[Peer]\nPublicKey = %s\n", entry.PublicKey)
+	if entry.PresharedKey != "" {
+		config += fmt.Sprintf("PresharedKey = %s\n", entry.PresharedKey)
+	}
+	config += fmt.Sprintf("Endpoint = %s\n", entry.Endpoint)
+	config += fmt.Sprintf("AllowedIPs = %s\n", entry.AllowedIPs)
+	if entry.Keepalive > 0 {
+		config += fmt.Sprintf("PersistentKeepalive = %d\n", entry.Keepalive)
+	}
+
+	return config
 }
 
 // destroyNamespace tears down a running namespace for recreation with new veth subnet.

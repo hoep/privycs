@@ -25,6 +25,13 @@ type OverlayNamespaceEntry struct {
 	LastError   string    `json:"last_error,omitempty"`
 	RetryCount  int       `json:"retry_count"`
 	VethSubnet  string    `json:"veth_subnet,omitempty"` // Allocated subnet from Gateway (e.g., "10.156.248.0/28")
+	// WG config data from Gateway config sync (used to regenerate config file if missing)
+	PublicKey    string `json:"public_key,omitempty"`
+	Endpoint     string `json:"endpoint,omitempty"`
+	AllowedIPs   string `json:"allowed_ips,omitempty"`
+	PresharedKey string `json:"preshared_key,omitempty"`
+	PrivateKey   string `json:"private_key,omitempty"`
+	Keepalive    int    `json:"keepalive,omitempty"`
 }
 
 // OverlayState manages the local state of overlay namespaces

@@ -31,7 +31,16 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 		peerName, _ := peerMap["peer_name"].(string)
 		interfaceID, _ := peerMap["interface_id"].(float64)
 		autostart, _ := peerMap["autostart"].(bool)
-		vethSubnet, _ := peerMap["veth_subnet"].(string) // Allocated subnet from Gateway
+		vethSubnet, _ := peerMap["veth_subnet"].(string)
+		publicKey, _ := peerMap["public_key"].(string)
+		endpoint, _ := peerMap["endpoint"].(string)
+		allowedIPs, _ := peerMap["allowed_ips"].(string)
+		presharedKey, _ := peerMap["preshared_key"].(string)
+		privateKey, _ := peerMap["private_key"].(string)
+		keepalive := 25
+		if ka, ok := peerMap["persistent_keepalive"].(float64); ok {
+			keepalive = int(ka)
+		}
 
 		if peerName == "" || peerID == 0 {
 			logger.Warning("Invalid peer data: peer_name or peer_id missing, skipping")
@@ -39,24 +48,32 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 		}
 
 		// Update or create entry in overlay state
-		// CRITICAL: Preserve existing runtime state (Status, LastStart, etc.) if entry already exists
-		// Otherwise config sync would overwrite "active" status with "inactive", losing runtime state
+		// Preserve existing runtime state (Status, LastStart, etc.) if entry already exists
 		if existing, ok := w.overlayState.GetNamespace(peerName); ok {
-			// Update Gateway-controlled fields but preserve runtime state
 			existing.PeerID = int(peerID)
 			existing.InterfaceID = int(interfaceID)
 			existing.Autostart = autostart
 			existing.VethSubnet = vethSubnet
-			// Do NOT overwrite Status, LastStart, LastError, RetryCount, ConfigHash
+			existing.PublicKey = publicKey
+			existing.Endpoint = endpoint
+			existing.AllowedIPs = allowedIPs
+			existing.PresharedKey = presharedKey
+			existing.PrivateKey = privateKey
+			existing.Keepalive = keepalive
 		} else {
-			// New entry - create with inactive status
 			entry := &OverlayNamespaceEntry{
-				PeerName:    peerName,
-				PeerID:      int(peerID),
-				InterfaceID: int(interfaceID),
-				Autostart:   autostart,
-				Status:      "inactive", // Will be updated by startup sequence
-				VethSubnet:  vethSubnet, // Use Gateway-allocated subnet to avoid collisions
+				PeerName:     peerName,
+				PeerID:       int(peerID),
+				InterfaceID:  int(interfaceID),
+				Autostart:    autostart,
+				Status:       "inactive",
+				VethSubnet:   vethSubnet,
+				PublicKey:    publicKey,
+				Endpoint:     endpoint,
+				AllowedIPs:   allowedIPs,
+				PresharedKey: presharedKey,
+				PrivateKey:   privateKey,
+				Keepalive:    keepalive,
 			}
 			w.overlayState.SetNamespace(entry)
 		}

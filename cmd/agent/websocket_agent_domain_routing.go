@@ -122,6 +122,18 @@ func (w *WebSocketAgent) handleDomainRoutingSync(msg GatewayMessage) {
 	startTime := time.Now()
 	logger.Info("Received domain routing sync from gateway")
 
+	// Wait for overlay namespace startup to complete before setting up routing tables.
+	// Domain routing tables need the exit veth devices (v0-XXXXX) to exist.
+	// Without this, ip route add default via X dev v0-XXXXX fails and the table
+	// has no default route, breaking all domain-based routing.
+	if w.overlayState != nil {
+		if ok := w.overlayState.WaitForStartup(120 * time.Second); !ok {
+			logger.Warning("Overlay startup did not complete within 120s, domain routing may fail for overlay exits")
+		} else {
+			logger.Info("Overlay startup confirmed, proceeding with domain routing sync")
+		}
+	}
+
 	// Parse groups from message
 	groupsRaw, ok := msg.Data["groups"]
 	if !ok {
@@ -1006,6 +1018,13 @@ func (w *WebSocketAgent) setupDomainRoutingTable(group DomainRoutingSyncGroupAge
 	gatewayIP, vethDev, err := w.resolveDomainRoutingExitGateway(group)
 	if err != nil {
 		return fmt.Errorf("failed to resolve exit gateway: %v", err)
+	}
+
+	// Verify veth device exists before flushing table (don't destroy working routes
+	// if the exit namespace hasn't started yet)
+	checkCmd := execCommand("ip", "link", "show", vethDev)
+	if checkCmd.Run() != nil {
+		return fmt.Errorf("exit device %s does not exist yet (namespace may still be starting)", vethDev)
 	}
 
 	flushCmd := execCommand("ip", "route", "flush", "table", tableStr)
