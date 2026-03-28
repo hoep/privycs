@@ -215,16 +215,12 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	vethHost := fmt.Sprintf("v0-%d", peerID)
 	vethNs := fmt.Sprintf("v1-%d", peerID)
 
-	// Use Gateway-allocated subnet (from DB via config sync). This is the authoritative
-	// source. Local calculation is only a last resort for legacy peers.
-	var vethHostIP, vethNsIP, vethHostIPNoMask string
-	if entry.VethSubnet != "" {
-		vethHostIP, vethNsIP, vethHostIPNoMask, _ = parseSubnetToVethIPs(entry.VethSubnet)
-		logger.Debug("Using Gateway-allocated subnet %s for peer %s", entry.VethSubnet, peerName)
-	} else {
-		vethHostIP, vethNsIP, vethHostIPNoMask, _ = CalculateVethSubnet(peerID)
-		logger.Warning("No Gateway subnet for peer %s, calculated locally: %s (may collide)", peerName, vethHostIP)
+	// Use ONLY Gateway-allocated subnet — no local fallback.
+	// The Gateway Allocator is the single source of truth for subnet assignments.
+	if entry.VethSubnet == "" {
+		return fmt.Errorf("no Gateway subnet for %s — waiting for overlay_config_sync", peerName)
 	}
+	vethHostIP, vethNsIP, vethHostIPNoMask, _ := parseSubnetToVethIPs(entry.VethSubnet)
 
 	// Step 1: Check config file exists — generate from state if missing
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {

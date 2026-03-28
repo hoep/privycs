@@ -191,15 +191,15 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 		Type:      "system_config",
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"metrics_collection_interval":    metricsInterval,
-			"vpn_monitor_interval":           vpnMonitorInterval,
-			"crowdsec_report_interval":       crowdsecInterval,
-			"firewall_drift_check_interval":  firewallInterval,
-			"vpn_traffic_metrics_interval":   vpnTrafficInterval,
-			"overlay_health_check_interval":  overlayHealthInterval,
-			"overlay_veth_base_subnet":       overlayVethBaseSubnet,
-			"overlay_veth_prefix_length":     overlayVethPrefixLength,
-			"dns_networks":                   dnsNetworks,
+			"metrics_collection_interval":   metricsInterval,
+			"vpn_monitor_interval":          vpnMonitorInterval,
+			"crowdsec_report_interval":      crowdsecInterval,
+			"firewall_drift_check_interval": firewallInterval,
+			"vpn_traffic_metrics_interval":  vpnTrafficInterval,
+			"overlay_health_check_interval": overlayHealthInterval,
+			"overlay_veth_base_subnet":      overlayVethBaseSubnet,
+			"overlay_veth_prefix_length":    overlayVethPrefixLength,
+			"dns_networks":                  dnsNetworks,
 		},
 	}
 
@@ -288,7 +288,6 @@ func ipToNetwork(ipStr string) string {
 	return network.String()
 }
 
-
 // sendOverlayPeersToAgent sends overlay VPN exit point configuration from DB to agent
 // This replaces the need for /var/lib/privycs/overlay-state.json file
 func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
@@ -372,10 +371,20 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 			peer["persistent_keepalive"] = keepalive.Int64
 		}
 		if presharedKey.Valid && presharedKey.String != "" {
-			peer["preshared_key"] = presharedKey.String
+			// Decrypt PSK before sending to agent (DB stores encrypted values)
+			if decPSK, err := g.agentKeyManager.DecryptWithAgentKey(agent.ID, presharedKey.String); err == nil {
+				peer["preshared_key"] = decPSK
+			} else if decPSK, err := g.agentKeyManager.decryptKey(presharedKey.String); err == nil {
+				peer["preshared_key"] = decPSK
+			}
 		}
 		if privateKey.Valid && privateKey.String != "" {
-			peer["private_key"] = privateKey.String
+			// Decrypt private key before sending to agent
+			if decKey, err := g.agentKeyManager.DecryptWithAgentKey(agent.ID, privateKey.String); err == nil {
+				peer["private_key"] = decKey
+			} else if decKey, err := g.agentKeyManager.decryptKey(privateKey.String); err == nil {
+				peer["private_key"] = decKey
+			}
 		}
 		if vethSubnet.Valid && vethSubnet.String != "" {
 			peer["veth_subnet"] = vethSubnet.String
