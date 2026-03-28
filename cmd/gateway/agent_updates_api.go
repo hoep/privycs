@@ -255,14 +255,14 @@ func (g *Gateway) registerUpdateListener(agentID, wsID string, conn *websocket.C
 	defer g.updateListenersMutex.Unlock()
 
 	if g.updateListeners == nil {
-		g.updateListeners = make(map[string]map[string]*websocket.Conn)
+		g.updateListeners = make(map[string]map[string]*safeWSConn)
 	}
 
 	if g.updateListeners[agentID] == nil {
-		g.updateListeners[agentID] = make(map[string]*websocket.Conn)
+		g.updateListeners[agentID] = make(map[string]*safeWSConn)
 	}
 
-	g.updateListeners[agentID][wsID] = conn
+	g.updateListeners[agentID][wsID] = &safeWSConn{conn: conn}
 	log.Printf("[Gateway] Registered update listener %s for agent %s", wsID, agentID)
 }
 
@@ -277,7 +277,8 @@ func (g *Gateway) unregisterUpdateListener(agentID, wsID string) {
 	}
 }
 
-// broadcastUpdateEvent sends an update event to all WebSocket listeners for an agent
+// broadcastUpdateEvent sends an update event to all WebSocket listeners for an agent.
+// Each connection has its own write mutex (safeWSConn) to prevent concurrent write panics.
 func (g *Gateway) broadcastUpdateEvent(agentID string, event map[string]interface{}) {
 	g.updateListenersMutex.RLock()
 	defer g.updateListenersMutex.RUnlock()
@@ -323,15 +324,33 @@ func (g *Gateway) handleAgentUpdateMessage(agent *AgentConnection, msg GatewayMe
 	g.agentUpdatesHandler.HandleAgentUpdateResult(agent.ID, data)
 }
 
-// Add these fields to Gateway struct (they should be added in the Gateway struct definition)
-// updateListeners      map[string]map[string]*websocket.Conn
-// updateListenersMutex sync.RWMutex
-// agentUpdatesHandler  *AgentUpdatesAPIHandler
+// safeWSConn wraps a WebSocket connection with a write mutex to prevent
+// concurrent writes which cause panics in the gorilla/websocket library.
+type safeWSConn struct {
+	conn *websocket.Conn
+	mu   sync.Mutex
+}
+
+func (s *safeWSConn) WriteMessage(messageType int, data []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.conn.WriteMessage(messageType, data)
+}
+
+func (s *safeWSConn) WriteJSON(v interface{}) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.conn.WriteJSON(v)
+}
+
+func (s *safeWSConn) Close() error {
+	return s.conn.Close()
+}
 
 // InitAgentUpdatesHandler initializes the agent updates handler
 func (g *Gateway) InitAgentUpdatesHandler() {
 	g.agentUpdatesHandler = NewAgentUpdatesAPIHandler(g)
-	g.updateListeners = make(map[string]map[string]*websocket.Conn)
+	g.updateListeners = make(map[string]map[string]*safeWSConn)
 }
 
 // GetAgentUpdatesHandler returns the agent updates handler

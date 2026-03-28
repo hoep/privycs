@@ -2,9 +2,9 @@
 package main
 
 import (
-	"os/exec"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -214,6 +214,16 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 	switch distro {
 	case "debian":
 		// Debian: Use standard repositories (no PPA needed)
+		// Fix any broken dpkg state from previous partial installations
+		w.sendProgress("packages", 24, "Fixing package state", "in_progress")
+		fixCmd := aptCommand("--fix-broken", "install", "-y") // #nosec G204
+		fixCmd.Env = append(fixCmd.Env, "DEBIAN_FRONTEND=noninteractive")
+		_, _ = fixCmd.CombinedOutput()
+
+		dpkgFix := execCommand("dpkg", "--configure", "-a") // #nosec G204
+		dpkgFix.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+		_, _ = dpkgFix.CombinedOutput()
+
 		w.sendProgress("packages", 26, "Updating package lists", "in_progress")
 		cmd = aptCommand("update", "-qq") // #nosec G204
 		output, err := cmd.CombinedOutput()
@@ -224,7 +234,7 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 
 		// Install Suricata from standard Debian repositories
 		w.sendProgress("packages", 30, "Installing Suricata from Debian repositories", "in_progress")
-		cmd = aptCommand("install", "-y", "-qq", "suricata", "jq") // #nosec G204
+		cmd = aptCommand("install", "-y", "-qq", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "suricata", "jq") // #nosec G204
 		output, err = cmd.CombinedOutput()
 		if err != nil {
 			logger.Error("Failed to install Suricata: %v, output: %s", err, string(output))
@@ -233,6 +243,14 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 
 	case "ubuntu":
 		// Ubuntu: Try PPA for latest version, fallback to standard repos
+		// Fix any broken dpkg state from previous partial installations
+		w.sendProgress("packages", 24, "Fixing package state", "in_progress")
+		fixCmd := aptCommand("--fix-broken", "install", "-y") // #nosec G204
+		_, _ = fixCmd.CombinedOutput()
+		dpkgFix := execCommand("dpkg", "--configure", "-a") // #nosec G204
+		dpkgFix.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+		_, _ = dpkgFix.CombinedOutput()
+
 		w.sendProgress("packages", 26, "Updating package lists", "in_progress")
 		cmd = aptCommand("update", "-qq") // #nosec G204
 		output, err := cmd.CombinedOutput()

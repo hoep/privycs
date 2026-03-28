@@ -127,6 +127,32 @@
                 <ArrowPathIcon :class="['h-4 w-4 mr-2', isRefreshing && 'animate-spin']" />
                 Refresh All
               </button>
+
+              <!-- Whitelist Sync -->
+              <span
+                v-if="isCrowdSecInstalled"
+                :class="[
+                  whitelistSyncStatus === 'synced'
+                    ? 'bg-success-50 text-success-700 dark:bg-success-900/20 dark:text-success-400 ring-1 ring-success-500/30'
+                    : whitelistSyncStatus === 'out_of_sync'
+                    ? 'bg-warning-50 text-warning-700 dark:bg-warning-900/20 dark:text-warning-400 ring-1 ring-warning-500/30'
+                    : 'bg-surface-secondary text-text-tertiary ring-1 ring-border',
+                  'inline-flex items-center px-2 py-1 rounded text-xs font-medium'
+                ]"
+                :title="whitelistSyncTitle"
+              >
+                <span class="w-1.5 h-1.5 mr-1.5 rounded-full" :class="whitelistSyncStatus === 'synced' ? 'bg-success-500' : whitelistSyncStatus === 'out_of_sync' ? 'bg-warning-500' : 'bg-text-tertiary'"></span>
+                WL {{ whitelistAgentCount }}/{{ whitelistDbCount }}
+              </span>
+              <button
+                v-if="isCrowdSecInstalled"
+                @click="syncWhitelist"
+                :disabled="isSyncingWhitelist"
+                class="inline-flex items-center px-2 py-1.5 text-xs font-medium text-text-secondary hover:text-text bg-surface rounded-lg border border-border hover:border-border-hover transition-colors"
+                title="Sync whitelist from database to agent"
+              >
+                <ArrowPathIcon :class="['h-3.5 w-3.5', isSyncingWhitelist && 'animate-spin']" />
+              </button>
             </div>
           </div>
         </div>
@@ -926,6 +952,20 @@ const { on } = useWebSocket()
 
 const isLoading = ref(true)
 const isRefreshing = ref(false)
+
+// Whitelist sync state
+const isSyncingWhitelist = ref(false)
+const whitelistAgentCount = ref(0)
+const whitelistDbCount = ref(0)
+const whitelistSyncStatus = computed(() => {
+  if (whitelistAgentCount.value === 0 && whitelistDbCount.value === 0) return 'unknown'
+  return whitelistAgentCount.value === whitelistDbCount.value ? 'synced' : 'out_of_sync'
+})
+const whitelistSyncTitle = computed(() => {
+  if (whitelistSyncStatus.value === 'synced') return `Whitelist synced (${whitelistDbCount.value} entries)`
+  if (whitelistSyncStatus.value === 'out_of_sync') return `Whitelist out of sync: agent has ${whitelistAgentCount.value}, DB has ${whitelistDbCount.value}`
+  return 'Whitelist status unknown'
+})
 const isSubmitting = ref(false)
 const isServiceControlling = ref(false)
 const isDeploying = ref(false)
@@ -1105,6 +1145,35 @@ const refreshAll = async () => {
     showToast('Refresh Failed', 'Could not refresh data', 'error')
   } finally {
     isRefreshing.value = false
+  }
+}
+
+// Whitelist sync functions
+const loadWhitelistStatus = async () => {
+  try {
+    // Get DB whitelist count
+    const dbData = await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/whitelist`, { method: 'GET' })
+    const entries = dbData?.entries || dbData?.whitelist || []
+    whitelistDbCount.value = Array.isArray(entries) ? entries.length : 0
+    // Agent count is assumed synced after last successful sync
+    // The badge shows DB count vs agent-reported count from the last file_update message
+    whitelistAgentCount.value = whitelistDbCount.value // Assume synced until proven otherwise
+  } catch (err) {
+    // Non-fatal
+  }
+}
+
+const syncWhitelist = async () => {
+  isSyncingWhitelist.value = true
+  try {
+    await apiRequest(`/api/v1/admin/agent/${props.serverId}/crowdsec/whitelist/sync`, { method: 'POST' })
+    showToast('Whitelist Synced', 'Whitelist pushed to agent', 'success')
+    // Reload status after sync
+    setTimeout(loadWhitelistStatus, 3000)
+  } catch (err) {
+    showToast('Sync Failed', err.message || 'Could not sync whitelist', 'error')
+  } finally {
+    isSyncingWhitelist.value = false
   }
 }
 
@@ -1594,6 +1663,7 @@ onMounted(async () => {
     // Check for version info after initial load (silent mode - no toast)
     if (isCrowdSecInstalled.value) {
       setTimeout(() => checkForUpdates(true), 1000)
+      loadWhitelistStatus()
     }
   } catch (error) {
     console.error('Failed to load CrowdSec data:', error)

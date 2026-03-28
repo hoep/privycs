@@ -479,27 +479,24 @@ func (r *SuricataReporter) reportStatusPeriodically() {
 func (r *SuricataReporter) reportStatus() {
 	// Check if Suricata is installed
 	installed := isSuricataInstalled()
-	if !installed {
-		return // Don't report if not installed
+
+	var running bool
+	var config map[string]interface{}
+	var version, rulesetVersion string
+	var metrics map[string]interface{}
+
+	if installed {
+		running = isSuricataRunning()
+		config = getSuricataConfig()
+		version = getSuricataVersion()
+		rulesetVersion = getRulesetVersion()
+
+		if running {
+			metrics = getSuricataMetrics()
+		}
 	}
 
-	// Check if running
-	running := isSuricataRunning()
-
-	// Get configuration
-	config := getSuricataConfig()
-
-	// Get version
-	version := getSuricataVersion()
-
-	// Get ruleset version
-	rulesetVersion := getRulesetVersion()
-
-	// Get metrics
-	var metrics map[string]interface{}
-	if running {
-		metrics = getSuricataMetrics()
-	} else {
+	if metrics == nil {
 		metrics = map[string]interface{}{
 			"packets_per_second": 0,
 			"drop_rate":          0.0,
@@ -512,6 +509,9 @@ func (r *SuricataReporter) reportStatus() {
 			"alerts_medium":      0,
 			"alerts_low":         0,
 		}
+	}
+	if config == nil {
+		config = map[string]interface{}{}
 	}
 
 	// Build status message

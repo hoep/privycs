@@ -660,14 +660,27 @@ func (w *WebSocketAgent) sendCrowdSecDeployProgress(step string, progress int, m
 func (w *WebSocketAgent) crowdsecDeploy(args map[string]interface{}) *CommandResult {
 	logger.Info("CrowdSec: Starting deployment")
 
-	// Check if CrowdSec is already installed
-	if isCrowdSecInstalled() {
-		logger.Warning("CrowdSec is already installed")
-		w.sendCrowdSecDeployProgress("check", 0, "CrowdSec is already installed", "error")
-		return &CommandResult{
-			Success: false,
-			Error:   "CrowdSec is already installed on this agent",
+	// Check if CrowdSec is already fully installed (binary + bouncer service running)
+	// If only the binary exists but bouncer is not running, allow re-installation
+	// to recover from partial installs (e.g., gateway crash during install)
+	forceReinstall, _ := args["force"].(bool)
+	if isCrowdSecInstalled() && !forceReinstall {
+		// Check if bouncer is actually running - if not, this is a partial install
+		bouncerRunning := false
+		checkCmd := execCommand("systemctl", "is-active", "crowdsec-firewall-bouncer")
+		if out, err := checkCmd.Output(); err == nil && strings.TrimSpace(string(out)) == "active" {
+			bouncerRunning = true
 		}
+		if bouncerRunning {
+			logger.Warning("CrowdSec is already fully installed")
+			w.sendCrowdSecDeployProgress("check", 0, "CrowdSec is already installed", "error")
+			return &CommandResult{
+				Success: false,
+				Error:   "CrowdSec is already installed on this agent",
+			}
+		}
+		logger.Info("CrowdSec binary found but bouncer not running - continuing with installation (partial install recovery)")
+		w.sendCrowdSecDeployProgress("check", 5, "Recovering partial installation", "in_progress")
 	}
 
 	// Get options from args
@@ -822,6 +835,13 @@ func installCrowdSecPackage() error {
 
 // installCrowdSecDebian installs CrowdSec on Debian/Ubuntu
 func installCrowdSecDebian() error {
+	// Fix any broken dpkg state from previous partial installations
+	fixCmd := aptCommand("--fix-broken", "install", "-y")
+	_, _ = fixCmd.CombinedOutput()
+	dpkgFix := execCommand("dpkg", "--configure", "-a")
+	dpkgFix.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive")
+	_, _ = dpkgFix.CombinedOutput()
+
 	// Step 1: Update packages and install prerequisites
 	cmd := aptCommand("update", "-qq")
 	if output, err := cmd.CombinedOutput(); err != nil {

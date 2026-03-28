@@ -83,11 +83,28 @@ func (r *CrowdSecReporter) UpdateInterval(newInterval time.Duration) {
 	}
 }
 
-// reportMetrics collects and reports CrowdSec metrics to gateway via WebSocket
+// reportMetrics collects and reports CrowdSec metrics to gateway via WebSocket.
+// Always sends a status update even if not installed, so the gateway DB stays current.
 func (r *CrowdSecReporter) reportMetrics() {
-	// Check if CrowdSec is installed
-	if !isCrowdSecInstalled() {
-		logger.Debug("CrowdSec Reporter: CrowdSec not installed, skipping metrics")
+	installed := isCrowdSecInstalled()
+	if !installed {
+		// Send not-installed status so gateway knows
+		msg := GatewayMessage{
+			Type:      "crowdsec_metrics",
+			AgentID:   r.agentID,
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"installed":    false,
+				"collections":  0,
+				"scenarios":    0,
+				"bouncers":     0,
+				"active_bans":  0,
+				"total_alerts": 0,
+			},
+		}
+		if err := r.agent.SendMessage(msg); err != nil {
+			logger.Debug("CrowdSec Reporter: Failed to send not-installed status: %v", err)
+		}
 		return
 	}
 
@@ -95,6 +112,7 @@ func (r *CrowdSecReporter) reportMetrics() {
 
 	// Collect metrics
 	metrics := r.collectMetrics()
+	metrics["installed"] = true
 
 	// Send metrics to gateway via WebSocket
 	msg := GatewayMessage{
@@ -313,10 +331,8 @@ func (r *CrowdSecReporter) reportDecision(decision map[string]interface{}) {
 
 // reportRecentAlerts collects recent CrowdSec alerts and reports them to gateway
 func (r *CrowdSecReporter) reportRecentAlerts() {
-	// Check if CrowdSec is installed
 	if !isCrowdSecInstalled() {
-		logger.Debug("CrowdSec Reporter: CrowdSec not installed, skipping alerts")
-		return
+		return // No alerts to report if not installed (metrics handler sends installed=false)
 	}
 
 	logger.Debug("CrowdSec Reporter: Collecting recent alerts...")

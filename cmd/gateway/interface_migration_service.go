@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -80,10 +82,12 @@ type MigrationJob struct {
 
 // rollbackInfo tracks created records for potential rollback
 type rollbackInfo struct {
-	TargetInterfaceID  int      `json:"target_interface_id"`
-	CreatedPeerIDs     []int    `json:"created_peer_ids"`
-	CreatedProviderIDs []string `json:"created_provider_ids"`
-	CreatedTokenIDs    []int    `json:"created_token_ids"`
+	TargetInterfaceID         int      `json:"target_interface_id"`
+	CreatedPeerIDs            []int    `json:"created_peer_ids"`
+	CreatedProviderIDs        []string `json:"created_provider_ids"`
+	CreatedTokenIDs           []int    `json:"created_token_ids"`
+	OldProviderInterfaceID    int      `json:"old_provider_interface_id,omitempty"`
+	UpdatedClientInterfaceIDs []int    `json:"updated_client_interface_ids,omitempty"`
 }
 
 // NewMigrationService creates a new migration service
@@ -170,12 +174,28 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 		return
 	}
 
-	// Move mode: cleanup source
-	if req.Mode == "move" {
+	// Move mode: update client interface references and cleanup source
+	if req.Mode == "move" && req.Protocol == "wireguard" {
+		// Get target interface ID
+		var targetID int
+		db.QueryRow(`SELECT target_interface_id FROM interface_migration_jobs WHERE id = $1`, job.ID).Scan(&targetID)
+		if targetID > 0 {
+			ms.updateJobProgress(job.ID, 88, "Updating client interface references...")
+			// Update all client interfaces that reference the old provider interface
+			for _, table := range []string{"wireguard_interfaces", "openvpn_interfaces", "ipsec_interfaces"} {
+				db.Exec(fmt.Sprintf(`UPDATE %s SET overlay_provider_interface_id = $1
+					WHERE overlay_provider_interface_id = $2`, table), targetID, req.InterfaceID)
+			}
+			log.Printf("[MigrationService] Updated overlay_provider_interface_id references: %d -> %d", req.InterfaceID, targetID)
+		}
 		ms.updateJobProgress(job.ID, 90, "Removing source interface...")
 		if cleanupErr := ms.cleanupSource(db, req); cleanupErr != nil {
 			log.Printf("[MigrationService] WARNING: Source cleanup failed for job %s: %v", job.ID, cleanupErr)
-			// Don't fail the whole job -- target is already running
+		}
+	} else if req.Mode == "move" {
+		ms.updateJobProgress(job.ID, 90, "Removing source interface...")
+		if cleanupErr := ms.cleanupSource(db, req); cleanupErr != nil {
+			log.Printf("[MigrationService] WARNING: Source cleanup failed for job %s: %v", job.ID, cleanupErr)
 		}
 	}
 
@@ -288,6 +308,29 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 		warnings = append(warnings, "New keys will be generated -- all peers need updated server public key")
 	}
 
+	// Count peer routing rules that reference provider peers on this interface
+	var routingRuleCount int
+	db.QueryRow(`SELECT COUNT(*) FROM peer_routing_rules prr
+		JOIN wireguard_peers p ON prr.routing_provider_peer_id = p.id
+		WHERE p.interface_id = $1 AND prr.enabled = true`, req.InterfaceID).Scan(&routingRuleCount)
+	if routingRuleCount > 0 {
+		warnings = append(warnings, fmt.Sprintf("%d peer routing rules will be remapped to new provider peer IDs", routingRuleCount))
+	}
+
+	// Move mode: warn about client interfaces referencing this provider
+	if req.Mode == "move" {
+		var clientRefCount int
+		db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&clientRefCount)
+		var ovpnRefCount int
+		db.QueryRow(`SELECT COUNT(*) FROM openvpn_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&ovpnRefCount)
+		var ipsecRefCount int
+		db.QueryRow(`SELECT COUNT(*) FROM ipsec_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&ipsecRefCount)
+		totalRefs := clientRefCount + ovpnRefCount + ipsecRefCount
+		if totalRefs > 0 {
+			warnings = append(warnings, fmt.Sprintf("%d client interface(s) reference this as overlay provider -- their references will be updated to the new interface", totalRefs))
+		}
+	}
+
 	steps := 3 + peersCount // create + start + autostart + peers
 	if req.IncludeOverlayProviders {
 		steps += overlayCount * 4 // namespace_create + setup_routing + start_wg + activate
@@ -318,20 +361,20 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	targetPort := ms.resolveTargetPort(db, req, "wireguard_interfaces")
 
 	// Phase 1: Copy interface record
+	// IMPORTANT: PostUp/PreDown/PostDown rules are server-specific (iptables, sysctl, routes)
+	// and must NOT be copied to the target agent. They would break networking on the target.
 	var targetInterfaceID int
 	err := db.QueryRow(`
 		INSERT INTO wireguard_interfaces
 			(agent_id, interface_name, interface_type, interface_role, interface_mode,
 			 listen_port, address, private_key_encrypted, public_key, dns, mtu,
-			 pre_up, post_up, pre_down, post_down, status, autostart, systemd_enabled,
-			 fw_mark, description, external_interface,
-			 overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
+			 status, autostart, systemd_enabled,
+			 fw_mark, description, overlay_routing_policy,
 			 created_at, updated_at)
 		SELECT $1, interface_name, interface_type, interface_role, interface_mode,
 			$2, address, private_key_encrypted, public_key, dns, mtu,
-			pre_up, post_up, pre_down, post_down, 'inactive', autostart, false,
-			fw_mark, description, external_interface,
-			NULL, overlay_provider_vpn_type, overlay_routing_policy,
+			'inactive', autostart, false,
+			fw_mark, description, overlay_routing_policy,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_interfaces WHERE id = $3
 		RETURNING id`,
@@ -344,16 +387,20 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
 	ms.updateJobProgress(job.ID, 15, "Copying peers...")
 
-	// Phase 2: Copy peers
+	// Phase 2: Copy peers (including encrypted key columns for config download)
 	rows, err := db.Query(`
 		INSERT INTO wireguard_peers
-			(interface_id, public_key, peer_name, preshared_key, endpoint, allowed_ips,
+			(interface_id, public_key, peer_name, preshared_key_encrypted,
+			 private_key_encrypted, encryption_method, endpoint, allowed_ips,
 			 persistent_keepalive, peer_type, routing_policy, routing_provider_peer_id,
-			 provider_country_code, provider_city, wg_interface_ip, peer_networks, owner_user_id,
+			 provider_country_code, provider_city, wg_interface_ip, peer_networks, server_networks,
+			 user_id, country_code, network_namespace, overlay_autostart,
 			 created_at, updated_at)
-		SELECT $1, public_key, peer_name, preshared_key, endpoint, allowed_ips,
+		SELECT $1, public_key, peer_name, preshared_key_encrypted,
+			private_key_encrypted, encryption_method, endpoint, allowed_ips,
 			persistent_keepalive, peer_type, routing_policy, NULL,
-			provider_country_code, provider_city, wg_interface_ip, peer_networks, owner_user_id,
+			provider_country_code, provider_city, wg_interface_ip, peer_networks, server_networks,
+			user_id, country_code, network_namespace, overlay_autostart,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_peers WHERE interface_id = $2
 		RETURNING id`,
@@ -394,6 +441,17 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 		ms.copyOverlayProviders(db, req.InterfaceID, targetInterfaceID, &rb)
 	}
 
+	// Phase 5b: Remap peer routing rules to new provider peer IDs
+	if peerCount > 0 {
+		ms.updateJobProgress(job.ID, 48, "Remapping peer routing rules...")
+		remapped, remapErr := ms.remapPeerRoutingRules(db, req.InterfaceID, targetInterfaceID)
+		if remapErr != nil {
+			log.Printf("[MigrationService] WARNING: Failed to remap peer routing rules: %v", remapErr)
+		} else if remapped > 0 {
+			log.Printf("[MigrationService] Remapped %d peer routing rules to new provider peer IDs", remapped)
+		}
+	}
+
 	// Save rollback data
 	rbJSON, _ := json.Marshal(rb)
 	db.Exec(`UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2,
@@ -403,7 +461,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	ms.updateJobProgress(job.ID, 50, "Deploying interface to target agent...")
 	ms.updateJobStatus(job.ID, "deploying", "")
 
-	if err := ms.deployWireguardToAgent(db, req.TargetAgentID, targetInterfaceID, req.IncludeOverlayProviders); err != nil {
+	if err := ms.deployWireguardToAgent(db, req.SourceAgentID, req.TargetAgentID, targetInterfaceID, req.IncludeOverlayProviders); err != nil {
 		ms.rollbackWireguard(db, rb)
 		return fmt.Errorf("failed to deploy to target agent: %w", err)
 	}
@@ -412,14 +470,14 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	return nil
 }
 
-func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, agentID string, interfaceID int, includeOverlay bool) error {
+func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, agentID string, interfaceID int, includeOverlay bool) error {
 	agent := ms.gateway.GetAgentByID(agentID)
 	if agent == nil {
 		return fmt.Errorf("target agent %s not connected", agentID)
 	}
 
 	// Read interface config from DB
-	var name, address, privateKey, publicKey, dns string
+	var name, address, privateKeyEncrypted, publicKey, dns string
 	var port, mtu int
 	var autostart bool
 	err := db.QueryRow(`
@@ -427,14 +485,40 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, agentID string, i
 			public_key, COALESCE(dns, ''), COALESCE(listen_port, 51820), COALESCE(mtu, 1420),
 			COALESCE(autostart, false)
 		FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(
-		&name, &address, &privateKey, &publicKey, &dns, &port, &mtu, &autostart)
+		&name, &address, &privateKeyEncrypted, &publicKey, &dns, &port, &mtu, &autostart)
 	if err != nil {
 		return fmt.Errorf("failed to read interface config: %w", err)
 	}
 
-	// Read peers
+	// Decrypt interface private key before building config for the agent.
+	// Try: source agent key (all versions) → master key → generate new key pair.
+	// Overlay provider interfaces may not have a real private key (no WG interface on host).
+	privateKey := privateKeyEncrypted
+	if privateKeyEncrypted != "" {
+		decrypted, decErr := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, privateKeyEncrypted)
+		if decErr != nil {
+			decrypted, decErr = ms.gateway.agentKeyManager.decryptKey(privateKeyEncrypted)
+		}
+		if decErr != nil {
+			// Cannot decrypt — generate a new key pair for the target
+			log.Printf("[MigrationService] WARNING: Cannot decrypt interface private key (may be overlay provider with no real WG interface). Generating new key pair.")
+			newPriv, newPub, genErr := generateWireGuardKeyPair()
+			if genErr != nil {
+				return fmt.Errorf("failed to decrypt or regenerate interface private key: decrypt=%v, gen=%v", decErr, genErr)
+			}
+			privateKey = newPriv
+			publicKey = newPub
+			// Update the target interface record with the new public key
+			db.Exec(`UPDATE wireguard_interfaces SET public_key = $1 WHERE id = $2`, newPub, interfaceID)
+		} else {
+			privateKey = decrypted
+		}
+	}
+
+	// Read peers (decrypt preshared_key_encrypted for config)
 	peerRows, err := db.Query(`
-		SELECT public_key, COALESCE(peer_name, ''), COALESCE(preshared_key, ''),
+		SELECT public_key, COALESCE(peer_name, ''),
+			COALESCE(preshared_key_encrypted, ''),
 			COALESCE(endpoint, ''), allowed_ips, COALESCE(persistent_keepalive, 0)
 		FROM wireguard_peers WHERE interface_id = $1`, interfaceID)
 	if err != nil {
@@ -453,7 +537,16 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, agentID string, i
 	var peers []peerData
 	for peerRows.Next() {
 		var p peerData
-		peerRows.Scan(&p.PublicKey, &p.PeerName, &p.PresharedKey, &p.Endpoint, &p.AllowedIPs, &p.PersistentKeepalive)
+		var pskEncrypted string
+		peerRows.Scan(&p.PublicKey, &p.PeerName, &pskEncrypted, &p.Endpoint, &p.AllowedIPs, &p.PersistentKeepalive)
+		// Decrypt PSK: try all source agent keys (including inactive), then master key
+		if pskEncrypted != "" {
+			if decPSK, err := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, pskEncrypted); err == nil {
+				p.PresharedKey = decPSK
+			} else if decPSK, err := ms.gateway.agentKeyManager.decryptKey(pskEncrypted); err == nil {
+				p.PresharedKey = decPSK
+			}
+		}
 		peers = append(peers, p)
 	}
 
@@ -477,39 +570,46 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, agentID string, i
 		}
 	}
 
-	// Send update_wireguard_config command
-	response := ms.gateway.sendCommandToAgent(agent, "update_wireguard_config", map[string]interface{}{
-		"interface": name,
-		"config":    config,
-	}, 30*time.Second)
-	if response == nil {
-		return fmt.Errorf("agent did not respond to update_wireguard_config")
-	}
+	// Check interface role to determine deployment strategy
+	var interfaceRole string
+	db.QueryRow(`SELECT COALESCE(interface_role, 'server') FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
 
-	// Start interface
-	response = ms.gateway.sendCommandToAgent(agent, "start_wireguard_interface", map[string]interface{}{
-		"interface": name,
-	}, 30*time.Second)
-	if response == nil {
-		return fmt.Errorf("agent did not respond to start_wireguard_interface")
-	}
+	if interfaceRole == "overlay_providers" {
+		// Overlay provider interfaces do NOT run as a host WG interface.
+		// Each provider peer runs in its own network namespace.
+		// Skip wg-quick entirely — just trigger overlay_config_sync which
+		// creates namespaces via the standard agent boot mechanism.
+		log.Printf("[MigrationService] Overlay provider interface — skipping wg-quick, triggering namespace sync")
+		db.Exec(`UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
 
-	// Set autostart
-	if autostart {
-		ms.gateway.sendCommandToAgent(agent, "set_interface_autostart", map[string]interface{}{
+		go ms.gateway.sendOverlayPeersToAgent(agent)
+		time.Sleep(2 * time.Second)
+	} else {
+		// Standard interface: write config file and start via wg-quick
+		configTimeout := 60*time.Second + time.Duration(len(peers))*time.Second
+		_, err = ms.gateway.SendCommandAndWait(agentID, "update_wireguard_config", map[string]interface{}{
 			"interface": name,
-			"enabled":   true,
-		}, 10*time.Second)
-	}
-
-	// Update interface status in DB
-	db.Exec(`UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
-
-	// Deploy overlay providers
-	if includeOverlay {
-		if err := ms.deployOverlayProviders(db, agentID, interfaceID); err != nil {
-			log.Printf("[MigrationService] WARNING: Overlay deployment partially failed: %v", err)
+			"config":    config,
+		}, configTimeout)
+		if err != nil {
+			return fmt.Errorf("update_wireguard_config failed: %w", err)
 		}
+
+		_, err = ms.gateway.SendCommandAndWait(agentID, "start_wireguard_interface", map[string]interface{}{
+			"interface": name,
+		}, 30*time.Second)
+		if err != nil {
+			return fmt.Errorf("start_wireguard_interface failed: %w", err)
+		}
+
+		if autostart {
+			ms.gateway.SendCommandAndWait(agentID, "set_interface_autostart", map[string]interface{}{
+				"interface": name,
+				"enabled":   true,
+			}, 10*time.Second)
+		}
+
+		db.Exec(`UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
 	}
 
 	return nil
@@ -524,7 +624,9 @@ func (ms *MigrationService) deployOverlayProviders(db *sql.DB, agentID string, i
 	rows, err := db.Query(`
 		SELECT id, provider_name, COALESCE(country_code, ''), COALESCE(city, ''),
 			peer_endpoint, peer_public_key, COALESCE(peer_preshared_key, ''),
-			COALESCE(peer_allowed_ips, ARRAY['0.0.0.0/0'])
+			COALESCE(peer_allowed_ips, ARRAY['0.0.0.0/0']),
+			COALESCE(client_private_key, ''), COALESCE(client_address, ''),
+			COALESCE(interface_name, ''), COALESCE(peer_persistent_keepalive, 25)
 		FROM overlay_providers WHERE interface_id = $1 AND enabled = true`, interfaceID)
 	if err != nil {
 		return err
@@ -534,8 +636,12 @@ func (ms *MigrationService) deployOverlayProviders(db *sql.DB, agentID string, i
 	deployed := 0
 	for rows.Next() {
 		var providerID, name, country, city, endpoint, pubKey, psk string
+		var clientPrivKey, clientAddr, ifaceName string
+		var keepalive int
 		var allowedIPs []string
-		if err := rows.Scan(&providerID, &name, &country, &city, &endpoint, &pubKey, &psk, &allowedIPs); err != nil {
+		if err := rows.Scan(&providerID, &name, &country, &city, &endpoint, &pubKey, &psk, &allowedIPs,
+			&clientPrivKey, &clientAddr, &ifaceName, &keepalive); err != nil {
+			log.Printf("[MigrationService] Failed to scan overlay provider: %v", err)
 			continue
 		}
 
@@ -554,14 +660,25 @@ func (ms *MigrationService) deployOverlayProviders(db *sql.DB, agentID string, i
 			"allowed_ips": allowedIPs,
 		}, 15*time.Second)
 
-		// Start WireGuard in namespace
-		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_start_wireguard", map[string]interface{}{
+		// Start WireGuard in namespace (include client_private_key for [Interface] section)
+		startCmd := map[string]interface{}{
 			"namespace":     nsName,
 			"public_key":    pubKey,
 			"endpoint":      endpoint,
 			"preshared_key": psk,
 			"allowed_ips":   allowedIPs,
-		}, 15*time.Second)
+			"keepalive":     keepalive,
+		}
+		if clientPrivKey != "" {
+			startCmd["client_private_key"] = clientPrivKey
+		}
+		if clientAddr != "" {
+			startCmd["client_address"] = clientAddr
+		}
+		if ifaceName != "" {
+			startCmd["interface_name"] = ifaceName
+		}
+		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_start_wireguard", startCmd, 15*time.Second)
 
 		// Activate
 		ms.gateway.sendCommandToAgent(agent, "overlay_namespace_activate", map[string]interface{}{
@@ -926,9 +1043,11 @@ func (ms *MigrationService) copyOverlayProviders(db *sql.DB, sourceInterfaceID, 
 		INSERT INTO overlay_providers
 			(interface_id, provider_name, country_code, city,
 			 peer_endpoint, peer_public_key, peer_preshared_key, peer_allowed_ips, peer_persistent_keepalive,
+			 client_private_key, client_address, interface_name, config_source,
 			 is_active, enabled, created_at, updated_at)
 		SELECT $1, provider_name, country_code, city,
 			peer_endpoint, peer_public_key, peer_preshared_key, peer_allowed_ips, peer_persistent_keepalive,
+			client_private_key, client_address, interface_name, config_source,
 			false, enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM overlay_providers WHERE interface_id = $2
 		RETURNING id`,
@@ -943,6 +1062,54 @@ func (ms *MigrationService) copyOverlayProviders(db *sql.DB, sourceInterfaceID, 
 		rows.Scan(&id)
 		rb.CreatedProviderIDs = append(rb.CreatedProviderIDs, id)
 	}
+}
+
+// remapPeerRoutingRules creates new routing rules pointing to the cloned provider peers.
+// For each existing routing rule that uses a provider peer from the source interface,
+// create a copy that points to the matching new provider peer (matched by public_key)
+// on the target interface. The client peer_id stays the same (clients are on another interface).
+func (ms *MigrationService) remapPeerRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) (int, error) {
+	result, err := db.Exec(`
+		INSERT INTO peer_routing_rules
+			(server_interface_id, peer_id, routing_provider_peer_id, routing_policy,
+			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
+			 enabled, created_at, updated_at)
+		SELECT $1, prr.peer_id, new_prov.id, prr.routing_policy,
+			prr.round_robin_region, prr.round_robin_interval_seconds,
+			COALESCE(prr.client_protocol, 'wireguard'), COALESCE(prr.exit_protocol, 'wireguard'),
+			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM peer_routing_rules prr
+		JOIN wireguard_peers old_prov ON prr.routing_provider_peer_id = old_prov.id
+		JOIN wireguard_peers new_prov ON new_prov.public_key = old_prov.public_key
+			AND new_prov.interface_id = $1
+		WHERE old_prov.interface_id = $2
+			AND prr.enabled = true
+			AND prr.peer_id IS NOT NULL`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		return 0, err
+	}
+	affected, _ := result.RowsAffected()
+	return int(affected), nil
+}
+
+// generateWireGuardKeyPair generates a new WireGuard key pair using the wg command line tool.
+func generateWireGuardKeyPair() (privateKey, publicKey string, err error) {
+	privCmd := exec.Command("wg", "genkey")
+	privOut, err := privCmd.Output()
+	if err != nil {
+		return "", "", fmt.Errorf("wg genkey failed: %w", err)
+	}
+	privateKey = strings.TrimSpace(string(privOut))
+
+	pubCmd := exec.Command("wg", "pubkey")
+	pubCmd.Stdin = strings.NewReader(privateKey)
+	pubOut, err := pubCmd.Output()
+	if err != nil {
+		return "", "", fmt.Errorf("wg pubkey failed: %w", err)
+	}
+	publicKey = strings.TrimSpace(string(pubOut))
+	return privateKey, publicKey, nil
 }
 
 func (ms *MigrationService) cleanupSource(db *sql.DB, req MigrationRequest) error {

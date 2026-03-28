@@ -152,23 +152,24 @@ func (a *Agent) startWebSocketServices(ctx context.Context) {
 // startSecurityReporters starts CrowdSec, Suricata, and security metrics collectors
 func (a *Agent) startSecurityReporters(ctx context.Context) {
 	// Start CrowdSec reporter (if CrowdSec is installed)
+	// Start CrowdSec reporter always — it reports installed=false when not installed
+	reportInterval := a.wsAgent.GetCrowdSecReportInterval()
+	a.security.crowdsecReporter = NewCrowdSecReporter(a.wsAgent, a.serverID, reportInterval)
+	a.wsAgent.SetCrowdSecReporter(a.security.crowdsecReporter)
+	go a.security.crowdsecReporter.Start()
 	if isCrowdSecInstalled() {
-		reportInterval := a.wsAgent.GetCrowdSecReportInterval()
-		a.security.crowdsecReporter = NewCrowdSecReporter(a.wsAgent, a.serverID, reportInterval)
-		a.wsAgent.SetCrowdSecReporter(a.security.crowdsecReporter)
-		go a.security.crowdsecReporter.Start()
-		logger.Info("CrowdSec reporter started (interval: %v)", reportInterval)
+		logger.Info("CrowdSec reporter started (installed, interval: %v)", reportInterval)
 	} else {
-		logger.Debug("CrowdSec not installed, reporter disabled")
+		logger.Info("CrowdSec reporter started (not installed, will report status)")
 	}
 
-	// Start Suricata reporter (if Suricata is installed)
+	// Start Suricata reporter always — it reports installed=false when not installed
+	a.security.suricataReporter = NewSuricataReporter(a.wsAgent)
+	go a.security.suricataReporter.Start()
 	if isSuricataInstalled() {
-		a.security.suricataReporter = NewSuricataReporter(a.wsAgent)
-		go a.security.suricataReporter.Start()
-		logger.Info("Suricata reporter started")
+		logger.Info("Suricata reporter started (installed)")
 	} else {
-		logger.Debug("Suricata not installed, reporter disabled")
+		logger.Info("Suricata reporter started (not installed, will report status)")
 	}
 
 	// Start Security Metrics Collector (unified CrowdSec + Suricata metrics)

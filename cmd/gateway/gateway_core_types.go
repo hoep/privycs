@@ -113,7 +113,7 @@ type Gateway struct {
 	thresholdService *NotificationThresholdService
 	flappingDetector *FlappingDetector
 	// System updates WebSocket listeners (for real-time update streaming to frontend)
-	updateListeners      map[string]map[string]*websocket.Conn
+	updateListeners      map[string]map[string]*safeWSConn
 	updateListenersMutex sync.RWMutex
 	agentUpdatesHandler  *AgentUpdatesAPIHandler
 	// Overlay subnet allocator for collision-free veth subnet allocation

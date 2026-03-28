@@ -240,6 +240,68 @@ func (km *AgentKeyManager) DecryptWithAgentKey(agentID string, encryptedData str
 	return string(plaintext), nil
 }
 
+// DecryptWithAnyAgentKey tries decryption with ALL agent keys (active and inactive).
+// Used during migration when the source agent's key may have been deactivated.
+func (km *AgentKeyManager) DecryptWithAnyAgentKey(agentID string, encryptedData string) (string, error) {
+	if encryptedData == "" {
+		return "", nil
+	}
+
+	// Query all keys for this agent (active and inactive)
+	rows, err := km.getDB().Query(`
+		SELECT encryption_key_encrypted FROM agent_encryption_keys
+		WHERE agent_id = $1 ORDER BY is_active DESC, key_version DESC`, agentID)
+	if err != nil {
+		return "", fmt.Errorf("failed to query agent keys: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var encryptedKey string
+		if err := rows.Scan(&encryptedKey); err != nil {
+			continue
+		}
+		// Decrypt the agent key with master key
+		agentKey, err := km.decryptKey(encryptedKey)
+		if err != nil {
+			continue
+		}
+		if len(agentKey) != 64 {
+			continue
+		}
+		// Try to decrypt data with this agent key
+		agentKeyBytes := make([]byte, 32)
+		for i := 0; i < 32; i++ {
+			fmt.Sscanf(agentKey[i*2:i*2+2], "%02x", &agentKeyBytes[i])
+		}
+
+		ciphertext, err := base64.StdEncoding.DecodeString(encryptedData)
+		if err != nil {
+			continue
+		}
+		block, err := aes.NewCipher(agentKeyBytes)
+		if err != nil {
+			continue
+		}
+		gcm, err := cipher.NewGCM(block)
+		if err != nil {
+			continue
+		}
+		nonceSize := gcm.NonceSize()
+		if len(ciphertext) < nonceSize {
+			continue
+		}
+		nonce, ct := ciphertext[:nonceSize], ciphertext[nonceSize:]
+		plaintext, err := gcm.Open(nil, nonce, ct, nil)
+		if err != nil {
+			continue // Try next key
+		}
+		return string(plaintext), nil
+	}
+
+	return "", fmt.Errorf("failed to decrypt with any agent key for %s", agentID)
+}
+
 // updateKeyLastUsed updates the last used timestamp for an agent's key
 func (km *AgentKeyManager) updateKeyLastUsed(agentID string) error {
 	query := `

@@ -29,15 +29,15 @@ import (
 
 // SuricataSessionManager manages active WebSocket stream sessions
 type SuricataSessionManager struct {
-	sessions      map[string]*websocket.Conn // session_id → WebSocket connection
-	agentSessions map[string]string          // agent_id → session_id
+	sessions      map[string]*safeWSConn // session_id → thread-safe WebSocket connection
+	agentSessions map[string]string      // agent_id → session_id
 	mutex         sync.RWMutex
 }
 
 // NewSuricataSessionManager creates a new session manager
 func NewSuricataSessionManager() *SuricataSessionManager {
 	return &SuricataSessionManager{
-		sessions:      make(map[string]*websocket.Conn),
+		sessions:      make(map[string]*safeWSConn),
 		agentSessions: make(map[string]string),
 	}
 }
@@ -47,7 +47,7 @@ func (sm *SuricataSessionManager) RegisterSession(sessionID string, conn *websoc
 	sm.mutex.Lock()
 	defer sm.mutex.Unlock()
 
-	sm.sessions[sessionID] = conn
+	sm.sessions[sessionID] = &safeWSConn{conn: conn}
 	log.Printf("INFO: [Suricata Session] Registered session: %s", sessionID)
 }
 
