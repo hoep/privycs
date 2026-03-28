@@ -84,6 +84,7 @@ type DomainRoutingSyncGroupAgent struct {
 // domainRoutingState tracks resolved IPs and active groups for the resolver goroutine
 type domainRoutingState struct {
 	mu     sync.Mutex
+	syncMu sync.Mutex // Serializes handleDomainRoutingSync to prevent concurrent syncs
 	groups []DomainRoutingSyncGroupAgent
 	// resolvedIPs tracks current resolved IPs per group to detect changes
 	// key: groupID, value: map of domain -> set of IPs
@@ -119,6 +120,11 @@ var drState = &domainRoutingState{
 
 // handleDomainRoutingSync processes domain routing configuration from gateway
 func (w *WebSocketAgent) handleDomainRoutingSync(msg GatewayMessage) {
+	// Serialize domain routing syncs — concurrent syncs (e.g. from agent reconnect)
+	// cause the second sync to delete rules created by the first via removeAllDomainRoutingIPRules.
+	drState.syncMu.Lock()
+	defer drState.syncMu.Unlock()
+
 	startTime := time.Now()
 	logger.Info("Received domain routing sync from gateway")
 
@@ -913,14 +919,26 @@ func (w *WebSocketAgent) scanIpsetsAndCreateRules() {
 		}
 		drState.mu.Unlock()
 
-		// Add ip rules for new IPs
+		// Add ip rules for new IPs (only mark as bridged if rule was actually created)
 		added := 0
+		successfulIPs := make(map[string]bool)
 		for ip := range currentIPs {
-			if !previousIPs[ip] {
-				ipCIDR := ip + "/32"
-				if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err != nil {
-					logger.Debug("ipset bridge: failed to add ip rule for %s: %v", ip, err)
+			ipCIDR := ip + "/32"
+			if previousIPs[ip] {
+				// Already bridged — verify rule still exists
+				if w.domainRoutingIPRuleExists(ipCIDR, tableName) {
+					successfulIPs[ip] = true
 				} else {
+					// Rule was lost (e.g. after routing table flush) — recreate
+					if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err == nil {
+						successfulIPs[ip] = true
+						added++
+					}
+				}
+			} else {
+				// New IP — create rule
+				if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err == nil {
+					successfulIPs[ip] = true
 					added++
 				}
 			}
@@ -936,9 +954,9 @@ func (w *WebSocketAgent) scanIpsetsAndCreateRules() {
 			}
 		}
 
-		// Update tracked state
+		// Update tracked state — only IPs with confirmed rules
 		drState.mu.Lock()
-		drState.ipsetBridgeIPs[ipsetName] = currentIPs
+		drState.ipsetBridgeIPs[ipsetName] = successfulIPs
 		drState.mu.Unlock()
 
 		if added > 0 || removed > 0 {
@@ -951,17 +969,9 @@ func (w *WebSocketAgent) scanIpsetsAndCreateRules() {
 // ensureDomainRoutingIPRule adds a destination-based ip rule (idempotent).
 // Works for both CIDRs (e.g., 45.57.0.0/17) and resolved IPs (e.g., 98.87.78.53/32).
 func (w *WebSocketAgent) ensureDomainRoutingIPRule(cidr, tableName string) error {
-	// Check if this exact CIDR rule already exists.
-	// We must match the exact CIDR string because "ip rule show to 10.0.0.0/24"
-	// will also show /32 rules within that range, causing false positives.
-	checkCmd := execCommand("ip", "rule", "show", "to", cidr)
-	output, err := checkCmd.Output()
-	if err == nil {
-		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
-			if strings.Contains(line, tableName) && strings.Contains(line, "to "+cidr) {
-				return nil
-			}
-		}
+	// Check if rule already exists (handle ip rule normalizing /32 away)
+	if w.domainRoutingIPRuleExists(cidr, tableName) {
+		return nil
 	}
 
 	addCmd := execCommand("ip", "rule", "add", "to", cidr,
@@ -971,6 +981,23 @@ func (w *WebSocketAgent) ensureDomainRoutingIPRule(cidr, tableName string) error
 	}
 
 	return nil
+}
+
+// domainRoutingIPRuleExists checks if an ip rule exists for a given CIDR and table.
+func (w *WebSocketAgent) domainRoutingIPRuleExists(cidr, tableName string) bool {
+	checkCmd := execCommand("ip", "rule", "show", "to", cidr)
+	output, err := checkCmd.Output()
+	if err != nil {
+		return false
+	}
+	// Match with or without /32 suffix (ip rule normalizes /32 away)
+	bareIP := strings.TrimSuffix(cidr, "/32")
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		if strings.Contains(line, tableName) && (strings.Contains(line, "to "+cidr) || strings.Contains(line, "to "+bareIP+" ") || strings.HasSuffix(line, "to "+bareIP)) {
+			return true
+		}
+	}
+	return false
 }
 
 // removeDomainRoutingIPRule removes a single destination-based ip rule
