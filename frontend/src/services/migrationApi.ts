@@ -6,6 +6,7 @@ export interface MigrationRequest {
   protocol: string
   interface_id: number
   mode: 'clone' | 'move'
+  name_override?: string
   port_override?: number
   regenerate_keys?: boolean
   include_overlay_providers?: boolean
@@ -21,6 +22,7 @@ export interface MigrationPreview {
     current_port: number
   }
   target_port: number
+  suggested_name: string
   peers_count: number
   connect_clients_count: number
   overlay_providers_count: number

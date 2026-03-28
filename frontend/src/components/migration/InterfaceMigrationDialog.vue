@@ -32,6 +32,7 @@ const selectedAgent = ref('')
 
 // Step 2: Options
 const mode = ref<'clone' | 'move'>('clone')
+const nameOverride = ref('')
 const portOverride = ref(0)
 const regenerateKeys = ref(false)
 const includeOverlay = ref(true)
@@ -58,6 +59,7 @@ watch(() => props.isOpen, async (open) => {
     job.value = null
     selectedAgent.value = ''
     mode.value = 'clone'
+    nameOverride.value = ''
     portOverride.value = 0
     regenerateKeys.value = false
     includeOverlay.value = true
@@ -83,6 +85,7 @@ function buildRequest(): MigrationRequest {
     protocol: props.protocol,
     interface_id: props.interfaceId,
     mode: mode.value,
+    name_override: nameOverride.value || undefined,
     port_override: portOverride.value || undefined,
     regenerate_keys: regenerateKeys.value,
     include_overlay_providers: includeOverlay.value,
@@ -98,6 +101,10 @@ async function loadPreview() {
     const result = await previewMigration(buildRequest())
     if (result.success) {
       preview.value = result.preview
+      // Pre-fill name from preview suggestion if not already set
+      if (!nameOverride.value && result.preview?.suggested_name) {
+        nameOverride.value = result.preview.suggested_name
+      }
       step.value = 3
     } else {
       error.value = (result as any).message || 'Preview failed'
@@ -282,6 +289,14 @@ const statusColor = computed(() => {
                     </div>
                   </RadioGroupOption>
                 </RadioGroup>
+              </div>
+
+              <!-- Interface Name -->
+              <div>
+                <label class="text-sm font-medium text-text mb-1.5 block">Interface Name</label>
+                <input v-model="nameOverride" type="text" maxlength="15" placeholder="Auto-generated if empty"
+                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-background text-sm font-mono" />
+                <p class="mt-1 text-xs text-text-tertiary">Max 15 characters (Linux limit). Leave empty for auto-generated name.</p>
               </div>
 
               <!-- Port override with stepper -->

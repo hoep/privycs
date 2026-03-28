@@ -23,6 +23,7 @@ type MigrationRequest struct {
 	InterfaceID             int    `json:"interface_id"`
 	Mode                    string `json:"mode"` // clone, move
 	PortOverride            int    `json:"port_override"`
+	NameOverride            string `json:"name_override"` // Custom interface name for target (auto-generated if empty)
 	RegenerateKeys          bool   `json:"regenerate_keys"`
 	IncludeOverlayProviders bool   `json:"include_overlay_providers"`
 	IncludeConnectClients   bool   `json:"include_connect_clients"`
@@ -33,6 +34,7 @@ type MigrationRequest struct {
 type MigrationPreview struct {
 	Interface             MigrationInterfaceInfo `json:"interface"`
 	TargetPort            int                    `json:"target_port"`
+	SuggestedName         string                 `json:"suggested_name"` // Auto-generated unique name for target
 	PeersCount            int                    `json:"peers_count"`
 	ConnectClientsCount   int                    `json:"connect_clients_count"`
 	OverlayProvidersCount int                    `json:"overlay_providers_count"`
@@ -336,6 +338,8 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 		steps += overlayCount * 4 // namespace_create + setup_routing + start_wg + activate
 	}
 
+	suggestedName := ms.generateUniqueInterfaceName(db, req)
+
 	return &MigrationPreview{
 		Interface: MigrationInterfaceInfo{
 			Name:        name,
@@ -344,6 +348,7 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 			CurrentPort: port,
 		},
 		TargetPort:            targetPort,
+		SuggestedName:         suggestedName,
 		PeersCount:            peersCount,
 		ConnectClientsCount:   connectCount,
 		OverlayProvidersCount: overlayCount,
@@ -360,6 +365,10 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	// Determine target port
 	targetPort := ms.resolveTargetPort(db, req, "wireguard_interfaces")
 
+	// Generate unique interface name for the target agent.
+	// Linux WireGuard interface names are limited to 15 characters.
+	targetName := ms.generateUniqueInterfaceName(db, req)
+
 	// Phase 1: Copy interface record
 	// IMPORTANT: PostUp/PreDown/PostDown rules are server-specific (iptables, sysctl, routes)
 	// and must NOT be copied to the target agent. They would break networking on the target.
@@ -371,14 +380,14 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 			 status, autostart, systemd_enabled,
 			 fw_mark, description, overlay_routing_policy,
 			 created_at, updated_at)
-		SELECT $1, interface_name, interface_type, interface_role, interface_mode,
+		SELECT $1, $4, interface_type, interface_role, interface_mode,
 			$2, address, private_key_encrypted, public_key, dns, mtu,
 			'inactive', autostart, false,
 			fw_mark, description, overlay_routing_policy,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_interfaces WHERE id = $3
 		RETURNING id`,
-		req.TargetAgentID, targetPort, req.InterfaceID,
+		req.TargetAgentID, targetPort, req.InterfaceID, targetName,
 	).Scan(&targetInterfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to copy interface: %w", err)
@@ -1091,6 +1100,62 @@ func (ms *MigrationService) remapPeerRoutingRules(db *sql.DB, sourceInterfaceID,
 	}
 	affected, _ := result.RowsAffected()
 	return int(affected), nil
+}
+
+// generateUniqueInterfaceName creates a unique interface name for the cloned interface.
+// WireGuard interface names are limited to 15 characters by Linux.
+// Strategy: use original name + numeric suffix, incrementing until unique.
+func (ms *MigrationService) generateUniqueInterfaceName(db *sql.DB, req MigrationRequest) string {
+	// User-specified name takes priority (validated for length)
+	if req.NameOverride != "" {
+		name := req.NameOverride
+		if len(name) > 15 {
+			name = name[:15]
+		}
+		return name
+	}
+
+	// Get original name
+	var originalName string
+	db.QueryRow(`SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&originalName)
+	if originalName == "" {
+		originalName = "wgClone"
+	}
+
+	// Check if the name is already globally unique (no other interface has it)
+	var count int
+	db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, originalName).Scan(&count)
+	if count <= 1 {
+		return originalName
+	}
+
+	// Name already exists — generate a unique variant
+	// Strip trailing digits to get the base (e.g. "wgVPNProviders1" -> "wgVPNProviders")
+	base := strings.TrimRight(originalName, "0123456789")
+	if base == "" {
+		base = originalName
+	}
+
+	// Truncate base to leave room for suffix (max 15 chars total)
+	maxBase := 13 // Leave 2 chars for suffix number
+	if len(base) > maxBase {
+		base = base[:maxBase]
+	}
+
+	for i := 2; i <= 99; i++ {
+		candidate := fmt.Sprintf("%s%d", base, i)
+		if len(candidate) > 15 {
+			candidate = candidate[:15]
+		}
+		var exists int
+		db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, candidate).Scan(&exists)
+		if exists == 0 {
+			return candidate
+		}
+	}
+
+	// Fallback
+	return fmt.Sprintf("wg%d", time.Now().Unix()%100000)
 }
 
 // generateWireGuardKeyPair generates a new WireGuard key pair using the wg command line tool.
