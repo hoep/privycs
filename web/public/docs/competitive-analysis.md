@@ -20,6 +20,8 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 | No Cloud Dependency | Yes | Yes | Yes | Yes | No |
 | Single Binary Agent | Yes | Yes | Yes | Yes | Yes |
 | Web UI | Yes | Yes | Yes | Yes | Yes (admin console) |
+| Zero-Touch Client Enrollment | Yes | No | No | No | No |
+| One-Line Install Script | Yes | Yes | No | No | No |
 | **Network Architecture** | | | | | |
 | Hub-and-Spoke | Yes | Yes | Yes | Yes | Mesh |
 | Mesh Networking | No (by design) | No | No | Yes | Yes |
@@ -27,6 +29,7 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 | VPN Exit Points | Yes | No | No | Yes (egress) | Yes (exit nodes) |
 | Network Namespace Isolation | Yes | No | No | No | No |
 | Site-to-Site | Yes | No | Yes | Yes | Yes (subnet routing) |
+| Subnet Calculator (Split Tunnel) | Yes | No | No | No | No |
 | **Browser-Based Access** | | | | | |
 | Reverse Proxy (Web Access) | Yes | Yes | No | No | No |
 | Wildcard TLS | Yes | Yes | No | No | No |
@@ -40,12 +43,15 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 | Kill Switch | Yes | No | No | No | No |
 | Firewall Management | Yes | No | Yes | Yes (ACLs) | Yes (ACLs) |
 | Threat Intelligence | Yes | No | No | No | No |
+| API Key Authentication | Yes | No | No | No | Yes |
 | **Authentication** | | | | | |
 | Email/Password | Yes | Yes | Yes | Yes | No |
-| OAuth (Google/GitHub/MS) | Yes | Yes | Yes | No | Yes |
 | WebAuthn/Passkeys | Yes | No | No | No | Yes |
 | TOTP MFA | Yes | Yes | Yes | No | Yes |
-| LDAP/SAML/OIDC | Planned | No | Yes | OAuth only | Yes (Enterprise) |
+| LDAP/Active Directory Sync | Yes | No | Yes | No | Yes (Enterprise) |
+| LDAP Bind Authentication | Yes | No | Yes | No | Yes (Enterprise) |
+| OIDC (Google/GitHub/Microsoft) | Yes | Yes | Yes | No | Yes |
+| SAML | Planned | No | Yes | No | Yes (Enterprise) |
 | **Monitoring** | | | | | |
 | Real-Time Dashboard | Yes | Basic | Basic | Yes | Yes |
 | Per-Peer Metrics | Yes | No | Basic | Yes | Yes |
@@ -54,6 +60,8 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 | Prometheus /metrics | Yes | No | Yes | Yes | No |
 | Data Retention Pipeline | Yes (4-tier) | No | No | No | N/A |
 | Geographic Visualization | Yes | No | No | Yes | No |
+| Bandwidth Trend Charts | Yes | No | No | No | Yes |
+| Certificate Expiry Monitoring | Yes | No | No | No | No |
 | **DNS** | | | | | |
 | Built-In DNS (CoreDNS) | Yes | No | No | Yes (CoreDNS) | Yes (MagicDNS) |
 | Split DNS | Yes | No | No | Yes | Yes |
@@ -64,12 +72,25 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 | Route Templates | Yes | No | No | No | No |
 | Network Groups | Yes | No | No | Yes | No |
 | NAT Traversal (TCP Tunnel) | Yes | No | No | No | Yes (DERP) |
+| Defined Networks (IPAM) | Yes | No | No | Yes | No |
+| Cloud IP Fetcher | Yes | No | No | No | No |
 | **Administration** | | | | | |
 | Agent Enrollment Tokens | Yes | Yes | Yes | Yes | Auth-based |
 | Binary Self-Update | Yes | No | No | Yes | Yes |
 | Config Backup/Restore | Yes | No | No | No | No |
+| Remote Backup Storage (SMB/NFS/SFTP) | Yes | No | No | No | No |
 | Configuration Drift Detection | Yes | No | No | No | No |
 | Custom Data Retention | Yes | No | No | No | N/A |
+| Disk Cleanup Automation | Yes | No | No | No | N/A |
+| LDAP/AD User Sync | Yes | No | Yes | No | Yes (Enterprise) |
+| Bulk Peer Operations | Yes | No | No | No | No |
+| **Client Tools** | | | | | |
+| Zero-Touch Connect Client | Yes | No | No | Yes | Yes |
+| QR Code Config Export | Yes | No | Yes | No | No |
+| Subnet Calculator | Yes | No | No | No | No |
+| MTU Discovery Tool | Yes | No | No | No | No |
+| Cloud Services IP Fetcher | Yes | No | No | No | No |
+| Config Download (Multi-Platform) | Yes | No | Yes | No | No |
 | **Pricing** | | | | | |
 | Open Source / Free | Yes | Yes | Yes | Freemium | Freemium |
 | Enterprise Features | Included | Included | Included | Paid | Paid |
@@ -92,6 +113,10 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 - **DNS management**: CoreDNS + dnsmasq + DoT vs none
 - **Domain-based routing**: Route by destination domain vs none
 - **Site-to-site wizard**: One-click inter-site VPN vs none
+- **LDAP/AD sync**: Import users from Active Directory with bind authentication vs none
+- **Backup/restore**: Automated backups with remote storage (SMB/NFS/SFTP) vs none
+- **Connect client**: Zero-touch enrollment with split-tunnel support vs none
+- **Subnet calculator**: Built-in CIDR arithmetic with defined networks vs none
 
 **Where Pangolin wins:**
 - **Simpler setup**: Fewer components, faster initial deployment
@@ -114,17 +139,19 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 - **Browser-based access**: Reverse proxy vs none
 - **Traffic flows**: Network flow analysis vs none
 - **Device posture**: Compliance policies vs none
-- **Advanced routing**: Domain-based routing, route templates vs none
+- **Advanced routing**: Domain-based routing, route templates, subnet calculator vs none
 - **Data retention**: 4-tier aggregation pipeline vs basic
+- **Backup/restore**: Remote backup storage with SMB/NFS/SFTP vs none
+- **Connect client**: Zero-touch enrollment with automatic overlay routing vs none
 
 **Where Defguard wins:**
-- **LDAP/OIDC integration**: Native enterprise identity provider support
 - **Desktop client**: Cross-platform GUI client application
 - **YubiKey support**: Hardware key integration
 - **Network segmentation**: Per-location network isolation
 - **Enrollment completion**: Email-based user onboarding flow
+- **Mature OIDC**: Deeper OIDC integration with identity providers
 
-**Summary**: Defguard excels at enterprise identity integration and user-facing client applications. Privycs offers deeper infrastructure management, security monitoring, and multi-protocol support.
+**Summary**: Defguard excels at enterprise identity integration and user-facing client applications. Privycs offers deeper infrastructure management, security monitoring, and multi-protocol support. Both now support LDAP/AD synchronization.
 
 ---
 
@@ -138,8 +165,10 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 - **Security**: CrowdSec + Suricata + device posture vs none
 - **Browser-based access**: Reverse proxy vs none
 - **Traffic flow logging**: Connection tracking vs none
-- **Advanced routing**: Domain-based, template-based routing vs static routes
+- **Advanced routing**: Domain-based, template-based routing, subnet calculator vs static routes
 - **Monitoring depth**: 4-tier retention, fragmentation monitoring, security analytics
+- **LDAP/AD sync**: Import users from Active Directory vs none
+- **Backup/restore**: Automated with remote storage vs none
 
 **Where Netmaker wins:**
 - **Mesh networking**: True peer-to-peer mesh topology vs hub-and-spoke
@@ -167,6 +196,9 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 - **Device posture**: Included free vs Enterprise-only
 - **Custom data retention**: 4-tier configurable pipeline vs opaque SaaS storage
 - **No vendor lock-in**: Standard protocols, no proprietary modifications
+- **LDAP/AD sync**: Included free vs Enterprise-only
+- **Subnet calculator**: Built-in split-tunnel CIDR arithmetic vs none
+- **Remote backup**: SMB/NFS/SFTP backup storage vs none
 
 **Where Tailscale wins:**
 - **User experience**: Polished desktop/mobile clients, minimal configuration
@@ -184,7 +216,7 @@ Privycs is compared against four major alternatives in the self-hosted VPN manag
 
 ## Competitive Gap Status
 
-As of v0.7.6.137, Privycs has closed 9 of 10 identified competitive gaps:
+As of v0.7.6.296, Privycs has closed 10 of 11 identified competitive gaps:
 
 | Priority | Gap | Status |
 |----------|-----|--------|
@@ -196,8 +228,9 @@ As of v0.7.6.137, Privycs has closed 9 of 10 identified competitive gaps:
 | 6 | MTU Optimization + Fragmentation Monitoring | Closed |
 | 7 | Device Posture Checks | Closed |
 | 8 | Traffic Flow Logging | Closed |
-| 9 | Desktop GUI Client | Open |
-| 10 | Kubernetes Operator | Open |
+| 9 | LDAP/Active Directory Sync | Closed |
+| 10 | Desktop GUI Client | Open |
+| 11 | Kubernetes Operator | Open |
 
 The remaining gaps (Desktop GUI Client, K8s Operator) are lower priority and do not block enterprise adoption.
 
@@ -207,11 +240,15 @@ The remaining gaps (Desktop GUI Client, K8s Operator) are lower priority and do 
 
 Features that **no competitor offers**:
 
-1. **Multi-Protocol in One Platform**: Unified management of WireGuard + OpenVPN + IPSec
+1. **Multi-Protocol in One Platform**: Unified management of WireGuard + OpenVPN + IPSec with cross-protocol overlay routing
 2. **Privacy Overlay with Namespace Isolation**: Multi-hop VPN routing through isolated Linux network namespaces
 3. **Integrated IDS/IPS**: CrowdSec + Suricata deployed and managed from the dashboard
 4. **4-Tier Data Retention**: Configurable aggregation pipeline with 98%+ storage efficiency
-5. **Domain-Based Routing**: Route traffic to different VPN exits based on destination domain
+5. **Domain-Based Routing**: Route traffic to different VPN exits based on destination domain with proactive DNS resolution
 6. **Fragmentation Monitoring**: Real-time IP fragmentation detection and MTU optimization
 7. **iOS DNS-over-TLS Override**: Automatic DoT configuration to prevent iOS DNS leaks
 8. **Configuration Drift Detection**: Alert when agent config diverges from expected state
+9. **Subnet Calculator with Defined Networks**: Built-in CIDR arithmetic tool with cloud IP fetcher (AWS, Azure, Google, Cloudflare) and defined network selector for split-tunnel configuration
+10. **Zero-Touch Connect Client**: One-liner enrollment with automatic overlay routing, split-tunnel support, and endpoint route preservation
+11. **Remote Backup Storage**: Automated backup to SMB/NFS/SFTP with copy/move migration between local and remote
+12. **LDAP/AD Bind Authentication**: Synced users authenticate directly against Active Directory at login, no local password stored

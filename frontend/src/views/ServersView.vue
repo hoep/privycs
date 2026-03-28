@@ -909,7 +909,7 @@ const loadBinaryUpdateStatus = async () => {
         if (agent.update_available) {
           outdated.add(agent.agent_id)
         }
-        if (agent.update_state && agent.update_state !== 'complete' && agent.update_state !== 'failed') {
+        if (agent.update_state && agent.update_state !== 'complete' && agent.update_state !== 'completed_no_health_check' && agent.update_state !== 'failed') {
           serverStates[agent.agent_id] = agent.update_state
         }
         // Sync version/build into server cards so display updates after agent binary update

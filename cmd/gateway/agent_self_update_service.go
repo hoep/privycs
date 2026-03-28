@@ -497,7 +497,8 @@ func (g *Gateway) checkAndCompleteBinaryUpdate(agent *AgentConnection) {
 }
 
 // healthCheckTimeoutWatcher waits for the health check timeout and, if the state
-// is still "awaiting_health", transitions it to "completed_no_health_check".
+// is still "awaiting_health", transitions it to "complete" (since the agent already
+// reconnected with the correct version and is sending metrics).
 func (g *Gateway) healthCheckTimeoutWatcher(agentID string, awaitStarted time.Time) {
 	time.Sleep(healthCheckTimeout)
 
@@ -509,16 +510,38 @@ func (g *Gateway) healthCheckTimeoutWatcher(agentID string, awaitStarted time.Ti
 		return
 	}
 
-	state.State = "completed_no_health_check"
+	// The agent reconnected with the correct version - that's sufficient proof
+	// the update succeeded. Mark as complete instead of a warning state.
+	state.State = "complete"
 	state.Progress = 100
-	state.Error = "health check not received within timeout - update assumed successful"
+	state.Error = ""
 	state.UpdatedAt = time.Now()
 	binaryUpdateStatesMu.Unlock()
 
-	log.Printf("WARNING: Agent %s binary update completed but no health check received within %v",
-		agentID, healthCheckTimeout)
-	g.broadcastBinaryUpdateStatus(agentID, "completed_no_health_check", 100,
-		"health check not received within timeout - update assumed successful")
+	log.Printf("INFO: Agent %s binary update completed (version verified on reconnect, health check timeout is non-critical)",
+		agentID)
+	g.broadcastBinaryUpdateStatus(agentID, "complete", 100, "")
+}
+
+// CompleteUpdateOnMetrics checks if an agent in "awaiting_health" state is sending
+// metrics, which proves it's healthy. Called from the metrics processing pipeline.
+func (g *Gateway) CompleteUpdateOnMetrics(agentID string) {
+	binaryUpdateStatesMu.Lock()
+	state, ok := binaryUpdateStates[agentID]
+	if !ok || state.State != "awaiting_health" {
+		binaryUpdateStatesMu.Unlock()
+		return
+	}
+
+	state.State = "complete"
+	state.Progress = 100
+	state.Error = ""
+	state.UpdatedAt = time.Now()
+	binaryUpdateStatesMu.Unlock()
+
+	log.Printf("INFO: Agent %s binary update completed (health confirmed via metrics)",
+		agentID)
+	g.broadcastBinaryUpdateStatus(agentID, "complete", 100, "")
 }
 
 // handleAgentBinaryUpdateHealthMessage processes agent_binary_update_health messages

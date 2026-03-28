@@ -2987,8 +2987,8 @@ const loadDetailedSecurityData = async () => {
     const detailDataPromises = filteredAgents.value.map(async (agent) => {
       try {
         const [alertsData, decisionsData] = await Promise.all([
-          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=0`),
-          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decisions`)
+          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=500`),
+          apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/decisions?limit=500`)
         ])
 
         return { agent, alertsData, decisionsData }

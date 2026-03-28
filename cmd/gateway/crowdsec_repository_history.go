@@ -21,8 +21,11 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 	log.Printf("[DEBUG] GetDecisionsHistoryByOrigin: from=%v, to=%v, interval=%s, origin='%s', agent='%s', pgInterval=%s",
 		from.Format(time.RFC3339), to.Format(time.RFC3339), interval, origin, agentID, pgInterval)
 
-	// Build optimized query with separate subqueries for active_bans and new_bans
-	// This avoids the expensive nested loop joins
+	// Optimized query: instead of counting active decisions at EVERY time point
+	// (which is O(time_points * decisions)), we:
+	// 1. Count active at the FIRST time point only (one scan)
+	// 2. Count new/expired per interval (small per-interval counts)
+	// 3. Compute cumulative active_bans = initial + running_sum(new - expired)
 	args := []interface{}{from, to, pgInterval}
 	argIdx := 4
 
@@ -44,9 +47,8 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 		WITH time_series AS (
 			SELECT generate_series($1::timestamptz, $2::timestamptz, $3::interval) AS time_point
 		),
-		active_counts AS (
+		initial_active AS (
 			SELECT
-				ts.time_point,
 				COUNT(d.id) as active_bans,
 				COUNT(CASE WHEN d.threat_domain = 'RECONNAISSANCE' THEN 1 END) as reconnaissance,
 				COUNT(CASE WHEN d.threat_domain = 'UNAUTHORIZED ACCESS' THEN 1 END) as unauthorized_access,
@@ -54,12 +56,10 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 				COUNT(CASE WHEN d.threat_domain = 'COMMAND & CONTROL' THEN 1 END) as command_control,
 				COUNT(CASE WHEN d.threat_domain = 'EXFILTRATION & IMPACT' THEN 1 END) as exfiltration_impact,
 				COUNT(CASE WHEN d.threat_domain = 'POLICY & REPUTATION' THEN 1 END) as policy_reputation
-			FROM time_series ts
-			LEFT JOIN crowdsec_decisions d ON
-				d.created_at <= ts.time_point
-				AND (d.expires_at > ts.time_point OR d.expires_at IS NULL)
+			FROM crowdsec_decisions d
+			WHERE d.created_at <= $1
+				AND (d.expires_at > $1 OR d.expires_at IS NULL)
 				AND d.is_active = true%s
-			GROUP BY ts.time_point
 		),
 		new_counts AS (
 			SELECT
@@ -93,6 +93,21 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 				AND d.expires_at < (ts.time_point + $3::interval)
 				AND d.expires_at IS NOT NULL%s
 			GROUP BY ts.time_point
+		),
+		active_counts AS (
+			SELECT
+				ts.time_point,
+				(ia.active_bans + SUM(COALESCE(nc.new_bans, 0) - COALESCE(ec.expired_bans, 0)) OVER (ORDER BY ts.time_point))::int as active_bans,
+				(ia.reconnaissance + SUM(COALESCE(nc.new_reconnaissance, 0) - COALESCE(ec.expired_reconnaissance, 0)) OVER (ORDER BY ts.time_point))::int as reconnaissance,
+				(ia.unauthorized_access + SUM(COALESCE(nc.new_unauthorized_access, 0) - COALESCE(ec.expired_unauthorized_access, 0)) OVER (ORDER BY ts.time_point))::int as unauthorized_access,
+				(ia.execution_exploitation + SUM(COALESCE(nc.new_execution_exploitation, 0) - COALESCE(ec.expired_execution_exploitation, 0)) OVER (ORDER BY ts.time_point))::int as execution_exploitation,
+				(ia.command_control + SUM(COALESCE(nc.new_command_control, 0) - COALESCE(ec.expired_command_control, 0)) OVER (ORDER BY ts.time_point))::int as command_control,
+				(ia.exfiltration_impact + SUM(COALESCE(nc.new_exfiltration_impact, 0) - COALESCE(ec.expired_exfiltration_impact, 0)) OVER (ORDER BY ts.time_point))::int as exfiltration_impact,
+				(ia.policy_reputation + SUM(COALESCE(nc.new_policy_reputation, 0) - COALESCE(ec.expired_policy_reputation, 0)) OVER (ORDER BY ts.time_point))::int as policy_reputation
+			FROM time_series ts
+			CROSS JOIN initial_active ia
+			LEFT JOIN new_counts nc ON ts.time_point = nc.time_point
+			LEFT JOIN expired_counts ec ON ts.time_point = ec.time_point
 		)
 		SELECT
 			ts.time_point AS time,

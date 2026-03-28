@@ -376,6 +376,7 @@ const peerId = computed(() => props.peer?.peer_id || props.peer?.id)
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
+const resolvedProviderInterfaceId = ref(null)
 
 const selectedPolicy = ref('lowest_latency')
 const selectedExit = ref(null)
@@ -472,18 +473,34 @@ const loadData = async () => {
   loading.value = true
   error.value = ''
 
+  // Resolve provider interface ID if not provided via props
+  if (!props.providerInterfaceId) {
+    try {
+      const ifaceRes = await apiRequest('/api/v1/interfaces', { method: 'GET' })
+      const ifaces = ifaceRes.interfaces || ifaceRes || []
+      const provider = ifaces.find(i => i.interface_role === 'overlay_providers')
+      if (provider) {
+        resolvedProviderInterfaceId.value = provider.id
+      }
+    } catch (e) {
+      console.warn('Failed to resolve provider interface:', e)
+    }
+  }
+
   try {
     // Load all data in parallel with individual error handling
     console.log('PeerRoutingConfig: Starting API calls...')
 
     console.log('PeerRoutingConfig: Using peer ID:', peerId.value, 'from peer object:', props.peer)
 
+    const effectiveProvId = props.providerInterfaceId || resolvedProviderInterfaceId.value
+
     const [exitsRes, regionsRes, routingRes, bypassRes, networksRes] = await Promise.all([
-      listAvailableExits(props.providerInterfaceId).catch(e => {
+      listAvailableExits(effectiveProvId).catch(e => {
         console.error('Failed to load exits:', e)
         return { exits: [] }
       }),
-      listAvailableRegions(props.providerInterfaceId).catch(e => {
+      listAvailableRegions(effectiveProvId).catch(e => {
         console.error('Failed to load regions:', e)
         return { regions: [] }
       }),
@@ -601,7 +618,12 @@ const saveRouting = async () => {
       await setRoundRobin(peerId.value, props.serverInterfaceId, roundRobinRegion.value, roundRobinInterval.value)
     } else {
       // For geo and lowest_latency, trigger exit selection and store policy
-      await selectExit(peerId.value, selectedPolicy.value, props.providerInterfaceId, props.serverInterfaceId)
+      const provId = props.providerInterfaceId || resolvedProviderInterfaceId.value
+      if (!provId) {
+        error.value = 'Provider interface not found. Cannot save routing policy.'
+        return
+      }
+      await selectExit(peerId.value, selectedPolicy.value, provId, props.serverInterfaceId)
     }
 
     emit('saved', {

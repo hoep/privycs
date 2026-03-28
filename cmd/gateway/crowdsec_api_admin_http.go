@@ -143,7 +143,9 @@ func (g *Gateway) handleGetCrowdSecDecisionsPaginated(w http.ResponseWriter, r *
 		agentID, len(decisions), totalCount, dbDuration, serializationDuration, totalDuration)
 }
 
-// handleGetCrowdSecDecisions returns active decisions for an agent
+// handleGetCrowdSecDecisions returns active decisions for an agent.
+// Supports optional pagination via ?limit=N&offset=N&timeRange=1h|1d|1w|1m query params.
+// Without limit param, returns all decisions (legacy behavior).
 func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Request) {
 	startTime := time.Now()
 	vars := mux.Vars(r)
@@ -151,32 +153,80 @@ func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Requ
 
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 
+	// Check for pagination params
+	limitStr := r.URL.Query().Get("limit")
+	offsetStr := r.URL.Query().Get("offset")
+	timeRangeStr := r.URL.Query().Get("timeRange")
+
 	dbStart := time.Now()
+
+	if limitStr != "" {
+		// Paginated mode
+		limit := 100
+		offset := 0
+		timeRangeHours := 0
+
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 1000 {
+			limit = l
+		}
+		if offsetStr != "" {
+			if o, err := strconv.Atoi(offsetStr); err == nil && o >= 0 {
+				offset = o
+			}
+		}
+		if timeRangeStr != "" {
+			switch timeRangeStr {
+			case "1h":
+				timeRangeHours = 1
+			case "1d":
+				timeRangeHours = 24
+			case "1w":
+				timeRangeHours = 7 * 24
+			case "1m":
+				timeRangeHours = 30 * 24
+			case "1y":
+				timeRangeHours = 365 * 24
+			}
+		}
+
+		decisions, totalCount, err := repo.GetActiveDecisionsPaginated(agentID, limit, offset, timeRangeHours)
+		dbDuration := time.Since(dbStart)
+		if err != nil {
+			log.Printf("ERROR: Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to get decisions", nil)
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success":     true,
+			"decisions":   decisions,
+			"total_count": totalCount,
+			"limit":       limit,
+			"offset":      offset,
+		})
+		log.Printf("[PERF] Decisions Paginated for %s: Rows=%d, Total=%d, DB=%v",
+			agentID, len(decisions), totalCount, dbDuration)
+		return
+	}
+
+	// Legacy: return all decisions (no pagination)
 	decisions, err := repo.GetActiveDecisions(agentID)
 	dbDuration := time.Since(dbStart)
 
 	if err != nil {
 		log.Printf("ERROR: Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
-		w.Header().Set("Content-Type", "application/json")
-		g.respondJSON(w, map[string]interface{}{
-			"success": false,
-			"message": "Failed to get decisions",
-		})
+		respondWithError(w, http.StatusInternalServerError, "Failed to get decisions", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-
-	serializationStart := time.Now()
 	g.respondJSON(w, map[string]interface{}{
 		"success":   true,
 		"decisions": decisions,
 	})
-	serializationDuration := time.Since(serializationStart)
-	totalDuration := time.Since(startTime)
-
-	log.Printf("[PERF] Decisions for %s: Rows=%d, DB=%v, Serialize=%v, Total=%v",
-		agentID, len(decisions), dbDuration, serializationDuration, totalDuration)
+	log.Printf("[PERF] Decisions for %s: Rows=%d, DB=%v, Total=%v",
+		agentID, len(decisions), dbDuration, time.Since(startTime))
 }
 
 // handleGetCrowdSecAlerts returns recent alerts for an agent

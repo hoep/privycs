@@ -263,6 +263,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run LDAP sync schema migration
 	ensureLDAPSyncSchema(connectionPool.GetDB())
 
+	// Ensure unified VPN connections view is up-to-date
+	ensureUnifiedVPNConnectionsView(connectionPool.GetDB())
+
 	// Initialize Health Monitor for agent/VPN/certificate monitoring
 	gateway.healthMonitor = NewHealthMonitor(
 		func() *sql.DB { return connectionPool.GetDB() },

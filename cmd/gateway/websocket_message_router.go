@@ -76,6 +76,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleAgentEnrollment(agent, msg)
 	case MessageTypeMetrics:
 		logger.Debug("Processing metrics message from agent %s with data keys: %v", agent.ID, getMapKeys(msg.Data))
+		g.CompleteUpdateOnMetrics(agent.ID)
 		g.handleAgentMetrics(agent, msg)
 	case MessageTypeHeartbeat:
 		logger.Debug("Processing heartbeat message from agent %s", agent.ID)

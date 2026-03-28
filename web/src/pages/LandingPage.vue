@@ -106,12 +106,15 @@ const competitors = [
   { feature: 'IPSec / IKEv2', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'Multi-Hop Overlay', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'CrowdSec + Suricata IDS', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'LDAP / AD User Sync', privycs: true, pangolin: false, defguard: true, netmaker: false, tailscale: 'paid' },
   { feature: 'Device Posture Checks', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: 'paid' },
   { feature: 'Traffic Flow Logging', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: 'paid' },
   { feature: 'Browser-Based Access', privycs: true, pangolin: true, defguard: false, netmaker: false, tailscale: false },
   { feature: 'Domain-Based Routing', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'Zero-Touch Connect Client', privycs: true, pangolin: false, defguard: false, netmaker: true, tailscale: true },
+  { feature: 'Subnet Calculator', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
+  { feature: 'Remote Backup (SMB/NFS/SFTP)', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'Fully Self-Hosted', privycs: true, pangolin: true, defguard: true, netmaker: true, tailscale: false },
-  { feature: '4-Tier Data Retention', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'Prometheus Endpoint', privycs: true, pangolin: false, defguard: true, netmaker: true, tailscale: false },
 ]
 
