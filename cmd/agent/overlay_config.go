@@ -63,14 +63,14 @@ func CalculateVethSubnet(peerID int) (string, string, string, string) {
 	hash ^= (hash >> 16) // Mix high bits into low bits
 
 	// Calculate unique index from hash (use modulo with the total subnet count)
-	// With 9984 subnets (156 third octets * 64 fourth octet positions)
-	uniqueIndex := int(hash % 9984)
+	// With /28 prefix (16 IPs per subnet): 156 third octets * 16 fourth positions = 2496 unique subnets
+	uniqueIndex := int(hash % 2496)
 
 	// Map to third and fourth octets
 	// Third octet: 100-255 (156 values)
-	// Fourth octet: 0, 4, 8, ..., 252 (64 values, multiples of 4 for /30 alignment)
-	thirdOctet := 100 + (uniqueIndex / 64)
-	fourthOctet := (uniqueIndex % 64) * 4
+	// Fourth octet: 0, 16, 32, ..., 240 (16 values, multiples of 16 for /28 alignment)
+	thirdOctet := 100 + (uniqueIndex / 16)
+	fourthOctet := (uniqueIndex % 16) * 16
 
 	encodedIndex := thirdOctet*256 + fourthOctet
 	return CalculateVethSubnetFromIndex(encodedIndex)

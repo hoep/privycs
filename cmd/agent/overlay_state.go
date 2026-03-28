@@ -35,9 +35,9 @@ type OverlayState struct {
 	mu             sync.RWMutex
 	filePath       string
 	configSyncDone chan struct{} // Closed when overlay_config_sync has populated state
-	syncOnce       sync.Once    // Ensures configSyncDone is closed exactly once
+	syncOnce       sync.Once     // Ensures configSyncDone is closed exactly once
 	startupDone    chan struct{} // Closed when startup sequence has completed (veths are ready)
-	startupOnce    sync.Once    // Ensures startupDone is closed exactly once
+	startupOnce    sync.Once     // Ensures startupDone is closed exactly once
 }
 
 const (
@@ -118,9 +118,7 @@ func (s *OverlayState) Load() error {
 func (s *OverlayState) Save() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	s.UpdatedAt = time.Now()
-	// No disk write - state is memory-only, refreshed from Gateway on each startup
 	return nil
 }
 

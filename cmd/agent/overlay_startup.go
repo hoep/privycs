@@ -16,11 +16,12 @@ import (
 
 // OverlayStartupManager handles overlay namespace lifecycle on agent startup
 type OverlayStartupManager struct {
-	state      *OverlayState
-	agent      *WebSocketAgent
-	maxRetries int
-	retryDelay time.Duration
-	startOnce  sync.Once // Prevents concurrent/duplicate startup sequences
+	state       *OverlayState
+	agent       *WebSocketAgent
+	maxRetries  int
+	retryDelay  time.Duration
+	startMu     sync.Mutex // Prevents concurrent startup sequences (but allows re-runs)
+	startedOnce bool       // Skip WaitForConfigSync on subsequent runs
 }
 
 // NewOverlayStartupManager creates a new startup manager
@@ -34,30 +35,28 @@ func NewOverlayStartupManager(state *OverlayState, agent *WebSocketAgent) *Overl
 }
 
 // RunStartupSequence executes the full startup sequence for overlay namespaces.
-// Protected by sync.Once to prevent concurrent/duplicate execution from multiple callers
-// (boot goroutine, config sync handler, autostart handler).
+// Uses mutex to prevent concurrent execution but allows re-runs (e.g. after config sync
+// delivers new subnet assignments that weren't available during the first run).
 func (m *OverlayStartupManager) RunStartupSequence(ctx context.Context) error {
-	var startupErr error
-	m.startOnce.Do(func() {
-		startupErr = m.runStartupSequenceInternal(ctx)
-	})
-	if startupErr == nil {
-		logger.Debug("WireGuard overlay startup sequence already completed (sync.Once)")
-	}
-	return startupErr
+	m.startMu.Lock()
+	defer m.startMu.Unlock()
+	return m.runStartupSequenceInternal(ctx)
 }
 
 // runStartupSequenceInternal is the actual startup logic, called once via sync.Once
 func (m *OverlayStartupManager) runStartupSequenceInternal(ctx context.Context) error {
 	logger.Info("Starting overlay namespace startup sequence")
 
-	// Step 1: Wait for config sync from Gateway to populate state
-	// The boot goroutine may fire before the Gateway sends overlay_config_sync.
-	// Without this wait, sync.Once would complete with an empty state and never run again.
-	if ok := m.state.WaitForConfigSync(60 * time.Second); !ok {
-		logger.Warning("WireGuard overlay config sync did not arrive within 60s, proceeding with local state")
+	// Step 1: Wait for config sync from Gateway to populate state (first run only)
+	if !m.startedOnce {
+		if ok := m.state.WaitForConfigSync(60 * time.Second); !ok {
+			logger.Warning("WireGuard overlay config sync did not arrive within 60s, proceeding with local state")
+		} else {
+			logger.Info("WireGuard overlay config sync received, proceeding with startup")
+		}
+		m.startedOnce = true
 	} else {
-		logger.Info("WireGuard overlay config sync received, proceeding with startup")
+		logger.Info("Re-running overlay startup sequence (config sync already completed)")
 	}
 
 	existingNamespaces := m.state.GetAllNamespaces()
@@ -115,11 +114,21 @@ func (m *OverlayStartupManager) runStartupSequenceInternal(ctx context.Context) 
 		}
 	}
 
-	// Tear down namespaces with subnet mismatches and add to NeedStart
+	// Tear down namespaces with subnet mismatches and add to NeedStart (deduplicated)
 	for _, peerName := range subnetMismatchRestart {
 		logger.Info("Destroying namespace %s for subnet reassignment", peerName)
 		m.destroyNamespace(peerName)
-		syncResult.NeedStart = append(syncResult.NeedStart, peerName)
+		// Only add if not already in NeedStart
+		alreadyQueued := false
+		for _, ns := range syncResult.NeedStart {
+			if ns == peerName {
+				alreadyQueued = true
+				break
+			}
+		}
+		if !alreadyQueued {
+			syncResult.NeedStart = append(syncResult.NeedStart, peerName)
+		}
 	}
 
 	// Step 4: Start namespaces that should be running but aren't
@@ -194,25 +203,27 @@ func (m *OverlayStartupManager) startNamespaceWithRetry(ctx context.Context, ent
 func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) error {
 	peerName := entry.PeerName
 	peerID := entry.PeerID
+
+	// Re-read entry from state — the pointer may be stale if config sync replaced it.
+	if fresh, ok := m.state.GetNamespace(peerName); ok {
+		entry = fresh
+	}
+
 	namespace := namespacePrefix + peerName
 	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
 
-	// Use peer ID for veth names to stay under 15 char Linux limit
-	// v0-{peerID} (host) <-> v1-{peerID} (namespace)
 	vethHost := fmt.Sprintf("v0-%d", peerID)
 	vethNs := fmt.Sprintf("v1-%d", peerID)
 
-	// Use Gateway-allocated subnet if available, otherwise calculate locally
-	// Gateway allocation avoids collisions by checking DB before assigning
+	// Use Gateway-allocated subnet (from DB via config sync). This is the authoritative
+	// source. Local calculation is only a last resort for legacy peers.
 	var vethHostIP, vethNsIP, vethHostIPNoMask string
 	if entry.VethSubnet != "" {
-		// Parse subnet from Gateway (e.g., "10.156.248.0/28")
 		vethHostIP, vethNsIP, vethHostIPNoMask, _ = parseSubnetToVethIPs(entry.VethSubnet)
 		logger.Debug("Using Gateway-allocated subnet %s for peer %s", entry.VethSubnet, peerName)
 	} else {
-		// Fallback: calculate locally (for legacy peers without Gateway allocation)
 		vethHostIP, vethNsIP, vethHostIPNoMask, _ = CalculateVethSubnet(peerID)
-		logger.Debug("No Gateway subnet for peer %s, calculated locally: %s", peerName, vethHostIP)
+		logger.Warning("No Gateway subnet for peer %s, calculated locally: %s (may collide)", peerName, vethHostIP)
 	}
 
 	// Step 1: Check config file exists
@@ -251,9 +262,12 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	}
 
 	// Step 4: Configure host side veth
+	// Use "replace" to ensure correct IP even if veth was recycled with old IP
 	// #nosec G204 -- IP address and interface name are calculated from validated peer ID
+	cmd = execCommand("ip", "addr", "flush", "dev", vethHost)
+	_ = cmd.Run()
 	cmd = execCommand("ip", "addr", "add", vethHostIP, "dev", vethHost)
-	_ = cmd.Run() // Ignore error if already configured
+	_ = cmd.Run()
 
 	// #nosec G204 -- veth interface name is calculated from validated peer ID
 	cmd = execCommand("ip", "link", "set", vethHost, "up")
@@ -280,9 +294,12 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", "lo", "up")
 	_ = cmd.Run()
 
+	// Flush and set correct IP (prevents stale IPs from previous subnet assignment)
 	// #nosec G204 -- namespace, IP address, and interface name are derived from validated peer data
+	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "flush", "dev", vethNs)
+	_ = cmd.Run()
 	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "addr", "add", vethNsIP, "dev", vethNs)
-	_ = cmd.Run() // Ignore error if already configured
+	_ = cmd.Run()
 
 	// #nosec G204 -- namespace and interface name are derived from validated peer data
 	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "link", "set", vethNs, "up")

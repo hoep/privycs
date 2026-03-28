@@ -62,8 +62,12 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 		}
 		updatedCount++
 
-		logger.Debug("Updated overlay state for peer %s (ID: %d, autostart: %t, subnet: %s)",
-			peerName, int(peerID), autostart, vethSubnet)
+		if vethSubnet == "" {
+			logger.Warning("Config sync: peer %s (ID: %d) has EMPTY veth_subnet from Gateway", peerName, int(peerID))
+		} else {
+			logger.Debug("Updated overlay state for peer %s (ID: %d, autostart: %t, subnet: %s)",
+				peerName, int(peerID), autostart, vethSubnet)
+		}
 	}
 
 	// Save updated state to disk
