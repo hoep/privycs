@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -80,17 +81,27 @@ func (m *OverlayStartupManager) runStartupSequenceInternal(ctx context.Context) 
 		len(syncResult.Running), len(syncResult.Expected),
 		len(syncResult.NeedStart), len(syncResult.Orphaned))
 
-	// Step 3: Update status for already running namespaces and ensure endpoint routes exist
+	// Step 3: Update status for already running namespaces and ensure endpoint routes exist.
+	// Also detect veth subnet mismatches — if the Gateway reassigned a subnet (e.g. collision fix),
+	// tear down the namespace and recreate it with the correct subnet.
+	var subnetMismatchRestart []string
 	for _, peerName := range syncResult.Running {
 		if IsWireGuardRunningInNamespace(peerName) {
-			// Get PeerID either from state or by extracting from veth interface name
 			var peerID int
 			if entry, ok := m.state.GetNamespace(peerName); ok {
+				// Check for veth subnet mismatch between running namespace and Gateway-assigned value
+				if entry.VethSubnet != "" {
+					actualSubnet := m.getRunningVethSubnet(peerName, entry.PeerID)
+					if actualSubnet != "" && actualSubnet != entry.VethSubnet {
+						logger.Warning("Veth subnet mismatch for %s: running=%s, expected=%s — will recreate",
+							peerName, actualSubnet, entry.VethSubnet)
+						subnetMismatchRestart = append(subnetMismatchRestart, peerName)
+						continue
+					}
+				}
 				entry.Status = "active"
 				peerID = entry.PeerID
 			} else {
-				// State not available (e.g., before Gateway config sync)
-				// Extract PeerID from veth interface name inside namespace
 				peerID = m.getPeerIDFromNamespace(peerName)
 				if peerID == 0 {
 					logger.Warning("Could not determine PeerID for %s, skipping endpoint route setup", peerName)
@@ -98,12 +109,17 @@ func (m *OverlayStartupManager) runStartupSequenceInternal(ctx context.Context) 
 				}
 				logger.Debug("Extracted PeerID %d from namespace veth for %s (state not available)", peerID, peerName)
 			}
-			// Ensure endpoint route exists for running namespaces
-			// This is critical after system reboot when namespaces persist but routes are lost
 			m.ensureEndpointRouteForRunningNamespace(peerName, peerID)
 		} else if entry, ok := m.state.GetNamespace(peerName); ok {
 			entry.Status = "partial"
 		}
+	}
+
+	// Tear down namespaces with subnet mismatches and add to NeedStart
+	for _, peerName := range subnetMismatchRestart {
+		logger.Info("Destroying namespace %s for subnet reassignment", peerName)
+		m.destroyNamespace(peerName)
+		syncResult.NeedStart = append(syncResult.NeedStart, peerName)
 	}
 
 	// Step 4: Start namespaces that should be running but aren't
@@ -540,6 +556,60 @@ func (m *OverlayStartupManager) DeactivateNamespace(peerName string, removeAutos
 	}
 
 	return m.state.Save()
+}
+
+// destroyNamespace tears down a running namespace for recreation with new veth subnet.
+// Preserves the WireGuard config file so the namespace can be restarted.
+func (m *OverlayStartupManager) destroyNamespace(peerName string) {
+	namespace := namespacePrefix + peerName
+
+	// Stop WireGuard in namespace
+	configPath := filepath.Join(wireguardConfigDir, peerName+".conf")
+	execCommand("ip", "netns", "exec", namespace, "wg-quick", "down", configPath).Run()
+
+	// Delete namespace (removes interfaces inside)
+	execCommand("ip", "netns", "delete", namespace).Run()
+
+	// Remove host-side veth (both old and new naming)
+	if entry, ok := m.state.GetNamespace(peerName); ok {
+		execCommand("ip", "link", "del", fmt.Sprintf("v0-%d", entry.PeerID)).Run()
+		entry.Status = "inactive"
+	}
+	execCommand("ip", "link", "del", vethHostPrefix+peerName).Run()
+
+	// DO NOT delete config file — it will be reused on restart
+	logger.Info("Namespace %s destroyed (config file preserved for restart)", peerName)
+}
+
+// getRunningVethSubnet reads the current veth subnet from a running namespace's host-side interface.
+func (m *OverlayStartupManager) getRunningVethSubnet(peerName string, peerID int) string {
+	vethName := fmt.Sprintf("v0-%d", peerID)
+	out, err := execCommand("ip", "-4", "addr", "show", vethName).Output()
+	if err != nil {
+		return ""
+	}
+	// Parse "inet 10.200.108.17/28 scope global v0-83239"
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "inet ") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				// Convert host IP/mask to network: 10.200.108.17/28 -> 10.200.108.16/28
+				return ipToNetwork(parts[1])
+			}
+		}
+	}
+	return ""
+}
+
+// ipToNetwork converts an IP/prefix to its network address (e.g. 10.200.108.17/28 -> 10.200.108.16/28)
+func ipToNetwork(ipWithMask string) string {
+	ip, ipNet, err := net.ParseCIDR(ipWithMask)
+	if err != nil {
+		return ""
+	}
+	_ = ip
+	return ipNet.String()
 }
 
 // getPeerIDFromNamespace extracts the PeerID by looking at the veth interface inside the namespace
