@@ -311,7 +311,7 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 		SELECT p.id, p.peer_name, p.interface_id, COALESCE(p.overlay_autostart, true),
 		       p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,
 		       p.preshared_key_encrypted, p.private_key_encrypted,
-		       p.overlay_veth_subnet::text
+		       p.overlay_veth_subnet::text, COALESCE(p.wg_interface_ip, '')
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.agent_id = $1
@@ -333,10 +333,11 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 		var publicKey, endpoint, allowedIPs string
 		var keepalive sql.NullInt64
 		var presharedKey, privateKey, vethSubnet sql.NullString
+		var wgInterfaceIP string
 
 		err := rows.Scan(&peerID, &peerName, &interfaceID, &autostart,
 			&publicKey, &endpoint, &allowedIPs, &keepalive,
-			&presharedKey, &privateKey, &vethSubnet)
+			&presharedKey, &privateKey, &vethSubnet, &wgInterfaceIP)
 
 		if err != nil {
 			logger.Error("Failed to scan overlay peer row: %v", err)
@@ -388,6 +389,9 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 		}
 		if vethSubnet.Valid && vethSubnet.String != "" {
 			peer["veth_subnet"] = vethSubnet.String
+		}
+		if wgInterfaceIP != "" {
+			peer["wg_interface_ip"] = wgInterfaceIP
 		}
 
 		peers = append(peers, peer)

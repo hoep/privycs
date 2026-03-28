@@ -593,10 +593,13 @@ func (m *OverlayStartupManager) generateConfigFromState(entry *OverlayNamespaceE
 		}
 	}
 
-	config := fmt.Sprintf("[Interface]\n# VPN Provider Peer: %s\nPrivateKey = %s\nMTU = 1420\nTable = off\n",
-		entry.PeerName, entry.PrivateKey)
+	config := fmt.Sprintf("[Interface]\n# VPN Provider Peer: %s\nPrivateKey = %s\n", entry.PeerName, entry.PrivateKey)
+	if entry.WGInterfaceIP != "" {
+		config += fmt.Sprintf("Address = %s\n", entry.WGInterfaceIP)
+	}
+	config += "MTU = 1420\nTable = off\n"
 
-	// Add endpoint route via veth
+	// PostUp: endpoint route via veth + default route through WG tunnel
 	endpointHost := entry.Endpoint
 	if idx := strings.LastIndex(endpointHost, ":"); idx > 0 {
 		endpointHost = endpointHost[:idx]
@@ -604,7 +607,9 @@ func (m *OverlayStartupManager) generateConfigFromState(entry *OverlayNamespaceE
 	if hostIP != "" && endpointHost != "" {
 		config += fmt.Sprintf("PostUp = ip route add %s via %s dev v1-%d 2>/dev/null || true\n",
 			endpointHost, hostIP, entry.PeerID)
+		config += fmt.Sprintf("PostUp = ip route replace default dev %s\n", entry.PeerName)
 		config += fmt.Sprintf("PreDown = ip route del %s 2>/dev/null || true\n", endpointHost)
+		config += fmt.Sprintf("PreDown = ip route del default dev %s 2>/dev/null || true\n", entry.PeerName)
 	}
 
 	config += fmt.Sprintf("\n[Peer]\nPublicKey = %s\n", entry.PublicKey)

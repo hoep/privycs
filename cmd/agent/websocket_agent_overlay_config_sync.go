@@ -37,6 +37,7 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 		allowedIPs, _ := peerMap["allowed_ips"].(string)
 		presharedKey, _ := peerMap["preshared_key"].(string)
 		privateKey, _ := peerMap["private_key"].(string)
+		wgInterfaceIP, _ := peerMap["wg_interface_ip"].(string)
 		keepalive := 25
 		if ka, ok := peerMap["persistent_keepalive"].(float64); ok {
 			keepalive = int(ka)
@@ -60,20 +61,22 @@ func (w *WebSocketAgent) overlayConfigSyncCommand(args map[string]interface{}) *
 			existing.PresharedKey = presharedKey
 			existing.PrivateKey = privateKey
 			existing.Keepalive = keepalive
+			existing.WGInterfaceIP = wgInterfaceIP
 		} else {
 			entry := &OverlayNamespaceEntry{
-				PeerName:     peerName,
-				PeerID:       int(peerID),
-				InterfaceID:  int(interfaceID),
-				Autostart:    autostart,
-				Status:       "inactive",
-				VethSubnet:   vethSubnet,
-				PublicKey:    publicKey,
-				Endpoint:     endpoint,
-				AllowedIPs:   allowedIPs,
-				PresharedKey: presharedKey,
-				PrivateKey:   privateKey,
-				Keepalive:    keepalive,
+				PeerName:      peerName,
+				PeerID:        int(peerID),
+				InterfaceID:   int(interfaceID),
+				Autostart:     autostart,
+				Status:        "inactive",
+				VethSubnet:    vethSubnet,
+				PublicKey:     publicKey,
+				Endpoint:      endpoint,
+				AllowedIPs:    allowedIPs,
+				PresharedKey:  presharedKey,
+				PrivateKey:    privateKey,
+				Keepalive:     keepalive,
+				WGInterfaceIP: wgInterfaceIP,
 			}
 			w.overlayState.SetNamespace(entry)
 		}
