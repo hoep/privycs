@@ -235,19 +235,19 @@ fn vpn_connect(state: State<AppState>) -> Result<String, String> {
         }
     }
 
-    // Install and start tunnel service (needs admin)
-    let output = Command::new(&wg_exe)
-        .args(["/installtunnelservice", &conf_path.to_string_lossy()])
+    // Install and start tunnel service via elevated powershell (UAC prompt)
+    let ps_cmd = format!(
+        "Start-Process -FilePath '{}' -ArgumentList '/installtunnelservice','{}' -Verb RunAs -Wait -WindowStyle Hidden",
+        wg_exe,
+        conf_path.to_string_lossy()
+    );
+    let output = Command::new("powershell")
+        .args(["-Command", &ps_cmd])
         .output()
-        .map_err(|e| format!("Failed to run wireguard.exe: {}", e))?;
+        .map_err(|e| format!("Failed to elevate: {}", e))?;
 
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        return Err(format!(
-            "wireguard.exe failed (exit {}): {} {}",
-            output.status, stdout, stderr
-        ));
+        return Err("Connection failed. Please approve the admin prompt.".to_string());
     }
 
     Ok("Connected".to_string())
@@ -260,20 +260,13 @@ fn vpn_disconnect(state: State<AppState>) -> Result<String, String> {
     let wg_exe = find_wireguard_exe()
         .ok_or("WireGuard not installed")?;
 
-    let output = Command::new(&wg_exe)
-        .args(["/uninstalltunnelservice", &tunnel_name])
-        .output()
-        .map_err(|e| format!("Failed to run wireguard.exe: {}", e))?;
-
-    if !output.status.success() {
-        // Try force-stopping the service as fallback
-        let _ = Command::new("sc")
-            .args(["stop", &format!("WireGuardTunnel${}", tunnel_name)])
-            .output();
-        let _ = Command::new("sc")
-            .args(["delete", &format!("WireGuardTunnel${}", tunnel_name)])
-            .output();
-    }
+    let ps_cmd = format!(
+        "Start-Process -FilePath '{}' -ArgumentList '/uninstalltunnelservice','{}' -Verb RunAs -Wait -WindowStyle Hidden",
+        wg_exe, tunnel_name
+    );
+    let _ = Command::new("powershell")
+        .args(["-Command", &ps_cmd])
+        .output();
 
     Ok("Disconnected".to_string())
 }

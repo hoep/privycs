@@ -17,71 +17,11 @@ permissions:
   contents: write
 
 env:
-  GO_VERSION: '1.24'
   NODE_VERSION: '20'
 
 jobs:
-  # Step 1: Build the Go sidecar binaries for all platforms
-  build-sidecar:
-    strategy:
-      matrix:
-        include:
-          - os: ubuntu-latest
-            goos: linux
-            goarch: amd64
-            rust_target: x86_64-unknown-linux-gnu
-          - os: ubuntu-latest
-            goos: linux
-            goarch: arm64
-            rust_target: aarch64-unknown-linux-gnu
-          - os: macos-latest
-            goos: darwin
-            goarch: amd64
-            rust_target: x86_64-apple-darwin
-          - os: macos-latest
-            goos: darwin
-            goarch: arm64
-            rust_target: aarch64-apple-darwin
-          - os: windows-latest
-            goos: windows
-            goarch: amd64
-            rust_target: x86_64-pc-windows-msvc
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version: ${{ env.GO_VERSION }}
-
-      - name: Build sidecar
-        shell: bash
-        run: |
-          VERSION=$(grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/')
-          GIT_COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "unknown")
-          BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          EXT=""
-          if [ "${{ matrix.goos }}" = "windows" ]; then EXT=".exe"; fi
-
-          echo "Building privycs-connect for ${{ matrix.goos }}/${{ matrix.goarch }}..."
-          CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go build \
-            -ldflags "-s -w \
-              -X github.com/hoep/privycs/internal/version.Version=${VERSION} \
-              -X github.com/hoep/privycs/internal/version.BuildNumber=ci \
-              -X github.com/hoep/privycs/internal/version.GitCommit=${GIT_COMMIT} \
-              -X github.com/hoep/privycs/internal/version.BuildTime=${BUILD_TIME}" \
-            -o privycs-connect-${{ matrix.rust_target }}${EXT} ./cmd/privycs-connect/
-
-      - name: Upload sidecar artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: sidecar-${{ matrix.rust_target }}
-          path: privycs-connect-*
-
-  # Step 2: Build the Tauri desktop app for each platform
+  # Build the Tauri desktop app for each platform (no sidecar needed)
   build-desktop:
-    needs: build-sidecar
     strategy:
       fail-fast: false
       matrix:
@@ -118,39 +58,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-
-      - name: Download sidecar artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: sidecars-tmp
-          pattern: sidecar-*
-          merge-multiple: true
-
-      - name: Place sidecars in correct Tauri location
-        shell: bash
-        run: |
-          mkdir -p desktop/src-tauri/binaries
-          echo "Downloaded sidecar files:"
-          ls -la sidecars-tmp/
-          cp -f sidecars-tmp/privycs-connect-* desktop/src-tauri/binaries/ 2>/dev/null || true
-          chmod +x desktop/src-tauri/binaries/* 2>/dev/null || true
-          echo "Binaries placed:"
-          ls -la desktop/src-tauri/binaries/
-
-      - name: Create universal macOS sidecar via lipo
-        if: runner.os == 'macOS'
-        run: |
-          cd desktop/src-tauri/binaries
-          if [ -f privycs-connect-x86_64-apple-darwin ] && [ -f privycs-connect-aarch64-apple-darwin ]; then
-            lipo -create \
-              privycs-connect-x86_64-apple-darwin \
-              privycs-connect-aarch64-apple-darwin \
-              -output privycs-connect-universal-apple-darwin
-            chmod +x privycs-connect-universal-apple-darwin
-            echo "Created universal macOS sidecar via lipo"
-          fi
-          echo "Binaries in place:"
-          ls -la
 
       - name: Convert version to semver for Tauri
         shell: bash
