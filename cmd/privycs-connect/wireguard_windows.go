@@ -11,7 +11,6 @@ import (
 )
 
 // WireGuardUp installs and starts the WireGuard tunnel service on Windows.
-// Uses wireguard.exe /installtunnelservice which runs the tunnel as a Windows service.
 func WireGuardUp(confPath, interfaceName string, log *Logger) error {
 	if !isRoot() {
 		return fmt.Errorf("administrator privileges required to manage WireGuard tunnels")
@@ -59,20 +58,32 @@ func WireGuardDown(confPath, interfaceName string, log *Logger) error {
 	return nil
 }
 
-// WireGuardStatus checks if the WireGuard tunnel service is running on Windows
+// WireGuardStatus checks the WireGuard tunnel and returns transfer stats
 func WireGuardStatus(interfaceName string) (bool, string, error) {
-	cmd := exec.Command("sc", "query", "WireGuardTunnel$"+interfaceName)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
+	// First check if the tunnel service is running
+	scCmd := exec.Command("sc", "query", "WireGuardTunnel$"+interfaceName)
+	scOut, err := scCmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(scOut), "RUNNING") {
 		return false, "", nil
 	}
 
-	out := string(output)
-	isRunning := strings.Contains(out, "RUNNING")
-	return isRunning, out, nil
+	// Try to get detailed stats via wg.exe show
+	wgExe := findWgExe()
+	if wgExe == "" {
+		return true, "running (no wg.exe for stats)", nil
+	}
+
+	cmd := exec.Command(wgExe, "show", interfaceName)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		// wg.exe might not have access or interface name differs
+		return true, "running", nil
+	}
+
+	return true, string(out), nil
 }
 
-// findWireGuardExe locates wireguard.exe on the system
+// findWireGuardExe locates wireguard.exe (the GUI/service manager)
 func findWireGuardExe() (string, error) {
 	paths := []string{
 		filepath.Join(os.Getenv("ProgramFiles"), "WireGuard", "wireguard.exe"),
@@ -92,8 +103,24 @@ func findWireGuardExe() (string, error) {
 	return "", fmt.Errorf("wireguard.exe not found: install WireGuard from https://www.wireguard.com/install/")
 }
 
+// findWgExe locates wg.exe (the CLI tool for stats)
+func findWgExe() string {
+	paths := []string{
+		filepath.Join(os.Getenv("ProgramFiles"), "WireGuard", "wg.exe"),
+		filepath.Join(os.Getenv("ProgramFiles(x86)"), "WireGuard", "wg.exe"),
+	}
+	for _, p := range paths {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	if p, err := exec.LookPath("wg.exe"); err == nil {
+		return p
+	}
+	return ""
+}
+
 // isRoot checks if the process is running with administrator privileges.
-// Uses "net session" which only succeeds when run as admin.
 func isRoot() bool {
 	cmd := exec.Command("net", "session")
 	err := cmd.Run()

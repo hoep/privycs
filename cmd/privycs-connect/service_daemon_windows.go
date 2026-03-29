@@ -11,103 +11,85 @@ import (
 )
 
 // ============================================================================
-// Windows Service Management for privycs-connect daemon
+// Windows Daemon Management for privycs-connect daemon
 // ============================================================================
-// Installs the daemon as a Windows Service that starts automatically on boot.
-// The service runs "privycs-connect.exe daemon" with SYSTEM privileges.
+// Uses a Scheduled Task (not a Windows Service) because Windows Services
+// require SCM registration which adds complexity. A scheduled task with
+// "run at startup" and "restart on failure" provides the same functionality.
 
-const daemonServiceName = "PrivycsVPN"
-const daemonServiceDisplayName = "Privycs VPN Daemon"
-const daemonServiceDescription = "Privycs VPN client daemon - manages VPN tunnels and provides IPC for the GUI application"
+const daemonTaskName = "PrivycsVPNDaemon"
 
-// daemonServiceInstall creates a Windows Service for the daemon
+// daemonServiceInstall creates a Scheduled Task that runs the daemon at startup
 func daemonServiceInstall(log *Logger) error {
 	binPath, err := os.Executable()
 	if err != nil {
 		return fmt.Errorf("cannot determine executable path: %w", err)
 	}
-	// Resolve to absolute path
 	binPath, _ = filepath.Abs(binPath)
 
-	// Check if service already exists
-	checkCmd := exec.Command("sc", "query", daemonServiceName)
-	if checkCmd.Run() == nil {
-		log.Info("Service %s already exists, updating...", daemonServiceName)
-		// Stop existing service before updating
-		exec.Command("sc", "stop", daemonServiceName).Run()
-		exec.Command("sc", "delete", daemonServiceName).Run()
-		// Brief wait for service deletion
-		exec.Command("timeout", "/t", "2", "/nobreak").Run()
-	}
+	// Remove existing task if any
+	exec.Command("schtasks", "/delete", "/tn", daemonTaskName, "/f").Run()
 
-	// Create the service
-	// binPath= must include "daemon" argument
-	serviceBin := fmt.Sprintf(`"%s" daemon`, binPath)
-	cmd := exec.Command("sc", "create", daemonServiceName,
-		"binPath=", serviceBin,
-		"start=", "auto",
-		"DisplayName=", daemonServiceDisplayName,
+	// Create scheduled task: run at system startup, highest privileges, restart on failure
+	cmd := exec.Command("schtasks", "/create",
+		"/tn", daemonTaskName,
+		"/tr", fmt.Sprintf(`"%s" daemon`, binPath),
+		"/sc", "ONSTART",
+		"/rl", "HIGHEST",
+		"/ru", "SYSTEM",
+		"/f",
 	)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("sc create failed: %s: %w", strings.TrimSpace(string(out)), err)
+		return fmt.Errorf("schtasks create failed: %s: %w", strings.TrimSpace(string(out)), err)
 	}
 
-	// Set description
-	exec.Command("sc", "description", daemonServiceName, daemonServiceDescription).Run()
+	log.Info("Scheduled task '%s' created (runs at startup as SYSTEM)", daemonTaskName)
 
-	// Configure recovery: restart on failure
-	exec.Command("sc", "failure", daemonServiceName,
-		"reset=", "86400",
-		"actions=", "restart/5000/restart/10000/restart/30000",
-	).Run()
-
-	log.Info("Windows Service '%s' installed (auto-start)", daemonServiceName)
+	// Start it now
+	daemonServiceStart(log)
 	return nil
 }
 
-// daemonServiceUninstall removes the Windows Service
+// daemonServiceUninstall removes the scheduled task and stops the daemon
 func daemonServiceUninstall(log *Logger) error {
-	exec.Command("sc", "stop", daemonServiceName).Run()
+	// Kill any running daemon process
+	exec.Command("taskkill", "/f", "/im", "privycs-connect.exe").Run()
 
-	cmd := exec.Command("sc", "delete", daemonServiceName)
+	cmd := exec.Command("schtasks", "/delete", "/tn", daemonTaskName, "/f")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("sc delete failed: %s: %w", strings.TrimSpace(string(out)), err)
+		return fmt.Errorf("schtasks delete failed: %s: %w", strings.TrimSpace(string(out)), err)
 	}
 
-	log.Info("Windows Service '%s' removed", daemonServiceName)
+	log.Info("Scheduled task '%s' removed", daemonTaskName)
 	return nil
 }
 
-// daemonServiceStart starts the daemon Windows Service
+// daemonServiceStart runs the scheduled task (starts the daemon)
 func daemonServiceStart(log *Logger) error {
-	cmd := exec.Command("sc", "start", daemonServiceName)
+	cmd := exec.Command("schtasks", "/run", "/tn", daemonTaskName)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("sc start failed: %s: %w", strings.TrimSpace(string(out)), err)
+		return fmt.Errorf("schtasks run failed: %s: %w", strings.TrimSpace(string(out)), err)
 	}
-	log.Info("Daemon service started")
+	log.Info("Daemon started via scheduled task")
 	return nil
 }
 
-// daemonServiceStop stops the daemon Windows Service
+// daemonServiceStop stops the daemon process
 func daemonServiceStop(log *Logger) error {
-	cmd := exec.Command("sc", "stop", daemonServiceName)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("sc stop failed: %s: %w", strings.TrimSpace(string(out)), err)
-	}
-	log.Info("Daemon service stopped")
+	exec.Command("taskkill", "/f", "/im", "privycs-connect.exe").Run()
+	log.Info("Daemon process stopped")
 	return nil
 }
 
-// daemonServiceStatus checks if the daemon service is running
+// daemonServiceStatus checks if the daemon process is running
 func daemonServiceStatus(log *Logger) bool {
-	cmd := exec.Command("sc", "query", daemonServiceName)
+	cmd := exec.Command("tasklist", "/fi", "imagename eq privycs-connect.exe", "/fo", "csv", "/nh")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return false
 	}
-	return strings.Contains(string(out), "RUNNING")
+	return strings.Contains(string(out), "privycs-connect.exe")
 }

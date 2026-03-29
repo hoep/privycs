@@ -77,6 +77,11 @@ func RunDaemon(log *Logger) error {
 	// Initialize protocol manager
 	pm := NewProtocolManager(log)
 
+	// Enable file logging for the daemon
+	ensureStateDir()
+	log.EnableFileLogging(statePath("daemon.log"))
+	defer log.Close()
+
 	// Initialize daemon state
 	daemon := &DaemonState{
 		protocolManager: pm,
