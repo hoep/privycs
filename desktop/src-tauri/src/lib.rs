@@ -249,6 +249,11 @@ fn import_config(
 }
 
 #[tauri::command]
+fn read_dropped_file(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path).map_err(|e| format!("Failed to read file: {}", e))
+}
+
+#[tauri::command]
 fn get_logs(state: State<AppState>) -> Result<serde_json::Value, String> {
     let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
     let req = IPCRequest {
@@ -301,6 +306,7 @@ pub fn run() {
             set_kill_switch,
             set_auto_connect,
             import_config,
+            read_dropped_file,
             get_logs,
             get_gateways,
         ])

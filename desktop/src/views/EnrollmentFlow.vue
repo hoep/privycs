@@ -2,11 +2,7 @@
   <div class="p-6 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]">
     <!-- Logo -->
     <div class="mb-8 text-center">
-      <div class="w-20 h-20 mx-auto mb-4 rounded-2xl bg-primary-500/10 flex items-center justify-center">
-        <svg class="w-10 h-10 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-        </svg>
-      </div>
+      <img src="@/assets/logo.png" alt="Privycs" class="w-20 h-20 mx-auto mb-4 rounded-2xl" />
       <h1 class="text-xl font-bold text-white">Welcome to Privycs VPN</h1>
       <p class="text-sm text-gray-400 mt-1">Connect securely to your network</p>
     </div>
@@ -137,6 +133,36 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { daemon } from '@/services/daemon'
 
+// Try to use Tauri's drag-drop event (works when browser DnD is blocked by Tauri)
+let tauriUnlisten: (() => void) | null = null
+async function setupTauriDragDrop(onFile: (content: string, name: string) => void) {
+  try {
+    const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
+    const win = getCurrentWebviewWindow()
+    tauriUnlisten = await win.onDragDropEvent(async (event) => {
+      if (event.payload.type === 'drop' && event.payload.paths?.length > 0) {
+        const filePath = event.payload.paths[0]
+        try {
+          const { readTextFile } = await import('@tauri-apps/plugin-fs')
+          const content = await readTextFile(filePath)
+          const name = filePath.split(/[/\\]/).pop() || 'dropped.conf'
+          onFile(content, name)
+        } catch {
+          // fs plugin not available — try fetch as fallback
+          try {
+            const { invoke } = await import('@tauri-apps/api/core')
+            const content = await invoke<string>('read_dropped_file', { path: filePath })
+            const name = filePath.split(/[/\\]/).pop() || 'dropped.conf'
+            onFile(content, name)
+          } catch {}
+        }
+      }
+    })
+  } catch {
+    // Not running in Tauri — browser DnD will work
+  }
+}
+
 const router = useRouter()
 const activeTab = ref('token')
 const gatewayUrl = ref('')
@@ -155,15 +181,24 @@ const parsedWgConfig = ref<{ address?: string; endpoint?: string; dns?: string; 
 const parsedOvpnConfig = ref<{ remote?: string; protocol?: string } | null>(null)
 const applying = ref(false)
 
-// Prevent Tauri/WebView2 from intercepting drag events globally
+// Prevent browser default drag behavior
 function preventDefaultDrag(e: DragEvent) { e.preventDefault() }
+
 onMounted(() => {
   document.addEventListener('dragover', preventDefaultDrag)
   document.addEventListener('drop', preventDefaultDrag)
+
+  // Setup Tauri native drag-drop (Tauri intercepts drops before WebView)
+  setupTauriDragDrop((content: string, name: string) => {
+    activeTab.value = 'file'
+    processConfigContent(content, name)
+  })
 })
+
 onUnmounted(() => {
   document.removeEventListener('dragover', preventDefaultDrag)
   document.removeEventListener('drop', preventDefaultDrag)
+  if (tauriUnlisten) tauriUnlisten()
 })
 
 const tabs = [
@@ -202,13 +237,28 @@ function handleDrop(e: DragEvent) {
   }
 }
 
-function readConfigFile(file: File) {
+function processConfigContent(content: string, name: string) {
   error.value = ''
   success.value = ''
-  loadedConfig.value = ''
+  loadedConfig.value = content
+  loadedFileName.value = name
   parsedWgConfig.value = null
   parsedOvpnConfig.value = null
 
+  const lowerName = name.toLowerCase()
+  if (lowerName.endsWith('.conf') && content.includes('[Interface]')) {
+    loadedConfigType.value = 'wireguard'
+    parsedWgConfig.value = parseWireGuardConfig(content)
+  } else if (lowerName.endsWith('.ovpn') || content.includes('remote ')) {
+    loadedConfigType.value = 'openvpn'
+    parsedOvpnConfig.value = parseOpenVPNConfig(content)
+  } else {
+    loadedConfigType.value = 'wireguard'
+    parsedWgConfig.value = parseWireGuardConfig(content)
+  }
+}
+
+function readConfigFile(file: File) {
   const name = file.name.toLowerCase()
   if (!name.endsWith('.conf') && !name.endsWith('.ovpn') && !name.endsWith('.mobileconfig') && !name.endsWith('.sswan')) {
     error.value = 'Unsupported file type. Use .conf (WireGuard) or .ovpn (OpenVPN).'
@@ -216,25 +266,8 @@ function readConfigFile(file: File) {
   }
 
   const reader = new FileReader()
-  reader.onload = () => {
-    const content = reader.result as string
-    loadedConfig.value = content
-    loadedFileName.value = file.name
-
-    if (name.endsWith('.conf') && content.includes('[Interface]')) {
-      loadedConfigType.value = 'wireguard'
-      parsedWgConfig.value = parseWireGuardConfig(content)
-    } else if (name.endsWith('.ovpn') || content.includes('remote ')) {
-      loadedConfigType.value = 'openvpn'
-      parsedOvpnConfig.value = parseOpenVPNConfig(content)
-    } else {
-      loadedConfigType.value = 'wireguard'
-      parsedWgConfig.value = parseWireGuardConfig(content)
-    }
-  }
-  reader.onerror = () => {
-    error.value = 'Failed to read file'
-  }
+  reader.onload = () => processConfigContent(reader.result as string, file.name)
+  reader.onerror = () => { error.value = 'Failed to read file' }
   reader.readAsText(file)
 }
 

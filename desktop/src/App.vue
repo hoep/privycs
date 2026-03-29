@@ -3,11 +3,7 @@
     <!-- Header -->
     <header class="flex items-center justify-between px-4 py-3 bg-gray-800/50 border-b border-gray-700/50 drag-region">
       <div class="flex items-center gap-2">
-        <div class="w-7 h-7 rounded-lg bg-primary-500/20 flex items-center justify-center">
-          <svg class="w-4 h-4 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-          </svg>
-        </div>
+        <img src="@/assets/logo.png" alt="Privycs" class="w-7 h-7 rounded-lg" />
         <span class="text-sm font-semibold text-gray-200">Privycs VPN</span>
       </div>
       <div class="flex items-center gap-1">

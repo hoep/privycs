@@ -58,23 +58,44 @@ function lineColor(line: string): string {
   return 'text-gray-400'
 }
 
+function getLocalLogs(): string[] {
+  const entries: string[] = []
+  // Show app-level events from localStorage
+  try {
+    const config = localStorage.getItem('privycs_vpn_config')
+    if (config) {
+      const parsed = JSON.parse(config)
+      entries.push(`[${parsed.importedAt || 'unknown'}] [INFO] Config imported: ${parsed.filename} (${parsed.protocol})`)
+    }
+  } catch {}
+  const connected = localStorage.getItem('privycs_vpn_connected')
+  if (connected === 'true') {
+    entries.push(`[INFO] VPN tunnel is active (locally tracked)`)
+  }
+  entries.push(`[INFO] Daemon status: ${logs.value.length > 0 ? 'connected' : 'not reachable'}`)
+  return entries
+}
+
 async function fetchLogs() {
   try {
     const result = await daemon.getLogs()
-    if (Array.isArray(result)) {
+    if (Array.isArray(result) && result.length > 0) {
       logs.value = result
-    } else if (typeof result === 'string') {
+    } else if (typeof result === 'string' && result !== 'no logs available') {
       logs.value = [result]
-    }
-    if (autoScroll.value) {
-      nextTick(() => {
-        if (logContainer.value) {
-          logContainer.value.scrollTop = logContainer.value.scrollHeight
-        }
-      })
+    } else {
+      logs.value = getLocalLogs()
     }
   } catch {
-    // Daemon not running
+    // Daemon not running — show local logs
+    logs.value = getLocalLogs()
+  }
+  if (autoScroll.value) {
+    nextTick(() => {
+      if (logContainer.value) {
+        logContainer.value.scrollTop = logContainer.value.scrollHeight
+      }
+    })
   }
 }
 

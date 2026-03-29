@@ -10,13 +10,13 @@
           :class="isConnected
             ? 'bg-gradient-to-br from-primary-500 to-primary-600 shadow-lg shadow-primary-500/25 hover:shadow-primary-500/40'
             : 'bg-gray-800 border-2 border-gray-600 hover:border-gray-500'">
-          <svg v-if="connecting" class="w-8 h-8 text-white animate-spin" fill="none" viewBox="0 0 24 24">
+          <svg v-if="connecting" class="w-10 h-10 text-white animate-spin" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
           </svg>
-          <svg v-else class="w-8 h-8" :class="isConnected ? 'text-white' : 'text-gray-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 18.364a9 9 0 010-12.728m12.728 0a9 9 0 010 12.728m-9.9-2.829a5 5 0 010-7.07m7.072 0a5 5 0 010 7.07M13 12a1 1 0 11-2 0 1 1 0 012 0z" />
-          </svg>
+          <img v-else src="@/assets/logo.png" alt="Privycs"
+            class="w-14 h-14 rounded-xl"
+            :class="isConnected ? 'opacity-100' : 'opacity-50 grayscale'" />
           <span class="text-xs font-semibold mt-2" :class="isConnected ? 'text-white/90' : 'text-gray-400'">
             {{ connecting ? 'Connecting...' : (isConnected ? 'Connected' : 'Connect') }}
           </span>
@@ -112,11 +112,14 @@ onMounted(() => {
     const saved = localStorage.getItem('privycs_vpn_config')
     if (saved) localConfig.value = JSON.parse(saved)
   } catch {}
+  // Restore local connected state
+  localConnected.value = localStorage.getItem('privycs_vpn_connected') === 'true'
 })
 
 const daemonOnline = computed(() => !!props.status)
 const hasConfig = computed(() => !!localConfig.value?.content)
-const isConnected = computed(() => props.status?.connection?.connected ?? false)
+const localConnected = ref(false)
+const isConnected = computed(() => props.status?.connection?.connected || localConnected.value)
 const activeProtocol = computed(() => props.status?.active_protocol || localConfig.value?.protocol || 'wireguard')
 
 function parseConfigField(field: string): string {
@@ -165,6 +168,8 @@ async function toggleConnection() {
   try {
     if (isConnected.value) {
       await daemon.disconnect()
+      localConnected.value = false
+      localStorage.setItem('privycs_vpn_connected', 'false')
     } else {
       if (localConfig.value?.content) {
         try {
@@ -176,6 +181,8 @@ async function toggleConnection() {
         } catch {}
       }
       await daemon.connect()
+      localConnected.value = true
+      localStorage.setItem('privycs_vpn_connected', 'true')
     }
     emit('refresh')
   } catch (e: any) {
