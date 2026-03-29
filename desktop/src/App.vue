@@ -64,7 +64,10 @@ async function fetchStatus() {
       router.push('/enrollment')
     }
   } catch {
-    // Daemon not running - stay on current page
+    // Daemon not running or not enrolled — show enrollment screen
+    if (router.currentRoute.value.path !== '/enrollment') {
+      router.push('/enrollment')
+    }
   }
 }
 
