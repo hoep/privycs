@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version tag (e.g., v0.7.7.2)'
+        description: 'Version tag (e.g., v0.7.7.4)'
         required: false
 
 permissions:
@@ -19,7 +19,6 @@ permissions:
 env:
   GO_VERSION: '1.24'
   NODE_VERSION: '20'
-  RUST_TOOLCHAIN: 'stable'
 
 jobs:
   # Step 1: Build the Go sidecar binaries for all platforms
@@ -107,6 +106,12 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Install macOS universal target
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin
+          rustup target add x86_64-apple-darwin
+
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -124,8 +129,33 @@ jobs:
         shell: bash
         run: chmod +x desktop/src-tauri/binaries/* 2>/dev/null || true
 
+      - name: Convert version to semver for Tauri
+        shell: bash
+        run: |
+          # Privycs uses 4-component versions (0.7.7.4) but Tauri requires semver (0.7.7)
+          FULL_VERSION=$(grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/')
+          # Extract first 3 components
+          SEMVER=$(echo "$FULL_VERSION" | sed 's/^\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/')
+          echo "Full version: $FULL_VERSION -> Semver: $SEMVER"
+
+          # Update tauri.conf.json
+          cd desktop
+          sed -i.bak "s/\"version\": \"[^\"]*\"/\"version\": \"$SEMVER\"/" src-tauri/tauri.conf.json
+          rm -f src-tauri/tauri.conf.json.bak
+
+          # Update Cargo.toml
+          sed -i.bak "s/^version = \"[^\"]*\"/version = \"$SEMVER\"/" src-tauri/Cargo.toml
+          rm -f src-tauri/Cargo.toml.bak
+
+          # Update desktop package.json
+          sed -i.bak "s/\"version\": \"[^\"]*\"/\"version\": \"$SEMVER\"/" package.json
+          rm -f package.json.bak
+
+          echo "Tauri version set to: $SEMVER"
+
       - name: Install desktop dependencies
-        run: cd desktop && npm install
+        working-directory: desktop
+        run: npm install
 
       - name: Build Tauri app
         uses: tauri-apps/tauri-action@v0
@@ -133,26 +163,27 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: desktop
-          tauriScript: npm run tauri
+          tauriScript: npx tauri
           args: ${{ matrix.tauri_args }}
 
-      - name: Upload desktop artifacts
+      - name: Find and upload desktop artifacts
         uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.rust_target }}
           path: |
-            desktop/src-tauri/target/release/bundle/deb/*.deb
-            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
-            desktop/src-tauri/target/release/bundle/dmg/*.dmg
-            desktop/src-tauri/target/release/bundle/msi/*.msi
+            desktop/src-tauri/target/**/bundle/deb/*.deb
+            desktop/src-tauri/target/**/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/**/bundle/dmg/*.dmg
+            desktop/src-tauri/target/**/bundle/msi/*.msi
+          if-no-files-found: warn
 
-  # Step 3: Create GitHub Release with all artifacts
+  # Step 3: Attach desktop artifacts to the existing GitHub Release
   release:
     needs: build-desktop
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
     steps:
-      - name: Download all artifacts
+      - name: Download all desktop artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -160,9 +191,9 @@ jobs:
           merge-multiple: true
 
       - name: List artifacts
-        run: find artifacts -type f | sort
+        run: find artifacts -type f 2>/dev/null | sort || echo "No artifacts found"
 
-      - name: Create Release
+      - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
@@ -170,6 +201,4 @@ jobs:
             artifacts/**/*.AppImage
             artifacts/**/*.dmg
             artifacts/**/*.msi
-          generate_release_notes: true
-          draft: false
-          prerelease: false
+          fail_on_unmatched_files: false

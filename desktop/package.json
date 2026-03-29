@@ -1,6 +1,6 @@
 {
   "name": "privycs-vpn-client",
-  "version": "0.7.7.2",
+  "version": "0.7.7",
   "description": "Privycs VPN Client - Desktop Application",
   "private": true,
   "type": "module",

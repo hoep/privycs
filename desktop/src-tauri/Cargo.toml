@@ -1,6 +1,6 @@
 [package]
 name = "privycs-vpn"
-version = "0.7.7.2"
+version = "0.7.7"
 description = "Privycs VPN Client - Enterprise VPN Management"
 authors = ["Privycs"]
 edition = "2021"

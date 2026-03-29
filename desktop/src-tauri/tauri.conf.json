@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/nicegui/nicegui-tauri/main/tauri.conf.schema.json",
   "productName": "Privycs VPN",
-  "version": "0.7.7.2",
+  "version": "0.7.7",
   "identifier": "com.privycs.vpn",
   "build": {
     "frontendDist": "../dist",
