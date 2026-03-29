@@ -83,17 +83,18 @@ jobs:
   build-desktop:
     needs: build-sidecar
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
             rust_target: x86_64-unknown-linux-gnu
-            tauri_args: ''
+            tauri_args: '--bundles deb,appimage'
           - os: macos-latest
             rust_target: universal-apple-darwin
-            tauri_args: '--target universal-apple-darwin'
+            tauri_args: '--target universal-apple-darwin --bundles app'
           - os: windows-latest
             rust_target: x86_64-pc-windows-msvc
-            tauri_args: ''
+            tauri_args: '--bundles msi'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -195,6 +196,18 @@ jobs:
           prerelease: false
           includeUpdaterJson: false
 
+      - name: Compress macOS .app to .tar.gz for upload
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          APP_PATH=$(find desktop/src-tauri/target -name "*.app" -path "*/bundle/macos/*" | head -1)
+          if [ -n "$APP_PATH" ]; then
+            APP_DIR=$(dirname "$APP_PATH")
+            APP_NAME=$(basename "$APP_PATH")
+            tar -czf "${APP_DIR}/Privycs-VPN-macos-universal.tar.gz" -C "$APP_DIR" "$APP_NAME"
+            echo "Compressed: ${APP_DIR}/Privycs-VPN-macos-universal.tar.gz"
+          fi
+
       - name: Find and upload desktop artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -202,7 +215,7 @@ jobs:
           path: |
             desktop/src-tauri/target/**/bundle/deb/*.deb
             desktop/src-tauri/target/**/bundle/appimage/*.AppImage
-            desktop/src-tauri/target/**/bundle/dmg/*.dmg
+            desktop/src-tauri/target/**/bundle/macos/*.tar.gz
             desktop/src-tauri/target/**/bundle/msi/*.msi
           if-no-files-found: warn
 
@@ -228,6 +241,6 @@ jobs:
           files: |
             artifacts/**/*.deb
             artifacts/**/*.AppImage
-            artifacts/**/*.dmg
+            artifacts/**/*.tar.gz
             artifacts/**/*.msi
           fail_on_unmatched_files: false
