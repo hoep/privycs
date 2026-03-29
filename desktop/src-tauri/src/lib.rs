@@ -2,13 +2,26 @@
 // Privycs VPN Desktop Client - Direct WireGuard Control
 // ============================================================================
 // No daemon, no IPC. Tauri calls wireguard.exe directly.
-// Simple, stable, predictable.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Mutex;
 use tauri::State;
+
+// Windows: hide console windows spawned by Command::new()
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+// Helper: create a Command that does not flash a console window on Windows
+fn silent_cmd(program: &str) -> Command {
+    let mut cmd = Command::new(program);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
 
 // ============================================================================
 // App State
@@ -128,7 +141,7 @@ fn vpn_status(state: State<AppState>) -> VpnStatus {
         wireguard_installed: find_wireguard_exe().is_some(),
     };
 
-    // Load saved state (config filename)
+    // Load saved state
     if let Ok(data) = std::fs::read_to_string(get_state_path(&config_dir)) {
         if let Ok(saved) = serde_json::from_str::<serde_json::Value>(&data) {
             status.config_filename = saved["filename"].as_str().unwrap_or("").to_string();
@@ -143,8 +156,8 @@ fn vpn_status(state: State<AppState>) -> VpnStatus {
         status.allowed_ips = parse_conf_field(&content, "AllowedIPs");
     }
 
-    // Check if tunnel service is running
-    if let Ok(output) = Command::new("sc")
+    // Check tunnel service (silent — no console window)
+    if let Ok(output) = silent_cmd("sc")
         .args(["query", &format!("WireGuardTunnel${}", tunnel_name)])
         .output()
     {
@@ -152,17 +165,17 @@ fn vpn_status(state: State<AppState>) -> VpnStatus {
         status.connected = out.contains("RUNNING");
     }
 
-    // Get transfer stats via wg.exe
+    // Get transfer stats via wg.exe (silent)
     if status.connected {
         if let Some(wg) = find_wg_exe() {
-            if let Ok(output) = Command::new(wg).args(["show", &tunnel_name]).output() {
+            if let Ok(output) = silent_cmd(&wg).args(["show", &tunnel_name]).output() {
                 let out = String::from_utf8_lossy(&output.stdout);
                 for line in out.lines() {
                     let trimmed = line.trim();
                     if trimmed.starts_with("transfer:") {
                         let parts: Vec<&str> =
                             trimmed.trim_start_matches("transfer:").split(',').collect();
-                        if parts.len() >= 1 {
+                        if !parts.is_empty() {
                             status.transfer_rx = parts[0].trim().to_string();
                         }
                         if parts.len() >= 2 {
@@ -201,9 +214,7 @@ fn import_config(
     std::fs::write(&conf_path, &content)
         .map_err(|e| format!("Failed to write config: {}", e))?;
 
-    let state_data = serde_json::json!({
-        "filename": filename,
-    });
+    let state_data = serde_json::json!({ "filename": filename });
     let _ = std::fs::write(
         get_state_path(&config_dir),
         serde_json::to_string_pretty(&state_data).unwrap_or_default(),
@@ -225,8 +236,8 @@ fn vpn_connect(state: State<AppState>) -> Result<String, String> {
     let wg_exe = find_wireguard_exe()
         .ok_or("WireGuard not installed. Download from https://www.wireguard.com/install/")?;
 
-    // Check if already connected
-    if let Ok(output) = Command::new("sc")
+    // Check if already connected (silent)
+    if let Ok(output) = silent_cmd("sc")
         .args(["query", &format!("WireGuardTunnel${}", tunnel_name)])
         .output()
     {
@@ -235,14 +246,14 @@ fn vpn_connect(state: State<AppState>) -> Result<String, String> {
         }
     }
 
-    // Install and start tunnel service via elevated powershell (UAC prompt)
+    // UAC elevation via powershell (hidden window)
     let ps_cmd = format!(
         "Start-Process -FilePath '{}' -ArgumentList '/installtunnelservice','{}' -Verb RunAs -Wait -WindowStyle Hidden",
         wg_exe,
         conf_path.to_string_lossy()
     );
-    let output = Command::new("powershell")
-        .args(["-Command", &ps_cmd])
+    let output = silent_cmd("powershell")
+        .args(["-WindowStyle", "Hidden", "-Command", &ps_cmd])
         .output()
         .map_err(|e| format!("Failed to elevate: {}", e))?;
 
@@ -264,8 +275,8 @@ fn vpn_disconnect(state: State<AppState>) -> Result<String, String> {
         "Start-Process -FilePath '{}' -ArgumentList '/uninstalltunnelservice','{}' -Verb RunAs -Wait -WindowStyle Hidden",
         wg_exe, tunnel_name
     );
-    let _ = Command::new("powershell")
-        .args(["-Command", &ps_cmd])
+    let _ = silent_cmd("powershell")
+        .args(["-WindowStyle", "Hidden", "-Command", &ps_cmd])
         .output();
 
     Ok("Disconnected".to_string())
