@@ -52,18 +52,80 @@
         <p class="text-xs text-gray-500">Ask your administrator for a QR enrollment code</p>
       </div>
 
-      <!-- Config Import -->
+      <!-- Config File Import -->
       <div v-if="activeTab === 'file'" class="space-y-4">
-        <div class="border-2 border-dashed border-gray-600 rounded-xl p-8 text-center cursor-pointer hover:border-gray-500 transition-colors"
-          @click="importConfig" @dragover.prevent @drop.prevent="handleDrop">
+        <!-- Hidden file input -->
+        <input ref="fileInput" type="file" class="hidden"
+          accept=".conf,.ovpn,.mobileconfig,.sswan"
+          @change="handleFileSelect" />
+
+        <div class="border-2 border-dashed border-gray-600 rounded-xl p-8 text-center cursor-pointer hover:border-primary-500/50 hover:bg-primary-500/5 transition-colors"
+          @click="($refs.fileInput as HTMLInputElement)?.click()"
+          @dragover.prevent="dragActive = true"
+          @dragleave.prevent="dragActive = false"
+          @drop.prevent="handleDrop"
+          :class="{ 'border-primary-500/50 bg-primary-500/5': dragActive }">
           <svg class="w-10 h-10 mx-auto text-gray-500 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
           </svg>
           <p class="text-sm text-gray-400">Drop config file here or click to browse</p>
-          <p class="text-xs text-gray-500 mt-1">.conf, .ovpn, .mobileconfig, .sswan</p>
+          <p class="text-xs text-gray-500 mt-1">.conf (WireGuard), .ovpn (OpenVPN)</p>
+        </div>
+
+        <!-- Loaded config preview -->
+        <div v-if="loadedConfig" class="bg-gray-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <div class="w-2 h-2 rounded-full bg-primary-400"></div>
+              <span class="text-sm font-medium text-white">{{ loadedFileName }}</span>
+            </div>
+            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full"
+              :class="loadedConfigType === 'wireguard' ? 'bg-purple-500/20 text-purple-300' : 'bg-orange-500/20 text-orange-300'">
+              {{ loadedConfigType === 'wireguard' ? 'WireGuard' : 'OpenVPN' }}
+            </span>
+          </div>
+
+          <!-- WireGuard config details -->
+          <div v-if="loadedConfigType === 'wireguard' && parsedWgConfig" class="space-y-1.5">
+            <div v-if="parsedWgConfig.address" class="flex justify-between">
+              <span class="text-xs text-gray-500">Address</span>
+              <span class="text-xs text-gray-300 font-mono">{{ parsedWgConfig.address }}</span>
+            </div>
+            <div v-if="parsedWgConfig.endpoint" class="flex justify-between">
+              <span class="text-xs text-gray-500">Endpoint</span>
+              <span class="text-xs text-gray-300 font-mono">{{ parsedWgConfig.endpoint }}</span>
+            </div>
+            <div v-if="parsedWgConfig.dns" class="flex justify-between">
+              <span class="text-xs text-gray-500">DNS</span>
+              <span class="text-xs text-gray-300 font-mono">{{ parsedWgConfig.dns }}</span>
+            </div>
+            <div v-if="parsedWgConfig.allowedIPs" class="flex justify-between">
+              <span class="text-xs text-gray-500">AllowedIPs</span>
+              <span class="text-xs text-gray-300 font-mono truncate max-w-[200px]">{{ parsedWgConfig.allowedIPs }}</span>
+            </div>
+          </div>
+
+          <!-- OpenVPN config details -->
+          <div v-if="loadedConfigType === 'openvpn' && parsedOvpnConfig" class="space-y-1.5">
+            <div v-if="parsedOvpnConfig.remote" class="flex justify-between">
+              <span class="text-xs text-gray-500">Remote</span>
+              <span class="text-xs text-gray-300 font-mono">{{ parsedOvpnConfig.remote }}</span>
+            </div>
+            <div v-if="parsedOvpnConfig.protocol" class="flex justify-between">
+              <span class="text-xs text-gray-500">Protocol</span>
+              <span class="text-xs text-gray-300 font-mono">{{ parsedOvpnConfig.protocol }}</span>
+            </div>
+          </div>
+
+          <button @click="applyConfig" :disabled="applying"
+            class="w-full py-2.5 bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white font-medium rounded-lg transition-colors text-sm">
+            {{ applying ? 'Applying...' : 'Connect with this config' }}
+          </button>
         </div>
       </div>
 
+      <!-- Success message -->
+      <p v-if="success" class="mt-3 text-xs text-green-400 text-center">{{ success }}</p>
       <!-- Error message -->
       <p v-if="error" class="mt-3 text-xs text-red-400 text-center">{{ error }}</p>
     </div>
@@ -81,6 +143,17 @@ const gatewayUrl = ref('')
 const enrollToken = ref('')
 const enrolling = ref(false)
 const error = ref('')
+const success = ref('')
+const dragActive = ref(false)
+const fileInput = ref<HTMLInputElement | null>(null)
+
+// Config file state
+const loadedConfig = ref('')
+const loadedFileName = ref('')
+const loadedConfigType = ref<'wireguard' | 'openvpn'>('wireguard')
+const parsedWgConfig = ref<{ address?: string; endpoint?: string; dns?: string; allowedIPs?: string } | null>(null)
+const parsedOvpnConfig = ref<{ remote?: string; protocol?: string } | null>(null)
+const applying = ref(false)
 
 const tabs = [
   { id: 'token', label: 'Token' },
@@ -92,6 +165,7 @@ async function enrollWithToken() {
   if (!gatewayUrl.value || !enrollToken.value) return
   enrolling.value = true
   error.value = ''
+  success.value = ''
 
   try {
     await daemon.enroll(gatewayUrl.value, enrollToken.value)
@@ -103,12 +177,102 @@ async function enrollWithToken() {
   }
 }
 
-function importConfig() {
-  // File import will be handled by Tauri's file dialog
-  error.value = 'Config file import coming soon'
+function handleFileSelect(e: Event) {
+  const input = e.target as HTMLInputElement
+  if (input.files && input.files.length > 0) {
+    readConfigFile(input.files[0])
+  }
 }
 
 function handleDrop(e: DragEvent) {
-  error.value = 'Config file import coming soon'
+  dragActive.value = false
+  if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+    readConfigFile(e.dataTransfer.files[0])
+  }
+}
+
+function readConfigFile(file: File) {
+  error.value = ''
+  success.value = ''
+  loadedConfig.value = ''
+  parsedWgConfig.value = null
+  parsedOvpnConfig.value = null
+
+  const name = file.name.toLowerCase()
+  if (!name.endsWith('.conf') && !name.endsWith('.ovpn') && !name.endsWith('.mobileconfig') && !name.endsWith('.sswan')) {
+    error.value = 'Unsupported file type. Use .conf (WireGuard) or .ovpn (OpenVPN).'
+    return
+  }
+
+  const reader = new FileReader()
+  reader.onload = () => {
+    const content = reader.result as string
+    loadedConfig.value = content
+    loadedFileName.value = file.name
+
+    if (name.endsWith('.conf') && content.includes('[Interface]')) {
+      loadedConfigType.value = 'wireguard'
+      parsedWgConfig.value = parseWireGuardConfig(content)
+    } else if (name.endsWith('.ovpn') || content.includes('remote ')) {
+      loadedConfigType.value = 'openvpn'
+      parsedOvpnConfig.value = parseOpenVPNConfig(content)
+    } else {
+      loadedConfigType.value = 'wireguard'
+      parsedWgConfig.value = parseWireGuardConfig(content)
+    }
+  }
+  reader.onerror = () => {
+    error.value = 'Failed to read file'
+  }
+  reader.readAsText(file)
+}
+
+function parseWireGuardConfig(content: string): { address?: string; endpoint?: string; dns?: string; allowedIPs?: string } {
+  const result: any = {}
+  for (const line of content.split('\n')) {
+    const trimmed = line.trim()
+    if (trimmed.startsWith('Address')) {
+      result.address = trimmed.split('=').slice(1).join('=').trim()
+    } else if (trimmed.startsWith('Endpoint')) {
+      result.endpoint = trimmed.split('=').slice(1).join('=').trim()
+    } else if (trimmed.startsWith('DNS')) {
+      result.dns = trimmed.split('=').slice(1).join('=').trim()
+    } else if (trimmed.startsWith('AllowedIPs')) {
+      result.allowedIPs = trimmed.split('=').slice(1).join('=').trim()
+    }
+  }
+  return result
+}
+
+function parseOpenVPNConfig(content: string): { remote?: string; protocol?: string } {
+  const result: any = {}
+  for (const line of content.split('\n')) {
+    const trimmed = line.trim()
+    if (trimmed.startsWith('remote ')) {
+      const parts = trimmed.split(/\s+/)
+      result.remote = parts.length >= 3 ? `${parts[1]}:${parts[2]}` : parts[1]
+    } else if (trimmed.startsWith('proto ')) {
+      result.protocol = trimmed.split(/\s+/)[1]
+    }
+  }
+  return result
+}
+
+async function applyConfig() {
+  if (!loadedConfig.value) return
+  applying.value = true
+  error.value = ''
+  success.value = ''
+
+  try {
+    await daemon.importConfig(loadedConfigType.value, loadedConfig.value, loadedFileName.value)
+    success.value = `${loadedFileName.value} imported successfully`
+    setTimeout(() => router.push('/connection'), 1500)
+  } catch (e: any) {
+    // Daemon might not be running — that's expected on first setup
+    error.value = `Daemon not running. Install and start the daemon first, then import the config.`
+  } finally {
+    applying.value = false
+  }
 }
 </script>

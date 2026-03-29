@@ -95,6 +95,10 @@ export const daemon = {
     await safeInvoke('set_auto_connect', { config })
   },
 
+  async importConfig(protocol: string, content: string, filename: string): Promise<any> {
+    return await safeInvoke('import_config', { protocol, content, filename })
+  },
+
   async getLogs(): Promise<string[]> {
     return await safeInvoke('get_logs')
   },

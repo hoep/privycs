@@ -225,6 +225,30 @@ fn set_auto_connect(
 }
 
 #[tauri::command]
+fn import_config(
+    state: State<AppState>,
+    protocol: String,
+    content: String,
+    filename: String,
+) -> Result<serde_json::Value, String> {
+    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
+    let req = IPCRequest {
+        command: "import_config".to_string(),
+        params: Some(serde_json::json!({
+            "protocol": protocol,
+            "content": content,
+            "filename": filename
+        })),
+    };
+    let resp = daemon.send_command(&req)?;
+    if resp.success {
+        Ok(resp.data.unwrap_or(serde_json::Value::Null))
+    } else {
+        Err(resp.error.unwrap_or_else(|| "Import failed".to_string()))
+    }
+}
+
+#[tauri::command]
 fn get_logs(state: State<AppState>) -> Result<serde_json::Value, String> {
     let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
     let req = IPCRequest {
@@ -276,6 +300,7 @@ pub fn run() {
             unenroll,
             set_kill_switch,
             set_auto_connect,
+            import_config,
             get_logs,
             get_gateways,
         ])

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -237,6 +238,8 @@ func (d *DaemonState) handleCommand(ctx context.Context, req *IPCRequest) *IPCRe
 		return d.cmdAutoConnect(req.Params)
 	case "logs":
 		return d.cmdGetLogs()
+	case "import_config":
+		return d.cmdImportConfig(req.Params)
 	case "gateways":
 		return d.cmdGetGateways(ctx)
 	default:
@@ -423,6 +426,60 @@ func (d *DaemonState) cmdAutoConnect(params json.RawMessage) *IPCResponse {
 	}
 
 	return &IPCResponse{Success: true, Data: cfg}
+}
+
+func (d *DaemonState) cmdImportConfig(params json.RawMessage) *IPCResponse {
+	var p struct {
+		Protocol string `json:"protocol"` // wireguard or openvpn
+		Content  string `json:"content"`  // raw config file content
+		Filename string `json:"filename"` // original filename
+	}
+	if err := json.Unmarshal(params, &p); err != nil || p.Content == "" {
+		return &IPCResponse{Error: "protocol and content required"}
+	}
+
+	if p.Protocol == "" {
+		// Auto-detect from content
+		if strings.Contains(p.Content, "[Interface]") {
+			p.Protocol = "wireguard"
+		} else if strings.Contains(p.Content, "remote ") || strings.Contains(p.Content, "<ca>") {
+			p.Protocol = "openvpn"
+		} else {
+			return &IPCResponse{Error: "cannot detect protocol from config content"}
+		}
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	switch p.Protocol {
+	case "wireguard":
+		confPath := statePath("privycs0.conf")
+		if err := os.WriteFile(confPath, []byte(p.Content), 0600); err != nil {
+			return &IPCResponse{Error: fmt.Sprintf("failed to write config: %v", err)}
+		}
+		d.protocolManager.SetActive("wireguard")
+		saveActiveProtocol("wireguard")
+		d.log.Info("WireGuard config imported from %s (%d bytes)", p.Filename, len(p.Content))
+
+	case "openvpn":
+		ovpnPath := statePath("privycs0.ovpn")
+		if err := os.WriteFile(ovpnPath, []byte(p.Content), 0600); err != nil {
+			return &IPCResponse{Error: fmt.Sprintf("failed to write config: %v", err)}
+		}
+		d.protocolManager.SetActive("openvpn")
+		saveActiveProtocol("openvpn")
+		d.log.Info("OpenVPN config imported from %s (%d bytes)", p.Filename, len(p.Content))
+
+	default:
+		return &IPCResponse{Error: "unsupported protocol: " + p.Protocol}
+	}
+
+	return &IPCResponse{Success: true, Data: map[string]string{
+		"protocol": p.Protocol,
+		"filename": p.Filename,
+		"message":  "Config imported. Use 'connect' to establish the tunnel.",
+	}}
 }
 
 func (d *DaemonState) cmdGetLogs() *IPCResponse {
