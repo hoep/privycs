@@ -112,14 +112,14 @@ onMounted(() => {
     const saved = localStorage.getItem('privycs_vpn_config')
     if (saved) localConfig.value = JSON.parse(saved)
   } catch {}
-  // Restore local connected state
-  localConnected.value = localStorage.getItem('privycs_vpn_connected') === 'true'
+  // Don't restore localConnected from localStorage — only trust daemon status
+  // or a successful connect() call in this session
 })
 
 const daemonOnline = computed(() => !!props.status)
 const hasConfig = computed(() => !!localConfig.value?.content)
 const localConnected = ref(false)
-const isConnected = computed(() => props.status?.connection?.connected || localConnected.value)
+const isConnected = computed(() => props.status?.connection?.connected ?? localConnected.value)
 const activeProtocol = computed(() => props.status?.active_protocol || localConfig.value?.protocol || 'wireguard')
 
 function parseConfigField(field: string): string {

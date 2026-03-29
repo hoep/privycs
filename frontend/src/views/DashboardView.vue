@@ -117,9 +117,9 @@
           </div>
         </div>
 
-        <!-- Card 2: VPN Status - EXACT COPY FROM /sites -->
-        <div class="card p-4 hover:shadow-md transition-all cursor-pointer" @click="router.push('/interfaces')">
-          <div class="flex items-start justify-between mb-3">
+        <!-- Card 2: VPN Status -->
+        <div class="card p-4 hover:shadow-md transition-all">
+          <div class="flex items-start justify-between mb-3 cursor-pointer" @click="router.push('/vpn/unified/interfaces')">
             <div class="flex items-center space-x-3">
               <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
                 <SignalIcon class="h-5 w-5" />
@@ -134,21 +134,21 @@
             </div>
           </div>
           <div v-if="vpnBreakdown && vpnBreakdown.total > 0" class="grid grid-cols-3 gap-2">
-            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
+            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20 cursor-pointer hover:brightness-95 dark:hover:brightness-110 transition-all" @click="router.push('/vpn/wireguard/interfaces')">
               <div class="w-2 h-2 bg-error-500 rounded-full flex-shrink-0"></div>
               <div class="min-w-0">
                 <p class="text-[10px] font-medium text-primary-700 dark:text-primary-300 truncate">WireGuard</p>
                 <p class="text-sm font-bold text-error-900 dark:text-error-100">{{ vpnBreakdown.wireguard }}</p>
               </div>
             </div>
-            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
+            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20 cursor-pointer hover:brightness-95 dark:hover:brightness-110 transition-all" @click="router.push('/vpn/openvpn/interfaces')">
               <div class="w-2 h-2 bg-warning-500 rounded-full flex-shrink-0"></div>
               <div class="min-w-0">
                 <p class="text-[10px] font-medium text-primary-700 dark:text-primary-300 truncate">OpenVPN</p>
                 <p class="text-sm font-bold text-warning-900 dark:text-warning-100">{{ vpnBreakdown.openvpn }}</p>
               </div>
             </div>
-            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20">
+            <div class="flex items-center space-x-1.5 p-1.5 subcard rounded-lg bg-primary-50 dark:bg-primary-900/20 cursor-pointer hover:brightness-95 dark:hover:brightness-110 transition-all" @click="router.push('/vpn/ipsec/interfaces')">
               <div class="w-2 h-2 bg-info-500 rounded-full flex-shrink-0"></div>
               <div class="min-w-0">
                 <p class="text-[10px] font-medium text-primary-700 dark:text-primary-300 truncate">IPSec</p>
@@ -178,16 +178,20 @@
           </div>
           <!-- IPSec/StrongSwan Row -->
           <div class="flex items-center justify-between py-1 border-t border-border">
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/ipsec/connections')">
+            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/ipsec/clients/overview')">
               <svg class="h-4 w-4 flex-shrink-0" viewBox="0 0 80 50" fill="#2563eb">
                 <path fill-rule="evenodd" d="M79.54,8.91c-1.1-.81-2.12-.6-3.65-.16-.36,.08-.72,.16-1.08,.24-.74-.16-1.66-.69-2.25-1.08-1.27-.86-.51-1.24-.24-2.33,.15-.61,.06-1.38-.08-1.93-.04-.2-.08-.4-.12-.6-.29-.47-1.87-1.25-2.45-1.52-1.23-.58-2.54-1.06-4.09-1.36-3.82-.74-8.23,1.19-9.35,3.45-.35,.7-.64,1.76-.48,2.73,.74,4.55,3.54,4.87,5.78,7.66,2.15,2.68,4.61,5.4,5.86,8.95,2.3,6.53-2.01,12.33-5.82,15.05-1.98,1.41-4.36,2.8-7.26,3.25,.24,.82,.48,1.63,.72,2.45,.58,1.81,.38,3.89,.32,5.82,1.87-.12,3.72-.79,5.26-1.32,8.22-2.86,12.22-8.15,15.01-16.29,1.54-4.49,.79-10.31-1.12-13.84-.72-1.33-1.67-2.43-2.57-3.57-.71-.9-2.2-2.58-3.25-3.05-.07-.08-.13-.16-.2-.24,1.42,.05,2.84,.11,4.25,.16,1.89,.29,4.02-.19,5.38-.52,1.07-.26,1.56-.25,2.09-1-.04-.53-.32-.68-.64-.92Zm-19.98,15.13c-.98-4.36-4.77-6.5-7.83-8.83-.97-.74-1.68-2.07-2.33-3.13-.77-1.27-1.91-3.78-1.52-5.98,.19-1.08,.49-2.11,.68-3.05-4.1-.23-8.77-.95-12.6-.24-8.21,1.52-13.17,6.51-16.73,12.52-1.06,1.79-2.35,3.44-3.29,5.22-.91,1.72-1.41,3.71-2.13,5.5-1.95,4.87-3.9,9.65-8.19,12.4C4.03,39.46,2.35,40.84,0,40.85v9.11c5.58,.01,11.16,.03,16.73,.04-.03-.67-.05-1.34-.08-2.01,0-3.08,.5-5.5,1.52-7.62,2.44-5.06,4.85-7.49,9.51-10.31,.92-.56,1.96-.66,3.01-1.12,1.87-.83,5.35-1.18,7.91-.68,4.06,.79,7.2,2.33,9.79,4.57,.87,.75,1.57,1.72,2.45,2.45v.08c.01-.08,.03-.16,.04-.24,1.21,.55,3.34-.89,4.05-1.36,2.72-1.81,5.62-5.21,4.61-9.71Z"/>
               </svg>
               <span class="text-sm font-bold text-text tabular-nums">{{ ipsecProviderStats?.connections || 0 }}<span class="text-text-tertiary">/{{ ipsecProviderStats?.totalConnections || 0 }}</span></span>
             </div>
-            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/ipsec/overlay')">
+            <div class="flex items-center space-x-1.5 cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg px-1.5 py-0.5 transition-colors min-w-0" @click.stop="router.push('/vpn/ipsec/clients/exitpoints')">
               <GlobeAltIcon class="h-3.5 w-3.5 text-primary-600 dark:text-primary-400 flex-shrink-0" />
               <span class="text-sm font-bold text-text tabular-nums">{{ ipsecProviderStats?.connected || 0 }}/<span class="text-primary-600 dark:text-primary-400">{{ ipsecProviderStats?.healthy || 0 }}</span><span class="text-text-tertiary">/{{ ipsecProviderStats?.total || 0 }}</span></span>
             </div>
+          </div>
+          <!-- All Connections link -->
+          <div class="mt-2 pt-2 border-t border-border cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/10 rounded-lg px-2 py-1.5 transition-colors" @click.stop="router.push('/vpn/unified/connections/overview')">
+            <p class="text-xs text-center text-primary-600 dark:text-primary-400 font-medium">All Connections</p>
           </div>
         </div>
 
