@@ -222,10 +222,6 @@
               <span class="text-sm font-bold text-text tabular-nums">{{ ipsecProviderStats.connected }}/<span class="text-primary-600 dark:text-primary-400">{{ ipsecProviderStats.healthy }}</span><span class="text-text-tertiary">/{{ ipsecProviderStats.total }}</span></span>
             </div>
           </div>
-          <!-- All Connections link -->
-          <div class="mt-2 pt-2 border-t border-border cursor-pointer hover:bg-primary-50 dark:hover:bg-primary-900/10 rounded-lg px-2 py-1.5 transition-colors" @click.stop="router.push('/vpn/unified/connections/overview')">
-            <p class="text-xs text-center text-primary-600 dark:text-primary-400 font-medium">All Connections</p>
-          </div>
         </div>
         <!-- Connected Clients Card with Chart -->
         <div class="card p-4 hover:shadow-md transition-all">

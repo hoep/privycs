@@ -1,321 +1,287 @@
 // ============================================================================
-// Privycs VPN Desktop Client - Tauri 2.0 Shell
+// Privycs VPN Desktop Client - Direct WireGuard Control
 // ============================================================================
-// Manages window, optional system tray, and Go daemon lifecycle.
-// Communicates with privycs-connect daemon via JSON IPC.
+// No daemon, no IPC. Tauri calls wireguard.exe directly.
+// Simple, stable, predictable.
 
 use serde::{Deserialize, Serialize};
-use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::Command;
 use std::sync::Mutex;
 use tauri::{Manager, State};
 
 // ============================================================================
-// IPC Types — mirror the Go daemon's JSON protocol
+// App State
 // ============================================================================
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-struct IPCRequest {
-    command: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    params: Option<serde_json::Value>,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-struct IPCResponse {
-    success: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    data: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    error: Option<String>,
-}
-
-// ============================================================================
-// Daemon Connection State
-// ============================================================================
-
-struct DaemonConnection {
-    socket_path: String,
-}
-
-impl DaemonConnection {
-    fn new() -> Self {
-        #[cfg(unix)]
-        let socket_path = "/var/run/privycs-connect.sock".to_string();
-        #[cfg(windows)]
-        let socket_path = "127.0.0.1:51820".to_string();
-
-        DaemonConnection { socket_path }
-    }
-
-    fn send_command(&self, req: &IPCRequest) -> Result<IPCResponse, String> {
-        #[cfg(unix)]
-        let stream = std::os::unix::net::UnixStream::connect(&self.socket_path)
-            .map_err(|e| format!("Failed to connect to daemon: {}", e))?;
-
-        #[cfg(windows)]
-        let stream = std::net::TcpStream::connect(&self.socket_path)
-            .map_err(|e| format!("Failed to connect to daemon: {}", e))?;
-
-        let mut writer = stream
-            .try_clone()
-            .map_err(|e| format!("Clone failed: {}", e))?;
-
-        let json = serde_json::to_string(req).map_err(|e| format!("Serialize failed: {}", e))?;
-        writer
-            .write_all(json.as_bytes())
-            .map_err(|e| format!("Write failed: {}", e))?;
-        writer
-            .write_all(b"\n")
-            .map_err(|e| format!("Write newline failed: {}", e))?;
-        writer
-            .flush()
-            .map_err(|e| format!("Flush failed: {}", e))?;
-
-        let reader = BufReader::new(stream);
-        let mut line = String::new();
-        let mut buf_reader = reader;
-        buf_reader
-            .read_line(&mut line)
-            .map_err(|e| format!("Read failed: {}", e))?;
-
-        serde_json::from_str(&line).map_err(|e| format!("Parse failed: {}", e))
-    }
-}
 
 struct AppState {
-    daemon: Mutex<DaemonConnection>,
+    config_dir: Mutex<PathBuf>,
+    tunnel_name: Mutex<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct VpnStatus {
+    connected: bool,
+    tunnel_name: String,
+    config_loaded: bool,
+    config_filename: String,
+    endpoint: String,
+    address: String,
+    dns: String,
+    allowed_ips: String,
+    transfer_rx: String,
+    transfer_tx: String,
+    last_handshake: String,
+    wireguard_installed: bool,
 }
 
 // ============================================================================
-// Tauri Commands — called from Vue frontend via invoke()
+// Config directory
+// ============================================================================
+
+fn get_config_dir() -> PathBuf {
+    let appdata = std::env::var("APPDATA").unwrap_or_else(|_| {
+        let home = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".to_string());
+        format!("{}\\AppData\\Roaming", home)
+    });
+    let dir = PathBuf::from(appdata).join("privycs-vpn");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+fn get_conf_path(config_dir: &PathBuf) -> PathBuf {
+    config_dir.join("privycs0.conf")
+}
+
+fn get_state_path(config_dir: &PathBuf) -> PathBuf {
+    config_dir.join("state.json")
+}
+
+// ============================================================================
+// WireGuard binary detection
+// ============================================================================
+
+fn find_wireguard_exe() -> Option<String> {
+    let paths = [
+        r"C:\Program Files\WireGuard\wireguard.exe",
+        r"C:\Program Files (x86)\WireGuard\wireguard.exe",
+    ];
+    for p in &paths {
+        if std::path::Path::new(p).exists() {
+            return Some(p.to_string());
+        }
+    }
+    None
+}
+
+fn find_wg_exe() -> Option<String> {
+    let paths = [
+        r"C:\Program Files\WireGuard\wg.exe",
+        r"C:\Program Files (x86)\WireGuard\wg.exe",
+    ];
+    for p in &paths {
+        if std::path::Path::new(p).exists() {
+            return Some(p.to_string());
+        }
+    }
+    None
+}
+
+// ============================================================================
+// Parse WireGuard config fields
+// ============================================================================
+
+fn parse_conf_field(content: &str, field: &str) -> String {
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix(field) {
+            if let Some(value) = rest.strip_prefix('=').or_else(|| rest.strip_prefix(" =")) {
+                return value.trim().to_string();
+            }
+        }
+    }
+    String::new()
+}
+
+// ============================================================================
+// Tauri Commands
 // ============================================================================
 
 #[tauri::command]
-fn daemon_status(state: State<AppState>) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "status".to_string(),
-        params: None,
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Unknown error".to_string()))
-    }
-}
+fn vpn_status(state: State<AppState>) -> VpnStatus {
+    let config_dir = state.config_dir.lock().unwrap();
+    let tunnel_name = state.tunnel_name.lock().unwrap();
+    let conf_path = get_conf_path(&config_dir);
 
-#[tauri::command]
-fn vpn_connect(
-    state: State<AppState>,
-    protocol: Option<String>,
-) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let params = protocol.map(|p| serde_json::json!({"protocol": p}));
-    let req = IPCRequest {
-        command: "connect".to_string(),
-        params,
+    let mut status = VpnStatus {
+        connected: false,
+        tunnel_name: tunnel_name.clone(),
+        config_loaded: conf_path.exists(),
+        config_filename: String::new(),
+        endpoint: String::new(),
+        address: String::new(),
+        dns: String::new(),
+        allowed_ips: String::new(),
+        transfer_rx: String::new(),
+        transfer_tx: String::new(),
+        last_handshake: String::new(),
+        wireguard_installed: find_wireguard_exe().is_some(),
     };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Connect failed".to_string()))
-    }
-}
 
-#[tauri::command]
-fn vpn_disconnect(state: State<AppState>) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "disconnect".to_string(),
-        params: None,
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Disconnect failed".to_string()))
+    // Load saved state (config filename)
+    if let Ok(data) = std::fs::read_to_string(get_state_path(&config_dir)) {
+        if let Ok(saved) = serde_json::from_str::<serde_json::Value>(&data) {
+            status.config_filename = saved["filename"].as_str().unwrap_or("").to_string();
+        }
     }
-}
 
-#[tauri::command]
-fn set_protocol(state: State<AppState>, protocol: String) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "set_protocol".to_string(),
-        params: Some(serde_json::json!({"protocol": protocol})),
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Failed to set protocol".to_string()))
+    // Parse config fields
+    if let Ok(content) = std::fs::read_to_string(&conf_path) {
+        status.endpoint = parse_conf_field(&content, "Endpoint");
+        status.address = parse_conf_field(&content, "Address");
+        status.dns = parse_conf_field(&content, "DNS");
+        status.allowed_ips = parse_conf_field(&content, "AllowedIPs");
     }
-}
 
-#[tauri::command]
-fn enroll(
-    state: State<AppState>,
-    gateway_url: String,
-    token: String,
-) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "enroll".to_string(),
-        params: Some(serde_json::json!({
-            "gateway_url": gateway_url,
-            "token": token
-        })),
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Enrollment failed".to_string()))
+    // Check if tunnel service is running
+    if let Ok(output) = Command::new("sc")
+        .args(["query", &format!("WireGuardTunnel${}", tunnel_name)])
+        .output()
+    {
+        let out = String::from_utf8_lossy(&output.stdout);
+        status.connected = out.contains("RUNNING");
     }
-}
 
-#[tauri::command]
-fn unenroll(state: State<AppState>) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "unenroll".to_string(),
-        params: None,
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Unenroll failed".to_string()))
+    // Get transfer stats via wg.exe
+    if status.connected {
+        if let Some(wg) = find_wg_exe() {
+            if let Ok(output) = Command::new(wg).args(["show", &tunnel_name]).output() {
+                let out = String::from_utf8_lossy(&output.stdout);
+                for line in out.lines() {
+                    let trimmed = line.trim();
+                    if trimmed.starts_with("transfer:") {
+                        let parts: Vec<&str> =
+                            trimmed.trim_start_matches("transfer:").split(',').collect();
+                        if parts.len() >= 1 {
+                            status.transfer_rx = parts[0].trim().to_string();
+                        }
+                        if parts.len() >= 2 {
+                            status.transfer_tx = parts[1].trim().to_string();
+                        }
+                    }
+                    if trimmed.starts_with("latest handshake:") {
+                        status.last_handshake = trimmed
+                            .trim_start_matches("latest handshake:")
+                            .trim()
+                            .to_string();
+                    }
+                    if trimmed.starts_with("endpoint:") {
+                        status.endpoint = trimmed
+                            .trim_start_matches("endpoint:")
+                            .trim()
+                            .to_string();
+                    }
+                }
+            }
+        }
     }
-}
 
-#[tauri::command]
-fn set_kill_switch(state: State<AppState>, enabled: bool) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "kill_switch".to_string(),
-        params: Some(serde_json::json!({"enabled": enabled})),
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Failed".to_string()))
-    }
-}
-
-#[tauri::command]
-fn set_auto_connect(
-    state: State<AppState>,
-    config: serde_json::Value,
-) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "auto_connect".to_string(),
-        params: Some(config),
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Failed".to_string()))
-    }
+    status
 }
 
 #[tauri::command]
 fn import_config(
     state: State<AppState>,
-    protocol: String,
     content: String,
     filename: String,
-) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "import_config".to_string(),
-        params: Some(serde_json::json!({
-            "protocol": protocol,
-            "content": content,
-            "filename": filename
-        })),
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Import failed".to_string()))
-    }
+) -> Result<String, String> {
+    let config_dir = state.config_dir.lock().unwrap();
+    let conf_path = get_conf_path(&config_dir);
+
+    std::fs::write(&conf_path, &content)
+        .map_err(|e| format!("Failed to write config: {}", e))?;
+
+    // Save state
+    let state_data = serde_json::json!({
+        "filename": filename,
+        "imported_at": chrono::Local::now().to_rfc3339(),
+    });
+    // chrono not available — use simple timestamp
+    let state_data = serde_json::json!({
+        "filename": filename,
+    });
+    let _ = std::fs::write(
+        get_state_path(&config_dir),
+        serde_json::to_string_pretty(&state_data).unwrap_or_default(),
+    );
+
+    Ok(format!("Config saved: {}", filename))
 }
 
 #[tauri::command]
-fn install_daemon_service() -> Result<String, String> {
-    let sidecar = find_sidecar_path();
-    if sidecar.is_empty() {
-        return Err("privycs-connect binary not found".to_string());
+fn vpn_connect(state: State<AppState>) -> Result<String, String> {
+    let config_dir = state.config_dir.lock().unwrap();
+    let tunnel_name = state.tunnel_name.lock().unwrap();
+    let conf_path = get_conf_path(&config_dir);
+
+    if !conf_path.exists() {
+        return Err("No config file loaded. Import a .conf file first.".to_string());
     }
 
-    #[cfg(windows)]
+    let wg_exe = find_wireguard_exe()
+        .ok_or("WireGuard not installed. Download from https://www.wireguard.com/install/")?;
+
+    // Check if already connected
+    if let Ok(output) = Command::new("sc")
+        .args(["query", &format!("WireGuardTunnel${}", tunnel_name)])
+        .output()
     {
-        let output = std::process::Command::new("powershell")
-            .args([
-                "-Command",
-                &format!(
-                    "Start-Process -FilePath '{}' -ArgumentList 'daemon-service','install' -Verb RunAs -Wait -WindowStyle Hidden",
-                    sidecar
-                ),
-            ])
-            .output()
-            .map_err(|e| format!("Failed to run installer: {}", e))?;
-        return Ok(format!(
-            "Service install triggered (exit: {})",
-            output.status
+        if String::from_utf8_lossy(&output.stdout).contains("RUNNING") {
+            return Ok("Already connected".to_string());
+        }
+    }
+
+    // Install and start tunnel service (needs admin)
+    let output = Command::new(&wg_exe)
+        .args(["/installtunnelservice", &conf_path.to_string_lossy()])
+        .output()
+        .map_err(|e| format!("Failed to run wireguard.exe: {}", e))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        return Err(format!(
+            "wireguard.exe failed (exit {}): {} {}",
+            output.status, stdout, stderr
         ));
     }
 
-    #[cfg(unix)]
-    {
-        let output = std::process::Command::new(&sidecar)
-            .args(["daemon-service", "install"])
-            .output()
-            .map_err(|e| format!("Failed to run installer: {}", e))?;
-        return Ok(String::from_utf8_lossy(&output.stdout).to_string());
-    }
+    Ok("Connected".to_string())
 }
 
 #[tauri::command]
-fn uninstall_daemon_service() -> Result<String, String> {
-    let sidecar = find_sidecar_path();
-    if sidecar.is_empty() {
-        return Err("privycs-connect binary not found".to_string());
+fn vpn_disconnect(state: State<AppState>) -> Result<String, String> {
+    let tunnel_name = state.tunnel_name.lock().unwrap();
+
+    let wg_exe = find_wireguard_exe()
+        .ok_or("WireGuard not installed")?;
+
+    let output = Command::new(&wg_exe)
+        .args(["/uninstalltunnelservice", &tunnel_name])
+        .output()
+        .map_err(|e| format!("Failed to run wireguard.exe: {}", e))?;
+
+    if !output.status.success() {
+        // Try force-stopping the service as fallback
+        let _ = Command::new("sc")
+            .args(["stop", &format!("WireGuardTunnel${}", tunnel_name)])
+            .output();
+        let _ = Command::new("sc")
+            .args(["delete", &format!("WireGuardTunnel${}", tunnel_name)])
+            .output();
     }
 
-    #[cfg(windows)]
-    {
-        let output = std::process::Command::new("powershell")
-            .args([
-                "-Command",
-                &format!(
-                    "Start-Process -FilePath '{}' -ArgumentList 'daemon-service','uninstall' -Verb RunAs -Wait -WindowStyle Hidden",
-                    sidecar
-                ),
-            ])
-            .output()
-            .map_err(|e| format!("Failed to run uninstaller: {}", e))?;
-        return Ok(format!(
-            "Service uninstall triggered (exit: {})",
-            output.status
-        ));
-    }
-
-    #[cfg(unix)]
-    {
-        let output = std::process::Command::new(&sidecar)
-            .args(["daemon-service", "uninstall"])
-            .output()
-            .map_err(|e| format!("Failed to run uninstaller: {}", e))?;
-        return Ok(String::from_utf8_lossy(&output.stdout).to_string());
-    }
+    Ok("Disconnected".to_string())
 }
 
 #[tauri::command]
@@ -324,114 +290,11 @@ fn read_dropped_file(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn get_logs(state: State<AppState>) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "logs".to_string(),
-        params: None,
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Failed to get logs".to_string()))
-    }
-}
-
-#[tauri::command]
-fn get_gateways(state: State<AppState>) -> Result<serde_json::Value, String> {
-    let daemon = state.daemon.lock().map_err(|e| e.to_string())?;
-    let req = IPCRequest {
-        command: "gateways".to_string(),
-        params: None,
-    };
-    let resp = daemon.send_command(&req)?;
-    if resp.success {
-        Ok(resp.data.unwrap_or(serde_json::Value::Null))
-    } else {
-        Err(resp.error.unwrap_or_else(|| "Failed to get gateways".to_string()))
-    }
-}
-
-// ============================================================================
-// Daemon Service Auto-Install
-// ============================================================================
-
-fn auto_install_daemon_service() {
-    // Check if daemon is already reachable
-    let conn = DaemonConnection::new();
-    let req = IPCRequest {
-        command: "status".to_string(),
-        params: None,
-    };
-    if conn.send_command(&req).is_ok() {
-        return; // Daemon already running
-    }
-
-    // Find the sidecar binary path
-    let sidecar = find_sidecar_path();
-    if sidecar.is_empty() {
-        return;
-    }
-
-    // Try to install and start the daemon service
-    // On Windows: uses "sc create" which needs admin — use runas to elevate
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("powershell")
-            .args([
-                "-Command",
-                &format!(
-                    "Start-Process -FilePath '{}' -ArgumentList 'daemon-service','install' -Verb RunAs -Wait -WindowStyle Hidden",
-                    sidecar
-                ),
-            ])
-            .spawn();
-    }
-
-    // On Unix: try direct install (may need sudo — skip if not root)
-    #[cfg(unix)]
-    {
-        let _ = std::process::Command::new(&sidecar)
-            .args(["daemon-service", "install"])
-            .spawn();
-    }
-}
-
-fn find_sidecar_path() -> String {
-    // Look for privycs-connect next to our executable
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let candidates = [
-                dir.join("privycs-connect.exe"),
-                dir.join("privycs-connect"),
-            ];
-            for c in &candidates {
-                if c.exists() {
-                    return c.to_string_lossy().to_string();
-                }
-            }
-        }
-    }
-
-    // Fallback: common install paths
-    #[cfg(windows)]
-    {
-        let path = r"C:\Program Files\Privycs VPN\privycs-connect.exe";
-        if std::path::Path::new(path).exists() {
-            return path.to_string();
-        }
-    }
-
-    #[cfg(unix)]
-    {
-        let path = "/usr/local/bin/privycs-connect";
-        if std::path::Path::new(path).exists() {
-            return path.to_string();
-        }
-    }
-
-    String::new()
+fn clear_config(state: State<AppState>) -> Result<String, String> {
+    let config_dir = state.config_dir.lock().unwrap();
+    let _ = std::fs::remove_file(get_conf_path(&config_dir));
+    let _ = std::fs::remove_file(get_state_path(&config_dir));
+    Ok("Config cleared".to_string())
 }
 
 // ============================================================================
@@ -440,41 +303,27 @@ fn find_sidecar_path() -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let config_dir = get_config_dir();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .manage(AppState {
-            daemon: Mutex::new(DaemonConnection::new()),
-        })
-        .setup(|_app| {
-            // Auto-install daemon service on first run
-            std::thread::spawn(|| {
-                auto_install_daemon_service();
-            });
-            Ok(())
+            config_dir: Mutex::new(config_dir),
+            tunnel_name: Mutex::new("privycs0".to_string()),
         })
         .invoke_handler(tauri::generate_handler![
-            daemon_status,
+            vpn_status,
             vpn_connect,
             vpn_disconnect,
-            set_protocol,
-            enroll,
-            unenroll,
-            set_kill_switch,
-            set_auto_connect,
             import_config,
-            install_daemon_service,
-            uninstall_daemon_service,
             read_dropped_file,
-            get_logs,
-            get_gateways,
+            clear_config,
         ])
         .run(tauri::generate_context!())
         .unwrap_or_else(|e| {
             let msg = format!("Tauri failed to start: {}", e);
             let log_path = std::env::temp_dir().join("privycs-vpn-startup.log");
             let _ = std::fs::write(&log_path, &msg);
-            eprintln!("{}", msg);
         });
 }

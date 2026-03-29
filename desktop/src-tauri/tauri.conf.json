@@ -52,7 +52,6 @@
     "windows": {
       "digestAlgorithm": "sha256"
     },
-    "externalBin": ["binaries/privycs-connect"],
     "resources": []
   },
   "plugins": {
