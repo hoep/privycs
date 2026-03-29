@@ -480,6 +480,15 @@ func (d *DaemonState) cmdImportConfig(params json.RawMessage) *IPCResponse {
 		return &IPCResponse{Error: "unsupported protocol: " + p.Protocol}
 	}
 
+	// Create enrollment state so daemon reports as "enrolled"
+	state := &ConnectState{
+		InterfName: "privycs0",
+		EnrolledAt: time.Now(),
+	}
+	SaveState(state)
+	d.enrollment = state
+	d.log.Info("Enrollment state created for imported config")
+
 	return &IPCResponse{Success: true, Data: map[string]string{
 		"protocol": p.Protocol,
 		"filename": p.Filename,
