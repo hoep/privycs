@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Mutex;
-use tauri::{Manager, State};
+use tauri::State;
 
 // ============================================================================
 // App State
@@ -201,12 +201,6 @@ fn import_config(
     std::fs::write(&conf_path, &content)
         .map_err(|e| format!("Failed to write config: {}", e))?;
 
-    // Save state
-    let state_data = serde_json::json!({
-        "filename": filename,
-        "imported_at": chrono::Local::now().to_rfc3339(),
-    });
-    // chrono not available — use simple timestamp
     let state_data = serde_json::json!({
         "filename": filename,
     });
