@@ -138,23 +138,17 @@ let tauriUnlisten: (() => void) | null = null
 async function setupTauriDragDrop(onFile: (content: string, name: string) => void) {
   try {
     const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
+    const { invoke } = await import('@tauri-apps/api/core')
     const win = getCurrentWebviewWindow()
     tauriUnlisten = await win.onDragDropEvent(async (event) => {
       if (event.payload.type === 'drop' && event.payload.paths?.length > 0) {
         const filePath = event.payload.paths[0]
         try {
-          const { readTextFile } = await import('@tauri-apps/plugin-fs')
-          const content = await readTextFile(filePath)
+          const content = await invoke<string>('read_dropped_file', { path: filePath })
           const name = filePath.split(/[/\\]/).pop() || 'dropped.conf'
           onFile(content, name)
-        } catch {
-          // fs plugin not available — try fetch as fallback
-          try {
-            const { invoke } = await import('@tauri-apps/api/core')
-            const content = await invoke<string>('read_dropped_file', { path: filePath })
-            const name = filePath.split(/[/\\]/).pop() || 'dropped.conf'
-            onFile(content, name)
-          } catch {}
+        } catch (e) {
+          console.warn('Failed to read dropped file:', e)
         }
       }
     })
