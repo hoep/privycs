@@ -15,6 +15,9 @@ export default defineConfig({
     strictPort: true,
   },
   envPrefix: ['VITE_', 'TAURI_'],
+  // base must be relative for Tauri — absolute paths (/assets/...) fail
+  // because Tauri serves via tauri://localhost or https://tauri.localhost
+  base: './',
   build: {
     target: ['es2021', 'chrome100', 'safari15'],
     minify: !process.env.TAURI_DEBUG ? 'esbuild' : false,
