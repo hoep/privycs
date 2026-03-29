@@ -121,13 +121,21 @@ jobs:
       - name: Download sidecar artifacts
         uses: actions/download-artifact@v4
         with:
-          path: desktop/src-tauri/binaries
+          path: /tmp/sidecars
           pattern: sidecar-*
           merge-multiple: true
 
-      - name: Make sidecars executable
+      - name: Place sidecars in correct Tauri location
         shell: bash
-        run: chmod +x desktop/src-tauri/binaries/* 2>/dev/null || true
+        run: |
+          mkdir -p desktop/src-tauri/binaries
+          echo "Downloaded sidecar files:"
+          ls -la /tmp/sidecars/
+          # Copy all sidecar binaries to the binaries directory
+          cp -f /tmp/sidecars/privycs-connect-* desktop/src-tauri/binaries/ 2>/dev/null || true
+          chmod +x desktop/src-tauri/binaries/* 2>/dev/null || true
+          echo "Binaries in place:"
+          ls -la desktop/src-tauri/binaries/
 
       - name: Convert version to semver for Tauri
         shell: bash
