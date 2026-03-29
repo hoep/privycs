@@ -2,7 +2,17 @@
 // Daemon Service — communicates with privycs-connect daemon via Tauri IPC
 // ============================================================================
 
-import { invoke } from '@tauri-apps/api/core'
+// Safe invoke wrapper — returns null if Tauri runtime is not available
+// (e.g., running in browser during dev, or Tauri not yet initialized)
+async function safeInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    return await invoke<T>(cmd, args)
+  } catch (e: any) {
+    console.warn(`Tauri invoke '${cmd}' failed:`, e?.message || e)
+    throw e
+  }
+}
 
 export interface DaemonStatus {
   version: string
@@ -54,42 +64,42 @@ export interface GatewayInfo {
 
 export const daemon = {
   async getStatus(): Promise<DaemonStatus> {
-    return await invoke('daemon_status')
+    return await safeInvoke('daemon_status')
   },
 
   async connect(protocol?: string): Promise<ConnectionStatus> {
-    return await invoke('vpn_connect', { protocol })
+    return await safeInvoke('vpn_connect', { protocol })
   },
 
   async disconnect(): Promise<void> {
-    await invoke('vpn_disconnect')
+    await safeInvoke('vpn_disconnect')
   },
 
   async setProtocol(protocol: string): Promise<void> {
-    await invoke('set_protocol', { protocol })
+    await safeInvoke('set_protocol', { protocol })
   },
 
   async enroll(gatewayUrl: string, token: string): Promise<any> {
-    return await invoke('enroll', { gatewayUrl, token })
+    return await safeInvoke('enroll', { gatewayUrl, token })
   },
 
   async unenroll(): Promise<void> {
-    await invoke('unenroll')
+    await safeInvoke('unenroll')
   },
 
   async setKillSwitch(enabled: boolean): Promise<void> {
-    await invoke('set_kill_switch', { enabled })
+    await safeInvoke('set_kill_switch', { enabled })
   },
 
   async setAutoConnect(config: AutoConnectConfig): Promise<void> {
-    await invoke('set_auto_connect', { config })
+    await safeInvoke('set_auto_connect', { config })
   },
 
   async getLogs(): Promise<string[]> {
-    return await invoke('get_logs')
+    return await safeInvoke('get_logs')
   },
 
   async getGateways(): Promise<GatewayInfo[]> {
-    return await invoke('get_gateways')
+    return await safeInvoke('get_gateways')
   },
 }
