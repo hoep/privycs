@@ -96,6 +96,9 @@ type domainRoutingState struct {
 	ipsetToTable map[string]string
 	// ipsetDomains maps ipset name to domain list for proactive re-resolution
 	ipsetDomains map[string][]string
+	// tableExitInfo tracks the exit gateway and veth device per routing table
+	// key: tableStr, value: {gatewayIP, vethDev}
+	tableExitInfo map[string]tableExitEntry
 	// stopChan signals the resolver goroutine to stop
 	stopChan chan struct{}
 	// stopBridgeChan signals the ipset bridge goroutine to stop
@@ -104,11 +107,19 @@ type domainRoutingState struct {
 	bridgeRunning  bool
 }
 
+// tableExitEntry stores the gateway info for a routing table so the health check
+// can recreate the default route if it disappears (veth flap, namespace restart, etc.)
+type tableExitEntry struct {
+	GatewayIP string
+	VethDev   string
+}
+
 var drState = &domainRoutingState{
 	resolvedIPs:    make(map[int]map[string]map[string]bool),
 	ipsetBridgeIPs: make(map[string]map[string]bool),
 	ipsetToTable:   make(map[string]string),
 	ipsetDomains:   make(map[string][]string),
+	tableExitInfo:  make(map[string]tableExitEntry),
 }
 
 // dohProviderIPsFallback is the hardcoded fallback list used only when the
@@ -243,10 +254,24 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 	// Step 1: Ensure routing table is defined in rt_tables
 	w.ensureRoutingTableDefined(table, tableName)
 
-	// Step 2: Setup routing table with default via exit veth gateway
-	if err := w.setupDomainRoutingTable(group, tableStr); err != nil {
-		logger.Error("Failed to setup routing table %s: %v", tableStr, err)
-		result["error"] = fmt.Sprintf("routing table setup failed: %v", err)
+	// Step 2: Setup routing table with default via exit veth gateway.
+	// Retry up to 3 times with increasing delay if the veth device isn't ready yet.
+	// This handles the race between overlay namespace startup and domain routing sync.
+	var setupErr error
+	for attempt := 1; attempt <= 3; attempt++ {
+		setupErr = w.setupDomainRoutingTable(group, tableStr)
+		if setupErr == nil {
+			break
+		}
+		if attempt < 3 && strings.Contains(setupErr.Error(), "does not exist yet") {
+			logger.Warning("Routing table %s setup attempt %d/3 failed (veth not ready), retrying in %ds...",
+				tableStr, attempt, attempt*5)
+			time.Sleep(time.Duration(attempt*5) * time.Second)
+		}
+	}
+	if setupErr != nil {
+		logger.Error("Failed to setup routing table %s after 3 attempts: %v", tableStr, setupErr)
+		result["error"] = fmt.Sprintf("routing table setup failed: %v", setupErr)
 		return result
 	}
 
@@ -827,6 +852,7 @@ func (w *WebSocketAgent) startIpsetBridge(groups []DomainRoutingSyncGroupAgent) 
 // ipsetBridgeLoop periodically scans ipsets and converts entries to ip rules
 func (w *WebSocketAgent) ipsetBridgeLoop(stopChan chan struct{}) {
 	// Run first scan immediately
+	w.ensureRoutingTableDefaultRoutes()
 	w.scanIpsetsAndCreateRules()
 
 	ticker := time.NewTicker(ipsetBridgeScanInterval)
@@ -838,10 +864,57 @@ func (w *WebSocketAgent) ipsetBridgeLoop(stopChan chan struct{}) {
 			logger.Info("ipset-to-iprule bridge stopped")
 			return
 		case <-ticker.C:
+			// Health check: ensure all routing tables still have their default routes.
+			// Default routes can disappear when veths flap, namespaces restart, or
+			// partial table setup fails. Without the default route, all /32 ip rules
+			// are useless because traffic enters the table but has nowhere to go.
+			w.ensureRoutingTableDefaultRoutes()
 			// Proactively resolve domains via dnsmasq to keep ipsets populated
 			// with current CDN IPs (important when clients use external DNS)
 			w.proactiveResolve()
 			w.scanIpsetsAndCreateRules()
+		}
+	}
+}
+
+// ensureRoutingTableDefaultRoutes verifies that every tracked routing table
+// still has a valid default route. If the route is missing (veth flap,
+// namespace restart, partial setup failure), it is recreated automatically.
+// This is the core fix for intermittent domain routing failures.
+func (w *WebSocketAgent) ensureRoutingTableDefaultRoutes() {
+	drState.mu.Lock()
+	tables := make(map[string]tableExitEntry, len(drState.tableExitInfo))
+	for k, v := range drState.tableExitInfo {
+		tables[k] = v
+	}
+	drState.mu.Unlock()
+
+	for tableStr, exit := range tables {
+		// Check if default route exists in this table
+		checkCmd := execCommand("ip", "route", "show", "table", tableStr, "default")
+		output, err := checkCmd.Output()
+		if err != nil || strings.TrimSpace(string(output)) == "" {
+			// Default route is missing — check if veth device still exists
+			linkCmd := execCommand("ip", "link", "show", exit.VethDev)
+			if linkCmd.Run() != nil {
+				// Veth device gone — namespace might be restarting, skip
+				logger.Debug("Table %s: veth %s not present, skipping route repair", tableStr, exit.VethDev)
+				continue
+			}
+
+			// Veth exists but default route is missing — recreate it
+			logger.Warning("Table %s: default route MISSING (via %s dev %s) — repairing",
+				tableStr, exit.GatewayIP, exit.VethDev)
+
+			routeCmd := execCommand("ip", "route", "replace", "default",
+				"via", exit.GatewayIP, "dev", exit.VethDev, "table", tableStr)
+			if out, err := routeCmd.CombinedOutput(); err != nil {
+				logger.Error("Table %s: failed to repair default route: %v (%s)",
+					tableStr, err, strings.TrimSpace(string(out)))
+			} else {
+				logger.Info("Table %s: default route repaired (via %s dev %s)",
+					tableStr, exit.GatewayIP, exit.VethDev)
+			}
 		}
 	}
 }
@@ -1110,7 +1183,19 @@ func (w *WebSocketAgent) setupDomainRoutingTable(group DomainRoutingSyncGroupAge
 		}
 	}
 
-	logger.Info("Setup routing table %s: default via %s dev %s", tableStr, gatewayIP, vethDev)
+	// Verify the default route was actually added
+	verifyCmd := execCommand("ip", "route", "show", "table", tableStr, "default")
+	verifyOut, _ := verifyCmd.Output()
+	if strings.TrimSpace(string(verifyOut)) == "" {
+		return fmt.Errorf("default route verification failed: route not present in table %s after add", tableStr)
+	}
+
+	// Store exit info so the health check can recreate the route if it disappears
+	drState.mu.Lock()
+	drState.tableExitInfo[tableStr] = tableExitEntry{GatewayIP: gatewayIP, VethDev: vethDev}
+	drState.mu.Unlock()
+
+	logger.Info("Setup routing table %s: default via %s dev %s (verified)", tableStr, gatewayIP, vethDev)
 	return nil
 }
 

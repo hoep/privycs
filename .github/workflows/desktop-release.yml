@@ -131,11 +131,25 @@ jobs:
           mkdir -p desktop/src-tauri/binaries
           echo "Downloaded sidecar files:"
           ls -la sidecars-tmp/
-          # Copy all sidecar binaries to the binaries directory
           cp -f sidecars-tmp/privycs-connect-* desktop/src-tauri/binaries/ 2>/dev/null || true
           chmod +x desktop/src-tauri/binaries/* 2>/dev/null || true
-          echo "Binaries in place:"
+          echo "Binaries placed:"
           ls -la desktop/src-tauri/binaries/
+
+      - name: Create universal macOS sidecar via lipo
+        if: runner.os == 'macOS'
+        run: |
+          cd desktop/src-tauri/binaries
+          if [ -f privycs-connect-x86_64-apple-darwin ] && [ -f privycs-connect-aarch64-apple-darwin ]; then
+            lipo -create \
+              privycs-connect-x86_64-apple-darwin \
+              privycs-connect-aarch64-apple-darwin \
+              -output privycs-connect-universal-apple-darwin
+            chmod +x privycs-connect-universal-apple-darwin
+            echo "Created universal macOS sidecar via lipo"
+          fi
+          echo "Binaries in place:"
+          ls -la
 
       - name: Convert version to semver for Tauri
         shell: bash
@@ -173,6 +187,13 @@ jobs:
           projectPath: desktop
           tauriScript: npx tauri
           args: ${{ matrix.tauri_args }}
+          # Do not create a GitHub release here — we do it in the release job
+          tagName: ""
+          releaseName: ""
+          releaseBody: ""
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: false
 
       - name: Find and upload desktop artifacts
         uses: actions/upload-artifact@v4
