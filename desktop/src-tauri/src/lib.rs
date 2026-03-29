@@ -280,5 +280,10 @@ pub fn run() {
             get_gateways,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Privycs VPN");
+        .unwrap_or_else(|e| {
+            let msg = format!("Tauri failed to start: {}", e);
+            let log_path = std::env::temp_dir().join("privycs-vpn-startup.log");
+            let _ = std::fs::write(&log_path, &msg);
+            eprintln!("{}", msg);
+        });
 }
