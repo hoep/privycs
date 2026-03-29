@@ -121,7 +121,7 @@ jobs:
       - name: Download sidecar artifacts
         uses: actions/download-artifact@v4
         with:
-          path: /tmp/sidecars
+          path: sidecars-tmp
           pattern: sidecar-*
           merge-multiple: true
 
@@ -130,9 +130,9 @@ jobs:
         run: |
           mkdir -p desktop/src-tauri/binaries
           echo "Downloaded sidecar files:"
-          ls -la /tmp/sidecars/
+          ls -la sidecars-tmp/
           # Copy all sidecar binaries to the binaries directory
-          cp -f /tmp/sidecars/privycs-connect-* desktop/src-tauri/binaries/ 2>/dev/null || true
+          cp -f sidecars-tmp/privycs-connect-* desktop/src-tauri/binaries/ 2>/dev/null || true
           chmod +x desktop/src-tauri/binaries/* 2>/dev/null || true
           echo "Binaries in place:"
           ls -la desktop/src-tauri/binaries/
