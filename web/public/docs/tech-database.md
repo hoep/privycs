@@ -12,20 +12,8 @@ Privycs uses **PostgreSQL 16+** with **pg_cron** for scheduled jobs. The schema 
 
 ## Aggregation Pipeline
 
-```
-Raw Data (6-24h retention)
-    | SUM counters, AVG gauges, MAX peaks
-    v
-1-Minute Buckets (7 days)
-    |
-    v
-5-Minute Buckets (30 days)
-    |
-    v
-Hourly Buckets (365 days)
-    |
-    v
-Cleanup (expired data deleted by pg_cron)
+```mermaid
+aggregation-pipeline
 ```
 
 ### Metrics Tables

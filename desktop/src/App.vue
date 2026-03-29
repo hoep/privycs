@@ -57,14 +57,28 @@ const navItems = [
   { path: '/logs', label: 'Logs', icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' },
 ]
 
+let daemonAvailable = false
+let consecutiveFailures = 0
+
+const daemonNotice = ref('')
+
 async function fetchStatus() {
   try {
     status.value = await daemon.getStatus()
+    daemonAvailable = true
+    consecutiveFailures = 0
     if (!status.value?.enrolled && router.currentRoute.value.path !== '/enrollment') {
       router.push('/enrollment')
     }
   } catch {
-    // Daemon not running or not enrolled — show enrollment screen
+    daemonAvailable = false
+    consecutiveFailures++
+    // After 2 failures, stop polling aggressively — daemon is not running
+    if (consecutiveFailures >= 2 && pollInterval) {
+      clearInterval(pollInterval)
+      // Poll very slowly when daemon is down (every 30s instead of 3s)
+      pollInterval = window.setInterval(fetchStatus, 30000)
+    }
     if (router.currentRoute.value.path !== '/enrollment') {
       router.push('/enrollment')
     }

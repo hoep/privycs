@@ -28,6 +28,54 @@ func cmdDaemonStart(args []string) {
 	}
 }
 
+// cmdDaemonService manages the daemon system service (install/uninstall/start/stop)
+func cmdDaemonService(args []string) {
+	if len(args) < 1 {
+		fmt.Fprintf(os.Stderr, "Usage: sudo privycs-connect daemon-service <install|uninstall|start|stop|status>\n")
+		fmt.Fprintf(os.Stderr, "\nActions:\n")
+		fmt.Fprintf(os.Stderr, "  install   Install daemon as system service (auto-starts on boot)\n")
+		fmt.Fprintf(os.Stderr, "  uninstall Remove daemon system service\n")
+		fmt.Fprintf(os.Stderr, "  start     Start the daemon service\n")
+		fmt.Fprintf(os.Stderr, "  stop      Stop the daemon service\n")
+		fmt.Fprintf(os.Stderr, "  status    Check if daemon service is running\n")
+		os.Exit(1)
+	}
+
+	log := NewLogger(false)
+	action := args[0]
+
+	var err error
+	switch action {
+	case "install":
+		err = daemonServiceInstall(log)
+		if err == nil {
+			// Auto-start after install
+			daemonServiceStart(log)
+		}
+	case "uninstall":
+		err = daemonServiceUninstall(log)
+	case "start":
+		err = daemonServiceStart(log)
+	case "stop":
+		err = daemonServiceStop(log)
+	case "status":
+		if daemonServiceStatus(log) {
+			fmt.Println("Daemon service: running")
+		} else {
+			fmt.Println("Daemon service: not running")
+		}
+		return
+	default:
+		fmt.Fprintf(os.Stderr, "Unknown action: %s\n", action)
+		os.Exit(1)
+	}
+
+	if err != nil {
+		log.Error("%v", err)
+		os.Exit(1)
+	}
+}
+
 // cmdIPC sends a command to the running daemon via IPC
 func cmdIPC(args []string) {
 	if len(args) < 1 {

@@ -148,17 +148,8 @@ Privycs uses a **4-tier aggregation pipeline** to balance storage efficiency wit
 
 ### How It Works
 
-```
-Raw Data (high detail, short retention)
-    | Aggregation: SUM counters, AVG gauges, MAX peaks
-    v
-1-Minute Buckets (medium detail)
-    |
-    v
-5-Minute Buckets (lower detail)
-    |
-    v
-Hourly Buckets (trends only, long retention)
+```mermaid
+aggregation-pipeline
 ```
 
 ### Default Retention (Balanced Preset)

@@ -64,6 +64,8 @@ func main() {
 		cmdUpdate(cmdArgs)
 	case "daemon":
 		cmdDaemonStart(cmdArgs)
+	case "daemon-service":
+		cmdDaemonService(cmdArgs)
 	case "ipc":
 		cmdIPC(cmdArgs)
 	default:
@@ -85,6 +87,7 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  privycs-connect proxy [flags]                      Run as NAT traversal proxy (advanced)\n")
 	fmt.Fprintf(os.Stderr, "  sudo privycs-connect update                         Check for and install updates\n")
 	fmt.Fprintf(os.Stderr, "  sudo privycs-connect daemon                         Run as background daemon (for GUI)\n")
+	fmt.Fprintf(os.Stderr, "  sudo privycs-connect daemon-service <action>        Manage daemon system service\n")
 	fmt.Fprintf(os.Stderr, "  privycs-connect ipc <json>                          Send IPC command to daemon\n")
 	fmt.Fprintf(os.Stderr, "  privycs-connect version                            Show version\n")
 	fmt.Fprintf(os.Stderr, "\nGlobal flags:\n")

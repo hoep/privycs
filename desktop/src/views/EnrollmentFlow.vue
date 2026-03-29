@@ -133,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { daemon } from '@/services/daemon'
 
@@ -154,6 +154,17 @@ const loadedConfigType = ref<'wireguard' | 'openvpn'>('wireguard')
 const parsedWgConfig = ref<{ address?: string; endpoint?: string; dns?: string; allowedIPs?: string } | null>(null)
 const parsedOvpnConfig = ref<{ remote?: string; protocol?: string } | null>(null)
 const applying = ref(false)
+
+// Prevent Tauri/WebView2 from intercepting drag events globally
+function preventDefaultDrag(e: DragEvent) { e.preventDefault() }
+onMounted(() => {
+  document.addEventListener('dragover', preventDefaultDrag)
+  document.addEventListener('drop', preventDefaultDrag)
+})
+onUnmounted(() => {
+  document.removeEventListener('dragover', preventDefaultDrag)
+  document.removeEventListener('drop', preventDefaultDrag)
+})
 
 const tabs = [
   { id: 'token', label: 'Token' },
@@ -265,12 +276,24 @@ async function applyConfig() {
   success.value = ''
 
   try {
+    // Try sending to daemon first
     await daemon.importConfig(loadedConfigType.value, loadedConfig.value, loadedFileName.value)
-    success.value = `${loadedFileName.value} imported successfully`
+    success.value = `${loadedFileName.value} imported and ready to connect`
     setTimeout(() => router.push('/connection'), 1500)
-  } catch (e: any) {
-    // Daemon might not be running — that's expected on first setup
-    error.value = `Daemon not running. Install and start the daemon first, then import the config.`
+  } catch {
+    // Daemon not running — save config locally via localStorage
+    try {
+      localStorage.setItem('privycs_vpn_config', JSON.stringify({
+        protocol: loadedConfigType.value,
+        content: loadedConfig.value,
+        filename: loadedFileName.value,
+        importedAt: new Date().toISOString(),
+      }))
+      success.value = `${loadedFileName.value} saved locally. Start the VPN daemon to connect.`
+      setTimeout(() => router.push('/connection'), 2000)
+    } catch (storageErr: any) {
+      error.value = 'Failed to save config: ' + (storageErr?.message || 'unknown error')
+    }
   } finally {
     applying.value = false
   }

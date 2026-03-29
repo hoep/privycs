@@ -55,15 +55,8 @@ Manage user accounts with multiple authentication methods (password, OAuth, WebA
 
 ## How It Works
 
-```
-Your Browser
-    |
-    v
-Privycs Gateway (web UI + API + WebSocket hub)
-    |               |              |
-    v               v              v
-Agent Site A    Agent Site B    Agent Site C
-(WireGuard)     (OpenVPN)      (IPSec)
+```mermaid
+system-overview
 ```
 
 1. **Gateway**: Central server running the web interface, API, and database (PostgreSQL)
