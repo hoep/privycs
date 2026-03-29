@@ -1,5 +1,4 @@
 {
-  "$schema": "https://raw.githubusercontent.com/nicegui/nicegui-tauri/main/tauri.conf.schema.json",
   "productName": "Privycs VPN",
   "version": "0.7.7",
   "identifier": "com.privycs.vpn",
@@ -23,18 +22,13 @@
         "center": true
       }
     ],
-    "trayIcon": {
-      "iconPath": "icons/tray-icon.png",
-      "iconAsTemplate": true,
-      "tooltip": "Privycs VPN"
-    },
     "security": {
-      "csp": "default-src 'self' 'unsafe-inline' 'unsafe-eval'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: https:; connect-src 'self' ipc: http://ipc.localhost https: wss:"
+      "csp": "default-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: https:; connect-src 'self' ipc: http://ipc.localhost https: wss:"
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage", "dmg", "msi"],
+    "targets": ["deb", "appimage", "msi"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -53,15 +47,10 @@
       }
     },
     "macOS": {
-      "minimumSystemVersion": "10.15",
-      "signingIdentity": null,
-      "providerShortName": null,
-      "entitlements": null
+      "minimumSystemVersion": "10.15"
     },
     "windows": {
-      "certificateThumbprint": null,
-      "digestAlgorithm": "sha256",
-      "timestampUrl": ""
+      "digestAlgorithm": "sha256"
     },
     "externalBin": ["binaries/privycs-connect"],
     "resources": []
@@ -77,9 +66,6 @@
           "sidecar": true
         }
       ]
-    },
-    "autostart": {
-      "macOSExtraArgv": ["--hidden"]
     }
   }
 }

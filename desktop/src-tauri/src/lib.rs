@@ -1,17 +1,13 @@
 // ============================================================================
 // Privycs VPN Desktop Client - Tauri 2.0 Shell
 // ============================================================================
-// Manages system tray, autostart, and Go daemon lifecycle.
+// Manages window, optional system tray, and Go daemon lifecycle.
 // Communicates with privycs-connect daemon via JSON IPC.
 
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Write};
 use std::sync::Mutex;
-use tauri::{
-    menu::{Menu, MenuItem},
-    tray::TrayIconBuilder,
-    Emitter, Manager, State,
-};
+use tauri::{Manager, State};
 
 // ============================================================================
 // IPC Types — mirror the Go daemon's JSON protocol
@@ -266,54 +262,10 @@ fn get_gateways(state: State<AppState>) -> Result<serde_json::Value, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec!["--hidden"]),
-        ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
         .manage(AppState {
             daemon: Mutex::new(DaemonConnection::new()),
-        })
-        .setup(|app| {
-            // Create system tray
-            let quit = MenuItem::with_id(app, "quit", "Quit Privycs VPN", true, None::<&str>)?;
-            let show = MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?;
-            let connect = MenuItem::with_id(app, "connect", "Connect", true, None::<&str>)?;
-            let disconnect =
-                MenuItem::with_id(app, "disconnect", "Disconnect", true, None::<&str>)?;
-
-            let menu = Menu::with_items(app, &[&show, &connect, &disconnect, &quit])?;
-
-            let _tray = TrayIconBuilder::new()
-                .menu(&menu)
-                .tooltip("Privycs VPN - Disconnected")
-                .on_menu_event(move |app, event| match event.id().as_ref() {
-                    "quit" => {
-                        app.exit(0);
-                    }
-                    "show" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
-                    }
-                    "connect" => {
-                        // Trigger connect via frontend event
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("tray-connect", ());
-                        }
-                    }
-                    "disconnect" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.emit("tray-disconnect", ());
-                        }
-                    }
-                    _ => {}
-                })
-                .build(app)?;
-
-            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             daemon_status,
