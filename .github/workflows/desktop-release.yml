@@ -219,7 +219,7 @@ jobs:
             desktop/src-tauri/target/**/bundle/msi/*.msi
           if-no-files-found: warn
 
-  # Step 3: Attach desktop artifacts to the existing GitHub Release
+  # Step 3: Attach desktop artifacts to the GoReleaser release
   release:
     needs: build-desktop
     runs-on: ubuntu-latest
@@ -235,12 +235,65 @@ jobs:
       - name: List artifacts
         run: find artifacts -type f 2>/dev/null | sort || echo "No artifacts found"
 
-      - name: Upload to GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            artifacts/**/*.deb
-            artifacts/**/*.AppImage
-            artifacts/**/*.tar.gz
-            artifacts/**/*.msi
-          fail_on_unmatched_files: false
+      - name: Find GoReleaser release and upload desktop assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ORIGINAL_TAG=${GITHUB_REF_NAME}
+          echo "Original tag: $ORIGINAL_TAG"
+
+          # GoReleaser converts 4-component versions: v0.7.7.9 -> v0.7.7+9
+          VERSION_NO_V=${ORIGINAL_TAG#v}
+          if [[ ${VERSION_NO_V} =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then
+            GORELEASER_TAG="v${BASH_REMATCH[1]}+${BASH_REMATCH[2]}"
+          else
+            GORELEASER_TAG="$ORIGINAL_TAG"
+          fi
+          echo "GoReleaser tag: $GORELEASER_TAG"
+
+          # Wait for GoReleaser release to exist (it runs in parallel)
+          for i in 1 2 3 4 5 6; do
+            if gh release view "$GORELEASER_TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+              echo "GoReleaser release found: $GORELEASER_TAG"
+              break
+            fi
+            echo "Waiting for GoReleaser release ($i/6)..."
+            sleep 30
+          done
+
+          # Upload desktop artifacts to the GoReleaser release
+          UPLOAD_TAG="$GORELEASER_TAG"
+          if ! gh release view "$UPLOAD_TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            echo "GoReleaser release not found, using original tag"
+            UPLOAD_TAG="$ORIGINAL_TAG"
+            # Create release if it doesn't exist
+            gh release create "$UPLOAD_TAG" --repo ${{ github.repository }} \
+              --title "$UPLOAD_TAG" --generate-notes 2>/dev/null || true
+          fi
+
+          echo "Uploading desktop assets to release: $UPLOAD_TAG"
+          find artifacts -type f \( -name "*.deb" -o -name "*.AppImage" -o -name "*.tar.gz" -o -name "*.msi" \) | while read f; do
+            echo "  Uploading: $(basename $f)"
+            gh release upload "$UPLOAD_TAG" "$f" --repo ${{ github.repository }} --clobber || true
+          done
+
+          echo "Desktop assets uploaded to release $UPLOAD_TAG"
+
+      - name: Delete duplicate desktop-only release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # If softprops created a separate release with the original tag, delete it
+          # to avoid duplicate releases
+          ORIGINAL_TAG=${GITHUB_REF_NAME}
+          VERSION_NO_V=${ORIGINAL_TAG#v}
+          if [[ ${VERSION_NO_V} =~ ^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$ ]]; then
+            GORELEASER_TAG="v${BASH_REMATCH[1]}+${BASH_REMATCH[2]}"
+            if [ "$GORELEASER_TAG" != "$ORIGINAL_TAG" ]; then
+              # Check if original-tag release exists AND is different from GoReleaser
+              if gh release view "$ORIGINAL_TAG" --repo ${{ github.repository }} >/dev/null 2>&1; then
+                echo "Deleting duplicate release: $ORIGINAL_TAG (assets are in $GORELEASER_TAG)"
+                gh release delete "$ORIGINAL_TAG" --repo ${{ github.repository }} --yes 2>/dev/null || true
+              fi
+            fi
+          fi
