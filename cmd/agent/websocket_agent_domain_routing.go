@@ -770,8 +770,15 @@ func (w *WebSocketAgent) configureDnsmasqIpsets(groups []DomainRoutingSyncGroupA
 			// Forward domain routing domains to public DNS to bypass upstream sinkholing
 			dnsmasqConf.WriteString(fmt.Sprintf("server=%s/%s\n",
 				strings.Join(domainParts, ""), publicDNS))
-			dnsmasqConf.WriteString(fmt.Sprintf("ipset=%s/%s\n\n",
+			dnsmasqConf.WriteString(fmt.Sprintf("ipset=%s/%s\n",
 				strings.Join(domainParts, ""), ipsetName))
+			// Block IPv6 (AAAA) responses for routed domains. Without this, clients
+			// prefer IPv6 which bypasses our IPv4-only ip rules, causing traffic to
+			// exit via the server's own IPv6 address instead of the VPN exit point.
+			// Cloudflare, Akamai, and other CDNs all have AAAA records that would
+			// bypass domain routing entirely.
+			dnsmasqConf.WriteString(fmt.Sprintf("address=%s/::\n\n",
+				strings.Join(domainParts, "")))
 			activeGroups++
 
 			// Register bridge mapping and domain list for proactive re-resolution
