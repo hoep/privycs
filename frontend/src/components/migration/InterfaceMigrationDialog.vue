@@ -170,7 +170,7 @@ function close() {
 
 const selectedAgentName = computed(() => {
   const agent = agents.value.find(a => a.id === selectedAgent.value)
-  return agent?.hostname || agent?.id || selectedAgent.value
+  return agent?.id || selectedAgent.value
 })
 
 const modeOptions = [
@@ -257,7 +257,7 @@ const statusColor = computed(() => {
                           :class="active ? 'bg-primary-50 dark:bg-primary-900/20 text-text' : 'text-text'">
                           <div class="flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full flex-shrink-0" :class="agent.authenticated ? 'bg-success-500' : 'bg-error-500'" />
-                            <span class="truncate text-sm" :class="selected ? 'font-semibold' : 'font-normal'">{{ agent.hostname || agent.id }}</span>
+                            <span class="truncate text-sm" :class="selected ? 'font-semibold' : 'font-normal'">{{ agent.id }}</span>
                             <span class="text-xs text-text-tertiary ml-auto">{{ agent.version }}</span>
                           </div>
                           <p class="text-xs text-text-tertiary mt-0.5 ml-4">{{ agent.location || agent.id }}</p>

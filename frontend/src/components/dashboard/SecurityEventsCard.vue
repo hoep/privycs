@@ -180,7 +180,7 @@ async function loadEvents() {
             reason: d.scenario || d.reason || d.decision_type || 'Security event',
             severity: mapSeverity(d),
             timestamp: d.created_at || d.timestamp,
-            agent_name: agent.hostname || agent.id,
+            agent_name: agent.id,
           })
         }
       } catch { /* skip */ }

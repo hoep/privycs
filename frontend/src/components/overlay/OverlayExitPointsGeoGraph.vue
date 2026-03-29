@@ -610,7 +610,7 @@ const renderChart = async () => {
               <span>${p.city || ''} ${p.country || ''} ${p.country_code ? '(' + p.country_code + ')' : ''}</span>
             </div>
             <div style="font-size: 11px; color: ${secondaryText}; margin-bottom: 4px;">
-              <span style="font-weight: 500;">Agent:</span> ${p.agent_hostname || p.agent_id || 'Unknown'}
+              <span style="font-weight: 500;">Agent:</span> ${p.agent_id || 'Unknown'}
             </div>
             <div style="font-size: 10px; color: ${secondaryText}; font-family: monospace; margin-bottom: 4px;">
               IP: ${p.agent_ip || 'N/A'}

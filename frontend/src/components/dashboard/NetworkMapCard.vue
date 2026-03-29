@@ -63,7 +63,7 @@ async function loadData() {
 
     sites.value = data.map(s => ({
       id: s.id,
-      name: s.hostname || s.id,
+      name: s.id,
       ip: s.ip,
       lat: s.lat || 0,
       lon: s.lon || 0,

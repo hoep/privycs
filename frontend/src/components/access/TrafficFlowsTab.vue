@@ -95,7 +95,7 @@
                   <button @click="filters.agent_id = a.agent_id; fetchData()"
                     :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
                     <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                    {{ a.hostname || a.agent_id }}
+                    {{ a.agent_id }}
                   </button>
                 </MenuItem>
               </div>
@@ -448,7 +448,7 @@ watch(sortColumn, () => { currentPage.value = 1 })
 const selectedAgentLabel = computed(() => {
   if (!filters.value.agent_id) return 'All Agents'
   const agent = agents.value.find(a => a.agent_id === filters.value.agent_id)
-  return agent?.hostname || filters.value.agent_id
+  return agent?.agent_id || filters.value.agent_id
 })
 
 // --- Formatting ---
@@ -473,7 +473,7 @@ const formatFlowTime = (t: string) => {
 
 const getAgentName = (agentId: string) => {
   const agent = agents.value.find(a => a.agent_id === agentId)
-  return agent?.hostname || agentId
+  return agent?.agent_id || agentId
 }
 
 const destBarWidth = (dest: TopDestination) => {

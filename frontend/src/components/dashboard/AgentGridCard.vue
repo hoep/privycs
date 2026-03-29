@@ -28,7 +28,7 @@
             class="h-2 w-2 rounded-full"
             :class="agent.status === 'connected' ? 'bg-emerald-500' : 'bg-red-500'"
           />
-          <span class="text-sm font-medium text-text truncate">{{ agent.hostname || agent.name || agent.id }}</span>
+          <span class="text-sm font-medium text-text truncate">{{ agent.id }}</span>
         </div>
         <div class="grid grid-cols-3 gap-2 text-xs text-text-secondary">
           <div>
@@ -81,7 +81,7 @@ async function loadAgents() {
         const match = props.recentServers.find(s => s.id === agent.id)
         return {
           id: agent.id,
-          hostname: agent.hostname || agent.id,
+          hostname: agent.id,
           status: agent.authenticated ? 'connected' : 'disconnected',
           cpu: match?.load ?? null,
           memory: null, // not available in recentServers

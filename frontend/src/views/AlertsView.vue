@@ -73,7 +73,7 @@
                     <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
                       <button @click="selectedAgentId = agent.id; currentPage = 1"
                         :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
-                        {{ agent.hostname || agent.id }}
+                        {{ agent.id }}
                       </button>
                     </MenuItem>
                   </div>

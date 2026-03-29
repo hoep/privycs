@@ -38,7 +38,7 @@
                 <MenuButton class="inline-flex w-full justify-between rounded-lg bg-surface px-4 py-2.5 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary transition-colors">
                   <div class="flex items-center space-x-2">
                     <span class="w-2 h-2 rounded-full bg-success-500"></span>
-                    <span>{{ selectedAgentA?.hostname || selectedAgentA?.agent_id || 'Select agent...' }}</span>
+                    <span>{{ selectedAgentA?.agent_id || 'Select agent...' }}</span>
                   </div>
                   <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                 </MenuButton>
@@ -50,7 +50,7 @@
                           :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center justify-between px-4 py-2 text-sm w-full text-left']">
                           <div class="flex items-center space-x-2">
                             <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'h-4 w-4']" />
-                            <span class="font-medium">{{ agent.hostname || agent.agent_id }}</span>
+                            <span class="font-medium">{{ agent.agent_id }}</span>
                           </div>
                           <span class="text-xs text-text-tertiary font-mono">{{ agent.public_ip }}</span>
                         </button>
@@ -69,7 +69,7 @@
                 <MenuButton class="inline-flex w-full justify-between rounded-lg bg-surface px-4 py-2.5 text-sm font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary transition-colors">
                   <div class="flex items-center space-x-2">
                     <span class="w-2 h-2 rounded-full bg-success-500"></span>
-                    <span>{{ selectedAgentB?.hostname || selectedAgentB?.agent_id || 'Select agent...' }}</span>
+                    <span>{{ selectedAgentB?.agent_id || 'Select agent...' }}</span>
                   </div>
                   <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
                 </MenuButton>
@@ -81,7 +81,7 @@
                           :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center justify-between px-4 py-2 text-sm w-full text-left']">
                           <div class="flex items-center space-x-2">
                             <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'h-4 w-4']" />
-                            <span class="font-medium">{{ agent.hostname || agent.agent_id }}</span>
+                            <span class="font-medium">{{ agent.agent_id }}</span>
                           </div>
                           <span class="text-xs text-text-tertiary font-mono">{{ agent.public_ip }}</span>
                         </button>

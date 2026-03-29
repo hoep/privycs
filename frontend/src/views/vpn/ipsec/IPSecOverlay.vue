@@ -831,7 +831,7 @@
                     <select v-model="newClient.interface_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background">
                       <option value="">Select interface...</option>
                       <option v-for="iface in clientInterfaces" :key="iface.id" :value="iface.id">
-                        {{ iface.interface_name }} ({{ iface.agent_hostname || iface.agent_id }})
+                        {{ iface.interface_name }} ({{ iface.agent_id }})
                       </option>
                     </select>
                     <p v-if="clientInterfaces.length === 0" class="mt-1 text-xs text-warning-600">No overlay_clients interfaces found. Create one first via IPSec Interfaces.</p>

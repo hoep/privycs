@@ -367,7 +367,7 @@ async function loadAllAgentsRanking() {
     // Keep original status (optimal, good, degraded, unavailable) for correct badge colors
     agents.value = allAgentsRanking.value.map(agent => ({
       agent_id: agent.agent_id,
-      hostname: agent.hostname,
+      hostname: agent.id,
       status: agent.status || 'unknown'
     }))
     console.log('SiteHealth - mapped agents for dropdown:', agents.value)
