@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -27,7 +29,24 @@ func NewWireGuardProtocol(confPath, ifaceName string, log *Logger) *WireGuardPro
 func (w *WireGuardProtocol) Name() string { return "wireguard" }
 
 func (w *WireGuardProtocol) IsAvailable() bool {
-	// Check if wg-quick is available
+	// On Windows: check for wireguard.exe (wg-quick doesn't exist)
+	// On Unix: check for wg-quick
+	if runtime.GOOS == "windows" {
+		_, _, err := execSimple("where", "wireguard.exe")
+		if err == nil {
+			return true
+		}
+		// Check common install paths
+		for _, p := range []string{
+			`C:\Program Files\WireGuard\wireguard.exe`,
+			`C:\Program Files (x86)\WireGuard\wireguard.exe`,
+		} {
+			if _, err := os.Stat(p); err == nil {
+				return true
+			}
+		}
+		return false
+	}
 	_, _, err := execSimple("which", "wg-quick")
 	return err == nil
 }

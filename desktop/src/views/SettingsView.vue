@@ -1,5 +1,5 @@
 <template>
-  <div class="p-4">
+  <div class="p-4 overflow-y-auto max-h-[calc(100vh-8rem)]">
     <h2 class="text-sm font-semibold text-gray-300 mb-4">Settings</h2>
 
     <div class="space-y-4">

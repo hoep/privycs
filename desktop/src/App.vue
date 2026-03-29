@@ -62,24 +62,27 @@ let consecutiveFailures = 0
 
 const daemonNotice = ref('')
 
+function hasLocalConfig(): boolean {
+  return !!localStorage.getItem('privycs_vpn_config')
+}
+
 async function fetchStatus() {
   try {
     status.value = await daemon.getStatus()
     daemonAvailable = true
     consecutiveFailures = 0
-    if (!status.value?.enrolled && router.currentRoute.value.path !== '/enrollment') {
+    if (!status.value?.enrolled && !hasLocalConfig() && router.currentRoute.value.path !== '/enrollment') {
       router.push('/enrollment')
     }
   } catch {
     daemonAvailable = false
     consecutiveFailures++
-    // After 2 failures, stop polling aggressively — daemon is not running
     if (consecutiveFailures >= 2 && pollInterval) {
       clearInterval(pollInterval)
-      // Poll very slowly when daemon is down (every 30s instead of 3s)
       pollInterval = window.setInterval(fetchStatus, 30000)
     }
-    if (router.currentRoute.value.path !== '/enrollment') {
+    // Only redirect to enrollment if no local config exists
+    if (!hasLocalConfig() && router.currentRoute.value.path !== '/enrollment') {
       router.push('/enrollment')
     }
   }
