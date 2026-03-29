@@ -1277,7 +1277,7 @@ const updateServerListFromMetrics = (newMetrics: any) => {
   }
 
   // Update existing server with hybrid data (Agent VPN data + Gateway system data)
-  const server = recentServers.value.find(s => s.id.includes('privycs-dev') || s.name.includes('privycs-dev'))
+  const server = recentServers.value.find(s => s.is_system_agent || s.id === 'system-agent')
   if (server) {
     server.status = 'online' // If we're getting metrics, server is online
 
@@ -1562,9 +1562,9 @@ const loadServersData = async () => {
       const vpnConnections = wgClients + ovpnClients + wgExits + ovpnExits
 
       recentServers.value = [{
-        id: 'privycs-dev',
-        name: 'privycs-dev',
-        location: 'Development Server',
+        id: 'system-agent',
+        name: 'System Agent',
+        location: 'Local',
         status: 'online',
         users: vpnConnections,
         load: Math.round(currentMetrics.value.system.cpu_usage || 0),

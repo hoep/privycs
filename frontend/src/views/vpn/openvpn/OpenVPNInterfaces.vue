@@ -1705,7 +1705,7 @@ const loadAgents = async () => {
   } catch (error) {
     console.error('Failed to load agents:', error)
     // Fallback agent
-    agents.value = [{ id: 'agent-privycs-dev', name: 'agent-privycs-dev', status: 'connected', dns: '8.8.8.8, 8.8.4.4' }]
+    agents.value = [{ id: 'unknown', name: 'Loading...', status: 'unknown' }]
   } finally {
     loadingAgents.value = false
   }

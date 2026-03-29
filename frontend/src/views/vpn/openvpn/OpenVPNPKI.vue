@@ -753,12 +753,12 @@ const loadAvailableAgents = async () => {
 
     // If no agents, add default
     if (availableAgents.value.length === 0) {
-      availableAgents.value = ['agent-privycs-dev']
+      availableAgents.value = []
     }
   } catch (error) {
     console.error('Failed to load agents:', error)
     // Fallback to default agent
-    availableAgents.value = ['agent-privycs-dev']
+    availableAgents.value = []
   }
 }
 

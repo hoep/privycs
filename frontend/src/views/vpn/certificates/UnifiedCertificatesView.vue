@@ -1694,11 +1694,11 @@ const loadAgents = async () => {
     const agents = response.agents || response || []
     availableAgents.value = agents.map(a => a.id || a.agent_id).filter(Boolean)
     if (availableAgents.value.length === 0) {
-      availableAgents.value = ['agent-privycs-dev']
+      availableAgents.value = []
     }
   } catch (error) {
     console.error('Failed to load agents:', error)
-    availableAgents.value = ['agent-privycs-dev']
+    availableAgents.value = []
   }
 }
 

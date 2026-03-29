@@ -1117,7 +1117,7 @@ onMounted(async () => {
   } catch (error) {
     console.error('Failed to load agents:', error)
     // Fallback agent
-    agents.value = [{ id: 'agent-privycs-dev', name: 'agent-privycs-dev', status: 'connected' }]
+    agents.value = [{ id: 'unknown', name: 'Loading...', status: 'unknown' }]
   }
 })
 </script>
