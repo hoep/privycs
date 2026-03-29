@@ -249,6 +249,76 @@ fn import_config(
 }
 
 #[tauri::command]
+fn install_daemon_service() -> Result<String, String> {
+    let sidecar = find_sidecar_path();
+    if sidecar.is_empty() {
+        return Err("privycs-connect binary not found".to_string());
+    }
+
+    #[cfg(windows)]
+    {
+        let output = std::process::Command::new("powershell")
+            .args([
+                "-Command",
+                &format!(
+                    "Start-Process -FilePath '{}' -ArgumentList 'daemon-service','install' -Verb RunAs -Wait -WindowStyle Hidden",
+                    sidecar
+                ),
+            ])
+            .output()
+            .map_err(|e| format!("Failed to run installer: {}", e))?;
+        return Ok(format!(
+            "Service install triggered (exit: {})",
+            output.status
+        ));
+    }
+
+    #[cfg(unix)]
+    {
+        let output = std::process::Command::new(&sidecar)
+            .args(["daemon-service", "install"])
+            .output()
+            .map_err(|e| format!("Failed to run installer: {}", e))?;
+        return Ok(String::from_utf8_lossy(&output.stdout).to_string());
+    }
+}
+
+#[tauri::command]
+fn uninstall_daemon_service() -> Result<String, String> {
+    let sidecar = find_sidecar_path();
+    if sidecar.is_empty() {
+        return Err("privycs-connect binary not found".to_string());
+    }
+
+    #[cfg(windows)]
+    {
+        let output = std::process::Command::new("powershell")
+            .args([
+                "-Command",
+                &format!(
+                    "Start-Process -FilePath '{}' -ArgumentList 'daemon-service','uninstall' -Verb RunAs -Wait -WindowStyle Hidden",
+                    sidecar
+                ),
+            ])
+            .output()
+            .map_err(|e| format!("Failed to run uninstaller: {}", e))?;
+        return Ok(format!(
+            "Service uninstall triggered (exit: {})",
+            output.status
+        ));
+    }
+
+    #[cfg(unix)]
+    {
+        let output = std::process::Command::new(&sidecar)
+            .args(["daemon-service", "uninstall"])
+            .output()
+            .map_err(|e| format!("Failed to run uninstaller: {}", e))?;
+        return Ok(String::from_utf8_lossy(&output.stdout).to_string());
+    }
+}
+
+#[tauri::command]
 fn read_dropped_file(path: String) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("Failed to read file: {}", e))
 }
@@ -284,6 +354,87 @@ fn get_gateways(state: State<AppState>) -> Result<serde_json::Value, String> {
 }
 
 // ============================================================================
+// Daemon Service Auto-Install
+// ============================================================================
+
+fn auto_install_daemon_service() {
+    // Check if daemon is already reachable
+    let conn = DaemonConnection::new();
+    let req = IPCRequest {
+        command: "status".to_string(),
+        params: None,
+    };
+    if conn.send_command(&req).is_ok() {
+        return; // Daemon already running
+    }
+
+    // Find the sidecar binary path
+    let sidecar = find_sidecar_path();
+    if sidecar.is_empty() {
+        return;
+    }
+
+    // Try to install and start the daemon service
+    // On Windows: uses "sc create" which needs admin — use runas to elevate
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("powershell")
+            .args([
+                "-Command",
+                &format!(
+                    "Start-Process -FilePath '{}' -ArgumentList 'daemon-service','install' -Verb RunAs -Wait -WindowStyle Hidden",
+                    sidecar
+                ),
+            ])
+            .spawn();
+    }
+
+    // On Unix: try direct install (may need sudo — skip if not root)
+    #[cfg(unix)]
+    {
+        let _ = std::process::Command::new(&sidecar)
+            .args(["daemon-service", "install"])
+            .spawn();
+    }
+}
+
+fn find_sidecar_path() -> String {
+    // Look for privycs-connect next to our executable
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let candidates = [
+                dir.join("privycs-connect.exe"),
+                dir.join("privycs-connect"),
+            ];
+            for c in &candidates {
+                if c.exists() {
+                    return c.to_string_lossy().to_string();
+                }
+            }
+        }
+    }
+
+    // Fallback: common install paths
+    #[cfg(windows)]
+    {
+        let path = r"C:\Program Files\Privycs VPN\privycs-connect.exe";
+        if std::path::Path::new(path).exists() {
+            return path.to_string();
+        }
+    }
+
+    #[cfg(unix)]
+    {
+        let path = "/usr/local/bin/privycs-connect";
+        if std::path::Path::new(path).exists() {
+            return path.to_string();
+        }
+    }
+
+    String::new()
+}
+
+// ============================================================================
 // App Setup
 // ============================================================================
 
@@ -296,6 +447,13 @@ pub fn run() {
         .manage(AppState {
             daemon: Mutex::new(DaemonConnection::new()),
         })
+        .setup(|_app| {
+            // Auto-install daemon service on first run
+            std::thread::spawn(|| {
+                auto_install_daemon_service();
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             daemon_status,
             vpn_connect,
@@ -306,6 +464,8 @@ pub fn run() {
             set_kill_switch,
             set_auto_connect,
             import_config,
+            install_daemon_service,
+            uninstall_daemon_service,
             read_dropped_file,
             get_logs,
             get_gateways,

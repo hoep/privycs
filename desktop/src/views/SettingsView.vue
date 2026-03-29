@@ -90,6 +90,22 @@
         </div>
       </div>
 
+      <!-- Daemon Service -->
+      <div class="bg-gray-800/50 rounded-xl p-4">
+        <h3 class="text-sm font-medium text-white mb-3">VPN Daemon Service</h3>
+        <div class="flex gap-2">
+          <button @click="installService"
+            class="flex-1 py-2 text-xs font-medium bg-primary-500/20 text-primary-300 hover:bg-primary-500/30 rounded-lg transition-colors">
+            Install Service
+          </button>
+          <button @click="uninstallService"
+            class="flex-1 py-2 text-xs font-medium bg-gray-700 text-gray-400 hover:text-gray-300 rounded-lg transition-colors">
+            Uninstall Service
+          </button>
+        </div>
+        <p v-if="serviceMessage" class="text-xs mt-2 text-center" :class="serviceError ? 'text-red-400' : 'text-green-400'">{{ serviceMessage }}</p>
+      </div>
+
       <!-- Unenroll -->
       <div class="bg-gray-800/50 rounded-xl p-4">
         <button @click="confirmUnenroll"
@@ -142,6 +158,35 @@ async function saveAutoConnect() {
     await daemon.setAutoConnect(autoConfig.value)
     emit('refresh')
   } catch {}
+}
+
+const serviceMessage = ref('')
+const serviceError = ref(false)
+
+async function installService() {
+  serviceMessage.value = ''
+  serviceError.value = false
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    const result = await invoke('install_daemon_service')
+    serviceMessage.value = 'Daemon service installed and started'
+  } catch (e: any) {
+    serviceError.value = true
+    serviceMessage.value = e?.message || e?.toString() || 'Install failed'
+  }
+}
+
+async function uninstallService() {
+  serviceMessage.value = ''
+  serviceError.value = false
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    const result = await invoke('uninstall_daemon_service')
+    serviceMessage.value = 'Daemon service removed'
+  } catch (e: any) {
+    serviceError.value = true
+    serviceMessage.value = e?.message || e?.toString() || 'Uninstall failed'
+  }
 }
 
 async function confirmUnenroll() {
