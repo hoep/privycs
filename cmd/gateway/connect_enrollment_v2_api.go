@@ -1,0 +1,788 @@
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/logger"
+	qrcode "github.com/skip2/go-qrcode"
+)
+
+// ============================================================================
+// CONNECT V2 ENROLLMENT API
+// ============================================================================
+// Multi-protocol enrollment: returns WireGuard + OpenVPN + IPSec configs in
+// a single response. Clients can switch protocols without re-enrolling.
+
+// HandleConnectEnrollV2 processes multi-protocol enrollment
+// POST /api/v1/connect/enroll/v2 (NO AUTH - token-based)
+func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+
+	var req ConnectEnrollmentV2Request
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"invalid request body"}`, nil)
+		return
+	}
+
+	if req.Token == "" {
+		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"token is required"}`, nil)
+		return
+	}
+
+	// 1. Validate and consume token
+	token, err := g.ValidateAndConsumeConnectToken(ctx, req.Token)
+	if err != nil {
+		logger.Warning("Connect v2 enrollment failed: %v", err)
+		respondWithError(w, http.StatusForbidden, fmt.Sprintf(`{"success":false,"error":"%s"}`, err.Error()), nil)
+		return
+	}
+
+	logger.Info("Connect v2 enrollment: token valid for interface %d (%s), hostname=%s", token.InterfaceID, token.InterfaceName, req.Hostname)
+
+	// 2. Get WireGuard interface details
+	db := g.dbManager.GetDB()
+	var agentID, ifaceName, address, serverPublicKey string
+	var listenPort int
+	err = db.QueryRowContext(ctx, `
+		SELECT agent_id, interface_name, COALESCE(address, ''), COALESCE(listen_port, 51820), COALESCE(public_key, '')
+		FROM wireguard_interfaces
+		WHERE id = $1
+	`, token.InterfaceID).Scan(&agentID, &ifaceName, &address, &listenPort, &serverPublicKey)
+	if err != nil {
+		logger.Error("Connect v2 enrollment: interface %d not found: %v", token.InterfaceID, err)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"interface not found"}`, nil)
+		return
+	}
+
+	// 3. Detect available protocols on this agent
+	availableProtocols := g.detectAvailableProtocols(ctx, agentID)
+
+	// 4. Provision WireGuard peer (same as v1)
+	nextIP, err := g.allocateNextPeerIP(ctx, token.InterfaceID, address)
+	if err != nil {
+		logger.Error("Connect v2 enrollment: IP allocation failed: %v", err)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to allocate IP address"}`, nil)
+		return
+	}
+
+	privateKey, publicKey, presharedKey, err := g.GenerateWireGuardKeypair(agentID)
+	if err != nil {
+		logger.Warning("Connect v2 enrollment: agent keygen failed, generating locally: %v", err)
+		privateKey, err = generateWireGuardPrivateKey()
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to generate keys"}`, nil)
+			return
+		}
+		publicKey, err = deriveWireGuardPublicKey(privateKey)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to derive public key"}`, nil)
+			return
+		}
+		presharedKey, err = generateWireGuardPresharedKey()
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to generate preshared key"}`, nil)
+			return
+		}
+	}
+
+	// 5. Encrypt keys for storage
+	privateKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, privateKey)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt keys"}`, nil)
+		return
+	}
+	presharedKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, presharedKey)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt keys"}`, nil)
+		return
+	}
+
+	// 6. Insert WireGuard peer
+	peerName := fmt.Sprintf("connect-%s", sanitizeAgentID(req.Hostname))
+	allowedIPs := nextIP
+
+	var peerID int
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers (
+			interface_id, public_key, peer_name, preshared_key_encrypted,
+			allowed_ips, persistent_keepalive, peer_type,
+			private_key_encrypted, encryption_method,
+			created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+		RETURNING id
+	`, token.InterfaceID, publicKey, peerName, presharedKeyEncrypted,
+		allowedIPs, 25, token.PeerType,
+		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
+	if err != nil {
+		logger.Error("Connect v2 enrollment: failed to create peer: %v", err)
+		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to create peer"}`, nil)
+		return
+	}
+
+	logger.Info("Connect v2 enrollment: WireGuard peer %d created (name=%s, ip=%s)", peerID, peerName, allowedIPs)
+
+	// 7. Set metadata (country, server networks, connected IP)
+	clientIP := getClientIP(r)
+	if host, _, err := net.SplitHostPort(clientIP); err == nil {
+		clientIP = host
+	}
+	if clientIP != "" || token.ServerNetworks != "" {
+		_, _ = db.ExecContext(ctx, `
+			UPDATE wireguard_peers
+			SET connected_ip = COALESCE(NULLIF($1, ''), connected_ip),
+			    last_seen_ip = COALESCE(NULLIF($1, ''), last_seen_ip),
+			    server_networks = COALESCE(NULLIF($2, ''), server_networks)
+			WHERE id = $3
+		`, clientIP, token.ServerNetworks, peerID)
+
+		if clientIP != "" {
+			go func(ip string, pid int) {
+				geo := NewGeoIPLookup()
+				info := geo.Lookup(ip)
+				if info != nil && info.CountryCode != "" {
+					_, _ = db.Exec(`UPDATE wireguard_peers SET country_code = $1 WHERE id = $2`, info.CountryCode, pid)
+				}
+			}(clientIP, peerID)
+		}
+	}
+
+	// 8. Add peer to running WireGuard interface
+	addPeerArgs := map[string]interface{}{
+		"interface_name":       ifaceName,
+		"public_key":           publicKey,
+		"wg_interface_ip":      strings.Split(allowedIPs, "/")[0],
+		"allowed_ips":          []string{allowedIPs},
+		"preshared_key":        presharedKey,
+		"persistent_keepalive": 25,
+	}
+	_, err = g.SendCommandAndWait(agentID, "peer.add", addPeerArgs, 30*time.Second)
+	if err != nil {
+		logger.Warning("Connect v2: failed to add peer to running interface: %v", err)
+	}
+
+	// Auto-create overlay routing
+	bgCtx := context.Background()
+	go g.autoCreateWireGuardRoutingRule(bgCtx, agentID, peerID, peerName, token.InterfaceID, "")
+
+	// 9. Create JWT credentials
+	jwtSecret, err := g.CreateConnectClientCredential(ctx, peerID, req.Hostname, req.OS, req.Arch, &token.ID)
+	if err != nil {
+		logger.Error("Connect v2: failed to create client credentials: %v", err)
+	}
+
+	connectJWT := ""
+	if jwtSecret != "" {
+		connectJWT, _ = issueConnectJWT(peerID, agentID, jwtSecret)
+	}
+
+	// 10. Build WireGuard config
+	serverEndpoint := g.resolveServerEndpoint(ctx, agentID, r)
+	dns := g.resolveDNS(ctx, agentID, token.DNSOverride)
+	clientAllowedIPs := "0.0.0.0/0, ::/0"
+	if token.TunnelType == "split" && token.ServerNetworks != "" {
+		clientAllowedIPs = token.ServerNetworks
+	}
+
+	natInfo := g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
+
+	wgConfig := &ConnectWireGuardConfig{
+		Interface: ConnectInterfaceConfig{
+			PrivateKey: privateKey,
+			Address:    strings.Split(nextIP, "/")[0] + "/32",
+			DNS:        dns,
+		},
+		Peer: ConnectPeerConfig{
+			PublicKey:           serverPublicKey,
+			PresharedKey:        presharedKey,
+			Endpoint:            fmt.Sprintf("%s:%d", serverEndpoint, listenPort),
+			AllowedIPs:          clientAllowedIPs,
+			PersistentKeepalive: 25,
+		},
+	}
+
+	// 11. Build response
+	resp := ConnectEnrollmentV2Response{
+		Success:            true,
+		PeerID:             peerID,
+		AgentID:            agentID,
+		AvailableProtocols: availableProtocols,
+		DefaultProtocol:    "wireguard",
+		WireGuard:          wgConfig,
+		NATInfo:            natInfo,
+		JWTToken:           connectJWT,
+		EnrolledAt:         time.Now(),
+	}
+
+	// 12. Auto-provision OpenVPN client if available
+	if containsProtocol(availableProtocols, "openvpn") {
+		ovpnCfg, err := g.provisionConnectOpenVPN(ctx, agentID, peerName, token, serverEndpoint)
+		if err != nil {
+			logger.Warning("Connect v2: OpenVPN auto-provision failed: %v", err)
+		} else {
+			resp.OpenVPN = ovpnCfg
+		}
+	}
+
+	// 13. Auto-provision IPSec connection if available
+	if containsProtocol(availableProtocols, "ipsec") {
+		ipsecCfg, err := g.provisionConnectIPSec(ctx, agentID, peerName, token, serverEndpoint, req.OS)
+		if err != nil {
+			logger.Warning("Connect v2: IPSec auto-provision failed: %v", err)
+		} else {
+			resp.IPSec = ipsecCfg
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(resp)
+
+	logger.Info("Connect v2 enrollment complete: peer=%d protocols=%v hostname=%s", peerID, availableProtocols, req.Hostname)
+}
+
+// HandleConnectGetConfig returns config for a specific protocol
+// GET /api/v1/connect/config/{protocol} (Auth: connect JWT)
+func (g *Gateway) HandleConnectGetConfig(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	authHeader := r.Header.Get("Authorization")
+	if !strings.HasPrefix(authHeader, "Bearer ") {
+		respondWithError(w, http.StatusUnauthorized, "missing authorization", nil)
+		return
+	}
+	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+
+	peerID, err := g.ValidateConnectClientJWT(ctx, tokenStr)
+	if err != nil {
+		respondWithError(w, http.StatusUnauthorized, fmt.Sprintf(`{"error":"%s"}`, err.Error()), nil)
+		return
+	}
+
+	protocol := mux.Vars(r)["protocol"]
+	if protocol == "" {
+		respondWithError(w, http.StatusBadRequest, "protocol is required", nil)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	var agentID string
+	var interfaceID int
+	err = db.QueryRowContext(ctx, `
+		SELECT i.agent_id, p.interface_id FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
+		WHERE p.id = $1
+	`, peerID).Scan(&agentID, &interfaceID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "peer not found", nil)
+		return
+	}
+
+	serverEndpoint := g.resolveServerEndpoint(ctx, agentID, r)
+	resp := ConnectConfigResponse{Protocol: protocol}
+
+	switch protocol {
+	case "wireguard":
+		cfg, err := g.getConnectWireGuardConfig(ctx, peerID, agentID, interfaceID, serverEndpoint)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, err.Error(), nil)
+			return
+		}
+		resp.WireGuard = cfg
+		resp.NATInfo = g.buildNATTraversalInfo(ctx, agentID, strconv.Itoa(peerID), serverEndpoint)
+
+	case "openvpn":
+		cfg, err := g.getConnectOpenVPNConfig(ctx, peerID, agentID)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, err.Error(), nil)
+			return
+		}
+		resp.OpenVPN = cfg
+
+	case "ipsec":
+		cfg, err := g.getConnectIPSecConfig(ctx, peerID, agentID)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, err.Error(), nil)
+			return
+		}
+		resp.IPSec = cfg
+
+	default:
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol: "+protocol, nil)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+}
+
+// HandleConnectEnrollQR generates a QR code for enrollment
+// POST /api/v1/connect/enroll/qr (Auth required - admin)
+func (g *Gateway) HandleConnectEnrollQR(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	var req struct {
+		Label          string `json:"label"`
+		InterfaceID    int    `json:"interface_id"`
+		PeerType       string `json:"peer_type"`
+		TunnelType     string `json:"tunnel_type"`
+		ServerNetworks string `json:"server_networks"`
+		DNSOverride    string `json:"dns_override"`
+		ExpiresInHours int    `json:"expires_in_hours"`
+		MaxUses        int    `json:"max_uses"`
+		GatewayURL     string `json:"gateway_url"`
+		Size           int    `json:"size"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "invalid request body", nil)
+		return
+	}
+
+	if req.Label == "" || req.InterfaceID <= 0 {
+		respondWithError(w, http.StatusBadRequest, "label and interface_id required", nil)
+		return
+	}
+	if req.PeerType == "" {
+		req.PeerType = "connect_client"
+	}
+	if req.TunnelType == "" {
+		req.TunnelType = "full"
+	}
+	if req.ExpiresInHours <= 0 {
+		req.ExpiresInHours = 24
+	}
+	if req.MaxUses <= 0 {
+		req.MaxUses = 1
+	}
+	if req.Size <= 0 || req.Size > 1024 {
+		req.Size = 256
+	}
+
+	var createdBy *string
+	if userID, ok := r.Context().Value("user_id").(string); ok && userID != "" {
+		createdBy = &userID
+	}
+
+	token := &ConnectEnrollmentToken{
+		Label:          req.Label,
+		InterfaceID:    req.InterfaceID,
+		PeerType:       req.PeerType,
+		TunnelType:     req.TunnelType,
+		ServerNetworks: req.ServerNetworks,
+		DNSOverride:    req.DNSOverride,
+		ExpiresAt:      time.Now().Add(time.Duration(req.ExpiresInHours) * time.Hour),
+		MaxUses:        req.MaxUses,
+		CreatedBy:      createdBy,
+	}
+
+	if err := g.CreateConnectEnrollmentToken(ctx, token); err != nil {
+		respondWithError(w, http.StatusInternalServerError, "failed to create enrollment token", nil)
+		return
+	}
+
+	// Build enrollment URL
+	gatewayURL := req.GatewayURL
+	if gatewayURL == "" {
+		// Try to detect from request
+		scheme := "https"
+		if r.TLS == nil {
+			scheme = "http"
+		}
+		gatewayURL = fmt.Sprintf("%s://%s", scheme, r.Host)
+	}
+
+	enrollURL := fmt.Sprintf("privycs://enroll?gateway=%s&token=%s", gatewayURL, token.Token)
+
+	// Generate QR code
+	png, err := qrcode.Encode(enrollURL, qrcode.Medium, req.Size)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "failed to generate QR code", nil)
+		return
+	}
+
+	b64 := "data:image/png;base64," + base64.StdEncoding.EncodeToString(png)
+
+	resp := ConnectQREnrollmentResponse{
+		QRCodeBase64: b64,
+		QRCodeURL:    enrollURL,
+		Token:        token.Token,
+		ExpiresAt:    token.ExpiresAt.Format(time.RFC3339),
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(resp)
+
+	logger.Info("Connect QR enrollment token created: label=%s url=%s", req.Label, enrollURL)
+}
+
+// HandleConnectGetGateways returns available gateways for multi-gateway enrollment
+// GET /api/v1/connect/gateways (Auth: connect JWT)
+func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Auth: either connect JWT or standard auth
+	authHeader := r.Header.Get("Authorization")
+	if strings.HasPrefix(authHeader, "Bearer ") {
+		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+		_, err := g.ValidateConnectClientJWT(ctx, tokenStr)
+		if err != nil {
+			// Try standard auth - if middleware already validated, proceed
+			if _, ok := r.Context().Value("user_id").(string); !ok {
+				respondWithError(w, http.StatusUnauthorized, "invalid authorization", nil)
+				return
+			}
+		}
+	}
+
+	db := g.dbManager.GetDB()
+	rows, err := db.QueryContext(ctx, `
+		SELECT a.agent_id, COALESCE(a.display_name, a.agent_id),
+		       COALESCE(ac.public_fqdn, ''), COALESCE(ac.public_ipv4, ''),
+		       COALESCE(ac.country_code, '')
+		FROM agents a
+		LEFT JOIN agent_configurations ac ON ac.agent_id = a.agent_id
+		WHERE a.is_active = true
+		ORDER BY a.display_name
+	`)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "failed to query gateways", nil)
+		return
+	}
+	defer rows.Close()
+
+	var gateways []ConnectGatewayInfo
+	for rows.Next() {
+		var gw ConnectGatewayInfo
+		if err := rows.Scan(&gw.AgentID, &gw.Name, &gw.FQDN, &gw.IPv4, &gw.CountryCode); err != nil {
+			continue
+		}
+		gw.Protocols = g.detectAvailableProtocols(ctx, gw.AgentID)
+		_, gw.IsConnected = g.agents[gw.AgentID]
+		gateways = append(gateways, gw)
+	}
+
+	if gateways == nil {
+		gateways = []ConnectGatewayInfo{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(gateways)
+}
+
+// ============================================================================
+// Protocol Detection and Provisioning Helpers
+// ============================================================================
+
+// detectAvailableProtocols checks which VPN protocols are configured on an agent
+func (g *Gateway) detectAvailableProtocols(ctx context.Context, agentID string) []string {
+	db := g.dbManager.GetDB()
+	protocols := []string{"wireguard"} // Always available (base protocol)
+
+	// Check for OpenVPN interfaces
+	var ovpnCount int
+	db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM openvpn_interfaces
+		WHERE agent_id = $1 AND is_enabled = true
+	`, agentID).Scan(&ovpnCount)
+	if ovpnCount > 0 {
+		protocols = append(protocols, "openvpn")
+	}
+
+	// Check for IPSec interfaces
+	var ipsecCount int
+	db.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM ipsec_interfaces
+		WHERE agent_id = $1 AND is_enabled = true
+	`, agentID).Scan(&ipsecCount)
+	if ipsecCount > 0 {
+		protocols = append(protocols, "ipsec")
+	}
+
+	return protocols
+}
+
+// provisionConnectOpenVPN auto-provisions an OpenVPN client for enrollment
+func (g *Gateway) provisionConnectOpenVPN(ctx context.Context, agentID, clientName string, token *ConnectEnrollmentToken, serverEndpoint string) (*ConnectOpenVPNConfig, error) {
+	db := g.dbManager.GetDB()
+
+	// Find a suitable OpenVPN interface on this agent
+	var ovpnIfaceID int
+	var ovpnPort int
+	var ovpnProtocol string
+	err := db.QueryRowContext(ctx, `
+		SELECT id, COALESCE(listen_port, 1194), COALESCE(protocol, 'udp')
+		FROM openvpn_interfaces
+		WHERE agent_id = $1 AND is_enabled = true
+		ORDER BY id ASC LIMIT 1
+	`, agentID).Scan(&ovpnIfaceID, &ovpnPort, &ovpnProtocol)
+	if err != nil {
+		return nil, fmt.Errorf("no OpenVPN interface found: %w", err)
+	}
+
+	// Create OpenVPN client via the repository
+	clientRepo := NewOpenVPNClientsRepository(db)
+	client, err := clientRepo.Create(ctx, &CreateOpenVPNClientRequest{
+		InterfaceID:      ovpnIfaceID,
+		ClientName:       clientName,
+		ClientType:       "connect",
+		PersistentTunnel: true,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create OpenVPN client: %w", err)
+	}
+
+	// Trigger certificate generation via agent
+	_, syncErr := g.SendCommandAndWait(agentID, "openvpn_client_sync", map[string]interface{}{
+		"interface_id": ovpnIfaceID,
+		"client_id":    client.ID,
+		"client_name":  clientName,
+		"action":       "create",
+	}, 60*time.Second)
+	if syncErr != nil {
+		logger.Warning("Connect v2: OpenVPN cert generation pending: %v", syncErr)
+	}
+
+	// Generate .ovpn config if certificates are available
+	var configFile string
+	configGen := NewOpenVPNConfigGenerator(db, g.agentKeyManager)
+	if configGen != nil {
+		configFile, _ = configGen.GenerateClientConfig(ctx, client.ID)
+	}
+
+	return &ConnectOpenVPNConfig{
+		ClientID:   client.ID,
+		ConfigFile: configFile,
+		Protocol:   ovpnProtocol,
+		Port:       ovpnPort,
+		Endpoint:   serverEndpoint,
+	}, nil
+}
+
+// provisionConnectIPSec auto-provisions an IPSec/IKEv2 connection for enrollment
+func (g *Gateway) provisionConnectIPSec(ctx context.Context, agentID, connName string, token *ConnectEnrollmentToken, serverEndpoint, clientOS string) (*ConnectIPSecConfig, error) {
+	db := g.dbManager.GetDB()
+
+	// Find a suitable IPSec interface
+	var ipsecIfaceID int
+	var ipsecIfaceName, ikeProposals, espProposals string
+	err := db.QueryRowContext(ctx, `
+		SELECT id, interface_name,
+		       COALESCE(ike_proposals, 'aes256gcm16-sha384-ecp384'),
+		       COALESCE(esp_proposals, 'aes256gcm16-sha384')
+		FROM ipsec_interfaces
+		WHERE agent_id = $1 AND is_enabled = true
+		ORDER BY id ASC LIMIT 1
+	`, agentID).Scan(&ipsecIfaceID, &ipsecIfaceName, &ikeProposals, &espProposals)
+	if err != nil {
+		return nil, fmt.Errorf("no IPSec interface found: %w", err)
+	}
+
+	// Create IPSec connection
+	var connectionID int
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_connections (
+			interface_id, connection_name, device_type, created_at, updated_at
+		) VALUES ($1, $2, 'connect', NOW(), NOW())
+		RETURNING id
+	`, ipsecIfaceID, connName).Scan(&connectionID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create IPSec connection: %w", err)
+	}
+
+	// Trigger agent to add connection + issue certificate
+	_, syncErr := g.SendCommandAndWait(agentID, "ipsec_add_connection", map[string]interface{}{
+		"interface_id":    ipsecIfaceID,
+		"connection_id":   connectionID,
+		"connection_name": connName,
+	}, 60*time.Second)
+	if syncErr != nil {
+		logger.Warning("Connect v2: IPSec connection setup pending: %v", syncErr)
+	}
+
+	// Load certificate data if available
+	var caCertPEM, clientCertPEM, clientKeyPEM string
+	db.QueryRowContext(ctx, `
+		SELECT COALESCE(c.ca_cert_pem, ''), COALESCE(conn.certificate_pem, ''),
+		       COALESCE(conn.private_key_encrypted, '')
+		FROM ipsec_connections conn
+		LEFT JOIN ipsec_interfaces i ON i.id = conn.interface_id
+		LEFT JOIN ipsec_certificate_authorities c ON c.id = i.ca_id
+		WHERE conn.id = $1
+	`, connectionID).Scan(&caCertPEM, &clientCertPEM, &clientKeyPEM)
+
+	// Decrypt private key if encrypted
+	if clientKeyPEM != "" && strings.HasPrefix(clientKeyPEM, "enc:") {
+		decrypted, err := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, clientKeyPEM)
+		if err == nil {
+			clientKeyPEM = decrypted
+		}
+	}
+
+	cfg := &ConnectIPSecConfig{
+		ConnectionID:  connectionID,
+		RemoteAddress: serverEndpoint,
+		RemoteID:      serverEndpoint,
+		LocalID:       connName,
+		IKEProposals:  ikeProposals,
+		ESPProposals:  espProposals,
+		CACertPEM:     caCertPEM,
+		ClientCertPEM: clientCertPEM,
+		ClientKeyPEM:  clientKeyPEM,
+	}
+
+	return cfg, nil
+}
+
+// getConnectWireGuardConfig reconstructs WireGuard config for an enrolled peer
+func (g *Gateway) getConnectWireGuardConfig(ctx context.Context, peerID int, agentID string, interfaceID int, serverEndpoint string) (*ConnectWireGuardConfig, error) {
+	db := g.dbManager.GetDB()
+
+	var privateKeyEnc, presharedKeyEnc, allowedIPs, serverPubKey, serverNetworks string
+	var listenPort int
+	err := db.QueryRowContext(ctx, `
+		SELECT p.private_key_encrypted, COALESCE(p.preshared_key_encrypted, ''),
+		       p.allowed_ips, COALESCE(i.public_key, ''), i.listen_port,
+		       COALESCE(p.server_networks, '')
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON i.id = p.interface_id
+		WHERE p.id = $1
+	`, peerID).Scan(&privateKeyEnc, &presharedKeyEnc, &allowedIPs, &serverPubKey, &listenPort, &serverNetworks)
+	if err != nil {
+		return nil, fmt.Errorf("peer not found: %w", err)
+	}
+
+	// Decrypt keys
+	privateKey, err := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, privateKeyEnc)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decrypt private key: %w", err)
+	}
+	presharedKey := ""
+	if presharedKeyEnc != "" {
+		presharedKey, _ = g.agentKeyManager.DecryptWithAnyAgentKey(agentID, presharedKeyEnc)
+	}
+
+	dns := g.resolveDNS(ctx, agentID, "")
+	clientAllowedIPs := "0.0.0.0/0, ::/0"
+	if serverNetworks != "" {
+		clientAllowedIPs = serverNetworks
+	}
+
+	return &ConnectWireGuardConfig{
+		Interface: ConnectInterfaceConfig{
+			PrivateKey: privateKey,
+			Address:    strings.Split(allowedIPs, "/")[0] + "/32",
+			DNS:        dns,
+		},
+		Peer: ConnectPeerConfig{
+			PublicKey:           serverPubKey,
+			PresharedKey:        presharedKey,
+			Endpoint:            fmt.Sprintf("%s:%d", serverEndpoint, listenPort),
+			AllowedIPs:          clientAllowedIPs,
+			PersistentKeepalive: 25,
+		},
+	}, nil
+}
+
+// getConnectOpenVPNConfig returns OpenVPN config for an enrolled peer
+func (g *Gateway) getConnectOpenVPNConfig(ctx context.Context, peerID int, agentID string) (*ConnectOpenVPNConfig, error) {
+	db := g.dbManager.GetDB()
+
+	// Find OpenVPN client linked to this connect peer
+	var clientID, port int
+	var protocol, endpoint string
+	err := db.QueryRowContext(ctx, `
+		SELECT c.id, COALESCE(i.listen_port, 1194), COALESCE(i.protocol, 'udp'),
+		       COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, ''))
+		FROM openvpn_clients c
+		JOIN openvpn_interfaces i ON i.id = c.interface_id
+		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id
+		WHERE c.client_name = (SELECT peer_name FROM wireguard_peers WHERE id = $1)
+		  AND i.agent_id = $2
+		LIMIT 1
+	`, peerID, agentID).Scan(&clientID, &port, &protocol, &endpoint)
+	if err != nil {
+		return nil, fmt.Errorf("no OpenVPN client found for this enrollment: %w", err)
+	}
+
+	var configFile string
+	configGen := NewOpenVPNConfigGenerator(db, g.agentKeyManager)
+	if configGen != nil {
+		configFile, _ = configGen.GenerateClientConfig(ctx, clientID)
+	}
+
+	return &ConnectOpenVPNConfig{
+		ClientID:   clientID,
+		ConfigFile: configFile,
+		Protocol:   protocol,
+		Port:       port,
+		Endpoint:   endpoint,
+	}, nil
+}
+
+// getConnectIPSecConfig returns IPSec config for an enrolled peer
+func (g *Gateway) getConnectIPSecConfig(ctx context.Context, peerID int, agentID string) (*ConnectIPSecConfig, error) {
+	db := g.dbManager.GetDB()
+
+	var connID int
+	var remoteAddr, remoteID, localID, ikeP, espP string
+	var caCert, clientCert, clientKeyEnc string
+	err := db.QueryRowContext(ctx, `
+		SELECT conn.id, COALESCE(ac.public_fqdn, COALESCE(ac.public_ipv4, '')),
+		       COALESCE(conn.remote_id, ''), COALESCE(conn.local_id, conn.connection_name),
+		       COALESCE(i.ike_proposals, 'aes256gcm16-sha384-ecp384'),
+		       COALESCE(i.esp_proposals, 'aes256gcm16-sha384'),
+		       COALESCE(ca.ca_cert_pem, ''), COALESCE(conn.certificate_pem, ''),
+		       COALESCE(conn.private_key_encrypted, '')
+		FROM ipsec_connections conn
+		JOIN ipsec_interfaces i ON i.id = conn.interface_id
+		LEFT JOIN ipsec_certificate_authorities ca ON ca.id = i.ca_id
+		LEFT JOIN agent_configurations ac ON ac.agent_id = i.agent_id
+		WHERE conn.connection_name = (SELECT peer_name FROM wireguard_peers WHERE id = $1)
+		  AND i.agent_id = $2
+		LIMIT 1
+	`, peerID, agentID).Scan(&connID, &remoteAddr, &remoteID, &localID, &ikeP, &espP, &caCert, &clientCert, &clientKeyEnc)
+	if err != nil {
+		return nil, fmt.Errorf("no IPSec connection found for this enrollment: %w", err)
+	}
+
+	clientKey := clientKeyEnc
+	if clientKey != "" && strings.HasPrefix(clientKey, "enc:") {
+		decrypted, err := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, clientKey)
+		if err == nil {
+			clientKey = decrypted
+		}
+	}
+
+	return &ConnectIPSecConfig{
+		ConnectionID:  connID,
+		RemoteAddress: remoteAddr,
+		RemoteID:      remoteID,
+		LocalID:       localID,
+		IKEProposals:  ikeP,
+		ESPProposals:  espP,
+		CACertPEM:     caCert,
+		ClientCertPEM: clientCert,
+		ClientKeyPEM:  clientKey,
+	}, nil
+}
+
+// containsProtocol checks if a protocol is in the list
+func containsProtocol(protocols []string, protocol string) bool {
+	for _, p := range protocols {
+		if p == protocol {
+			return true
+		}
+	}
+	return false
+}

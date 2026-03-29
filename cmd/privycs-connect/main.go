@@ -62,6 +62,10 @@ func main() {
 		cmdProxy(cmdArgs)
 	case "update":
 		cmdUpdate(cmdArgs)
+	case "daemon":
+		cmdDaemonStart(cmdArgs)
+	case "ipc":
+		cmdIPC(cmdArgs)
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown command: %s\n\n", command)
 		printUsage()
@@ -80,6 +84,8 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  sudo privycs-connect service <action>              Manage systemd service\n")
 	fmt.Fprintf(os.Stderr, "  privycs-connect proxy [flags]                      Run as NAT traversal proxy (advanced)\n")
 	fmt.Fprintf(os.Stderr, "  sudo privycs-connect update                         Check for and install updates\n")
+	fmt.Fprintf(os.Stderr, "  sudo privycs-connect daemon                         Run as background daemon (for GUI)\n")
+	fmt.Fprintf(os.Stderr, "  privycs-connect ipc <json>                          Send IPC command to daemon\n")
 	fmt.Fprintf(os.Stderr, "  privycs-connect version                            Show version\n")
 	fmt.Fprintf(os.Stderr, "\nGlobal flags:\n")
 	fmt.Fprintf(os.Stderr, "  --insecure, -k  Skip TLS certificate verification (for self-signed certs)\n")

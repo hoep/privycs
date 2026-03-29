@@ -1,0 +1,135 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// WireGuardProtocol implements VPNProtocol for WireGuard connections
+type WireGuardProtocol struct {
+	confPath    string
+	ifaceName   string
+	log         *Logger
+	connectedAt time.Time
+}
+
+// NewWireGuardProtocol creates a new WireGuard protocol handler
+func NewWireGuardProtocol(confPath, ifaceName string, log *Logger) *WireGuardProtocol {
+	return &WireGuardProtocol{
+		confPath:  confPath,
+		ifaceName: ifaceName,
+		log:       log,
+	}
+}
+
+func (w *WireGuardProtocol) Name() string { return "wireguard" }
+
+func (w *WireGuardProtocol) IsAvailable() bool {
+	// Check if wg-quick is available
+	_, _, err := execSimple("which", "wg-quick")
+	return err == nil
+}
+
+func (w *WireGuardProtocol) Up(ctx context.Context) error {
+	// Regenerate config from enrolled state
+	cfg, err := LoadEnrolledConfig()
+	if err == nil && w.confPath != "" {
+		WriteWireGuardConf(cfg, w.confPath)
+	}
+
+	ensureResolvconf(w.log)
+
+	if err := WireGuardUp(w.confPath, w.ifaceName, w.log); err != nil {
+		return fmt.Errorf("wg-quick up failed: %w", err)
+	}
+	w.connectedAt = time.Now()
+	return nil
+}
+
+func (w *WireGuardProtocol) Down(ctx context.Context) error {
+	if err := WireGuardDown(w.confPath, w.ifaceName, w.log); err != nil {
+		return fmt.Errorf("wg-quick down failed: %w", err)
+	}
+	w.connectedAt = time.Time{}
+	return nil
+}
+
+func (w *WireGuardProtocol) Status() ProtocolStatus {
+	isUp, wgOutput, _ := WireGuardStatus(w.ifaceName)
+	status := ProtocolStatus{
+		Connected: isUp,
+		Protocol:  "wireguard",
+	}
+
+	if isUp {
+		status.ConnectedAt = w.connectedAt.Format(time.RFC3339)
+
+		for _, line := range strings.Split(wgOutput, "\n") {
+			line = strings.TrimSpace(line)
+			if strings.HasPrefix(line, "endpoint:") {
+				status.ServerAddress = strings.TrimSpace(strings.TrimPrefix(line, "endpoint:"))
+			}
+			if strings.HasPrefix(line, "latest handshake:") {
+				status.LastHandshake = strings.TrimSpace(strings.TrimPrefix(line, "latest handshake:"))
+			}
+			if strings.HasPrefix(line, "transfer:") {
+				status.BytesRx, status.BytesTx = parseWgTransfer(line)
+			}
+		}
+	}
+
+	cfg, _ := LoadEnrolledConfig()
+	if cfg != nil {
+		status.LocalAddress = cfg.Interface.Address
+		if !isUp {
+			status.ServerAddress = cfg.Peer.Endpoint
+		}
+	}
+
+	return status
+}
+
+func (w *WireGuardProtocol) Configure(cfg []byte) error {
+	// WireGuard config is already managed through the EnrolledConfig
+	return nil
+}
+
+// parseWgTransfer extracts bytes from "transfer: X received, Y sent"
+func parseWgTransfer(line string) (rx, tx int64) {
+	line = strings.TrimSpace(strings.TrimPrefix(line, "transfer:"))
+	parts := strings.Split(line, ",")
+	if len(parts) >= 1 {
+		rx = parseBytes(strings.TrimSpace(parts[0]))
+	}
+	if len(parts) >= 2 {
+		tx = parseBytes(strings.TrimSpace(parts[1]))
+	}
+	return
+}
+
+// parseBytes converts human-readable byte strings to int64
+func parseBytes(s string) int64 {
+	s = strings.TrimSuffix(s, " received")
+	s = strings.TrimSuffix(s, " sent")
+	s = strings.TrimSpace(s)
+
+	multiplier := int64(1)
+	if strings.HasSuffix(s, " KiB") {
+		multiplier = 1024
+		s = strings.TrimSuffix(s, " KiB")
+	} else if strings.HasSuffix(s, " MiB") {
+		multiplier = 1024 * 1024
+		s = strings.TrimSuffix(s, " MiB")
+	} else if strings.HasSuffix(s, " GiB") {
+		multiplier = 1024 * 1024 * 1024
+		s = strings.TrimSuffix(s, " GiB")
+	} else if strings.HasSuffix(s, " B") {
+		s = strings.TrimSuffix(s, " B")
+	}
+
+	var val float64
+	fmt.Sscan(s, &val)
+	return int64(val * float64(multiplier))
+}

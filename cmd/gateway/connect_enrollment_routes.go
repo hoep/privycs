@@ -29,6 +29,22 @@ func (g *Gateway) registerConnectEnrollmentRoutes(router *mux.Router, authMiddle
 	router.HandleFunc("/api/v1/connect/refresh",
 		g.HandleConnectRefresh).Methods(http.MethodGet, http.MethodOptions)
 
+	// V2 Multi-protocol enrollment (NO AUTH - token-based)
+	router.HandleFunc("/api/v1/connect/enroll/v2",
+		g.HandleConnectEnrollV2).Methods(http.MethodPost, http.MethodOptions)
+
+	// Protocol-specific config retrieval (connect JWT auth)
+	router.HandleFunc("/api/v1/connect/config/{protocol}",
+		g.HandleConnectGetConfig).Methods(http.MethodGet, http.MethodOptions)
+
+	// QR code enrollment token generation (admin auth required)
+	router.HandleFunc("/api/v1/connect/enroll/qr",
+		authChain(g.HandleConnectEnrollQR)).Methods(http.MethodPost, http.MethodOptions)
+
+	// Multi-gateway listing (connect JWT or admin auth)
+	router.HandleFunc("/api/v1/connect/gateways",
+		g.HandleConnectGetGateways).Methods(http.MethodGet, http.MethodOptions)
+
 	// Install script and binary download (NO AUTH - public endpoints)
 	router.HandleFunc("/install.sh",
 		g.HandleConnectInstallScript).Methods(http.MethodGet, http.MethodOptions)

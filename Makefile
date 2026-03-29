@@ -112,12 +112,18 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 				rm -f /tmp/frontend-latest.tar.gz || true; \
 		fi; \
 		sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true; \
-		echo "Published all downloads (binaries + scripts + schema + migrations + frontend)"; \
+		for pkg in $(DESKTOP_DIR)/src-tauri/target/release/bundle/deb/*.deb \
+		           $(DESKTOP_DIR)/src-tauri/target/release/bundle/appimage/*.AppImage \
+		           $(DESKTOP_DIR)/src-tauri/target/release/bundle/dmg/*.dmg \
+		           $(DESKTOP_DIR)/src-tauri/target/release/bundle/msi/*.msi; do \
+			[ -f "$$pkg" ] && sudo cp -f "$$pkg" /var/www/privycs/downloads/ 2>/dev/null || true; \
+		done; \
+		echo "Published all downloads (binaries + scripts + schema + migrations + frontend + desktop)"; \
 	else \
 		echo "Web server directory /var/www/privycs/downloads/ not found (skipping web publish)"; \
 	fi
 
-publish-github-release: ## Download latest GitHub release assets and publish to web server
+publish-github-release: ## Download latest GitHub release assets (including desktop app) and publish to web server
 	@TAG=$$(gh release list --repo hoep/privycs --limit 1 | awk '{print $$3}'); \
 	echo "Downloading GitHub release $$TAG assets..."; \
 	rm -rf /tmp/gh-release-download; \
@@ -137,6 +143,84 @@ publish-github-release: ## Download latest GitHub release assets and publish to 
 	rm -rf /tmp/gh-release-download
 
 # security-scan: moved to bottom of file (unified version)
+
+# ============================================================================
+# DESKTOP VPN CLIENT (Tauri 2.0 + privycs-connect daemon)
+# ============================================================================
+
+DESKTOP_DIR := desktop
+DESKTOP_SIDECAR_DIR := $(DESKTOP_DIR)/src-tauri/binaries
+
+desktop-sidecar: ## Cross-compile privycs-connect sidecar for desktop app
+	@mkdir -p $(DESKTOP_SIDECAR_DIR)
+	$(eval VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"version": "\(.*\)".*/\1/'))
+	$(eval BUILD_NUMBER := $(shell ./scripts/increment-build-number.sh privycs-connect))
+	$(eval GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo "unknown"))
+	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
+	@echo "Building privycs-connect sidecar for desktop platforms..."
+	@for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin x86_64-pc-windows-msvc; do \
+		case $$target in \
+			x86_64-unknown-linux-gnu)     os=linux; arch=amd64 ;; \
+			aarch64-unknown-linux-gnu)    os=linux; arch=arm64 ;; \
+			x86_64-apple-darwin)          os=darwin; arch=amd64 ;; \
+			aarch64-apple-darwin)         os=darwin; arch=arm64 ;; \
+			x86_64-pc-windows-msvc)       os=windows; arch=amd64 ;; \
+		esac; \
+		ext=""; \
+		if [ "$$os" = "windows" ]; then ext=".exe"; fi; \
+		echo "  Building $$os/$$arch -> privycs-connect-$$target$$ext"; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build \
+			-ldflags "-s -w -X github.com/hoep/privycs/internal/version.Version=$(VERSION) \
+			          -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) \
+			          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
+			          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
+			-o $(DESKTOP_SIDECAR_DIR)/privycs-connect-$$target$$ext ./cmd/privycs-connect/ || exit 1; \
+	done
+	@echo "Sidecar binaries ready in $(DESKTOP_SIDECAR_DIR)/"
+	@ls -lh $(DESKTOP_SIDECAR_DIR)/
+
+desktop-deps: ## Install desktop app frontend dependencies
+	@cd $(DESKTOP_DIR) && npm install
+
+desktop-dev: desktop-deps ## Start desktop app in development mode
+	@cd $(DESKTOP_DIR) && npm run tauri dev
+
+desktop-build: desktop-sidecar desktop-deps ## Build desktop app for current platform
+	@cd $(DESKTOP_DIR) && npm run tauri build
+	@echo "Desktop app built. Packages in $(DESKTOP_DIR)/src-tauri/target/release/bundle/"
+
+desktop-build-linux: desktop-sidecar desktop-deps ## Build desktop app for Linux (deb + AppImage)
+	@cd $(DESKTOP_DIR) && npm run tauri build -- --target x86_64-unknown-linux-gnu
+	@echo "Linux packages built (deb + AppImage)"
+
+desktop-build-macos: desktop-sidecar desktop-deps ## Build desktop app for macOS (dmg)
+	@cd $(DESKTOP_DIR) && npm run tauri build -- --target universal-apple-darwin
+	@echo "macOS package built (dmg)"
+
+desktop-build-windows: desktop-sidecar desktop-deps ## Build desktop app for Windows (msi)
+	@cd $(DESKTOP_DIR) && npm run tauri build -- --target x86_64-pc-windows-msvc
+	@echo "Windows package built (msi)"
+
+desktop-publish: ## Copy desktop app packages to download directory
+	@echo "Publishing desktop app packages..."
+	@if [ -d /var/www/privycs/downloads ]; then \
+		for pkg in $(DESKTOP_DIR)/src-tauri/target/release/bundle/deb/*.deb; do \
+			[ -f "$$pkg" ] && sudo cp -f "$$pkg" /var/www/privycs/downloads/ && echo "Published: $$(basename $$pkg)" || true; \
+		done; \
+		for pkg in $(DESKTOP_DIR)/src-tauri/target/release/bundle/appimage/*.AppImage; do \
+			[ -f "$$pkg" ] && sudo cp -f "$$pkg" /var/www/privycs/downloads/ && echo "Published: $$(basename $$pkg)" || true; \
+		done; \
+		for pkg in $(DESKTOP_DIR)/src-tauri/target/release/bundle/dmg/*.dmg; do \
+			[ -f "$$pkg" ] && sudo cp -f "$$pkg" /var/www/privycs/downloads/ && echo "Published: $$(basename $$pkg)" || true; \
+		done; \
+		for pkg in $(DESKTOP_DIR)/src-tauri/target/release/bundle/msi/*.msi; do \
+			[ -f "$$pkg" ] && sudo cp -f "$$pkg" /var/www/privycs/downloads/ && echo "Published: $$(basename $$pkg)" || true; \
+		done; \
+		sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true; \
+		echo "Desktop packages published to /var/www/privycs/downloads/"; \
+	else \
+		echo "Download directory not found (skipping)"; \
+	fi
 
 # Legacy latency-monitor removed - integrated into gateway
 latency-monitor: ## DEPRECATED: Latency monitoring integrated into gateway
