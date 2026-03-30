@@ -246,6 +246,17 @@
               </tbody>
             </table>
           </div>
+          <div class="px-6 py-4 border-t border-border flex items-center justify-between">
+            <p class="text-sm text-text-secondary">
+              Showing {{ (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, filteredResources.length) }} of {{ filteredResources.length }} resource(s)
+            </p>
+            <div v-if="totalPages > 1" class="flex items-center space-x-2">
+              <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage <= 1"
+                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+              <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage >= totalPages"
+                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -571,7 +582,7 @@ const statusFilter = ref('')
 const sortField = ref('created_at')
 const sortAsc = ref(false)
 const currentPage = ref(1)
-const pageSize = 10
+const pageSize = 20
 
 // Dialogs
 const showResourceDialog = ref(false)

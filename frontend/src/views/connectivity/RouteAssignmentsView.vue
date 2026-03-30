@@ -122,6 +122,63 @@
 
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Stat Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Assignments</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ assignments.length }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <ArrowsRightLeftIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">All route assignments</p>
+          </div>
+          <div class="h-1 bg-primary-500"></div>
+        </div>
+
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeAssignmentCount }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Enabled assignments</p>
+          </div>
+          <div class="h-1 bg-secondary-500"></div>
+        </div>
+
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Pending</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ pendingAssignmentCount }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <ClockIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Disabled assignments</p>
+          </div>
+          <div class="h-1 bg-success-500"></div>
+        </div>
+      </div>
+
       <!-- Filters -->
       <div class="card p-4 mb-6">
         <div class="grid grid-cols-3 gap-4">
@@ -589,7 +646,7 @@ import {
   ListboxOptions,
   ListboxOption
 } from '@headlessui/vue'
-import { PlusIcon, ArrowPathIcon, TrashIcon, PencilIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, PauseCircleIcon, PlayCircleIcon, Square3Stack3DIcon, CircleStackIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, ArrowPathIcon, TrashIcon, PencilIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, PauseCircleIcon, PlayCircleIcon, Square3Stack3DIcon, CircleStackIcon, CheckCircleIcon, ClockIcon } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
 const { showConfirm } = useDialog()
@@ -628,6 +685,10 @@ const formData = ref({
   priority: 100,
   is_enabled: true
 })
+
+// Stat card computeds
+const activeAssignmentCount = computed(() => assignments.value.filter(a => a.enabled).length)
+const pendingAssignmentCount = computed(() => assignments.value.filter(a => !a.enabled).length)
 
 const getTemplateFilterLabel = computed(() => {
   if (!filters.value.templateId) return 'All Templates'

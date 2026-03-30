@@ -122,6 +122,63 @@
 
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Stat Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Groups</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ groups.length }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <UserGroupIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Agent groups defined</p>
+          </div>
+          <div class="h-1 bg-primary-500"></div>
+        </div>
+
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Agents</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalAgentsInGroups }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <ServerIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Agents assigned across all groups</p>
+          </div>
+          <div class="h-1 bg-secondary-500"></div>
+        </div>
+
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Agents/Group</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ avgAgentsPerGroup }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <ChartBarIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Average agents per group</p>
+          </div>
+          <div class="h-1 bg-success-500"></div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="p-6 border-b border-border">
           <div class="flex items-center justify-between">
@@ -431,7 +488,7 @@ import {
   ListboxOptions,
   ListboxOption
 } from '@headlessui/vue'
-import { PlusIcon, ArrowPathIcon, PencilIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, ExclamationTriangleIcon, Square3Stack3DIcon, CircleStackIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, ArrowPathIcon, PencilIcon, TrashIcon, GlobeAltIcon, MapIcon, ServerIcon, ArrowsRightLeftIcon, ChevronDownIcon, CheckIcon, ExclamationTriangleIcon, Square3Stack3DIcon, CircleStackIcon, UserGroupIcon, ChartBarIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 
 const { showToast } = useToast()
@@ -461,6 +518,13 @@ const formData = ref({
   agent_ids: [] as string[],
   tags: [] as string[],
   is_active: true
+})
+
+// Stat card computeds
+const totalAgentsInGroups = computed(() => groups.value.reduce((sum, g) => sum + (g.member_count || 0), 0))
+const avgAgentsPerGroup = computed(() => {
+  if (groups.value.length === 0) return '0'
+  return (totalAgentsInGroups.value / groups.value.length).toFixed(1)
 })
 
 const getAgentsLabel = computed(() => {

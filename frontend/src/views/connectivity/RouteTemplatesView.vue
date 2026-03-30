@@ -122,6 +122,63 @@
 
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Stat Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Templates</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ templates.length }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                  <DocumentDuplicateIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Route templates defined</p>
+          </div>
+          <div class="h-1 bg-primary-500"></div>
+        </div>
+
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active Templates</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeTemplateCount }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Templates currently active</p>
+          </div>
+          <div class="h-1 bg-secondary-500"></div>
+        </div>
+
+        <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+          <div class="p-6 h-[150px] flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Networks Covered</p>
+                <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ networksCoveredCount }}</p>
+              </div>
+              <div class="flex-shrink-0 ml-4">
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <GlobeAltIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-secondary truncate">Unique networks referenced by templates</p>
+          </div>
+          <div class="h-1 bg-success-500"></div>
+        </div>
+      </div>
+
       <!-- Route Templates Table -->
       <div class="card">
         <div class="p-6 border-b border-border">
@@ -559,7 +616,9 @@ import {
   CheckIcon,
   ExclamationTriangleIcon,
   Square3Stack3DIcon,
-  CircleStackIcon
+  CircleStackIcon,
+  DocumentDuplicateIcon,
+  CheckCircleIcon
 } from '@heroicons/vue/24/outline'
 import { isValidIP } from '@/utils/ipValidation'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -599,6 +658,13 @@ const formData = ref({
   health_check_timeout: 5,
   tags: [] as string[],
   is_active: true
+})
+
+// Stat card computeds
+const activeTemplateCount = computed(() => templates.value.filter(t => t.is_active !== false).length)
+const networksCoveredCount = computed(() => {
+  const networkIds = new Set(templates.value.filter(t => t.destination_network_id).map(t => t.destination_network_id))
+  return networkIds.size
 })
 
 const getNetworkLabel = computed(() => {

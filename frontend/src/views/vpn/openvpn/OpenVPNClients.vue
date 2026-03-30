@@ -995,7 +995,7 @@
                   </tr>
                 </thead>
                 <tbody class="bg-surface divide-y divide-border">
-                  <tr v-for="exit in sortedExitPoints" :key="exit.id" class="hover:bg-surface-hover transition-colors">
+                  <tr v-for="exit in paginatedExitPoints" :key="exit.id" class="hover:bg-surface-hover transition-colors">
                     <!-- Checkbox Cell for Multi-Select -->
                     <td class="relative px-7 sm:w-12 sm:px-6">
                       <input
@@ -1083,6 +1083,13 @@
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <div class="px-6 py-4 border-t border-border flex items-center justify-between">
+              <p class="text-sm text-text-secondary">Showing {{ exitPointShowingFrom }} to {{ exitPointShowingTo }} of {{ sortedExitPoints.length }} exit point(s)</p>
+              <div v-if="exitPointTotalPages > 1" class="flex items-center space-x-2">
+                <button @click="exitPointPage--" :disabled="exitPointPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+                <button @click="exitPointPage++" :disabled="exitPointPage >= exitPointTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+              </div>
             </div>
           </div>
 
@@ -2772,6 +2779,10 @@ const exitPointStats = ref({
 const exitPointSortColumn = ref('latency_ms')
 const exitPointSortOrder = ref('asc')
 
+// Pagination state - Exit Points
+const exitPointPage = ref(1)
+const exitPointPerPage = 20
+
 // Exit Points Search and Filters
 const exitPointSearch = ref('')
 const exitPointStatusFilter = ref('all')
@@ -2867,6 +2878,15 @@ const sortedExitPoints = computed(() => {
 
   return sorted
 })
+
+// Paginated exit points
+const exitPointTotalPages = computed(() => Math.max(1, Math.ceil(sortedExitPoints.value.length / exitPointPerPage)))
+const paginatedExitPoints = computed(() => {
+  const start = (exitPointPage.value - 1) * exitPointPerPage
+  return sortedExitPoints.value.slice(start, start + exitPointPerPage)
+})
+const exitPointShowingFrom = computed(() => sortedExitPoints.value.length === 0 ? 0 : (exitPointPage.value - 1) * exitPointPerPage + 1)
+const exitPointShowingTo = computed(() => Math.min(exitPointPage.value * exitPointPerPage, sortedExitPoints.value.length))
 
 // Sort function for exit points
 const sortExitPointsBy = (column) => {

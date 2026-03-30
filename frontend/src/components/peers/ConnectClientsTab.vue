@@ -111,17 +111,35 @@
             <table class="min-w-full divide-y divide-border">
               <thead class="bg-surface-secondary">
                 <tr>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Label</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Interface</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Type</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Uses</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
-                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Expires</th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('label')">
+                    Label
+                    <span v-if="tokenSortColumn === 'label'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('interface_name')">
+                    Interface
+                    <span v-if="tokenSortColumn === 'interface_name'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('tunnel_type')">
+                    Type
+                    <span v-if="tokenSortColumn === 'tunnel_type'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('uses')">
+                    Uses
+                    <span v-if="tokenSortColumn === 'uses'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('status')">
+                    Status
+                    <span v-if="tokenSortColumn === 'status'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
+                  </th>
+                  <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer select-none hover:text-text" @click="sortTokensBy('expires_at')">
+                    Expires
+                    <span v-if="tokenSortColumn === 'expires_at'" class="ml-1">{{ tokenSortOrder === 'asc' ? '\u25B2' : '\u25BC' }}</span>
+                  </th>
                   <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="token in tokens" :key="token.id" class="hover:bg-surface-secondary transition-colors">
+                <tr v-for="token in paginatedTokens" :key="token.id" class="hover:bg-surface-secondary transition-colors">
                   <td class="px-6 py-4">
                     <div class="text-sm font-medium text-text">{{ token.label }}</div>
                   </td>
@@ -171,6 +189,16 @@
                 </tr>
               </tbody>
             </table>
+            <!-- Token Pagination Footer -->
+            <div class="px-6 py-4 border-t border-border flex items-center justify-between">
+              <p class="text-sm text-text-secondary">
+                Showing {{ tokenPaginationStart }} to {{ tokenPaginationEnd }} of {{ sortedTokens.length }} token(s)
+              </p>
+              <div v-if="tokenTotalPages > 1" class="flex items-center space-x-2">
+                <button @click="tokenPage--" :disabled="tokenPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+                <button @click="tokenPage++" :disabled="tokenPage >= tokenTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+              </div>
+            </div>
           </div>
 
           <!-- Empty Tokens -->
@@ -1198,6 +1226,12 @@ const sortOrder = ref<'asc' | 'desc' | null>('asc')
 const currentPage = ref(1)
 const perPage = ref(20)
 
+// Token pagination & sorting
+const tokenPage = ref(1)
+const tokenPageSize = 20
+const tokenSortColumn = ref<string | null>('label')
+const tokenSortOrder = ref<'asc' | 'desc' | null>('asc')
+
 // New token form
 const newToken = ref({
   label: '',
@@ -1336,6 +1370,57 @@ const tokenStats = computed(() => {
   }
   return { total: tokens.value.length, active, used }
 })
+
+// Computed: sorted tokens
+const sortedTokens = computed(() => {
+  const list = [...tokens.value]
+  if (!tokenSortColumn.value || !tokenSortOrder.value) return list
+  const col = tokenSortColumn.value
+  const dir = tokenSortOrder.value === 'asc' ? 1 : -1
+  return list.sort((a: any, b: any) => {
+    let va = a[col], vb = b[col]
+    if (col === 'status') {
+      va = getTokenStatus(a)
+      vb = getTokenStatus(b)
+    }
+    if (col === 'uses') {
+      va = a.use_count
+      vb = b.use_count
+    }
+    if (va == null) va = ''
+    if (vb == null) vb = ''
+    if (typeof va === 'string') va = va.toLowerCase()
+    if (typeof vb === 'string') vb = vb.toLowerCase()
+    if (va < vb) return -1 * dir
+    if (va > vb) return 1 * dir
+    return 0
+  })
+})
+
+// Computed: token total pages
+const tokenTotalPages = computed(() => Math.ceil(sortedTokens.value.length / tokenPageSize))
+
+// Computed: paginated tokens
+const paginatedTokens = computed(() => {
+  const start = (tokenPage.value - 1) * tokenPageSize
+  return sortedTokens.value.slice(start, start + tokenPageSize)
+})
+
+// Computed: token pagination display values
+const tokenPaginationStart = computed(() => sortedTokens.value.length === 0 ? 0 : (tokenPage.value - 1) * tokenPageSize + 1)
+const tokenPaginationEnd = computed(() => Math.min(tokenPage.value * tokenPageSize, sortedTokens.value.length))
+
+// Token sort function
+const sortTokensBy = (column: string) => {
+  if (tokenSortColumn.value === column) {
+    if (tokenSortOrder.value === 'asc') tokenSortOrder.value = 'desc'
+    else if (tokenSortOrder.value === 'desc') { tokenSortColumn.value = null; tokenSortOrder.value = null }
+  } else {
+    tokenSortColumn.value = column
+    tokenSortOrder.value = 'asc'
+  }
+  tokenPage.value = 1
+}
 
 // Reset page on filter change
 watch([() => filters.value.interface, () => filters.value.status, () => filters.value.search], () => {

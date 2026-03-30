@@ -1,17 +1,17 @@
-# .github/workflows/desktop-release.yml
 # Desktop VPN Client builds — TEMPORARILY DISABLED
 # Re-enable when desktop app is ready for production.
-#
-# name: Desktop App Release
-#
-# on:
-#   push:
-#     tags:
-#       - 'v*'
-#   workflow_dispatch:
-#     inputs:
-#       tag:
-#         description: 'Version tag (e.g., v0.7.7.4)'
-#         required: false
-#
-# (entire workflow commented out to save CI minutes)
+name: Desktop App Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type ENABLE to run desktop builds'
+        required: true
+
+jobs:
+  disabled:
+    if: github.event.inputs.confirm == 'ENABLE'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Desktop builds temporarily disabled. Re-enable workflow when ready."

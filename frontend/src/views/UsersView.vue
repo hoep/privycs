@@ -142,7 +142,7 @@
             </div>
             <p class="text-xs text-text-secondary truncate">Enabled accounts</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="h-1 bg-secondary-500"></div>
         </div>
 
         <!-- Online Now -->
@@ -161,7 +161,7 @@
             </div>
             <p class="text-xs text-text-secondary truncate">Currently active</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="h-1 bg-success-500"></div>
         </div>
 
         <!-- MFA Enabled -->
@@ -180,7 +180,7 @@
             </div>
             <p class="text-xs text-text-secondary truncate">Multi-factor authentication</p>
           </div>
-          <div class="h-1 bg-primary-500"></div>
+          <div class="h-1 bg-warning-500"></div>
         </div>
       </div>
 
@@ -278,7 +278,7 @@
           </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto" id="users-table-area">
           <table class="min-w-full divide-y divide-border">
                 <thead class="bg-surface-secondary">
                 <tr>
@@ -481,6 +481,11 @@
                 </tr>
                 </tbody>
           </table>
+        </div>
+
+        <!-- Users Table Footer -->
+        <div v-if="users.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
+          <p class="text-sm text-text-secondary">Showing 1 to {{ users.length }} of {{ users.length }} user(s)</p>
         </div>
       </div>
     </div>
@@ -765,55 +770,61 @@
       <div v-show="activeTab === 'groups'">
         <!-- Groups Stats -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div class="card p-4 hover:shadow-md transition-all">
-            <div class="flex items-start justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
-                  <UserGroupIcon class="h-5 w-5" />
+          <!-- Total Groups -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Groups</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ availableUserGroups.length }}</p>
                 </div>
-                <div>
-                  <p class="text-sm font-medium text-text-secondary leading-tight">Total</p>
-                  <p class="text-sm font-medium text-text-secondary leading-tight">Groups</p>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <UserGroupIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
                 </div>
               </div>
-              <div class="text-right">
-                <p class="text-2xl font-bold text-text">{{ availableUserGroups.length }}</p>
-              </div>
+              <p class="text-xs text-text-secondary truncate">All user groups</p>
             </div>
+            <div class="h-1 bg-primary-500"></div>
           </div>
 
-          <div class="card p-4 hover:shadow-md transition-all">
-            <div class="flex items-start justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
-                  <UsersIcon class="h-5 w-5" />
+          <!-- Total Members -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Members</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalGroupMembers }}</p>
                 </div>
-                <div>
-                  <p class="text-sm font-medium text-text-secondary leading-tight">Total</p>
-                  <p class="text-sm font-medium text-text-secondary leading-tight">Members</p>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <UsersIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
                 </div>
               </div>
-              <div class="text-right">
-                <p class="text-2xl font-bold text-text">{{ totalGroupMembers }}</p>
-              </div>
+              <p class="text-xs text-text-secondary truncate">Users assigned to groups</p>
             </div>
+            <div class="h-1 bg-secondary-500"></div>
           </div>
 
-          <div class="card p-4 hover:shadow-md transition-all">
-            <div class="flex items-start justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="p-2 rounded-lg transition-all duration-300 group-hover:scale-110 bg-primary-600 text-white">
-                  <CheckCircleIcon class="h-5 w-5" />
+          <!-- Avg Members/Group -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Avg Members/Group</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ availableUserGroups.length > 0 ? (totalGroupMembers / availableUserGroups.length).toFixed(1) : '0' }}</p>
                 </div>
-                <div>
-                  <p class="text-sm font-medium text-text-secondary leading-tight">Active</p>
-                  <p class="text-sm font-medium text-text-secondary leading-tight">Groups</p>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
                 </div>
               </div>
-              <div class="text-right">
-                <p class="text-2xl font-bold text-text">{{ activeGroupsCount }}</p>
-              </div>
+              <p class="text-xs text-text-secondary truncate">Average group size</p>
             </div>
+            <div class="h-1 bg-success-500"></div>
           </div>
         </div>
 
@@ -876,7 +887,7 @@
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="group in sortedGroups" :key="group.id" class="hover:bg-surface-hover transition-colors">
+                <tr v-for="group in paginatedGroups" :key="group.id" class="hover:bg-surface-hover transition-colors">
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="text-sm font-medium text-text">{{ group.group_name || group.name }}</div>
                   </td>
@@ -918,7 +929,7 @@
                     </button>
                   </td>
                 </tr>
-                <tr v-if="sortedGroups.length === 0">
+                <tr v-if="paginatedGroups.length === 0">
                   <td colspan="5" class="px-6 py-12 text-center">
                     <div class="text-sm text-text-secondary">No user groups found</div>
                   </td>
@@ -926,12 +937,100 @@
               </tbody>
             </table>
           </div>
+
+          <!-- Groups Table Footer -->
+          <div v-if="sortedGroups.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
+            <p class="text-sm text-text-secondary">Showing {{ ((groupsPage - 1) * groupsPageSize) + 1 }} to {{ Math.min(groupsPage * groupsPageSize, sortedGroups.length) }} of {{ sortedGroups.length }} group(s)</p>
+            <div v-if="groupsTotalPages > 1" class="flex items-center space-x-2">
+              <button @click="groupsPage--" :disabled="groupsPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+              <button @click="groupsPage++" :disabled="groupsPage >= groupsTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+            </div>
+          </div>
         </div>
       </div>
       <!-- End Groups Tab -->
 
       <!-- Devices Tab -->
       <div v-show="activeTab === 'devices'">
+        <!-- Devices Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <!-- Total Devices -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Devices</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ devices.length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <DevicePhoneMobileIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">All registered devices</p>
+            </div>
+            <div class="h-1 bg-primary-500"></div>
+          </div>
+
+          <!-- Compliant (Connected) -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Compliant</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ devices.filter(d => d.is_connected && d.user_id).length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">Connected and assigned</p>
+            </div>
+            <div class="h-1 bg-secondary-500"></div>
+          </div>
+
+          <!-- Non-Compliant -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Non-Compliant</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ devices.filter(d => !d.is_connected).length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <XCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">Offline devices</p>
+            </div>
+            <div class="h-1 bg-success-500"></div>
+          </div>
+
+          <!-- Pending (Unassigned) -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Pending</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ devices.filter(d => !d.user_id).length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <ExclamationTriangleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">No user assigned</p>
+            </div>
+            <div class="h-1 bg-warning-500"></div>
+          </div>
+        </div>
+
         <div class="mt-8">
           <div class="bg-surface rounded-xl shadow-sm border border-border">
             <div class="p-6 border-b border-border">
@@ -1114,9 +1213,11 @@
           </div>
 
           <!-- Bottom Pagination Info -->
-          <div v-if="sortedDevices.length > 0" class="px-6 py-4 border-t border-border">
-            <div class="text-sm text-text-secondary">
-              Showing {{ ((devicesCurrentPage - 1) * devicesPageSize) + 1 }} to {{ Math.min(devicesCurrentPage * devicesPageSize, sortedDevices.length) }} of {{ sortedDevices.length }} device(s)
+          <div v-if="sortedDevices.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
+            <p class="text-sm text-text-secondary">Showing {{ ((devicesCurrentPage - 1) * devicesPageSize) + 1 }} to {{ Math.min(devicesCurrentPage * devicesPageSize, sortedDevices.length) }} of {{ sortedDevices.length }} device(s)</p>
+            <div v-if="devicesTotalPages > 1" class="flex items-center space-x-2">
+              <button @click="devicesCurrentPage--" :disabled="devicesCurrentPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+              <button @click="devicesCurrentPage++" :disabled="devicesCurrentPage >= devicesTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
             </div>
           </div>
         </div>
@@ -1127,6 +1228,66 @@
       <!-- AD/LDAP Tab -->
       <div v-show="activeTab === 'ldap'">
         <LDAPSyncSettings />
+
+        <!-- LDAP Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 mt-8">
+          <!-- Total LDAP Users -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total LDAP Users</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ ldapUsers.length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <Square3Stack3DIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">Users from directory</p>
+            </div>
+            <div class="h-1 bg-primary-500"></div>
+          </div>
+
+          <!-- Active -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Active</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ ldapUsers.filter(u => (u.status || 'active') === 'active').length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <CheckCircleIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">Active LDAP accounts</p>
+            </div>
+            <div class="h-1 bg-secondary-500"></div>
+          </div>
+
+          <!-- Synced -->
+          <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+            <div class="p-6 h-[150px] flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Synced</p>
+                  <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ ldapUsers.filter(u => u.updated_at).length }}</p>
+                </div>
+                <div class="flex-shrink-0 ml-4">
+                  <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                    <ArrowPathIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-text-secondary truncate">Successfully synced</p>
+            </div>
+            <div class="h-1 bg-success-500"></div>
+          </div>
+        </div>
 
         <!-- Synced Users Table -->
         <div class="mt-8">
@@ -1190,7 +1351,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border">
-                  <tr v-for="u in sortedLdapUsers" :key="u.id" class="hover:bg-surface-hover transition-colors">
+                  <tr v-for="u in paginatedLdapUsers" :key="u.id" class="hover:bg-surface-hover transition-colors">
                     <td class="px-6 py-4 whitespace-nowrap">
                       <div class="flex items-center space-x-3">
                         <UserAvatar :user="u" size="sm" />
@@ -1217,6 +1378,15 @@
                   </tr>
                 </tbody>
               </table>
+            </div>
+
+            <!-- LDAP Table Footer -->
+            <div v-if="sortedLdapUsers.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
+              <p class="text-sm text-text-secondary">Showing {{ ((ldapPage - 1) * ldapPageSize) + 1 }} to {{ Math.min(ldapPage * ldapPageSize, sortedLdapUsers.length) }} of {{ sortedLdapUsers.length }} user(s)</p>
+              <div v-if="ldapTotalPages > 1" class="flex items-center space-x-2">
+                <button @click="ldapPage--" :disabled="ldapPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+                <button @click="ldapPage++" :disabled="ldapPage >= ldapTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1813,9 +1983,11 @@ watch(() => route.path, () => {
   if (tab !== activeTab.value) activeTab.value = tab
 })
 
-// Groups sorting state
+// Groups sorting and pagination state
 const groupsSortColumn = ref<string | null>(null)
 const groupsSortOrder = ref<'asc' | 'desc' | null>(null)
+const groupsPage = ref(1)
+const groupsPageSize = 20
 const showAddUserModal = ref(false)
 const showEditModal = ref(false)
 const showAddGroupModal = ref(false)
@@ -1937,6 +2109,13 @@ const sortedGroups = computed(() => {
 
     return groupsSortOrder.value === 'asc' ? result : -result
   })
+})
+
+const groupsTotalPages = computed(() => Math.ceil(sortedGroups.value.length / groupsPageSize))
+
+const paginatedGroups = computed(() => {
+  const start = (groupsPage.value - 1) * groupsPageSize
+  return sortedGroups.value.slice(start, start + groupsPageSize)
 })
 
 // Group CRUD
@@ -2653,6 +2832,8 @@ const ldapUsers = ref<any[]>([])
 const loadingLdapUsers = ref(false)
 const ldapSortColumn = ref<string | null>(null)
 const ldapSortOrder = ref<'asc' | 'desc'>('asc')
+const ldapPage = ref(1)
+const ldapPageSize = 20
 
 const fetchLdapUsers = async () => {
   loadingLdapUsers.value = true
@@ -2692,6 +2873,13 @@ const sortedLdapUsers = computed(() => {
     }
     return valA < valB ? -order : valA > valB ? order : 0
   })
+})
+
+const ldapTotalPages = computed(() => Math.ceil(sortedLdapUsers.value.length / ldapPageSize))
+
+const paginatedLdapUsers = computed(() => {
+  const start = (ldapPage.value - 1) * ldapPageSize
+  return sortedLdapUsers.value.slice(start, start + ldapPageSize)
 })
 
 const formatRelativeTime = (dateStr: string | null) => {

@@ -316,7 +316,7 @@
                     </tr>
                   </thead>
                   <tbody class="bg-surface divide-y divide-border">
-                    <template v-for="group in sortedGroups" :key="group.id">
+                    <template v-for="group in paginatedGroups" :key="group.id">
                       <!-- Main Row -->
                       <tr class="hover:bg-surface-hover transition-colors">
                         <td class="px-6 py-4">
@@ -432,11 +432,11 @@
                     </template>
                   </tbody>
                 </table>
-                <div class="px-6 py-4 border-t border-border">
-                  <div class="flex items-center justify-between">
-                    <span class="text-sm text-text-secondary">
-                      {{ sortedGroups.length }} item(s)
-                    </span>
+                <div class="px-6 py-4 border-t border-border flex items-center justify-between">
+                  <p class="text-sm text-text-secondary">Showing {{ rulesShowingFrom }} to {{ rulesShowingTo }} of {{ sortedGroups.length }} rule(s)</p>
+                  <div v-if="rulesTotalPages > 1" class="flex items-center space-x-2">
+                    <button @click="rulesPage--" :disabled="rulesPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+                    <button @click="rulesPage++" :disabled="rulesPage >= rulesTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
                   </div>
                 </div>
               </div>
@@ -525,7 +525,7 @@
                     </tr>
                   </thead>
                   <tbody class="bg-surface divide-y divide-border">
-                    <template v-for="tmpl in sortedTemplates" :key="tmpl.id">
+                    <template v-for="tmpl in paginatedTemplates" :key="tmpl.id">
                       <tr class="hover:bg-surface-hover transition-colors">
                         <td class="px-6 py-4">
                           <div class="flex items-center space-x-3 min-w-0">
@@ -602,11 +602,11 @@
                     </template>
                   </tbody>
                 </table>
-                <div class="px-6 py-4 border-t border-border">
-                  <div class="flex items-center justify-between">
-                    <span class="text-sm text-text-secondary">
-                      {{ sortedTemplates.length }} item(s)
-                    </span>
+                <div class="px-6 py-4 border-t border-border flex items-center justify-between">
+                  <p class="text-sm text-text-secondary">Showing {{ templatesShowingFrom }} to {{ templatesShowingTo }} of {{ sortedTemplates.length }} template(s)</p>
+                  <div v-if="templatesTotalPages > 1" class="flex items-center space-x-2">
+                    <button @click="templatesPage--" :disabled="templatesPage <= 1" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+                    <button @click="templatesPage++" :disabled="templatesPage >= templatesTotalPages" class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
                   </div>
                 </div>
               </div>
@@ -1119,6 +1119,10 @@ const sortBy = (column) => {
   }
 }
 
+// Pagination state - Routing Rules
+const rulesPage = ref(1)
+const rulesPerPage = 20
+
 // Sort state - Templates
 const templateSortColumn = ref(null)
 const templateSortOrder = ref(null)
@@ -1132,6 +1136,10 @@ const templateSortBy = (column) => {
     templateSortOrder.value = 'asc'
   }
 }
+
+// Pagination state - Templates
+const templatesPage = ref(1)
+const templatesPerPage = 20
 
 // Rule modal state
 const showRuleModal = ref(false)
@@ -1254,6 +1262,23 @@ const sortedTemplates = computed(() => {
     return 0
   })
 })
+
+// Paginated computed properties
+const rulesTotalPages = computed(() => Math.max(1, Math.ceil(sortedGroups.value.length / rulesPerPage)))
+const paginatedGroups = computed(() => {
+  const start = (rulesPage.value - 1) * rulesPerPage
+  return sortedGroups.value.slice(start, start + rulesPerPage)
+})
+const rulesShowingFrom = computed(() => sortedGroups.value.length === 0 ? 0 : (rulesPage.value - 1) * rulesPerPage + 1)
+const rulesShowingTo = computed(() => Math.min(rulesPage.value * rulesPerPage, sortedGroups.value.length))
+
+const templatesTotalPages = computed(() => Math.max(1, Math.ceil(sortedTemplates.value.length / templatesPerPage)))
+const paginatedTemplates = computed(() => {
+  const start = (templatesPage.value - 1) * templatesPerPage
+  return sortedTemplates.value.slice(start, start + templatesPerPage)
+})
+const templatesShowingFrom = computed(() => sortedTemplates.value.length === 0 ? 0 : (templatesPage.value - 1) * templatesPerPage + 1)
+const templatesShowingTo = computed(() => Math.min(templatesPage.value * templatesPerPage, sortedTemplates.value.length))
 
 // ============================================================================
 // Data Loading

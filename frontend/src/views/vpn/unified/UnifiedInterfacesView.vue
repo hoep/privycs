@@ -577,12 +577,12 @@
             </table>
           </div>
 
-          <!-- Pagination -->
-          <div v-if="totalPages > 1" class="px-6 py-4 border-t border-border flex items-center justify-between">
+          <!-- Table Footer -->
+          <div class="px-6 py-4 border-t border-border flex items-center justify-between">
             <p class="text-sm text-text-secondary">
-              Page {{ currentPage }} of {{ totalPages }}
+              Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, sortedInterfaces.length) }} of {{ sortedInterfaces.length }} interface(s)
             </p>
-            <div class="flex items-center space-x-2">
+            <div v-if="totalPages > 1" class="flex items-center space-x-2">
               <button
                 @click="currentPage = Math.max(1, currentPage - 1)"
                 :disabled="currentPage <= 1"

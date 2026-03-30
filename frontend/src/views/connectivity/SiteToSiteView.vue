@@ -54,16 +54,25 @@
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Link</th>
+                <th @click="toggleSort('link_name')" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:text-text select-none">
+                  Link
+                  <span v-if="s2sSortField === 'link_name'">{{ s2sSortDirection === 'asc' ? ' ↑' : ' ↓' }}</span>
+                </th>
                 <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Site A</th>
-                <th class="px-6 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">Status</th>
+                <th @click="toggleSort('status')" class="px-6 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:text-text select-none">
+                  Status
+                  <span v-if="s2sSortField === 'status'">{{ s2sSortDirection === 'asc' ? ' ↑' : ' ↓' }}</span>
+                </th>
                 <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Site B</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Created</th>
+                <th @click="toggleSort('created_at')" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider cursor-pointer hover:text-text select-none">
+                  Created
+                  <span v-if="s2sSortField === 'created_at'">{{ s2sSortDirection === 'asc' ? ' ↑' : ' ↓' }}</span>
+                </th>
                 <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
-              <tr v-for="link in links" :key="link.id" class="hover:bg-surface-hover transition-colors">
+              <tr v-for="link in paginatedLinks" :key="link.id" class="hover:bg-surface-hover transition-colors">
                 <td class="px-6 py-4">
                   <div class="text-sm font-medium text-text">{{ link.link_name }}</div>
                 </td>
@@ -103,11 +112,15 @@
               </tr>
             </tbody>
           </table>
-          <div class="px-6 py-4 border-t border-border">
-            <div class="flex items-center justify-between">
-              <span class="text-sm text-text-secondary">
-                {{ links.length }} item(s)
-              </span>
+          <div class="px-6 py-4 border-t border-border flex items-center justify-between">
+            <p class="text-sm text-text-secondary">
+              Showing {{ ((s2sCurrentPage - 1) * s2sPageSize) + 1 }} to {{ Math.min(s2sCurrentPage * s2sPageSize, sortedLinks.length) }} of {{ sortedLinks.length }} link(s)
+            </p>
+            <div v-if="s2sTotalPages > 1" class="flex items-center space-x-2">
+              <button @click="s2sCurrentPage = Math.max(1, s2sCurrentPage - 1)" :disabled="s2sCurrentPage <= 1"
+                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Previous</button>
+              <button @click="s2sCurrentPage = Math.min(s2sTotalPages, s2sCurrentPage + 1)" :disabled="s2sCurrentPage >= s2sTotalPages"
+                class="px-3 py-1 text-sm font-medium rounded-md bg-surface border border-border text-text hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
             </div>
           </div>
         </div>
@@ -124,7 +137,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
   LinkIcon,
   PlusIcon,
@@ -138,6 +151,38 @@ const links = ref<SiteToSiteLink[]>([])
 const loading = ref(true)
 const refreshing = ref(false)
 const showWizard = ref(false)
+
+const s2sPageSize = 20
+const s2sCurrentPage = ref(1)
+const s2sSortField = ref<'link_name' | 'status' | 'created_at'>('link_name')
+const s2sSortDirection = ref<'asc' | 'desc'>('asc')
+
+const sortedLinks = computed(() => {
+  return [...links.value].sort((a, b) => {
+    const field = s2sSortField.value
+    const aVal = (a[field] ?? '').toString().toLowerCase()
+    const bVal = (b[field] ?? '').toString().toLowerCase()
+    const cmp = aVal.localeCompare(bVal)
+    return s2sSortDirection.value === 'asc' ? cmp : -cmp
+  })
+})
+
+const s2sTotalPages = computed(() => Math.max(1, Math.ceil(sortedLinks.value.length / s2sPageSize)))
+
+const paginatedLinks = computed(() => {
+  const start = (s2sCurrentPage.value - 1) * s2sPageSize
+  return sortedLinks.value.slice(start, start + s2sPageSize)
+})
+
+const toggleSort = (field: 'link_name' | 'status' | 'created_at') => {
+  if (s2sSortField.value === field) {
+    s2sSortDirection.value = s2sSortDirection.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    s2sSortField.value = field
+    s2sSortDirection.value = 'asc'
+  }
+  s2sCurrentPage.value = 1
+}
 
 const formatTime = (t: string) => {
   if (!t) return '-'

@@ -116,6 +116,81 @@
     <!-- Main Content -->
     <div class="max-w-7xl mx-auto px-6 py-8 space-y-6">
 
+    <!-- Stat Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Total Networks</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ networks.length }}</p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-primary-100 dark:bg-primary-900/30 rounded-lg">
+                <GlobeAltIcon class="h-7 w-7 text-primary-600 dark:text-primary-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-text-secondary truncate">All defined network entries</p>
+        </div>
+        <div class="h-1 bg-primary-500"></div>
+      </div>
+
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">IPv4 Networks</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ ipv4Count }}</p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-secondary-100 dark:bg-secondary-900/30 rounded-lg">
+                <ServerIcon class="h-7 w-7 text-secondary-600 dark:text-secondary-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-text-secondary truncate">Networks using IPv4 addressing</p>
+        </div>
+        <div class="h-1 bg-secondary-500"></div>
+      </div>
+
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">IPv6 Networks</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ ipv6Count }}</p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                <CloudIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-text-secondary truncate">Networks using IPv6 addressing</p>
+        </div>
+        <div class="h-1 bg-success-500"></div>
+      </div>
+
+      <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
+        <div class="p-6 h-[150px] flex flex-col justify-between">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">CIDR Ranges</p>
+              <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ uniqueCidrCount }}</p>
+            </div>
+            <div class="flex-shrink-0 ml-4">
+              <div class="p-2.5 bg-warning-100 dark:bg-warning-900/30 rounded-lg">
+                <MapPinIcon class="h-7 w-7 text-warning-600 dark:text-warning-400" />
+              </div>
+            </div>
+          </div>
+          <p class="text-xs text-text-secondary truncate">Unique CIDR ranges defined</p>
+        </div>
+        <div class="h-1 bg-warning-500"></div>
+      </div>
+    </div>
+
     <!-- Networks Table -->
     <div class="card">
       <div class="p-6 border-b border-border">
@@ -525,7 +600,8 @@ import {
   CpuChipIcon,
   UserGroupIcon,
   Square3Stack3DIcon,
-  CircleStackIcon
+  CircleStackIcon,
+  MapPinIcon
 } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
 
@@ -601,6 +677,11 @@ const sortedNetworks = computed(() => {
   })
   return sorted
 })
+
+// Stat card computeds
+const ipv4Count = computed(() => networks.value.filter(n => n.network_cidr && !n.network_cidr.includes(':')).length)
+const ipv6Count = computed(() => networks.value.filter(n => n.network_cidr && n.network_cidr.includes(':')).length)
+const uniqueCidrCount = computed(() => new Set(networks.value.map(n => n.network_cidr)).size)
 
 const totalPages = computed(() => Math.ceil(sortedNetworks.value.length / itemsPerPage))
 
