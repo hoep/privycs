@@ -113,7 +113,7 @@ fi
 # --- Generated secrets ---
 DB_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=' | head -c 24)
 JWT_SECRET=$(openssl rand -base64 48 | tr -d '/+=' | head -c 64)
-MASTER_KEY=$(openssl rand -hex 32)
+# Master key is now auto-derived from /etc/machine-id (no manual config needed)
 ADMIN_PASSWORD=$(openssl rand -base64 12 | tr -d '/+=' | head -c 16)
 
 # ============================================================================
@@ -645,7 +645,7 @@ create_config() {
     },
     "security": {
         "jwt_secret": "$JWT_SECRET",
-        "agent_encryption_master_key": "$MASTER_KEY"
+        "agent_encryption_master_key": ""
     }
 }
 CONF
@@ -655,7 +655,7 @@ CONF
     cat > "$PRIVYCS_CONFIG/secrets.env" << SECRETS
 PRIVYCS_DB_PASSWORD=$DB_PASSWORD
 PRIVYCS_JWT_SECRET=$JWT_SECRET
-PRIVYCS_MASTER_KEY=$MASTER_KEY
+# PRIVYCS_MASTER_KEY auto-derived from /etc/machine-id
 SECRETS
     chmod 0600 "$PRIVYCS_CONFIG/secrets.env"
 
@@ -1072,7 +1072,7 @@ run_migrations() {
     log_info "Running gateway initialization (auth tables, indexes)..."
     cd "$PRIVYCS_HOME/bin"
     sudo -u "$PRIVYCS_USER" bash -c "
-        export PRIVYCS_MASTER_KEY='$MASTER_KEY'
+        # Master key auto-derived from /etc/machine-id
         export PRIVYCS_JWT_SECRET='$JWT_SECRET'
         timeout 20 $PRIVYCS_HOME/bin/gateway 2>&1 || true
     " 2>&1 | grep -iE "migration|table|success|ready" | head -5 || true

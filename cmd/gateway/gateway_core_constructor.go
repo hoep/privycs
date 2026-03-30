@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,6 +17,40 @@ import (
 	"github.com/hoep/privycs/cmd/gateway/workers"
 	"github.com/hoep/privycs/pkg/logger"
 )
+
+// deriveMasterKeyFromMachineID creates a deterministic master key from /etc/machine-id.
+// This key is stable across reboots (same machine = same key) and requires no config file.
+// Falls back to hostname + random seed if machine-id is not available.
+func deriveMasterKeyFromMachineID() string {
+	const salt = "privycs-agent-encryption-master-v1"
+
+	machineID := ""
+	// Try /etc/machine-id (systemd, most Linux distros)
+	if data, err := os.ReadFile("/etc/machine-id"); err == nil {
+		machineID = strings.TrimSpace(string(data))
+	}
+	// Fallback: /var/lib/dbus/machine-id
+	if machineID == "" {
+		if data, err := os.ReadFile("/var/lib/dbus/machine-id"); err == nil {
+			machineID = strings.TrimSpace(string(data))
+		}
+	}
+
+	if machineID == "" {
+		// Last resort: use hostname (less stable but better than random)
+		hostname, _ := os.Hostname()
+		if hostname == "" {
+			hostname = "privycs-unknown"
+		}
+		machineID = hostname
+		log.Println("WARNING: /etc/machine-id not found. Using hostname for master key derivation. Agent keys will not survive hostname changes.")
+	} else {
+		log.Println("INFO: Master encryption key derived from machine-id (stable across reboots)")
+	}
+
+	hash := sha256.Sum256([]byte(machineID + salt))
+	return hex.EncodeToString(hash[:])
+}
 
 // wsBufferPool is a shared buffer pool for WebSocket connections
 // This reduces memory allocations and GC pressure when handling multiple agents
@@ -76,13 +112,8 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize agent key manager with master encryption key using connection pool
 	masterKey := config.AgentEncryptionMasterKey
 	if masterKey == "" {
-		log.Println("WARNING: PRIVYCS_MASTER_KEY not set. Using auto-generated key (agent keys will not survive gateway restart).")
-		// Generate a random key for this session -- agents will need to re-enroll after restart
-		b := make([]byte, 32)
-		if _, err := rand.Read(b); err != nil {
-			log.Fatalf("FATAL: Cannot generate random master key: %v", err)
-		}
-		masterKey = fmt.Sprintf("%x", b)
+		// Derive master key from machine-id (stable across reboots, no config file needed)
+		masterKey = deriveMasterKeyFromMachineID()
 	}
 	agentKeyManager := NewAgentKeyManager(func() *sql.DB { return connectionPool.GetDB() }, masterKey)
 
