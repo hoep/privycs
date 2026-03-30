@@ -392,7 +392,7 @@
             </div>
 
             <!-- Pagination Footer -->
-            <div v-if="sortedTables.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border rounded-b-xl">
+            <div v-if="sortedTables.length > 0" class="px-6 py-4 border-t border-border rounded-b-xl">
               <div class="flex items-center justify-between">
                 <span class="text-sm text-text-secondary">
                   Showing {{ paginationStart + 1 }} to {{ paginationEnd }} of {{ sortedTables.length }} table(s)
@@ -968,7 +968,7 @@
               </div>
 
               <!-- Pagination Footer -->
-              <div v-if="sortedDbTables.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border rounded-b-xl">
+              <div v-if="sortedDbTables.length > 0" class="px-6 py-4 border-t border-border rounded-b-xl">
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-text-secondary">
                     Showing {{ dbPaginationStart + 1 }} to {{ dbPaginationEnd }} of {{ sortedDbTables.length }} table(s)

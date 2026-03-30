@@ -249,7 +249,7 @@
     </div>
 
     <!-- Scoring Model Info -->
-    <div class="px-6 py-3 bg-surface-secondary/50 border-t border-border">
+    <div class="px-6 py-4 border-t border-border">
       <div class="flex items-center justify-between text-xs">
         <div class="text-text-secondary">
           <span class="font-medium">Health Score Interpretation:</span>

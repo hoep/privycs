@@ -239,7 +239,7 @@
         </div>
 
         <!-- Navigation Buttons -->
-        <div class="px-6 py-4 bg-surface-secondary border-t border-border flex items-center justify-between">
+        <div class="px-6 py-4 border-t border-border flex items-center justify-between">
           <button
             v-if="currentStep > 0"
             @click="previousStep"

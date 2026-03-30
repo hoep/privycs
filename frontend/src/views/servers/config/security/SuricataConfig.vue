@@ -81,7 +81,7 @@
         </div>
 
         <!-- Service Info -->
-        <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+        <div class="px-6 py-4 border-t border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-8">
               <!-- Mode -->

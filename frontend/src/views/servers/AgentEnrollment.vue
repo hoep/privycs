@@ -204,7 +204,7 @@
       </div>
 
       <!-- Pagination -->
-      <div v-if="totalPages > 1" class="px-6 py-3 border-t border-border flex items-center justify-between">
+      <div v-if="totalPages > 1" class="px-6 py-4 border-t border-border flex items-center justify-between">
         <p class="text-sm text-text-secondary">
           Showing {{ (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, sortedTokens.length) }} of {{ sortedTokens.length }} tokens
         </p>
@@ -228,7 +228,7 @@
       </div>
 
       <!-- Footer for single page -->
-      <div v-else-if="sortedTokens.length > 0" class="px-6 py-3 border-t border-border text-xs text-text-secondary">
+      <div v-else-if="sortedTokens.length > 0" class="px-6 py-4 border-t border-border text-xs text-text-secondary">
         Showing {{ sortedTokens.length }} tokens
       </div>
     </div>

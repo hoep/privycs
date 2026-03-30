@@ -70,7 +70,7 @@
         </div>
 
         <!-- Info Banner -->
-        <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+        <div class="px-6 py-4 border-t border-border">
           <div class="flex items-start space-x-3">
             <InformationCircleIcon class="h-5 w-5 text-info-500 flex-shrink-0 mt-0.5" />
             <div class="text-sm text-text-secondary">

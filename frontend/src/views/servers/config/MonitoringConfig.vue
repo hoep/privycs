@@ -190,7 +190,7 @@
       </div>
 
       <!-- Actions -->
-      <div class="bg-surface-secondary px-6 py-4 border-t border-border flex justify-between items-center">
+      <div class="px-6 py-4 border-t border-border flex justify-between items-center">
         <button
           @click="resetToDefaults"
           :disabled="isSaving"

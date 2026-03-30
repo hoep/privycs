@@ -177,7 +177,7 @@
         </table>
       </div>
 
-      <div v-if="sortedEntries.length > 0" class="px-6 py-4 bg-surface-secondary/50 border-t border-border">
+      <div v-if="sortedEntries.length > 0" class="px-6 py-4 border-t border-border">
         <div class="flex items-center justify-between">
           <span class="text-sm text-text-secondary">
             Showing {{ sortedEntries.length }} whitelist {{ sortedEntries.length === 1 ? 'entry' : 'entries' }}

@@ -483,7 +483,7 @@
             </tr>
           </tbody>
         </table>
-        <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+        <div class="px-6 py-4 border-t border-border">
           <div class="flex items-center justify-between">
             <span class="text-sm text-text-secondary">
               Showing {{ (dbPage - 1) * dbPerPage + 1 }} to {{ Math.min(dbPage * dbPerPage, sortedDbBackups.length) }} of {{ sortedDbBackups.length }} item(s)
@@ -660,7 +660,7 @@
               </tr>
             </tbody>
           </table>
-          <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+          <div class="px-6 py-4 border-t border-border">
             <div class="flex items-center justify-between">
               <span class="text-sm text-text-secondary">
                 Showing {{ (gwPage - 1) * gwPerPage + 1 }} to {{ Math.min(gwPage * gwPerPage, sortedGwBackups.length) }} of {{ sortedGwBackups.length }} item(s)
@@ -842,7 +842,7 @@
               </tr>
             </tbody>
           </table>
-          <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+          <div class="px-6 py-4 border-t border-border">
             <div class="flex items-center justify-between">
               <span class="text-sm text-text-secondary">
                 Showing {{ (agPage - 1) * agPerPage + 1 }} to {{ Math.min(agPage * agPerPage, sortedAgBackups.length) }} of {{ sortedAgBackups.length }} item(s)

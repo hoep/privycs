@@ -495,7 +495,7 @@
                 </table>
               </div>
 
-              <div v-if="sortedManualBans.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border">
+              <div v-if="sortedManualBans.length > 0" class="px-6 py-4 border-t border-border">
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-text-secondary">
                     Showing {{ ((manualBansPage - 1) * manualBansPerPage) + 1 }} to {{ Math.min(manualBansPage * manualBansPerPage, sortedManualBans.length) }} of {{ sortedManualBans.length }} manual ban(s)
@@ -675,7 +675,7 @@
                 </table>
               </div>
 
-              <div v-if="sortedCrowdsecBans.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border">
+              <div v-if="sortedCrowdsecBans.length > 0" class="px-6 py-4 border-t border-border">
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-text-secondary">
                     Showing {{ ((crowdsecBansPage - 1) * crowdsecBansPerPage) + 1 }} to {{ Math.min(crowdsecBansPage * crowdsecBansPerPage, sortedCrowdsecBans.length) }} of {{ sortedCrowdsecBans.length }} automatic ban(s)
@@ -871,7 +871,7 @@
             </div>
 
             <!-- Pagination Footer -->
-            <div v-if="filteredSuricataAlerts.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border">
+            <div v-if="filteredSuricataAlerts.length > 0" class="px-6 py-4 border-t border-border">
               <div class="flex items-center justify-between">
                 <span class="text-sm text-text-secondary">
                   Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, totalAlerts) }} of {{ totalAlerts }} alert(s)
@@ -1690,7 +1690,7 @@
                       </div>
 
                       <!-- Footer -->
-                      <div class="bg-surface-tertiary px-4 py-3 border-t border-border">
+                      <div class="bg-surface-tertiary px-6 py-4 border-t border-border">
                         <div class="flex items-center justify-between text-xs">
                           <span class="text-text-secondary">Total Score</span>
                           <span :class="['font-bold', getScoreTextClass(auditData.categories?.detection || 0)]">

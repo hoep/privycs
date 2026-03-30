@@ -541,7 +541,7 @@
             <h3 class="text-lg font-medium text-text">Table Statistics</h3>
             <p class="mt-1 text-sm text-text-tertiary">Health metrics for each table</p>
           </div>
-          <div class="text-sm text-text-tertiary">
+          <div class="text-sm text-text-secondary">
             Showing {{ paginatedTables.length }} of {{ dbHealth?.tables?.length || 0 }} tables
           </div>
         </div>

@@ -158,11 +158,11 @@
       </div>
 
       <!-- Pagination Controls -->
-      <div class="bg-surface-secondary border-t border-border px-4 py-3">
+      <div class="px-6 py-4 border-t border-border">
         <div class="flex items-center justify-between">
           <!-- Stats -->
           <div class="flex items-center space-x-6">
-            <div class="text-sm text-text-tertiary">
+            <div class="text-sm text-text-secondary">
               Showing {{ ((currentPage - 1) * pageSize) + 1 }}-{{ Math.min(currentPage * pageSize, filteredLogs.length) }} of {{ filteredLogs.length }} logs
             </div>
             <div class="flex items-center space-x-4 text-xs text-text-tertiary">

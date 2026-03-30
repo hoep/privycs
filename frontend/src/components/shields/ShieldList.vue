@@ -220,8 +220,8 @@
     </div>
 
     <!-- Pagination -->
-    <div v-if="filteredConnections.length > 0" class="px-4 py-3 border-t border-border flex items-center justify-between">
-      <div class="text-sm text-text">
+    <div v-if="filteredConnections.length > 0" class="px-6 py-4 border-t border-border flex items-center justify-between">
+      <div class="text-sm text-text-secondary">
         Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, filteredConnections.length) }} of {{ filteredConnections.length }} results
       </div>
       <div class="flex items-center space-x-2">

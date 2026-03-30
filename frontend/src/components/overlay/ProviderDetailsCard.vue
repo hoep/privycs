@@ -106,7 +106,7 @@
     </div>
 
     <!-- Card Footer - Actions -->
-    <div class="px-6 py-4 bg-surface-secondary border-t border-border">
+    <div class="px-6 py-4 border-t border-border">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-2">
           <button

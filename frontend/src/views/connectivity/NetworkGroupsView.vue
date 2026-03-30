@@ -279,7 +279,7 @@
           </table>
         </div>
 
-        <div v-if="sortedGroups.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border rounded-b-xl">
+        <div v-if="sortedGroups.length > 0" class="px-6 py-4 border-t border-border rounded-b-xl">
           <div class="flex items-center justify-between">
             <span class="text-sm text-text-secondary">
               Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedGroups.length) }} of {{ sortedGroups.length }} group(s)

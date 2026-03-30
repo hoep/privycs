@@ -501,7 +501,7 @@
           </div>
 
           <!-- Bottom Pagination Info -->
-          <div v-if="sortedClientConnections.length > 0" class="px-6 py-4 bg-surface-secondary border-t border-border">
+          <div v-if="sortedClientConnections.length > 0" class="px-6 py-4 border-t border-border">
             <div class="flex items-center justify-between">
               <span class="text-sm text-text-secondary">
                 Showing {{ ((currentPage - 1) * itemsPerPage) + 1 }} to {{ Math.min(currentPage * itemsPerPage, sortedClientConnections.length) }} of {{ sortedClientConnections.length }} client(s)
