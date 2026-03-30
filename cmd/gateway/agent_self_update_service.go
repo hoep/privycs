@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -59,8 +60,17 @@ func (g *Gateway) getLocalAgentVersion() (string, string) {
 			return agent.Version, agent.BuildNumber
 		}
 	}
-	// Fallback: no system agent connected yet -- use gateway version
-	return version.Version, version.BuildNumber
+	// Fallback: read the agent build number from .build-number-agent file
+	// This file is written by 'make agent' and reflects the latest agent build
+	agentBuild := version.BuildNumber
+	execPath, err := os.Executable()
+	if err == nil {
+		buildFile := filepath.Join(filepath.Dir(execPath), "..", ".build-number-agent")
+		if data, err := os.ReadFile(buildFile); err == nil {
+			agentBuild = strings.TrimSpace(string(data))
+		}
+	}
+	return version.Version, agentBuild
 }
 
 // getAgentBinaryChecksum returns the SHA256 checksum and file size of the agent binary.
