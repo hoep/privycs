@@ -529,19 +529,12 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 	if privateKeyEncrypted != "" {
 		decrypted, decErr := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, privateKeyEncrypted)
 		if decErr != nil {
+			log.Printf("[MigrationService] DecryptWithAnyAgentKey failed for %s: %v, trying master key", sourceAgentID, decErr)
 			decrypted, decErr = ms.gateway.agentKeyManager.decryptKey(privateKeyEncrypted)
 		}
 		if decErr != nil {
-			// Cannot decrypt — generate a new key pair for the target
-			log.Printf("[MigrationService] WARNING: Cannot decrypt interface private key (may be overlay provider with no real WG interface). Generating new key pair.")
-			newPriv, newPub, genErr := generateWireGuardKeyPair()
-			if genErr != nil {
-				return fmt.Errorf("failed to decrypt or regenerate interface private key: decrypt=%v, gen=%v", decErr, genErr)
-			}
-			privateKey = newPriv
-			publicKey = newPub
-			// Update the target interface record with the new public key
-			db.Exec(`UPDATE wireguard_interfaces SET public_key = $1 WHERE id = $2`, newPub, interfaceID)
+			log.Printf("[MigrationService] ERROR: All decryption methods failed for interface private key (source=%s, encrypted=%s...): %v", sourceAgentID, privateKeyEncrypted[:20], decErr)
+			return fmt.Errorf("cannot decrypt interface private key from source agent %s: %w", sourceAgentID, decErr)
 		} else {
 			privateKey = decrypted
 		}
@@ -627,12 +620,9 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 			return fmt.Errorf("update_wireguard_config failed: %w", err)
 		}
 
-		_, err = ms.gateway.SendCommandAndWait(agentID, "start_wireguard_interface", map[string]interface{}{
-			"interface": name,
-		}, 30*time.Second)
-		if err != nil {
-			return fmt.Errorf("start_wireguard_interface failed: %w", err)
-		}
+		// Note: update_wireguard_config already runs wg-quick up internally.
+		// Do NOT call start_wireguard_interface again — it would fail with
+		// "already exists" because the interface is already running.
 
 		if autostart {
 			ms.gateway.SendCommandAndWait(agentID, "set_interface_autostart", map[string]interface{}{
@@ -1247,8 +1237,20 @@ func (ms *MigrationService) cleanupSource(db *sql.DB, req MigrationRequest) erro
 
 func (ms *MigrationService) rollbackWireguard(db *sql.DB, rb rollbackInfo) {
 	if rb.TargetInterfaceID > 0 {
+		// Stop the interface on the target agent before deleting from DB
+		var targetAgentID, ifaceName string
+		db.QueryRow(`SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID).Scan(&targetAgentID, &ifaceName)
+		if targetAgentID != "" && ifaceName != "" {
+			ms.gateway.SendCommandAndWait(targetAgentID, "stop_wireguard_interface", map[string]interface{}{
+				"interface": ifaceName,
+			}, 10*time.Second)
+			// Also remove the config file
+			ms.gateway.SendCommandAndWait(targetAgentID, "delete_wireguard_config", map[string]interface{}{
+				"interface": ifaceName,
+			}, 10*time.Second)
+		}
 		db.Exec(`DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
-		log.Printf("[MigrationService] Rollback: deleted interface %d and cascaded records", rb.TargetInterfaceID)
+		log.Printf("[MigrationService] Rollback: stopped and deleted interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
 

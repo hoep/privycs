@@ -99,6 +99,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	}()
 
 	// Upsert interface with encrypted private key
+	log.Printf("[SYNC-DEBUG] Interface %s from %s: type=%q role=%q mode=%q", payload.InterfaceName, payload.AgentID, payload.InterfaceType, payload.InterfaceRole, payload.InterfaceMode)
 	var interfaceID int
 	err = tx.QueryRow(`
 		INSERT INTO wireguard_interfaces (
@@ -109,12 +110,9 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, true)
 		ON CONFLICT (agent_id, interface_name) DO UPDATE SET
 			interface_type = EXCLUDED.interface_type,
-			-- Preserve overlay roles AND preserve any existing role when agent sends empty string
-			interface_role = CASE
-				WHEN wireguard_interfaces.interface_role IN ('overlay_clients', 'overlay_providers', 'overlay')
-				THEN wireguard_interfaces.interface_role
-				ELSE COALESCE(NULLIF(EXCLUDED.interface_role, ''), wireguard_interfaces.interface_role)
-			END,
+			-- Always preserve existing role - agent auto-detection is unreliable
+			-- (e.g. cloned interfaces without PostUp NAT rules get detected as 'overlay')
+			interface_role = COALESCE(NULLIF(wireguard_interfaces.interface_role, ''), NULLIF(EXCLUDED.interface_role, ''), wireguard_interfaces.interface_role),
 			interface_mode = EXCLUDED.interface_mode,
 			listen_port = EXCLUDED.listen_port,
 			private_key_encrypted = EXCLUDED.private_key_encrypted,

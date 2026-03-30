@@ -111,7 +111,7 @@ async function loadPreview() {
       if (!nameOverride.value && result.preview?.suggested_name) {
         nameOverride.value = result.preview.suggested_name
       }
-      step.value = 3
+      step.value = 4
     } else {
       error.value = (result as any).message || 'Preview failed'
     }
@@ -129,7 +129,7 @@ async function startMigration() {
     const result = await executeMigration(buildRequest())
     if (result.success) {
       job.value = result.job
-      step.value = 4
+      step.value = 5
       // Poll for progress
       pollInterval.value = setInterval(async () => {
         if (!job.value) return
@@ -228,7 +228,7 @@ const statusColor = computed(() => {
             </div>
           </div>
 
-          <div class="px-6 py-5 space-y-4 max-h-[75vh] overflow-y-auto">
+          <div class="px-6 py-5 space-y-4 max-h-[75vh]" :class="step === 1 ? 'overflow-visible' : 'overflow-y-auto'">
             <!-- Error -->
             <div v-if="error" class="rounded-lg bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 p-3">
               <p class="text-sm text-error-700 dark:text-error-300">{{ error }}</p>
