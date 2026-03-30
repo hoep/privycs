@@ -48,7 +48,7 @@ const (
 	// ipset-to-iprule bridge scan interval. dnsmasq populates ipsets with
 	// DNS-resolved IPs in real-time. This goroutine scans ipsets periodically
 	// and creates matching `ip rule add to IP/32` entries for xfrm compatibility.
-	ipsetBridgeScanInterval = 10 * time.Second
+	ipsetBridgeScanInterval = 2 * time.Second
 
 	// Domain re-resolution interval. CDN providers (Netflix via AWS, etc.) rotate
 	// IPs frequently, so we re-resolve all domain entries periodically as fallback.
@@ -79,6 +79,7 @@ type DomainRoutingSyncGroupAgent struct {
 	DnsInterceptEnabled       bool     `json:"dns_intercept_enabled"`
 	AutoResolveEnabled        bool     `json:"auto_resolve_enabled"`
 	ConntrackDiscoveryEnabled bool     `json:"conntrack_discovery_enabled"`
+	LearnedIPs                []string `json:"learned_ips,omitempty"`
 }
 
 // domainRoutingState tracks resolved IPs and active groups for the resolver goroutine
@@ -295,6 +296,29 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 		}
 		if cidrCount > 0 {
 			logger.Info("Added %d CIDR ip rules for group %d -> table %s", cidrCount, group.ID, tableName)
+		}
+	}
+
+	// Step 3b: Apply learned IPs from gateway DB (instant ip rules without DNS)
+	learnedCount := 0
+	if len(group.LearnedIPs) > 0 {
+		for _, ip := range group.LearnedIPs {
+			ip = strings.TrimSpace(ip)
+			if ip == "" {
+				continue
+			}
+			ipCIDR := ip
+			if !strings.Contains(ip, "/") {
+				ipCIDR = ip + "/32"
+			}
+			if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err != nil {
+				logger.Warning("Failed to add learned ip rule for %s: %v", ip, err)
+			} else {
+				learnedCount++
+			}
+		}
+		if learnedCount > 0 {
+			logger.Info("Applied %d learned ip rules for group %d -> table %s", learnedCount, group.ID, tableName)
 		}
 	}
 
@@ -880,8 +904,49 @@ func (w *WebSocketAgent) ipsetBridgeLoop(stopChan chan struct{}) {
 			// with current CDN IPs (important when clients use external DNS)
 			w.proactiveResolve()
 			w.scanIpsetsAndCreateRules()
+			w.reportLearnedIPsToGateway()
 		}
 	}
+}
+
+// reportLearnedIPsToGateway sends the current ipset contents per group to the gateway
+// so it can store them as learned_ips for instant restore on next sync.
+func (w *WebSocketAgent) reportLearnedIPsToGateway() {
+	drState.mu.Lock()
+	ipsByGroup := make(map[string][]string)
+	for ipsetName, ips := range drState.ipsetBridgeIPs {
+		var ipList []string
+		for ip := range ips {
+			ipList = append(ipList, ip)
+		}
+		if len(ipList) > 0 {
+			ipsByGroup[ipsetName] = ipList
+		}
+	}
+	drState.mu.Unlock()
+
+	if len(ipsByGroup) == 0 {
+		return
+	}
+
+	// Convert ipset names (dr-6) to group IDs
+	groupIPs := make(map[int][]string)
+	for ipsetName, ips := range ipsByGroup {
+		// Parse group ID from ipset name "dr-6" -> 6
+		var groupID int
+		if _, err := fmt.Sscanf(ipsetName, "dr-%d", &groupID); err == nil {
+			groupIPs[groupID] = ips
+		}
+	}
+
+	w.sendMessage(GatewayMessage{
+		Type:      "domain_routing_learned_ips",
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data: map[string]interface{}{
+			"groups": groupIPs,
+		},
+	})
 }
 
 // ensureRoutingTableDefaultRoutes verifies that every tracked routing table

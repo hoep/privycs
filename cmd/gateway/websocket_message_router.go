@@ -302,6 +302,8 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Received upgrade_complete from agent %s", agent.ID)
 		g.handleSystemUpdateResult(agent, msg)
 
+	case "domain_routing_learned_ips":
+		g.handleDomainRoutingLearnedIPs(agent, msg)
 	case "domain_routing_ack":
 		success, _ := msg.Data["success"].(bool)
 		if success {

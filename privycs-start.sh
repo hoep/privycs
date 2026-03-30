@@ -5,6 +5,12 @@
 
 set -euo pipefail
 
+# Load persistent encryption master key (required for agent key decryption)
+if [ -f "$HOME/.privycs_env" ]; then
+  source "$HOME/.privycs_env"
+  export PRIVYCS_MASTER_KEY
+fi
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'

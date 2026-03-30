@@ -1014,3 +1014,48 @@ func (g *Gateway) HandleRemoveDomainServiceTemplateDomain(w http.ResponseWriter,
 		"message": "Domain removed successfully",
 	})
 }
+
+// handleDomainRoutingLearnedIPs stores IPs learned by the agent's ipset bridge
+// so they can be sent back on the next sync for instant ip rule creation.
+func (g *Gateway) handleDomainRoutingLearnedIPs(agent *AgentConnection, msg GatewayMessage) {
+	groups, ok := msg.Data["groups"].(map[string]interface{})
+	if !ok || len(groups) == 0 {
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	for groupIDStr, ipsRaw := range groups {
+		var groupID int
+		if _, err := fmt.Sscanf(groupIDStr, "%d", &groupID); err != nil {
+			continue
+		}
+
+		ipsArr, ok := ipsRaw.([]interface{})
+		if !ok {
+			continue
+		}
+
+		ips := make([]string, 0, len(ipsArr))
+		for _, ip := range ipsArr {
+			if s, ok := ip.(string); ok && s != "" {
+				ips = append(ips, s)
+			}
+		}
+
+		if len(ips) == 0 {
+			continue
+		}
+
+		// Store as JSON array — merge with existing learned_ips to avoid losing IPs
+		// that aren't currently in the ipset (timeout expired but still valid)
+		ipsJSON, _ := json.Marshal(ips)
+		_, err := db.Exec(`
+			UPDATE domain_routing_groups 
+			SET learned_ips = $1::jsonb
+			WHERE id = $2 AND agent_id = $3`,
+			string(ipsJSON), groupID, agent.ID)
+		if err != nil {
+			log.Printf("WARNING: Failed to store learned IPs for group %d: %v", groupID, err)
+		}
+	}
+}

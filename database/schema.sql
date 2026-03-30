@@ -17493,7 +17493,8 @@ CREATE TABLE public.domain_routing_groups (
     template_id integer,
     dns_intercept_enabled boolean DEFAULT true,
     auto_resolve_enabled boolean DEFAULT true,
-    conntrack_discovery_enabled boolean DEFAULT false
+    conntrack_discovery_enabled boolean DEFAULT false,
+    learned_ips jsonb DEFAULT '[]'::jsonb
 );
 
 

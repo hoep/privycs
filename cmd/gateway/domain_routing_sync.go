@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
 	"time"
@@ -29,7 +31,8 @@ type DomainRoutingSyncGroup struct {
 	ExitID                    int      `json:"exit_id"`
 	Enabled                   bool     `json:"enabled"`
 	Domains                   []string `json:"domains"`
-	CIDRs                     []string `json:"cidrs,omitempty"` // Static CIDR ranges (ASN/CDN) for ipset hash:net
+	CIDRs                     []string `json:"cidrs,omitempty"`       // Static CIDR ranges (ASN/CDN) for ipset hash:net
+	LearnedIPs                []string `json:"learned_ips,omitempty"` // Previously resolved IPs for instant ip rules
 	Fwmark                    string   `json:"fwmark"`
 	Table                     int      `json:"table"`
 	DnsInterceptEnabled       bool     `json:"dns_intercept_enabled"`
@@ -70,6 +73,15 @@ func (g *Gateway) syncDomainRoutingToAgent(agentID string) {
 			continue
 		}
 
+		// Load learned IPs from DB for instant ip rule creation on agent
+		var learnedIPs []string
+		var learnedJSON sql.NullString
+		g.dbManager.GetDB().QueryRowContext(ctx,
+			`SELECT learned_ips FROM domain_routing_groups WHERE id = $1`, group.ID).Scan(&learnedJSON)
+		if learnedJSON.Valid && learnedJSON.String != "" && learnedJSON.String != "[]" {
+			json.Unmarshal([]byte(learnedJSON.String), &learnedIPs)
+		}
+
 		// fwmark = 0x1000 + group_id, table = 500 + group_id
 		syncGroups = append(syncGroups, DomainRoutingSyncGroup{
 			ID:                        group.ID,
@@ -79,6 +91,7 @@ func (g *Gateway) syncDomainRoutingToAgent(agentID string) {
 			Enabled:                   group.Enabled,
 			Domains:                   domains,
 			CIDRs:                     cidrs,
+			LearnedIPs:                learnedIPs,
 			Fwmark:                    fmt.Sprintf("0x%x", 0x1000+group.ID),
 			Table:                     500 + group.ID,
 			DnsInterceptEnabled:       group.DnsInterceptEnabled,
