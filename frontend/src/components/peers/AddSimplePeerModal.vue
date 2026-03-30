@@ -926,7 +926,7 @@ const savePeer = async () => {
     }
 
     const response = await apiRequest(
-      `/api/v1/interfaces/${formData.value.interface_id}/peers`,
+      `/api/interfaces/${formData.value.interface_id}/peers`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -934,7 +934,8 @@ const savePeer = async () => {
       }
     )
 
-    if (response.ok) {
+    // apiRequest returns parsed JSON directly (not a Response object)
+    if (response && response.success !== false) {
       // Save bypass networks for overlay_clients interfaces
       if (isOverlayClientInterface.value && formData.value.bypass_networks) {
         const bypassNetworks = formData.value.bypass_networks
@@ -942,9 +943,7 @@ const savePeer = async () => {
           .map((n: string) => n.trim())
           .filter((n: string) => n)
 
-        const createdPeer = await response.json()
-        const peerId = createdPeer?.id || createdPeer?.peer_id
-
+        const peerId = response?.id || response?.peer_id || response?.peer?.id
         if (peerId && bypassNetworks.length > 0) {
           for (const network of bypassNetworks) {
             try {
@@ -957,8 +956,7 @@ const savePeer = async () => {
       }
       emit('created')
     } else {
-      const errorData = await response.json()
-      formError.value = errorData.error || 'Failed to create peer'
+      formError.value = response?.error || response?.message || 'Failed to create peer'
     }
   } catch (error) {
     console.error('Save peer failed:', error)

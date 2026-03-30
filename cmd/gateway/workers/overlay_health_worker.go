@@ -3,6 +3,7 @@ package workers
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"sync"
 	"time"
 
@@ -108,8 +109,10 @@ func (w *OverlayHealthWorker) checkProvider(
 	}
 
 	// Execute health check
+	// Convert integer peer ID to UUID for use_case compatibility
+	providerUUID := uuid.NewSHA1(uuid.NameSpaceOID, []byte(fmt.Sprintf("wireguard-peer-%d", provider.ID)))
 	req := &use_cases.HealthCheckRequest{
-		ProviderID:     provider.ID,
+		ProviderID:     providerUUID,
 		TimeoutSeconds: 5,
 		RecordFailure:  true,
 	}
@@ -153,13 +156,15 @@ func (w *OverlayHealthWorker) getProvidersForHealthCheck(
 	query := `
 		SELECT
 			p.id,
-			p.provider_name,
+			COALESCE(p.peer_name, ''),
 			p.last_health_check,
 			COALESCE(rp.latency_check_interval_minutes, 15) as check_interval
-		FROM overlay_providers p
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN overlay_routing_policies rp
 			ON rp.interface_id = p.interface_id
-		WHERE p.enabled = true
+		WHERE i.interface_role = 'overlay_providers'
+			AND p.pending_deletion = false
 		ORDER BY p.last_health_check ASC NULLS FIRST
 		LIMIT 100
 	`
@@ -196,7 +201,7 @@ func (w *OverlayHealthWorker) getProvidersForHealthCheck(
 
 // ProviderHealth represents provider health check info
 type ProviderHealth struct {
-	ID              uuid.UUID
+	ID              int
 	Name            string
 	LastHealthCheck sql.NullTime
 	CheckInterval   int

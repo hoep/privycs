@@ -272,7 +272,7 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
   const validateAll = (formData, originalData = {}) => {
     errors.value = {
       interfaceName: validateInterfaceName(formData.interfaceName, originalData.interfaceName),
-      listenPort: validateListenPort(formData.listenPort, originalData.listenPort),
+      listenPort: validateListenPort(formData.listenPort, originalData.listenPort, originalData.interfaceName, formData.agentId),
       address: validateIPv4Address(formData.address, originalData.address),
       dns: validateDNS(formData.dns)
     }

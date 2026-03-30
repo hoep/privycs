@@ -8,6 +8,8 @@ export interface MigrationRequest {
   mode: 'clone' | 'move'
   name_override?: string
   port_override?: number
+  address_override?: string
+  ipv6_address_override?: string
   regenerate_keys?: boolean
   include_overlay_providers?: boolean
   include_connect_clients?: boolean

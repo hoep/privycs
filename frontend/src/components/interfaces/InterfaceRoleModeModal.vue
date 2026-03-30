@@ -141,7 +141,7 @@
                           :min="0"
                           :max="65535"
                           placeholder="51820"
-                          @blur="errors.listenPort = validateListenPort(formData.listenPort, props.initialData.listenPort, props.initialData.interfaceName)"
+                          @blur="errors.listenPort = validateListenPort(formData.listenPort, props.initialData.listenPort, props.initialData.interfaceName, formData.agentId)"
                         />
                       </div>
                       <p v-if="errors.listenPort" class="mt-1 text-sm text-primary-600 dark:text-primary-400">
@@ -937,7 +937,12 @@ const fetchOverlayProviderInterfaces = async () => {
       console.warn('Failed to fetch OpenVPN overlay providers:', err)
     }
 
-    overlayProviderInterfaces.value = allProviders
+    // Filter to only show provider interfaces on the selected agent
+    if (formData.value.agentId) {
+      overlayProviderInterfaces.value = allProviders.filter(p => p.agent_id === formData.value.agentId)
+    } else {
+      overlayProviderInterfaces.value = allProviders
+    }
   } catch (err) {
     console.error('Failed to fetch overlay provider interfaces:', err)
   }
@@ -1035,7 +1040,16 @@ watch(() => formData.value.interfaceName, (newValue) => {
 })
 
 watch(() => formData.value.listenPort, (newValue) => {
-  errors.value.listenPort = validateListenPort(newValue, props.initialData.listenPort, props.initialData.interfaceName)
+  errors.value.listenPort = validateListenPort(newValue, props.initialData.listenPort, props.initialData.interfaceName, formData.value.agentId)
+})
+
+// Re-validate port when agent changes (ports are agent-specific)
+watch(() => formData.value.agentId, () => {
+  if (formData.value.listenPort) {
+    errors.value.listenPort = validateListenPort(formData.value.listenPort, props.initialData.listenPort, props.initialData.interfaceName, formData.value.agentId)
+  }
+  // Re-filter provider interfaces for the selected agent
+  fetchOverlayProviderInterfaces()
 })
 
 watch(() => formData.value.address, (newValue) => {
@@ -1075,9 +1089,18 @@ const isFormValid = computed(() => {
 })
 
 const handleSubmit = () => {
+  console.log('[InterfaceRoleModeModal] handleSubmit called', {
+    agentId: formData.value.agentId,
+    interfaceName: formData.value.interfaceName,
+    role: formData.value.role,
+    mode: formData.value.mode,
+    listenPort: formData.value.listenPort,
+    address: formData.value.address
+  })
+
   // Check if agent is selected
   if (!formData.value.agentId) {
-    console.log('No agent selected')
+    console.log('[InterfaceRoleModeModal] No agent selected')
     return
   }
 
@@ -1086,11 +1109,17 @@ const handleSubmit = () => {
     interfaceName: formData.value.interfaceName,
     listenPort: formData.value.listenPort,
     address: formData.value.address,
-    dns: formData.value.dns
+    dns: formData.value.dns,
+    agentId: formData.value.agentId
+  }, {
+    interfaceName: props.initialData.interfaceName,
+    listenPort: props.initialData.listenPort,
+    address: props.initialData.address
   })
 
+  console.log('[InterfaceRoleModeModal] validateAll result:', isValid, 'errors:', JSON.stringify(errors.value))
+
   if (!isValid) {
-    console.log('Validation failed:', errors.value)
     return
   }
 

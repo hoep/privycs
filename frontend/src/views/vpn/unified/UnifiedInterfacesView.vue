@@ -1589,6 +1589,24 @@ const fetchIPSecInterfaces = async () => {
 const handleInterfaceCreated = async (result) => {
   console.log('Interface created:', result)
   showAddInterfaceModal.value = false
+
+  // Actually create the interface via API
+  try {
+    if (result.protocol === 'wireguard') {
+      const { createInterface } = await import('@/services/interfacesApi.js')
+      await createInterface(result.data)
+    } else if (result.protocol === 'openvpn') {
+      const { createOpenVPNInterface } = await import('@/services/openvpnApi.js')
+      await createOpenVPNInterface(result.data)
+    } else if (result.protocol === 'ipsec') {
+      const { createIPSecInterface } = await import('@/services/ipsecApi.js')
+      await createIPSecInterface(result.data)
+    }
+    console.log('Interface API call successful')
+  } catch (err) {
+    console.error('Failed to create interface:', err)
+  }
+
   // Refresh all data
   await Promise.all([
     fetchInterfaces(),

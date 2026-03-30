@@ -78,23 +78,18 @@ function daysColor(days) {
 }
 
 async function loadCerts() {
-  // Step 1: Discover domain names from various sources
+  // Step 1: Discover domain names from SSL config
   let domainNames = []
 
   try {
-    const configs = await apiRequest('/api/v1/ssl/configs')
-    const configList = Array.isArray(configs) ? configs : (configs?.data || [])
-    domainNames = configList.map(c => c.domain).filter(Boolean)
+    const config = await apiRequest('/api/v1/ssl/config')
+    if (config?.domain) {
+      domainNames.push(config.domain)
+    }
+    if (config?.additional_domains) {
+      domainNames.push(...config.additional_domains)
+    }
   } catch { /* ignore */ }
-
-  if (domainNames.length === 0) {
-    try {
-      const certList = await apiRequest('/api/v1/ssl/certificates')
-      if (Array.isArray(certList)) {
-        domainNames = certList.map(c => c.domain).filter(Boolean)
-      }
-    } catch { /* ignore */ }
-  }
 
   // Fallback to known domains
   if (domainNames.length === 0) {

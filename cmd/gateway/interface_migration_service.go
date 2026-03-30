@@ -23,7 +23,9 @@ type MigrationRequest struct {
 	InterfaceID             int    `json:"interface_id"`
 	Mode                    string `json:"mode"` // clone, move
 	PortOverride            int    `json:"port_override"`
-	NameOverride            string `json:"name_override"` // Custom interface name for target (auto-generated if empty)
+	NameOverride            string `json:"name_override"`         // Custom interface name for target (auto-generated if empty)
+	AddressOverride         string `json:"address_override"`      // IPv4 CIDR override for cloned interface (e.g. "10.100.115.254/24")
+	IPv6AddressOverride     string `json:"ipv6_address_override"` // IPv6 CIDR to append as secondary address (e.g. "fd42:42:45::1/64")
 	RegenerateKeys          bool   `json:"regenerate_keys"`
 	IncludeOverlayProviders bool   `json:"include_overlay_providers"`
 	IncludeConnectClients   bool   `json:"include_connect_clients"`
@@ -260,7 +262,7 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 	// Count overlay providers
 	var overlayCount int
 	if req.IncludeOverlayProviders {
-		db.QueryRow(`SELECT COUNT(*) FROM overlay_providers WHERE interface_id = $1`, req.InterfaceID).Scan(&overlayCount)
+		db.QueryRow(`SELECT COUNT(*) FROM overlay_provider_peers WHERE interface_id = $1`, req.InterfaceID).Scan(&overlayCount)
 	}
 
 	// Count enrollment tokens
@@ -391,6 +393,27 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	).Scan(&targetInterfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to copy interface: %w", err)
+	}
+
+	// Apply address overrides for clone mode
+	if req.Mode == "clone" && (req.AddressOverride != "" || req.IPv6AddressOverride != "") {
+		newAddress := req.AddressOverride
+		if newAddress == "" {
+			// Keep source address, just append IPv6 if provided
+			var srcAddr sql.NullString
+			db.QueryRow("SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&srcAddr)
+			newAddress = srcAddr.String
+		}
+		if req.IPv6AddressOverride != "" && newAddress != "" {
+			newAddress = newAddress + "," + req.IPv6AddressOverride
+		}
+		if newAddress != "" {
+			_, err = db.Exec("UPDATE wireguard_interfaces SET address = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+				newAddress, targetInterfaceID)
+			if err != nil {
+				return fmt.Errorf("failed to apply address override: %w", err)
+			}
+		}
 	}
 
 	rb := rollbackInfo{TargetInterfaceID: targetInterfaceID}
@@ -631,12 +654,15 @@ func (ms *MigrationService) deployOverlayProviders(db *sql.DB, agentID string, i
 	}
 
 	rows, err := db.Query(`
-		SELECT id, provider_name, COALESCE(country_code, ''), COALESCE(city, ''),
-			peer_endpoint, peer_public_key, COALESCE(peer_preshared_key, ''),
-			COALESCE(peer_allowed_ips, ARRAY['0.0.0.0/0']),
-			COALESCE(client_private_key, ''), COALESCE(client_address, ''),
-			COALESCE(interface_name, ''), COALESCE(peer_persistent_keepalive, 25)
-		FROM overlay_providers WHERE interface_id = $1 AND enabled = true`, interfaceID)
+		SELECT p.id, COALESCE(p.peer_name, ''), COALESCE(p.provider_country_code, ''), COALESCE(p.provider_city, ''),
+			COALESCE(p.endpoint, ''), p.public_key, COALESCE(p.preshared_key_encrypted, ''),
+			COALESCE(p.allowed_ips, '0.0.0.0/0'),
+			COALESCE(p.private_key_encrypted, ''), COALESCE(p.wg_interface_ip, ''),
+			COALESCE(p.network_namespace, ''), COALESCE(p.persistent_keepalive, 25)
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE p.interface_id = $1 AND i.interface_role = 'overlay_providers'
+			AND p.pending_deletion = false`, interfaceID)
 	if err != nil {
 		return err
 	}
@@ -647,11 +673,17 @@ func (ms *MigrationService) deployOverlayProviders(db *sql.DB, agentID string, i
 		var providerID, name, country, city, endpoint, pubKey, psk string
 		var clientPrivKey, clientAddr, ifaceName string
 		var keepalive int
-		var allowedIPs []string
-		if err := rows.Scan(&providerID, &name, &country, &city, &endpoint, &pubKey, &psk, &allowedIPs,
+		var allowedIPsStr string
+		if err := rows.Scan(&providerID, &name, &country, &city, &endpoint, &pubKey, &psk, &allowedIPsStr,
 			&clientPrivKey, &clientAddr, &ifaceName, &keepalive); err != nil {
 			log.Printf("[MigrationService] Failed to scan overlay provider: %v", err)
 			continue
+		}
+
+		// Parse comma-separated allowed_ips into slice
+		allowedIPs := strings.Split(allowedIPsStr, ",")
+		for i := range allowedIPs {
+			allowedIPs[i] = strings.TrimSpace(allowedIPs[i])
 		}
 
 		nsName := fmt.Sprintf("ns-%s", name)
@@ -1049,16 +1081,16 @@ func (ms *MigrationService) copyEnrollmentTokens(db *sql.DB, sourceInterfaceID, 
 
 func (ms *MigrationService) copyOverlayProviders(db *sql.DB, sourceInterfaceID, targetInterfaceID int, rb *rollbackInfo) {
 	rows, err := db.Query(`
-		INSERT INTO overlay_providers
-			(interface_id, provider_name, country_code, city,
-			 peer_endpoint, peer_public_key, peer_preshared_key, peer_allowed_ips, peer_persistent_keepalive,
-			 client_private_key, client_address, interface_name, config_source,
-			 is_active, enabled, created_at, updated_at)
-		SELECT $1, provider_name, country_code, city,
-			peer_endpoint, peer_public_key, peer_preshared_key, peer_allowed_ips, peer_persistent_keepalive,
-			client_private_key, client_address, interface_name, config_source,
-			false, enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-		FROM overlay_providers WHERE interface_id = $2
+		INSERT INTO wireguard_peers
+			(interface_id, peer_name, provider_country_code, provider_city,
+			 endpoint, public_key, preshared_key_encrypted, allowed_ips, persistent_keepalive,
+			 private_key_encrypted, wg_interface_ip, network_namespace,
+			 is_active, pending_deletion, created_at, updated_at)
+		SELECT $1, peer_name, provider_country_code, provider_city,
+			endpoint, public_key, preshared_key_encrypted, allowed_ips, persistent_keepalive,
+			private_key_encrypted, wg_interface_ip, network_namespace,
+			false, false, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM wireguard_peers WHERE interface_id = $2 AND pending_deletion = false
 		RETURNING id`,
 		targetInterfaceID, sourceInterfaceID)
 	if err != nil {

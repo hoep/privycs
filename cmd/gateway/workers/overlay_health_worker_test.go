@@ -73,7 +73,7 @@ func TestShouldCheck(t *testing.T) {
 		{
 			name: "never_checked",
 			provider: ProviderHealth{
-				ID:              uuid.New(),
+				ID:              1,
 				Name:            "test-provider",
 				LastHealthCheck: sql.NullTime{Valid: false},
 				CheckInterval:   15,
@@ -83,7 +83,7 @@ func TestShouldCheck(t *testing.T) {
 		{
 			name: "check_interval_elapsed",
 			provider: ProviderHealth{
-				ID:   uuid.New(),
+				ID:   1,
 				Name: "test-provider",
 				LastHealthCheck: sql.NullTime{
 					Valid: true,
@@ -96,7 +96,7 @@ func TestShouldCheck(t *testing.T) {
 		{
 			name: "check_interval_not_elapsed",
 			provider: ProviderHealth{
-				ID:   uuid.New(),
+				ID:   1,
 				Name: "test-provider",
 				LastHealthCheck: sql.NullTime{
 					Valid: true,

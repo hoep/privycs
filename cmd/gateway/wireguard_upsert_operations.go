@@ -57,11 +57,11 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 		ON CONFLICT (agent_id, interface_name)
 		DO UPDATE SET
 			interface_type = COALESCE(EXCLUDED.interface_type, wireguard_interfaces.interface_type),
-			-- Preserve overlay roles (overlay_clients, overlay_providers, overlay) - don't overwrite with sync data
+			-- Preserve overlay roles AND preserve any existing role when sync sends empty string
 			interface_role = CASE
 				WHEN wireguard_interfaces.interface_role IN ('overlay_clients', 'overlay_providers', 'overlay')
 				THEN wireguard_interfaces.interface_role
-				ELSE COALESCE(EXCLUDED.interface_role, wireguard_interfaces.interface_role)
+				ELSE COALESCE(NULLIF(EXCLUDED.interface_role, ''), wireguard_interfaces.interface_role)
 			END,
 			interface_mode = COALESCE(EXCLUDED.interface_mode, wireguard_interfaces.interface_mode),
 			listen_port = EXCLUDED.listen_port,

@@ -16,7 +16,6 @@ import (
 	"github.com/hoep/privycs/internal/overlay-service/domain/value_objects"
 	"github.com/hoep/privycs/internal/overlay-service/infrastructure/persistence"
 	"github.com/hoep/privycs/pkg/logger"
-	"github.com/lib/pq"
 )
 
 // joinStringArray joins string array with comma separator
@@ -121,7 +120,7 @@ type ImportProviderResponse struct {
 
 // OverlayProvider represents overlay provider for API response
 type OverlayProvider struct {
-	ID                  uuid.UUID `json:"id"`
+	ID                  int       `json:"id"`
 	ProviderName        string    `json:"provider_name"`
 	CountryCode         string    `json:"country_code"`
 	City                string    `json:"city,omitempty"`
@@ -184,17 +183,22 @@ func (h *OverlayProviderAPIHandler) HandleListProviders(w http.ResponseWriter, r
 	countryCode := r.URL.Query().Get("country_code")
 	healthyOnly := r.URL.Query().Get("healthy_only") == "true"
 
-	// List all providers from global pool
+	// List all providers from global pool (wireguard_peers on overlay_providers interfaces)
 	providers, err := h.getDB().Query(`
 		SELECT
-			id, provider_name, country_code, city, peer_endpoint, peer_public_key,
-			peer_preshared_key, peer_allowed_ips, dns, mtu, peer_persistent_keepalive,
-			health_status, latency_ms, last_health_check,
-			created_at, updated_at
-		FROM overlay_providers
-		WHERE ($1 = '' OR country_code = $2)
-		  AND ($3 = false OR health_status = 'healthy')
-		ORDER BY created_at DESC
+			p.id, COALESCE(p.peer_name, ''), COALESCE(p.provider_country_code, ''),
+			p.provider_city, p.endpoint, p.public_key,
+			p.preshared_key_encrypted, p.allowed_ips, i.dns, COALESCE(i.mtu, 1420),
+			COALESCE(p.persistent_keepalive, 25),
+			COALESCE(p.health_status, 'unknown'), p.latency_ms, p.last_health_check,
+			p.created_at, p.updated_at
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.interface_role = 'overlay_providers'
+		  AND p.pending_deletion = false
+		  AND ($1 = '' OR p.provider_country_code = $2)
+		  AND ($3 = false OR p.health_status = 'healthy')
+		ORDER BY p.created_at DESC
 	`, countryCode, countryCode, healthyOnly)
 
 	if err != nil {
@@ -209,14 +213,14 @@ func (h *OverlayProviderAPIHandler) HandleListProviders(w http.ResponseWriter, r
 		var p OverlayProvider
 		var city sql.NullString
 		var presharedKey sql.NullString
-		var allowedIPs []string
-		var dns []string
-		var latencyMs sql.NullInt64
+		var allowedIPsStr sql.NullString
+		var dnsStr sql.NullString
+		var latencyMs sql.NullFloat64
 		var lastHealthCheck sql.NullTime
 
 		err := providers.Scan(
 			&p.ID, &p.ProviderName, &p.CountryCode, &city, &p.Endpoint,
-			&p.PublicKey, &presharedKey, pq.Array(&allowedIPs), pq.Array(&dns), &p.MTU,
+			&p.PublicKey, &presharedKey, &allowedIPsStr, &dnsStr, &p.MTU,
 			&p.PersistentKeepalive, &p.HealthStatus,
 			&latencyMs, &lastHealthCheck, &p.CreatedAt, &p.UpdatedAt,
 		)
@@ -231,14 +235,14 @@ func (h *OverlayProviderAPIHandler) HandleListProviders(w http.ResponseWriter, r
 		if presharedKey.Valid {
 			p.PresharedKey = presharedKey.String
 		}
-		if len(allowedIPs) > 0 {
-			p.AllowedIPs = joinStringArray(allowedIPs)
+		if allowedIPsStr.Valid && allowedIPsStr.String != "" {
+			p.AllowedIPs = allowedIPsStr.String
 		}
-		if len(dns) > 0 {
-			p.DNS = joinStringArray(dns)
+		if dnsStr.Valid && dnsStr.String != "" {
+			p.DNS = dnsStr.String
 		}
 		if latencyMs.Valid {
-			p.LatencyMs = int(latencyMs.Int64)
+			p.LatencyMs = int(latencyMs.Float64)
 		}
 		if lastHealthCheck.Valid {
 			p.LastHealthCheck = lastHealthCheck.Time

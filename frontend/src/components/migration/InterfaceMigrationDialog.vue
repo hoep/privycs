@@ -34,6 +34,8 @@ const selectedAgent = ref('')
 const mode = ref<'clone' | 'move'>('clone')
 const nameOverride = ref('')
 const portOverride = ref(0)
+const addressOverride = ref('')
+const ipv6AddressOverride = ref('')
 const regenerateKeys = ref(false)
 const includeOverlay = ref(true)
 const includeConnect = ref(true)
@@ -61,6 +63,8 @@ watch(() => props.isOpen, async (open) => {
     mode.value = 'clone'
     nameOverride.value = ''
     portOverride.value = 0
+    addressOverride.value = ''
+    ipv6AddressOverride.value = ''
     regenerateKeys.value = false
     includeOverlay.value = true
     includeConnect.value = true
@@ -87,6 +91,8 @@ function buildRequest(): MigrationRequest {
     mode: mode.value,
     name_override: nameOverride.value || undefined,
     port_override: portOverride.value || undefined,
+    address_override: addressOverride.value || undefined,
+    ipv6_address_override: ipv6AddressOverride.value || undefined,
     regenerate_keys: regenerateKeys.value,
     include_overlay_providers: includeOverlay.value,
     include_connect_clients: includeConnect.value,
@@ -214,13 +220,15 @@ const statusColor = computed(() => {
               <span class="text-border">></span>
               <span :class="step >= 2 ? 'text-primary-600 font-medium' : ''">2. Options</span>
               <span class="text-border">></span>
-              <span :class="step >= 3 ? 'text-primary-600 font-medium' : ''">3. Preview</span>
+              <span :class="step >= 3 ? 'text-primary-600 font-medium' : ''">3. Network</span>
               <span class="text-border">></span>
-              <span :class="step >= 4 ? 'text-primary-600 font-medium' : ''">4. Execute</span>
+              <span :class="step >= 4 ? 'text-primary-600 font-medium' : ''">4. Preview</span>
+              <span class="text-border">></span>
+              <span :class="step >= 5 ? 'text-primary-600 font-medium' : ''">5. Execute</span>
             </div>
           </div>
 
-          <div class="px-6 py-5 space-y-4 max-h-[60vh] overflow-visible">
+          <div class="px-6 py-5 space-y-4 max-h-[75vh] overflow-y-auto">
             <!-- Error -->
             <div v-if="error" class="rounded-lg bg-error-50 dark:bg-error-900/20 border border-error-200 dark:border-error-800 p-3">
               <p class="text-sm text-error-700 dark:text-error-300">{{ error }}</p>
@@ -299,27 +307,6 @@ const statusColor = computed(() => {
                 <p class="mt-1 text-xs text-text-tertiary">Max 15 characters (Linux limit). Leave empty for auto-generated name.</p>
               </div>
 
-              <!-- Port override with stepper -->
-              <div>
-                <label class="text-sm font-medium text-text mb-1.5 block">Port Override</label>
-                <div class="relative">
-                  <input v-model.number="portOverride" type="number" min="0" max="65535" placeholder="0 = auto-detect"
-                    class="block w-full rounded-lg border-0 py-2.5 pl-3 pr-16 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-background text-sm" />
-                  <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-                    <button type="button" @click="portOverride = Math.min(65535, (portOverride || 0) + 1)"
-                      class="flex-1 flex items-center justify-center px-2 text-text-tertiary hover:text-text hover:bg-surface-hover rounded-tr-lg transition-colors">
-                      <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" /></svg>
-                    </button>
-                    <div class="border-t border-border" />
-                    <button type="button" @click="portOverride = Math.max(0, (portOverride || 0) - 1)"
-                      class="flex-1 flex items-center justify-center px-2 text-text-tertiary hover:text-text hover:bg-surface-hover rounded-br-lg transition-colors">
-                      <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
-                    </button>
-                  </div>
-                </div>
-                <p class="mt-1 text-xs text-text-tertiary">Leave at 0 to auto-detect the next available port</p>
-              </div>
-
               <!-- Toggles -->
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
@@ -377,7 +364,50 @@ const statusColor = computed(() => {
             </div>
 
             <!-- Step 3: Preview -->
-            <div v-if="step === 3 && preview" class="space-y-4">
+            <!-- Step 3: Network Configuration -->
+            <div v-if="step === 3" class="space-y-5">
+              <p class="text-sm text-text-secondary">Configure network settings for the cloned interface on the target agent.</p>
+
+              <!-- IPv4 Address -->
+              <div>
+                <label class="text-sm font-medium text-text mb-1.5 block">IPv4 Address</label>
+                <input v-model="addressOverride" type="text" placeholder="Keep source address"
+                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-background text-sm font-mono" />
+                <p class="mt-1 text-xs text-text-tertiary">CIDR notation, e.g. 10.100.115.254/24. Leave empty to keep source address.</p>
+              </div>
+
+              <!-- IPv6 Address -->
+              <div>
+                <label class="text-sm font-medium text-text mb-1.5 block">IPv6 Address <span class="text-text-tertiary font-normal">(optional)</span></label>
+                <input v-model="ipv6AddressOverride" type="text" placeholder="No IPv6 address"
+                  class="block w-full rounded-lg border-0 py-2.5 px-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-background text-sm font-mono" />
+                <p class="mt-1 text-xs text-text-tertiary">CIDR notation, e.g. fd42:42:45::1/64. Appended as secondary address.</p>
+              </div>
+
+              <!-- Port -->
+              <div>
+                <label class="text-sm font-medium text-text mb-1.5 block">Listen Port</label>
+                <div class="relative">
+                  <input v-model.number="portOverride" type="number" min="0" max="65535" placeholder="0 = auto-detect"
+                    class="block w-full rounded-lg border-0 py-2.5 pl-3 pr-16 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 bg-background text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
+                  <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
+                    <button type="button" @click="portOverride = Math.min(65535, (portOverride || 0) + 1)"
+                      class="flex-1 flex items-center justify-center px-2 text-text-tertiary hover:text-text hover:bg-surface-hover rounded-tr-lg transition-colors">
+                      <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" /></svg>
+                    </button>
+                    <div class="border-t border-border" />
+                    <button type="button" @click="portOverride = Math.max(0, (portOverride || 0) - 1)"
+                      class="flex-1 flex items-center justify-center px-2 text-text-tertiary hover:text-text hover:bg-surface-hover rounded-br-lg transition-colors">
+                      <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
+                    </button>
+                  </div>
+                </div>
+                <p class="mt-1 text-xs text-text-tertiary">Leave at 0 to auto-detect the next available port</p>
+              </div>
+            </div>
+
+            <!-- Step 4: Preview -->
+            <div v-if="step === 4 && preview" class="space-y-4">
               <div class="text-sm text-text-secondary">
                 {{ mode === 'move' ? 'Moving' : 'Cloning' }}
                 <span class="font-medium text-text">{{ preview.interface.name }}</span>
@@ -420,7 +450,7 @@ const statusColor = computed(() => {
             </div>
 
             <!-- Step 4: Progress -->
-            <div v-if="step === 4 && job" class="space-y-4">
+            <div v-if="step === 5 && job" class="space-y-4">
               <!-- Progress bar -->
               <div>
                 <div class="flex justify-between text-sm mb-1">
@@ -474,7 +504,7 @@ const statusColor = computed(() => {
             <div class="flex gap-2">
               <button @click="close"
                 class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text rounded-lg border border-border hover:bg-surface-hover">
-                {{ step === 4 ? 'Close' : 'Cancel' }}
+                {{ step === 5 ? 'Close' : 'Cancel' }}
               </button>
 
               <button v-if="step === 1" @click="step = 2" :disabled="!selectedAgent"
@@ -482,12 +512,17 @@ const statusColor = computed(() => {
                 Next
               </button>
 
-              <button v-if="step === 2" @click="loadPreview" :disabled="isLoading"
+              <button v-if="step === 2" @click="step = 3"
+                class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg">
+                Next
+              </button>
+
+              <button v-if="step === 3" @click="loadPreview" :disabled="isLoading"
                 class="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg disabled:opacity-50">
                 {{ isLoading ? 'Loading...' : 'Preview' }}
               </button>
 
-              <button v-if="step === 3" @click="startMigration" :disabled="isLoading"
+              <button v-if="step === 4" @click="startMigration" :disabled="isLoading"
                 class="px-4 py-2 text-sm font-medium text-white rounded-lg disabled:opacity-50"
                 :class="mode === 'move' ? 'bg-warning-600 hover:bg-warning-700' : 'bg-primary-600 hover:bg-primary-700'">
                 {{ isLoading ? 'Starting...' : (mode === 'move' ? 'Move Interface' : 'Clone Interface') }}

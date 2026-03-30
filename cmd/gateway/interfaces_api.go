@@ -216,13 +216,14 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	var interfaceRole, interfaceMode sql.NullString
 	var overlayProviderInterfaceID sql.NullInt64
 	var overlayRoutingPolicy sql.NullString
+	var preUp, postUp, preDown, postDown, configFilePath sql.NullString
 
 	err := g.dbManager.GetDB().QueryRow(query, interfaceID).Scan(
 		&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType,
 		&interfaceRole, &interfaceMode,
 		&iface.ListenPort, &iface.PublicKey, &addressStr, &dnsStr, &iface.MTU,
-		&iface.PreUp, &iface.PostUp, &iface.PreDown, &iface.PostDown,
-		&iface.ConfigFilePath, &iface.Status, &iface.CreatedAt, &iface.UpdatedAt,
+		&preUp, &postUp, &preDown, &postDown,
+		&configFilePath, &iface.Status, &iface.CreatedAt, &iface.UpdatedAt,
 		&overlayProviderInterfaceID, &overlayRoutingPolicy,
 		&iface.Autostart, &iface.SystemdEnabled,
 		&iface.FwMark, &iface.Table, &iface.Description,
@@ -230,6 +231,13 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	)
 
 	// Set interface role and mode from nullable values
+	// Set nullable string fields
+	iface.PreUp = preUp.String
+	iface.PostUp = postUp.String
+	iface.PreDown = preDown.String
+	iface.PostDown = postDown.String
+	iface.ConfigFilePath = configFilePath.String
+
 	if interfaceRole.Valid {
 		iface.InterfaceRole = interfaceRole.String
 	}
@@ -250,8 +258,8 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query interface: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
+		log.Printf("ERROR: Failed to query interface %s: %v", interfaceID, err)
+		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to retrieve interface: %v", err), nil)
 		return
 	}
 
@@ -500,6 +508,8 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		log.Printf("WARN: Failed to store interface in database: %v (agent creation succeeded, sync will retry)", err)
 	} else {
 		log.Printf("SUCCESS: Interface %s stored in database with role=%s, mode=%s", req.InterfaceName, req.InterfaceRole, req.InterfaceMode)
+		// Set autostart=true for all new interfaces
+		g.dbManager.GetDB().Exec(`UPDATE wireguard_interfaces SET autostart = true WHERE agent_id = $1 AND interface_name = $2`, req.AgentID, req.InterfaceName)
 	}
 
 	// For overlay_clients role, we need to update the overlay fields and create Shield-Provider Link
