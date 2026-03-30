@@ -668,8 +668,11 @@ func (w *WebSocketAgent) pingSender(interval time.Duration) {
 				return
 			}
 
-			if err := conn.WriteControl(websocket.PingMessage, []byte{}, time.Now().Add(5*time.Second)); err != nil {
-				logger.Warning("Ping write failed - forcing connection close for reconnect: %v", err)
+			w.writeMutex.Lock()
+			pingErr := conn.WriteControl(websocket.PingMessage, []byte{}, time.Now().Add(5*time.Second))
+			w.writeMutex.Unlock()
+			if pingErr != nil {
+				logger.Warning("Ping write failed - forcing connection close for reconnect: %v", pingErr)
 				// CRITICAL: Force-close the connection so messageHandler exits and triggers reconnect.
 				// Without this, pingSender exits silently and the dead connection lingers.
 				w.mutex.Lock()
