@@ -33,11 +33,11 @@
     <!-- Right side - Background image -->
     <div class="hidden lg:block relative w-0 flex-1">
       <img
-        src="/login.png"
+        src="/login-bg.png"
         alt="Secure VPN Management"
         class="absolute inset-0 h-full w-full object-cover"
       />
-      <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"></div>
 
     </div>
   </div>

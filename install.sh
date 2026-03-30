@@ -358,7 +358,9 @@ install_dependencies() {
     # VPN packages
     if [ "$INSTALL_WIREGUARD" = true ]; then
         log_info "Installing WireGuard..."
-        $PKG_INSTALL wireguard wireguard-tools 2>/dev/null || $PKG_INSTALL wireguard-tools
+        $PKG_INSTALL wireguard wireguard-tools openresolv 2>/dev/null || $PKG_INSTALL wireguard-tools openresolv 2>/dev/null || $PKG_INSTALL wireguard-tools
+        # resolvconf is required by wg-quick for DNS configuration
+        which resolvconf >/dev/null 2>&1 || $PKG_INSTALL openresolv 2>/dev/null || true
         log_ok "WireGuard installed"
     fi
 

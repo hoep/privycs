@@ -232,6 +232,12 @@ cd "$PRIVYCS_HOME/bin"
 sudo -u privycs timeout 20 ./gateway 2>&1 | grep -iE "migration|table|success|ready" | head -5 || true
 log_ok "Migration check complete"
 
+# --- Ensure dependencies ---
+if ! which resolvconf >/dev/null 2>&1; then
+    log_info "Installing resolvconf (required by wg-quick for DNS)..."
+    apt-get install -y -qq openresolv 2>/dev/null || yum install -y -q openresolv 2>/dev/null || true
+fi
+
 # --- Start services ---
 log_step "Starting Privycs Services"
 

@@ -598,6 +598,12 @@
               </tbody>
             </table>
           </div>
+          <!-- Table Footer -->
+          <div class="px-6 py-4 border-t border-border flex items-center justify-between">
+            <p class="text-sm text-text-secondary">
+              Showing {{ filteredInterfaces.length }} of {{ interfaces.length }} interface(s)
+            </p>
+          </div>
         </div>
       </div>
 
@@ -1100,12 +1106,25 @@ const filters = ref({
   search: ''
 })
 
-// Computed: Available agents for filter
+// All connected agents (fetched from API, not just from existing interfaces)
+const allAgents = ref<string[]>([])
+const fetchAllAgents = async () => {
+  try {
+    const response = await apiRequest('/api/v1/agents')
+    const agents = Array.isArray(response) ? response : (response?.agents || [])
+    allAgents.value = agents.map((a: any) => a.id || a.agent_id || a).filter(Boolean)
+  } catch { /* ignore */ }
+}
+
+// Computed: Available agents for filter + wizard (includes all connected agents)
 const availableAgents = computed(() => {
-  // Only include agents from visible interfaces (exclude overlay peer interfaces)
   const visibleInterfaces = interfaces.value.filter(i => i.interface_role !== 'overlay')
-  const agents = new Set(visibleInterfaces.map(i => i.agent_id))
-  return Array.from(agents).sort()
+  const fromInterfaces = new Set(visibleInterfaces.map(i => i.agent_id))
+  // Merge with all known agents so new agents without interfaces appear in wizard
+  for (const a of allAgents.value) {
+    fromInterfaces.add(a)
+  }
+  return Array.from(fromInterfaces).sort()
 })
 
 // Computed: Filtered interfaces
@@ -1880,6 +1899,7 @@ let refreshIntervalId: ReturnType<typeof setInterval> | null = null
 
 onMounted(async () => {
   loadInterfaces()
+  fetchAllAgents()
 
   // Listen for interface status updates (WebSocket managed globally by App.vue)
   unsubscribeWebSocket = on('interface_status_update', handleInterfaceStatusUpdate)

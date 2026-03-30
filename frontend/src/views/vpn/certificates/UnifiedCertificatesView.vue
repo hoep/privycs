@@ -378,12 +378,12 @@
               </tbody>
             </table>
           </div>
-          <!-- CA Pagination -->
-          <div v-if="caTotalPages > 1" class="px-6 py-4 border-t border-border flex items-center justify-between">
+          <!-- CA Footer -->
+          <div class="px-6 py-4 border-t border-border flex items-center justify-between">
             <p class="text-sm text-text-secondary">
-              Showing {{ (caPage - 1) * pageSize + 1 }} to {{ Math.min(caPage * pageSize, filteredCAs.length) }} of {{ filteredCAs.length }}
+              Showing {{ filteredCAs.length > 0 ? (caPage - 1) * pageSize + 1 : 0 }} to {{ Math.min(caPage * pageSize, filteredCAs.length) }} of {{ filteredCAs.length }} CA(s)
             </p>
-            <div class="flex items-center space-x-2">
+            <div v-if="caTotalPages > 1" class="flex items-center space-x-2">
               <button
                 @click="caPage = Math.max(1, caPage - 1)"
                 :disabled="caPage <= 1"

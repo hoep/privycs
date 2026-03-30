@@ -41,9 +41,13 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
   /**
    * Suggest next available port starting from 51820
    */
-  const suggestAvailablePort = () => {
+  const suggestAvailablePort = (agentId = null) => {
+    // Only consider ports on the same agent
+    const agentPorts = agentId
+      ? existingInterfaces.value.filter(i => i.agent_id === agentId).map(i => i.listen_port)
+      : usedPorts.value
     let port = 51820
-    while (usedPorts.value.includes(port) && port < 65535) {
+    while (agentPorts.includes(port) && port < 65535) {
       port++
     }
     return port <= 65535 ? port : null
@@ -98,7 +102,7 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
    * @param {string} editingInterfaceName - Name of interface being edited (to exclude from conflict check)
    * @returns {string} Error message or empty string if valid
    */
-  const validateListenPort = (port, originalPort = null, editingInterfaceName = null) => {
+  const validateListenPort = (port, originalPort = null, editingInterfaceName = null, agentId = null) => {
     // Port 0 is valid for client mode
     if (port === 0) {
       return ''
@@ -118,18 +122,19 @@ export function useInterfaceValidation(existingInterfaces = ref([])) {
       return 'Ports below 1024 require root privileges and may conflict with system services'
     }
 
-    // Check if port is already used by OTHER interfaces
-    // Exclude the interface being edited from the conflict check
+    // Check if port is already used by OTHER interfaces ON THE SAME AGENT
+    // Ports on different agents do not conflict (each agent has its own network stack)
     const conflictingInterface = existingInterfaces.value.find(iface =>
       iface.listen_port === port &&
-      iface.interface_name !== editingInterfaceName
+      iface.interface_name !== editingInterfaceName &&
+      (!agentId || iface.agent_id === agentId)
     )
 
     if (conflictingInterface) {
-      const suggestedPort = suggestAvailablePort()
+      const suggestedPort = suggestAvailablePort(agentId)
       return suggestedPort
-        ? `Port ${port} is already in use by ${conflictingInterface.interface_name}. Suggested: ${suggestedPort}`
-        : `Port ${port} is already in use by ${conflictingInterface.interface_name}`
+        ? `Port ${port} is already in use by ${conflictingInterface.interface_name} on ${conflictingInterface.agent_id}. Suggested: ${suggestedPort}`
+        : `Port ${port} is already in use by ${conflictingInterface.interface_name} on ${conflictingInterface.agent_id}`
     }
 
     return ''

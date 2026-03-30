@@ -416,46 +416,52 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Send command to agent
-	agent := g.GetAgentByID(req.AgentID)
-	if agent == nil {
-		respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
-		return
-	}
+	// For overlay_providers interfaces: skip wg-quick up on agent.
+	// Overlay provider interfaces are virtual — they exist in the DB as containers
+	// for VPN exit point peers. The actual tunnel setup happens via overlay_config_sync
+	// which creates network namespaces per peer. Running wg-quick would fail or
+	// create an unwanted interface on the host.
+	if req.InterfaceRole != "overlay_providers" {
+		// Send command to agent to create and start the interface
+		agent := g.GetAgentByID(req.AgentID)
+		if agent == nil {
+			respondWithError(w, http.StatusNotFound, "Agent not found or not connected", nil)
+			return
+		}
 
-	// Execute command via WebSocket
-	commandMsg := GatewayMessage{
-		Type:      "command",
-		AgentID:   req.AgentID,
-		Timestamp: time.Now(),
-		Data: map[string]interface{}{
-			"command": "update_wireguard_config",
-			"arguments": map[string]interface{}{
-				"interface": req.InterfaceName,
-				"config":    configContent,
+		commandMsg := GatewayMessage{
+			Type:      "command",
+			AgentID:   req.AgentID,
+			Timestamp: time.Now(),
+			Data: map[string]interface{}{
+				"command": "update_wireguard_config",
+				"arguments": map[string]interface{}{
+					"interface": req.InterfaceName,
+					"config":    configContent,
+				},
 			},
-		},
-		RequestID: fmt.Sprintf("create-interface-%s-%d", req.InterfaceName, time.Now().Unix()),
+			RequestID: fmt.Sprintf("create-interface-%s-%d", req.InterfaceName, time.Now().Unix()),
+		}
+
+		response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
+		if err != nil {
+			log.Printf("ERROR: Failed to send command to agent: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
+			return
+		}
+
+		success, _ := response.Data["success"].(bool)
+		if !success {
+			errorMsg, _ := response.Data["error"].(string)
+			log.Printf("ERROR: Agent command failed: %s", errorMsg)
+			respondWithError(w, http.StatusInternalServerError, "Agent failed to create interface: "+errorMsg, nil)
+			return
+		}
+	} else {
+		log.Printf("INFO: Overlay provider interface %s on %s — skipping wg-quick (DB-only, namespaces via overlay_config_sync)", req.InterfaceName, req.AgentID)
 	}
 
-	// Send command and wait for response (with timeout)
-	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
-	if err != nil {
-		log.Printf("ERROR: Failed to send command to agent: %v", err)
-		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
-		return
-	}
-
-	// Check if command succeeded
-	success, _ := response.Data["success"].(bool)
-	if !success {
-		errorMsg, _ := response.Data["error"].(string)
-		log.Printf("ERROR: Agent command failed: %s", errorMsg)
-		respondWithError(w, http.StatusInternalServerError, "Agent failed to create interface: "+errorMsg, nil)
-		return
-	}
-
-	// SUCCESS - Now store in database (agent has confirmed it worked)
+	// SUCCESS - Now store in database
 	log.Printf("SUCCESS: Agent %s created interface %s, storing in database", req.AgentID, req.InterfaceName)
 
 	// Log system activity event for interface creation
@@ -555,9 +561,8 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	g.respondJSON(w, map[string]interface{}{
-		"success":        true,
-		"message":        fmt.Sprintf("Interface %s created successfully", req.InterfaceName),
-		"agent_response": response.Data["result"],
+		"success": true,
+		"message": fmt.Sprintf("Interface %s created successfully", req.InterfaceName),
 	})
 }
 
