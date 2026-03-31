@@ -94,6 +94,7 @@ export const techNav = [
         title: 'Protocols',
         items: [
             { slug: 'tech-websocket', title: 'WebSocket Protocol', file: 'tech-websocket.md' },
+            { slug: 'peer-health-reporting', title: 'Peer Health Reporting', file: 'peer-health-reporting.md' },
         ]
     },
     {

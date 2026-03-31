@@ -19,6 +19,7 @@ const diagramMap = {
   'overlay-privacy-flow': { component: ArchDiagram, data: diagramData.overlayPrivacyFlow },
   'agent-startup-flow': { component: ArchDiagram, data: diagramData.agentStartupFlow },
   'gateway-message-router': { component: ArchDiagram, data: diagramData.gatewayMessageRouter },
+  'peer-health-flow': { component: ArchDiagram, data: diagramData.peerHealthFlow },
 }
 
 // Auto-detect diagram name from mermaid source content
@@ -33,6 +34,7 @@ function detectDiagramName(slug, mermaidIndex) {
     'overlay-privacy': ['overlay-privacy-flow'],
     'tech-agent': ['agent-startup-flow'],
     'tech-gateway': ['gateway-message-router'],
+    'peer-health-reporting': ['peer-health-flow'],
   }
   const names = mapping[slug]
   return names ? names[mermaidIndex] || null : null

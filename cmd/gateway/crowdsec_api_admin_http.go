@@ -403,13 +403,17 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	broadcastDecisionUpdates(g, decision)
 	sendBlockCommandToAgent(g, agentID, req)
 
+	// Sync manual ban to ALL other connected agents with CrowdSec
+	syncedAgents := g.syncManualBanToAllAgents(agentID, ipAddress, req, username, banConfig)
+
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
-		"success":     true,
-		"message":     fmt.Sprintf("%s blocked successfully", req.IPAddress),
-		"decision_id": decision.ID,
-		"is_cidr":     isCIDR,
+		"success":       true,
+		"message":       fmt.Sprintf("%s blocked successfully", req.IPAddress),
+		"decision_id":   decision.ID,
+		"is_cidr":       isCIDR,
+		"synced_agents": syncedAgents,
 	})
 }
 
@@ -455,10 +459,13 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 		log.Printf("Warning: Failed to send unblock command to agent: %v", err)
 	}
 
+	// Sync unblock to ALL other agents (remove manual ban everywhere)
+	g.syncManualUnbanToAllAgents(agentID, ipAddress, req.IPAddress)
+
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
-		"message": fmt.Sprintf("IP %s unblocked successfully", req.IPAddress),
+		"message": fmt.Sprintf("IP %s unblocked successfully on all agents", req.IPAddress),
 	})
 }
 

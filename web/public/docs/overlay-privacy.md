@@ -205,6 +205,21 @@ The agent collects overlay metrics every 30 seconds:
 - Exit point availability
 - GeoIP data for client endpoints
 
+### Exit Point Health Reporting
+
+Each agent runs its own health checks on local VPN exit namespaces and reports
+results to the gateway via WebSocket (`peer_health_report` message). This ensures
+that exit points on remote agents (not the gateway server) are correctly monitored.
+
+Health checks include:
+- **ICMP ping** through the namespace (preferred, gives accurate RTT)
+- **TLS handshake** fallback (for providers that block ICMP)
+- **WireGuard handshake** check (recent handshake = tunnel connected)
+
+Results (health_status, is_connected, latency_ms) are stored per-peer in the
+database and broadcast to the frontend for real-time UI updates. When an exit
+becomes unhealthy, clients are immediately rerouted to a healthy alternative.
+
 ---
 
 ## Troubleshooting

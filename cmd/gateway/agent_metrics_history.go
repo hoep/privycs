@@ -438,13 +438,23 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 				FROM wg_buckets
 				GROUP BY bucket
 			),
-			-- VPN Provider exit counts (WireGuard overlay exits)
-			wg_exit_count AS (
-				SELECT COUNT(*) as count FROM wireguard_peers wp
-				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-				WHERE wi.interface_role = 'overlay_providers'
-				  AND wp.network_namespace IS NOT NULL
-				  AND wp.is_connected = true
+			-- WireGuard overlay exit counts from timeseries (historical, not constant)
+			wg_exit_buckets AS (
+				SELECT
+					date_trunc('hour', wm.time) + INTERVAL '3 minutes' * floor(EXTRACT(minute FROM wm.time) / 3) as bucket,
+					COUNT(DISTINCT wm.interface_name) as exit_count
+				FROM wireguard_metrics_timeseries wm
+				WHERE wm.time >= NOW() - INTERVAL '1 hour'
+				  AND wm.interface_name LIKE '%@ns-%'
+				  AND wm.peer_public_key IS NULL
+				  AND wm.connected_peers > 0
+				GROUP BY bucket
+			),
+			-- OpenVPN exit counts from timeseries (use current as fallback)
+			ovpn_exit_count AS (
+				SELECT COUNT(*) as count FROM openvpn_overlay_exits
+				WHERE network_namespace IS NOT NULL AND network_namespace != ''
+				  AND is_active = true
 			),
 			-- OpenVPN client counts
 			ovpn_client_count AS (
@@ -452,11 +462,6 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 				JOIN openvpn_interfaces i ON c.interface_id = i.id
 				WHERE c.is_connected = true
 				  AND i.interface_role NOT IN ('overlay_providers', 'overlay')
-			),
-			-- OpenVPN exit counts
-			ovpn_exit_count AS (
-				SELECT COUNT(*) as count FROM openvpn_overlay_exits
-				WHERE network_namespace IS NOT NULL AND network_namespace != ''
 			),
 			-- IPSec connection counts
 			ipsec_conn_count AS (
@@ -468,12 +473,13 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 			SELECT
 				tb.bucket as time,
 				(COALESCE(wct.wg_clients, 0) +
-				 COALESCE((SELECT count FROM wg_exit_count), 0) +
-				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
+				 COALESCE(web.exit_count, 0) +
 				 COALESCE((SELECT count FROM ovpn_exit_count), 0) +
+				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
 				 COALESCE((SELECT count FROM ipsec_conn_count), 0))::int as total_connected_clients
 			FROM time_buckets tb
 			LEFT JOIN wg_client_totals wct ON wct.bucket = tb.bucket
+			LEFT JOIN wg_exit_buckets web ON web.bucket = tb.bucket
 			ORDER BY tb.bucket DESC
 			LIMIT $1`
 		args = []interface{}{limit}
@@ -497,13 +503,23 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 				  AND wmh.interface_name NOT LIKE '%@ns-%'
 				GROUP BY date_trunc('hour', wmh.time)
 			),
-			-- VPN Provider exit counts (WireGuard overlay exits)
-			wg_exit_count AS (
-				SELECT COUNT(*) as count FROM wireguard_peers wp
-				JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-				WHERE wi.interface_role = 'overlay_providers'
-				  AND wp.network_namespace IS NOT NULL
-				  AND wp.is_connected = true
+			-- WireGuard overlay exit counts from hourly timeseries (historical)
+			wg_exit_hourly AS (
+				SELECT
+					date_trunc('hour', wm.time) as hour,
+					COUNT(DISTINCT wm.interface_name) as exit_count
+				FROM wireguard_metrics_timeseries wm
+				WHERE wm.time >= NOW() - INTERVAL '1 day'
+				  AND wm.interface_name LIKE '%@ns-%'
+				  AND wm.peer_public_key IS NULL
+				  AND wm.connected_peers > 0
+				GROUP BY date_trunc('hour', wm.time)
+			),
+			-- OpenVPN exit counts (current, no hourly timeseries available)
+			ovpn_exit_count AS (
+				SELECT COUNT(*) as count FROM openvpn_overlay_exits
+				WHERE network_namespace IS NOT NULL AND network_namespace != ''
+				  AND is_active = true
 			),
 			-- OpenVPN client counts
 			ovpn_client_count AS (
@@ -511,11 +527,6 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 				JOIN openvpn_interfaces i ON c.interface_id = i.id
 				WHERE c.is_connected = true
 				  AND i.interface_role NOT IN ('overlay_providers', 'overlay')
-			),
-			-- OpenVPN exit counts
-			ovpn_exit_count AS (
-				SELECT COUNT(*) as count FROM openvpn_overlay_exits
-				WHERE network_namespace IS NOT NULL AND network_namespace != ''
 			),
 			-- IPSec connection counts
 			ipsec_conn_count AS (
@@ -527,11 +538,12 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 			SELECT
 				wh.hour as time,
 				(wh.wg_clients +
-				 COALESCE((SELECT count FROM wg_exit_count), 0) +
-				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
+				 COALESCE(weh.exit_count, 0) +
 				 COALESCE((SELECT count FROM ovpn_exit_count), 0) +
+				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
 				 COALESCE((SELECT count FROM ipsec_conn_count), 0))::int as total_connected_clients
 			FROM wg_hourly wh
+			LEFT JOIN wg_exit_hourly weh ON weh.hour = wh.hour
 			ORDER BY wh.hour DESC
 			LIMIT $1`
 		args = []interface{}{limit}

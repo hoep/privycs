@@ -20,26 +20,27 @@
             </div>
           </div>
           <div class="flex items-center space-x-2">
-            <!-- Agent Filter -->
+            <!-- Agent Filter (global, applies to all tabs) -->
             <Menu as="div" class="relative inline-block">
-              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-xs font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+              <MenuButton class="inline-flex items-center gap-x-1.5 rounded-md bg-surface px-3 py-1.5 text-xs font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+                <ServerIcon class="h-3.5 w-3.5 text-text-secondary" />
                 {{ selectedAgentId ? selectedAgentId : 'All Agents' }}
-                <ChevronDownIcon class="-mr-1 size-4 text-text-tertiary" />
+                <ChevronDownIcon class="-mr-1 h-3.5 w-3.5 text-text-tertiary" />
               </MenuButton>
               <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
-                <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right divide-y divide-border rounded-md bg-surface border border-border">
+                <MenuItems class="absolute right-0 z-10 mt-2 w-64 origin-top-right divide-y divide-border rounded-md bg-surface border border-border shadow-lg">
                   <div class="py-1">
                     <MenuItem v-slot="{ active }">
                       <button @click="selectedAgentId = ''; refreshAll()"
-                        :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                        :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
+                        <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 h-4 w-4']" />
                         All Agents
                       </button>
                     </MenuItem>
                     <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
                       <button @click="selectedAgentId = agent.id; refreshAll()"
-                        :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                        <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                        :class="[active ? 'bg-surface-tertiary' : '', 'flex items-center px-4 py-2 text-sm w-full text-left text-text']">
+                        <ServerIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 h-4 w-4']" />
                         {{ agent.id }}
                       </button>
                     </MenuItem>
@@ -47,12 +48,8 @@
                 </MenuItems>
               </transition>
             </Menu>
-
-            <button
-              @click="refreshAll"
-              :disabled="isRefreshing"
-              class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-hover transition-colors"
-            >
+            <button @click="refreshAll" :disabled="isRefreshing"
+              class="inline-flex items-center px-3 py-1.5 bg-surface border border-border rounded-lg text-xs font-medium text-text hover:bg-surface-hover transition-colors">
               <ArrowPathIcon :class="['h-3.5 w-3.5 mr-1.5', isRefreshing && 'animate-spin']" />
               Refresh
             </button>
@@ -309,8 +306,6 @@
 
         <!-- Bans Tab -->
         <div v-show="activeTab === 'bans'">
-          <!-- Note: No time filter for active bans - all active bans are shown regardless of age -->
-
           <!-- Active Decisions (Manual Bans Only) -->
           <div class="mb-8">
             <div class="card">
@@ -388,16 +383,6 @@
                         </button>
                       </th>
                       <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortManualBansBy('decision_type')" class="group inline-flex">
-                          Type
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="manualBansSortColumn === 'decision_type' && manualBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="manualBansSortColumn === 'decision_type' && manualBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                         <button @click="sortManualBansBy('scenario')" class="group inline-flex">
                           Scenario
                           <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
@@ -453,19 +438,20 @@
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div class="flex items-center space-x-2">
-                          <FlagIcon
+                          <span
                             v-if="geolocationAvailable && getGeoData(decision.ip_address)"
-                            :country-code="getGeoData(decision.ip_address)?.country_code"
-                            :show-tooltip="false"
-                            size="lg"
-                          />
+                            class="cursor-pointer"
+                            @mouseenter="showTooltip($event, decision.ip_address)"
+                            @mouseleave="hideTooltip()"
+                          >
+                            <FlagIcon
+                              :country-code="getGeoData(decision.ip_address)?.country_code"
+                              :show-tooltip="false"
+                              size="lg"
+                            />
+                          </span>
                           <ThreatIntelPopover :ip="decision.ip_address" />
                         </div>
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap">
-                        <span :class="getDecisionTypeClass(decision.decision_type)" class="px-2 py-1 text-xs font-medium rounded-full">
-                          {{ decision.decision_type }}
-                        </span>
                       </td>
                       <td class="px-6 py-4">
                         <div class="text-sm text-text">
@@ -562,16 +548,6 @@
                         </button>
                       </th>
                       <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
-                        <button @click="sortCrowdsecBansBy('decision_type')" class="group inline-flex">
-                          Type
-                          <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
-                            <ChevronDownIcon v-if="crowdsecBansSortColumn === 'decision_type' && crowdsecBansSortOrder === 'desc'" class="h-5 w-5" />
-                            <ChevronUpIcon v-else-if="crowdsecBansSortColumn === 'decision_type' && crowdsecBansSortOrder === 'asc'" class="h-5 w-5" />
-                            <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
-                          </span>
-                        </button>
-                      </th>
-                      <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                         <button @click="sortCrowdsecBansBy('scenario')" class="group inline-flex">
                           Scenario
                           <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text-secondary">
@@ -633,19 +609,20 @@
                       </td>
                       <td class="px-6 py-4 whitespace-nowrap">
                         <div class="flex items-center space-x-2">
-                          <FlagIcon
+                          <span
                             v-if="geolocationAvailable && getGeoData(decision.ip_address)"
-                            :country-code="getGeoData(decision.ip_address)?.country_code"
-                            :show-tooltip="false"
-                            size="lg"
-                          />
+                            class="cursor-pointer"
+                            @mouseenter="showTooltip($event, decision.ip_address)"
+                            @mouseleave="hideTooltip()"
+                          >
+                            <FlagIcon
+                              :country-code="getGeoData(decision.ip_address)?.country_code"
+                              :show-tooltip="false"
+                              size="lg"
+                            />
+                          </span>
                           <ThreatIntelPopover :ip="decision.ip_address" />
                         </div>
-                      </td>
-                      <td class="px-6 py-4 whitespace-nowrap">
-                        <span :class="getDecisionTypeClass(decision.decision_type)" class="px-2 py-1 text-xs font-medium rounded-full">
-                          {{ decision.decision_type }}
-                        </span>
                       </td>
                       <td class="px-6 py-4">
                         <div class="text-sm text-text">{{ decision.scenario || 'N/A' }}</div>
@@ -2709,8 +2686,12 @@ const crowdsecBans = computed(() => {
 
   return decisions.value.filter(d => {
     // Filter out manual bans - only show automatic bans from security systems
-    // Automatic origins: 'crowdsec', 'suricata', 'capi', 'lists'
     if (d.origin === 'manual') {
+      return false
+    }
+
+    // Apply agent filter
+    if (selectedAgentId.value && d.agent_id !== selectedAgentId.value) {
       return false
     }
 
@@ -2723,12 +2704,10 @@ const crowdsecBans = computed(() => {
     if (d.expires_at) {
       const expiresAt = new Date(d.expires_at)
       if (expiresAt <= now) {
-        return false // Expired
+        return false
       }
     }
 
-    // No time filter for active bans - show all active bans regardless of created_at
-    // Active bans are relevant for security regardless of age
     return true
   })
 })
@@ -2983,8 +2962,9 @@ const loadDetailedSecurityData = async () => {
     const allAlerts = []
     const allDecisions = []
 
-    // Load alerts and decisions in parallel
-    const detailDataPromises = filteredAgents.value.map(async (agent) => {
+    // Load decisions from ALL agents (manual bans must always be visible)
+    // Load alerts only from filtered agents
+    const detailDataPromises = agents.value.map(async (agent) => {
       try {
         const [alertsData, decisionsData] = await Promise.all([
           apiRequest(`/api/v1/admin/agent/${agent.id}/crowdsec/alerts?limit=500`),
@@ -3000,8 +2980,14 @@ const loadDetailedSecurityData = async () => {
 
     const detailResults = await Promise.all(detailDataPromises)
 
+    const isFilteredAgent = (agentId) => {
+      if (!selectedAgentId.value) return true
+      return agentId === selectedAgentId.value
+    }
+
     detailResults.forEach(({ agent, alertsData, decisionsData }) => {
-      if (alertsData?.success && alertsData.alerts) {
+      // Alerts only from filtered agent(s)
+      if (isFilteredAgent(agent.id) && alertsData?.success && alertsData.alerts) {
         allAlerts.push(...alertsData.alerts)
       }
 

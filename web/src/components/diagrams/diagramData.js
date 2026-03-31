@@ -253,3 +253,33 @@ export const commPatternsSequence = {
     { x: 110, y: 345, w: 220, text: 'Config Push' },
   ]
 }
+
+// 10. peer-health-reporting: Agent-Side Health Reporting Architecture
+export const peerHealthFlow = {
+  width: 800, height: 300,
+  nodes: [
+    { id: 'reporter', x: 60, y: 10, w: 200, h: 40, label: 'PeerHealthReporter', subtitle: 'Agent (local)', variant: 'primary', fontSize: 12 },
+    { id: 'ping', x: 10, y: 80, w: 140, h: 34, label: 'Ping namespace', fontSize: 11 },
+    { id: 'handshake', x: 160, y: 80, w: 140, h: 34, label: 'WG handshake', fontSize: 11 },
+    { id: 'latency', x: 10, y: 130, w: 140, h: 34, label: 'Measure latency', fontSize: 11 },
+    { id: 'discover', x: 160, y: 130, w: 140, h: 34, label: 'Discover ns', fontSize: 11 },
+    { id: 'handler', x: 500, y: 10, w: 220, h: 40, label: 'handlePeerHealthReport', subtitle: 'Gateway (central)', variant: 'accent', fontSize: 12 },
+    { id: 'wg', x: 460, y: 80, w: 150, h: 34, label: 'wireguard_peers', variant: 'secondary', fontSize: 11 },
+    { id: 'ovpn', x: 630, y: 80, w: 150, h: 34, label: 'openvpn_exits', variant: 'warning', fontSize: 11 },
+    { id: 'ipsec', x: 460, y: 130, w: 150, h: 34, label: 'ipsec_exits', variant: 'danger', fontSize: 11 },
+    { id: 'broadcast', x: 630, y: 130, w: 150, h: 34, label: 'Frontend broadcast', variant: 'primary', fontSize: 11 },
+    { id: 'reroute', x: 540, y: 200, w: 180, h: 34, label: 'Immediate reroute', subtitle: 'on offline/unhealthy', variant: 'danger', fontSize: 11 },
+  ],
+  edges: [
+    { path: 'M110,50 L80,80' },
+    { path: 'M210,50 L230,80' },
+    { path: 'M110,50 L80,130' },
+    { path: 'M210,50 L230,130' },
+    { path: 'M260,30 L500,30', label: 'peer_health_report', labelX: 370, labelY: 22, primary: true },
+    { path: 'M570,50 L535,80' },
+    { path: 'M650,50 L705,80' },
+    { path: 'M570,50 L535,130' },
+    { path: 'M650,50 L705,130' },
+    { path: 'M630,164 L630,200', dashed: true },
+  ]
+}

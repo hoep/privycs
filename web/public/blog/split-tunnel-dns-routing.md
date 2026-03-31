@@ -61,6 +61,30 @@ Each VPN client gets routing rules based on their assigned IP. When client `10.1
 
 This happens at the kernel level using `ip rule` and routing tables. No userspace proxy, no performance penalty.
 
+### 4. Learned IP Intelligence: Solving the CDN Problem
+
+DNS-based routing has one fundamental weakness: CDNs.
+
+When you resolve `netflix.com`, you get a set of IP addresses. But Netflix, Amazon, Disney, and Microsoft do not serve content from a handful of static servers. They use massive CDN networks -- Akamai, CloudFront, Fastly -- where the IP you get depends on your location, the time of day, and load balancing algorithms. A DNS query at 3 PM returns different IPs than the same query at 3 AM. A query from Frankfurt returns different IPs than one from Vienna.
+
+If you only route the IPs from the initial DNS resolution, you miss connections to CDN edge servers that the streaming app discovers later through embedded redirects, secondary DNS lookups, or HTTP 302 redirects. The video starts loading, then stalls because the CDN switched to an IP that is not in your routing table.
+
+Privycs solves this with **learned IP intelligence**. The system operates in three layers:
+
+**Layer 1: Static CIDRs.** Known IP ranges published by the service (Netflix publishes AS2906 ranges, Microsoft publishes O365 IP lists). These are configured per domain routing group and applied immediately.
+
+**Layer 2: DNS Resolution.** When a domain in a routing group is queried, the resolved IPs are added as routing rules in real time. This catches the current CDN assignment.
+
+**Layer 3: Continuous IP Learning.** This is where it gets interesting. The agent monitors actual traffic flowing through the routed namespaces using ipset bridges. Every new IP that appears in connections to routed domains gets captured, added to the routing rules, and -- critically -- **reported back to the gateway database**.
+
+When the agent restarts, or when the gateway pushes a fresh domain routing sync, all previously learned IPs are included in the sync payload. The agent does not start from zero. It starts with the full accumulated knowledge of every CDN IP that was ever used by that service.
+
+**The numbers are significant.** Amazon Prime Video resolves to a handful of IPs via DNS. But the actual streaming session touches 200+ distinct CDN IPs over time. Microsoft 365 is even worse -- close to 300 unique IPs across Azure CDN, Akamai, and their own edge network. Without learned IPs, every agent restart means minutes of degraded routing while the system rediscovers these addresses.
+
+**The learning is persistent and cumulative.** New IPs are merged with existing ones using a database-level set union -- the learned IP list only grows, never shrinks during normal operation. An IP that was seen once six months ago is still in the database when your agent restarts today. This is particularly valuable for services like Microsoft 365 where regional CDN assignments rotate but eventually cycle back to previously seen addresses.
+
+The result: domain routing that works reliably for CDN-heavy services without maintaining manual IP lists, without waiting for DNS re-resolution after restarts, and without the brief routing gaps that plague purely DNS-based approaches.
+
 ---
 
 ## The Streaming Use Case
@@ -150,13 +174,14 @@ Other platforms offer split tunneling, but it works at the app level (exclude Ne
 - **IP-level split tunnel** requires maintaining IP lists that change constantly. Miss one CDN range and the stream breaks.
 - **Both approaches** send bypassed traffic unencrypted through your ISP.
 
-Privycs works at the DNS level, which means:
+Privycs works at the DNS level with learned IP intelligence, which means:
 
 - Works with every device (phones, laptops, smart TVs, routers)
-- Domain-based, not IP-based (no CDN IP lists to maintain)
+- Domain-based with automatic CDN IP learning (no manual IP lists to maintain)
 - All traffic is encrypted between client and server (no ISP visibility)
 - Per-domain granularity (not per-app, not per-IP-range)
 - Automatic namespace isolation (no IP leaks between routes)
+- Persistent IP knowledge survives agent restarts (instant routing, no warm-up period)
 
 ---
 

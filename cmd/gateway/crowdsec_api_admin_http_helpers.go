@@ -137,6 +137,85 @@ func broadcastDecisionUpdates(g *Gateway, decision *CrowdSecDecision) {
 	g.broadcastSecurityAlertCount()
 }
 
+// syncManualBanToAllAgents replicates a manual ban to all other connected agents
+// Returns the list of agent IDs where the ban was synced
+func (g *Gateway) syncManualBanToAllAgents(sourceAgentID string, ipAddress net.IP, req CrowdSecDecisionRequest, username string, banConfig *banDurationConfig) []string {
+	g.agentsMutex.RLock()
+	agentIDs := make([]string, 0, len(g.agents))
+	for id := range g.agents {
+		if id != sourceAgentID {
+			agentIDs = append(agentIDs, id)
+		}
+	}
+	g.agentsMutex.RUnlock()
+
+	if len(agentIDs) == 0 {
+		return nil
+	}
+
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	var synced []string
+
+	for _, targetAgentID := range agentIDs {
+		// Check if already banned on this agent
+		existing, err := repo.GetDecisionByIP(targetAgentID, ipAddress)
+		if err != nil {
+			log.Printf("[BAN-SYNC] Failed to check existing ban on %s: %v", targetAgentID, err)
+			continue
+		}
+		if existing != nil {
+			log.Printf("[BAN-SYNC] IP %s already banned on %s, skipping", ipAddress, targetAgentID)
+			synced = append(synced, targetAgentID)
+			continue
+		}
+
+		// Create decision for this agent
+		decision := createDecision(targetAgentID, ipAddress, req, username, banConfig)
+		if err := storeDecision(g, targetAgentID, decision); err != nil {
+			log.Printf("[BAN-SYNC] Failed to store ban on %s: %v", targetAgentID, err)
+			continue
+		}
+
+		// Send block command to agent via WebSocket
+		sendBlockCommandToAgent(g, targetAgentID, req)
+		synced = append(synced, targetAgentID)
+		log.Printf("[BAN-SYNC] Manual ban for %s synced to agent %s", ipAddress, targetAgentID)
+	}
+
+	if len(synced) > 0 {
+		log.Printf("[BAN-SYNC] Manual ban for %s synced to %d agents: %v", ipAddress, len(synced), synced)
+	}
+
+	return synced
+}
+
+// syncManualUnbanToAllAgents removes a manual ban from all other agents
+func (g *Gateway) syncManualUnbanToAllAgents(sourceAgentID string, ipAddress net.IP, ipStr string) {
+	g.agentsMutex.RLock()
+	agentIDs := make([]string, 0, len(g.agents))
+	for id := range g.agents {
+		if id != sourceAgentID {
+			agentIDs = append(agentIDs, id)
+		}
+	}
+	g.agentsMutex.RUnlock()
+
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	for _, targetAgentID := range agentIDs {
+		if err := repo.DeleteDecision(targetAgentID, ipAddress); err != nil {
+			log.Printf("[BAN-SYNC] Failed to delete ban on %s: %v", targetAgentID, err)
+			continue
+		}
+		if err := g.SendCommandToAgent(targetAgentID, map[string]interface{}{
+			"command":    "crowdsec_unblock_ip",
+			"ip_address": ipStr,
+		}); err != nil {
+			log.Printf("[BAN-SYNC] Failed to send unblock to %s: %v", targetAgentID, err)
+		}
+		log.Printf("[BAN-SYNC] Unblock %s synced to agent %s", ipStr, targetAgentID)
+	}
+}
+
 // sendBlockCommandToAgent sends block command to agent via WebSocket
 func sendBlockCommandToAgent(g *Gateway, agentID string, req CrowdSecDecisionRequest) {
 	durationStr := ""

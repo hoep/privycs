@@ -412,23 +412,38 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 			FROM wg_buckets
 			GROUP BY bucket
 		),
-		-- Peers on interfaces without timeseries data (e.g. overlay_providers with namespace-only interfaces)
+		-- Peers on interfaces without timeseries data (non-overlay fallback)
 		wg_non_ts_peers AS (
 			SELECT COALESCE(COUNT(*), 0)::int as extra_peers
 			FROM wireguard_peers wp
 			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 			WHERE wp.is_connected = true
 			  AND wi.agent_id = $1
+			  AND wi.interface_role NOT IN ('overlay_providers')
 			  AND NOT EXISTS (
 				SELECT 1 FROM wireguard_metrics_timeseries wm
 				WHERE wm.interface_name = wi.interface_name
 				  AND wm.peer_public_key IS NULL
 				  AND wm.time >= NOW() - INTERVAL '1 hour'
 			  )
+		),
+		-- Overlay exit counts from namespace timeseries (historical per bucket)
+		wg_exit_buckets AS (
+			SELECT
+				date_trunc('hour', wm.time) + INTERVAL '2 minutes' * floor(EXTRACT(minute FROM wm.time) / 2) as bucket,
+				COUNT(DISTINCT wm.interface_name) as exit_count
+			FROM wireguard_metrics_timeseries wm
+			WHERE wm.time >= NOW() - INTERVAL '1 hour'
+			  AND wm.agent_id = $1
+			  AND wm.interface_name LIKE '%@ns-%'
+			  AND wm.peer_public_key IS NULL
+			  AND wm.connected_peers > 0
+			GROUP BY bucket
 		)
-		SELECT tb.bucket, (COALESCE(wbt.ts_clients, 0) + COALESCE((SELECT extra_peers FROM wg_non_ts_peers), 0))::int as wg_clients
+		SELECT tb.bucket, (COALESCE(wbt.ts_clients, 0) + COALESCE((SELECT extra_peers FROM wg_non_ts_peers), 0) + COALESCE(web.exit_count, 0))::int as wg_clients
 		FROM time_buckets tb
 		LEFT JOIN wg_bucket_totals wbt ON wbt.bucket = tb.bucket
+		LEFT JOIN wg_exit_buckets web ON web.bucket = tb.bucket
 		ORDER BY tb.bucket ASC
 		LIMIT 30
 	`

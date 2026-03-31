@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'threat-intel-enrichment',
+    title: 'Threat Intelligence Enrichment: Three Services, One Click, Zero Guesswork',
+    date: '2026-03-31',
+    category: 'Security',
+    readTime: '10 min',
+    excerpt: 'Every banned IP and Suricata alert gets enriched with context from AbuseIPDB, GreyNoise, and OTX AlienVault. A weighted risk score tells you instantly whether to worry or move on -- no manual IP research, no guessing whether a block is justified.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'openvpn-split-tunnel-routing',
     title: 'Split Tunnel Routing Across All Protocols: Push Routes, Allowed IPs, and Traffic Selectors',
     date: '2026-03-27',

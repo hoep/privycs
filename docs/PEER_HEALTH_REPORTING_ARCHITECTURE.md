@@ -14,15 +14,17 @@ results to the gateway via WebSocket.
 
 ## Architecture
 
-```
-Agent (local)                          Gateway (central)
-+---------------------------+          +---------------------------+
-| PeerHealthReporter        |          | handlePeerHealthReport()  |
-|  - ping through namespace |  WS msg  |  - update wireguard_peers |
-|  - check WG handshake     | -------> |  - update openvpn_exits   |
-|  - measure latency        |          |  - update ipsec_exits     |
-|  - discover live ns       |          |  - broadcast changes      |
-+---------------------------+          +---------------------------+
+```mermaid
+graph LR
+    A["PeerHealthReporter (Agent)"] --> B["Ping namespace"]
+    A --> C["Check WG handshake"]
+    A --> D["Measure latency"]
+    A --> E["Discover live ns"]
+    A -- "peer_health_report" --> F["Gateway Handler"]
+    F --> G["Update wireguard_peers"]
+    F --> H["Update openvpn_exits"]
+    F --> I["Update ipsec_exits"]
+    F --> J["Broadcast to frontend"]
 ```
 
 ### Why Agent-Side

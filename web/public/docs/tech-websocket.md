@@ -440,6 +440,8 @@ All messages follow this envelope structure:
 | `ovpn_overlay_deactivated` | OpenVPN overlay deactivated | `namespace` |
 | `ovpn_overlay_health_check` | OpenVPN overlay health check result | `namespace`, `healthy`, `latency` |
 | `overlay_shield_metrics` | Shield metrics for overlay peers | `peers` array (latency, bandwidth, loss, transfer) |
+| `peer_health_report` | Agent-side overlay peer health (replaces DirectHealthChecker) | `peers` array (`peer_name`, `health_status`, `is_connected`, `latency_ms`, `exit_type`) |
+| `domain_routing_learned_ips` | Learned IPs from DNS/conntrack for domain routing | `groups` map (group_id -> IP array, merged with DB via UNION) |
 
 ### System Events
 

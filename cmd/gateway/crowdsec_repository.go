@@ -182,7 +182,8 @@ func (r *CrowdSecRepository) GetActiveDecisionsPaginated(agentID string, limit i
 		return nil, 0, fmt.Errorf("failed to count decisions: %w", err)
 	}
 
-	// Query with pagination
+	// Query with pagination — manual bans always included (sorted first)
+	// This ensures permanent/manual bans are never pushed out by the LIMIT
 	query := fmt.Sprintf(`
 		SELECT
 			id, agent_id, decision_id, ip_address, cidr_range, decision_type, origin,
@@ -193,7 +194,7 @@ func (r *CrowdSecRepository) GetActiveDecisionsPaginated(agentID string, limit i
 		FROM crowdsec_decisions
 		WHERE agent_id = $1 AND is_active = TRUE
 		AND (expires_at IS NULL OR expires_at > NOW())%s
-		ORDER BY created_at DESC
+		ORDER BY CASE WHEN origin = 'manual' THEN 0 ELSE 1 END, created_at DESC
 		LIMIT $%d OFFSET $%d`, timeFilter, argIndex, argIndex+1)
 
 	args = append(args, limit, offset)
