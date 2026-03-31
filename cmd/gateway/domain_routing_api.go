@@ -1046,12 +1046,20 @@ func (g *Gateway) handleDomainRoutingLearnedIPs(agent *AgentConnection, msg Gate
 			continue
 		}
 
-		// Store as JSON array — merge with existing learned_ips to avoid losing IPs
-		// that aren't currently in the ipset (timeout expired but still valid)
+		// Merge with existing learned_ips to avoid losing IPs that aren't
+		// currently in the ipset (e.g. after restart when ipsets are still filling up).
+		// Uses jsonb set-union: existing IPs + new IPs, deduplicated.
 		ipsJSON, _ := json.Marshal(ips)
 		_, err := db.Exec(`
-			UPDATE domain_routing_groups 
-			SET learned_ips = $1::jsonb
+			UPDATE domain_routing_groups
+			SET learned_ips = (
+				SELECT jsonb_agg(DISTINCT val)
+				FROM (
+					SELECT val FROM jsonb_array_elements_text(COALESCE(learned_ips, '[]'::jsonb)) AS val
+					UNION
+					SELECT val FROM jsonb_array_elements_text($1::jsonb) AS val
+				) combined
+			)
 			WHERE id = $2 AND agent_id = $3`,
 			string(ipsJSON), groupID, agent.ID)
 		if err != nil {

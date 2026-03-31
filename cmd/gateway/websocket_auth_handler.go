@@ -315,7 +315,7 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.agent_id = $1
-		  AND p.peer_type = 'vpn_exit'
+		  AND i.interface_role = 'overlay_providers'
 		ORDER BY p.peer_name
 	`, agent.ID)
 

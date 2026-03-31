@@ -1,0 +1,597 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// PeerHealthReporter periodically checks health of ALL overlay peers
+// (WireGuard, OpenVPN, IPSec) on this agent and reports results to the gateway.
+// This replaces the gateway-side DirectHealthChecker which could only check local namespaces.
+type PeerHealthReporter struct {
+	agent      *WebSocketAgent
+	interval   time.Duration
+	intervalMu sync.RWMutex
+	stopCh     chan struct{}
+	restartCh  chan struct{}
+	running    bool
+	mu         sync.Mutex
+}
+
+// PeerHealthEntry represents the health status of a single peer
+type PeerHealthEntry struct {
+	PeerName      string  `json:"peer_name"`
+	PeerID        int     `json:"peer_id"`
+	InterfaceID   int     `json:"interface_id"`
+	Namespace     string  `json:"namespace"`
+	ExitType      string  `json:"exit_type"` // wireguard, openvpn, ipsec
+	HealthStatus  string  `json:"health_status"`
+	IsConnected   bool    `json:"is_connected"`
+	LatencyMs     float64 `json:"latency_ms"`
+	NamespaceUp   bool    `json:"namespace_up"`
+	WireGuardUp   bool    `json:"wireguard_up"`
+	LastHandshake bool    `json:"has_recent_handshake"`
+}
+
+// NewPeerHealthReporter creates a new peer health reporter
+func NewPeerHealthReporter(agent *WebSocketAgent, interval time.Duration) *PeerHealthReporter {
+	return &PeerHealthReporter{
+		agent:     agent,
+		interval:  interval,
+		stopCh:    make(chan struct{}),
+		restartCh: make(chan struct{}, 1),
+	}
+}
+
+// Start begins the periodic health reporting loop
+func (r *PeerHealthReporter) Start() {
+	r.mu.Lock()
+	if r.running {
+		r.mu.Unlock()
+		return
+	}
+	r.running = true
+	r.mu.Unlock()
+
+	logger.Info("[PeerHealthReporter] Starting with %v interval", r.interval)
+	go r.reportLoop()
+}
+
+// Stop stops the health reporter
+func (r *PeerHealthReporter) Stop() {
+	r.mu.Lock()
+	if !r.running {
+		r.mu.Unlock()
+		return
+	}
+	r.running = false
+	r.mu.Unlock()
+
+	close(r.stopCh)
+	logger.Info("[PeerHealthReporter] Stopped")
+}
+
+// UpdateInterval updates the health check interval
+func (r *PeerHealthReporter) UpdateInterval(newInterval time.Duration) {
+	r.intervalMu.Lock()
+	old := r.interval
+	r.interval = newInterval
+	r.intervalMu.Unlock()
+
+	if old != newInterval {
+		logger.Info("[PeerHealthReporter] Interval changed: %v -> %v", old, newInterval)
+		select {
+		case r.restartCh <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (r *PeerHealthReporter) getInterval() time.Duration {
+	r.intervalMu.RLock()
+	defer r.intervalMu.RUnlock()
+	return r.interval
+}
+
+func (r *PeerHealthReporter) reportLoop() {
+	// Initial delay to let namespaces start up
+	select {
+	case <-time.After(30 * time.Second):
+	case <-r.stopCh:
+		return
+	}
+
+	// Run immediately on first tick
+	r.collectAndReport()
+
+	ticker := time.NewTicker(r.getInterval())
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-r.stopCh:
+			return
+		case <-ticker.C:
+			r.collectAndReport()
+		case <-r.restartCh:
+			ticker.Stop()
+			ticker = time.NewTicker(r.getInterval())
+		}
+	}
+}
+
+// collectAndReport gathers health for all overlay peers and sends to gateway
+func (r *PeerHealthReporter) collectAndReport() {
+	var allEntries []PeerHealthEntry
+
+	// Collect WireGuard overlay peer health
+	wgEntries := r.collectWireGuardOverlayHealth()
+	allEntries = append(allEntries, wgEntries...)
+
+	// Collect OpenVPN overlay peer health
+	ovpnEntries := r.collectOpenVPNOverlayHealth()
+	allEntries = append(allEntries, ovpnEntries...)
+
+	// Collect IPSec overlay peer health
+	ipsecEntries := r.collectIPSecOverlayHealth()
+	allEntries = append(allEntries, ipsecEntries...)
+
+	if len(allEntries) == 0 {
+		return
+	}
+
+	// Count stats for logging
+	healthy, offline := 0, 0
+	for _, e := range allEntries {
+		if e.HealthStatus == "healthy" {
+			healthy++
+		} else {
+			offline++
+		}
+	}
+
+	logger.Info("[PeerHealthReporter] Checked %d peers: %d healthy, %d offline (WG:%d OVPN:%d IPSec:%d)",
+		len(allEntries), healthy, offline, len(wgEntries), len(ovpnEntries), len(ipsecEntries))
+
+	// Build entries as []interface{} for JSON serialization
+	entriesData := make([]interface{}, len(allEntries))
+	for i, e := range allEntries {
+		entriesData[i] = map[string]interface{}{
+			"peer_name":            e.PeerName,
+			"peer_id":              e.PeerID,
+			"interface_id":         e.InterfaceID,
+			"namespace":            e.Namespace,
+			"exit_type":            e.ExitType,
+			"health_status":        e.HealthStatus,
+			"is_connected":         e.IsConnected,
+			"latency_ms":           e.LatencyMs,
+			"namespace_up":         e.NamespaceUp,
+			"wireguard_up":         e.WireGuardUp,
+			"has_recent_handshake": e.LastHandshake,
+		}
+	}
+
+	// Send to gateway
+	msg := GatewayMessage{
+		Type: "peer_health_report",
+		Data: map[string]interface{}{
+			"peers":     entriesData,
+			"timestamp": time.Now().Unix(),
+		},
+	}
+
+	if err := r.agent.SendMessage(msg); err != nil {
+		logger.Warning("[PeerHealthReporter] Failed to send health report: %v", err)
+	}
+}
+
+// collectWireGuardOverlayHealth checks all WireGuard overlay namespaces.
+// Discovers namespaces from two sources:
+// 1. overlayState (populated via overlay_config_sync from gateway)
+// 2. Live system scan (finds namespaces not in state, e.g. manually created peers)
+func (r *PeerHealthReporter) collectWireGuardOverlayHealth() []PeerHealthEntry {
+	entries := make([]PeerHealthEntry, 0)
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	semaphore := make(chan struct{}, 20)
+
+	// Track which peer names we've already checked (from overlayState)
+	checked := make(map[string]bool)
+
+	// Source 1: overlayState peers (have metadata like PeerID, InterfaceID)
+	if r.agent.overlayState != nil {
+		for _, ns := range r.agent.overlayState.GetAllNamespaces() {
+			if !ns.Autostart {
+				continue
+			}
+			checked[ns.PeerName] = true
+
+			wg.Add(1)
+			go func(entry *OverlayNamespaceEntry) {
+				defer wg.Done()
+				semaphore <- struct{}{}
+				defer func() { <-semaphore }()
+
+				e := r.checkWireGuardNamespace(entry.PeerName, entry.PeerID, entry.InterfaceID)
+				mu.Lock()
+				entries = append(entries, e)
+				mu.Unlock()
+			}(ns)
+		}
+	}
+
+	// Source 2: Live namespace scan — finds WG namespaces not in overlayState
+	// This catches manually created peers and peers from separate autostart paths
+	liveNamespaces := discoverWireGuardNamespaces()
+	for _, peerName := range liveNamespaces {
+		if checked[peerName] {
+			continue
+		}
+
+		wg.Add(1)
+		go func(name string) {
+			defer wg.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+
+			e := r.checkWireGuardNamespace(name, 0, 0)
+			mu.Lock()
+			entries = append(entries, e)
+			mu.Unlock()
+		}(peerName)
+	}
+
+	wg.Wait()
+	return entries
+}
+
+// checkWireGuardNamespace checks health of a single WireGuard namespace
+func (r *PeerHealthReporter) checkWireGuardNamespace(peerName string, peerID, interfaceID int) PeerHealthEntry {
+	namespace := namespacePrefix + peerName
+	nsUp := IsNamespaceRunning(peerName)
+	wgUp := IsWireGuardRunningInNamespace(peerName)
+
+	var healthStatus string
+	var isConnected bool
+	var latencyMs float64
+	var hasHandshake bool
+
+	if nsUp && wgUp {
+		isHealthy, lat := pingThroughNamespace(namespace)
+		latencyMs = lat
+		hasHandshake = checkHandshakeInNamespace(namespace)
+		isConnected = hasHandshake
+
+		if isHealthy {
+			healthStatus = "healthy"
+		} else {
+			healthStatus = "offline"
+		}
+	} else {
+		healthStatus = "offline"
+	}
+
+	return PeerHealthEntry{
+		PeerName:      peerName,
+		PeerID:        peerID,
+		InterfaceID:   interfaceID,
+		Namespace:     namespace,
+		ExitType:      "wireguard",
+		HealthStatus:  healthStatus,
+		IsConnected:   isConnected,
+		LatencyMs:     latencyMs,
+		NamespaceUp:   nsUp,
+		WireGuardUp:   wgUp,
+		LastHandshake: hasHandshake,
+	}
+}
+
+// discoverWireGuardNamespaces finds all ns-* namespaces that have a WireGuard interface running
+func discoverWireGuardNamespaces() []string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "ip", "netns", "list")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+
+	var result []string
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		nsName := fields[0]
+		// Only check ns-* namespaces (WireGuard overlay convention)
+		if !strings.HasPrefix(nsName, "ns-") {
+			continue
+		}
+		// Extract peer name from namespace (ns-AT-VIE-MV-V001 -> AT-VIE-MV-V001)
+		peerName := strings.TrimPrefix(nsName, "ns-")
+		if peerName == "" {
+			continue
+		}
+		// Only include if WireGuard is running inside
+		if IsWireGuardRunningInNamespace(peerName) {
+			result = append(result, peerName)
+		}
+	}
+	return result
+}
+
+// collectOpenVPNOverlayHealth checks all OpenVPN overlay namespaces
+func (r *PeerHealthReporter) collectOpenVPNOverlayHealth() []PeerHealthEntry {
+	if r.agent.ovpnOverlayState == nil {
+		return nil
+	}
+
+	exits := r.agent.ovpnOverlayState.GetAllExits()
+	if len(exits) == 0 {
+		return nil
+	}
+
+	entries := make([]PeerHealthEntry, 0, len(exits))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	semaphore := make(chan struct{}, 20)
+
+	for _, exit := range exits {
+		if !exit.Autostart {
+			continue
+		}
+
+		wg.Add(1)
+		go func(e *OvpnOverlayExitEntry) {
+			defer wg.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+
+			namespace := "ns-" + e.ExitName
+			nsUp := isOvpnNamespaceRunning(e.ExitName)
+
+			var healthStatus string
+			var isConnected bool
+			var latencyMs float64
+
+			if nsUp {
+				isHealthy, lat := pingThroughNamespace(namespace)
+				latencyMs = lat
+				isConnected = isHealthy
+
+				if isHealthy {
+					healthStatus = "healthy"
+				} else {
+					healthStatus = "offline"
+				}
+			} else {
+				healthStatus = "offline"
+			}
+
+			mu.Lock()
+			entries = append(entries, PeerHealthEntry{
+				PeerName:     e.ExitName,
+				PeerID:       e.ExitID,
+				Namespace:    namespace,
+				ExitType:     "openvpn",
+				HealthStatus: healthStatus,
+				IsConnected:  isConnected,
+				LatencyMs:    latencyMs,
+				NamespaceUp:  nsUp,
+			})
+			mu.Unlock()
+		}(exit)
+	}
+
+	wg.Wait()
+	return entries
+}
+
+// collectIPSecOverlayHealth checks all IPSec overlay namespaces
+func (r *PeerHealthReporter) collectIPSecOverlayHealth() []PeerHealthEntry {
+	if r.agent.ipsecOverlayState == nil {
+		return nil
+	}
+
+	exits := r.agent.ipsecOverlayState.GetAllExits()
+	if len(exits) == 0 {
+		return nil
+	}
+
+	entries := make([]PeerHealthEntry, 0, len(exits))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	semaphore := make(chan struct{}, 20)
+
+	for _, exit := range exits {
+		if !exit.Autostart {
+			continue
+		}
+
+		wg.Add(1)
+		go func(e *IPSecOverlayExitEntry) {
+			defer wg.Done()
+			semaphore <- struct{}{}
+			defer func() { <-semaphore }()
+
+			namespace := "ns-" + e.ExitName
+			nsUp := isIPSecNamespaceRunning(e.ExitName)
+
+			var healthStatus string
+			var isConnected bool
+			var latencyMs float64
+
+			if nsUp {
+				isHealthy, lat := pingThroughNamespace(namespace)
+				latencyMs = lat
+				isConnected = isHealthy
+
+				if isHealthy {
+					healthStatus = "healthy"
+				} else {
+					healthStatus = "offline"
+				}
+			} else {
+				healthStatus = "offline"
+			}
+
+			mu.Lock()
+			entries = append(entries, PeerHealthEntry{
+				PeerName:     e.ExitName,
+				PeerID:       e.ExitID,
+				Namespace:    namespace,
+				ExitType:     "ipsec",
+				HealthStatus: healthStatus,
+				IsConnected:  isConnected,
+				LatencyMs:    latencyMs,
+				NamespaceUp:  nsUp,
+			})
+			mu.Unlock()
+		}(exit)
+	}
+
+	wg.Wait()
+	return entries
+}
+
+// pingThroughNamespace performs a ping connectivity test and returns health + latency
+// Tries ICMP first, falls back to TCP TLS, then raw TCP
+func pingThroughNamespace(namespace string) (bool, float64) {
+	if namespace == "" {
+		return false, 0
+	}
+
+	// Step 1: ICMP ping (preferred - accurate RTT)
+	pingCtx, pingCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer pingCancel()
+
+	start := time.Now()
+	// #nosec G204 -- namespace is validated internal identifier
+	cmd := exec.CommandContext(pingCtx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
+	output, err := cmd.Output()
+	elapsed := time.Since(start)
+
+	if err == nil {
+		latencyMs := float64(elapsed.Milliseconds())
+		latencyMs = parsePingLatency(string(output), latencyMs)
+		return true, latencyMs
+	}
+
+	// Step 2: TCP TLS handshake to 1.1.1.1:443
+	tcpCtx, tcpCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer tcpCancel()
+
+	tcpStart := time.Now()
+	// #nosec G204 -- namespace is validated internal identifier
+	tcpCmd := exec.CommandContext(tcpCtx, "sudo", "ip", "netns", "exec", namespace,
+		"bash", "-c", "echo -n | timeout 3 openssl s_client -connect 1.1.1.1:443 2>/dev/null | grep -q CONNECTED")
+	if tcpErr := tcpCmd.Run(); tcpErr == nil {
+		return true, float64(time.Since(tcpStart).Milliseconds())
+	}
+
+	// Step 3: Raw TCP connect to port 80
+	rawCtx, rawCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer rawCancel()
+
+	rawStart := time.Now()
+	// #nosec G204 -- namespace is validated internal identifier
+	rawCmd := exec.CommandContext(rawCtx, "sudo", "ip", "netns", "exec", namespace,
+		"bash", "-c", "timeout 2 bash -c 'echo > /dev/tcp/1.1.1.1/80' 2>/dev/null")
+	if rawErr := rawCmd.Run(); rawErr == nil {
+		return true, float64(time.Since(rawStart).Milliseconds())
+	}
+
+	return false, 0
+}
+
+// checkHandshakeInNamespace checks if WireGuard has a recent handshake (< 3 min)
+func checkHandshakeInNamespace(namespace string) bool {
+	if namespace == "" {
+		return false
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// #nosec G204 -- namespace is validated internal identifier
+	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "wg", "show")
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.Contains(line, "latest handshake:") {
+			if strings.Contains(line, "second") || strings.Contains(line, "minute") {
+				if strings.Contains(line, "hour") || strings.Contains(line, "day") {
+					return false
+				}
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+// parsePingLatency extracts RTT from ping output (e.g., "time=12.3 ms")
+func parsePingLatency(output string, fallback float64) float64 {
+	for _, line := range strings.Split(output, "\n") {
+		idx := strings.Index(line, "time=")
+		if idx < 0 {
+			continue
+		}
+		numStr := ""
+		for i := idx + 5; i < len(line); i++ {
+			c := line[i]
+			if (c >= '0' && c <= '9') || c == '.' {
+				numStr += string(c)
+			} else {
+				break
+			}
+		}
+		if numStr != "" {
+			if val, err := strconv.ParseFloat(numStr, 64); err == nil {
+				return val
+			}
+		}
+	}
+	return fallback
+}
+
+// isOvpnNamespaceRunning checks if an OpenVPN overlay namespace exists
+func isOvpnNamespaceRunning(exitName string) bool {
+	namespace := "ns-" + exitName
+	// #nosec G204 -- namespace is validated internal identifier
+	cmd := exec.CommandContext(context.Background(), "ip", "netns", "list")
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(output), "\n") {
+		// ip netns list output: "ns-name (id: N)" or just "ns-name"
+		fields := strings.Fields(line)
+		if len(fields) > 0 && fields[0] == namespace {
+			return true
+		}
+	}
+	return false
+}
+
+// isIPSecNamespaceRunning checks if an IPSec overlay namespace exists
+func isIPSecNamespaceRunning(exitName string) bool {
+	return isOvpnNamespaceRunning(exitName) // Same namespace check mechanism
+}
+
+// Helper to format namespace name consistently
+func formatNamespace(peerName string) string {
+	return fmt.Sprintf("ns-%s", peerName)
+}

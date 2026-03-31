@@ -87,7 +87,11 @@ func (c *WSMetricsCollector) updateWireGuardCache() {
 	}
 
 	if len(output) == 0 {
-		c.cachedWgData = &WireGuardData{Interfaces: []WireGuardInterfaceData{}, Timestamp: time.Now()}
+		// Don't overwrite existing cache with empty data — keeps previous valid state
+		// This prevents total_peers=0 flicker when wg show temporarily fails
+		if c.cachedWgData == nil {
+			c.cachedWgData = &WireGuardData{Interfaces: []WireGuardInterfaceData{}, Timestamp: time.Now()}
+		}
 		c.lastWgUpdate = time.Now()
 		return
 	}

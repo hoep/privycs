@@ -225,12 +225,16 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string]interface{}, error) {
 	db := g.dbManager.GetDB()
 
-	// Get all overlay peers with autostart=true including their config data
+	// Get all overlay peers with autostart=true including full config data
+	// Must include overlay_veth_subnet, private_key, preshared_key, wg_interface_ip
+	// for the agent to create namespaces with veth pairs and WireGuard tunnels
 	rows, err := db.Query(`
 		SELECT
 			p.id, p.peer_name, p.interface_id, i.interface_name,
 			p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,
-			p.network_namespace
+			p.network_namespace, p.overlay_veth_subnet::text,
+			p.private_key_encrypted, p.preshared_key_encrypted,
+			COALESCE(p.wg_interface_ip, '')
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE i.agent_id = $1
@@ -246,14 +250,16 @@ func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string
 	peers := []map[string]interface{}{}
 	for rows.Next() {
 		var (
-			peerID, interfaceID                int
-			peerName, interfaceName, publicKey string
-			endpoint, allowedIPs, namespace    *string
-			persistentKeepalive                *int
+			peerID, interfaceID                               int
+			peerName, interfaceName, publicKey, wgInterfaceIP string
+			endpoint, allowedIPs, namespace, vethSubnet       *string
+			presharedKeyEnc, privateKeyEnc                    *string
+			persistentKeepalive                               *int
 		)
 
 		if err := rows.Scan(&peerID, &peerName, &interfaceID, &interfaceName,
-			&publicKey, &endpoint, &allowedIPs, &persistentKeepalive, &namespace); err != nil {
+			&publicKey, &endpoint, &allowedIPs, &persistentKeepalive, &namespace,
+			&vethSubnet, &privateKeyEnc, &presharedKeyEnc, &wgInterfaceIP); err != nil {
 			log.Printf("WARN: Failed to scan autostart peer: %v", err)
 			continue
 		}
@@ -264,6 +270,7 @@ func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string
 			"interface_id":   interfaceID,
 			"interface_name": interfaceName,
 			"public_key":     publicKey,
+			"autostart":      true,
 		}
 
 		if endpoint != nil {
@@ -277,6 +284,31 @@ func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string
 		}
 		if namespace != nil {
 			peer["network_namespace"] = *namespace
+		}
+		if vethSubnet != nil && *vethSubnet != "" {
+			peer["veth_subnet"] = *vethSubnet
+		}
+		if wgInterfaceIP != "" {
+			peer["wg_interface_ip"] = wgInterfaceIP
+		}
+		// Decrypt keys before sending to agent
+		if privateKeyEnc != nil && *privateKeyEnc != "" {
+			if g.agentKeyManager != nil {
+				if decKey, err := g.agentKeyManager.DecryptWithAgentKey(agentID, *privateKeyEnc); err == nil {
+					peer["private_key"] = decKey
+				} else if decKey, err := g.agentKeyManager.decryptKey(*privateKeyEnc); err == nil {
+					peer["private_key"] = decKey
+				}
+			}
+		}
+		if presharedKeyEnc != nil && *presharedKeyEnc != "" {
+			if g.agentKeyManager != nil {
+				if decPSK, err := g.agentKeyManager.DecryptWithAgentKey(agentID, *presharedKeyEnc); err == nil {
+					peer["preshared_key"] = decPSK
+				} else if decPSK, err := g.agentKeyManager.decryptKey(*presharedKeyEnc); err == nil {
+					peer["preshared_key"] = decPSK
+				}
+			}
 		}
 
 		peers = append(peers, peer)

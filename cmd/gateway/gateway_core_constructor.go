@@ -381,20 +381,9 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 	// PeerStatusManager health changes are for client peers, not overlay exit points.
 	// Only DirectHealthChecker should broadcast exit health changes.
 
-	// Register on DirectHealthChecker (PRIMARY source of truth - REAL namespace ping tests)
-	// DirectHealthChecker callback now includes latency from the ping test
-	if g.directHealthChecker != nil {
-		g.directHealthChecker.SetHealthChangeCallback(func(peerName, oldStatus, newStatus string, latencyMs float64) {
-			healthChangeHandler(ExitHealthChangeEvent{
-				PeerName:  peerName,
-				OldStatus: oldStatus,
-				NewStatus: newStatus,
-				LatencyMs: latencyMs,
-				Timestamp: time.Now(),
-			})
-		})
-		log.Printf("[INFO] Exit health callback registered on DirectHealthChecker (REAL ping tests with latency)")
-	}
+	// DirectHealthChecker callback DISABLED - agents now report health via peer_health_report
+	// Health change broadcasting is handled by handlePeerHealthReport -> checkAndBroadcastHealthChange
+	log.Printf("[INFO] Exit health managed by agent-side PeerHealthReporter (replaces DirectHealthChecker)")
 
 	log.Printf("[INFO] Exit health change callbacks registered for live activity broadcasts and immediate rerouting")
 }

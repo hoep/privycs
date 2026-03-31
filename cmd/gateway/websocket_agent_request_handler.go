@@ -301,8 +301,13 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 
 		// Map agent status to connection state
 		// Agent sends: active, inactive, partial, error, disconnected, stopping, starting
-		// NOTE: health_status is managed by DirectHealthChecker (REAL namespace ping tests)
 		isConnected := status == "active"
+
+		// Map overlay status to health_status for DB
+		healthStatus := "offline"
+		if status == "active" {
+			healthStatus = "healthy"
+		}
 
 		// Update wireguard_peers table
 		// Find peer by peer_name (which is the network namespace name) in overlay_providers interface
@@ -325,27 +330,22 @@ func (g *Gateway) handleSyncOverlayHealthStatus(agent *AgentConnection, msg Gate
 			}
 		}
 
-		// NOTE: is_connected AND health_status are managed by DirectHealthChecker (REAL namespace ping tests)
-		// DirectHealthChecker is the SOLE source of truth for overlay peer connection status
-		// We only update last_handshake here for tracking purposes (not is_connected)
-		if isConnected {
-			_, err = tx.ExecContext(ctx, `
-				UPDATE wireguard_peers
-				SET last_handshake = NOW()
-				WHERE id = $1
-			`, dbPeerID)
-		} else {
-			// For inactive namespaces, don't update anything - let DirectHealthChecker handle it
-			continue
-		}
+		// Update health_status and is_connected from agent-reported data
+		// Agent is now the source of truth for overlay peer health (replaces DirectHealthChecker)
+		_, err = tx.ExecContext(ctx, `
+			UPDATE wireguard_peers
+			SET health_status = $1,
+			    is_connected = $2,
+			    last_handshake = CASE WHEN $2 = true THEN NOW() ELSE last_handshake END,
+			    last_health_check = NOW(),
+			    updated_at = NOW()
+			WHERE id = $3
+		`, healthStatus, isConnected, dbPeerID)
 
 		if err != nil {
-			logger.Error("Failed to update connection status for peer %s (ID: %d): %v", peerName, dbPeerID, err)
+			logger.Error("Failed to update health status for peer %s (ID: %d): %v", peerName, dbPeerID, err)
 			continue
 		}
-
-		// NOTE: Health status changes are tracked by DirectHealthChecker
-		// We only track connection state changes here
 
 		updateCount++
 	}

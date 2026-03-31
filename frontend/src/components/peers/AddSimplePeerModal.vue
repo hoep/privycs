@@ -164,8 +164,108 @@
                     </div>
                   </div>
 
-                  <!-- Assigned User -->
-                  <div>
+                  <!-- VPN Exit Point Config (overlay_providers only) -->
+                  <div v-if="isOverlayProviderInterface" class="rounded-lg border border-primary-500/30 bg-primary-500/5 p-4 space-y-4">
+                    <div class="flex items-center gap-2">
+                      <ArrowUpTrayIcon class="h-5 w-5 text-primary-500" />
+                      <span class="text-sm font-medium text-primary-600">VPN Provider Configuration</span>
+                    </div>
+
+                    <!-- Config File Upload with Drag & Drop -->
+                    <div>
+                      <label class="block text-sm font-medium text-text mb-2">
+                        Import from .conf file <span class="text-xs text-text-tertiary">(Optional)</span>
+                      </label>
+                      <input ref="configFileInput" type="file" accept=".conf" class="hidden" @change="handleProviderConfigUpload" />
+                      <div
+                        @dragover.prevent="dragOver = true"
+                        @dragleave.prevent="dragOver = false"
+                        @drop.prevent="handleConfigDrop"
+                        @click="($refs.configFileInput as HTMLInputElement)?.click()"
+                        :class="[
+                          'flex items-center justify-center px-4 py-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors',
+                          dragOver ? 'border-primary-500 bg-primary-500/10' : 'border-border hover:border-primary-400 hover:bg-primary-500/5'
+                        ]"
+                      >
+                        <div class="text-center">
+                          <ArrowUpTrayIcon class="mx-auto h-8 w-8 text-text-tertiary" />
+                          <p class="mt-1 text-sm text-text-secondary">
+                            <span class="font-medium text-primary-600">Click to upload</span> or drag and drop
+                          </p>
+                          <p class="text-xs text-text-tertiary">.conf file from Mullvad, NordVPN, Surfshark, etc.</p>
+                        </div>
+                      </div>
+                      <div v-if="providerConfigFileName" class="mt-2 flex items-center gap-2 text-sm text-success-600">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                        <span>{{ providerConfigFileName }}</span>
+                      </div>
+                    </div>
+
+                    <!-- Endpoint -->
+                    <div>
+                      <label class="block text-sm font-medium text-text">
+                        Endpoint <span class="text-error-500">*</span>
+                      </label>
+                      <div class="mt-1">
+                        <input
+                          v-model="formData.endpoint"
+                          type="text"
+                          required
+                          class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                          placeholder="146.70.116.98:51820"
+                        />
+                      </div>
+                      <p class="mt-1 text-xs text-text-tertiary">VPN provider server address (IP:Port)</p>
+                    </div>
+
+                    <!-- Country Code + City -->
+                    <div class="grid grid-cols-2 gap-4">
+                      <div>
+                        <label class="block text-sm font-medium text-text">Country Code</label>
+                        <div class="mt-1">
+                          <input
+                            v-model="formData.provider_country_code"
+                            type="text"
+                            maxlength="2"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm uppercase border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                            placeholder="AT"
+                            @input="formData.provider_country_code = formData.provider_country_code.toUpperCase()"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text">City <span class="text-xs text-text-tertiary">(Optional)</span></label>
+                        <div class="mt-1">
+                          <input
+                            v-model="formData.provider_city"
+                            type="text"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                            placeholder="Vienna"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Autostart -->
+                    <div class="flex items-center gap-3">
+                      <button
+                        type="button"
+                        @click="formData.overlay_autostart = !formData.overlay_autostart"
+                        :class="[
+                          formData.overlay_autostart ? 'bg-primary-600' : 'bg-surface-tertiary',
+                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
+                        ]"
+                      >
+                        <span
+                          :class="[formData.overlay_autostart ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']"
+                        />
+                      </button>
+                      <span class="text-sm text-text">Autostart on agent boot</span>
+                    </div>
+                  </div>
+
+                  <!-- Assigned User (hide for overlay_providers) -->
+                  <div v-if="!isOverlayProviderInterface">
                     <label class="block text-sm font-medium text-text">
                       Assigned User <span class="text-xs text-text-tertiary">(Optional)</span>
                     </label>
@@ -211,8 +311,8 @@
                     <p class="mt-1 text-xs text-text-tertiary">Assign this peer to a specific user</p>
                   </div>
 
-                  <!-- Access Duration -->
-                  <div>
+                  <!-- Access Duration (hide for overlay_providers) -->
+                  <div v-if="!isOverlayProviderInterface">
                     <label class="block text-sm font-medium text-text">
                       Access Duration <span class="text-xs text-text-tertiary">(Optional)</span>
                     </label>
@@ -339,7 +439,9 @@
                   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label class="block text-sm font-medium text-text">
-                        Peer IP Address (IPv4) <span class="text-error-500">*</span>
+                        {{ isOverlayProviderInterface ? 'Tunnel IP (from .conf)' : 'Peer IP Address (IPv4)' }}
+                        <span v-if="!isOverlayProviderInterface" class="text-error-500">*</span>
+                        <span v-else class="text-xs text-text-tertiary">(from .conf Address field)</span>
                       </label>
                       <div class="mt-1">
                         <input
@@ -472,7 +574,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
-import { BoltIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon } from '@heroicons/vue/24/outline'
+import { BoltIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon, ArrowUpTrayIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
@@ -531,6 +633,12 @@ const formData = ref({
   server_networks: '',
   bypass_networks: '',
   expires_in_hours: 0, // 0 = permanent
+  // VPN Exit Point fields (overlay_providers)
+  endpoint: '',
+  provider_country_code: '',
+  provider_city: '',
+  overlay_autostart: true,
+  provider_private_key: '',
 })
 
 const selectedDurationLabel = computed(() => {
@@ -541,6 +649,22 @@ const selectedDurationLabel = computed(() => {
 
 const saving = ref(false)
 const formError = ref('')
+const dragOver = ref(false)
+const providerConfigFileName = ref('')
+const configFileInput = ref<HTMLInputElement | null>(null)
+
+const handleConfigDrop = (event: DragEvent) => {
+  dragOver.value = false
+  const file = event.dataTransfer?.files?.[0]
+  if (file && file.name.endsWith('.conf')) {
+    providerConfigFileName.value = file.name
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      parseWireGuardConfig(e.target?.result as string, file.name)
+    }
+    reader.readAsText(file)
+  }
+}
 const generatedPrivateKey = ref('')
 const showAllowedIpsGenerator = ref(false)
 
@@ -655,7 +779,14 @@ const isFormValid = computed(() => {
   // Basic required fields
   if (!formData.value.interface_id) return false
   if (!formData.value.public_key) return false
-  if (!formData.value.wg_interface_ip) return false
+
+  // For overlay_providers: endpoint is required, wg_interface_ip is optional
+  // For other interfaces: wg_interface_ip is required
+  if (isOverlayProviderInterface.value) {
+    if (!formData.value.endpoint) return false
+  } else {
+    if (!formData.value.wg_interface_ip) return false
+  }
 
   // No validation errors
   return Object.keys(validationErrors.value).length === 0
@@ -697,6 +828,69 @@ onMounted(async () => {
 })
 
 // Methods
+// VPN provider .conf file upload handler
+const handleProviderConfigUpload = (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  providerConfigFileName.value = file.name
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    const content = e.target?.result as string
+    if (!content) return
+    parseWireGuardConfig(content, file.name)
+  }
+  reader.readAsText(file)
+}
+
+const parseWireGuardConfig = (content: string, filename: string) => {
+  const lines = content.split('\n')
+  let section = ''
+
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (trimmed === '[Interface]') { section = 'interface'; continue }
+    if (trimmed === '[Peer]') { section = 'peer'; continue }
+    if (!trimmed || trimmed.startsWith('#')) continue
+
+    const [key, ...rest] = trimmed.split('=')
+    const value = rest.join('=').trim()
+
+    if (section === 'interface') {
+      if (key.trim() === 'PrivateKey') {
+        formData.value.provider_private_key = value
+      }
+      if (key.trim() === 'Address') {
+        const addrs = value.split(',').map(a => a.trim())
+        const ipv4 = addrs.find(a => /^\d+\.\d+\.\d+\.\d+\//.test(a))
+        const ipv6 = addrs.find(a => a.includes(':'))
+        if (ipv4) formData.value.wg_interface_ip = ipv4
+        if (ipv6) formData.value.wg_interface_ipv6 = ipv6
+      }
+    }
+    if (section === 'peer') {
+      if (key.trim() === 'PublicKey') formData.value.public_key = value
+      if (key.trim() === 'Endpoint') formData.value.endpoint = value
+      if (key.trim() === 'PresharedKey') formData.value.preshared_key = value
+    }
+  }
+
+  // Extract country code and city from filename (e.g., "at-vie-wg-001.conf")
+  const nameMatch = filename.replace(/\.conf$/i, '')
+  const ccMatch = nameMatch.match(/^([a-z]{2})[-_]/i)
+  if (ccMatch) {
+    formData.value.provider_country_code = ccMatch[1].toUpperCase()
+  }
+
+  // Derive peer name from filename (uppercase, hyphens)
+  const peerName = nameMatch.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9-]/g, '').toUpperCase()
+  if (peerName) formData.value.peer_name = peerName
+
+  // Auto-set full tunnel for provider peers
+  formData.value.allowed_ips = '0.0.0.0/0, ::/0'
+  formData.value.peer_type = 'vpn_exit'
+  formData.value.tunnel_type = 'full'
+}
+
 const resetForm = () => {
   formData.value = {
     peer_name: '',
@@ -712,6 +906,11 @@ const resetForm = () => {
     server_networks: '',
     bypass_networks: '',
     expires_in_hours: 0,
+    endpoint: '',
+    provider_country_code: '',
+    provider_city: '',
+    overlay_autostart: true,
+    provider_private_key: '',
   }
   generatedPrivateKey.value = ''
   formError.value = ''
@@ -720,6 +919,13 @@ const resetForm = () => {
 
 const selectInterface = (iface: WireguardInterface) => {
   formData.value.interface_id = iface.id.toString()
+  // Auto-set defaults for overlay_providers
+  if (iface.interface_role === 'overlay_providers') {
+    formData.value.peer_type = 'vpn_exit'
+    formData.value.tunnel_type = 'full'
+    formData.value.allowed_ips = '0.0.0.0/0, ::/0'
+    formData.value.overlay_autostart = true
+  }
 }
 
 // Template functions
@@ -904,12 +1110,12 @@ const savePeer = async () => {
     // Server-side allowed_ips will be auto-generated from peer IP
     const isSplitTunnelOverlayClient = isOverlayClientInterface.value && formData.value.tunnel_type === 'split'
 
-    const peerData = {
+    const peerData: Record<string, any> = {
       peer_name: formData.value.peer_name || null,
       peer_type: formData.value.peer_type,
       public_key: formData.value.public_key,
       preshared_key: formData.value.preshared_key || null,
-      wg_interface_ip: formData.value.wg_interface_ip,
+      wg_interface_ip: formData.value.wg_interface_ip || null,
       wg_interface_ipv6: formData.value.wg_interface_ipv6 || null,
       // For split tunnel overlay clients: use peer IP as server-side allowed_ips
       allowed_ips: isSplitTunnelOverlayClient ? [formData.value.wg_interface_ip] : allowedIpsArray,
@@ -923,6 +1129,18 @@ const savePeer = async () => {
       private_key_encrypted: generatedPrivateKey.value || null,
       // For overlay_clients split-tunnel: the "Allowed IPs" field value becomes server_networks
       server_networks: isSplitTunnelOverlayClient ? formData.value.allowed_ips : null
+    }
+
+    // Add VPN Exit Point fields for overlay_providers interfaces
+    if (isOverlayProviderInterface.value) {
+      peerData.endpoint = formData.value.endpoint
+      peerData.provider_country_code = formData.value.provider_country_code?.toUpperCase() || null
+      peerData.provider_city = formData.value.provider_city || null
+      peerData.overlay_autostart = formData.value.overlay_autostart !== false
+      peerData.allowed_ips = ['0.0.0.0/0', '::/0']
+      if (formData.value.provider_private_key) {
+        peerData.private_key = formData.value.provider_private_key
+      }
     }
 
     const response = await apiRequest(

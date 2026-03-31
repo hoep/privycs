@@ -374,11 +374,48 @@
                     </div>
                   </div>
 
+                  <!-- VPN Exit Point Config (overlay_providers only) -->
+                  <div v-if="isOverlayProviderInterface" class="rounded-lg border border-primary-500/30 bg-primary-500/5 p-4 space-y-4">
+                    <div class="flex items-center justify-between">
+                      <h4 class="text-sm font-semibold text-text">VPN Exit Point Configuration</h4>
+                      <label class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 cursor-pointer transition-colors">
+                        Import .conf
+                        <input type="file" accept=".conf" class="hidden" @change="handleProviderConfigUpload" />
+                      </label>
+                    </div>
+                    <p class="text-xs text-text-tertiary">Import a WireGuard .conf file from your VPN provider or fill in manually.</p>
+                    <div class="grid grid-cols-2 gap-4">
+                      <div>
+                        <label class="block text-sm font-medium text-text">Country Code</label>
+                        <div class="mt-1">
+                          <input v-model="formData.provider_country_code" type="text" maxlength="2"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm uppercase border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                            placeholder="AT" @input="formData.provider_country_code = formData.provider_country_code.toUpperCase()" />
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block text-sm font-medium text-text">City <span class="text-xs text-text-tertiary">(Optional)</span></label>
+                        <div class="mt-1">
+                          <input v-model="formData.provider_city" type="text"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                            placeholder="Vienna" />
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <button type="button" @click="formData.overlay_autostart = !formData.overlay_autostart"
+                        :class="[formData.overlay_autostart ? 'bg-primary-600' : 'bg-surface-tertiary', 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2']">
+                        <span :class="[formData.overlay_autostart ? 'translate-x-5' : 'translate-x-0', 'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
+                      </button>
+                      <span class="text-sm text-text">Autostart on agent boot</span>
+                    </div>
+                  </div>
+
                   <!-- Endpoint & Persistent Keepalive -->
                   <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label class="block text-sm font-medium text-text">
-                        Endpoint <span class="text-xs text-text-tertiary">(Optional)</span>
+                        Endpoint <span v-if="isOverlayProviderInterface" class="text-error-500">*</span><span v-else class="text-xs text-text-tertiary">(Optional)</span>
                       </label>
                       <div class="mt-1">
                         <input
@@ -590,7 +627,12 @@ const formData = ref({
   tunnel_type: 'full',
   server_networks: '',
   peer_networks: '',
-  bypass_networks: ''
+  bypass_networks: '',
+  // VPN Exit Point fields (overlay_providers)
+  provider_country_code: '',
+  provider_city: '',
+  overlay_autostart: true,
+  provider_private_key: '',
 })
 
 const saving = ref(false)
@@ -641,9 +683,61 @@ const isRoutingInterface = computed(() => {
 const isFormValid = computed(() => {
   if (!formData.value.interface_id) return false
   if (!formData.value.public_key) return false
-  if (!formData.value.wg_interface_ip) return false
+  // For overlay_providers: endpoint is required, wg_interface_ip is optional
+  if (isOverlayProviderInterface.value) {
+    if (!formData.value.endpoint) return false
+  } else {
+    if (!formData.value.wg_interface_ip) return false
+  }
   return true
 })
+
+// VPN provider .conf file upload handler
+const handleProviderConfigUpload = (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    const content = e.target?.result as string
+    if (!content) return
+    const lines = content.split('\n')
+    let section = ''
+    for (const line of lines) {
+      const trimmed = line.trim()
+      if (trimmed === '[Interface]') { section = 'interface'; continue }
+      if (trimmed === '[Peer]') { section = 'peer'; continue }
+      if (!trimmed || trimmed.startsWith('#')) continue
+      const [key, ...rest] = trimmed.split('=')
+      const value = rest.join('=').trim()
+      if (section === 'interface') {
+        if (key.trim() === 'PrivateKey') formData.value.provider_private_key = value
+        if (key.trim() === 'Address') {
+          const addrs = value.split(',').map((a: string) => a.trim())
+          const ipv4 = addrs.find((a: string) => /^\d+\.\d+\.\d+\.\d+\//.test(a))
+          const ipv6 = addrs.find((a: string) => a.includes(':'))
+          if (ipv4) formData.value.wg_interface_ip = ipv4
+          if (ipv6) formData.value.wg_interface_ipv6 = ipv6
+        }
+      }
+      if (section === 'peer') {
+        if (key.trim() === 'PublicKey') formData.value.public_key = value
+        if (key.trim() === 'Endpoint') formData.value.endpoint = value
+        if (key.trim() === 'PresharedKey') formData.value.preshared_key = value
+      }
+    }
+    // Extract country code from filename
+    const nameMatch = file.name.replace(/\.conf$/i, '')
+    const ccMatch = nameMatch.match(/^([a-z]{2})[-_]/i)
+    if (ccMatch) formData.value.provider_country_code = ccMatch[1].toUpperCase()
+    // Derive peer name
+    const peerName = nameMatch.replace(/\s+/g, '-').replace(/[^a-zA-Z0-9-]/g, '').toUpperCase()
+    if (peerName) formData.value.peer_name = peerName
+    formData.value.allowed_ips = '0.0.0.0/0, ::/0'
+    formData.value.peer_type = 'vpn_exit'
+    formData.value.tunnel_type = 'full'
+  }
+  reader.readAsText(file)
+}
 
 // Watch for interface changes to suggest next available IP
 watch(() => formData.value.interface_id, async (newInterfaceId) => {
@@ -716,6 +810,10 @@ const resetForm = () => {
     peer_networks: '',
     bypass_networks: '',
     expires_in_hours: 0,
+    provider_country_code: '',
+    provider_city: '',
+    overlay_autostart: true,
+    provider_private_key: '',
   }
   generatedPrivateKey.value = ''
   formError.value = ''
@@ -926,6 +1024,17 @@ const savePeer = async () => {
       private_key_encrypted: generatedPrivateKey.value || null,
       server_networks: isSplitTunnelOverlayClient ? formData.value.allowed_ips : (formData.value.server_networks || null),
       peer_networks: formData.value.peer_networks || null
+    }
+
+    // Add VPN Exit Point fields for overlay_providers interfaces
+    if (isOverlayProviderInterface.value) {
+      peerData.provider_country_code = formData.value.provider_country_code?.toUpperCase() || null
+      peerData.provider_city = formData.value.provider_city || null
+      peerData.overlay_autostart = formData.value.overlay_autostart !== false
+      peerData.allowed_ips = ['0.0.0.0/0', '::/0']
+      if (formData.value.provider_private_key) {
+        peerData.private_key = formData.value.provider_private_key
+      }
     }
 
     const response = await apiRequest(

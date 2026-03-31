@@ -453,7 +453,8 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, 
 					WHERE w.agent_id IN (SELECT agent_id FROM active_agents)
 					  AND w.time >= NOW() - INTERVAL '5 minutes'
 					  AND w.peer_public_key IS NULL
-					  AND w.interface_name NOT LIKE '%@ns-%%'
+					-- Include namespace overlay interfaces for traffic calculation
+					-- They contain the actual VPN exit tunnel traffic
 					ORDER BY agent_id, interface_name, time
 				) ordered_metrics
 				WHERE time >= NOW() - INTERVAL '2 minutes'

@@ -19,6 +19,7 @@ const (
 	MessageTypePeerTraffic        = "peer_traffic"
 	MessageTypeRoutingSync        = "routing_sync"
 	MessageTypeSiteGatewayLatency = "site_latency"
+	MessageTypePeerHealthReport   = "peer_health_report"
 
 	// DNS Configuration Messages (CoreDNS Management)
 	MessageTypeDNSConfigSync = "dns_config_sync" // Gateway -> Agent: Push DNS configuration

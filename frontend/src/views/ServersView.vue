@@ -657,12 +657,14 @@
                         </div>
                       </div>
                     </div>
-                    <div class="h-[140px]">
-                      <AgentClientsStackedMiniChart
-                        :agent-id="server.id"
-                        :auto-refresh="true"
-                        :refresh-interval="15000"
-                      />
+                    <div class="h-[140px] flex flex-col justify-end">
+                      <div class="h-[105px]">
+                        <AgentClientsStackedMiniChart
+                          :agent-id="server.id"
+                          :auto-refresh="true"
+                          :refresh-interval="15000"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>

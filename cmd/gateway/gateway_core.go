@@ -75,10 +75,12 @@ func (g *Gateway) startBackgroundServices() {
 		g.metricsBatcher.Start()
 	}
 
-	// Start DirectHealthChecker - REAL namespace ping tests (replaces broken scoring)
-	if g.directHealthChecker != nil {
-		g.directHealthChecker.Start()
-	}
+	// DirectHealthChecker DISABLED - agents now report health via peer_health_report WebSocket message
+	// Each agent checks its own local namespaces and reports results, fixing the bug where
+	// the gateway could only check namespaces on its own machine (not remote agents)
+	// if g.directHealthChecker != nil {
+	// 	g.directHealthChecker.Start()
+	// }
 
 	// Start ExitRecoveryWorker - auto-recovery for failed WG/OVPN exits
 	if g.exitRecoveryWorker != nil {

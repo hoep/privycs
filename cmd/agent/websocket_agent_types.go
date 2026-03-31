@@ -20,8 +20,8 @@ type WebSocketAgent struct {
 	stopCh                   chan bool
 	metricsCh                chan interface{}
 	statusCh                 chan interface{}
-	prioritySendCh           chan []byte              // High-priority: system metrics, latency, heartbeat, commands
-	bulkSendCh               chan []byte              // Normal-priority: VPN metrics, CrowdSec sync, shield
+	prioritySendCh           chan []byte // High-priority: system metrics, latency, heartbeat, commands
+	bulkSendCh               chan []byte // Normal-priority: VPN metrics, CrowdSec sync, shield
 	mutex                    sync.RWMutex
 	writeMutex               sync.Mutex
 	connectMutex             sync.Mutex                // Prevents concurrent reconnection attempts
@@ -48,14 +48,16 @@ type WebSocketAgent struct {
 	// IPSec overlay management
 	ipsecOverlayState          *IPSecOverlayState          // IPSec overlay exit state
 	ipsecOverlayHealthRecovery *IPSecOverlayHealthRecovery // Periodic health recovery for failed IPSec exits
-	ctx                        context.Context             // Agent context for cancellation
-	ctxCancel                 context.CancelFunc         // Context cancel function
-	openvpnLogMonitor         *OpenVPNLogMonitor         // OpenVPN log monitor for client connection events
-	openvpnMetricsCollector   *OpenVPNMetricsCollector   // OpenVPN metrics collector via management interface
-	openvpnConfigMonitor      *OpenVPNConfigMonitor      // OpenVPN config file change monitor
-	shieldMetricsCollector    *ShieldMetricsCollector    // Shield overlay client metrics collector
-	postureCollector          *PostureCollector          // Device posture collector
-	trafficFlowCollector      *TrafficFlowCollector      // Traffic flow collector
+	// Unified peer health reporter (replaces gateway-side DirectHealthChecker)
+	peerHealthReporter      *PeerHealthReporter
+	ctx                     context.Context          // Agent context for cancellation
+	ctxCancel               context.CancelFunc       // Context cancel function
+	openvpnLogMonitor       *OpenVPNLogMonitor       // OpenVPN log monitor for client connection events
+	openvpnMetricsCollector *OpenVPNMetricsCollector // OpenVPN metrics collector via management interface
+	openvpnConfigMonitor    *OpenVPNConfigMonitor    // OpenVPN config file change monitor
+	shieldMetricsCollector  *ShieldMetricsCollector  // Shield overlay client metrics collector
+	postureCollector        *PostureCollector        // Device posture collector
+	trafficFlowCollector    *TrafficFlowCollector    // Traffic flow collector
 	// CoreDNS management
 	coreDNSManager    *CoreDNSManager // CoreDNS service lifecycle manager
 	dnsMetricsRunning bool            // Flag for DNS metrics collection
@@ -66,9 +68,9 @@ type WebSocketAgent struct {
 	ipsecSAMon      *ipsecSAMonitor // Current SA monitor instance (for cleanup on reconnect)
 	ipsecSAMonMutex sync.Mutex      // Protects ipsecSAMon
 	// TCP tunnel for WireGuard UDP-over-TCP (NAT traversal fallback)
-	tcpTunnelServer  *TCPTunnelServer            // Legacy single TCP tunnel (backward compat)
-	tcpTunnelServers map[int]*TCPTunnelServer     // Multi-interface TCP tunnels keyed by TCP port
-	tcpTunnelMutex   sync.Mutex                   // Protects tcpTunnelServers map
+	tcpTunnelServer  *TCPTunnelServer         // Legacy single TCP tunnel (backward compat)
+	tcpTunnelServers map[int]*TCPTunnelServer // Multi-interface TCP tunnels keyed by TCP port
+	tcpTunnelMutex   sync.Mutex               // Protects tcpTunnelServers map
 }
 
 // AgentRuntimeConfig holds configuration values sent by Gateway at runtime
@@ -81,8 +83,8 @@ type AgentRuntimeConfig struct {
 	VPNTrafficMetricsInterval  time.Duration // NEW: Shield + OpenVPN traffic collection
 	OverlayHealthCheckInterval time.Duration // NEW: WG + OVPN overlay health check
 	// Overlay namespace configuration
-	OverlayVethBaseSubnet   string   // Base subnet for veth pairs (e.g., "10.200.0.0/16")
-	OverlayVethPrefixLength int      // Prefix length for individual veth subnets (e.g., 28 for /28)
+	OverlayVethBaseSubnet   string // Base subnet for veth pairs (e.g., "10.200.0.0/16")
+	OverlayVethPrefixLength int    // Prefix length for individual veth subnets (e.g., 28 for /28)
 	// DNS networks that need to be routed back to host from namespaces
 	DNSNetworks []string // e.g., ["10.100.10.0/24", "10.100.11.0/24"]
 }

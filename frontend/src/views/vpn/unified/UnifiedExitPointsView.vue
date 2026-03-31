@@ -1271,9 +1271,7 @@ async function openAddWireGuardExit() {
       apiRequest('/api/v1/users')
     ])
     const ifaces = Array.isArray(ifaceData) ? ifaceData : (ifaceData.interfaces || [])
-    wgInterfaces.value = ifaces.filter(i =>
-      i.interface_role === 'overlay_providers'
-    )
+    wgInterfaces.value = ifaces.filter(i => i.interface_role === 'overlay_providers')
     wgUsers.value = userData.users || []
   } catch (error) {
     console.error('Failed to load WireGuard data:', error)

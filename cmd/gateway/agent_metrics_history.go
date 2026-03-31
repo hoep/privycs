@@ -409,7 +409,16 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 		// CONSOLIDATED: WireGuard clients + OpenVPN clients + WireGuard exits + OpenVPN exits + IPSec connections
 		limit = 20
 		query = `
-			WITH wg_buckets AS (
+			WITH time_buckets AS (
+				-- Generate consistent time buckets so we always have a timeline
+				-- even when no WireGuard clients are connected
+				SELECT generate_series(
+					date_trunc('hour', NOW() - INTERVAL '1 hour') + INTERVAL '3 minutes' * floor(EXTRACT(minute FROM NOW() - INTERVAL '1 hour') / 3),
+					NOW(),
+					INTERVAL '3 minutes'
+				) as bucket
+			),
+			wg_buckets AS (
 				-- WireGuard client connections (regular interfaces, NOT overlay providers)
 				SELECT
 					date_trunc('hour', wm.time) + INTERVAL '3 minutes' * floor(EXTRACT(minute FROM wm.time) / 3) as bucket,
@@ -457,14 +466,15 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 				  AND i.interface_role NOT IN ('overlay_providers', 'overlay')
 			)
 			SELECT
-				wct.bucket as time,
-				(wct.wg_clients +
+				tb.bucket as time,
+				(COALESCE(wct.wg_clients, 0) +
 				 COALESCE((SELECT count FROM wg_exit_count), 0) +
 				 COALESCE((SELECT count FROM ovpn_client_count), 0) +
 				 COALESCE((SELECT count FROM ovpn_exit_count), 0) +
 				 COALESCE((SELECT count FROM ipsec_conn_count), 0))::int as total_connected_clients
-			FROM wg_client_totals wct
-			ORDER BY wct.bucket DESC
+			FROM time_buckets tb
+			LEFT JOIN wg_client_totals wct ON wct.bucket = tb.bucket
+			ORDER BY tb.bucket DESC
 			LIMIT $1`
 		args = []interface{}{limit}
 

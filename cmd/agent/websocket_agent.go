@@ -89,6 +89,10 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		logger.Info("OpenVPN overlay startup sequence completed")
 	}()
 
+	// Initialize unified peer health reporter (replaces gateway-side DirectHealthChecker)
+	// Reports health status for ALL overlay peers (WG + OVPN + IPSec) to gateway via WebSocket
+	agent.peerHealthReporter = NewPeerHealthReporter(agent, overlayHealthInterval)
+
 	// Start health recovery services after initial delay (allows startup to complete)
 	go func() {
 		// Wait 2 minutes before starting health recovery
@@ -97,7 +101,8 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		agent.overlayHealthRecovery.Start()
 		agent.ovpnOverlayHealthRecovery.Start()
 		agent.ipsecOverlayHealthRecovery.Start()
-		logger.Info("Health recovery services started for WireGuard, OpenVPN and IPSec overlay")
+		agent.peerHealthReporter.Start()
+		logger.Info("Health recovery and peer health reporter started for WireGuard, OpenVPN and IPSec overlay")
 	}()
 
 	return agent

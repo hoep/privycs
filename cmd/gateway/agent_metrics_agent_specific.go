@@ -386,7 +386,15 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 	// interfaces don't appear in the timeseries. We add their current peer count
 	// as a constant to every bucket (same approach as the global connected clients chart).
 	wgQuery := `
-		WITH wg_buckets AS (
+		WITH time_buckets AS (
+			-- Always generate a full timeline so agents with no timeseries data still show bars
+			SELECT generate_series(
+				date_trunc('hour', NOW() - INTERVAL '1 hour') + INTERVAL '2 minutes' * floor(EXTRACT(minute FROM NOW() - INTERVAL '1 hour') / 2),
+				NOW(),
+				INTERVAL '2 minutes'
+			) as bucket
+		),
+		wg_buckets AS (
 			SELECT
 				date_trunc('hour', wm.time) + INTERVAL '2 minutes' * floor(EXTRACT(minute FROM wm.time) / 2) as bucket,
 				wm.interface_name,
@@ -404,7 +412,7 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 			FROM wg_buckets
 			GROUP BY bucket
 		),
-		-- Peers on interfaces without timeseries data (e.g. overlay_providers)
+		-- Peers on interfaces without timeseries data (e.g. overlay_providers with namespace-only interfaces)
 		wg_non_ts_peers AS (
 			SELECT COALESCE(COUNT(*), 0)::int as extra_peers
 			FROM wireguard_peers wp
@@ -418,9 +426,10 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 				  AND wm.time >= NOW() - INTERVAL '1 hour'
 			  )
 		)
-		SELECT bucket, (ts_clients + COALESCE((SELECT extra_peers FROM wg_non_ts_peers), 0))::int as wg_clients
-		FROM wg_bucket_totals
-		ORDER BY bucket ASC
+		SELECT tb.bucket, (COALESCE(wbt.ts_clients, 0) + COALESCE((SELECT extra_peers FROM wg_non_ts_peers), 0))::int as wg_clients
+		FROM time_buckets tb
+		LEFT JOIN wg_bucket_totals wbt ON wbt.bucket = tb.bucket
+		ORDER BY tb.bucket ASC
 		LIMIT 30
 	`
 
