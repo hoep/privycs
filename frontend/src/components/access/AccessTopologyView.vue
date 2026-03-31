@@ -157,6 +157,15 @@ use([
 
 const { currentTheme, tooltipColors, isDarkMode } = useChartTheme()
 
+// Read CSS variable as rgb() color, with hex fallback for ECharts compatibility
+function getCssColor(varName: string, fallback: string): string {
+  try {
+    const val = getComputedStyle(document.documentElement).getPropertyValue(varName).trim()
+    if (val) return `rgb(${val})`
+  } catch (e) { /* SSR or test env */ }
+  return fallback
+}
+
 // ── State ──
 
 const loading = ref(false)
@@ -217,13 +226,13 @@ const ACCESS_LABELS: Record<number, string> = {
 }
 
 const ACCESS_COLORS: Record<number, string> = {
-  5: '#22c55e',  // green - full
-  4: '#3b82f6',  // blue - ssh
-  3: '#f97316',  // orange - web
-  2: '#a855f7',  // purple - rdp
-  1: '#eab308',  // yellow - custom
-  [-1]: '#ef4444', // red - deny
-  [-2]: '#f59e0b'  // amber - restricted
+  5: 'rgb(var(--color-success-500))',   // ok - full access
+  4: 'rgb(var(--color-info-500))',      // ssh
+  3: 'rgb(var(--color-warning-500))',   // web
+  2: 'rgb(var(--color-primary-500))',   // rdp
+  1: 'rgb(var(--color-warning-600, 217 119 6))', // custom
+  [-1]: 'rgb(var(--color-error-500))',  // alert - denied
+  [-2]: 'rgb(var(--color-error-400, 248 113 113))' // restricted
 }
 
 // ── Format helpers ──
@@ -684,13 +693,13 @@ const chartOption = computed(() => {
     visualMap: {
       type: 'piecewise',
       pieces: [
-        { value: 5, label: 'Full Access', color: '#22c55e' },
-        { value: 4, label: 'SSH Only', color: '#3b82f6' },
-        { value: 3, label: 'Web Only', color: '#f97316' },
-        { value: 2, label: 'RDP Only', color: '#a855f7' },
-        { value: 1, label: 'Custom', color: '#eab308' },
-        { value: -1, label: 'Denied', color: '#ef4444' },
-        { value: -2, label: 'Restricted', color: '#f59e0b' }
+        { value: 5, label: 'Full Access', color: getCssColor('--color-success-500', '#22c55e') },
+        { value: 4, label: 'SSH Only', color: getCssColor('--color-info-500', '#3b82f6') },
+        { value: 3, label: 'Web Only', color: getCssColor('--color-warning-500', '#f97316') },
+        { value: 2, label: 'RDP Only', color: getCssColor('--color-primary-500', '#00cdab') },
+        { value: 1, label: 'Custom', color: getCssColor('--color-warning-600', '#eab308') },
+        { value: -1, label: 'Denied', color: getCssColor('--color-error-500', '#ef4444') },
+        { value: -2, label: 'Restricted', color: getCssColor('--color-error-400', '#f59e0b') }
       ],
       orient: 'horizontal',
       left: 'center',

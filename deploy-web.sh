@@ -107,17 +107,7 @@ FILE_COUNT=$(find "$BUILD_DIR" -type f | wc -l)
 echo -e "${BLUE}Built files: $FILE_COUNT${NC}"
 echo ""
 
-# Backup existing deployment if it exists
-if [ -d "$DEPLOY_DIR" ]; then
-    echo -e "${YELLOW}Backing up existing deployment...${NC}"
-    sudo cp -r "$DEPLOY_DIR" "$BACKUP_DIR"
-    if [ $? -eq 0 ]; then
-        echo -e "${GREEN}Backup created: $BACKUP_DIR${NC}"
-    else
-        echo -e "${RED}WARNING: Backup failed${NC}"
-    fi
-    echo ""
-fi
+# No backup - web assets are built from source and can be redeployed anytime
 
 # Create deployment directory if it doesn't exist
 if [ ! -d "$DEPLOY_DIR" ]; then
@@ -133,12 +123,7 @@ sudo find "$DEPLOY_DIR" -maxdepth 1 -not -name downloads -not -name "$(basename 
 sudo cp -r "$BUILD_DIR"/* "$DEPLOY_DIR"/
 if [ $? -ne 0 ]; then
     echo -e "${RED}ERROR: Deployment failed${NC}"
-    if [ -d "$BACKUP_DIR" ]; then
-        echo -e "${YELLOW}Restoring backup...${NC}"
-        sudo find "$DEPLOY_DIR" -maxdepth 1 -not -name downloads -not -name "$(basename "$DEPLOY_DIR")" -exec rm -rf {} + 2>/dev/null || true
-        sudo cp -r "$BACKUP_DIR"/* "$DEPLOY_DIR"/
-        echo -e "${GREEN}Backup restored${NC}"
-    fi
+    echo -e "${YELLOW}Re-run deploy-web.sh to retry${NC}"
     exit 1
 fi
 echo -e "${GREEN}Files deployed successfully${NC}"
