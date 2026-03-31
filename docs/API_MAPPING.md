@@ -330,6 +330,19 @@ await this.client.post(`/api/v1/servers/${serverId}/agent/deploy`, {...})  // DO
 - [ ] ALL CORS properly configured
 - [ ] ALL authentication headers included
 
+#### AGENT METRICS ENDPOINTS (v0.7.7.69+)
+```
+GET    /agents/status                              -> AgentStatusBreakdown (per-agent clients, bandwidth, traffic)
+GET    /agents/connected-clients/history/{range}   -> ConnectedClientsHistory (1h/1d/1w/1mo)
+GET    /agents/{agentId}/clients/history            -> AgentClientHistory (per-agent stacked bar chart data)
+```
+
+#### WEBSOCKET MESSAGE TYPES (Agent -> Gateway, v0.7.7.69+)
+```
+peer_health_report          -> Agent reports overlay peer health (replaces gateway DirectHealthChecker)
+domain_routing_learned_ips  -> Agent reports resolved IPs for domain routing groups (UNION merge)
+```
+
 ## ULTRATHINK VALIDATION
 
 This mapping represents 100% REALITY of the backend API structure.
