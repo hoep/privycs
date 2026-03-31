@@ -964,7 +964,7 @@
       :interface-id="migrationSource.interfaceId"
       :interface-name="migrationSource.interfaceName"
       :interface-role="migrationSource.interfaceRole"
-      @close="migrationDialogOpen = false"
+      @close="onMigrationComplete"
       @migrated="onMigrationComplete"
     />
   </div>
@@ -1419,9 +1419,15 @@ const openMigrationDialog = (iface) => {
   migrationDialogOpen.value = true
 }
 
-const onMigrationComplete = () => {
+const onMigrationComplete = async () => {
   migrationDialogOpen.value = false
-  loadInterfaces()
+  await Promise.all([
+    fetchInterfaces(),
+    fetchStats(),
+    fetchWireGuardInterfaces(),
+    fetchOpenVPNInterfaces(),
+    fetchIPSecInterfaces()
+  ])
 }
 
 // Open delete confirmation modal

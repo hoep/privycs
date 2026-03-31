@@ -371,19 +371,19 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	// Linux WireGuard interface names are limited to 15 characters.
 	targetName := ms.generateUniqueInterfaceName(db, req)
 
-	// Phase 1: Copy interface record
-	// IMPORTANT: PostUp/PreDown/PostDown rules are server-specific (iptables, sysctl, routes)
-	// and must NOT be copied to the target agent. They would break networking on the target.
+	// Phase 1: Copy interface record (including PostUp/PostDown for NAT/routing)
 	var targetInterfaceID int
 	err := db.QueryRow(`
 		INSERT INTO wireguard_interfaces
 			(agent_id, interface_name, interface_type, interface_role, interface_mode,
 			 listen_port, address, private_key_encrypted, public_key, dns, mtu,
+			 pre_up, post_up, pre_down, post_down,
 			 status, autostart, systemd_enabled,
 			 fw_mark, description, overlay_routing_policy,
 			 created_at, updated_at)
 		SELECT $1, $4, interface_type, interface_role, interface_mode,
 			$2, address, private_key_encrypted, public_key, dns, mtu,
+			pre_up, post_up, pre_down, post_down,
 			'inactive', autostart, false,
 			fw_mark, description, overlay_routing_policy,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
@@ -397,12 +397,15 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 
 	// Apply address overrides for clone mode
 	if req.Mode == "clone" && (req.AddressOverride != "" || req.IPv6AddressOverride != "") {
+		// Get the source interface address to compute subnet change
+		var srcAddrRaw sql.NullString
+		db.QueryRow("SELECT address FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcAddrRaw)
+
 		newAddress := req.AddressOverride
 		if newAddress == "" {
-			// Keep source address, just append IPv6 if provided
-			var srcAddr sql.NullString
-			db.QueryRow("SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&srcAddr)
-			newAddress = srcAddr.String
+			var targetAddr sql.NullString
+			db.QueryRow("SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAddr)
+			newAddress = targetAddr.String
 		}
 		if req.IPv6AddressOverride != "" && newAddress != "" {
 			newAddress = newAddress + "," + req.IPv6AddressOverride
@@ -412,6 +415,99 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 				newAddress, targetInterfaceID)
 			if err != nil {
 				return fmt.Errorf("failed to apply address override: %w", err)
+			}
+
+			// Remap peer AllowedIPs from old subnet to new subnet (IPv4 + IPv6).
+			// Example: 10.100.110.1/32 -> 10.101.110.1/32 (last octet preserved)
+			// Example: fd42:42:42::1/128 -> fd52:52:52::1/128 (suffix preserved)
+			if srcAddrRaw.Valid {
+				srcAddresses := strings.Split(srcAddrRaw.String, ",")
+				newAddresses := strings.Split(newAddress, ",")
+
+				// Remap IPv4 subnet
+				if req.AddressOverride != "" && len(srcAddresses) > 0 {
+					oldSubnet := extractSubnetPrefix(strings.TrimSpace(srcAddresses[0]))
+					newSubnet := extractSubnetPrefix(req.AddressOverride)
+					if oldSubnet != "" && newSubnet != "" && oldSubnet != newSubnet {
+						db.Exec(`UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
+							oldSubnet, newSubnet, targetInterfaceID)
+						log.Printf("[MigrationService] Remapped IPv4 peer AllowedIPs: %s* -> %s*", oldSubnet, newSubnet)
+					}
+				}
+
+				// Remap IPv6 prefix
+				var oldIPv6Prefix, newIPv6Prefix string
+				for _, addr := range srcAddresses {
+					if strings.Contains(strings.TrimSpace(addr), ":") {
+						oldIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
+						break
+					}
+				}
+				for _, addr := range newAddresses {
+					if strings.Contains(strings.TrimSpace(addr), ":") {
+						newIPv6Prefix = extractIPv6Prefix(strings.TrimSpace(addr))
+						break
+					}
+				}
+				if oldIPv6Prefix != "" && newIPv6Prefix != "" && oldIPv6Prefix != newIPv6Prefix {
+					db.Exec(`UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
+						oldIPv6Prefix, newIPv6Prefix, targetInterfaceID)
+					log.Printf("[MigrationService] Remapped IPv6 peer AllowedIPs: %s* -> %s*", oldIPv6Prefix, newIPv6Prefix)
+				}
+			}
+		}
+	}
+
+	// Remap PostUp/PostDown/PreDown rules: replace source interface name and subnets
+	if req.Mode == "clone" {
+		var srcName string
+		db.QueryRow("SELECT interface_name FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcName)
+		if srcName != "" && srcName != targetName {
+			// Replace interface name (e.g. wgMobile1 -> wgMobile2)
+			for _, col := range []string{"post_up", "post_down", "pre_down", "pre_up"} {
+				db.Exec(fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
+					srcName, targetName, targetInterfaceID)
+			}
+			log.Printf("[MigrationService] Remapped PostUp/PostDown interface name: %s -> %s", srcName, targetName)
+		}
+
+		// Replace IPv4 subnet in PostUp/PostDown (e.g. 10.100.110.0/24 -> 10.101.110.0/24)
+		if req.AddressOverride != "" {
+			var srcAddr string
+			db.QueryRow("SELECT address FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcAddr)
+			if srcAddr != "" {
+				srcParts := strings.Split(srcAddr, ",")
+				oldV4Prefix := extractSubnetPrefix(strings.TrimSpace(srcParts[0]))
+				newV4Prefix := extractSubnetPrefix(req.AddressOverride)
+				if oldV4Prefix != "" && newV4Prefix != "" && oldV4Prefix != newV4Prefix {
+					// e.g. "10.100.110." -> "10.101.110." in iptables rules and routes
+					oldSubnetCIDR := oldV4Prefix + "0/24"
+					newSubnetCIDR := newV4Prefix + "0/24"
+					for _, col := range []string{"post_up", "post_down", "pre_down"} {
+						db.Exec(fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(REPLACE(%s, $1, $2), $3, $4) WHERE id = $5`, col, col),
+							oldSubnetCIDR, newSubnetCIDR, oldV4Prefix, newV4Prefix, targetInterfaceID)
+					}
+					log.Printf("[MigrationService] Remapped PostUp/PostDown IPv4: %s -> %s", oldV4Prefix, newV4Prefix)
+				}
+
+				// Replace IPv6 prefix in PostUp/PostDown
+				var oldV6Prefix, newV6Prefix string
+				for _, s := range srcParts {
+					if strings.Contains(strings.TrimSpace(s), ":") {
+						oldV6Prefix = extractIPv6Prefix(strings.TrimSpace(s))
+						break
+					}
+				}
+				if req.IPv6AddressOverride != "" {
+					newV6Prefix = extractIPv6Prefix(req.IPv6AddressOverride)
+				}
+				if oldV6Prefix != "" && newV6Prefix != "" && oldV6Prefix != newV6Prefix {
+					for _, col := range []string{"post_up", "post_down", "pre_down"} {
+						db.Exec(fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
+							oldV6Prefix, newV6Prefix, targetInterfaceID)
+					}
+					log.Printf("[MigrationService] Remapped PostUp/PostDown IPv6: %s -> %s", oldV6Prefix, newV6Prefix)
+				}
 			}
 		}
 	}
@@ -508,16 +604,18 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 		return fmt.Errorf("target agent %s not connected", agentID)
 	}
 
-	// Read interface config from DB
+	// Read interface config from DB (including PostUp/PostDown for NAT/routing)
 	var name, address, privateKeyEncrypted, publicKey, dns string
+	var postUp, postDown, preDown sql.NullString
 	var port, mtu int
 	var autostart bool
 	err := db.QueryRow(`
 		SELECT interface_name, COALESCE(address, ''), COALESCE(private_key_encrypted, ''),
 			public_key, COALESCE(dns, ''), COALESCE(listen_port, 51820), COALESCE(mtu, 1420),
-			COALESCE(autostart, false)
+			COALESCE(autostart, false), post_up, post_down, pre_down
 		FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(
-		&name, &address, &privateKeyEncrypted, &publicKey, &dns, &port, &mtu, &autostart)
+		&name, &address, &privateKeyEncrypted, &publicKey, &dns, &port, &mtu, &autostart,
+		&postUp, &postDown, &preDown)
 	if err != nil {
 		return fmt.Errorf("failed to read interface config: %w", err)
 	}
@@ -575,11 +673,95 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 		peers = append(peers, p)
 	}
 
+	// In-memory remap peer AllowedIPs if this is a cloned interface with different address.
+	// The source interface peers have AllowedIPs in the source subnet (e.g. 10.100.110.x).
+	// We need to remap them to the target subnet (e.g. 10.101.110.x) based on the
+	// interface Address which was already updated to the new value.
+	// Also remap IPv6 prefixes if present.
+	if sourceAgentID != agentID {
+		// This is a cross-agent deploy (clone/move) — check if subnet changed
+		var sourceAddress string
+		// Find source interface address by matching a peer public key back to the source agent
+		var firstPeerKey string
+		db.QueryRow(`SELECT public_key FROM wireguard_peers WHERE interface_id = $1 LIMIT 1`, interfaceID).Scan(&firstPeerKey)
+		rows2, _ := db.Query(`SELECT wi.address FROM wireguard_interfaces wi
+			JOIN wireguard_peers wp ON wp.interface_id = wi.id
+			WHERE wi.agent_id = $1 AND wp.public_key = $2 LIMIT 1`,
+			sourceAgentID, firstPeerKey)
+		if rows2 != nil {
+			if rows2.Next() {
+				rows2.Scan(&sourceAddress)
+			}
+			rows2.Close()
+		}
+
+		if sourceAddress != "" && sourceAddress != address {
+			srcParts := strings.Split(sourceAddress, ",")
+			dstParts := strings.Split(address, ",")
+
+			// IPv4 remap
+			oldV4Prefix := extractSubnetPrefix(strings.TrimSpace(srcParts[0]))
+			newV4Prefix := extractSubnetPrefix(strings.TrimSpace(dstParts[0]))
+			if oldV4Prefix != "" && newV4Prefix != "" && oldV4Prefix != newV4Prefix {
+				for i := range peers {
+					peers[i].AllowedIPs = strings.ReplaceAll(peers[i].AllowedIPs, oldV4Prefix, newV4Prefix)
+				}
+				log.Printf("[MigrationService] In-memory IPv4 remap: %s* -> %s*", oldV4Prefix, newV4Prefix)
+			}
+
+			// IPv6 remap
+			var oldV6Prefix, newV6Prefix string
+			for _, s := range srcParts {
+				if strings.Contains(strings.TrimSpace(s), ":") {
+					oldV6Prefix = extractIPv6Prefix(strings.TrimSpace(s))
+					break
+				}
+			}
+			for _, s := range dstParts {
+				if strings.Contains(strings.TrimSpace(s), ":") {
+					newV6Prefix = extractIPv6Prefix(strings.TrimSpace(s))
+					break
+				}
+			}
+			if oldV6Prefix != "" && newV6Prefix != "" && oldV6Prefix != newV6Prefix {
+				for i := range peers {
+					peers[i].AllowedIPs = strings.ReplaceAll(peers[i].AllowedIPs, oldV6Prefix, newV6Prefix)
+				}
+				log.Printf("[MigrationService] In-memory IPv6 remap: %s* -> %s*", oldV6Prefix, newV6Prefix)
+			}
+		}
+	}
+
 	// Build WireGuard config content
 	config := fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s\nListenPort = %d\nMTU = %d\n",
 		privateKey, address, port, mtu)
 	if dns != "" {
 		config += fmt.Sprintf("DNS = %s\n", dns)
+	}
+	// Include PostUp/PostDown/PreDown for NAT, forwarding, routing
+	if postUp.Valid && postUp.String != "" {
+		for _, line := range strings.Split(postUp.String, "\n") {
+			line = strings.TrimSpace(line)
+			if line != "" {
+				config += fmt.Sprintf("PostUp = %s\n", line)
+			}
+		}
+	}
+	if preDown.Valid && preDown.String != "" {
+		for _, line := range strings.Split(preDown.String, "\n") {
+			line = strings.TrimSpace(line)
+			if line != "" {
+				config += fmt.Sprintf("PreDown = %s\n", line)
+			}
+		}
+	}
+	if postDown.Valid && postDown.String != "" {
+		for _, line := range strings.Split(postDown.String, "\n") {
+			line = strings.TrimSpace(line)
+			if line != "" {
+				config += fmt.Sprintf("PostDown = %s\n", line)
+			}
+		}
 	}
 	for _, p := range peers {
 		config += fmt.Sprintf("\n[Peer]\nPublicKey = %s\n", p.PublicKey)
@@ -1394,4 +1576,35 @@ func (ms *MigrationService) updateJobStatus(jobID, status, errorMsg string) {
 		db.Exec(`UPDATE interface_migration_jobs SET status = $1, error_message = $2 WHERE id = $3`,
 			status, errorMsg, jobID)
 	}
+}
+
+// extractSubnetPrefix extracts the network prefix from a CIDR address.
+// For IPv4 /24: "10.100.110.254/24" -> "10.100.110."
+// For IPv4 /16: "10.100.110.254/16" -> "10.100."
+// For other masks, extracts up to the last dot before the host part.
+func extractSubnetPrefix(cidr string) string {
+	// Strip CIDR suffix
+	ip := strings.Split(cidr, "/")[0]
+	parts := strings.Split(ip, ".")
+	if len(parts) == 4 {
+		// IPv4: return first 3 octets + dot (assumes /24)
+		return parts[0] + "." + parts[1] + "." + parts[2] + "."
+	}
+	return ""
+}
+
+// extractIPv6Prefix extracts the IPv6 network prefix from a CIDR address.
+// "fd42:42:42::1/128" -> "fd42:42:42::"
+// "fd52:52:52::ffff:ffff:ffff:ffff/64" -> "fd52:52:52::"
+func extractIPv6Prefix(cidr string) string {
+	ip := strings.Split(cidr, "/")[0]
+	// Find the "::" and take everything up to and including it
+	if idx := strings.Index(ip, "::"); idx >= 0 {
+		return ip[:idx+2]
+	}
+	// No :: — take up to last colon
+	if idx := strings.LastIndex(ip, ":"); idx >= 0 {
+		return ip[:idx+1]
+	}
+	return ""
 }

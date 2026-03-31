@@ -333,6 +333,32 @@
               </transition>
             </Menu>
 
+            <!-- Interface Filter -->
+            <Menu as="div" class="relative inline-block">
+              <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
+                {{ interfaceLabel }}
+                <ChevronDownIcon class="-mr-1 size-5 text-text-tertiary" aria-hidden="true" />
+              </MenuButton>
+              <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+                <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg max-h-64 overflow-y-auto">
+                  <div class="py-1">
+                    <MenuItem v-slot="{ active }">
+                      <button @click="filters.interface_name = null" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                        <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" aria-hidden="true" />
+                        All Interfaces
+                      </button>
+                    </MenuItem>
+                    <MenuItem v-for="ifaceName in availableInterfaces" :key="ifaceName" v-slot="{ active }">
+                      <button @click="filters.interface_name = ifaceName" :class="[active ? 'bg-surface-secondary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left', filters.interface_name === ifaceName ? 'font-semibold' : '']">
+                        <GlobeAltIcon :class="[active ? 'text-text' : 'text-primary-500', 'mr-3 size-4']" aria-hidden="true" />
+                        {{ ifaceName }}
+                      </button>
+                    </MenuItem>
+                  </div>
+                </MenuItems>
+              </transition>
+            </Menu>
+
             <!-- Status Filter -->
             <Menu as="div" class="relative inline-block">
               <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-background px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-secondary">
@@ -2428,6 +2454,7 @@ const sortOrder = ref('asc')
 const filters = reactive({
   protocol: null,
   is_connected: null,
+  interface_name: null,
   search: ''
 })
 
@@ -2436,6 +2463,12 @@ const connectedCount = computed(() => connections.value.filter(c => c.is_connect
 const wireguardCount = computed(() => connections.value.filter(c => c.protocol === 'wireguard').length)
 const openvpnCount = computed(() => connections.value.filter(c => c.protocol === 'openvpn').length)
 const ipsecCount = computed(() => connections.value.filter(c => c.protocol === 'ipsec').length)
+
+const availableInterfaces = computed(() => {
+  const names = new Set(connections.value.map(c => c.interface_name).filter(Boolean))
+  return Array.from(names).sort()
+})
+const interfaceLabel = computed(() => filters.interface_name || 'All Interfaces')
 
 // Helper function to get protocol display name
 const getProtocolDisplayName = (protocol) => {
@@ -2463,11 +2496,17 @@ const statusLabel = computed(() => {
 
 // Sorted connections
 const sortedConnections = computed(() => {
-  if (!sortColumn.value || !sortOrder.value) {
-    return connections.value
+  let filtered = connections.value
+  // Client-side interface_name filter (in case API doesn't support it)
+  if (filters.interface_name) {
+    filtered = filtered.filter(c => c.interface_name === filters.interface_name)
   }
 
-  return [...connections.value].sort((a, b) => {
+  if (!sortColumn.value || !sortOrder.value) {
+    return filtered
+  }
+
+  return [...filtered].sort((a, b) => {
     let aVal = a[sortColumn.value]
     let bVal = b[sortColumn.value]
 
@@ -2671,6 +2710,7 @@ const fetchConnections = async () => {
     }
     if (filters.protocol) params.protocol = filters.protocol
     if (filters.is_connected !== null) params.is_connected = filters.is_connected
+    if (filters.interface_name) params.interface_name = filters.interface_name
     if (filters.search) params.search = filters.search
 
     const response = await unifiedVpnApi.listConnections(params)
@@ -3150,7 +3190,7 @@ const handleConnectionClick = (geoNode, allPeersAtLocation) => {
 }
 
 // Watchers
-watch([() => filters.protocol, () => filters.is_connected], () => {
+watch([() => filters.protocol, () => filters.is_connected, () => filters.interface_name], () => {
   currentPage.value = 1
   fetchConnections()
 })
