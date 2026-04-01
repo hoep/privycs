@@ -30,6 +30,7 @@ type MigrationRequest struct {
 	IncludeOverlayProviders bool   `json:"include_overlay_providers"`
 	IncludeConnectClients   bool   `json:"include_connect_clients"`
 	IncludeEnrollmentTokens bool   `json:"include_enrollment_tokens"`
+	TargetOverlayProviderID int    `json:"target_overlay_provider_id,omitempty"`
 }
 
 // MigrationPreview shows what will be migrated
@@ -178,25 +179,25 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 		return
 	}
 
-	// Move mode: update client interface references and cleanup source
-	if req.Mode == "move" && req.Protocol == "wireguard" {
-		// Get target interface ID
+	// Move mode: handle provider references and cleanup source
+	if req.Mode == "move" {
 		var targetID int
 		db.QueryRow(`SELECT target_interface_id FROM interface_migration_jobs WHERE id = $1`, job.ID).Scan(&targetID)
-		if targetID > 0 {
-			ms.updateJobProgress(job.ID, 88, "Updating client interface references...")
-			// Update all client interfaces that reference the old provider interface
-			for _, table := range []string{"wireguard_interfaces", "openvpn_interfaces", "ipsec_interfaces"} {
-				db.Exec(fmt.Sprintf(`UPDATE %s SET overlay_provider_interface_id = $1
-					WHERE overlay_provider_interface_id = $2`, table), targetID, req.InterfaceID)
+
+		if req.Protocol == "wireguard" && targetID > 0 {
+			// Check if migrated interface is a provider — update client references
+			var sourceRole string
+			db.QueryRow(`SELECT COALESCE(interface_role, '') FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&sourceRole)
+			if sourceRole == "overlay_providers" {
+				ms.updateJobProgress(job.ID, 88, "Updating client interface references...")
+				for _, table := range []string{"wireguard_interfaces", "openvpn_interfaces", "ipsec_interfaces"} {
+					db.Exec(fmt.Sprintf(`UPDATE %s SET overlay_provider_interface_id = $1
+						WHERE overlay_provider_interface_id = $2`, table), targetID, req.InterfaceID)
+				}
+				log.Printf("[MigrationService] Updated overlay_provider_interface_id references: %d -> %d", req.InterfaceID, targetID)
 			}
-			log.Printf("[MigrationService] Updated overlay_provider_interface_id references: %d -> %d", req.InterfaceID, targetID)
 		}
-		ms.updateJobProgress(job.ID, 90, "Removing source interface...")
-		if cleanupErr := ms.cleanupSource(db, req); cleanupErr != nil {
-			log.Printf("[MigrationService] WARNING: Source cleanup failed for job %s: %v", job.ID, cleanupErr)
-		}
-	} else if req.Mode == "move" {
+
 		ms.updateJobProgress(job.ID, 90, "Removing source interface...")
 		if cleanupErr := ms.cleanupSource(db, req); cleanupErr != nil {
 			log.Printf("[MigrationService] WARNING: Source cleanup failed for job %s: %v", job.ID, cleanupErr)
@@ -271,6 +272,22 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 		db.QueryRow(`SELECT COUNT(*) FROM connect_enrollment_tokens WHERE interface_id = $1`, req.InterfaceID).Scan(&tokenCount)
 	}
 
+	// Count overlay_clients specific data
+	var bypassNetworkCount int
+	db.QueryRow(`SELECT COUNT(*) FROM peer_bypass_networks pbn
+		JOIN wireguard_peers wp ON pbn.peer_id = wp.id
+		WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&bypassNetworkCount)
+
+	var routingRulesCount int
+	db.QueryRow(`SELECT COUNT(*) FROM peer_routing_rules prr
+		JOIN wireguard_peers wp ON prr.peer_id = wp.id
+		WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&routingRulesCount)
+
+	// Check overlay provider link
+	var overlayProviderID sql.NullInt64
+	db.QueryRow(`SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1`,
+		req.InterfaceID).Scan(&overlayProviderID)
+
 	// Check port conflicts on target
 	targetPort := port
 	if req.PortOverride > 0 {
@@ -335,6 +352,17 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 		}
 	}
 
+	// Overlay client warnings
+	if overlayProviderID.Valid && role == "overlay_clients" {
+		if bypassNetworkCount > 0 {
+			warnings = append(warnings, fmt.Sprintf("%d bypass network rules will be copied", bypassNetworkCount))
+		}
+		if routingRulesCount > 0 {
+			warnings = append(warnings, fmt.Sprintf("%d client routing rules will be remapped", routingRulesCount))
+		}
+		warnings = append(warnings, fmt.Sprintf("Overlay provider link (ID %d) will be preserved", overlayProviderID.Int64))
+	}
+
 	steps := 3 + peersCount // create + start + autostart + peers
 	if req.IncludeOverlayProviders {
 		steps += overlayCount * 4 // namespace_create + setup_routing + start_wg + activate
@@ -379,13 +407,13 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 			 listen_port, address, private_key_encrypted, public_key, dns, mtu,
 			 pre_up, post_up, pre_down, post_down,
 			 status, autostart, systemd_enabled,
-			 fw_mark, description, overlay_routing_policy,
+			 fw_mark, description, overlay_provider_interface_id, overlay_routing_policy,
 			 created_at, updated_at)
 		SELECT $1, $4, interface_type, interface_role, interface_mode,
 			$2, address, private_key_encrypted, public_key, dns, mtu,
 			pre_up, post_up, pre_down, post_down,
 			'inactive', autostart, false,
-			fw_mark, description, overlay_routing_policy,
+			fw_mark, description, overlay_provider_interface_id, overlay_routing_policy,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_interfaces WHERE id = $3
 		RETURNING id`,
@@ -393,6 +421,13 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	).Scan(&targetInterfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to copy interface: %w", err)
+	}
+
+	// Re-point overlay_provider_interface_id if a target provider was specified
+	if req.TargetOverlayProviderID > 0 {
+		db.Exec(`UPDATE wireguard_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
+			req.TargetOverlayProviderID, targetInterfaceID)
+		log.Printf("[MigrationService] Re-pointed overlay provider to %d for interface %d", req.TargetOverlayProviderID, targetInterfaceID)
 	}
 
 	// Apply address overrides for clone mode
@@ -555,6 +590,22 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 		if err != nil {
 			log.Printf("[MigrationService] WARNING: Failed to copy connect credentials: %v", err)
 		}
+	}
+
+	// Phase 3b: Copy peer bypass networks (overlay_clients specific)
+	if peerCount > 0 {
+		ms.updateJobProgress(job.ID, 36, "Copying peer bypass networks...")
+		ms.copyPeerBypassNetworks(db, req.InterfaceID, targetInterfaceID)
+	}
+
+	// Phase 3c: Copy interface pool assignments (overlay exit pool links)
+	ms.updateJobProgress(job.ID, 37, "Copying interface pool assignments...")
+	ms.copyInterfacePoolAssignments(db, req.InterfaceID, targetInterfaceID)
+
+	// Phase 3d: Remap client-side peer routing rules (overlay_clients peers -> same provider exits)
+	if peerCount > 0 {
+		ms.updateJobProgress(job.ID, 38, "Remapping client routing rules...")
+		ms.remapClientRoutingRules(db, req.InterfaceID, targetInterfaceID)
 	}
 
 	// Phase 4: Copy enrollment tokens
@@ -983,7 +1034,7 @@ func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req Mi
 			keepalive_interval, keepalive_timeout, max_clients,
 			management_address, management_port, management_password_encrypted,
 			autostart, 'inactive', NULL,
-			NULL, overlay_provider_vpn_type, overlay_routing_policy,
+			overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM openvpn_interfaces WHERE id = $3
 		RETURNING id`,
@@ -991,6 +1042,13 @@ func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req Mi
 	).Scan(&targetInterfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to copy OpenVPN interface: %w", err)
+	}
+
+	// Re-point overlay_provider_interface_id if a target provider was specified
+	if req.TargetOverlayProviderID > 0 {
+		db.Exec(`UPDATE openvpn_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
+			req.TargetOverlayProviderID, targetInterfaceID)
+		log.Printf("[MigrationService] Re-pointed OpenVPN overlay provider to %d", req.TargetOverlayProviderID)
 	}
 
 	ms.updateJobProgress(job.ID, 25, "Copying clients...")
@@ -1011,6 +1069,10 @@ func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req Mi
 	if err != nil {
 		return fmt.Errorf("failed to copy OpenVPN clients: %w", err)
 	}
+
+	// Remap OpenVPN client routing rules (overlay_clients specific)
+	ms.updateJobProgress(job.ID, 40, "Remapping client routing rules...")
+	ms.remapOpenVPNClientRoutingRules(db, req.InterfaceID, targetInterfaceID)
 
 	// Save rollback data
 	rbJSON, _ := json.Marshal(rollbackInfo{TargetInterfaceID: targetInterfaceID})
@@ -1127,7 +1189,7 @@ func (ms *MigrationService) migrateIPSec(job *MigrationJob, db *sql.DB, req Migr
 			ike_proposals, ike_lifetime, rekey_margin, rekey_fuzz,
 			esp_proposals, child_sa_lifetime,
 			virtual_ip_pool, push_dns, push_routes,
-			NULL, overlay_provider_vpn_type, overlay_routing_policy,
+			overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
 			'inactive', false, autostart,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM ipsec_interfaces WHERE id = $2
@@ -1136,6 +1198,13 @@ func (ms *MigrationService) migrateIPSec(job *MigrationJob, db *sql.DB, req Migr
 	).Scan(&targetInterfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to copy IPSec interface: %w", err)
+	}
+
+	// Re-point overlay_provider_interface_id if a target provider was specified
+	if req.TargetOverlayProviderID > 0 {
+		db.Exec(`UPDATE ipsec_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
+			req.TargetOverlayProviderID, targetInterfaceID)
+		log.Printf("[MigrationService] Re-pointed IPSec overlay provider to %d", req.TargetOverlayProviderID)
 	}
 
 	ms.updateJobProgress(job.ID, 25, "Copying connections...")
@@ -1162,6 +1231,10 @@ func (ms *MigrationService) migrateIPSec(job *MigrationJob, db *sql.DB, req Migr
 	if err != nil {
 		return fmt.Errorf("failed to copy IPSec connections: %w", err)
 	}
+
+	// Remap IPSec connection routing rules (overlay_clients specific)
+	ms.updateJobProgress(job.ID, 40, "Remapping connection routing rules...")
+	ms.remapIPSecConnectionRoutingRules(db, req.InterfaceID, targetInterfaceID)
 
 	// Save rollback data
 	rbJSON, _ := json.Marshal(rollbackInfo{TargetInterfaceID: targetInterfaceID})
@@ -1249,6 +1322,136 @@ func (ms *MigrationService) copyEnrollmentTokens(db *sql.DB, sourceInterfaceID, 
 			expires_at, max_uses, 0, false, created_by, CURRENT_TIMESTAMP
 		FROM connect_enrollment_tokens WHERE interface_id = $2 AND is_revoked = false`,
 		targetInterfaceID, sourceInterfaceID)
+}
+
+// copyPeerBypassNetworks copies bypass network rules for overlay_clients peers
+func (ms *MigrationService) copyPeerBypassNetworks(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	result, err := db.Exec(`
+		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type, created_at, updated_at)
+		SELECT new_peer.id, pbn.network, pbn.enabled, pbn.priority, pbn.network_type,
+			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM peer_bypass_networks pbn
+		JOIN wireguard_peers old_peer ON pbn.peer_id = old_peer.id
+		JOIN wireguard_peers new_peer ON new_peer.public_key = old_peer.public_key
+			AND new_peer.interface_id = $1
+		WHERE old_peer.interface_id = $2
+		ON CONFLICT DO NOTHING`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		log.Printf("[MigrationService] WARNING: Failed to copy bypass networks: %v", err)
+	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		log.Printf("[MigrationService] Copied %d peer bypass networks", affected)
+	}
+}
+
+// copyInterfacePoolAssignments copies exit pool assignments for overlay_clients interfaces
+func (ms *MigrationService) copyInterfacePoolAssignments(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	result, err := db.Exec(`
+		INSERT INTO interface_pool_assignments
+			(interface_id, interface_vpn_type, pool_id, priority, weight,
+			 traffic_percent, enabled, match_source_nets, match_dest_nets,
+			 match_protocols, match_description, created_at, updated_at)
+		SELECT $1, interface_vpn_type, pool_id, priority, weight,
+			traffic_percent, enabled, match_source_nets, match_dest_nets,
+			match_protocols, match_description, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM interface_pool_assignments WHERE interface_id = $2
+		ON CONFLICT DO NOTHING`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		log.Printf("[MigrationService] WARNING: Failed to copy pool assignments: %v", err)
+	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		log.Printf("[MigrationService] Copied %d interface pool assignments", affected)
+	}
+}
+
+// remapClientRoutingRules copies routing rules for migrated overlay_clients peers
+// Maps old client peer IDs to new peer IDs via public_key match, preserving provider exit references
+func (ms *MigrationService) remapClientRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	result, err := db.Exec(`
+		INSERT INTO peer_routing_rules
+			(server_interface_id, peer_id, routing_provider_peer_id, routing_policy,
+			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
+			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference,
+			 enabled, created_at, updated_at)
+		SELECT prr.server_interface_id, new_client.id, prr.routing_provider_peer_id, prr.routing_policy,
+			prr.round_robin_region, prr.round_robin_interval_seconds,
+			COALESCE(prr.client_protocol, 'wireguard'), COALESCE(prr.exit_protocol, 'wireguard'),
+			prr.openvpn_exit_id, prr.ipsec_overlay_exit_id,
+			COALESCE(prr.protocol_preference, 'any'),
+			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM peer_routing_rules prr
+		JOIN wireguard_peers old_client ON prr.peer_id = old_client.id
+		JOIN wireguard_peers new_client ON new_client.public_key = old_client.public_key
+			AND new_client.interface_id = $1
+		WHERE old_client.interface_id = $2
+			AND prr.enabled = true
+		ON CONFLICT DO NOTHING`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		log.Printf("[MigrationService] WARNING: Failed to remap client routing rules: %v", err)
+	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		log.Printf("[MigrationService] Remapped %d client-side routing rules", affected)
+	}
+}
+
+// remapOpenVPNClientRoutingRules copies routing rules for migrated OpenVPN overlay_clients
+// Maps old openvpn_client_id to new client IDs via certificate_cn match
+func (ms *MigrationService) remapOpenVPNClientRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	result, err := db.Exec(`
+		INSERT INTO peer_routing_rules
+			(server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy,
+			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
+			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference,
+			 enabled, created_at, updated_at)
+		SELECT prr.server_interface_id, new_client.id, prr.routing_provider_peer_id, prr.routing_policy,
+			prr.round_robin_region, prr.round_robin_interval_seconds,
+			COALESCE(prr.client_protocol, 'openvpn'), COALESCE(prr.exit_protocol, 'wireguard'),
+			prr.openvpn_exit_id, prr.ipsec_overlay_exit_id,
+			COALESCE(prr.protocol_preference, 'any'),
+			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM peer_routing_rules prr
+		JOIN openvpn_clients old_client ON prr.openvpn_client_id = old_client.id
+		JOIN openvpn_clients new_client ON new_client.certificate_cn = old_client.certificate_cn
+			AND new_client.interface_id = $1
+		WHERE old_client.interface_id = $2
+			AND prr.enabled = true
+		ON CONFLICT DO NOTHING`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		log.Printf("[MigrationService] WARNING: Failed to remap OpenVPN client routing rules: %v", err)
+	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		log.Printf("[MigrationService] Remapped %d OpenVPN client routing rules", affected)
+	}
+}
+
+// remapIPSecConnectionRoutingRules copies routing rules for migrated IPSec overlay_clients
+// Maps old ipsec_connection_id to new connection IDs via connection_name match
+func (ms *MigrationService) remapIPSecConnectionRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	result, err := db.Exec(`
+		INSERT INTO peer_routing_rules
+			(server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy,
+			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
+			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference,
+			 enabled, created_at, updated_at)
+		SELECT prr.server_interface_id, new_conn.id, prr.routing_provider_peer_id, prr.routing_policy,
+			prr.round_robin_region, prr.round_robin_interval_seconds,
+			COALESCE(prr.client_protocol, 'ipsec'), COALESCE(prr.exit_protocol, 'wireguard'),
+			prr.openvpn_exit_id, prr.ipsec_overlay_exit_id,
+			COALESCE(prr.protocol_preference, 'any'),
+			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM peer_routing_rules prr
+		JOIN ipsec_connections old_conn ON prr.ipsec_connection_id = old_conn.id
+		JOIN ipsec_connections new_conn ON new_conn.connection_name = old_conn.connection_name
+			AND new_conn.interface_id = $1
+		WHERE old_conn.interface_id = $2
+			AND prr.enabled = true
+		ON CONFLICT DO NOTHING`,
+		targetInterfaceID, sourceInterfaceID)
+	if err != nil {
+		log.Printf("[MigrationService] WARNING: Failed to remap IPSec connection routing rules: %v", err)
+	} else if affected, _ := result.RowsAffected(); affected > 0 {
+		log.Printf("[MigrationService] Remapped %d IPSec connection routing rules", affected)
+	}
 }
 
 func (ms *MigrationService) copyOverlayProviders(db *sql.DB, sourceInterfaceID, targetInterfaceID int, rb *rollbackInfo) {
@@ -1431,6 +1634,7 @@ func (ms *MigrationService) rollbackWireguard(db *sql.DB, rb rollbackInfo) {
 				"interface": ifaceName,
 			}, 10*time.Second)
 		}
+		db.Exec(`DELETE FROM interface_pool_assignments WHERE interface_id = $1`, rb.TargetInterfaceID)
 		db.Exec(`DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
 		log.Printf("[MigrationService] Rollback: stopped and deleted interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}

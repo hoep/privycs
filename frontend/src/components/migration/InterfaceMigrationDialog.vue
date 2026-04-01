@@ -51,6 +51,29 @@ const pollInterval = ref<any>(null)
 const isOverlayRole = computed(() =>
   props.interfaceRole?.includes('overlay')
 )
+const isOverlayClientRole = computed(() =>
+  props.interfaceRole === 'overlay_clients'
+)
+
+// Target agent overlay providers (for clone mode provider selection)
+const targetProviders = ref<any[]>([])
+const selectedTargetProvider = ref<any>(null)
+
+// Load overlay providers when target agent changes (for overlay_clients clone)
+watch(selectedAgent, async (agentId) => {
+  targetProviders.value = []
+  selectedTargetProvider.value = null
+  if (!agentId || !isOverlayClientRole.value) return
+  try {
+    const data = await apiRequest(`/api/v1/interfaces?agent_id=${agentId}`)
+    const ifaces = Array.isArray(data) ? data : (data.interfaces || [])
+    targetProviders.value = ifaces
+      .filter((i: any) => i.interface_role === 'overlay_providers')
+      .map((i: any) => ({ id: i.id, interface_name: i.interface_name, exit_count: i.peers_count || 0 }))
+  } catch (e) {
+    targetProviders.value = []
+  }
+})
 
 // Load agents when dialog opens
 watch(() => props.isOpen, async (open) => {
@@ -97,6 +120,7 @@ function buildRequest(): MigrationRequest {
     include_overlay_providers: includeOverlay.value,
     include_connect_clients: includeConnect.value,
     include_enrollment_tokens: includeTokens.value,
+    target_overlay_provider_id: selectedTargetProvider.value?.id || undefined,
   }
 }
 
@@ -333,6 +357,47 @@ const statusColor = computed(() => {
                     <span :class="includeOverlay ? 'translate-x-6' : 'translate-x-1'"
                       class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
                   </Switch>
+                </div>
+
+                <!-- Overlay Client Info Banner -->
+                <div v-if="isOverlayClientRole" class="rounded-lg border border-info-500/30 bg-info-500/5 p-3 space-y-3">
+                  <div>
+                    <p class="text-sm font-medium text-info-600 dark:text-info-400">
+                      {{ mode === 'move' ? 'Overlay provider link will be preserved during move' : 'Cloned interface will reference the same overlay provider' }}
+                    </p>
+                    <p class="text-xs text-text-tertiary mt-1">
+                      Bypass networks and routing rules will be copied automatically.
+                    </p>
+                  </div>
+
+                  <!-- Clone: Target Provider Selection -->
+                  <div v-if="mode === 'clone' && targetProviders.length > 0">
+                    <p class="text-sm text-text mb-1">Target Overlay Provider</p>
+                    <Listbox v-model="selectedTargetProvider">
+                      <div class="relative">
+                        <ListboxButton class="relative w-full cursor-default rounded-md bg-background py-2 pl-3 pr-10 text-left text-text ring-1 ring-inset ring-border focus:outline-none focus:ring-2 focus:ring-primary-600 sm:text-sm">
+                          <span class="block truncate">{{ selectedTargetProvider ? selectedTargetProvider.interface_name : 'Keep current provider' }}</span>
+                          <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                            <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" />
+                          </span>
+                        </ListboxButton>
+                        <ListboxOptions class="absolute z-10 mt-1 max-h-56 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-border focus:outline-none sm:text-sm">
+                          <ListboxOption :value="null" v-slot="{ active, selected }" class="cursor-default select-none relative py-2 pl-3 pr-9" :class="active ? 'bg-primary-600 text-white' : 'text-text'">
+                            <span :class="selected ? 'font-semibold' : ''">Keep current provider</span>
+                            <span v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-4"><CheckIcon class="h-5 w-5" /></span>
+                          </ListboxOption>
+                          <ListboxOption v-for="p in targetProviders" :key="p.id" :value="p" v-slot="{ active, selected }" class="cursor-default select-none relative py-2 pl-3 pr-9" :class="active ? 'bg-primary-600 text-white' : 'text-text'">
+                            <div>
+                              <span :class="selected ? 'font-semibold' : ''">{{ p.interface_name }}</span>
+                              <span class="text-xs ml-2" :class="active ? 'text-primary-200' : 'text-text-tertiary'">{{ p.exit_count }} exits</span>
+                            </div>
+                            <span v-if="selected" class="absolute inset-y-0 right-0 flex items-center pr-4"><CheckIcon class="h-5 w-5" /></span>
+                          </ListboxOption>
+                        </ListboxOptions>
+                      </div>
+                    </Listbox>
+                    <p class="text-xs text-text-tertiary mt-1">Select which overlay provider on the target agent should be used</p>
+                  </div>
                 </div>
 
                 <div class="flex items-center justify-between">

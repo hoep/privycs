@@ -14,6 +14,7 @@ export interface MigrationRequest {
   include_overlay_providers?: boolean
   include_connect_clients?: boolean
   include_enrollment_tokens?: boolean
+  target_overlay_provider_id?: number
 }
 
 export interface MigrationPreview {
