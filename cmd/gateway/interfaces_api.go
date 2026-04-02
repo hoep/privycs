@@ -191,18 +191,9 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 			COALESCE(i.routing_table, 'auto') as routing_table,
 			COALESCE(i.description, '') as description,
 			COUNT(p.id) as peer_count,
-			COUNT(CASE WHEN tm.is_connected = true THEN 1 END) as connected_peers
+			COUNT(CASE WHEN p.is_connected = true THEN 1 END) as connected_peers
 		FROM wireguard_interfaces i
 		LEFT JOIN wireguard_peers p ON i.id = p.interface_id
-		LEFT JOIN LATERAL (
-			SELECT is_connected
-			FROM peer_traffic_metrics ptm
-			WHERE ptm.agent_id = i.agent_id
-			  AND ptm.interface_name = i.interface_name
-			  AND ptm.peer_public_key = p.public_key
-			ORDER BY ptm.timestamp DESC
-			LIMIT 1
-		) tm ON true
 		WHERE i.id = $1
 		GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode,
 			i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up,

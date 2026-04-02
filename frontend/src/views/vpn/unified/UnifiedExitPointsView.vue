@@ -268,6 +268,32 @@
             />
           </div>
 
+          <!-- Interface Filter -->
+          <Menu as="div" class="relative inline-block">
+            <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
+              {{ interfaceLabel }}
+              <ChevronDownIcon class="-mr-1 size-5 text-text-secondary" aria-hidden="true" />
+            </MenuButton>
+            <transition enter-active-class="transition ease-out duration-100" enter-from-class="transform opacity-0 scale-95" enter-to-class="transform scale-100" leave-active-class="transition ease-in duration-75" leave-from-class="transform scale-100" leave-to-class="transform opacity-0 scale-95">
+              <MenuItems class="absolute left-0 z-10 mt-2 w-56 origin-top-left divide-y divide-border rounded-md bg-surface border border-border shadow-lg max-h-64 overflow-y-auto">
+                <div class="py-1">
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.interface_name = null" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ServerStackIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                      All Interfaces
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-for="iface in uniqueInterfaceNames" :key="iface" v-slot="{ active }">
+                    <button @click="filters.interface_name = iface" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <GlobeAltIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                      {{ iface }}
+                    </button>
+                  </MenuItem>
+                </div>
+              </MenuItems>
+            </transition>
+          </Menu>
+
           <!-- Protocol Filter -->
           <Menu as="div" class="relative inline-block">
             <MenuButton class="inline-flex w-full justify-center gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
@@ -1227,7 +1253,8 @@ import {
   ArrowPathRoundedSquareIcon,
   UserGroupIcon,
   ArrowDownTrayIcon,
-  PlusIcon
+  PlusIcon,
+  ServerStackIcon
 } from '@heroicons/vue/24/outline'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
@@ -1366,6 +1393,7 @@ const sortOrder = ref('asc')
 
 // Filters
 const filters = reactive({
+  interface_name: null,
   protocol: null,
   health_status: null,
   search: ''
@@ -1377,6 +1405,17 @@ const countriesCount = computed(() => stats.value.countries_count)
 const wireguardCount = computed(() => stats.value.wireguard_count || 0)
 const openvpnCount = computed(() => stats.value.openvpn_count || 0)
 const ipsecCount = computed(() => stats.value.ipsec_count || 0)
+
+// Unique interface names from loaded exits for the interface filter dropdown
+const uniqueInterfaceNames = computed(() => {
+  const names = new Set()
+  exits.value.forEach(e => { if (e.interface_name) names.add(e.interface_name) })
+  return [...names].sort()
+})
+
+const interfaceLabel = computed(() => {
+  return filters.interface_name || 'All Interfaces'
+})
 
 const protocolLabel = computed(() => {
   if (!filters.protocol) return 'All Protocols'
@@ -1391,13 +1430,18 @@ const healthLabel = computed(() => {
   return filters.health_status === 'healthy' ? 'Healthy' : 'Unhealthy'
 })
 
-// Sorted exits
+// Sorted exits (with client-side interface filter)
 const sortedExits = computed(() => {
-  if (!sortColumn.value || !sortOrder.value) {
-    return exits.value
+  let data = exits.value
+  if (filters.interface_name) {
+    data = data.filter(e => e.interface_name === filters.interface_name)
   }
 
-  return [...exits.value].sort((a, b) => {
+  if (!sortColumn.value || !sortOrder.value) {
+    return data
+  }
+
+  return [...data].sort((a, b) => {
     let aVal = a[sortColumn.value]
     let bVal = b[sortColumn.value]
 
@@ -2122,6 +2166,10 @@ const exportHistoryToCSV = () => {
 watch([() => filters.protocol, () => filters.health_status], () => {
   currentPage.value = 1
   fetchExitPoints()
+})
+
+watch(() => filters.interface_name, () => {
+  currentPage.value = 1
 })
 
 watch(() => filters.search, () => {

@@ -166,6 +166,8 @@
                     <ExitAssignmentPanel
                       :interface-id="interfaceData.id"
                       :vpn-type="vpnType"
+                      :agent-id="interfaceData.agent_id || ''"
+                      :overlay-provider-interface-id="interfaceData.overlay_provider_interface_id || null"
                       @updated="loadInterface"
                     />
                   </div>

@@ -83,48 +83,47 @@
                 <!-- Manual Exit Selection -->
                 <div v-if="selectedPolicy === 'manual'" class="space-y-3">
                   <label class="text-sm font-medium text-text-secondary block">Select VPN Exit</label>
-                  <Listbox v-model="selectedExit">
-                    <div class="relative">
-                      <ListboxButton class="relative w-full cursor-pointer rounded-lg bg-surface-tertiary py-3 pl-4 pr-10 text-left shadow-sm ring-1 ring-inset border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-                        <span v-if="selectedExit" class="flex items-center gap-2">
-                          <span class="text-lg">{{ getCountryFlag(selectedExit.exit_country_code) }}</span>
-                          <span class="text-white">{{ selectedExit.exit_peer_name }}</span>
-                          <span class="text-text-secondary text-sm">{{ selectedExit.exit_latency_ms?.toFixed(1) }}ms</span>
-                        </span>
-                        <span v-else class="text-text-tertiary">Select an exit...</span>
-                        <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
-                          <ChevronUpDownIconMini class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-                        </span>
-                      </ListboxButton>
-                      <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg bg-surface-tertiary py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-                        <ListboxOption
-                          v-for="exit in availableExits"
-                          :key="exit.exit_peer_id"
-                          :value="exit"
-                          v-slot="{ active, selected }"
-                        >
-                          <li :class="[
-                            active ? 'bg-primary-600 text-white' : 'text-text',
-                            'relative cursor-pointer select-none py-2 pl-10 pr-4'
-                          ]">
-                            <div class="flex items-center justify-between">
-                              <div class="flex items-center gap-2">
-                                <span class="text-lg">{{ getCountryFlag(exit.exit_country_code) }}</span>
-                                <span :class="selected ? 'font-semibold' : 'font-normal'">
-                                  {{ exit.exit_peer_name }}
-                                </span>
-                                <span class="text-xs opacity-70">{{ exit.exit_city }}</span>
-                              </div>
-                              <span class="text-sm opacity-80">{{ exit.exit_latency_ms?.toFixed(1) }}ms</span>
-                            </div>
-                            <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-400">
-                              <CheckIcon class="h-5 w-5" />
-                            </span>
-                          </li>
-                        </ListboxOption>
-                      </ListboxOptions>
+
+                  <!-- Selected exit display -->
+                  <div v-if="selectedExit" class="flex items-center justify-between rounded-lg bg-primary-900/20 border border-primary-700/30 px-4 py-2.5">
+                    <div class="flex items-center gap-2">
+                      <span class="text-lg">{{ getCountryFlag(selectedExit.exit_country_code) }}</span>
+                      <span class="text-sm font-medium text-text">{{ selectedExit.exit_peer_name }}</span>
+                      <span class="text-xs text-text-secondary">{{ selectedExit.exit_city }}</span>
+                      <span class="text-xs text-text-tertiary">{{ selectedExit.exit_latency_ms?.toFixed(1) }}ms</span>
                     </div>
-                  </Listbox>
+                    <button @click="selectedExit = null" class="text-text-tertiary hover:text-text">
+                      <XMarkIcon class="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <!-- Search and list -->
+                  <div v-else class="space-y-2">
+                    <input
+                      v-model="exitSearchQuery"
+                      type="text"
+                      placeholder="Search exits by name, country, city..."
+                      class="block w-full rounded-lg border-0 py-2.5 pl-3 pr-3 text-sm text-text bg-surface-tertiary ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-primary-500"
+                    />
+                    <div class="max-h-52 overflow-y-auto rounded-lg bg-surface-tertiary ring-1 ring-inset ring-border">
+                      <div
+                        v-for="exit in sortedFilteredExits"
+                        :key="exit.exit_peer_id"
+                        @click="selectedExit = exit"
+                        class="flex items-center justify-between px-4 py-2 cursor-pointer hover:bg-primary-600/20 transition-colors"
+                      >
+                        <div class="flex items-center gap-2">
+                          <span class="text-base">{{ getCountryFlag(exit.exit_country_code) }}</span>
+                          <span class="text-sm text-text">{{ exit.exit_peer_name }}</span>
+                          <span class="text-xs text-text-secondary">{{ exit.exit_city }}</span>
+                        </div>
+                        <span class="text-xs text-text-tertiary tabular-nums">{{ exit.exit_latency_ms?.toFixed(1) }}ms</span>
+                      </div>
+                      <div v-if="sortedFilteredExits.length === 0" class="px-4 py-6 text-center text-sm text-text-tertiary">
+                        No exits found
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Round Robin Configuration -->
@@ -386,6 +385,32 @@ const roundRobinInterval = ref(300)
 const availableExits = ref([])
 const availableRegions = ref([])
 const currentRouting = ref(null)
+const exitSearchQuery = ref('')
+
+// Sorted and filtered exits for manual selection
+const sortedFilteredExits = computed(() => {
+  let exits = [...availableExits.value]
+
+  // Sort by country code then peer name
+  exits.sort((a, b) => {
+    const countryA = (a.exit_country_code || '').toLowerCase()
+    const countryB = (b.exit_country_code || '').toLowerCase()
+    if (countryA !== countryB) return countryA.localeCompare(countryB)
+    return (a.exit_peer_name || '').localeCompare(b.exit_peer_name || '')
+  })
+
+  // Filter by search query
+  if (exitSearchQuery.value) {
+    const q = exitSearchQuery.value.toLowerCase()
+    exits = exits.filter(e =>
+      (e.exit_peer_name || '').toLowerCase().includes(q) ||
+      (e.exit_country_code || '').toLowerCase().includes(q) ||
+      (e.exit_city || '').toLowerCase().includes(q)
+    )
+  }
+
+  return exits
+})
 
 // Bypass networks
 const bypassNetworks = ref([])
@@ -474,16 +499,15 @@ const loadData = async () => {
   error.value = ''
 
   // Resolve provider interface ID if not provided via props
-  if (!props.providerInterfaceId) {
+  // Must use the client interface's overlay_provider_interface_id, not just the first provider
+  if (!props.providerInterfaceId && props.peer?.interface_id) {
     try {
-      const ifaceRes = await apiRequest('/api/v1/interfaces', { method: 'GET' })
-      const ifaces = ifaceRes.interfaces || ifaceRes || []
-      const provider = ifaces.find(i => i.interface_role === 'overlay_providers')
-      if (provider) {
-        resolvedProviderInterfaceId.value = provider.id
+      const ifaceRes = await apiRequest(`/api/v1/interfaces/${props.peer.interface_id}`, { method: 'GET' })
+      if (ifaceRes?.overlay_provider_interface_id) {
+        resolvedProviderInterfaceId.value = ifaceRes.overlay_provider_interface_id
       }
     } catch (e) {
-      console.warn('Failed to resolve provider interface:', e)
+      console.warn('Failed to resolve provider interface from client interface:', e)
     }
   }
 

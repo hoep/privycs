@@ -86,8 +86,9 @@ export async function getInterfacesForExit(exitId, vpnType) {
  * @param {string} vpnType - 'wireguard', 'openvpn', or 'all'
  * @returns {Promise<{exits: Array, total: number}>}
  */
-export async function getAvailableExits(vpnType = 'all') {
+export async function getAvailableExits(vpnType = 'all', agentId = '') {
   const params = new URLSearchParams({ vpn_type: vpnType })
+  if (agentId) params.set('agent_id', agentId)
   return apiRequest(`/api/v1/overlay/available-exits?${params}`)
 }
 

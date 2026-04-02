@@ -506,6 +506,7 @@ func (g *Gateway) HandleGetAvailableExits(w http.ResponseWriter, r *http.Request
 	if vpnType == "" {
 		vpnType = "all"
 	}
+	agentID := r.URL.Query().Get("agent_id")
 
 	type AvailableExit struct {
 		ExitID       string `json:"exit_id"`
@@ -524,7 +525,7 @@ func (g *Gateway) HandleGetAvailableExits(w http.ResponseWriter, r *http.Request
 	// Query WireGuard exits
 	// NOTE: WireGuard exits are wireguard_peers on interfaces with interface_role='overlay_providers'
 	if vpnType == "all" || vpnType == "wireguard" {
-		rows, err := g.dbManager.GetDB().Query(`
+		wgQuery := `
 			SELECT p.id::VARCHAR(36), p.peer_name,
 			       COALESCE(p.provider_country_code, p.country_code) AS country_code,
 			       p.provider_city AS city, p.endpoint,
@@ -532,8 +533,14 @@ func (g *Gateway) HandleGetAvailableExits(w http.ResponseWriter, r *http.Request
 			FROM wireguard_peers p
 			JOIN wireguard_interfaces i ON p.interface_id = i.id
 			WHERE i.interface_role = 'overlay_providers'
-			ORDER BY p.peer_name
-		`)
+		`
+		var wgArgs []interface{}
+		if agentID != "" {
+			wgQuery += " AND i.agent_id = $1"
+			wgArgs = append(wgArgs, agentID)
+		}
+		wgQuery += " ORDER BY p.peer_name"
+		rows, err := g.dbManager.GetDB().Query(wgQuery, wgArgs...)
 		if err != nil {
 			log.Printf("ERROR: Failed to query WireGuard exits: %v", err)
 		} else {
@@ -579,13 +586,19 @@ func (g *Gateway) HandleGetAvailableExits(w http.ResponseWriter, r *http.Request
 
 	// Query OpenVPN exits
 	if vpnType == "all" || vpnType == "openvpn" {
-		rows, err := g.dbManager.GetDB().Query(`
-			SELECT id::VARCHAR(36), exit_name, country_code, city,
-			       CONCAT(server_hostname, ':', port) AS endpoint,
-			       health_status, latency_ms, interface_id
-			FROM openvpn_overlay_exits
-			ORDER BY exit_name
-		`)
+		ovpnQuery := `
+			SELECT e.id::VARCHAR(36), e.exit_name, e.country_code, e.city,
+			       CONCAT(e.server_hostname, ':', e.port) AS endpoint,
+			       e.health_status, e.latency_ms, e.interface_id
+			FROM openvpn_overlay_exits e
+		`
+		var ovpnArgs []interface{}
+		if agentID != "" {
+			ovpnQuery += " JOIN openvpn_overlay_providers p ON e.provider_id = p.id WHERE p.agent_id = $1"
+			ovpnArgs = append(ovpnArgs, agentID)
+		}
+		ovpnQuery += " ORDER BY e.exit_name"
+		rows, err := g.dbManager.GetDB().Query(ovpnQuery, ovpnArgs...)
 		if err == nil {
 			defer rows.Close()
 			for rows.Next() {

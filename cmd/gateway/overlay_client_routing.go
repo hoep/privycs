@@ -897,7 +897,8 @@ func (m *OverlayClientRoutingManager) UpdateClientRTT(ctx context.Context, peerI
 	return err
 }
 
-// SetManualExit manually assigns an exit to a peer
+// SetManualExit manually assigns an exit to a peer.
+// First tries to update any existing rule for this peer, then inserts if none exists.
 func (m *OverlayClientRoutingManager) SetManualExit(
 	ctx context.Context,
 	clientPeerID int,
@@ -906,11 +907,25 @@ func (m *OverlayClientRoutingManager) SetManualExit(
 ) error {
 	db := m.getDB()
 
-	_, err := db.ExecContext(ctx, `
+	// Update existing rule for this peer (regardless of server_interface_id)
+	res, err := db.ExecContext(ctx, `
+		UPDATE peer_routing_rules
+		SET routing_provider_peer_id = $1, routing_policy = 'manual', updated_at = NOW()
+		WHERE peer_id = $2 AND enabled = true
+	`, exitPeerID, clientPeerID)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, _ := res.RowsAffected()
+	if rowsAffected > 0 {
+		return nil
+	}
+
+	// No existing rule - insert new one
+	_, err = db.ExecContext(ctx, `
 		INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, enabled)
 		VALUES ($1, $2, $3, 'manual', true)
-		ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
-		DO UPDATE SET routing_provider_peer_id = $3, routing_policy = 'manual', updated_at = NOW()
 	`, serverInterfaceID, clientPeerID, exitPeerID)
 
 	return err

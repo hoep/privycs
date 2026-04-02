@@ -3036,12 +3036,15 @@ const openRoutingConfig = async (conn) => {
     protocol: conn.protocol
   }
 
-  // Look up the overlay_providers interface (cross-protocol - providers may be WireGuard/OpenVPN)
+  // Look up the overlay_providers interface via the client interface's overlay_provider_interface_id
   try {
-    const response = await unifiedVpnApi.listInterfaces({})
-    const interfaces = response.interfaces || response || []
-    const providerInterface = interfaces.find(i => i.interface_role === 'overlay_providers')
-    overlayProviderInterfaceId.value = providerInterface?.id || null
+    if (conn.overlay_provider_interface_id) {
+      overlayProviderInterfaceId.value = conn.overlay_provider_interface_id
+    } else {
+      // Fallback: read overlay_provider_interface_id from the client interface
+      const ifaceResponse = await apiRequest(`/api/v1/interfaces/${conn.interface_id}`)
+      overlayProviderInterfaceId.value = ifaceResponse?.overlay_provider_interface_id || null
+    }
   } catch (err) {
     console.error('Failed to find overlay provider interface:', err)
     overlayProviderInterfaceId.value = null

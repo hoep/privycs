@@ -384,6 +384,14 @@ const props = defineProps({
     type: String,
     required: true,
     validator: (v) => ['wireguard', 'openvpn'].includes(v)
+  },
+  agentId: {
+    type: String,
+    default: ''
+  },
+  overlayProviderInterfaceId: {
+    type: Number,
+    default: null
   }
 })
 
@@ -425,6 +433,11 @@ const filteredAvailableExits = computed(() => {
   const assignedIds = new Set(assignments.value.map(a => `${a.exit_vpn_type}-${a.exit_id}`))
   filtered = filtered.filter(e => !assignedIds.has(`${e.exit_vpn_type}-${e.exit_id}`))
 
+  // Filter out exits from the primary overlay provider (already implicitly available)
+  if (props.overlayProviderInterfaceId) {
+    filtered = filtered.filter(e => e.interface_id !== props.overlayProviderInterfaceId)
+  }
+
   // Filter by VPN type
   if (vpnTypeFilter.value !== 'all') {
     filtered = filtered.filter(e => e.exit_vpn_type === vpnTypeFilter.value)
@@ -460,7 +473,7 @@ const loadAssignments = async () => {
 const loadAvailableExits = async () => {
   try {
     console.log('[ExitAssignmentPanel] Loading available exits...')
-    const response = await getAvailableExits('all')
+    const response = await getAvailableExits('all', props.agentId)
     console.log('[ExitAssignmentPanel] API Response:', response)
     availableExits.value = response.exits || []
     console.log('[ExitAssignmentPanel] Available exits loaded:', availableExits.value.length)
