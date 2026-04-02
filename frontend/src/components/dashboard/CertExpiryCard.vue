@@ -13,27 +13,28 @@
       <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
     </div>
 
-    <div v-else class="p-4 overflow-y-auto max-h-[180px] space-y-2">
+    <div v-else class="p-4 overflow-y-auto max-h-[300px] space-y-2">
       <div v-for="cert in sortedCerts" :key="cert.domain"
-        class="px-3 py-2 rounded-lg subcard border border-transparent hover:border-border transition-all">
-        <div class="flex items-center justify-between">
+        class="px-3 py-2.5 rounded-lg subcard border border-transparent hover:border-border transition-all">
+        <div class="flex items-center justify-between mb-1.5">
           <div class="flex items-center gap-2 min-w-0">
             <span class="h-2 w-2 rounded-full flex-shrink-0" :class="dotColor(cert.daysUntilExpiry)" />
             <span class="text-sm font-medium text-text truncate">{{ cert.wildcard ? '*.'+cert.domain : cert.domain }}</span>
           </div>
-          <div class="flex items-center gap-3 flex-shrink-0 ml-3">
-            <span v-if="cert.autoRenewal" class="text-[11px] text-success-500 font-medium">Auto</span>
-            <span class="text-sm font-bold tabular-nums" :class="daysColor(cert.daysUntilExpiry)">
-              {{ cert.daysUntilExpiry }}d
-            </span>
-          </div>
+          <span class="text-sm font-bold tabular-nums flex-shrink-0 ml-3" :class="daysColor(cert.daysUntilExpiry)">
+            {{ cert.daysUntilExpiry }}d
+          </span>
         </div>
-        <div class="h-1.5 rounded-full bg-surface-secondary overflow-hidden mt-1.5">
-          <div
-            class="h-full rounded-full transition-all duration-500"
-            :class="barColor(cert.daysUntilExpiry)"
-            :style="{ width: Math.min(cert.daysUntilExpiry / 90 * 100, 100) + '%' }"
-          />
+        <div class="flex items-center gap-2">
+          <div class="h-1.5 rounded-full bg-surface-secondary overflow-hidden flex-1">
+            <div
+              class="h-full rounded-full transition-all duration-500"
+              :class="barColor(cert.daysUntilExpiry)"
+              :style="{ width: Math.min(cert.daysUntilExpiry / 90 * 100, 100) + '%' }"
+            />
+          </div>
+          <span class="text-[11px] text-text-tertiary flex-shrink-0">{{ cert.issuer || 'Unknown' }}</span>
+          <span v-if="cert.autoRenewal" class="text-[11px] text-success-500 font-medium flex-shrink-0">Auto</span>
         </div>
       </div>
 
