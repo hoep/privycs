@@ -212,14 +212,13 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 			<!-- Reduced MTU for overlay routing (double encapsulation: IPSec + WireGuard exit) -->
 			<key>TunnelMTU</key>
 			<integer>1320</integer>{{end}}
-		</dict>{{if .DoTServerName}}
-		<!-- DNS Settings Payload: Override iCloud Private Relay / ODoH -->
-		<!-- iOS ignores VPN DNS (port 53) and uses encrypted DNS (ODoH/QUIC to -->
-		<!-- Cloudflare) for ALL queries unless com.apple.dnsSettings.managed with -->
-		<!-- catch-all SupplementalMatchDomains forces DoT for everything. -->
-		<!-- Without catch-all, iOS bypasses the tunnel for DNS entirely. -->
-		<!-- Performance depends on CoreDNS DoT forwarding directly to upstream -->
-		<!-- DNS servers (not through dnsmasq which adds latency). -->
+		</dict>{{if .DoTServerName}}{{if .DomainSuffixes}}
+		<!-- DNS Settings Payload: DoT for internal domains only -->
+		<!-- Scoped to internal domain suffixes instead of catch-all to avoid -->
+		<!-- breaking Apple services (FaceTime, iMessage, APNs) that rely on -->
+		<!-- direct DNS resolution. The VPN DNS payload already has catch-all -->
+		<!-- SupplementalMatchDomains for tunnel-level DNS routing, and the -->
+		<!-- dnsmasq _dns.resolver.arpa block prevents iOS ODoH auto-upgrade. -->
 		<dict>
 			<key>PayloadType</key>
 			<string>com.apple.dnsSettings.managed</string>
@@ -241,16 +240,13 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 				<array>{{range .DNSServers}}
 					<string>{{.}}</string>{{end}}
 				</array>
-				<!-- Catch-all routes ALL DNS through DoT, overriding Private Relay. -->
+				<!-- Only route internal domains through DoT. Apple service DNS -->
+				<!-- (FaceTime, iMessage, APNs) resolves normally. -->
 				<key>SupplementalMatchDomains</key>
-				<array>
-					<string></string>
+				<array>{{range .DomainSuffixes}}
+					<string>{{.}}</string>{{end}}
 				</array>
 			</dict>
-			<!-- WiFi + Cellular Connect rules activate DoT DNS on these interfaces.
-			     iOS evaluates the UNDERLYING interface (WiFi/Cellular) even when VPN
-			     is active. No default Disconnect rule: if no rule matches, iOS keeps
-			     DNS settings active (safe default). -->
 			<key>OnDemandRules</key>
 			<array>
 				<dict>
@@ -266,7 +262,7 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 					<string>Cellular</string>
 				</dict>
 			</array>
-		</dict>{{end}}
+		</dict>{{end}}{{end}}
 		<!-- Restrictions Payload: Disable iCloud Private Relay -->
 		<!-- Safari sends HTTP requests through Apple/Cloudflare Private Relay, -->
 		<!-- which does its OWN DNS resolution on the egress relay (Cloudflare). -->
@@ -373,17 +369,17 @@ func generateIOSMobileConfig(params MobileProfileParams, caCommonName string) ([
 		// queries. Catch-all ("") forces ALL DNS through DoT, overriding Private Relay.
 		// CoreDNS DoT forwards internal domains to local zone files, external domains
 		// directly to upstream DNS servers (bypassing dnsmasq for performance).
-		DoTServerName:       params.DoTServerName,
-		CACommonName:        caCommonName,
-		IKEEncryption:       ikeEnc,
-		IKEIntegrity:        ikeInt,
-		IKEDHGroup:          ikeDH,
-		ESPEncryption:       espEnc,
-		ESPIntegrity:        espInt,
-		ESPDHGroup:          espDH,
-		HasOnDemandRules:    true,
-		HasBypassNetworks:   len(params.BypassNetworks) > 0,
-		HasDNSServers:       len(params.DNSServers) > 0,
+		DoTServerName:     params.DoTServerName,
+		CACommonName:      caCommonName,
+		IKEEncryption:     ikeEnc,
+		IKEIntegrity:      ikeInt,
+		IKEDHGroup:        ikeDH,
+		ESPEncryption:     espEnc,
+		ESPIntegrity:      espInt,
+		ESPDHGroup:        espDH,
+		HasOnDemandRules:  true,
+		HasBypassNetworks: len(params.BypassNetworks) > 0,
+		HasDNSServers:     len(params.DNSServers) > 0,
 	}
 
 	tmpl, err := template.New("mobileconfig").Parse(iosMobileConfigTemplate)
@@ -471,13 +467,13 @@ func parseProposalForApple(proposal string) (encryption, integrity string, dhGro
 
 // SSWANProfile represents the strongSwan Android app profile format.
 type SSWANProfile struct {
-	UUID           string         `json:"uuid"`
-	Name           string         `json:"name"`
-	Type           string         `json:"type"`
-	Remote         SSWANRemote    `json:"remote"`
-	Local          SSWANLocal     `json:"local"`
-	SplitTunneling []string       `json:"split-tunneling,omitempty"`
-	DNSServers     []string       `json:"dns-servers,omitempty"`
+	UUID           string      `json:"uuid"`
+	Name           string      `json:"name"`
+	Type           string      `json:"type"`
+	Remote         SSWANRemote `json:"remote"`
+	Local          SSWANLocal  `json:"local"`
+	SplitTunneling []string    `json:"split-tunneling,omitempty"`
+	DNSServers     []string    `json:"dns-servers,omitempty"`
 }
 
 // SSWANRemote contains the remote (server) configuration.
@@ -531,6 +527,7 @@ func generateAndroidSSWANProfile(params MobileProfileParams) ([]byte, error) {
 //   - When double-clicked: the batch section auto-elevates as Administrator
 //     and re-launches itself as PowerShell with -ExecutionPolicy Bypass
 //   - The PowerShell section handles cert import + VPN creation
+//
 // No manual steps required -- just double-click.
 const windowsPowerShellTemplate = `<# :
 @echo off
@@ -1690,20 +1687,20 @@ echo ""
 
 // linuxTemplateData holds the expanded parameters for the Linux shell script template.
 type linuxTemplateData struct {
-	ConnectionName     string
-	ConnectionSafe     string
-	ScriptFilename     string
-	RemoteAddress      string
-	RemoteID           string
-	LocalID            string
-	PKCS12Password     string
-	CACertBase64       string
-	PKCS12Base64       string
-	CACertBase64Wrapped  string
-	PKCS12Base64Wrapped  string
-	BypassNetworks     []string
-	TunnelRemoteTS     string // Computed: 0.0.0.0/0 minus bypass networks (like WireGuard AllowedIPs)
-	DNSServers         []string
+	ConnectionName      string
+	ConnectionSafe      string
+	ScriptFilename      string
+	RemoteAddress       string
+	RemoteID            string
+	LocalID             string
+	PKCS12Password      string
+	CACertBase64        string
+	PKCS12Base64        string
+	CACertBase64Wrapped string
+	PKCS12Base64Wrapped string
+	BypassNetworks      []string
+	TunnelRemoteTS      string // Computed: 0.0.0.0/0 minus bypass networks (like WireGuard AllowedIPs)
+	DNSServers          []string
 }
 
 // generateLinuxShellProfile generates a self-contained shell script (.sh) for
@@ -1733,8 +1730,8 @@ func generateLinuxShellProfile(params MobileProfileParams) ([]byte, error) {
 		PKCS12Password:      params.PKCS12Password,
 		CACertBase64:        params.CACertBase64,
 		PKCS12Base64:        params.PKCS12Base64,
-		CACertBase64Wrapped:  wrapBase64(params.CACertBase64, 76),
-		PKCS12Base64Wrapped:  wrapBase64(params.PKCS12Base64, 76),
+		CACertBase64Wrapped: wrapBase64(params.CACertBase64, 76),
+		PKCS12Base64Wrapped: wrapBase64(params.PKCS12Base64, 76),
 		BypassNetworks:      params.BypassNetworks,
 		TunnelRemoteTS:      tunnelRemoteTS,
 		DNSServers:          params.DNSServers,
@@ -2225,8 +2222,8 @@ Write-Host ""
 // windowsEAPTemplateData holds the expanded parameters for the Windows EAP template.
 // Simpler than the cert-based version -- no PKCS12 fields needed.
 type windowsEAPTemplateData struct {
-	ConnectionName     string
-	RemoteAddress      string
+	ConnectionName      string
+	RemoteAddress       string
 	CACertBase64Wrapped string
 	WinAuthTransform    string
 	WinCipherTransform  string
