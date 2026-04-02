@@ -354,11 +354,49 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Discover actual certificate domains from Let's Encrypt live directory
+	certDomains := h.discoverCertificateDomains()
+
 	w.Header().Set("Content-Type", "application/json")
 	h.respondJSON(w, map[string]interface{}{
-		"success": true,
-		"config":  config,
+		"success":             true,
+		"config":              config,
+		"certificate_domains": certDomains,
 	})
+}
+
+// discoverCertificateDomains scans the Let's Encrypt live directory
+// and returns all domain names that have actual certificate files.
+// Uses sudo because /etc/letsencrypt/live/ is root-only (drwx------).
+func (h *SSLAPIHandler) discoverCertificateDomains() []string {
+	sslConfig := getDefaultSSLConfig()
+	liveDir := sslConfig.Certbot.LiveDir
+
+	// Use sudo ls because the live directory is root-only
+	cmd := exec.Command("sudo", "ls", "-1", liveDir) // #nosec G204 -- liveDir from config
+	output, err := cmd.Output()
+	if err != nil {
+		log.Printf("WARN: Cannot list certificate directory %s: %v", liveDir, err)
+		return []string{}
+	}
+
+	var domains []string
+	for _, name := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		name = strings.TrimSpace(name)
+		if name == "" || name == "README" || strings.HasPrefix(name, ".") {
+			continue
+		}
+		// Verify it looks like a domain (contains a dot) and cert.pem exists
+		if !strings.Contains(name, ".") {
+			continue
+		}
+		certPath := filepath.Join(liveDir, name, "cert.pem")
+		checkCmd := exec.Command("sudo", "test", "-f", certPath) // #nosec G204 -- path from config
+		if checkCmd.Run() == nil {
+			domains = append(domains, name)
+		}
+	}
+	return domains
 }
 
 // SaveConfiguration saves a new SSL configuration

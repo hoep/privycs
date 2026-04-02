@@ -1,9 +1,9 @@
 <template>
   <div class="card overflow-hidden">
-    <div class="p-6 border-b border-border">
-      <h3 class="text-xl font-semibold text-text flex items-center space-x-3">
-        <div class="p-2 rounded-lg bg-primary-600">
-          <LockClosedIcon class="h-5 w-5 text-white" />
+    <div class="px-4 py-3 border-b border-border">
+      <h3 class="text-base font-semibold text-text flex items-center space-x-2">
+        <div class="p-1.5 rounded-lg bg-primary-600">
+          <LockClosedIcon class="h-4 w-4 text-white" />
         </div>
         <span>Certificates</span>
       </h3>
@@ -13,35 +13,34 @@
       <div class="h-8 w-8 animate-spin rounded-full border-4 border-primary-500 border-r-transparent"></div>
     </div>
 
-    <div v-else class="p-6 space-y-5">
+    <div v-else class="p-4 overflow-y-auto max-h-[180px] space-y-2">
       <div v-for="cert in sortedCerts" :key="cert.domain"
-        class="p-3 rounded-xl subcard border border-transparent hover:border-border transition-all">
-        <div class="flex items-center justify-between mb-2">
-          <div class="flex items-center gap-2">
+        class="px-3 py-2 rounded-lg subcard border border-transparent hover:border-border transition-all">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2 min-w-0">
             <span class="h-2 w-2 rounded-full flex-shrink-0" :class="dotColor(cert.daysUntilExpiry)" />
-            <span class="text-sm font-medium text-text">{{ cert.wildcard ? '*.'+cert.domain : cert.domain }}</span>
+            <span class="text-sm font-medium text-text truncate">{{ cert.wildcard ? '*.'+cert.domain : cert.domain }}</span>
           </div>
-          <span class="text-sm font-bold tabular-nums" :class="daysColor(cert.daysUntilExpiry)">
-            {{ cert.daysUntilExpiry }}d
-          </span>
+          <div class="flex items-center gap-3 flex-shrink-0 ml-3">
+            <span v-if="cert.autoRenewal" class="text-[11px] text-success-500 font-medium">Auto</span>
+            <span class="text-sm font-bold tabular-nums" :class="daysColor(cert.daysUntilExpiry)">
+              {{ cert.daysUntilExpiry }}d
+            </span>
+          </div>
         </div>
-        <div class="h-2 rounded-full bg-surface-secondary overflow-hidden">
+        <div class="h-1.5 rounded-full bg-surface-secondary overflow-hidden mt-1.5">
           <div
             class="h-full rounded-full transition-all duration-500"
             :class="barColor(cert.daysUntilExpiry)"
             :style="{ width: Math.min(cert.daysUntilExpiry / 90 * 100, 100) + '%' }"
           />
         </div>
-        <div class="flex items-center justify-between mt-2">
-          <span class="text-xs text-text-tertiary">Issuer: {{ cert.issuer || 'Unknown' }}</span>
-          <span v-if="cert.autoRenewal" class="text-xs text-success-500 font-medium">Auto-renew</span>
-        </div>
       </div>
 
-      <div v-if="!certs.length" class="text-center py-12">
-        <LockClosedIcon class="mx-auto h-12 w-12 text-text-tertiary" />
-        <h3 class="mt-4 text-sm font-medium text-text">No certificates</h3>
-        <p class="mt-2 text-sm text-text-secondary">Configure SSL under Settings</p>
+      <div v-if="!certs.length" class="text-center py-8">
+        <LockClosedIcon class="mx-auto h-10 w-10 text-text-tertiary" />
+        <h3 class="mt-3 text-sm font-medium text-text">No certificates</h3>
+        <p class="mt-1 text-sm text-text-secondary">Configure SSL under Settings</p>
       </div>
     </div>
   </div>
@@ -78,23 +77,15 @@ function daysColor(days) {
 }
 
 async function loadCerts() {
-  // Step 1: Discover domain names from SSL config
+  // Discover domain names from SSL config API (scans /etc/letsencrypt/live/)
   let domainNames = []
 
   try {
-    const config = await apiRequest('/api/v1/ssl/config')
-    if (config?.domain) {
-      domainNames.push(config.domain)
-    }
-    if (config?.additional_domains) {
-      domainNames.push(...config.additional_domains)
+    const resp = await apiRequest('/api/v1/ssl/config')
+    if (resp?.certificate_domains?.length) {
+      domainNames = resp.certificate_domains
     }
   } catch { /* ignore */ }
-
-  // Fallback to known domains
-  if (domainNames.length === 0) {
-    domainNames = ['privycs.com', 'vpn1.example.com']
-  }
 
   // Step 2: Check each domain's certificate status
   const results = []
