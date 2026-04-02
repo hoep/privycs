@@ -69,20 +69,21 @@ func (m *CoreDNSManager) GenerateCorefile(config *CoreDNSConfig) (string, error)
 		sb.WriteString(fmt.Sprintf("    bind %s\n", bindAddr))
 	}
 
-	// Prometheus metrics
+	// Prometheus metrics - bind to internal IP (accessible from VPN, not public)
 	prometheusPort := config.PrometheusPort
 	if prometheusPort == 0 {
 		prometheusPort = 9153
 	}
-	sb.WriteString(fmt.Sprintf("    prometheus :%d\n\n", prometheusPort))
+	metricsBindIP := m.getFirstInternalIP(bindAddr)
+	sb.WriteString(fmt.Sprintf("    prometheus %s:%d\n\n", metricsBindIP, prometheusPort))
 
-	// Health check endpoint
+	// Health check endpoint - bind to internal IP
 	healthPort := config.HealthPort
 	if healthPort == 0 {
 		healthPort = 8080
 	}
-	sb.WriteString(fmt.Sprintf("    health :%d\n", healthPort))
-	sb.WriteString(fmt.Sprintf("    ready :%d\n\n", healthPort+1))
+	sb.WriteString(fmt.Sprintf("    health %s:%d\n", metricsBindIP, healthPort))
+	sb.WriteString(fmt.Sprintf("    ready %s:%d\n\n", metricsBindIP, healthPort+1))
 
 	// Forward external domains to dnsmasq (handles upstream DNS + internal routing)
 	sb.WriteString("    forward . 127.0.0.1:53 {\n")
@@ -194,6 +195,18 @@ func (m *CoreDNSManager) generateServiceDiscoveryZoneBlockForSuffix(domainSuffix
 	sb.WriteString("}\n")
 
 	return sb.String()
+}
+
+// getFirstInternalIP extracts the first non-localhost private IP from the bind address string.
+// CoreDNS prometheus/health/ready plugins accept only one address, so we pick the agent's
+// primary internal IP. Falls back to 127.0.0.1 if no internal IP is found.
+func (m *CoreDNSManager) getFirstInternalIP(bindAddr string) string {
+	for _, ip := range strings.Fields(bindAddr) {
+		if ip != "127.0.0.1" && (strings.HasPrefix(ip, "10.") || strings.HasPrefix(ip, "172.") || strings.HasPrefix(ip, "192.168.")) {
+			return ip
+		}
+	}
+	return "127.0.0.1"
 }
 
 // getBindAddress returns the bind address based on bind mode
