@@ -60,17 +60,22 @@ func (g *Gateway) getLocalAgentVersion() (string, string) {
 			return agent.Version, agent.BuildNumber
 		}
 	}
-	// Fallback: read the agent build number from .build-number-agent file
-	// This file is written by 'make agent' and reflects the latest agent build
+	// Fallback: read agent version and build from files written by 'make agent'.
+	// These are independent of the gateway's compiled version so that
+	// deploy-frontend.sh version bumps don't cause false update_available.
+	agentVersion := version.Version
 	agentBuild := version.BuildNumber
 	execPath, err := os.Executable()
 	if err == nil {
-		buildFile := filepath.Join(filepath.Dir(execPath), "..", ".build-number-agent")
-		if data, err := os.ReadFile(buildFile); err == nil {
+		baseDir := filepath.Join(filepath.Dir(execPath), "..")
+		if data, err := os.ReadFile(filepath.Join(baseDir, ".version-agent")); err == nil {
+			agentVersion = strings.TrimSpace(string(data))
+		}
+		if data, err := os.ReadFile(filepath.Join(baseDir, ".build-number-agent")); err == nil {
 			agentBuild = strings.TrimSpace(string(data))
 		}
 	}
-	return version.Version, agentBuild
+	return agentVersion, agentBuild
 }
 
 // getAgentBinaryChecksum returns the SHA256 checksum and file size of the agent binary.

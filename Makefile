@@ -27,6 +27,7 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 		          -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) \
 		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
 		-o $(BIN_DIR)/agent cmd/agent/*.go
+	@echo "$(VERSION)" > .version-agent
 	@if [ -d /var/www/privycs/downloads ]; then sudo cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null && echo "Agent published to downloads" || true; fi
 
 gateway: $(BIN_DIR)/gateway ## Build gateway binary (HTTP + WebSocket hub)
