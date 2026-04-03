@@ -235,6 +235,17 @@ func generateRoutePreservation(serverEndpoint string) (postUp, preDown []string)
 		return nil, nil
 	}
 
+	// CRITICAL: Add host route for the WireGuard endpoint IP via default gateway.
+	// Split-tunnel AllowedIPs (e.g. 64.0.0.0/2) cover the endpoint IP but wg-quick
+	// only adds fwmark protection for literal 0.0.0.0/0, not for split routes that
+	// happen to cover the endpoint. Without this, a routing loop occurs where
+	// WireGuard packets destined for the endpoint get routed back into the tunnel.
+	endpointIP := resolveEndpointIP(serverEndpoint)
+	if endpointIP != "" {
+		postUp = append(postUp, fmt.Sprintf("ip route add %s/32 via %s dev %s || true", endpointIP, defaultGW, defaultDev))
+		preDown = append(preDown, fmt.Sprintf("ip route del %s/32 via %s dev %s || true", endpointIP, defaultGW, defaultDev))
+	}
+
 	// Collect existing private routes (non-default)
 	privateRoutes := GetPrivateRoutes(routes)
 
@@ -279,6 +290,31 @@ func generateRoutePreservation(serverEndpoint string) (postUp, preDown []string)
 	}
 
 	return postUp, preDown
+}
+
+// resolveEndpointIP extracts or resolves the IP from a WireGuard endpoint string
+// (e.g. "vpn1.example.com:51823" -> "203.0.113.7")
+func resolveEndpointIP(endpoint string) string {
+	host := endpoint
+	if idx := strings.LastIndex(host, ":"); idx != -1 {
+		host = host[:idx]
+	}
+	// Check if already an IP
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.String()
+	}
+	// Resolve hostname to IP
+	ips, err := net.LookupHost(host)
+	if err != nil || len(ips) == 0 {
+		return ""
+	}
+	// Prefer IPv4
+	for _, ip := range ips {
+		if net.ParseIP(ip) != nil && !strings.Contains(ip, ":") {
+			return ip
+		}
+	}
+	return ips[0]
 }
 
 // toParent16 converts a CIDR like "10.100.11.0/24" to its parent /16 "10.100.0.0/16"

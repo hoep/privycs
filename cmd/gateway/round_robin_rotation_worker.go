@@ -68,6 +68,7 @@ type PeerRotationInfo struct {
 	CurrentExitLatency  float64
 	RoutingPolicy       string
 	ServerNetworks      string // Bypass networks for this peer
+	ClientCountryCode   string // Client's country code for geo-matching
 }
 
 // processRotations finds and processes all peers that need rotation (round-robin + lowest-latency + geo)
@@ -415,13 +416,13 @@ func (w *RoundRobinRotationWorker) optimizeLowestLatencyPeer(ctx context.Context
 
 	// Step 6: Send WebSocket command to Agent
 	commandArgs := map[string]interface{}{
-		"client_peer_id":    float64(peer.PeerID),
-		"old_exit_peer_id":  float64(peer.CurrentExitPeerID),
-		"exit_peer_id":      float64(bestExitPeerID),
-		"exit_namespace":    exitNamespace,
-		"exit_peer_name":    bestExitPeerName,
-		"routing_policy":    "lowest_latency",
-		"latency_ms":        bestExitLatency,
+		"client_peer_id":      float64(peer.PeerID),
+		"old_exit_peer_id":    float64(peer.CurrentExitPeerID),
+		"exit_peer_id":        float64(bestExitPeerID),
+		"exit_namespace":      exitNamespace,
+		"exit_peer_name":      bestExitPeerName,
+		"routing_policy":      "lowest_latency",
+		"latency_ms":          bestExitLatency,
 		"latency_improvement": latencyImprovement,
 	}
 
@@ -628,7 +629,8 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 			COALESCE(prr.routing_provider_peer_id, 0) as current_exit_peer_id,
 			COALESCE(p_exit.peer_name, 'none') as current_exit_name,
 			COALESCE(p_exit.latency_ms, 999999) as current_exit_latency,
-			COALESCE(p.server_networks, '') as server_networks
+			COALESCE(p.server_networks, '') as server_networks,
+			COALESCE(p.client_country_code, '') as client_country_code
 		FROM peer_routing_rules prr
 		JOIN wireguard_peers p ON prr.peer_id = p.id
 		JOIN wireguard_interfaces i_client ON p.interface_id = i_client.id
@@ -657,7 +659,7 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 	for rows.Next() {
 		var peer PeerRotationInfo
 		peer.RoutingPolicy = "geo"
-		var regionNull, serverNetworksNull sql.NullString
+		var regionNull, serverNetworksNull, clientCountryNull sql.NullString
 		var intervalNull sql.NullInt32
 		var providerInterfaceIDNull sql.NullInt64
 		err := rows.Scan(
@@ -666,7 +668,7 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 			&peer.ServerInterfaceID, &providerInterfaceIDNull,
 			&regionNull, &intervalNull,
 			&peer.CurrentExitPeerID, &peer.CurrentExitName, &peer.CurrentExitLatency,
-			&serverNetworksNull,
+			&serverNetworksNull, &clientCountryNull,
 		)
 		if err != nil {
 			logger.Error("[GEO] Failed to scan peer info: %v", err)
@@ -683,6 +685,9 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 			peer.IntervalSeconds = int(intervalNull.Int32)
 		} else {
 			peer.IntervalSeconds = 300 // Default 5 minutes
+		}
+		if clientCountryNull.Valid {
+			peer.ClientCountryCode = strings.ToUpper(clientCountryNull.String)
 		}
 
 		// MIGRATION: Read bypass networks from table with CSV fallback
@@ -726,30 +731,53 @@ func (w *RoundRobinRotationWorker) processGeoOptimizations(ctx context.Context) 
 func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *PeerRotationInfo) error {
 	db := w.gateway.dbManager.GetDB()
 
-	// Step 1: Find the best exit in the geo region (lowest latency + healthy)
+	// Step 1: Find the best exit - prefer same country as client, fall back to region
+	// This prevents ping-pong with the exit health rerouter which enforces country matching
 	var bestExitPeerID int
 	var bestExitPeerName string
 	var bestExitLatency float64
 
-	err := db.QueryRowContext(ctx, `
-		SELECT
-			p.id,
-			p.peer_name,
-			p.latency_ms
-		FROM wireguard_peers p
-		JOIN wireguard_interfaces i ON p.interface_id = i.id
-		JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
-		WHERE i.id = $1
-		  AND r.region_code = $2
-		  AND p.is_connected = true
-		  AND p.health_status = 'healthy'
-		  AND p.latency_ms > 0
-		ORDER BY p.latency_ms ASC NULLS LAST
-		LIMIT 1
-	`, peer.ProviderInterfaceID, peer.Region).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)
+	// First try: best exit in client's own country (matches exit health rerouter's geo logic)
+	if peer.ClientCountryCode != "" {
+		_ = db.QueryRowContext(ctx, `
+			SELECT
+				p.id,
+				p.peer_name,
+				p.latency_ms
+			FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			WHERE i.id = $1
+			  AND UPPER(COALESCE(p.provider_country_code, p.country_code, '')) = $2
+			  AND p.is_connected = true
+			  AND p.health_status = 'healthy'
+			  AND p.latency_ms > 0
+			ORDER BY p.latency_ms ASC NULLS LAST
+			LIMIT 1
+		`, peer.ProviderInterfaceID, peer.ClientCountryCode).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)
+	}
 
-	if err != nil {
-		return fmt.Errorf("failed to find best exit in region %s: %w", peer.Region, err)
+	// Fallback: best exit in the entire region (only if no same-country exit found)
+	if bestExitPeerID == 0 {
+		err := db.QueryRowContext(ctx, `
+			SELECT
+				p.id,
+				p.peer_name,
+				p.latency_ms
+			FROM wireguard_peers p
+			JOIN wireguard_interfaces i ON p.interface_id = i.id
+			JOIN overlay_exit_regions r ON COALESCE(p.provider_country_code, p.country_code) = ANY(r.country_codes)
+			WHERE i.id = $1
+			  AND r.region_code = $2
+			  AND p.is_connected = true
+			  AND p.health_status = 'healthy'
+			  AND p.latency_ms > 0
+			ORDER BY p.latency_ms ASC NULLS LAST
+			LIMIT 1
+		`, peer.ProviderInterfaceID, peer.Region).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)
+
+		if err != nil {
+			return fmt.Errorf("failed to find best exit in region %s: %w", peer.Region, err)
+		}
 	}
 
 	// Step 2: Check if we're already using the best exit
@@ -791,11 +819,10 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 
 	// Step 5: Get new exit namespace
 	var exitNamespace string
-	err = db.QueryRowContext(ctx, `
+	if nsErr := db.QueryRowContext(ctx, `
 		SELECT 'ns-' || peer_name FROM wireguard_peers WHERE id = $1
-	`, bestExitPeerID).Scan(&exitNamespace)
-	if err != nil {
-		return fmt.Errorf("failed to get exit namespace: %w", err)
+	`, bestExitPeerID).Scan(&exitNamespace); nsErr != nil {
+		return fmt.Errorf("failed to get exit namespace: %w", nsErr)
 	}
 
 	// Step 6: Send WebSocket command to Agent
