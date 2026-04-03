@@ -1,8 +1,8 @@
 package main
 
 import (
-	"os/exec"
 	"context"
+	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -180,35 +180,12 @@ func (c *WSMetricsCollector) pingIP(ip string) float64 {
 	return 0.0
 }
 
-// collectNamespaceLatency pings 1.1.1.1 from inside a network namespace to measure VPN tunnel latency
-// This is used for overlay/VPN exit points where the traffic goes through the VPN provider's tunnel
+// collectNamespaceLatency measures VPN tunnel latency via ns-checker subprocess.
 func (c *WSMetricsCollector) collectNamespaceLatency(namespace string) float64 {
-	// 500ms context timeout - with 30 parallel workers, most pings complete quickly
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
-	defer cancel()
-
-	// Ping 1.1.1.1 through the VPN tunnel inside the namespace
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
-	output, err := cmd.Output()
-	if err != nil {
-		return 0.0
+	ok, latency := GetNSChecker().Check(namespace, "1.1.1.1:443", 500*time.Millisecond)
+	if ok {
+		logger.Debug("[LatencyMeasurement] Namespace %s latency: %.2f ms", namespace, latency)
+		return latency
 	}
-
-	// Parse ping output for latency
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
-		if strings.Contains(line, "time=") {
-			parts := strings.Split(line, "time=")
-			if len(parts) > 1 {
-				timeStr := strings.Split(parts[1], " ")[0]
-				timeStr = strings.TrimSuffix(timeStr, "ms")
-				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
-					logger.Debug("[LatencyMeasurement] Namespace %s latency: %.2f ms", namespace, latency)
-					return latency
-				}
-			}
-		}
-	}
-
 	return 0.0
 }

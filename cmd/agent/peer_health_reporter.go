@@ -462,54 +462,14 @@ func (r *PeerHealthReporter) collectIPSecOverlayHealth() []PeerHealthEntry {
 	return entries
 }
 
-// pingThroughNamespace performs a ping connectivity test and returns health + latency
-// Tries ICMP first, falls back to TCP TLS, then raw TCP
+// pingThroughNamespace performs a connectivity test inside a network namespace.
+// Uses the persistent ns-checker subprocess (setns + TCP dial) instead of
+// spawning external processes (sudo/ip/bash/openssl).
 func pingThroughNamespace(namespace string) (bool, float64) {
 	if namespace == "" {
 		return false, 0
 	}
-
-	// Step 1: ICMP ping (preferred - accurate RTT)
-	pingCtx, pingCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer pingCancel()
-
-	start := time.Now()
-	// #nosec G204 -- namespace is validated internal identifier
-	cmd := exec.CommandContext(pingCtx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
-	output, err := cmd.Output()
-	elapsed := time.Since(start)
-
-	if err == nil {
-		latencyMs := float64(elapsed.Milliseconds())
-		latencyMs = parsePingLatency(string(output), latencyMs)
-		return true, latencyMs
-	}
-
-	// Step 2: TCP TLS handshake to 1.1.1.1:443
-	tcpCtx, tcpCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer tcpCancel()
-
-	tcpStart := time.Now()
-	// #nosec G204 -- namespace is validated internal identifier
-	tcpCmd := exec.CommandContext(tcpCtx, "sudo", "ip", "netns", "exec", namespace,
-		"bash", "-c", "echo -n | timeout 3 openssl s_client -connect 1.1.1.1:443 2>/dev/null | grep -q CONNECTED")
-	if tcpErr := tcpCmd.Run(); tcpErr == nil {
-		return true, float64(time.Since(tcpStart).Milliseconds())
-	}
-
-	// Step 3: Raw TCP connect to port 80
-	rawCtx, rawCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer rawCancel()
-
-	rawStart := time.Now()
-	// #nosec G204 -- namespace is validated internal identifier
-	rawCmd := exec.CommandContext(rawCtx, "sudo", "ip", "netns", "exec", namespace,
-		"bash", "-c", "timeout 2 bash -c 'echo > /dev/tcp/1.1.1.1/80' 2>/dev/null")
-	if rawErr := rawCmd.Run(); rawErr == nil {
-		return true, float64(time.Since(rawStart).Milliseconds())
-	}
-
-	return false, 0
+	return GetNSChecker().Check(namespace, "1.1.1.1:443", 3*time.Second)
 }
 
 // checkHandshakeInNamespace checks if WireGuard has a recent handshake (< 3 min)

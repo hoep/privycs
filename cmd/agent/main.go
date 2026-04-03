@@ -335,6 +335,13 @@ func (a *Agent) Stop(ctx context.Context) error {
 
 // main is the entry point for the agent
 func main() {
+	// Sub-command: run as namespace health checker subprocess
+	// Usage: agent --ns-checker (started by agent itself as child process)
+	if len(os.Args) > 1 && os.Args[1] == "--ns-checker" {
+		runNSCheckerSubprocess()
+		return
+	}
+
 	// Print version information
 	version.PrintVersion("Agent")
 	fmt.Println()

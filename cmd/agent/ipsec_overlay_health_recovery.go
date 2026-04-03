@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -321,59 +320,25 @@ func (r *IPSecOverlayHealthRecovery) recoverUnhealthyExits(unhealthyList []ipsec
 	return recoveredCount
 }
 
-// checkConnectivity tests actual end-to-end connectivity by pinging through the VPN tunnel
+// checkConnectivity tests end-to-end connectivity via ns-checker subprocess.
 func (r *IPSecOverlayHealthRecovery) checkConnectivity(exitName string) bool {
 	namespace := IPSecNamespacePrefix + exitName
-
-	// Use 2 second timeout - IPSec can have higher latency
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-
-	// Ping 8.8.8.8 through the VPN tunnel inside the namespace
-	// #nosec G204 -- namespace is validated internal identifier
-	cmd := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "2", "8.8.8.8")
-	err := cmd.Run()
-
-	if err != nil {
-		logger.Debug("IPSec health check ping failed for %s: %v", exitName, err)
+	ok, _ := GetNSChecker().Check(namespace, "8.8.8.8:443", 2*time.Second)
+	if !ok {
+		logger.Debug("IPSec health check failed for %s", exitName)
 		return false
 	}
-
-	logger.Debug("IPSec health check ping succeeded for %s", exitName)
+	logger.Debug("IPSec health check succeeded for %s", exitName)
 	return true
 }
 
-// measureLatency pings 1.1.1.1 through the VPN tunnel and returns latency in milliseconds
+// measureLatency measures tunnel latency via ns-checker subprocess.
 func (r *IPSecOverlayHealthRecovery) measureLatency(exitName string) int {
 	namespace := IPSecNamespacePrefix + exitName
-
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-
-	// #nosec G204 -- namespace is validated internal identifier
-	cmd := exec.CommandContext(ctx, "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
-	output, err := cmd.Output()
-
-	if err != nil {
-		return 0
+	ok, latency := GetNSChecker().Check(namespace, "1.1.1.1:443", 2*time.Second)
+	if ok {
+		return int(latency)
 	}
-
-	// Parse ping output for latency
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
-		if strings.Contains(line, "time=") {
-			parts := strings.Split(line, "time=")
-			if len(parts) > 1 {
-				timeStr := strings.Split(parts[1], " ")[0]
-				timeStr = strings.TrimSuffix(timeStr, "ms")
-				var latency float64
-				if _, err := fmt.Sscanf(timeStr, "%f", &latency); err == nil {
-					return int(latency)
-				}
-			}
-		}
-	}
-
 	return 0
 }
 

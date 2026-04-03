@@ -1,10 +1,10 @@
 package main
 
 import (
-	"os/exec"
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,15 +15,15 @@ import (
 
 // ShieldMetricsCollector collects active overlay client connection data
 type ShieldMetricsCollector struct {
-	agentID         string
-	wsAgent         *WebSocketAgent
-	interval        time.Duration
-	intervalMutex   sync.RWMutex
-	stopCh          chan bool
-	restartCh       chan bool // Signal to restart ticker with new interval
-	stopped         bool
+	agentID               string
+	wsAgent               *WebSocketAgent
+	interval              time.Duration
+	intervalMutex         sync.RWMutex
+	stopCh                chan bool
+	restartCh             chan bool // Signal to restart ticker with new interval
+	stopped               bool
 	namespaceLatencyCache map[string]float64
-	latencyMutex    sync.RWMutex
+	latencyMutex          sync.RWMutex
 }
 
 // ShieldConnectionMetric represents a single overlay client connection
@@ -58,7 +58,7 @@ type ShieldConnectionMetric struct {
 	PacketLoss        float64 `json:"packet_loss"`
 
 	// Routing (gateway determines policy based on exit point selection)
-	RoutingVia    string `json:"routing_via"`
+	RoutingVia string `json:"routing_via"`
 
 	// Status
 	ConnectionStatus    string    `json:"connection_status"`
@@ -98,11 +98,11 @@ type ExitPointInfo struct {
 // NewShieldMetricsCollector creates a new shield metrics collector
 func NewShieldMetricsCollector(agentID string, wsAgent *WebSocketAgent) *ShieldMetricsCollector {
 	return &ShieldMetricsCollector{
-		agentID:  agentID,
-		wsAgent:  wsAgent,
-		interval: 30 * time.Second, // Default, will be updated from Gateway config
-		stopCh:   make(chan bool),
-		restartCh: make(chan bool, 1), // Buffered to avoid blocking
+		agentID:               agentID,
+		wsAgent:               wsAgent,
+		interval:              30 * time.Second, // Default, will be updated from Gateway config
+		stopCh:                make(chan bool),
+		restartCh:             make(chan bool, 1), // Buffered to avoid blocking
 		namespaceLatencyCache: make(map[string]float64),
 	}
 }
@@ -270,7 +270,7 @@ func (c *ShieldMetricsCollector) CollectShieldMetrics(ctx context.Context) ([]*S
 				BandwidthDownMbps: float64(peer.TransferRX) / (1024 * 1024),
 				PacketLoss:        0, // TODO: Implement packet loss calculation
 
-				RoutingVia:    fmt.Sprintf("%s -> %s", iface.Name, exitInfo.ExitPeerName),
+				RoutingVia: fmt.Sprintf("%s -> %s", iface.Name, exitInfo.ExitPeerName),
 
 				ConnectionStatus:    c.determineConnectionStatus(peer),
 				LastHandshake:       peer.LatestHandshake,
@@ -615,36 +615,13 @@ func (c *ShieldMetricsCollector) getNamespaceLatency(ctx context.Context, namesp
 	return latency
 }
 
-// collectNamespaceLatency pings 1.1.1.1 from inside a network namespace to measure VPN tunnel latency
-// This is used for overlay/VPN exit points where the traffic goes through the VPN provider's tunnel
+// collectNamespaceLatency measures VPN tunnel latency via ns-checker subprocess.
 func (c *ShieldMetricsCollector) collectNamespaceLatency(namespace string) float64 {
-	// 800ms context timeout allows for high-latency servers (AU, SA) while keeping collection fast
-	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
-	defer cancel()
-
-	// Ping 1.1.1.1 through the VPN tunnel inside the namespace
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
-	output, err := cmd.Output()
-	if err != nil {
-		return 0.0
+	ok, latency := GetNSChecker().Check(namespace, "1.1.1.1:443", 800*time.Millisecond)
+	if ok {
+		logger.Debug("[ShieldMetrics] Namespace %s latency: %.2f ms", namespace, latency)
+		return latency
 	}
-
-	// Parse ping output for latency
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
-		if strings.Contains(line, "time=") {
-			parts := strings.Split(line, "time=")
-			if len(parts) > 1 {
-				timeStr := strings.Split(parts[1], " ")[0]
-				timeStr = strings.TrimSuffix(timeStr, "ms")
-				if latency, err := strconv.ParseFloat(timeStr, 64); err == nil {
-					logger.Debug("[ShieldMetrics] Namespace %s latency: %.2f ms", namespace, latency)
-					return latency
-				}
-			}
-		}
-	}
-
 	return 0.0
 }
 

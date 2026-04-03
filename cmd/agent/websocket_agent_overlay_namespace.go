@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -270,7 +269,7 @@ func (w *WebSocketAgent) setupVethRoutingByID(namespace string, peerID int, subn
 
 	// Add NAT for namespace traffic - requires sudo
 	natCmd := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
-	_ = natCmd.Run()                                                                                                             // Ignore if already exists
+	_ = natCmd.Run()                                                                                                    // Ignore if already exists
 
 	logger.Info("Setup veth routing: %s (%s) <-> %s (%s), endpoint: %s", veth0, hostIPNoMask, veth1, nsIPNoMask, endpointIP)
 	return nil
@@ -403,7 +402,7 @@ func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName stri
 	// This enables internet connectivity for traffic routed through this overlay exit point
 	// CRITICAL: Must be added even if WireGuard was already running (iptables rules don't persist across reboots)
 	natCmd := execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", interfaceName, "-j", "MASQUERADE") // #nosec G204
-	_ = natCmd.Run()                                                                                                                                        // Ignore error if rule already exists
+	_ = natCmd.Run()                                                                                                                               // Ignore error if rule already exists
 
 	// Add endpoint route AFTER WireGuard starts (wg-quick sets default route via WG)
 	_ = w.addEndpointRouteInNamespace(namespace, interfaceName)
@@ -617,20 +616,14 @@ func (w *WebSocketAgent) overlayNamespaceStatusCommand(args map[string]interface
 		ifOutput, _ := ifCmd.Output()
 		status["interfaces"] = string(ifOutput)
 
-		// CRITICAL: Test actual connectivity with ping through VPN tunnel
-		// This catches cases where interface is UP but VPN server is down/unreachable
-		// Uses 1.5s timeout - responsive but allows for high-latency servers
+		// CRITICAL: Test actual connectivity via ns-checker subprocess
 		if status["wireguard_up"].(bool) {
-			ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-			// #nosec G204 -- namespace is validated internal identifier
-			pingCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
-			if pingCmd.Run() == nil {
+			if ok, _ := GetNSChecker().Check(namespace, "1.1.1.1:443", 2*time.Second); ok {
 				status["connectivity_ok"] = true
 				logger.Debug("Connectivity check passed for %s", peerName)
 			} else {
-				logger.Warning("Connectivity check FAILED for %s - interface up but no ping response", peerName)
+				logger.Warning("Connectivity check FAILED for %s - interface up but no TCP response", peerName)
 			}
-			cancel()
 		}
 	}
 

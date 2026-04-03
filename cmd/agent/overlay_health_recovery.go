@@ -1,9 +1,7 @@
 package main
 
 import (
-	"context"
 	"fmt"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -257,9 +255,9 @@ func (r *OverlayHealthRecovery) syncHealthStatusToGateway() {
 	msg := GatewayMessage{
 		Type: "agent_request",
 		Data: map[string]interface{}{
-			"request_type":      "sync_overlay_health_status",
-			"overlay_status":    syncMsg,
-			"timestamp":         time.Now().Unix(),
+			"request_type":   "sync_overlay_health_status",
+			"overlay_status": syncMsg,
+			"timestamp":      time.Now().Unix(),
 		},
 	}
 
@@ -380,23 +378,12 @@ func (r *OverlayHealthRecovery) recoverUnhealthyNamespaces(unhealthyList []unhea
 // This is more reliable than handshake check because it verifies real data can flow through the tunnel
 func (r *OverlayHealthRecovery) checkConnectivity(peerName string) bool {
 	namespace := namespacePrefix + peerName
-
-	// Use 1.5 second timeout - allows for high-latency servers while keeping health checks responsive
-	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-	defer cancel()
-
-	// Ping 1.1.1.1 (Cloudflare DNS) through the VPN tunnel inside the namespace
-	// This tests actual end-to-end connectivity, not just WireGuard handshake status
-	// #nosec G204 -- namespace is validated internal identifier derived from peerName
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "1.1.1.1")
-	err := cmd.Run()
-
-	if err != nil {
-		logger.Debug("Health check ping failed for %s: %v", peerName, err)
+	ok, _ := GetNSChecker().Check(namespace, "1.1.1.1:443", 2*time.Second)
+	if !ok {
+		logger.Debug("Health check failed for %s", peerName)
 		return false
 	}
-
-	logger.Debug("Health check ping succeeded for %s", peerName)
+	logger.Debug("Health check succeeded for %s", peerName)
 	return true
 }
 

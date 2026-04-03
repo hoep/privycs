@@ -1124,24 +1124,76 @@ func (w *WebSocketAgent) ensureDomainRoutingIPRule(cidr, tableName string) error
 		return fmt.Errorf("ip rule add to %s failed: %v (%s)", cidr, addErr, strings.TrimSpace(string(out)))
 	}
 
+	// Invalidate rule cache after adding
+	domainRoutingRuleCache.mu.Lock()
+	domainRoutingRuleCache.age = time.Time{}
+	domainRoutingRuleCache.mu.Unlock()
+
 	return nil
 }
 
 // domainRoutingIPRuleExists checks if an ip rule exists for a given CIDR and table.
+// Uses a cached snapshot of all ip rules to avoid spawning a process per IP.
 func (w *WebSocketAgent) domainRoutingIPRuleExists(cidr, tableName string) bool {
-	checkCmd := execCommand("ip", "rule", "show", "to", cidr)
-	output, err := checkCmd.Output()
-	if err != nil {
-		return false
-	}
-	// Match with or without /32 suffix (ip rule normalizes /32 away)
+	cache := w.getDomainRoutingRuleCache()
 	bareIP := strings.TrimSuffix(cidr, "/32")
-	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
-		if strings.Contains(line, tableName) && (strings.Contains(line, "to "+cidr) || strings.Contains(line, "to "+bareIP+" ") || strings.HasSuffix(line, "to "+bareIP)) {
-			return true
-		}
+	// Check both forms: "to 1.2.3.4/32" and "to 1.2.3.4" (ip rule normalizes /32 away)
+	return cache[tableName+":"+cidr] || cache[tableName+":"+bareIP]
+}
+
+// domainRoutingRuleCache holds a snapshot of all domain routing ip rules.
+// Refreshed once per sync cycle to avoid spawning hundreds of processes.
+var domainRoutingRuleCache struct {
+	mu    sync.Mutex
+	rules map[string]bool // key: "tableName:cidr"
+	age   time.Time
+}
+
+// getDomainRoutingRuleCache returns a cached set of existing ip rules.
+// Refreshes at most once every 5 seconds (covers one full sync cycle).
+func (w *WebSocketAgent) getDomainRoutingRuleCache() map[string]bool {
+	domainRoutingRuleCache.mu.Lock()
+	defer domainRoutingRuleCache.mu.Unlock()
+
+	if domainRoutingRuleCache.rules != nil && time.Since(domainRoutingRuleCache.age) < 5*time.Second {
+		return domainRoutingRuleCache.rules
 	}
-	return false
+
+	// One process to fetch ALL rules at the domain routing priority
+	listCmd := execCommand("ip", "rule", "show", "priority", strconv.Itoa(domainRoutingRulePriority))
+	output, err := listCmd.Output()
+	if err != nil {
+		// Fallback: return empty cache, individual checks will miss
+		domainRoutingRuleCache.rules = make(map[string]bool)
+		domainRoutingRuleCache.age = time.Now()
+		return domainRoutingRuleCache.rules
+	}
+
+	cache := make(map[string]bool, 2000)
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		// Parse: "750: from all to X.X.X.X lookup tableName"
+		toIdx := strings.Index(line, "to ")
+		lookupIdx := strings.Index(line, "lookup ")
+		if toIdx < 0 || lookupIdx < 0 || lookupIdx <= toIdx {
+			continue
+		}
+		cidr := strings.TrimSpace(line[toIdx+3 : lookupIdx])
+		table := strings.TrimSpace(line[lookupIdx+7:])
+		// Remove any trailing fields after table name
+		if spaceIdx := strings.IndexByte(table, ' '); spaceIdx > 0 {
+			table = table[:spaceIdx]
+		}
+		cache[table+":"+cidr] = true
+	}
+
+	domainRoutingRuleCache.rules = cache
+	domainRoutingRuleCache.age = time.Now()
+	logger.Debug("[DomainRouting] Rule cache refreshed: %d entries", len(cache))
+	return cache
 }
 
 // removeDomainRoutingIPRule removes a single destination-based ip rule
@@ -1151,6 +1203,11 @@ func (w *WebSocketAgent) removeDomainRoutingIPRule(cidr, tableName string) {
 	if out, err := delCmd.CombinedOutput(); err != nil {
 		logger.Debug("Failed to remove ip rule to %s: %v (%s)", cidr, err, strings.TrimSpace(string(out)))
 	}
+
+	// Invalidate rule cache after removal
+	domainRoutingRuleCache.mu.Lock()
+	domainRoutingRuleCache.age = time.Time{}
+	domainRoutingRuleCache.mu.Unlock()
 }
 
 // removeStaleIPRules removes ip rules for CIDRs that are no longer in the sync payload.

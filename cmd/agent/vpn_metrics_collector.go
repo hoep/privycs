@@ -19,13 +19,13 @@ import (
 
 // VPNMetricsCollector collects comprehensive VPN metrics
 type VPNMetricsCollector struct {
-	confPath                  string // /etc/wireguard/
-	lastConfModTime           map[string]time.Time
-	cachedSubnetGWs           map[string]string  // subnet -> gateway IP
-	namespaceLatencies        map[string]float64 // namespace -> latency_ms
-	latencyMutex              sync.RWMutex       // Protects namespaceLatencies
-	lastCompleteCycleID       string             // ID of last complete collection cycle
-	lastCompleteCycleTime     time.Time          // When last complete cycle finished
+	confPath              string // /etc/wireguard/
+	lastConfModTime       map[string]time.Time
+	cachedSubnetGWs       map[string]string  // subnet -> gateway IP
+	namespaceLatencies    map[string]float64 // namespace -> latency_ms
+	latencyMutex          sync.RWMutex       // Protects namespaceLatencies
+	lastCompleteCycleID   string             // ID of last complete collection cycle
+	lastCompleteCycleTime time.Time          // When last complete cycle finished
 }
 
 // LatencyCollectionTimeout is the maximum time to wait for all pings to complete
@@ -642,40 +642,13 @@ func calculatePacketLossForInterface(prefix string) map[string]float64 {
 	return interfacePacketLoss
 }
 
-// pingNamespace pings 1.1.1.1 from inside a network namespace
-// Uses optimized ping command with minimal overhead
-// CRITICAL: Requires sudo because ip netns exec needs root privileges!
+// pingNamespace measures latency via ns-checker subprocess.
 func (v *VPNMetricsCollector) pingNamespace(namespace string) float64 {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-
-	// Use single ping with minimal output parsing (-c 1 = one ping, -W 1 = 1 sec timeout, -q = quiet)
-	// CRITICAL FIX: Must use sudo for ip netns exec commands!
-	// #nosec G204 -- namespace is validated internal identifier
-	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "-q", "1.1.1.1")
-	output, err := cmd.Output()
-	if err != nil {
-		logger.Debug("[VPNMetricsCollector] Ping failed for namespace %s: %v", namespace, err)
-		return 0
+	ok, latency := GetNSChecker().Check(namespace, "1.1.1.1:443", 2*time.Second)
+	if ok {
+		return latency
 	}
-
-	// Parse minimal output: "rtt min/avg/max/mdev = 5.123/5.123/5.123/0.000 ms"
-	lines := strings.Split(string(output), "\n")
-	for _, line := range lines {
-		if strings.Contains(line, "rtt min/avg/max") {
-			// Extract avg value (second number)
-			parts := strings.Split(line, "=")
-			if len(parts) >= 2 {
-				values := strings.Split(strings.TrimSpace(parts[1]), "/")
-				if len(values) >= 2 {
-					if latency, err := strconv.ParseFloat(values[1], 64); err == nil {
-						return latency
-					}
-				}
-			}
-		}
-	}
-
+	logger.Debug("[VPNMetricsCollector] TCP dial failed for namespace %s", namespace)
 	return 0
 }
 
@@ -792,112 +765,33 @@ func (v *VPNMetricsCollector) collectNamespaceLatenciesSync() {
 }
 
 // pingNamespaceWithContext pings with context for timeout support (single namespace fallback)
+// pingNamespaceWithContext measures latency with context timeout support.
 func (v *VPNMetricsCollector) pingNamespaceWithContext(ctx context.Context, namespace string) float64 {
-	pingTimeout := 2 * time.Second
-	deadline, hasDeadline := ctx.Deadline()
-	if hasDeadline {
+	timeout := 2 * time.Second
+	if deadline, ok := ctx.Deadline(); ok {
 		remaining := time.Until(deadline)
-		if remaining < pingTimeout {
-			pingTimeout = remaining
+		if remaining < timeout {
+			timeout = remaining
 		}
 	}
-	if pingTimeout <= 0 {
+	if timeout <= 0 {
 		return -1
 	}
 
-	pingCtx, cancel := context.WithTimeout(ctx, pingTimeout)
-	defer cancel()
-
-	cmd := exec.CommandContext(pingCtx, "sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "1", "-q", "1.1.1.1")
-	output, err := cmd.Output()
-	if err != nil {
-		if ctx.Err() != nil {
-			return -1
-		}
-		return 0
+	ok, latency := GetNSChecker().Check(namespace, "1.1.1.1:443", timeout)
+	if ok {
+		return latency
 	}
-
-	return v.parseRttFromPingOutput(string(output))
-}
-
-// parseRttFromPingOutput extracts avg latency from ping -q output
-func (v *VPNMetricsCollector) parseRttFromPingOutput(output string) float64 {
-	for _, line := range strings.Split(output, "\n") {
-		if strings.Contains(line, "rtt min/avg/max") {
-			parts := strings.Split(line, "=")
-			if len(parts) >= 2 {
-				values := strings.Split(strings.TrimSpace(parts[1]), "/")
-				if len(values) >= 2 {
-					if latency, err := strconv.ParseFloat(values[1], 64); err == nil {
-						return latency
-					}
-				}
-			}
-		}
+	if ctx.Err() != nil {
+		return -1
 	}
 	return 0
 }
 
-// batchPingNamespaces pings all namespaces using ONE sudo call with a shell loop.
-// This eliminates 124 individual sudo process spawns (the #1 CPU cost).
-// Returns map[namespace]latency_ms.
+// batchPingNamespaces measures latency for all namespaces via ns-checker subprocess.
+// Uses BATCH command for parallel execution inside the subprocess.
 func (v *VPNMetricsCollector) batchPingNamespaces(namespaces []string) map[string]float64 {
-	if len(namespaces) == 0 {
-		return nil
-	}
-
-	// Build a shell script that pings ALL namespaces in PARALLEL using background jobs.
-	// Each ping runs as a background process (&), then we wait for all to complete.
-	// This ensures all 124 namespaces are pinged within the timeout, not sequentially.
-	var script strings.Builder
-	script.WriteString("#!/bin/bash\n")
-
-	// Create a temp dir for results (faster than stdout serialization)
-	script.WriteString(`TD=$(mktemp -d);trap "rm -rf $TD" EXIT;`)
-
-	for _, ns := range namespaces {
-		// Each ping runs in background, writes result to temp file
-		script.WriteString(fmt.Sprintf(
-			`(R=$(ip netns exec %s ping -c 1 -W 1 -q 1.1.1.1 2>/dev/null | grep 'rtt min/avg' | cut -d'/' -f5);echo "${R:-FAIL}" > "$TD/%s") &`,
-			ns, ns))
-	}
-
-	// Wait for all background pings, then output results
-	script.WriteString("\nwait\n")
-	for _, ns := range namespaces {
-		script.WriteString(fmt.Sprintf(`echo "%s $(cat "$TD/%s" 2>/dev/null || echo FAIL)";`, ns, ns))
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), LatencyCollectionTimeout)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "sudo", "bash", "-c", script.String())
-	output, err := cmd.Output()
-	if err != nil {
-		logger.Warning("[VPNMetricsCollector] Batch ping failed, falling back: %v", err)
-		return nil // Caller falls back to individual pings
-	}
-
-	results := make(map[string]float64, len(namespaces))
-	for _, line := range strings.Split(string(output), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		parts := strings.Fields(line)
-		if len(parts) != 2 {
-			continue
-		}
-		ns := parts[0]
-		if parts[1] == "FAIL" {
-			results[ns] = 0
-		} else if latency, err := strconv.ParseFloat(parts[1], 64); err == nil {
-			results[ns] = latency
-		} else {
-			results[ns] = 0
-		}
-	}
-	return results
+	return GetNSChecker().BatchCheck(namespaces, "1.1.1.1:443", 2*time.Second)
 }
 
 // parseBytes converts byte string to int64
