@@ -30,13 +30,9 @@ export function generateClientConfig(params) {
     interfaceName = 'wg0'
   } = params
 
-  const isFullTunnel = allowedIPs.some(ip => ip.trim() === '0.0.0.0/0')
-  // Split-tunnel with public IP ranges: CIDRs like 64.0.0.0/2 cover the endpoint IP,
-  // causing a routing loop on Linux. wg-quick handles this for 0.0.0.0/0 but NOT for split CIDRs.
-  const hasSplitPublicRoutes = !isFullTunnel && allowedIPs.some(ip => {
-    const trimmed = ip.trim()
-    return /^\d+\.\d+\.\d+\.\d+\/\d+$/.test(trimmed) && !trimmed.startsWith('10.') && !trimmed.startsWith('172.') && !trimmed.startsWith('192.168.')
-  })
+  // Endpoint route protection: always include when endpoint is a hostname or public IP.
+  // Prevents routing loop when AllowedIPs cover the endpoint (safe to include always).
+  const endpointRouteIP = params.endpointRouteIP || serverEndpoint
 
   let config = '[Interface]\n'
   config += `PrivateKey = ${clientPrivateKey}\n`
@@ -54,11 +50,11 @@ export function generateClientConfig(params) {
     config += `MTU = ${mtu}\n`
   }
 
-  // For Linux split-tunnel configs with public IP ranges: add endpoint route
-  // to prevent routing loop (encrypted WG packets must bypass the tunnel)
-  if (hasSplitPublicRoutes && serverEndpoint) {
-    config += `PostUp = ip route add ${serverEndpoint} $(ip route show default | sed 's/default//') || true\n`
-    config += `PreDown = ip route del ${serverEndpoint} || true\n`
+  // Endpoint route protection: add host route via default gateway to prevent routing loop
+  // when split-tunnel AllowedIPs cover the endpoint IP. Safe to include always.
+  if (endpointRouteIP) {
+    config += `PostUp = ip route add ${endpointRouteIP}/32 $(ip route show default | sed 's/default//') || true\n`
+    config += `PreDown = ip route del ${endpointRouteIP}/32 || true\n`
   }
 
   config += '\n[Peer]\n'

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -51,6 +52,11 @@ type ClientConfigData struct {
 	// Optional settings
 	PersistentKeepalive int `json:"persistent_keepalive"`
 	MTU                 int `json:"mtu,omitempty"`
+
+	// Endpoint route protection: resolved endpoint IP for PostUp host route.
+	// Prevents routing loop when split-tunnel AllowedIPs cover the endpoint IP.
+	// Safe to include always - a /32 host route for the endpoint never hurts.
+	EndpointRouteIP string `json:"endpoint_route_ip,omitempty"`
 }
 
 // handleGetPeerClientConfig returns complete client configuration data
@@ -292,6 +298,10 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	}
 	config.ServerEndpoint = serverEndpoint
 
+	// Resolve endpoint to IP for PostUp host route protection.
+	// This prevents a routing loop when split-tunnel AllowedIPs cover the endpoint.
+	config.EndpointRouteIP = resolveHostnameToIPv4(serverEndpoint)
+
 	// Decrypt private key using agent encryption key (if available)
 	if privateKeyEncrypted != nil && *privateKeyEncrypted != "" {
 		// Try to decrypt with Agent Key first (for keys encrypted by Agent Monitor)
@@ -437,6 +447,37 @@ func determineEndpoint(fqdn, ipv4, ipv6, preference *string) string {
 	}
 
 	// No endpoint found
+	return ""
+}
+
+// resolveHostnameToIPv4 resolves a hostname (without port) to an IPv4 address string.
+// Returns the IP string if already an IP, resolves DNS otherwise.
+// Returns empty string if resolution fails. Used for PostUp endpoint route protection.
+func resolveHostnameToIPv4(host string) string {
+	if host == "" {
+		return ""
+	}
+	// Strip port if accidentally included
+	if idx := strings.LastIndex(host, ":"); idx != -1 {
+		host = host[:idx]
+	}
+	// Already an IP?
+	if ip := net.ParseIP(host); ip != nil {
+		if ip.To4() != nil {
+			return ip.String()
+		}
+		return ""
+	}
+	// Resolve hostname
+	ips, err := net.LookupHost(host)
+	if err != nil || len(ips) == 0 {
+		return ""
+	}
+	for _, ip := range ips {
+		if parsed := net.ParseIP(ip); parsed != nil && parsed.To4() != nil {
+			return ip
+		}
+	}
 	return ""
 }
 

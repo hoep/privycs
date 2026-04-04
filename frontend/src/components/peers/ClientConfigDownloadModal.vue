@@ -468,12 +468,11 @@ const configContent = computed(() => {
 
   const config = configData.value
   const isLinux = selectedPlatform.value === 'linux'
-  const allowedIPs = config.allowed_ips || ''
-  const isFullTunnel = allowedIPs.includes('0.0.0.0/0')
-  // Split-tunnel with public IPs: the calculated CIDRs likely cover the endpoint IP,
-  // causing a routing loop. wg-quick handles this for 0.0.0.0/0 but NOT for split CIDRs.
-  const hasSplitPublicRoutes = !isFullTunnel && /\b(0\.0\.0\.0\/[1-7]|[1-9]\d*\.\d+\.\d+\.\d+\/[1-9])/.test(allowedIPs)
-  const needsEndpointRoute = isLinux && hasSplitPublicRoutes && config.server_endpoint
+  const isMac = selectedPlatform.value === 'macos'
+  // Endpoint route protection: prevents routing loop when AllowedIPs cover the endpoint IP.
+  // Backend provides resolved endpoint IP. Safe to include always (host route never hurts).
+  // Works on Linux and macOS (both use wg-quick with PostUp support).
+  const needsEndpointRoute = (isLinux || isMac) && config.endpoint_route_ip
 
   let content = '[Interface]\n'
   content += `PrivateKey = ${config.peer_private_key}\n`
@@ -494,9 +493,9 @@ const configContent = computed(() => {
   // For Linux split-tunnel configs with public IP ranges: add endpoint route
   // to prevent routing loop (encrypted WG packets must bypass the tunnel)
   if (needsEndpointRoute) {
-    const endpoint = config.server_endpoint
-    content += `PostUp = ip route add ${endpoint} $(ip route show default | sed 's/default//') || true\n`
-    content += `PreDown = ip route del ${endpoint} || true\n`
+    const endpointIP = config.endpoint_route_ip
+    content += `PostUp = ip route add ${endpointIP}/32 $(ip route show default | sed 's/default//') || true\n`
+    content += `PreDown = ip route del ${endpointIP}/32 || true\n`
   }
 
   content += '\n[Peer]\n'
