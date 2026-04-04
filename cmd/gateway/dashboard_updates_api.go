@@ -60,7 +60,7 @@ func (g *Gateway) handleUpdatesSummary(agent *AgentConnection, msg GatewayMessag
 	}
 
 	summary.AgentID = agent.ID
-	summary.AgentName = agent.ID
+	summary.AgentName = g.resolveAgentDisplayName(agent.ID)
 	summary.Online = true
 
 	dashboardUpdatesStore.Lock()
@@ -74,6 +74,9 @@ func (g *Gateway) handleUpdatesSummary(agent *AgentConnection, msg GatewayMessag
 // HandleDashboardUpdates returns update summaries for all agents + gateway
 // GET /api/v1/dashboard/updates
 func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	db := g.dbManager.GetDB()
+
 	// Check if gateway summary needs refresh (hourly)
 	dashboardUpdatesStore.RLock()
 	needsRefresh := dashboardUpdatesStore.gateway == nil ||
@@ -84,29 +87,68 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 		go g.refreshGatewayUpdatesSummary()
 	}
 
-	// Build response
+	// Build response - include ALL known agents, not just those that reported
 	dashboardUpdatesStore.RLock()
-	defer dashboardUpdatesStore.RUnlock()
+	agentSummaries := make(map[string]*DashboardUpdatesSummary)
+	for k, v := range dashboardUpdatesStore.agents {
+		copy := *v
+		agentSummaries[k] = &copy
+	}
+	dashboardUpdatesStore.RUnlock()
 
 	var result []DashboardUpdatesSummary
 
 	// Gateway first
+	dashboardUpdatesStore.RLock()
 	if dashboardUpdatesStore.gateway != nil {
 		gw := *dashboardUpdatesStore.gateway
 		gw.Online = true
 		result = append(result, gw)
 	}
+	dashboardUpdatesStore.RUnlock()
 
-	// All agents
-	for _, summary := range dashboardUpdatesStore.agents {
-		s := *summary
-		// Check if agent is still connected
+	// All known agents from DB (including offline ones)
+	rows, err := db.QueryContext(ctx, `
+		SELECT agent_id, COALESCE(agent_hostname, agent_id) as display_name
+		FROM agent_configurations ORDER BY agent_id
+	`)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var agentID, displayName string
+			if err := rows.Scan(&agentID, &displayName); err != nil {
+				continue
+			}
+			if s, ok := agentSummaries[agentID]; ok {
+				// Has reported data
+				s.AgentName = displayName
+				if agent := g.GetAgentByID(agentID); agent != nil {
+					s.Online = true
+				} else {
+					s.Online = false
+				}
+				result = append(result, *s)
+				delete(agentSummaries, agentID)
+			} else {
+				// No data yet - show as offline placeholder
+				online := g.GetAgentByID(agentID) != nil
+				result = append(result, DashboardUpdatesSummary{
+					AgentID:   agentID,
+					AgentName: displayName,
+					Online:    online,
+				})
+			}
+		}
+	}
+
+	// Any remaining agents not in DB
+	for _, s := range agentSummaries {
 		if agent := g.GetAgentByID(s.AgentID); agent != nil {
 			s.Online = true
 		} else {
 			s.Online = false
 		}
-		result = append(result, s)
+		result = append(result, *s)
 	}
 
 	// Calculate totals
@@ -133,6 +175,17 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 		"total_security": totalSecurity,
 		"total_systems":  len(result),
 	})
+}
+
+// resolveAgentDisplayName looks up the agent hostname from the database
+func (g *Gateway) resolveAgentDisplayName(agentID string) string {
+	db := g.dbManager.GetDB()
+	var name string
+	err := db.QueryRow("SELECT COALESCE(agent_hostname, $1) FROM agent_configurations WHERE agent_id = $1", agentID).Scan(&name)
+	if err != nil {
+		return agentID
+	}
+	return name
 }
 
 // refreshGatewayUpdatesSummary checks the gateway server's own updates

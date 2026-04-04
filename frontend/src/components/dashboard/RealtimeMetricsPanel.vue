@@ -24,7 +24,7 @@
                 <div class="text-xs text-text-secondary font-medium mb-1">CPU</div>
                 <div v-if="currentCpuValue > 0" class="flex items-end space-x-1">
                   <span :class="['text-2xl font-bold', getMetricColorClass('cpu', currentCpuValue) || 'text-text']">
-                    {{ currentCpuValue.toFixed(1) }}
+                    {{ currentCpuValue.toFixed(0) }}
                   </span>
                   <span class="text-sm text-text-secondary mb-0.5">%</span>
                 </div>
@@ -37,7 +37,7 @@
                 <div class="text-xs text-text-secondary font-medium mb-1">Memory</div>
                 <div v-if="currentMemoryValue > 0" class="flex items-end space-x-1">
                   <span :class="['text-2xl font-bold', getMetricColorClass('memory', currentMemoryValue) || 'text-text']">
-                    {{ currentMemoryValue.toFixed(1) }}
+                    {{ currentMemoryValue.toFixed(0) }}
                   </span>
                   <span class="text-sm text-text-secondary mb-0.5">%</span>
                 </div>
@@ -115,7 +115,7 @@
                   <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-2 min-w-0">
                       <div :class="['w-2 h-2 rounded-full flex-shrink-0', sys.online ? 'bg-success-500' : 'bg-text-tertiary']"></div>
-                      <span class="text-xs text-text-secondary truncate">{{ formatAgentName(sys.agent_id) }}</span>
+                      <span class="text-xs text-text-secondary truncate">{{ formatAgentName(sys) }}</span>
                     </div>
                     <div class="flex items-center space-x-2 flex-shrink-0">
                       <!-- System updates count -->
@@ -1115,14 +1115,16 @@ async function fetchUpdatesSummary() {
   }
 }
 
-function formatAgentName(agentId: string): string {
-  if (agentId === 'gateway') return 'Gateway'
-  return agentId.replace('agent-', '').replace('privycs-', '').replace(/-/g, ' ')
+function formatAgentName(sys: any): string {
+  if (sys.agent_id === 'gateway') return 'Gateway'
+  // Use display name from backend if available
+  if (sys.agent_name && sys.agent_name !== sys.agent_id) return sys.agent_name
+  return sys.agent_id.replace('agent-', '').replace('privycs-', '')
 }
 
 function getUpdateRoute(agentId: string): string {
   if (agentId === 'gateway') return '/settings/updates'
-  return `/servers/${agentId}/updates`
+  return `/sites/${agentId}/updates`
 }
 
 function getSecurityTooltip(sys: any): string {
