@@ -104,7 +104,7 @@
           </div>
           <div>
             <!-- Updates Summary -->
-            <div class="space-y-2">
+            <div class="space-y-2 max-h-[200px] overflow-y-auto">
               <template v-if="updatesSummary">
                 <!-- Per-system clickable rows -->
                 <router-link
