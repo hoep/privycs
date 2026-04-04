@@ -449,7 +449,7 @@
                           'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                           server.is_system_agent
                             ? 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900/40 dark:text-secondary-400'
-                            : 'bg-primary-100 text-primary-600 dark:bg-primary-900/40 dark:text-primary-400'
+                            : 'bg-warning-100 text-warning-600 dark:bg-warning-900/40 dark:text-warning-400'
                         ]"
                       >
                         {{ server.is_system_agent ? 'Local' : 'Remote' }}
