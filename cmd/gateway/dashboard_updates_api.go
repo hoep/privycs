@@ -1,0 +1,246 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os/exec"
+	"strings"
+	"sync"
+	"time"
+)
+
+// DashboardUpdatesSummary holds update counts for one system (gateway or agent)
+type DashboardUpdatesSummary struct {
+	AgentID         string `json:"agent_id"`
+	AgentName       string `json:"agent_name"`
+	SystemUpdates   int    `json:"system_updates"`
+	PackageManager  string `json:"package_manager,omitempty"`
+	CrowdSecUpdate  bool   `json:"crowdsec_update"`
+	CrowdSecVersion string `json:"crowdsec_version,omitempty"`
+	SuricataUpdate  bool   `json:"suricata_update"`
+	SuricataVersion string `json:"suricata_version,omitempty"`
+	RulesetStale    bool   `json:"ruleset_stale"`
+	LastChecked     string `json:"last_checked"`
+	Online          bool   `json:"online"`
+}
+
+// dashboardUpdatesStore stores per-agent update summaries
+var dashboardUpdatesStore struct {
+	sync.RWMutex
+	agents map[string]*DashboardUpdatesSummary
+	// Gateway's own summary
+	gateway     *DashboardUpdatesSummary
+	lastGateway time.Time
+}
+
+func init() {
+	dashboardUpdatesStore.agents = make(map[string]*DashboardUpdatesSummary)
+}
+
+// handleUpdatesSummary processes updates_summary messages from agents
+func (g *Gateway) handleUpdatesSummary(agent *AgentConnection, msg GatewayMessage) {
+	summaryRaw, ok := msg.Data["summary"]
+	if !ok {
+		return
+	}
+
+	// Re-marshal and unmarshal to proper struct
+	summaryBytes, err := json.Marshal(summaryRaw)
+	if err != nil {
+		log.Printf("[DASHBOARD-UPDATES] Failed to marshal updates_summary from %s: %v", agent.ID, err)
+		return
+	}
+
+	var summary DashboardUpdatesSummary
+	if err := json.Unmarshal(summaryBytes, &summary); err != nil {
+		log.Printf("[DASHBOARD-UPDATES] Failed to unmarshal updates_summary from %s: %v", agent.ID, err)
+		return
+	}
+
+	summary.AgentID = agent.ID
+	summary.AgentName = agent.ID
+	summary.Online = true
+
+	dashboardUpdatesStore.Lock()
+	dashboardUpdatesStore.agents[agent.ID] = &summary
+	dashboardUpdatesStore.Unlock()
+
+	log.Printf("[DASHBOARD-UPDATES] Stored summary for %s: %d system, crowdsec=%v, suricata=%v",
+		agent.ID, summary.SystemUpdates, summary.CrowdSecUpdate, summary.SuricataUpdate)
+}
+
+// HandleDashboardUpdates returns update summaries for all agents + gateway
+// GET /api/v1/dashboard/updates
+func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request) {
+	// Check if gateway summary needs refresh (hourly)
+	dashboardUpdatesStore.RLock()
+	needsRefresh := dashboardUpdatesStore.gateway == nil ||
+		time.Since(dashboardUpdatesStore.lastGateway) > 1*time.Hour
+	dashboardUpdatesStore.RUnlock()
+
+	if needsRefresh {
+		go g.refreshGatewayUpdatesSummary()
+	}
+
+	// Build response
+	dashboardUpdatesStore.RLock()
+	defer dashboardUpdatesStore.RUnlock()
+
+	var result []DashboardUpdatesSummary
+
+	// Gateway first
+	if dashboardUpdatesStore.gateway != nil {
+		gw := *dashboardUpdatesStore.gateway
+		gw.Online = true
+		result = append(result, gw)
+	}
+
+	// All agents
+	for _, summary := range dashboardUpdatesStore.agents {
+		s := *summary
+		// Check if agent is still connected
+		if agent := g.GetAgentByID(s.AgentID); agent != nil {
+			s.Online = true
+		} else {
+			s.Online = false
+		}
+		result = append(result, s)
+	}
+
+	// Calculate totals
+	totalSystem := 0
+	totalSecurity := 0
+	for _, s := range result {
+		totalSystem += s.SystemUpdates
+		if s.CrowdSecUpdate {
+			totalSecurity++
+		}
+		if s.SuricataUpdate {
+			totalSecurity++
+		}
+		if s.RulesetStale {
+			totalSecurity++
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success":        true,
+		"systems":        result,
+		"total_system":   totalSystem,
+		"total_security": totalSecurity,
+		"total_systems":  len(result),
+	})
+}
+
+// refreshGatewayUpdatesSummary checks the gateway server's own updates
+func (g *Gateway) refreshGatewayUpdatesSummary() {
+	log.Printf("[DASHBOARD-UPDATES] Refreshing gateway update summary")
+
+	summary := &DashboardUpdatesSummary{
+		AgentID:     "gateway",
+		AgentName:   "Gateway Server",
+		LastChecked: time.Now().Format(time.RFC3339),
+		Online:      true,
+	}
+
+	// System updates
+	if _, err := exec.LookPath("apt"); err == nil {
+		summary.PackageManager = "apt"
+		cmd := exec.Command("apt", "list", "--upgradable")
+		output, err := cmd.CombinedOutput()
+		if err == nil {
+			count := 0
+			for _, line := range strings.Split(string(output), "\n") {
+				if strings.Contains(line, "upgradable") {
+					count++
+				}
+			}
+			summary.SystemUpdates = count
+		}
+	}
+
+	// CrowdSec
+	if _, err := exec.LookPath("cscli"); err == nil {
+		cmd := exec.Command("cscli", "version")
+		if output, err := cmd.CombinedOutput(); err == nil {
+			for _, line := range strings.Split(string(output), "\n") {
+				if strings.Contains(line, "version:") {
+					parts := strings.SplitN(line, ":", 2)
+					if len(parts) == 2 {
+						summary.CrowdSecVersion = strings.TrimSpace(parts[1])
+						break
+					}
+				}
+			}
+		}
+		// Check if update available
+		cmd = exec.Command("apt-cache", "policy", "crowdsec")
+		if output, err := cmd.CombinedOutput(); err == nil {
+			var installed, candidate string
+			for _, line := range strings.Split(string(output), "\n") {
+				line = strings.TrimSpace(line)
+				if strings.HasPrefix(line, "Installed:") {
+					installed = strings.TrimSpace(strings.TrimPrefix(line, "Installed:"))
+				}
+				if strings.HasPrefix(line, "Candidate:") {
+					candidate = strings.TrimSpace(strings.TrimPrefix(line, "Candidate:"))
+				}
+			}
+			if installed != "" && candidate != "" && installed != candidate {
+				summary.CrowdSecUpdate = true
+			}
+		}
+	}
+
+	// Suricata
+	if _, err := exec.LookPath("suricata"); err == nil {
+		cmd := exec.Command("suricata", "--build-info")
+		if output, err := cmd.CombinedOutput(); err == nil {
+			for _, line := range strings.Split(string(output), "\n") {
+				if strings.Contains(line, "Suricata version") || strings.HasPrefix(line, "This is Suricata version") {
+					parts := strings.Fields(line)
+					if len(parts) > 0 {
+						summary.SuricataVersion = parts[len(parts)-1]
+					}
+				}
+			}
+		}
+		cmd = exec.Command("apt-cache", "policy", "suricata")
+		if output, err := cmd.CombinedOutput(); err == nil {
+			var installed, candidate string
+			for _, line := range strings.Split(string(output), "\n") {
+				line = strings.TrimSpace(line)
+				if strings.HasPrefix(line, "Installed:") {
+					installed = strings.TrimSpace(strings.TrimPrefix(line, "Installed:"))
+				}
+				if strings.HasPrefix(line, "Candidate:") {
+					candidate = strings.TrimSpace(strings.TrimPrefix(line, "Candidate:"))
+				}
+			}
+			if installed != "" && candidate != "" && installed != candidate {
+				summary.SuricataUpdate = true
+			}
+		}
+		// Check ruleset age
+		info, err := exec.Command("stat", "-c", "%Y", "/var/lib/suricata/rules/suricata.rules").Output()
+		if err == nil {
+			modTimeStr := strings.TrimSpace(string(info))
+			var modTime int64
+			fmt.Sscan(modTimeStr, &modTime)
+			if modTime > 0 && time.Since(time.Unix(modTime, 0)) > 24*time.Hour {
+				summary.RulesetStale = true
+			}
+		}
+	}
+
+	dashboardUpdatesStore.Lock()
+	dashboardUpdatesStore.gateway = summary
+	dashboardUpdatesStore.lastGateway = time.Now()
+	dashboardUpdatesStore.Unlock()
+
+	log.Printf("[DASHBOARD-UPDATES] Gateway summary: %d system, crowdsec=%v, suricata=%v",
+		summary.SystemUpdates, summary.CrowdSecUpdate, summary.SuricataUpdate)
+}

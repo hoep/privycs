@@ -416,6 +416,13 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(systemUpdatesHandler.HandleUpgrade))))).Methods("POST", "OPTIONS")
 
+	// Dashboard Updates Summary API (aggregated update counts for dashboard card)
+	router.HandleFunc("/api/v1/dashboard/updates",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleDashboardUpdates))))).Methods("GET", "OPTIONS")
+
 	// Agent Binary Self-Update API endpoints (admin triggers binary replacement on remote agents)
 	router.HandleFunc("/api/v1/admin/agents/{agentId}/binary-update",
 		authMiddleware.CORSMiddleware(

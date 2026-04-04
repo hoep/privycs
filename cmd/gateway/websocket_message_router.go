@@ -294,6 +294,9 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		go g.handleIPSecClientIPChanged(agent, msg)
 
 	// System Updates Messages (apt package management)
+	case "updates_summary":
+		logger.Debug("Received updates_summary from agent %s", agent.ID)
+		g.handleUpdatesSummary(agent, msg)
 	case "update_check_result":
 		logger.Debug("Received update_check_result from agent %s", agent.ID)
 		g.handleSystemUpdateResult(agent, msg)

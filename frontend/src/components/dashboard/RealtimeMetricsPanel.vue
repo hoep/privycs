@@ -4,7 +4,7 @@
     <div v-if="hasMetrics" class="space-y-8">
 
       <!-- Enhanced Key Metrics Grid - styled like dashboard stat cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
         <!-- System (CPU, Memory, Disk) -->
         <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
           <div class="p-6">
@@ -76,6 +76,92 @@
               />
               <div v-else class="flex items-center justify-center h-[100px] subcard rounded-lg">
                 <span class="text-sm text-text-secondary">Waiting for data...</span>
+              </div>
+            </div>
+          </div>
+          </div>
+        </div>
+
+        <!-- Updates -->
+        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
+          <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center space-x-3">
+              <div class="p-3 bg-warning-600 rounded-xl">
+                <ArrowPathIcon class="w-6 h-6 text-white" />
+              </div>
+              <span class="text-lg font-semibold text-text">Updates</span>
+            </div>
+            <button
+              v-if="!updatesLoading"
+              @click="fetchUpdatesSummary"
+              class="p-1.5 rounded-lg hover:bg-surface-hover transition-colors"
+              title="Refresh"
+            >
+              <ArrowPathIcon class="w-4 h-4 text-text-secondary" />
+            </button>
+            <div v-else class="w-4 h-4 border-2 border-warning-500 border-t-transparent rounded-full animate-spin"></div>
+          </div>
+          <div>
+            <!-- Updates Summary -->
+            <div class="space-y-2">
+              <template v-if="updatesSummary">
+                <!-- Per-system update rows -->
+                <div
+                  v-for="sys in updatesSummary.systems"
+                  :key="sys.agent_id"
+                  class="subcard rounded-lg px-3 py-2"
+                >
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2 min-w-0">
+                      <div :class="['w-2 h-2 rounded-full flex-shrink-0', sys.online ? 'bg-success-500' : 'bg-text-tertiary']"></div>
+                      <span class="text-xs text-text-secondary truncate">{{ formatAgentName(sys.agent_id) }}</span>
+                    </div>
+                    <div class="flex items-center space-x-2 flex-shrink-0">
+                      <!-- System updates count -->
+                      <router-link
+                        :to="getUpdateRoute(sys.agent_id)"
+                        :class="['text-xs font-semibold px-1.5 py-0.5 rounded',
+                          sys.system_updates > 0
+                            ? 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400 hover:bg-warning-200 dark:hover:bg-warning-900/50'
+                            : 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400']"
+                        :title="sys.system_updates + ' system updates'"
+                      >
+                        {{ sys.system_updates }} pkg
+                      </router-link>
+                      <!-- Security updates indicators -->
+                      <span
+                        v-if="sys.crowdsec_update || sys.suricata_update || sys.ruleset_stale"
+                        class="text-xs font-semibold px-1.5 py-0.5 rounded bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-400"
+                        :title="getSecurityTooltip(sys)"
+                      >
+                        sec
+                      </span>
+                      <span
+                        v-else-if="sys.crowdsec_version || sys.suricata_version"
+                        class="text-xs font-semibold px-1.5 py-0.5 rounded bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400"
+                      >
+                        sec
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <!-- Totals row -->
+                <div class="flex items-center justify-between pt-1 px-1">
+                  <span class="text-xs text-text-tertiary">{{ updatesSummary.total_systems }} systems</span>
+                  <div class="flex items-center space-x-3">
+                    <span :class="['text-xs font-medium', updatesSummary.total_system > 0 ? 'text-warning-500' : 'text-success-500']">
+                      {{ updatesSummary.total_system }} pkg
+                    </span>
+                    <span :class="['text-xs font-medium', updatesSummary.total_security > 0 ? 'text-error-500' : 'text-success-500']">
+                      {{ updatesSummary.total_security }} sec
+                    </span>
+                  </div>
+                </div>
+              </template>
+              <div v-else class="flex flex-col items-center justify-center h-[120px] subcard rounded-lg">
+                <ArrowPathIcon class="w-6 h-6 text-text-tertiary mb-2" />
+                <span class="text-xs text-text-secondary">Loading updates...</span>
               </div>
             </div>
           </div>
@@ -301,7 +387,9 @@ import {
   XCircleIcon,
   ClockIcon,
   ArrowUpIcon,
-  ArrowDownIcon
+  ArrowDownIcon,
+  ArrowPathIcon,
+  ServerStackIcon
 } from '@heroicons/vue/24/outline'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -317,6 +405,7 @@ import {
   fetchServerMetricsHistory,
   fetchVPNMetricsHistory
 } from '@/services/metricsHistoryApi'
+import { apiRequest } from '@/config/api'
 import { useChartTheme } from '@/composables/useChartTheme'
 
 // Register ECharts components
@@ -1003,6 +1092,52 @@ watch(isConnected, (connected) => {
   if (connected) {
     showToast('Real-time metrics connected', 'success')
   }
+})
+
+// ============================================================================
+// Updates Summary for Dashboard Card
+// ============================================================================
+
+const updatesSummary = ref<any>(null)
+const updatesLoading = ref(false)
+
+async function fetchUpdatesSummary() {
+  updatesLoading.value = true
+  try {
+    const response = await apiRequest('/api/v1/dashboard/updates')
+    if (response && response.success) {
+      updatesSummary.value = response
+    }
+  } catch (err) {
+    console.warn('[Updates] Failed to fetch updates summary:', err)
+  } finally {
+    updatesLoading.value = false
+  }
+}
+
+function formatAgentName(agentId: string): string {
+  if (agentId === 'gateway') return 'Gateway'
+  return agentId.replace('agent-', '').replace('privycs-', '').replace(/-/g, ' ')
+}
+
+function getUpdateRoute(agentId: string): string {
+  if (agentId === 'gateway') return '/settings/updates'
+  return `/servers/${agentId}/updates`
+}
+
+function getSecurityTooltip(sys: any): string {
+  const parts: string[] = []
+  if (sys.crowdsec_update) parts.push('CrowdSec update available')
+  if (sys.suricata_update) parts.push('Suricata update available')
+  if (sys.ruleset_stale) parts.push('Ruleset older than 24h')
+  return parts.join(', ')
+}
+
+// Fetch on mount and every hour
+onMounted(() => {
+  fetchUpdatesSummary()
+  const updatesTimer = setInterval(fetchUpdatesSummary, 60 * 60 * 1000)
+  onUnmounted(() => clearInterval(updatesTimer))
 })
 </script>
 

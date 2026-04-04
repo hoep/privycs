@@ -163,6 +163,9 @@ func (w *WebSocketAgent) connect() error {
 	// not block the connection flow.
 	go w.postUpdateHealthCheck()
 
+	// Start hourly updates summary collector for dashboard card
+	go w.startUpdatesSummaryCollector()
+
 	logger.Info("DEBUG: connect() COMPLETED successfully")
 	return nil
 }
