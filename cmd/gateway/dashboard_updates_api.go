@@ -9,21 +9,26 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/hoep/privycs/internal/version"
 )
 
 // DashboardUpdatesSummary holds update counts for one system (gateway or agent)
 type DashboardUpdatesSummary struct {
-	AgentID         string `json:"agent_id"`
-	AgentName       string `json:"agent_name"`
-	SystemUpdates   int    `json:"system_updates"`
-	PackageManager  string `json:"package_manager,omitempty"`
-	CrowdSecUpdate  bool   `json:"crowdsec_update"`
-	CrowdSecVersion string `json:"crowdsec_version,omitempty"`
-	SuricataUpdate  bool   `json:"suricata_update"`
-	SuricataVersion string `json:"suricata_version,omitempty"`
-	RulesetStale    bool   `json:"ruleset_stale"`
-	LastChecked     string `json:"last_checked"`
-	Online          bool   `json:"online"`
+	AgentID              string `json:"agent_id"`
+	AgentName            string `json:"agent_name"`
+	SystemUpdates        int    `json:"system_updates"`
+	PackageManager       string `json:"package_manager,omitempty"`
+	CrowdSecUpdate       bool   `json:"crowdsec_update"`
+	CrowdSecVersion      string `json:"crowdsec_version,omitempty"`
+	SuricataUpdate       bool   `json:"suricata_update"`
+	SuricataVersion      string `json:"suricata_version,omitempty"`
+	RulesetStale         bool   `json:"ruleset_stale"`
+	LastChecked          string `json:"last_checked"`
+	Online               bool   `json:"online"`
+	AgentUpdateAvailable bool   `json:"agent_update_available"`
+	AgentVersion         string `json:"agent_version,omitempty"`
+	GatewayVersion       string `json:"gateway_version,omitempty"`
 }
 
 // dashboardUpdatesStore stores per-agent update summaries
@@ -116,20 +121,26 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 	dashboardUpdatesStore.RUnlock()
 
 	// All known agents from DB (including offline ones)
+	gatewayVersion := version.Version
 	rows, err := db.QueryContext(ctx, `
-		SELECT agent_id, COALESCE(agent_hostname, agent_id) as display_name
+		SELECT agent_id, COALESCE(agent_hostname, agent_id) as display_name,
+		       COALESCE(agent_version, '') as agent_version
 		FROM agent_configurations ORDER BY agent_id
 	`)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
-			var agentID, displayName string
-			if err := rows.Scan(&agentID, &displayName); err != nil {
+			var agentID, displayName, agentVer string
+			if err := rows.Scan(&agentID, &displayName, &agentVer); err != nil {
 				continue
 			}
+			agentOutdated := agentVer != "" && agentVer != gatewayVersion
 			if s, ok := agentSummaries[agentID]; ok {
 				// Has reported data
 				s.AgentName = displayName
+				s.AgentVersion = agentVer
+				s.GatewayVersion = gatewayVersion
+				s.AgentUpdateAvailable = agentOutdated
 				if agent := g.GetAgentByID(agentID); agent != nil {
 					s.Online = true
 				} else {
@@ -138,12 +149,15 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 				result = append(result, *s)
 				delete(agentSummaries, agentID)
 			} else {
-				// No data yet - show as offline placeholder
+				// No data yet - show as placeholder
 				online := g.GetAgentByID(agentID) != nil
 				result = append(result, DashboardUpdatesSummary{
-					AgentID:   agentID,
-					AgentName: displayName,
-					Online:    online,
+					AgentID:              agentID,
+					AgentName:            displayName,
+					Online:               online,
+					AgentVersion:         agentVer,
+					GatewayVersion:       gatewayVersion,
+					AgentUpdateAvailable: agentOutdated,
 				})
 			}
 		}
