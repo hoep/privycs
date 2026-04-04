@@ -10,7 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hoep/privycs/internal/version"
+	"os"
+	"path/filepath"
 )
 
 // DashboardUpdatesSummary holds update counts for one system (gateway or agent)
@@ -28,7 +29,7 @@ type DashboardUpdatesSummary struct {
 	Online               bool   `json:"online"`
 	AgentUpdateAvailable bool   `json:"agent_update_available"`
 	AgentVersion         string `json:"agent_version,omitempty"`
-	GatewayVersion       string `json:"gateway_version,omitempty"`
+	LatestAgentVersion   string `json:"latest_agent_version,omitempty"`
 }
 
 // dashboardUpdatesStore stores per-agent update summaries
@@ -121,7 +122,7 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 	dashboardUpdatesStore.RUnlock()
 
 	// All known agents from DB (including offline ones)
-	gatewayVersion := version.Version
+	latestAgentVersion := getLatestAgentVersion()
 	rows, err := db.QueryContext(ctx, `
 		SELECT agent_id, COALESCE(agent_hostname, agent_id) as display_name,
 		       COALESCE(agent_version, '') as agent_version
@@ -134,12 +135,12 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 			if err := rows.Scan(&agentID, &displayName, &agentVer); err != nil {
 				continue
 			}
-			agentOutdated := agentVer != "" && agentVer != gatewayVersion
+			agentOutdated := agentVer != "" && latestAgentVersion != "" && agentVer != latestAgentVersion
 			if s, ok := agentSummaries[agentID]; ok {
 				// Has reported data
 				s.AgentName = displayName
 				s.AgentVersion = agentVer
-				s.GatewayVersion = gatewayVersion
+				s.LatestAgentVersion = latestAgentVersion
 				s.AgentUpdateAvailable = agentOutdated
 				if agent := g.GetAgentByID(agentID); agent != nil {
 					s.Online = true
@@ -156,7 +157,7 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 					AgentName:            displayName,
 					Online:               online,
 					AgentVersion:         agentVer,
-					GatewayVersion:       gatewayVersion,
+					LatestAgentVersion:   latestAgentVersion,
 					AgentUpdateAvailable: agentOutdated,
 				})
 			}
@@ -217,6 +218,25 @@ func (g *Gateway) triggerAgentUpdatesRefresh() {
 		}(agentID)
 	}
 	log.Printf("[DASHBOARD-UPDATES] Triggered refresh on %d connected agents", len(agentIDs))
+}
+
+// getLatestAgentVersion reads the last built agent version from .version-agent file
+func getLatestAgentVersion() string {
+	// Look for .version-agent relative to the binary location
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	baseDir := filepath.Dir(filepath.Dir(exe)) // bin/ -> project root
+	data, err := os.ReadFile(filepath.Join(baseDir, ".version-agent"))
+	if err != nil {
+		// Fallback: try current working directory
+		data, err = os.ReadFile(".version-agent")
+		if err != nil {
+			return ""
+		}
+	}
+	return strings.TrimSpace(string(data))
 }
 
 // gatewayAptVersions returns installed and candidate versions from apt-cache policy for a package

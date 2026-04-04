@@ -133,7 +133,7 @@
                       <div
                         v-if="sys.agent_update_available"
                         class="w-2.5 h-2.5 rounded-full bg-warning-500 animate-pulse"
-                        :title="`Agent update: ${sys.agent_version} → ${sys.gateway_version}`"
+                        :title="`Agent update: ${sys.agent_version} → ${sys.latest_agent_version}`"
                       ></div>
                       <!-- Security issue dot -->
                       <div
@@ -1154,7 +1154,7 @@ function getSecurityTooltip(sys: any): string {
 
 function getUpdateTooltip(sys: any): string {
   const parts: string[] = []
-  if (sys.agent_update_available) parts.push(`Agent: ${sys.agent_version} → ${sys.gateway_version}`)
+  if (sys.agent_update_available) parts.push(`Agent: ${sys.agent_version} → ${sys.latest_agent_version}`)
   if (sys.system_updates > 0) parts.push(`${sys.system_updates} package updates`)
   if (sys.crowdsec_update) parts.push('CrowdSec update')
   if (sys.suricata_update) parts.push('Suricata update')
