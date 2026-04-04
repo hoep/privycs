@@ -205,6 +205,28 @@ func (g *Gateway) triggerAgentUpdatesRefresh() {
 	log.Printf("[DASHBOARD-UPDATES] Triggered refresh on %d connected agents", len(agentIDs))
 }
 
+// gatewayAptVersions returns installed and candidate versions from apt-cache policy for a package
+func gatewayAptVersions(pkg string) (installed, candidate string) {
+	cmd := exec.Command("apt-cache", "policy", pkg)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", ""
+	}
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "Installed:") {
+			v := strings.TrimSpace(strings.TrimPrefix(line, "Installed:"))
+			if v != "(none)" {
+				installed = v
+			}
+		}
+		if strings.HasPrefix(line, "Candidate:") {
+			candidate = strings.TrimSpace(strings.TrimPrefix(line, "Candidate:"))
+		}
+	}
+	return
+}
+
 // resolveAgentDisplayName looks up the agent hostname from the database
 func (g *Gateway) resolveAgentDisplayName(agentID string) string {
 	db := g.dbManager.GetDB()
@@ -243,65 +265,23 @@ func (g *Gateway) refreshGatewayUpdatesSummary() {
 		}
 	}
 
-	// CrowdSec
+	// CrowdSec (use apt-cache for consistent installed vs candidate comparison)
 	if _, err := exec.LookPath("cscli"); err == nil {
-		cmd := exec.Command("cscli", "version")
-		if output, err := cmd.CombinedOutput(); err == nil {
-			for _, line := range strings.Split(string(output), "\n") {
-				if strings.Contains(line, "version:") {
-					parts := strings.SplitN(line, ":", 2)
-					if len(parts) == 2 {
-						summary.CrowdSecVersion = strings.TrimSpace(parts[1])
-						break
-					}
-				}
-			}
-		}
-		// Check if update available
-		cmd = exec.Command("apt-cache", "policy", "crowdsec")
-		if output, err := cmd.CombinedOutput(); err == nil {
-			var installed, candidate string
-			for _, line := range strings.Split(string(output), "\n") {
-				line = strings.TrimSpace(line)
-				if strings.HasPrefix(line, "Installed:") {
-					installed = strings.TrimSpace(strings.TrimPrefix(line, "Installed:"))
-				}
-				if strings.HasPrefix(line, "Candidate:") {
-					candidate = strings.TrimSpace(strings.TrimPrefix(line, "Candidate:"))
-				}
-			}
-			if installed != "" && candidate != "" && installed != candidate {
+		installed, candidate := gatewayAptVersions("crowdsec")
+		if installed != "" {
+			summary.CrowdSecVersion = installed
+			if candidate != "" && candidate != installed {
 				summary.CrowdSecUpdate = true
 			}
 		}
 	}
 
-	// Suricata
+	// Suricata (use apt-cache for consistent installed vs candidate comparison)
 	if _, err := exec.LookPath("suricata"); err == nil {
-		cmd := exec.Command("suricata", "--build-info")
-		if output, err := cmd.CombinedOutput(); err == nil {
-			for _, line := range strings.Split(string(output), "\n") {
-				if strings.Contains(line, "Suricata version") || strings.HasPrefix(line, "This is Suricata version") {
-					parts := strings.Fields(line)
-					if len(parts) > 0 {
-						summary.SuricataVersion = parts[len(parts)-1]
-					}
-				}
-			}
-		}
-		cmd = exec.Command("apt-cache", "policy", "suricata")
-		if output, err := cmd.CombinedOutput(); err == nil {
-			var installed, candidate string
-			for _, line := range strings.Split(string(output), "\n") {
-				line = strings.TrimSpace(line)
-				if strings.HasPrefix(line, "Installed:") {
-					installed = strings.TrimSpace(strings.TrimPrefix(line, "Installed:"))
-				}
-				if strings.HasPrefix(line, "Candidate:") {
-					candidate = strings.TrimSpace(strings.TrimPrefix(line, "Candidate:"))
-				}
-			}
-			if installed != "" && candidate != "" && installed != candidate {
+		installed, candidate := gatewayAptVersions("suricata")
+		if installed != "" {
+			summary.SuricataVersion = installed
+			if candidate != "" && candidate != installed {
 				summary.SuricataUpdate = true
 			}
 		}

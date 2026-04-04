@@ -66,25 +66,27 @@ func (w *WebSocketAgent) collectAndSendUpdatesSummary() {
 		logger.Info("[UPDATES] System updates available: %d (%s)", count, pm)
 	}
 
-	// 2. CrowdSec update check
+	// 2. CrowdSec update check (use apt-cache for consistent version comparison)
 	if isCrowdSecInstalled() {
-		current := getCrowdSecVersion()
-		summary.CrowdSecVersion = current
-		available := checkCrowdSecAvailableVersion()
-		if available != "" && available != current {
-			summary.CrowdSecUpdate = true
-			logger.Info("[UPDATES] CrowdSec update available: %s -> %s", current, available)
+		installed, candidate := getAptInstalledAndCandidate("crowdsec")
+		if installed != "" {
+			summary.CrowdSecVersion = installed
+			if candidate != "" && candidate != installed {
+				summary.CrowdSecUpdate = true
+				logger.Info("[UPDATES] CrowdSec update available: %s -> %s", installed, candidate)
+			}
 		}
 	}
 
-	// 3. Suricata update check
+	// 3. Suricata update check (use apt-cache for consistent version comparison)
 	if isSuricataInstalled() {
-		current := getSuricataVersion()
-		summary.SuricataVersion = current
-		available := checkSuricataAvailableVersion()
-		if available != "" && available != current {
-			summary.SuricataUpdate = true
-			logger.Info("[UPDATES] Suricata update available: %s -> %s", current, available)
+		installed, candidate := getAptInstalledAndCandidate("suricata")
+		if installed != "" {
+			summary.SuricataVersion = installed
+			if candidate != "" && candidate != installed {
+				summary.SuricataUpdate = true
+				logger.Info("[UPDATES] Suricata update available: %s -> %s", installed, candidate)
+			}
 		}
 		// Check ruleset age
 		summary.RulesetStale = isSuricataRulesetStale()
@@ -150,30 +152,27 @@ func countAvailableUpdates(pm PackageManager) int {
 	}
 }
 
-// checkCrowdSecAvailableVersion checks apt-cache for available version
-func checkCrowdSecAvailableVersion() string {
-	cmd := exec.Command("apt-cache", "policy", "crowdsec")
+// getAptInstalledAndCandidate returns installed and candidate versions from apt-cache policy
+// This ensures consistent comparison (both from apt, same format)
+func getAptInstalledAndCandidate(pkg string) (installed, candidate string) {
+	cmd := exec.Command("apt-cache", "policy", pkg)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return ""
-	}
-	return parseAvailableVersionFromApt(string(output))
-}
-
-// checkSuricataAvailableVersion checks apt-cache for available version
-func checkSuricataAvailableVersion() string {
-	cmd := exec.Command("apt-cache", "policy", "suricata")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return ""
+		return "", ""
 	}
 	for _, line := range strings.Split(string(output), "\n") {
 		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "Installed:") {
+			v := strings.TrimSpace(strings.TrimPrefix(line, "Installed:"))
+			if v != "(none)" {
+				installed = v
+			}
+		}
 		if strings.HasPrefix(line, "Candidate:") {
-			return strings.TrimSpace(strings.TrimPrefix(line, "Candidate:"))
+			candidate = strings.TrimSpace(strings.TrimPrefix(line, "Candidate:"))
 		}
 	}
-	return ""
+	return
 }
 
 // isSuricataRulesetStale checks if rules are older than 24 hours
