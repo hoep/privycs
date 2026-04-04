@@ -1102,6 +1102,19 @@ async function fetchUpdatesSummary(forceRefresh = false) {
     if (response && response.success) {
       updatesSummary.value = response
     }
+    // On force refresh, agents check async - re-fetch after delay to get their results
+    if (forceRefresh) {
+      setTimeout(async () => {
+        try {
+          const updated = await apiRequest('/api/v1/dashboard/updates')
+          if (updated && updated.success) {
+            updatesSummary.value = updated
+          }
+        } catch (_) { /* ignore */ }
+        updatesLoading.value = false
+      }, 8000)
+      return
+    }
   } catch (err) {
     console.warn('[Updates] Failed to fetch updates summary:', err)
   } finally {

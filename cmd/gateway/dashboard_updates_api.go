@@ -90,6 +90,11 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 		g.refreshGatewayUpdatesSummary()
 	}
 
+	// On force refresh, also trigger all connected agents to re-check
+	if forceRefresh {
+		g.triggerAgentUpdatesRefresh()
+	}
+
 	// Build response - include ALL known agents, not just those that reported
 	dashboardUpdatesStore.RLock()
 	agentSummaries := make(map[string]*DashboardUpdatesSummary)
@@ -178,6 +183,26 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 		"total_security": totalSecurity,
 		"total_systems":  len(result),
 	})
+}
+
+// triggerAgentUpdatesRefresh sends refresh_updates_summary command to all connected agents
+func (g *Gateway) triggerAgentUpdatesRefresh() {
+	g.agentsMutex.RLock()
+	agentIDs := make([]string, 0, len(g.agents))
+	for id := range g.agents {
+		agentIDs = append(agentIDs, id)
+	}
+	g.agentsMutex.RUnlock()
+
+	for _, agentID := range agentIDs {
+		go func(id string) {
+			_, err := g.SendCommandAndWait(id, "refresh_updates_summary", nil, 60*time.Second)
+			if err != nil {
+				log.Printf("[DASHBOARD-UPDATES] Failed to trigger refresh on %s: %v", id, err)
+			}
+		}(agentID)
+	}
+	log.Printf("[DASHBOARD-UPDATES] Triggered refresh on %d connected agents", len(agentIDs))
 }
 
 // resolveAgentDisplayName looks up the agent hostname from the database
