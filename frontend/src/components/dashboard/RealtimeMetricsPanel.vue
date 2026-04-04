@@ -106,57 +106,39 @@
             <!-- Updates Summary -->
             <div class="space-y-2">
               <template v-if="updatesSummary">
-                <!-- Per-system update rows -->
-                <div
+                <!-- Per-system clickable rows -->
+                <router-link
                   v-for="sys in updatesSummary.systems"
                   :key="sys.agent_id"
-                  class="subcard rounded-lg px-3 py-2"
+                  :to="getUpdateRoute(sys.agent_id)"
+                  class="subcard rounded-lg px-3 py-2.5 block hover:bg-surface-hover transition-colors cursor-pointer"
                 >
                   <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-2 min-w-0">
                       <div :class="['w-2 h-2 rounded-full flex-shrink-0', sys.online ? 'bg-success-500' : 'bg-text-tertiary']"></div>
-                      <span class="text-xs text-text-secondary truncate">{{ formatAgentName(sys) }}</span>
+                      <span class="text-xs font-medium text-text truncate">{{ formatAgentName(sys) }}</span>
                     </div>
-                    <div class="flex items-center space-x-2 flex-shrink-0">
-                      <!-- System updates count -->
-                      <router-link
-                        :to="getUpdateRoute(sys.agent_id)"
-                        :class="['text-xs font-semibold px-1.5 py-0.5 rounded',
-                          sys.system_updates > 0
-                            ? 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400 hover:bg-warning-200 dark:hover:bg-warning-900/50'
+                    <div class="flex items-center space-x-1.5 flex-shrink-0">
+                      <!-- Update count badge -->
+                      <span
+                        :class="['text-xs font-bold px-2 py-0.5 rounded-full',
+                          getTotalUpdates(sys) > 0
+                            ? 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400'
                             : 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400']"
-                        :title="sys.system_updates + ' system updates'"
+                        :title="getUpdateTooltip(sys)"
                       >
-                        {{ sys.system_updates }} pkg
-                      </router-link>
-                      <!-- Security updates indicators -->
-                      <span
-                        v-if="sys.crowdsec_update || sys.suricata_update || sys.ruleset_stale"
-                        class="text-xs font-semibold px-1.5 py-0.5 rounded bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-400"
-                        :title="getSecurityTooltip(sys)"
-                      >
-                        sec
-                      </span>
-                      <span
-                        v-else-if="sys.crowdsec_version || sys.suricata_version"
-                        class="text-xs font-semibold px-1.5 py-0.5 rounded bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400"
-                      >
-                        sec
+                        {{ getTotalUpdates(sys) }}
                       </span>
                     </div>
                   </div>
-                </div>
+                </router-link>
                 <!-- Totals row -->
                 <div class="flex items-center justify-between pt-1 px-1">
                   <span class="text-xs text-text-tertiary">{{ updatesSummary.total_systems }} systems</span>
-                  <div class="flex items-center space-x-3">
-                    <span :class="['text-xs font-medium', updatesSummary.total_system > 0 ? 'text-warning-500' : 'text-success-500']">
-                      {{ updatesSummary.total_system }} pkg
-                    </span>
-                    <span :class="['text-xs font-medium', updatesSummary.total_security > 0 ? 'text-error-500' : 'text-success-500']">
-                      {{ updatesSummary.total_security }} sec
-                    </span>
-                  </div>
+                  <span :class="['text-xs font-semibold',
+                    (updatesSummary.total_system + updatesSummary.total_security) > 0 ? 'text-warning-500' : 'text-success-500']">
+                    {{ updatesSummary.total_system + updatesSummary.total_security }} updates
+                  </span>
                 </div>
               </template>
               <div v-else class="flex flex-col items-center justify-center h-[120px] subcard rounded-lg">
@@ -388,8 +370,7 @@ import {
   ClockIcon,
   ArrowUpIcon,
   ArrowDownIcon,
-  ArrowPathIcon,
-  ServerStackIcon
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -1127,11 +1108,21 @@ function getUpdateRoute(agentId: string): string {
   return `/sites/${agentId}/updates`
 }
 
-function getSecurityTooltip(sys: any): string {
+function getTotalUpdates(sys: any): number {
+  let count = sys.system_updates || 0
+  if (sys.crowdsec_update) count++
+  if (sys.suricata_update) count++
+  if (sys.ruleset_stale) count++
+  return count
+}
+
+function getUpdateTooltip(sys: any): string {
   const parts: string[] = []
-  if (sys.crowdsec_update) parts.push('CrowdSec update available')
-  if (sys.suricata_update) parts.push('Suricata update available')
-  if (sys.ruleset_stale) parts.push('Ruleset older than 24h')
+  if (sys.system_updates > 0) parts.push(`${sys.system_updates} package updates`)
+  if (sys.crowdsec_update) parts.push('CrowdSec update')
+  if (sys.suricata_update) parts.push('Suricata update')
+  if (sys.ruleset_stale) parts.push('Ruleset stale (>24h)')
+  if (parts.length === 0) parts.push('Up to date')
   return parts.join(', ')
 }
 

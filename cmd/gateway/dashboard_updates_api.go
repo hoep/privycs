@@ -84,7 +84,8 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 	dashboardUpdatesStore.RUnlock()
 
 	if needsRefresh {
-		go g.refreshGatewayUpdatesSummary()
+		// Run synchronously on first call so dashboard has data immediately
+		g.refreshGatewayUpdatesSummary()
 	}
 
 	// Build response - include ALL known agents, not just those that reported
