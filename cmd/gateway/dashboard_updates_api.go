@@ -77,14 +77,16 @@ func (g *Gateway) HandleDashboardUpdates(w http.ResponseWriter, r *http.Request)
 	ctx := r.Context()
 	db := g.dbManager.GetDB()
 
-	// Check if gateway summary needs refresh (hourly)
+	// Force refresh if ?refresh=true query param, otherwise check hourly cache
+	forceRefresh := r.URL.Query().Get("refresh") == "true"
+
 	dashboardUpdatesStore.RLock()
 	needsRefresh := dashboardUpdatesStore.gateway == nil ||
-		time.Since(dashboardUpdatesStore.lastGateway) > 1*time.Hour
+		time.Since(dashboardUpdatesStore.lastGateway) > 1*time.Hour ||
+		forceRefresh
 	dashboardUpdatesStore.RUnlock()
 
 	if needsRefresh {
-		// Run synchronously on first call so dashboard has data immediately
 		g.refreshGatewayUpdatesSummary()
 	}
 

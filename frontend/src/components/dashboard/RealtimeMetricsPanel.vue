@@ -94,7 +94,7 @@
             </div>
             <button
               v-if="!updatesLoading"
-              @click="fetchUpdatesSummary"
+              @click="fetchUpdatesSummary(true)"
               class="p-1.5 rounded-lg hover:bg-surface-hover transition-colors"
               title="Refresh"
             >
@@ -112,6 +112,7 @@
                   :key="sys.agent_id"
                   :to="getUpdateRoute(sys.agent_id)"
                   class="subcard rounded-lg px-3 py-2.5 block hover:bg-surface-hover transition-colors cursor-pointer"
+                  :title="getUpdateTooltip(sys)"
                 >
                   <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-2 min-w-0">
@@ -119,26 +120,37 @@
                       <span class="text-xs font-medium text-text truncate">{{ formatAgentName(sys) }}</span>
                     </div>
                     <div class="flex items-center space-x-1.5 flex-shrink-0">
-                      <!-- Update count badge -->
+                      <!-- Package updates count -->
                       <span
                         :class="['text-xs font-bold px-2 py-0.5 rounded-full',
-                          getTotalUpdates(sys) > 0
+                          sys.system_updates > 0
                             ? 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400'
                             : 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400']"
-                        :title="getUpdateTooltip(sys)"
                       >
-                        {{ getTotalUpdates(sys) }}
+                        {{ sys.system_updates }}
                       </span>
+                      <!-- Security issue dot -->
+                      <div
+                        v-if="hasSecurityUpdates(sys)"
+                        class="w-2.5 h-2.5 rounded-full bg-error-500"
+                        :title="getSecurityTooltip(sys)"
+                      ></div>
                     </div>
                   </div>
                 </router-link>
                 <!-- Totals row -->
                 <div class="flex items-center justify-between pt-1 px-1">
                   <span class="text-xs text-text-tertiary">{{ updatesSummary.total_systems }} systems</span>
-                  <span :class="['text-xs font-semibold',
-                    (updatesSummary.total_system + updatesSummary.total_security) > 0 ? 'text-warning-500' : 'text-success-500']">
-                    {{ updatesSummary.total_system + updatesSummary.total_security }} updates
-                  </span>
+                  <div class="flex items-center space-x-2">
+                    <span :class="['text-xs font-semibold',
+                      updatesSummary.total_system > 0 ? 'text-warning-500' : 'text-success-500']">
+                      {{ updatesSummary.total_system }} pkg
+                    </span>
+                    <div v-if="updatesSummary.total_security > 0" class="flex items-center space-x-1">
+                      <div class="w-2 h-2 rounded-full bg-error-500"></div>
+                      <span class="text-xs font-semibold text-error-500">{{ updatesSummary.total_security }}</span>
+                    </div>
+                  </div>
                 </div>
               </template>
               <div v-else class="flex flex-col items-center justify-center h-[120px] subcard rounded-lg">
@@ -1082,10 +1094,11 @@ watch(isConnected, (connected) => {
 const updatesSummary = ref<any>(null)
 const updatesLoading = ref(false)
 
-async function fetchUpdatesSummary() {
+async function fetchUpdatesSummary(forceRefresh = false) {
   updatesLoading.value = true
   try {
-    const response = await apiRequest('/api/v1/dashboard/updates')
+    const url = forceRefresh ? '/api/v1/dashboard/updates?refresh=true' : '/api/v1/dashboard/updates'
+    const response = await apiRequest(url)
     if (response && response.success) {
       updatesSummary.value = response
     }
@@ -1108,12 +1121,16 @@ function getUpdateRoute(agentId: string): string {
   return `/sites/${agentId}/updates`
 }
 
-function getTotalUpdates(sys: any): number {
-  let count = sys.system_updates || 0
-  if (sys.crowdsec_update) count++
-  if (sys.suricata_update) count++
-  if (sys.ruleset_stale) count++
-  return count
+function hasSecurityUpdates(sys: any): boolean {
+  return sys.crowdsec_update || sys.suricata_update || sys.ruleset_stale
+}
+
+function getSecurityTooltip(sys: any): string {
+  const parts: string[] = []
+  if (sys.crowdsec_update) parts.push('CrowdSec update')
+  if (sys.suricata_update) parts.push('Suricata update')
+  if (sys.ruleset_stale) parts.push('Ruleset stale (>24h)')
+  return parts.join(', ')
 }
 
 function getUpdateTooltip(sys: any): string {
@@ -1121,9 +1138,9 @@ function getUpdateTooltip(sys: any): string {
   if (sys.system_updates > 0) parts.push(`${sys.system_updates} package updates`)
   if (sys.crowdsec_update) parts.push('CrowdSec update')
   if (sys.suricata_update) parts.push('Suricata update')
-  if (sys.ruleset_stale) parts.push('Ruleset stale (>24h)')
+  if (sys.ruleset_stale) parts.push('Ruleset stale')
   if (parts.length === 0) parts.push('Up to date')
-  return parts.join(', ')
+  return parts.join(' | ')
 }
 
 // Fetch on mount and every hour
