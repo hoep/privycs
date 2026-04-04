@@ -132,7 +132,7 @@
                       <!-- Agent binary update dot -->
                       <div
                         v-if="sys.agent_update_available"
-                        class="w-2.5 h-2.5 rounded-full bg-primary-500 animate-pulse"
+                        class="w-2.5 h-2.5 rounded-full bg-warning-500 animate-pulse"
                         :title="`Agent update: ${sys.agent_version} → ${sys.gateway_version}`"
                       ></div>
                       <!-- Security issue dot -->
