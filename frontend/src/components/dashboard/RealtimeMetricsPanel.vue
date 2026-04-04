@@ -4,8 +4,8 @@
     <div v-if="hasMetrics" class="space-y-8">
 
       <!-- Enhanced Key Metrics Grid - styled like dashboard stat cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-        <!-- CPU & Memory Usage Combined -->
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <!-- System (CPU, Memory, Disk) -->
         <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
           <div class="p-6">
           <div class="flex items-center justify-between mb-4">
@@ -13,12 +13,12 @@
               <div class="p-3 bg-primary-600 rounded-xl">
                 <CpuChipIcon class="w-6 h-6 text-white" />
               </div>
-              <span class="text-lg font-semibold text-text">CPU & Memory</span>
+              <span class="text-lg font-semibold text-text">System</span>
             </div>
           </div>
           <div>
-            <!-- CPU & Memory Values Row -->
-            <div class="grid grid-cols-2 gap-3 mb-3">
+            <!-- CPU, Memory & Disk Values Row -->
+            <div class="grid grid-cols-3 gap-3 mb-3">
               <!-- CPU Value -->
               <div class="subcard rounded-lg px-3 py-2">
                 <div class="text-xs text-text-secondary font-medium mb-1">CPU</div>
@@ -45,6 +45,19 @@
                   <div class="w-4 h-4 border-2 border-success-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
               </div>
+              <!-- Disk Value -->
+              <div class="subcard rounded-lg px-3 py-2">
+                <div class="text-xs text-text-secondary font-medium mb-1">Disk</div>
+                <div v-if="currentDiskValue > 0" class="flex items-end space-x-1">
+                  <span :class="['text-2xl font-bold', getMetricColorClass('disk', currentDiskValue) || 'text-text']">
+                    {{ currentDiskValue.toFixed(0) }}
+                  </span>
+                  <span class="text-sm text-text-secondary mb-0.5">%</span>
+                </div>
+                <div v-else class="flex items-center justify-center h-8">
+                  <div class="w-4 h-4 border-2 border-warning-500 border-t-transparent rounded-full animate-spin"></div>
+                </div>
+              </div>
             </div>
             <!-- Combined CPU & Memory Chart -->
             <div class="mt-2">
@@ -63,42 +76,6 @@
               />
               <div v-else class="flex items-center justify-center h-[100px] subcard rounded-lg">
                 <span class="text-sm text-text-secondary">Waiting for data...</span>
-              </div>
-            </div>
-          </div>
-          </div>
-        </div>
-
-        <!-- Harddisk Usage -->
-        <div class="group card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
-          <div class="p-6">
-          <div class="flex items-center justify-between mb-4">
-            <div class="flex items-center space-x-3">
-              <div class="p-3 bg-success-600 rounded-xl">
-                <ServerIcon class="w-6 h-6 text-white" />
-              </div>
-              <span class="text-lg font-semibold text-text">Harddisk Usage</span>
-            </div>
-          </div>
-          <div>
-            <div class="mt-2">
-              <v-chart
-                v-if="currentDiskValue > 0"
-                :option="diskGaugeOption"
-                :theme="currentTheme"
-                :autoresize="true"
-                style="height: 150px;"
-                class="subcard rounded-t-lg"
-              />
-              <div v-else class="flex items-center justify-center h-[150px] subcard rounded-t-lg">
-                <div class="w-8 h-8 border-2 border-success-500 border-t-transparent rounded-full animate-spin"></div>
-              </div>
-              <!-- Used/Total Display - increased padding for better spacing -->
-              <div class="subcard rounded-b-lg px-4 py-4 mt-3 text-center border-t border-border">
-                <div class="flex items-center justify-center space-x-2">
-                  <ServerIcon class="w-4 h-4 text-success-500" />
-                  <span class="text-sm font-semibold text-text">{{ diskUsedFormatted }} / {{ diskTotalFormatted }}</span>
-                </div>
               </div>
             </div>
           </div>
@@ -317,7 +294,6 @@
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import {
   CpuChipIcon,
-  ServerIcon,
   GlobeAltIcon,
   ShieldCheckIcon,
   ExclamationTriangleIcon,
