@@ -443,20 +443,24 @@
                       <h4 class="text-lg font-semibold text-text">
                         {{ server.name }}
                       </h4>
-                      <!-- System Agent "Local" Badge -->
+                      <!-- Local/Remote Badge -->
                       <span
-                        v-if="server.is_system_agent"
-                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary-100 text-secondary-800 dark:bg-secondary-900 dark:text-secondary-200"
+                        :class="[
+                          'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
+                          server.is_system_agent
+                            ? 'bg-secondary-100 text-secondary-600 dark:bg-secondary-900/40 dark:text-secondary-400'
+                            : 'bg-primary-100 text-primary-600 dark:bg-primary-900/40 dark:text-primary-400'
+                        ]"
                       >
-                        Local
+                        {{ server.is_system_agent ? 'Local' : 'Remote' }}
                       </span>
                       <!-- Online/Offline Status Badge -->
                       <span
                         :class="[
                           'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
                           server.status === 'online'
-                            ? 'bg-success-100 text-success-800 dark:bg-success-900 dark:text-success-200'
-                            : 'bg-error-100 text-error-800 dark:bg-error-900 dark:text-error-200'
+                            ? 'bg-success-100 text-success-600 dark:bg-success-900/40 dark:text-success-400'
+                            : 'bg-error-100 text-error-600 dark:bg-error-900/40 dark:text-error-400'
                         ]"
                       >
                         {{ server.status }}
