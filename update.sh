@@ -95,26 +95,30 @@ echo -e "${NC}"
 # --- Show current versions ---
 log_step "Current Versions"
 
+CURRENT_GW_VER=""
 if [ -f "$PRIVYCS_HOME/bin/gateway" ]; then
-    CURRENT_GW=$("$PRIVYCS_HOME/bin/gateway" --version 2>/dev/null | head -1 || echo "unknown")
-    log_info "Gateway: $CURRENT_GW"
+    CURRENT_GW_VER=$("$PRIVYCS_HOME/bin/gateway" --version 2>/dev/null | grep -oP '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "")
+    CURRENT_GW_BUILD=$("$PRIVYCS_HOME/bin/gateway" --version 2>/dev/null | grep -oP 'Build:\s*\K[0-9]+' || echo "")
+    log_info "Gateway: v${CURRENT_GW_VER:-unknown}${CURRENT_GW_BUILD:+ (Build #$CURRENT_GW_BUILD)}"
 else
     log_warn "Gateway binary not found"
 fi
 
+CURRENT_AG_VER=""
 if [ -f "$PRIVYCS_HOME/bin/agent" ]; then
-    CURRENT_AG=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | head -1 || echo "unknown")
-    log_info "Agent: $CURRENT_AG"
+    CURRENT_AG_VER=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | grep -oP '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "")
+    CURRENT_AG_BUILD=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | grep -oP 'Build:\s*\K[0-9]+' || echo "")
+    log_info "Agent:   v${CURRENT_AG_VER:-unknown}${CURRENT_AG_BUILD:+ (Build #$CURRENT_AG_BUILD)}"
 else
     log_warn "Agent binary not found"
 fi
 
 if command -v privycs-connect >/dev/null 2>&1; then
-    CURRENT_PC=$(privycs-connect --version 2>/dev/null | head -1 || echo "unknown")
-    log_info "Connect: $CURRENT_PC"
+    CURRENT_PC=$("privycs-connect" --version 2>/dev/null | grep -oP '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "unknown")
+    log_info "Connect: v${CURRENT_PC}"
 elif [ -f "$PRIVYCS_HOME/bin/privycs-connect" ]; then
-    CURRENT_PC=$("$PRIVYCS_HOME/bin/privycs-connect" --version 2>/dev/null | head -1 || echo "unknown")
-    log_info "Connect: $CURRENT_PC"
+    CURRENT_PC=$("$PRIVYCS_HOME/bin/privycs-connect" --version 2>/dev/null | grep -oP '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "unknown")
+    log_info "Connect: v${CURRENT_PC}"
 fi
 
 # --- Check available version ---
@@ -128,11 +132,9 @@ else
 fi
 
 echo ""
-if [ -n "$AVAILABLE_VERSION" ] && [ -n "$CURRENT_GW" ]; then
-    # Extract version number from gateway --version output (e.g. "Privycs Gateway v0.7.7.120 build 1965 ...")
-    INSTALLED_VER=$(echo "$CURRENT_GW" | grep -oP 'v\K[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' || echo "")
-    if [ "$INSTALLED_VER" = "$AVAILABLE_VERSION" ]; then
-        log_ok "Already on latest version (v${INSTALLED_VER})"
+if [ -n "$AVAILABLE_VERSION" ] && [ -n "$CURRENT_GW_VER" ]; then
+    if [ "$CURRENT_GW_VER" = "$AVAILABLE_VERSION" ]; then
+        log_ok "Already on latest version (v${CURRENT_GW_VER})"
         echo ""
         read -p "Continue anyway? [y/N] " -n 1 -r
         echo ""
@@ -141,7 +143,7 @@ if [ -n "$AVAILABLE_VERSION" ] && [ -n "$CURRENT_GW" ]; then
             exit 0
         fi
     else
-        log_info "Updating: v${INSTALLED_VER:-unknown} -> v${AVAILABLE_VERSION}"
+        log_info "Updating: v${CURRENT_GW_VER} -> v${AVAILABLE_VERSION}"
     fi
 fi
 
