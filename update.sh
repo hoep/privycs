@@ -11,7 +11,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.0.1"
+UPDATE_SCRIPT_VERSION="1.1.0"
 
 set -e
 
@@ -115,6 +115,34 @@ if command -v privycs-connect >/dev/null 2>&1; then
 elif [ -f "$PRIVYCS_HOME/bin/privycs-connect" ]; then
     CURRENT_PC=$("$PRIVYCS_HOME/bin/privycs-connect" --version 2>/dev/null | head -1 || echo "unknown")
     log_info "Connect: $CURRENT_PC"
+fi
+
+# --- Check available version ---
+log_step "Available Version"
+
+AVAILABLE_VERSION=$(curl -fsSL $CURL_AUTH "$DOWNLOAD_BASE/version.txt" 2>/dev/null || echo "")
+if [ -n "$AVAILABLE_VERSION" ]; then
+    log_info "Latest available: ${GREEN}v${AVAILABLE_VERSION}${NC}"
+else
+    log_warn "Could not determine available version (will download latest)"
+fi
+
+echo ""
+if [ -n "$AVAILABLE_VERSION" ] && [ -n "$CURRENT_GW" ]; then
+    # Extract version number from gateway --version output (e.g. "Privycs Gateway v0.7.7.120 build 1965 ...")
+    INSTALLED_VER=$(echo "$CURRENT_GW" | grep -oP 'v\K[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' || echo "")
+    if [ "$INSTALLED_VER" = "$AVAILABLE_VERSION" ]; then
+        log_ok "Already on latest version (v${INSTALLED_VER})"
+        echo ""
+        read -p "Continue anyway? [y/N] " -n 1 -r
+        echo ""
+        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+            log_info "Update cancelled."
+            exit 0
+        fi
+    else
+        log_info "Updating: v${INSTALLED_VER:-unknown} -> v${AVAILABLE_VERSION}"
+    fi
 fi
 
 # --- Stop services ---
