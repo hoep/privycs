@@ -342,6 +342,12 @@ func main() {
 		return
 	}
 
+	// Handle --version flag: print version and exit immediately
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		version.PrintVersion("Agent")
+		return
+	}
+
 	// Print version information
 	version.PrintVersion("Agent")
 	fmt.Println()

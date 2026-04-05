@@ -11,7 +11,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.1.0"
+UPDATE_SCRIPT_VERSION="1.1.1"
 
 set -e
 
@@ -106,8 +106,8 @@ fi
 
 CURRENT_AG_VER=""
 if [ -f "$PRIVYCS_HOME/bin/agent" ]; then
-    CURRENT_AG_VER=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | grep -oP '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "")
-    CURRENT_AG_BUILD=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | grep -oP 'Build:\s*\K[0-9]+' || echo "")
+    CURRENT_AG_VER=$(timeout 3 "$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | grep -oP '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "")
+    CURRENT_AG_BUILD=$(timeout 3 "$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | grep -oP 'Build:\s*\K[0-9]+' || echo "")
     log_info "Agent:   v${CURRENT_AG_VER:-unknown}${CURRENT_AG_BUILD:+ (Build #$CURRENT_AG_BUILD)}"
 else
     log_warn "Agent binary not found"
@@ -302,7 +302,7 @@ if [ -f "$PRIVYCS_HOME/bin/gateway" ]; then
 fi
 
 if [ -f "$PRIVYCS_HOME/bin/agent" ]; then
-    NEW_AG=$("$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | head -1 || echo "unknown")
+    NEW_AG=$(timeout 3 "$PRIVYCS_HOME/bin/agent" --version 2>/dev/null | head -1 || echo "unknown")
     log_ok "Agent: $NEW_AG ($AG_STATUS)"
 fi
 
