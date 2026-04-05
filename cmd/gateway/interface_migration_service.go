@@ -1327,9 +1327,9 @@ func (ms *MigrationService) copyEnrollmentTokens(db *sql.DB, sourceInterfaceID, 
 // copyPeerBypassNetworks copies bypass network rules for overlay_clients peers
 func (ms *MigrationService) copyPeerBypassNetworks(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	result, err := db.Exec(`
-		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type, created_at, updated_at)
+		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type, created_at)
 		SELECT new_peer.id, pbn.network, pbn.enabled, pbn.priority, pbn.network_type,
-			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+			CURRENT_TIMESTAMP
 		FROM peer_bypass_networks pbn
 		JOIN wireguard_peers old_peer ON pbn.peer_id = old_peer.id
 		JOIN wireguard_peers new_peer ON new_peer.public_key = old_peer.public_key

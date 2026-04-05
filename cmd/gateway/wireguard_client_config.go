@@ -468,8 +468,11 @@ func resolveHostnameToIPv4(host string) string {
 		}
 		return ""
 	}
-	// Resolve hostname
-	ips, err := net.LookupHost(host)
+	// Resolve hostname with 2-second timeout to avoid blocking the API request
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	resolver := net.Resolver{}
+	ips, err := resolver.LookupHost(ctx, host)
 	if err != nil || len(ips) == 0 {
 		return ""
 	}
