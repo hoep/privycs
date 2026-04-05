@@ -952,9 +952,14 @@ const applyTemplate = (template: PeerTemplate) => {
   }
   if (template.allowed_ips && template.allowed_ips.length > 0) {
     formData.value.allowed_ips = template.allowed_ips.join(', ')
+  } else if (template.tunnel_type === 'full') {
+    formData.value.allowed_ips = '0.0.0.0/0, ::/0'
   }
   if (template.server_networks && template.server_networks.length > 0) {
     formData.value.server_networks = template.server_networks.join(', ')
+  }
+  if (template.bypass_networks && template.bypass_networks.length > 0) {
+    formData.value.bypass_networks = template.bypass_networks.join(', ')
   }
 }
 

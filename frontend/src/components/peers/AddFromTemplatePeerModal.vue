@@ -291,6 +291,7 @@ import { XMarkIcon, ChevronDownIcon, ChevronRightIcon, DocumentDuplicateIcon, Cl
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import { listPeerTemplates } from '@/services/peerTemplatesApi'
+import { addPeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
 
 const props = defineProps({
   open: {
@@ -443,7 +444,11 @@ const createPeer = async () => {
       public_key: publicKey,
       private_key_encrypted: isOverlayProviderInterface.value ? null : privateKey,
       tunnel_type: selectedTemplate.value.tunnel_type || 'full',
-      allowed_ips: isOverlayProviderInterface.value ? ['0.0.0.0/0', '::/0'] : (selectedTemplate.value.allowed_ips || []),
+      allowed_ips: isOverlayProviderInterface.value
+        ? ['0.0.0.0/0', '::/0']
+        : (selectedTemplate.value.allowed_ips && selectedTemplate.value.allowed_ips.length > 0)
+          ? selectedTemplate.value.allowed_ips
+          : (selectedTemplate.value.tunnel_type === 'full' ? ['0.0.0.0/0', '::/0'] : []),
       server_networks: selectedTemplate.value.server_networks?.join(', ') || null,
       peer_networks: selectedTemplate.value.peer_networks?.join(', ') || null,
       persistent_keepalive: selectedTemplate.value.persistent_keepalive || 25,
@@ -475,7 +480,20 @@ const createPeer = async () => {
       }
     )
 
-    if (response.ok || response.id) {
+    if (response.ok || response.id || response.peer_id || response.success) {
+      // Save bypass networks from template
+      const peerId = response.peer_id || response.id
+      const bypassNets = selectedTemplate.value.bypass_networks || []
+      if (peerId && bypassNets.length > 0) {
+        for (const network of bypassNets) {
+          try {
+            await addPeerBypassNetwork(peerId, network)
+          } catch (err) {
+            console.error('Failed to add bypass network:', network, err)
+          }
+        }
+      }
+
       showToast('Peer created successfully from template', 'success')
       emit('created')
     } else {

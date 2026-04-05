@@ -676,7 +676,19 @@ func (g *Gateway) RegisterPeerCreationRoutes(router *mux.Router, authMiddleware 
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))).Methods("POST", "OPTIONS")
 
+	router.HandleFunc("/api/v1/interfaces/{id}/peers",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleAddPeerToInterface))))).Methods("POST", "OPTIONS")
+
 	router.HandleFunc("/api/interfaces/{id}/next-free-ip",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/interfaces/{id}/next-free-ip",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(

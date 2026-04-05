@@ -845,9 +845,14 @@ const applyTemplate = (template: PeerTemplate) => {
   if (template.peer_type) formData.value.peer_type = template.peer_type
   if (template.tunnel_type) formData.value.tunnel_type = template.tunnel_type
   if (template.interface_id) formData.value.interface_id = template.interface_id.toString()
-  if (template.allowed_ips?.length) formData.value.allowed_ips = template.allowed_ips.join(', ')
+  if (template.allowed_ips?.length) {
+    formData.value.allowed_ips = template.allowed_ips.join(', ')
+  } else if (template.tunnel_type === 'full') {
+    formData.value.allowed_ips = '0.0.0.0/0, ::/0'
+  }
   if (template.server_networks?.length) formData.value.server_networks = template.server_networks.join(', ')
   if (template.peer_networks?.length) formData.value.peer_networks = template.peer_networks.join(', ')
+  if (template.bypass_networks?.length) formData.value.bypass_networks = template.bypass_networks.join(', ')
   if (template.persistent_keepalive) formData.value.persistent_keepalive = template.persistent_keepalive
 }
 
