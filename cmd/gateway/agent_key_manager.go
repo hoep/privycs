@@ -302,6 +302,69 @@ func (km *AgentKeyManager) DecryptWithAnyAgentKey(agentID string, encryptedData 
 	return "", fmt.Errorf("failed to decrypt with any agent key for %s", agentID)
 }
 
+// EncryptWithAgentKey encrypts plaintext data using the specified agent's active encryption key.
+// Used during cross-agent clone to re-encrypt keys for the target agent.
+func (km *AgentKeyManager) EncryptWithAgentKey(agentID string, plaintext string) (string, error) {
+	if plaintext == "" {
+		return "", nil
+	}
+
+	agentKey, err := km.GetOrGenerateAgentKey(agentID)
+	if err != nil {
+		return "", fmt.Errorf("failed to get agent key for %s: %w", agentID, err)
+	}
+
+	agentKeyBytes, err := hex.DecodeString(agentKey)
+	if err != nil || len(agentKeyBytes) != 32 {
+		return "", fmt.Errorf("invalid agent key format for %s", agentID)
+	}
+
+	block, err := aes.NewCipher(agentKeyBytes)
+	if err != nil {
+		return "", fmt.Errorf("failed to create cipher: %w", err)
+	}
+
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", fmt.Errorf("failed to create GCM: %w", err)
+	}
+
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return "", fmt.Errorf("failed to generate nonce: %w", err)
+	}
+
+	ciphertext := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
+	return base64.StdEncoding.EncodeToString(ciphertext), nil
+}
+
+// ReEncryptForAgent decrypts data encrypted with sourceAgentID's key and re-encrypts
+// it with targetAgentID's key. Returns the re-encrypted value.
+// This is essential for cross-agent clones so that the target agent can decrypt the keys.
+func (km *AgentKeyManager) ReEncryptForAgent(sourceAgentID, targetAgentID, encryptedData string) (string, error) {
+	if encryptedData == "" {
+		return "", nil
+	}
+
+	// Step 1: Decrypt with source agent key (try all versions)
+	plaintext, err := km.DecryptWithAnyAgentKey(sourceAgentID, encryptedData)
+	if err != nil {
+		// Fallback: try master key
+		plaintext, err = km.decryptKey(encryptedData)
+		if err != nil {
+			return "", fmt.Errorf("cannot decrypt with source agent %s or master key: %w", sourceAgentID, err)
+		}
+	}
+
+	// Step 2: Re-encrypt with target agent key
+	reEncrypted, err := km.EncryptWithAgentKey(targetAgentID, plaintext)
+	if err != nil {
+		return "", fmt.Errorf("cannot encrypt for target agent %s: %w", targetAgentID, err)
+	}
+
+	return reEncrypted, nil
+}
+
 // updateKeyLastUsed updates the last used timestamp for an agent's key
 func (km *AgentKeyManager) updateKeyLastUsed(agentID string) error {
 	query := `

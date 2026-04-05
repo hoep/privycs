@@ -28,6 +28,10 @@ func (g *Gateway) registerMigrationRoutes(router *mux.Router, authMiddleware *Au
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireAdmin(g.HandleMigrationRollback))).Methods("POST", "OPTIONS")
 
+	router.HandleFunc("/api/v1/admin/migrate/jobs/{id}/redeploy",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.RequireAdmin(g.HandleMigrationRedeploy))).Methods("POST", "OPTIONS")
+
 	router.HandleFunc("/api/v1/admin/migrate/jobs/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireAdmin(g.HandleMigrationCancel))).Methods("DELETE", "OPTIONS")

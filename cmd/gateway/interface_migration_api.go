@@ -128,6 +128,49 @@ func (g *Gateway) HandleMigrationRollback(w http.ResponseWriter, r *http.Request
 	})
 }
 
+// HandleMigrationRedeploy re-deploys an interface to its target agent.
+// Used when a clone job completed in the DB but the physical deployment failed.
+func (g *Gateway) HandleMigrationRedeploy(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	jobID := vars["id"]
+
+	db := g.connectionPool.GetDB()
+
+	var sourceAgentID, targetAgentID, protocol string
+	var targetInterfaceID int
+	err := db.QueryRow(`
+		SELECT source_agent_id, target_agent_id, protocol, target_interface_id
+		FROM interface_migration_jobs WHERE id = $1 AND status = 'completed'
+	`, jobID).Scan(&sourceAgentID, &targetAgentID, &protocol, &targetInterfaceID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "completed migration job not found", nil)
+		return
+	}
+
+	var deployErr error
+	switch protocol {
+	case "wireguard":
+		deployErr = g.migrationService.DeployWireguardToAgent(db, sourceAgentID, targetAgentID, targetInterfaceID)
+	case "openvpn":
+		deployErr = g.migrationService.DeployOpenVPNToAgent(db, targetAgentID, targetInterfaceID)
+	default:
+		respondWithError(w, http.StatusBadRequest, "unsupported protocol: "+protocol, nil)
+		return
+	}
+
+	if deployErr != nil {
+		log.Printf("[MigrationAPI] Redeploy failed for job %s: %v", jobID, deployErr)
+		respondWithError(w, http.StatusInternalServerError, "redeploy failed: "+deployErr.Error(), nil)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"message": "Interface redeployed to agent successfully",
+	})
+}
+
 // HandleMigrationCancel cancels a pending migration job
 func (g *Gateway) HandleMigrationCancel(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)

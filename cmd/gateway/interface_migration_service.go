@@ -611,6 +611,14 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 		ms.remapClientRoutingRules(db, req.InterfaceID, targetInterfaceID)
 	}
 
+	// Phase 3e: Re-encrypt keys for target agent (cross-agent clone only)
+	// Keys in DB are encrypted with source agent's key. For the target agent to decrypt
+	// them (e.g., config downloads, deploy), they must be re-encrypted with the target agent's key.
+	if req.SourceAgentID != req.TargetAgentID {
+		ms.updateJobProgress(job.ID, 39, "Re-encrypting keys for target agent...")
+		ms.reEncryptKeysForTargetAgent(db, req.SourceAgentID, req.TargetAgentID, targetInterfaceID)
+	}
+
 	// Phase 4: Copy enrollment tokens
 	if req.IncludeEnrollmentTokens {
 		ms.updateJobProgress(job.ID, 40, "Copying enrollment tokens...")
@@ -650,6 +658,12 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 
 	ms.updateJobProgress(job.ID, 85, "Interface deployed and running on target agent")
 	return nil
+}
+
+// DeployWireguardToAgent deploys a WireGuard interface config to an agent.
+// Exported for use by the migration redeploy API endpoint.
+func (ms *MigrationService) DeployWireguardToAgent(db *sql.DB, sourceAgentID, agentID string, interfaceID int) error {
+	return ms.deployWireguardToAgent(db, sourceAgentID, agentID, interfaceID, false)
 }
 
 func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, agentID string, interfaceID int, includeOverlay bool) error {
@@ -1097,6 +1111,11 @@ func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req Mi
 	return nil
 }
 
+// DeployOpenVPNToAgent deploys an OpenVPN interface to an agent.
+func (ms *MigrationService) DeployOpenVPNToAgent(db *sql.DB, agentID string, interfaceID int) error {
+	return ms.deployOpenVPNToAgent(db, agentID, interfaceID)
+}
+
 func (ms *MigrationService) deployOpenVPNToAgent(db *sql.DB, agentID string, interfaceID int) error {
 	agent := ms.gateway.GetAgentByID(agentID)
 	if agent == nil {
@@ -1367,6 +1386,74 @@ func (ms *MigrationService) copyInterfacePoolAssignments(db *sql.DB, sourceInter
 	}
 }
 
+// reEncryptKeysForTargetAgent re-encrypts all private keys and preshared keys
+// on the cloned interface from the source agent's encryption key to the target agent's key.
+// This ensures the target agent can decrypt the keys for config generation and deployment.
+// Without this step, keys remain encrypted with the source agent's key, causing decryption
+// failures on the target agent.
+func (ms *MigrationService) reEncryptKeysForTargetAgent(db *sql.DB, sourceAgentID, targetAgentID string, targetInterfaceID int) {
+	km := ms.gateway.agentKeyManager
+
+	// Re-encrypt interface private key
+	var ifaceKeyEncrypted string
+	err := db.QueryRow(`SELECT COALESCE(private_key_encrypted, '') FROM wireguard_interfaces WHERE id = $1`, targetInterfaceID).Scan(&ifaceKeyEncrypted)
+	if err == nil && ifaceKeyEncrypted != "" {
+		reEncrypted, err := km.ReEncryptForAgent(sourceAgentID, targetAgentID, ifaceKeyEncrypted)
+		if err != nil {
+			log.Printf("[MigrationService] WARNING: Failed to re-encrypt interface key for target agent %s: %v", targetAgentID, err)
+		} else {
+			db.Exec(`UPDATE wireguard_interfaces SET private_key_encrypted = $1 WHERE id = $2`, reEncrypted, targetInterfaceID)
+			log.Printf("[MigrationService] Re-encrypted interface private key for target agent %s", targetAgentID)
+		}
+	}
+
+	// Re-encrypt peer keys (private_key_encrypted and preshared_key_encrypted)
+	rows, err := db.Query(`
+		SELECT id, COALESCE(private_key_encrypted, ''), COALESCE(preshared_key_encrypted, '')
+		FROM wireguard_peers WHERE interface_id = $1`, targetInterfaceID)
+	if err != nil {
+		log.Printf("[MigrationService] WARNING: Failed to query peers for key re-encryption: %v", err)
+		return
+	}
+	defer rows.Close()
+
+	reEncryptedCount := 0
+	for rows.Next() {
+		var peerID int
+		var privKeyEnc, pskEnc string
+		rows.Scan(&peerID, &privKeyEnc, &pskEnc)
+
+		var newPrivKey, newPSK string
+		if privKeyEnc != "" {
+			if re, err := km.ReEncryptForAgent(sourceAgentID, targetAgentID, privKeyEnc); err == nil {
+				newPrivKey = re
+			} else {
+				log.Printf("[MigrationService] WARNING: Failed to re-encrypt private key for peer %d: %v", peerID, err)
+			}
+		}
+		if pskEnc != "" {
+			if re, err := km.ReEncryptForAgent(sourceAgentID, targetAgentID, pskEnc); err == nil {
+				newPSK = re
+			} else {
+				log.Printf("[MigrationService] WARNING: Failed to re-encrypt PSK for peer %d: %v", peerID, err)
+			}
+		}
+
+		if newPrivKey != "" || newPSK != "" {
+			if newPrivKey != "" && newPSK != "" {
+				db.Exec(`UPDATE wireguard_peers SET private_key_encrypted = $1, preshared_key_encrypted = $2 WHERE id = $3`, newPrivKey, newPSK, peerID)
+			} else if newPrivKey != "" {
+				db.Exec(`UPDATE wireguard_peers SET private_key_encrypted = $1 WHERE id = $2`, newPrivKey, peerID)
+			} else {
+				db.Exec(`UPDATE wireguard_peers SET preshared_key_encrypted = $1 WHERE id = $2`, newPSK, peerID)
+			}
+			reEncryptedCount++
+		}
+	}
+
+	log.Printf("[MigrationService] Re-encrypted keys for %d peers on interface %d (source=%s, target=%s)", reEncryptedCount, targetInterfaceID, sourceAgentID, targetAgentID)
+}
+
 // remapClientRoutingRules copies routing rules for migrated overlay_clients peers
 // Maps old client peer IDs to new peer IDs via public_key match.
 // For cross-agent clones, routing_provider_peer_id is set to NULL because the exit peers
@@ -1414,18 +1501,28 @@ func (ms *MigrationService) remapClientRoutingRules(db *sql.DB, sourceInterfaceI
 }
 
 // remapOpenVPNClientRoutingRules copies routing rules for migrated OpenVPN overlay_clients
-// Maps old openvpn_client_id to new client IDs via certificate_cn match
+// Maps old openvpn_client_id to new client IDs via certificate_cn match.
+// For cross-agent clones, routing_provider_peer_id is set to NULL (auto-select on connect).
 func (ms *MigrationService) remapOpenVPNClientRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	// Detect cross-agent clone
+	var sourceAgentID, targetAgentID string
+	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
+	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	isCrossAgent := sourceAgentID != targetAgentID
+
 	result, err := db.Exec(`
 		INSERT INTO peer_routing_rules
 			(server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
 			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference,
 			 enabled, created_at, updated_at)
-		SELECT prr.server_interface_id, new_client.id, prr.routing_provider_peer_id, prr.routing_policy,
+		SELECT $1, new_client.id,
+			CASE WHEN $3 THEN NULL ELSE prr.routing_provider_peer_id END,
+			prr.routing_policy,
 			prr.round_robin_region, prr.round_robin_interval_seconds,
 			COALESCE(prr.client_protocol, 'openvpn'), COALESCE(prr.exit_protocol, 'wireguard'),
-			prr.openvpn_exit_id, prr.ipsec_overlay_exit_id,
+			CASE WHEN $3 THEN NULL ELSE prr.openvpn_exit_id END,
+			CASE WHEN $3 THEN NULL ELSE prr.ipsec_overlay_exit_id END,
 			COALESCE(prr.protocol_preference, 'any'),
 			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM peer_routing_rules prr
@@ -1435,27 +1532,37 @@ func (ms *MigrationService) remapOpenVPNClientRoutingRules(db *sql.DB, sourceInt
 		WHERE old_client.interface_id = $2
 			AND prr.enabled = true
 		ON CONFLICT DO NOTHING`,
-		targetInterfaceID, sourceInterfaceID)
+		targetInterfaceID, sourceInterfaceID, isCrossAgent)
 	if err != nil {
 		log.Printf("[MigrationService] WARNING: Failed to remap OpenVPN client routing rules: %v", err)
 	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		log.Printf("[MigrationService] Remapped %d OpenVPN client routing rules", affected)
+		log.Printf("[MigrationService] Remapped %d OpenVPN client routing rules (cross-agent=%v)", affected, isCrossAgent)
 	}
 }
 
 // remapIPSecConnectionRoutingRules copies routing rules for migrated IPSec overlay_clients
-// Maps old ipsec_connection_id to new connection IDs via connection_name match
+// Maps old ipsec_connection_id to new connection IDs via connection_name match.
+// For cross-agent clones, routing_provider_peer_id is set to NULL (auto-select on connect).
 func (ms *MigrationService) remapIPSecConnectionRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	// Detect cross-agent clone
+	var sourceAgentID, targetAgentID string
+	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
+	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	isCrossAgent := sourceAgentID != targetAgentID
+
 	result, err := db.Exec(`
 		INSERT INTO peer_routing_rules
 			(server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
 			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference,
 			 enabled, created_at, updated_at)
-		SELECT prr.server_interface_id, new_conn.id, prr.routing_provider_peer_id, prr.routing_policy,
+		SELECT $1, new_conn.id,
+			CASE WHEN $3 THEN NULL ELSE prr.routing_provider_peer_id END,
+			prr.routing_policy,
 			prr.round_robin_region, prr.round_robin_interval_seconds,
 			COALESCE(prr.client_protocol, 'ipsec'), COALESCE(prr.exit_protocol, 'wireguard'),
-			prr.openvpn_exit_id, prr.ipsec_overlay_exit_id,
+			CASE WHEN $3 THEN NULL ELSE prr.openvpn_exit_id END,
+			CASE WHEN $3 THEN NULL ELSE prr.ipsec_overlay_exit_id END,
 			COALESCE(prr.protocol_preference, 'any'),
 			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM peer_routing_rules prr
@@ -1465,11 +1572,11 @@ func (ms *MigrationService) remapIPSecConnectionRoutingRules(db *sql.DB, sourceI
 		WHERE old_conn.interface_id = $2
 			AND prr.enabled = true
 		ON CONFLICT DO NOTHING`,
-		targetInterfaceID, sourceInterfaceID)
+		targetInterfaceID, sourceInterfaceID, isCrossAgent)
 	if err != nil {
 		log.Printf("[MigrationService] WARNING: Failed to remap IPSec connection routing rules: %v", err)
 	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		log.Printf("[MigrationService] Remapped %d IPSec connection routing rules", affected)
+		log.Printf("[MigrationService] Remapped %d IPSec connection routing rules (cross-agent=%v)", affected, isCrossAgent)
 	}
 }
 

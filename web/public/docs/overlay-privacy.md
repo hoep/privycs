@@ -126,6 +126,30 @@ For interfaces with multiple linked providers:
 - Set priority/weight for each provider
 - Enable/disable specific exits without unlinking them
 
+### DNS-Only Exit Points
+
+Some exit points should only be used for DNS routing policies (e.g., domain-based geo-unblocking for streaming services) and must not be used for standard overlay client routing. Marking an exit as **DNS Only** prevents it from being selected by:
+
+- Geographic (geo) routing
+- Lowest latency routing
+- Round-robin rotation
+- Automatic failover/rerouting when another exit becomes unhealthy
+
+**How to configure:**
+1. Navigate to **VPN** > **Unified** > **Exit Points**
+2. Click the **edit icon** (pencil) on the exit point you want to restrict
+3. Enable the **DNS Only** checkbox
+4. Click **Save Changes**
+
+DNS-only exits show a blue **DNS** badge in the exit points list for easy identification.
+
+**When to use DNS Only:**
+- Exit points in specific countries needed only for streaming service geo-unblocking via domain routing rules
+- Exit points that have limited bandwidth and should not carry full client traffic
+- Exit points on providers that restrict usage to DNS resolution only
+
+**Important:** DNS routing policies that explicitly reference an exit point by ID are not affected by the DNS-only flag. Those policies will continue to work as configured. The flag only prevents the exit from being automatically selected by overlay routing algorithms.
+
 ---
 
 ## Bypass Networks
@@ -222,6 +246,37 @@ becomes unhealthy, clients are immediately rerouted to a healthy alternative.
 
 ---
 
+## Cloning Overlay Interfaces Across Agents
+
+You can clone an overlay_clients interface (e.g., wgShield1) from one agent to another to create a redundant shield setup on a different server.
+
+### How to clone
+
+1. Navigate to **VPN** > **WireGuard** > **Interfaces**
+2. Click the **Clone** button on the interface you want to duplicate
+3. Select the target agent and optionally override the address/name
+4. Click **Clone Interface**
+
+### What gets cloned
+
+- All peers (with new keys generated or preserved)
+- Peer bypass networks
+- Routing rules (geo, round-robin, latency policies)
+- Connect client credentials
+- PostUp/PostDown scripts (interface names and subnets are automatically remapped)
+
+### Cross-agent clone behavior
+
+When cloning to a **different agent**, the system automatically handles several differences:
+
+- **IP addresses are remapped**: If the target uses a different subnet (e.g., 10.100.113.x -> 10.101.113.x), both `allowed_ips` and `wg_interface_ip` are updated accordingly
+- **Exit peer assignments are cleared**: Since exit points have different IDs on each agent, routing rules are created with `routing_provider_peer_id = NULL`. The geo/latency optimizer will automatically select the correct exit on the target agent when clients first connect.
+- **Provider interface linkage**: The cloned interface is linked to the provider interface on the target agent (e.g., wgVPNProviders2 instead of wgVPNProviders1)
+
+**Important:** After cloning, clients need to download new configurations pointing to the target agent's endpoint. The old configurations will still connect to the source agent.
+
+---
+
 ## Troubleshooting
 
 | Problem | Solution |
@@ -231,3 +286,4 @@ becomes unhealthy, clients are immediately rerouted to a healthy alternative.
 | Slow speeds through provider | Try a provider server closer to your agent's location. Check MTU settings |
 | DNS leaks (client resolves outside VPN) | Verify CoreDNS is running. Check DNS configuration on the overlay_clients interface |
 | Can't access local LAN while connected | Add your LAN subnet to the peer's Excluded Networks (client-side AllowedIPs exclusion) or Bypass Networks (agent-side routing via eth0) |
+| Cloned interface clients not routed | After cross-agent clone, wait for clients to reconnect -- the geo optimizer auto-assigns exits on first connect. Check that the target agent has provider exits configured. |
