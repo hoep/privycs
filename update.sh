@@ -7,11 +7,11 @@
 #    or: sudo bash update.sh --token TOKEN
 # Options:
 #   --token TOKEN    Download authentication token (required)
-#   --skip-frontend  Skip frontend update
+#   --skip-frontend  Skip frontend (dashboard) update
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.1.1"
+UPDATE_SCRIPT_VERSION="1.2.0"
 
 set -e
 

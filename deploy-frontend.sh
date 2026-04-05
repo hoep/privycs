@@ -71,7 +71,10 @@ if [ -d /var/www/privycs/downloads ]; then
     sudo cp -f "/tmp/frontend-${NEW_VERSION}.tar.gz" "/var/www/privycs/downloads/frontend-${NEW_VERSION}.tar.gz"
     sudo chown www-data:www-data /var/www/privycs/downloads/frontend-*.tar.gz
     rm -f "/tmp/frontend-${NEW_VERSION}.tar.gz"
+    echo "$NEW_VERSION" | sudo tee /var/www/privycs/downloads/version.txt > /dev/null
+    sudo chown www-data:www-data /var/www/privycs/downloads/version.txt
     echo "Frontend archive published to www.privycs.com/downloads/"
+    echo "version.txt updated to $NEW_VERSION"
 fi
 
 echo ""

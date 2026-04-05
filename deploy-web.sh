@@ -134,14 +134,25 @@ DOKU_DIR="$SCRIPT_DIR/doku"
 if [ -d "$DOKU_DIR" ]; then
     echo -e "${YELLOW}Copying documentation images...${NC}"
     sudo mkdir -p "$DEPLOY_DIR/doku"
-    sudo cp -r "$DOKU_DIR"/*.png "$DEPLOY_DIR/doku"/ 2>/dev/null
-    if [ $? -eq 0 ]; then
+    if sudo cp -r "$DOKU_DIR"/*.png "$DEPLOY_DIR/doku"/ 2>/dev/null; then
         echo -e "${GREEN}Documentation images copied${NC}"
     else
         echo -e "${YELLOW}No documentation images found${NC}"
     fi
     echo ""
 fi
+
+# Create web archive for update.sh distribution
+echo -e "${YELLOW}Creating web archive...${NC}"
+WEB_ARCHIVE="/tmp/web-latest.tar.gz"
+cd "$BUILD_DIR"
+tar czf "$WEB_ARCHIVE" .
+sudo cp -f "$WEB_ARCHIVE" "$DEPLOY_DIR/downloads/web-latest.tar.gz"
+sudo chown www-data:www-data "$DEPLOY_DIR/downloads/web-latest.tar.gz"
+rm -f "$WEB_ARCHIVE"
+echo -e "${GREEN}Web archive published to www.privycs.com/downloads/${NC}"
+echo ""
+cd "$WEB_DIR"
 
 # Set correct permissions
 echo -e "${YELLOW}Setting permissions...${NC}"
