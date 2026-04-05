@@ -372,6 +372,7 @@ func (w *RoundRobinRotationWorker) optimizeLowestLatencyPeer(ctx context.Context
 		  AND p.is_connected = true
 		  AND p.health_status = 'healthy'
 		  AND p.latency_ms > 0
+		  AND COALESCE(p.dns_only, false) = false
 		ORDER BY p.latency_ms ASC NULLS LAST
 		LIMIT 1
 	`, peer.ProviderInterfaceID).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)
@@ -543,6 +544,7 @@ func (w *RoundRobinRotationWorker) getHealthyExitsInRegion(
 		  AND r.region_code = $2
 		  AND p.is_connected = true
 		  AND p.health_status = 'healthy'
+		  AND COALESCE(p.dns_only, false) = false
 		ORDER BY p.id ASC
 	`, providerInterfaceID, regionCode)
 
@@ -751,6 +753,7 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 			  AND p.is_connected = true
 			  AND p.health_status = 'healthy'
 			  AND p.latency_ms > 0
+			  AND COALESCE(p.dns_only, false) = false
 			ORDER BY p.latency_ms ASC NULLS LAST
 			LIMIT 1
 		`, peer.ProviderInterfaceID, peer.ClientCountryCode).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)
@@ -771,6 +774,7 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 			  AND p.is_connected = true
 			  AND p.health_status = 'healthy'
 			  AND p.latency_ms > 0
+			  AND COALESCE(p.dns_only, false) = false
 			ORDER BY p.latency_ms ASC NULLS LAST
 			LIMIT 1
 		`, peer.ProviderInterfaceID, peer.Region).Scan(&bestExitPeerID, &bestExitPeerName, &bestExitLatency)

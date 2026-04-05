@@ -466,7 +466,10 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 					if oldSubnet != "" && newSubnet != "" && oldSubnet != newSubnet {
 						db.Exec(`UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
 							oldSubnet, newSubnet, targetInterfaceID)
-						log.Printf("[MigrationService] Remapped IPv4 peer AllowedIPs: %s* -> %s*", oldSubnet, newSubnet)
+						// Also remap wg_interface_ip (used by overlay routing to determine client IP)
+						db.Exec(`UPDATE wireguard_peers SET wg_interface_ip = REPLACE(wg_interface_ip, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3 AND wg_interface_ip IS NOT NULL AND wg_interface_ip != ''`,
+							oldSubnet, newSubnet, targetInterfaceID)
+						log.Printf("[MigrationService] Remapped IPv4 peer AllowedIPs + wg_interface_ip: %s* -> %s*", oldSubnet, newSubnet)
 					}
 				}
 
@@ -1365,18 +1368,34 @@ func (ms *MigrationService) copyInterfacePoolAssignments(db *sql.DB, sourceInter
 }
 
 // remapClientRoutingRules copies routing rules for migrated overlay_clients peers
-// Maps old client peer IDs to new peer IDs via public_key match, preserving provider exit references
+// Maps old client peer IDs to new peer IDs via public_key match.
+// For cross-agent clones, routing_provider_peer_id is set to NULL because the exit peers
+// on the source agent have different IDs than exits on the target agent.
+// The GEO/latency optimizer will auto-select the correct exit on first client connect.
 func (ms *MigrationService) remapClientRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
+	// Detect if this is a cross-agent clone (source and target on different agents)
+	var sourceAgentID, targetAgentID string
+	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
+	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	isCrossAgent := sourceAgentID != targetAgentID
+
+	if isCrossAgent {
+		log.Printf("[MigrationService] Cross-agent clone detected (%s -> %s): routing_provider_peer_id will be set to NULL (auto-select on connect)", sourceAgentID, targetAgentID)
+	}
+
 	result, err := db.Exec(`
 		INSERT INTO peer_routing_rules
 			(server_interface_id, peer_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
 			 openvpn_exit_id, ipsec_overlay_exit_id, protocol_preference,
 			 enabled, created_at, updated_at)
-		SELECT prr.server_interface_id, new_client.id, prr.routing_provider_peer_id, prr.routing_policy,
+		SELECT $1, new_client.id,
+			CASE WHEN $3 THEN NULL ELSE prr.routing_provider_peer_id END,
+			prr.routing_policy,
 			prr.round_robin_region, prr.round_robin_interval_seconds,
 			COALESCE(prr.client_protocol, 'wireguard'), COALESCE(prr.exit_protocol, 'wireguard'),
-			prr.openvpn_exit_id, prr.ipsec_overlay_exit_id,
+			CASE WHEN $3 THEN NULL ELSE prr.openvpn_exit_id END,
+			CASE WHEN $3 THEN NULL ELSE prr.ipsec_overlay_exit_id END,
 			COALESCE(prr.protocol_preference, 'any'),
 			prr.enabled, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM peer_routing_rules prr
@@ -1386,11 +1405,11 @@ func (ms *MigrationService) remapClientRoutingRules(db *sql.DB, sourceInterfaceI
 		WHERE old_client.interface_id = $2
 			AND prr.enabled = true
 		ON CONFLICT DO NOTHING`,
-		targetInterfaceID, sourceInterfaceID)
+		targetInterfaceID, sourceInterfaceID, isCrossAgent)
 	if err != nil {
 		log.Printf("[MigrationService] WARNING: Failed to remap client routing rules: %v", err)
 	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		log.Printf("[MigrationService] Remapped %d client-side routing rules", affected)
+		log.Printf("[MigrationService] Remapped %d client-side routing rules (cross-agent=%v)", affected, isCrossAgent)
 	}
 }
 

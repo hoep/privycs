@@ -579,7 +579,7 @@ func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter Unifie
 			exit_vpn_type, exit_id, exit_name, country_code, city,
 			endpoint, health_status, latency_ms,
 			direct_interface_id, direct_interface_name, direct_agent_id,
-			created_at, updated_at
+			created_at, updated_at, COALESCE(dns_only, false)
 		FROM unified_provider_exits
 		WHERE 1=1
 	`
@@ -650,11 +650,12 @@ func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter Unifie
 		var countryCode, city, endpoint, interfaceName, agentID sql.NullString
 		var latencyMs, interfaceID sql.NullInt64
 
+		var dnsOnly bool
 		if err := rows.Scan(
 			&exit.Protocol, &exit.ID, &exit.ExitName, &countryCode, &city,
 			&endpoint, &exit.HealthStatus, &latencyMs,
 			&interfaceID, &interfaceName, &agentID,
-			&exit.CreatedAt, &exit.UpdatedAt,
+			&exit.CreatedAt, &exit.UpdatedAt, &dnsOnly,
 		); err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
 		}
@@ -683,6 +684,8 @@ func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter Unifie
 		if agentID.Valid {
 			exit.AgentID = &agentID.String
 		}
+
+		exit.DNSOnly = dnsOnly
 
 		// Set is_connected based on health status
 		// Connected means the exit is reachable (healthy, degraded, or unhealthy but responding)

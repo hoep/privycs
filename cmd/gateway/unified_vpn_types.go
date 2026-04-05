@@ -16,59 +16,59 @@ import "time"
 // UnifiedVPNInterface represents any VPN interface (WireGuard, OpenVPN, IPSec)
 // in API responses. This is the protocol-agnostic representation.
 type UnifiedVPNInterface struct {
-	ID                         int        `json:"id"`
-	Protocol                   string     `json:"protocol"` // wireguard, openvpn, ipsec
-	AgentID                    string     `json:"agent_id"`
-	InterfaceName              string     `json:"interface_name"`
-	InterfaceType              string     `json:"interface_type"`
-	InterfaceRole              string     `json:"interface_role"`
-	InterfaceMode              string     `json:"interface_mode"`
-	ListenPort                 int        `json:"listen_port"`
-	NetworkAddress             *string    `json:"network_address,omitempty"`
-	ServerNetwork              *string    `json:"server_network,omitempty"`
-	DNSServers                 *string    `json:"dns_servers,omitempty"`
-	MTU                        *int       `json:"mtu,omitempty"`
-	HasPrivateKey              bool       `json:"has_private_key"`
-	PublicKey                  *string    `json:"public_key,omitempty"`
-	Status                     string     `json:"status"`
-	Autostart                  bool       `json:"autostart"`
-	ConnectionCount            int        `json:"connection_count"`
-	ConnectedCount             int        `json:"connected_count"`
-	OverlayProviderInterfaceID *int       `json:"overlay_provider_interface_id,omitempty"`
-	OverlayRoutingPolicy       *string    `json:"overlay_routing_policy,omitempty"`
-	CreatedAt                  time.Time  `json:"created_at"`
-	UpdatedAt                  time.Time  `json:"updated_at"`
+	ID                         int       `json:"id"`
+	Protocol                   string    `json:"protocol"` // wireguard, openvpn, ipsec
+	AgentID                    string    `json:"agent_id"`
+	InterfaceName              string    `json:"interface_name"`
+	InterfaceType              string    `json:"interface_type"`
+	InterfaceRole              string    `json:"interface_role"`
+	InterfaceMode              string    `json:"interface_mode"`
+	ListenPort                 int       `json:"listen_port"`
+	NetworkAddress             *string   `json:"network_address,omitempty"`
+	ServerNetwork              *string   `json:"server_network,omitempty"`
+	DNSServers                 *string   `json:"dns_servers,omitempty"`
+	MTU                        *int      `json:"mtu,omitempty"`
+	HasPrivateKey              bool      `json:"has_private_key"`
+	PublicKey                  *string   `json:"public_key,omitempty"`
+	Status                     string    `json:"status"`
+	Autostart                  bool      `json:"autostart"`
+	ConnectionCount            int       `json:"connection_count"`
+	ConnectedCount             int       `json:"connected_count"`
+	OverlayProviderInterfaceID *int      `json:"overlay_provider_interface_id,omitempty"`
+	OverlayRoutingPolicy       *string   `json:"overlay_routing_policy,omitempty"`
+	CreatedAt                  time.Time `json:"created_at"`
+	UpdatedAt                  time.Time `json:"updated_at"`
 }
 
 // UnifiedVPNConnection represents any VPN connection (Peer or Client)
 // in API responses. This is the protocol-agnostic representation.
 type UnifiedVPNConnection struct {
-	ID                    int        `json:"id"`
-	Protocol              string     `json:"protocol"`
-	InterfaceID           int        `json:"interface_id"`
-	InterfaceName         string     `json:"interface_name"`
-	AgentID               string     `json:"agent_id"`
-	ConnectionName        string     `json:"connection_name"`
-	Identifier            *string    `json:"identifier,omitempty"`      // WireGuard: public_key
-	CertificateCN         *string    `json:"certificate_cn,omitempty"`  // OpenVPN: cert CN
-	Endpoint              *string    `json:"endpoint,omitempty"`
-	AssignedNetworks      *string    `json:"assigned_networks,omitempty"`
-	PeerNetworks          *string    `json:"peer_networks,omitempty"`       // Networks behind the peer (for routing)
-	ServerNetworks        *string    `json:"server_networks,omitempty"`     // Networks the server routes to peer (split tunnel)
-	PersistentKeepalive   *int       `json:"persistent_keepalive,omitempty"`
-	PeerType              string     `json:"peer_type"`                 // WireGuard: device type (client, router, server, mobile, etc.)
-	ClientType            string     `json:"client_type"`               // OpenVPN: client type (standard, mobile, site-to-site, etc.)
-	IsConnected           bool       `json:"is_connected"`
-	LastHandshake         *time.Time `json:"last_handshake,omitempty"`
-	TransferRX            int64      `json:"transfer_rx"`
-	TransferTX            int64      `json:"transfer_tx"`
-	RoutingProviderPeerID *int       `json:"routing_provider_peer_id,omitempty"`
-	RoutingPolicy         *string    `json:"routing_policy,omitempty"`
-	CreatedAt             time.Time  `json:"created_at"`
-	UpdatedAt             time.Time  `json:"updated_at"`
-	InterfaceRole         string      `json:"interface_role"`            // Interface role (overlay_clients, overlay_providers, server, etc.)
-	UserID                *string     `json:"user_id,omitempty"`         // Assigned user ID
-	MtuWarning            interface{} `json:"mtu_warning"`               // MTU fragmentation warning (nil = no issue)
+	ID                    int         `json:"id"`
+	Protocol              string      `json:"protocol"`
+	InterfaceID           int         `json:"interface_id"`
+	InterfaceName         string      `json:"interface_name"`
+	AgentID               string      `json:"agent_id"`
+	ConnectionName        string      `json:"connection_name"`
+	Identifier            *string     `json:"identifier,omitempty"`     // WireGuard: public_key
+	CertificateCN         *string     `json:"certificate_cn,omitempty"` // OpenVPN: cert CN
+	Endpoint              *string     `json:"endpoint,omitempty"`
+	AssignedNetworks      *string     `json:"assigned_networks,omitempty"`
+	PeerNetworks          *string     `json:"peer_networks,omitempty"`   // Networks behind the peer (for routing)
+	ServerNetworks        *string     `json:"server_networks,omitempty"` // Networks the server routes to peer (split tunnel)
+	PersistentKeepalive   *int        `json:"persistent_keepalive,omitempty"`
+	PeerType              string      `json:"peer_type"`   // WireGuard: device type (client, router, server, mobile, etc.)
+	ClientType            string      `json:"client_type"` // OpenVPN: client type (standard, mobile, site-to-site, etc.)
+	IsConnected           bool        `json:"is_connected"`
+	LastHandshake         *time.Time  `json:"last_handshake,omitempty"`
+	TransferRX            int64       `json:"transfer_rx"`
+	TransferTX            int64       `json:"transfer_tx"`
+	RoutingProviderPeerID *int        `json:"routing_provider_peer_id,omitempty"`
+	RoutingPolicy         *string     `json:"routing_policy,omitempty"`
+	CreatedAt             time.Time   `json:"created_at"`
+	UpdatedAt             time.Time   `json:"updated_at"`
+	InterfaceRole         string      `json:"interface_role"`    // Interface role (overlay_clients, overlay_providers, server, etc.)
+	UserID                *string     `json:"user_id,omitempty"` // Assigned user ID
+	MtuWarning            interface{} `json:"mtu_warning"`       // MTU fragmentation warning (nil = no issue)
 }
 
 // ============================================================================
@@ -101,11 +101,11 @@ type UpdateUnifiedInterfaceRequest struct {
 // CreateUnifiedConnectionRequest represents a request to create a new connection.
 type CreateUnifiedConnectionRequest struct {
 	ConnectionName        string                 `json:"connection_name" validate:"required"`
-	PublicKey             *string                `json:"public_key,omitempty"`             // WireGuard
-	AllowedIPs            *string                `json:"allowed_ips,omitempty"`            // WireGuard
-	Endpoint              *string                `json:"endpoint,omitempty"`               // WireGuard
-	PersistentKeepalive   *int                   `json:"persistent_keepalive,omitempty"`   // WireGuard
-	GenerateCertificate   *bool                  `json:"generate_certificate,omitempty"`   // OpenVPN
+	PublicKey             *string                `json:"public_key,omitempty"`           // WireGuard
+	AllowedIPs            *string                `json:"allowed_ips,omitempty"`          // WireGuard
+	Endpoint              *string                `json:"endpoint,omitempty"`             // WireGuard
+	PersistentKeepalive   *int                   `json:"persistent_keepalive,omitempty"` // WireGuard
+	GenerateCertificate   *bool                  `json:"generate_certificate,omitempty"` // OpenVPN
 	RoutingProviderPeerID *int                   `json:"routing_provider_peer_id,omitempty"`
 	RoutingPolicy         *string                `json:"routing_policy,omitempty"`
 	ProtocolConfig        map[string]interface{} `json:"protocol_config,omitempty"`
@@ -224,23 +224,24 @@ type OpenVPNConnectionConfig struct {
 // UnifiedVPNExitPoint represents an overlay exit point (VPN server endpoint)
 // that provider interfaces connect to for overlay routing.
 type UnifiedVPNExitPoint struct {
-	ID                    string     `json:"id"`
-	Protocol              string     `json:"protocol"` // wireguard, openvpn
-	ExitName              string     `json:"exit_name"`
-	CountryCode           *string    `json:"country_code,omitempty"`
-	City                  *string    `json:"city,omitempty"`
-	Endpoint              *string    `json:"endpoint,omitempty"`
-	HealthStatus          string     `json:"health_status"`
-	LatencyMs             *int       `json:"latency_ms,omitempty"`
-	InterfaceID           *int       `json:"interface_id,omitempty"`
-	InterfaceName         *string    `json:"interface_name,omitempty"`
-	AgentID               *string    `json:"agent_id,omitempty"`
-	IsConnected           bool       `json:"is_connected"`
-	Priority              *int       `json:"priority,omitempty"`
-	Weight                *int       `json:"weight,omitempty"`
-	NetworkNamespace      *string    `json:"network_namespace,omitempty"`
-	CreatedAt             time.Time  `json:"created_at"`
-	UpdatedAt             time.Time  `json:"updated_at"`
+	ID               string    `json:"id"`
+	Protocol         string    `json:"protocol"` // wireguard, openvpn
+	ExitName         string    `json:"exit_name"`
+	CountryCode      *string   `json:"country_code,omitempty"`
+	City             *string   `json:"city,omitempty"`
+	Endpoint         *string   `json:"endpoint,omitempty"`
+	HealthStatus     string    `json:"health_status"`
+	LatencyMs        *int      `json:"latency_ms,omitempty"`
+	InterfaceID      *int      `json:"interface_id,omitempty"`
+	InterfaceName    *string   `json:"interface_name,omitempty"`
+	AgentID          *string   `json:"agent_id,omitempty"`
+	IsConnected      bool      `json:"is_connected"`
+	Priority         *int      `json:"priority,omitempty"`
+	Weight           *int      `json:"weight,omitempty"`
+	NetworkNamespace *string   `json:"network_namespace,omitempty"`
+	DNSOnly          bool      `json:"dns_only"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 // UnifiedExitPointListResponse represents a paginated list of VPN exit points.
@@ -255,12 +256,12 @@ type UnifiedExitPointListResponse struct {
 
 // UnifiedExitPointStats represents aggregate statistics for exit points.
 type UnifiedExitPointStats struct {
-	TotalExits      int `json:"total_exits"`
-	HealthyExits    int `json:"healthy_exits"`
-	WireGuardCount  int `json:"wireguard_count"`
-	OpenVPNCount    int `json:"openvpn_count"`
-	ConnectedExits  int `json:"connected_exits"`
-	CountriesCount  int `json:"countries_count"`
+	TotalExits     int `json:"total_exits"`
+	HealthyExits   int `json:"healthy_exits"`
+	WireGuardCount int `json:"wireguard_count"`
+	OpenVPNCount   int `json:"openvpn_count"`
+	ConnectedExits int `json:"connected_exits"`
+	CountriesCount int `json:"countries_count"`
 }
 
 // UnifiedExitPointFilter represents query filters for listing exit points.

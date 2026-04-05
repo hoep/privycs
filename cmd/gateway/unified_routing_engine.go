@@ -485,6 +485,7 @@ func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, age
 		  AND p.health_status = 'healthy'
 		  AND p.latency_ms IS NOT NULL
 		  AND p.latency_ms > 0
+		  AND COALESCE(p.dns_only, false) = false
 		ORDER BY p.latency_ms ASC
 	`, agentID)
 
@@ -547,6 +548,7 @@ func (e *UnifiedRoutingEngine) getHealthyOpenVPNExits(ctx context.Context, agent
 		  AND e.is_active = true
 		  AND e.is_enabled = true
 		  AND e.health_status IN ('healthy', 'degraded')
+		  AND COALESCE(e.dns_only, false) = false
 		ORDER BY e.latency_ms ASC NULLS LAST
 	`, agentID)
 
@@ -819,9 +821,9 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 		  AND a.interface_vpn_type = $2
 		  AND a.enabled = true
 		  AND (
-		    (a.exit_vpn_type = 'wireguard' AND wp.is_connected = true AND wp.health_status IN ('healthy', 'unknown'))
+		    (a.exit_vpn_type = 'wireguard' AND wp.is_connected = true AND wp.health_status IN ('healthy', 'unknown') AND COALESCE(wp.dns_only, false) = false)
 		    OR
-		    (a.exit_vpn_type = 'openvpn' AND oe.is_active = true AND oe.health_status IN ('healthy', 'degraded'))
+		    (a.exit_vpn_type = 'openvpn' AND oe.is_active = true AND oe.health_status IN ('healthy', 'degraded') AND COALESCE(oe.dns_only, false) = false)
 		  )
 
 		UNION ALL
@@ -853,6 +855,7 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 		  AND wp.health_status IN ('healthy', 'unknown')
 		  AND wp.latency_ms IS NOT NULL
 		  AND wp.latency_ms > 0
+		  AND COALESCE(wp.dns_only, false) = false
 
 		UNION ALL
 
@@ -883,6 +886,7 @@ func (e *UnifiedRoutingEngine) getExitsFromInterfacePool(
 		  AND wp.health_status IN ('healthy', 'unknown')
 		  AND wp.latency_ms IS NOT NULL
 		  AND wp.latency_ms > 0
+		  AND COALESCE(wp.dns_only, false) = false
 
 		ORDER BY priority ASC, latency_ms ASC NULLS LAST
 	`
@@ -1124,6 +1128,7 @@ func (e *UnifiedRoutingEngine) getWireGuardExitsInRegion(ctx context.Context, ag
 		  AND r.region_code = $2
 		  AND p.is_connected = true
 		  AND p.health_status = 'healthy'
+		  AND COALESCE(p.dns_only, false) = false
 		ORDER BY p.latency_ms ASC NULLS LAST
 	`, agentID, regionCode)
 
@@ -1187,6 +1192,7 @@ func (e *UnifiedRoutingEngine) getOpenVPNExitsInRegion(ctx context.Context, agen
 		  AND e.is_active = true
 		  AND e.is_enabled = true
 		  AND e.health_status IN ('healthy', 'degraded')
+		  AND COALESCE(e.dns_only, false) = false
 		ORDER BY e.latency_ms ASC NULLS LAST
 	`, agentID, regionCode)
 
@@ -1300,13 +1306,13 @@ func (e *UnifiedRoutingEngine) getHealthyIPSecExits(ctx context.Context, agentID
 	var exits []*UnifiedExitSelection
 	for rows.Next() {
 		var (
-			exit       UnifiedExitSelection
-			country    sql.NullString
-			city       sql.NullString
-			latencyMs  sql.NullInt64
-			namespace  sql.NullString
-			vethHost   sql.NullString
-			vethNs     sql.NullString
+			exit      UnifiedExitSelection
+			country   sql.NullString
+			city      sql.NullString
+			latencyMs sql.NullInt64
+			namespace sql.NullString
+			vethHost  sql.NullString
+			vethNs    sql.NullString
 		)
 
 		err := rows.Scan(

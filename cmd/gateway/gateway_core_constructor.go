@@ -294,6 +294,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run LDAP sync schema migration
 	ensureLDAPSyncSchema(connectionPool.GetDB())
 
+	// Run DNS-only exit schema migration
+	ensureDNSOnlyExitSchema(connectionPool.GetDB())
+
 	// Ensure unified VPN connections view is up-to-date
 	ensureUnifiedVPNConnectionsView(connectionPool.GetDB())
 

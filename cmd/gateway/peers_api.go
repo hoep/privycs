@@ -69,7 +69,8 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			COALESCE(p.health_status, 'offline') as health_status,
 			p.expires_at,
 			COALESCE(i.interface_role, 'server') as interface_role,
-			COALESCE(i.mtu, 1420) as interface_mtu
+			COALESCE(i.mtu, 1420) as interface_mtu,
+			COALESCE(p.dns_only, false) as dns_only
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN LATERAL (
@@ -117,6 +118,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			latencyMs                                                    float64
 			healthStatus                                                 string
 			expiresAt                                                    sql.NullTime
+			dnsOnly                                                      bool
 		)
 
 		err := rows.Scan(
@@ -148,6 +150,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			&expiresAt,
 			&interfaceRole,
 			&interfaceMTU,
+			&dnsOnly,
 		)
 		if err != nil {
 			log.Printf("Failed to scan peer row: %v", err)
@@ -199,6 +202,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			"interface_role":       interfaceRole,
 			"expires_at":           nil,
 			"mtu_warning":          nil,
+			"dns_only":             dnsOnly,
 		}
 		if expiresAt.Valid {
 			peer["expires_at"] = expiresAt.Time
@@ -282,6 +286,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		UserID              *string    `json:"user_id"`
 		ExpiresAt           *time.Time `json:"expires_at"`   // null = permanent, ISO8601 = TTL
 		ClearExpiry         bool       `json:"clear_expiry"` // true = remove expiry (make permanent)
+		DNSOnly             *bool      `json:"dns_only"`     // true = exit used only for DNS routing, excluded from overlay routing
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&updateData); err != nil {
@@ -397,6 +402,27 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		expiresAtParam = updateData.ExpiresAt
 	}
 
+	// If only dns_only was sent (no other fields changed), skip the main update query
+	isDNSOnlyUpdate := updateData.DNSOnly != nil &&
+		updateData.PeerName == "" && updateData.PeerType == "" &&
+		updateData.Endpoint == "" && len(updateData.AllowedIPs) == 0 &&
+		updateData.ExpiresAt == nil && !updateData.ClearExpiry
+	if isDNSOnlyUpdate {
+		_, err := db.Exec(`UPDATE wireguard_peers SET dns_only = $1, updated_at = NOW() WHERE id = $2`,
+			*updateData.DNSOnly, peerID)
+		if err != nil {
+			respondWithError(w, http.StatusInternalServerError, "Failed to update dns_only", nil)
+			return
+		}
+		log.Printf("Updated peer %d dns_only=%v (dns_only-only update)", peerID, *updateData.DNSOnly)
+		respondWithJSON(w, http.StatusOK, map[string]interface{}{
+			"success": true,
+			"peer_id": peerID,
+			"message": "Peer metadata updated successfully",
+		})
+		return
+	}
+
 	// Update peer in database (metadata only - NEVER update keys!)
 	// public_key and preshared_key_encrypted are NEVER updated for security reasons
 	var query string
@@ -478,6 +504,17 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	if rowsAffected == 0 {
 		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return
+	}
+
+	// Update dns_only flag if provided (separate query to avoid breaking existing update logic)
+	if updateData.DNSOnly != nil {
+		_, err := db.Exec(`UPDATE wireguard_peers SET dns_only = $1, updated_at = NOW() WHERE id = $2`,
+			*updateData.DNSOnly, peerID)
+		if err != nil {
+			log.Printf("Failed to update dns_only for peer %d: %v", peerID, err)
+		} else {
+			log.Printf("Updated peer %d dns_only=%v", peerID, *updateData.DNSOnly)
+		}
 	}
 
 	log.Printf("Updated peer %d metadata (database only, agent config not affected)", peerID)

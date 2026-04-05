@@ -27,7 +27,7 @@ func NewOverlayExitHealthRerouter(db *sql.DB, triggerReroute RerouteCallback) *O
 		triggerReroute: triggerReroute,
 		stopChan:       make(chan struct{}),
 		doneChan:       make(chan struct{}),
-		checkInterval:  10 * time.Second, // CRITICAL: Check every 10 seconds (was 30)
+		checkInterval:  10 * time.Second,       // CRITICAL: Check every 10 seconds (was 30)
 		immediateChan:  make(chan string, 100), // Buffered channel for immediate reroute triggers
 	}
 }
@@ -438,6 +438,7 @@ func (r *OverlayExitHealthRerouter) findHealthyWireGuardExit(ctx context.Context
 			  AND p.health_status = 'healthy'
 			  AND p.latency_ms > 0
 			  AND p.id != $2
+			  AND COALESCE(p.dns_only, false) = false
 			ORDER BY
 			  CASE WHEN UPPER(COALESCE(p.provider_country_code, p.country_code)) = UPPER($3) THEN 0 ELSE 1 END,
 			  p.latency_ms ASC
@@ -477,6 +478,7 @@ func (r *OverlayExitHealthRerouter) findHealthyWireGuardExit(ctx context.Context
 		  AND p.health_status = 'healthy'
 		  AND p.latency_ms > 0
 		  AND p.id != $2
+		  AND COALESCE(p.dns_only, false) = false
 		ORDER BY p.latency_ms ASC
 		LIMIT 1
 	`
@@ -512,6 +514,7 @@ func (r *OverlayExitHealthRerouter) findHealthyOpenVPNExit(ctx context.Context, 
 			  AND e.health_status = 'healthy'
 			  AND e.latency_ms > 0
 			  AND e.id != $2
+			  AND COALESCE(e.dns_only, false) = false
 			ORDER BY
 			  CASE WHEN UPPER(COALESCE(e.country_code, '')) = UPPER($3) THEN 0 ELSE 1 END,
 			  e.latency_ms ASC
@@ -551,6 +554,7 @@ func (r *OverlayExitHealthRerouter) findHealthyOpenVPNExit(ctx context.Context, 
 		  AND e.health_status = 'healthy'
 		  AND e.latency_ms > 0
 		  AND e.id != $2
+		  AND COALESCE(e.dns_only, false) = false
 		ORDER BY e.latency_ms ASC
 		LIMIT 1
 	`

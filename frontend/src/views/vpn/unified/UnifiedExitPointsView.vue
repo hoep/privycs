@@ -487,6 +487,9 @@
                       </span>
                     </button>
                   </th>
+                  <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
@@ -503,7 +506,10 @@
                         />
                       </div>
                       <div class="ml-3">
-                        <div class="text-sm font-medium text-text">{{ exit.exit_name }}</div>
+                        <div class="text-sm font-medium text-text flex items-center gap-1.5">
+                          {{ exit.exit_name }}
+                          <span v-if="exit.dns_only" class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium bg-info-100 text-info-700 dark:bg-info-900/30 dark:text-info-300">DNS</span>
+                        </div>
                         <div class="text-xs text-text-secondary font-mono">
                           {{ exit.id }}
                         </div>
@@ -568,6 +574,15 @@
                         {{ getExitStatusIndicator(exit).label }}
                       </span>
                     </div>
+                  </td>
+                  <td class="px-6 py-4 whitespace-nowrap text-right">
+                    <button
+                      @click="handleExitPointClick(exit)"
+                      class="text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
+                      title="Edit exit point"
+                    >
+                      <PencilIcon class="h-4 w-4" />
+                    </button>
                   </td>
                 </tr>
               </tbody>
@@ -1129,36 +1144,29 @@
               </span>
             </div>
 
-            <div>
-              <label class="block text-sm font-medium text-text">Peer Name</label>
-              <input
-                v-model="wgFormData.peer_name"
-                type="text"
-                class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-text shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm"
-                placeholder="Exit point name"
-              />
+            <!-- Read-only info -->
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between">
+                <span class="text-text-secondary">Endpoint</span>
+                <span class="font-mono text-text">{{ editingWgPeer?.endpoint || '-' }}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-text-secondary">Allowed IPs</span>
+                <span class="font-mono text-text">{{ editingWgPeer?.allowed_ips || '-' }}</span>
+              </div>
             </div>
 
-            <div>
-              <label class="block text-sm font-medium text-text">Endpoint</label>
+            <div class="flex items-center gap-3 p-3 rounded-md bg-surface-secondary">
               <input
-                v-model="wgFormData.endpoint"
-                type="text"
-                class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-text shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm font-mono"
-                placeholder="192.168.1.100:51820"
+                id="dns-only-toggle"
+                v-model="wgFormData.dns_only"
+                type="checkbox"
+                class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
               />
-              <p class="mt-1 text-xs text-text-tertiary">IP:Port of the exit point server</p>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-text" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">Allowed IPs</label>
-              <input
-                v-model="wgFormData.allowed_ips"
-                type="text"
-                class="mt-1 block w-full rounded-md border border-border bg-background px-3 py-2 text-text shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 sm:text-sm font-mono"
-                placeholder="0.0.0.0/0, ::/0"
-              />
-              <p class="mt-1 text-xs text-text-tertiary">Networks routed through this exit (comma-separated CIDR)</p>
+              <div>
+                <label for="dns-only-toggle" class="text-sm font-medium text-text cursor-pointer">DNS Only</label>
+                <p class="text-xs text-text-tertiary">Exclude from standard overlay routing. Only used for DNS routing policies.</p>
+              </div>
             </div>
 
             <div class="mt-5 sm:mt-6 flex gap-3">
@@ -1276,7 +1284,8 @@ const editingWgPeer = ref(null)
 const wgFormData = reactive({
   peer_name: '',
   endpoint: '',
-  allowed_ips: ''
+  allowed_ips: '',
+  dns_only: false
 })
 
 // Edit modal state for OpenVPN
@@ -1699,6 +1708,7 @@ const openWgEditModal = async (item) => {
     wgFormData.peer_name = editingWgPeer.value.peer_name
     wgFormData.endpoint = editingWgPeer.value.endpoint
     wgFormData.allowed_ips = editingWgPeer.value.allowed_ips
+    wgFormData.dns_only = editingWgPeer.value.dns_only || false
     showWgEditModal.value = true
   } catch (err) {
     console.error('[UnifiedExitPointsView] Failed to open edit modal:', err)
@@ -1714,9 +1724,7 @@ const saveWgPeer = async () => {
     await apiRequest(`/api/v1/peers/${editingWgPeer.value.id}`, {
       method: 'PUT',
       body: JSON.stringify({
-        peer_name: wgFormData.peer_name,
-        endpoint: wgFormData.endpoint,
-        allowed_ips: wgFormData.allowed_ips
+        dns_only: wgFormData.dns_only
       })
     })
 

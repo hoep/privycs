@@ -1,6 +1,6 @@
 {
   "name": "privycs-frontend",
-  "version": "0.7.7.123",
+  "version": "0.7.7.127",
   "description": "Privycs Enterprise VPN Management Platform - Frontend",
   "private": true,
   "type": "module",
