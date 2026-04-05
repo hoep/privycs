@@ -138,6 +138,17 @@ func (r *DNSRepository) ListPendingSyncDNSConfigs(ctx context.Context) ([]DNSCon
 	return r.scanConfigList(ctx, query)
 }
 
+// EnsureDNSConfigExists creates a DNS config row with defaults if one doesn't exist for the agent
+func (r *DNSRepository) EnsureDNSConfigExists(ctx context.Context, agentID string, createdBy *string) {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO dns_configurations (agent_id, upstream_servers, created_by)
+		VALUES ($1, '["8.8.8.8","1.1.1.1"]'::jsonb, $2)
+		ON CONFLICT (agent_id) DO NOTHING`, agentID, createdBy)
+	if err != nil {
+		log.Printf("[DNS] Warning: auto-create DNS config for %s failed: %v", agentID, err)
+	}
+}
+
 // UpdateDNSConfig updates an existing DNS configuration
 func (r *DNSRepository) UpdateDNSConfig(ctx context.Context, agentID string, req *UpdateDNSConfigRequest, updatedBy *string) (*DNSConfiguration, error) {
 	setClauses := []string{}

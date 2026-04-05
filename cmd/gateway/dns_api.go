@@ -102,10 +102,10 @@ func (h *DNSAPIHandler) HandleGetDNSConfig(w http.ResponseWriter, r *http.Reques
 	}
 
 	response := map[string]interface{}{
-		"success":           true,
-		"config":            config,
-		"dns_server_mode":   dnsServerMode,
-		"dns_ipv4_primary":  dnsPrimary.String,
+		"success":            true,
+		"config":             config,
+		"dns_server_mode":    dnsServerMode,
+		"dns_ipv4_primary":   dnsPrimary.String,
 		"dns_ipv4_secondary": dnsSecondary.String,
 	}
 
@@ -201,11 +201,22 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 
 	updatedBy := getDNSUserFromContext(r)
 
-	config, err := h.repo.UpdateDNSConfig(ctx, agentID, &req, updatedBy)
-	if err != nil {
-		log.Printf("[ERROR] Failed to update DNS config for agent %s: %v", agentID, err)
-		h.writeError(w, "failed to update DNS configuration", http.StatusInternalServerError)
-		return
+	// Ensure a DNS configuration row exists for this agent (auto-create with defaults if missing)
+	h.repo.EnsureDNSConfigExists(ctx, agentID, updatedBy)
+
+	// Only update CoreDNS config if there are fields to update (not just dns_server_mode)
+	var config *DNSConfiguration
+	if len(rawReq) > 0 {
+		var err error
+		config, err = h.repo.UpdateDNSConfig(ctx, agentID, &req, updatedBy)
+		if err != nil {
+			log.Printf("[ERROR] Failed to update DNS config for agent %s: %v", agentID, err)
+			h.writeError(w, "failed to update DNS configuration", http.StatusInternalServerError)
+			return
+		}
+	} else {
+		// No CoreDNS fields - just fetch the current config for the response
+		config, _ = h.repo.GetDNSConfigByAgentID(ctx, agentID)
 	}
 
 	// Update dns_server_mode and DNS servers in agent_configurations if provided
@@ -251,13 +262,13 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 			}
 			customDNSSecondary = ""
 		}
-		_, err = h.getDB().ExecContext(ctx,
+		_, modeErr := h.getDB().ExecContext(ctx,
 			`UPDATE agent_configurations
 			 SET dns_server_mode = $1, dns_ipv4_primary = $2, dns_ipv4_secondary = $3
 			 WHERE agent_id = $4`,
 			dnsServerMode, customDNSPrimary, customDNSSecondary, agentID)
-		if err != nil {
-			log.Printf("[WARN] Failed to update dns_server_mode for agent %s: %v", agentID, err)
+		if modeErr != nil {
+			log.Printf("[WARN] Failed to update dns_server_mode for agent %s: %v", agentID, modeErr)
 		} else {
 			log.Printf("[INFO] DNS server mode updated for agent %s: mode=%s, primary=%s",
 				agentID, dnsServerMode, customDNSPrimary)
