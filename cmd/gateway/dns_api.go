@@ -352,30 +352,42 @@ func (h *DNSAPIHandler) HandleSyncDNSConfig(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Mark as syncing
-	if err := h.repo.MarkSyncStarted(ctx, agentID); err != nil {
-		log.Printf("[WARN] Failed to mark sync started for agent %s: %v", agentID, err)
-	}
+	// Check DNS server mode - only push CoreDNS config if mode is "privycs"
+	// For "custom" mode, CoreDNS is not needed - just update the DNS server addresses
+	var dnsMode string
+	h.getDB().QueryRowContext(ctx,
+		`SELECT COALESCE(dns_server_mode, 'custom') FROM agent_configurations WHERE agent_id = $1`,
+		agentID).Scan(&dnsMode)
 
-	// Push config to agent via WebSocket
-	if h.gateway != nil {
-		if err := h.gateway.PushDNSConfigToAgent(agentID); err != nil {
-			log.Printf("[ERROR] Failed to push DNS config to agent %s: %v", agentID, err)
-			// Mark sync as failed
-			if markErr := h.repo.MarkSyncFailed(ctx, agentID, err.Error()); markErr != nil {
-				log.Printf("[WARN] Failed to mark sync failed for agent %s: %v", agentID, markErr)
-			}
-			h.writeJSON(w, &DNSSyncResponse{
-				Success:       false,
-				SyncStatus:    "failed",
-				ConfigVersion: config.ConfigVersion,
-				Message:       fmt.Sprintf("Failed to push config to agent: %v", err),
-			})
-			return
+	if dnsMode == "privycs" {
+		// Mark as syncing
+		if err := h.repo.MarkSyncStarted(ctx, agentID); err != nil {
+			log.Printf("[WARN] Failed to mark sync started for agent %s: %v", agentID, err)
 		}
-		log.Printf("[INFO] DNS config pushed to agent %s (config version %d)", agentID, config.ConfigVersion)
+
+		// Push CoreDNS config to agent via WebSocket
+		if h.gateway != nil {
+			if err := h.gateway.PushDNSConfigToAgent(agentID); err != nil {
+				log.Printf("[ERROR] Failed to push DNS config to agent %s: %v", agentID, err)
+				if markErr := h.repo.MarkSyncFailed(ctx, agentID, err.Error()); markErr != nil {
+					log.Printf("[WARN] Failed to mark sync failed for agent %s: %v", agentID, markErr)
+				}
+				h.writeJSON(w, &DNSSyncResponse{
+					Success:       false,
+					SyncStatus:    "failed",
+					ConfigVersion: config.ConfigVersion,
+					Message:       fmt.Sprintf("Failed to push config to agent: %v", err),
+				})
+				return
+			}
+			log.Printf("[INFO] DNS config pushed to agent %s (config version %d)", agentID, config.ConfigVersion)
+		}
 	} else {
-		log.Printf("[WARN] Gateway not available, cannot push DNS config to agent %s", agentID)
+		// Custom DNS mode - mark as synced (no CoreDNS push needed)
+		if markErr := h.repo.MarkSyncCompleted(ctx, agentID); markErr != nil {
+			log.Printf("[WARN] Failed to mark sync complete for agent %s: %v", agentID, markErr)
+		}
+		log.Printf("[INFO] DNS custom mode - no CoreDNS push needed for agent %s", agentID)
 	}
 
 	h.writeJSON(w, &DNSSyncResponse{
