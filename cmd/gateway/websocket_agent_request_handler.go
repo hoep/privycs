@@ -83,6 +83,56 @@ func (g *Gateway) handleSyncOverlayClientRouting(agent *AgentConnection) {
 	}
 
 	// ============================================================================
+	// PART 1b: Auto-assign exits for WireGuard peers with NULL routing_provider_peer_id
+	// This handles peers whose exit was cleared (e.g., after cross-agent clone or manual reset)
+	// and are currently connected but never got a new exit assigned.
+	// ============================================================================
+	nullRows, err := db.QueryContext(ctx, `
+		SELECT
+			p.id AS peer_id,
+			p.peer_name,
+			p.public_key,
+			i.interface_name,
+			COALESCE(p.last_seen_ip::text, '') AS last_seen_ip
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		JOIN peer_routing_rules prr ON prr.peer_id = p.id
+		WHERE i.agent_id = $1
+			AND i.interface_role = 'overlay_clients'
+			AND prr.enabled = true
+			AND prr.routing_provider_peer_id IS NULL
+			AND prr.routing_policy != 'manual'
+	`, agent.ID)
+
+	if err != nil {
+		logger.Error("Failed to query NULL-exit WireGuard peers for agent %s: %v", agent.ID, err)
+	} else {
+		defer nullRows.Close()
+		nullCount := 0
+
+		for nullRows.Next() {
+			var peerID int
+			var peerName, publicKey, interfaceName, lastSeenIP string
+			if err := nullRows.Scan(&peerID, &peerName, &publicKey, &interfaceName, &lastSeenIP); err != nil {
+				logger.Error("Failed to scan NULL-exit routing row: %v", err)
+				continue
+			}
+
+			logger.Info("Auto-assigning exit for peer %d (%s) with NULL exit on agent %s",
+				peerID, peerName, agent.ID)
+
+			// Trigger the same auto-routing flow as peer_connected
+			go g.processAutoRouting(agent.ID, interfaceName, publicKey, lastSeenIP)
+			nullCount++
+			time.Sleep(200 * time.Millisecond)
+		}
+
+		if nullCount > 0 {
+			logger.Info("Triggered auto-routing for %d WireGuard peers with unassigned exits on agent %s", nullCount, agent.ID)
+		}
+	}
+
+	// ============================================================================
 	// PART 2: Sync OpenVPN overlay clients with existing routing rules
 	// ============================================================================
 	ovpnRows, err := db.QueryContext(ctx, `
