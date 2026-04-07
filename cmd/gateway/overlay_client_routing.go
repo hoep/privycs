@@ -359,12 +359,27 @@ func (m *OverlayClientRoutingManager) selectGeoExit(
 		}
 	}
 
-	// Fallback to lowest latency
+	// Fallback: find best exit in the same REGION as the client
+	// (e.g., client in CN → asia region → select HK/JP/SG exit with lowest latency)
+	if country != "" {
+		region, err := m.getRegionForCountry(ctx, country)
+		if err == nil && region != "" {
+			exits, err := m.getExitsInRegion(ctx, providerInterfaceID, region)
+			if err == nil && len(exits) > 0 {
+				// getExitsInRegion returns sorted by latency ASC, pick first
+				best := exits[0]
+				best.SelectionReason = fmt.Sprintf("geo region fallback: client in %s (%s region), nearest regional exit", country, region)
+				return best, nil
+			}
+		}
+	}
+
+	// Final fallback to lowest latency (no region match found)
 	exit, err := m.findLowestLatencyExitFromDB(ctx, providerInterfaceID)
 	if err != nil {
 		return nil, err
 	}
-	exit.SelectionReason = fmt.Sprintf("geo fallback: no exit in %s, using lowest latency", country)
+	exit.SelectionReason = fmt.Sprintf("geo fallback: no exit in %s or region, using lowest latency", country)
 	return exit, nil
 }
 
@@ -522,6 +537,7 @@ func (m *OverlayClientRoutingManager) findExitByCountry(
 		  AND UPPER(COALESCE(p.provider_country_code, p.country_code)) = $2
 		  AND p.is_connected = true
 		  AND p.health_status IN ('healthy', 'unknown')
+		  AND COALESCE(p.dns_only, false) = false
 		  AND (p.latency_ms > 0 OR p.latency_ms IS NULL)
 		ORDER BY p.latency_ms ASC NULLS LAST
 		LIMIT 1
@@ -636,6 +652,7 @@ func (m *OverlayClientRoutingManager) getExitsInRegion(
 		  AND r.region_code = $2
 		  AND p.is_connected = true
 		  AND p.health_status = 'healthy'
+		  AND COALESCE(p.dns_only, false) = false
 		ORDER BY p.latency_ms ASC NULLS LAST
 	`, providerInterfaceID, regionCode)
 
@@ -664,6 +681,16 @@ func (m *OverlayClientRoutingManager) getExitsInRegion(
 	}
 
 	return exits, nil
+}
+
+// getRegionForCountry looks up which region a country belongs to
+func (m *OverlayClientRoutingManager) getRegionForCountry(ctx context.Context, countryCode string) (string, error) {
+	var region string
+	err := m.getDB().QueryRowContext(ctx, `
+		SELECT region_code FROM overlay_exit_regions
+		WHERE $1 = ANY(country_codes) LIMIT 1
+	`, countryCode).Scan(&region)
+	return region, err
 }
 
 // PoolExitSelection represents an exit from the interface exit pool (supports both WG and OVPN)
