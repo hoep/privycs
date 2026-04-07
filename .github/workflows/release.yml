@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write # Required for GoReleaser to create GitHub releases
+  actions: write  # Required for cache cleanup after release
 
 jobs:
   release:
@@ -25,12 +26,14 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.21' # Passen Sie die Go-Version bei Bedarf an
+          go-version: '1.24'
+          cache: false  # Disable Go module cache to save Actions storage (370MB per run)
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20' # Passen Sie die Node-Version bei Bedarf an
+          node-version: '20'
+          cache: ''  # Disable npm cache to save Actions storage
 
       - name: Build Frontend
         run: |
@@ -99,3 +102,14 @@ jobs:
             echo "Removing temporary tag: ${SEMVER_TAG}"
             git tag -d ${SEMVER_TAG} || true
           fi
+
+      - name: Cleanup Actions caches to stay within storage limits
+        if: always()
+        run: |
+          echo "Cleaning up Actions caches..."
+          gh api repos/${{ github.repository }}/actions/caches --paginate -q '.actions_caches[].id' | while read id; do
+            gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" && echo "Deleted cache $id"
+          done || echo "No caches to clean"
+          echo "Cache cleanup complete"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
