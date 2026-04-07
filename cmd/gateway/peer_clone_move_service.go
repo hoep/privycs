@@ -15,7 +15,8 @@ import (
 type PeerCloneMoveRequest struct {
 	PeerIDs           []int  `json:"peer_ids"`
 	TargetInterfaceID int    `json:"target_interface_id"`
-	Mode              string `json:"mode"` // "clone" or "move"
+	Mode              string `json:"mode"`     // "clone" or "move"
+	Protocol          string `json:"protocol"` // "wireguard", "openvpn", "ipsec"
 }
 
 // PeerCloneMoveResult represents the result for a single peer operation
@@ -71,6 +72,7 @@ type targetInterfaceInfo struct {
 	AgentID       string
 	Address       string
 	InterfaceRole string
+	Protocol      string // "wireguard", "openvpn", "ipsec"
 }
 
 // executePeerCloneMove performs the clone/move operation for a set of peers
@@ -266,17 +268,37 @@ func (g *Gateway) processOnePeer(
 	return result
 }
 
-// loadTargetInterface loads target interface metadata
+// loadTargetInterface loads target interface metadata for any protocol
 func (g *Gateway) loadTargetInterface(db *sql.DB, interfaceID int) (*targetInterfaceInfo, error) {
 	t := &targetInterfaceInfo{}
+	// Try WireGuard first
 	err := db.QueryRow(`
 		SELECT id, interface_name, agent_id, COALESCE(address, ''), COALESCE(interface_role, 'server')
 		FROM wireguard_interfaces WHERE id = $1`, interfaceID,
 	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		t.Protocol = "wireguard"
+		return t, nil
 	}
-	return t, nil
+	// Try OpenVPN
+	err = db.QueryRow(`
+		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
+		FROM openvpn_interfaces WHERE id = $1`, interfaceID,
+	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
+	if err == nil {
+		t.Protocol = "openvpn"
+		return t, nil
+	}
+	// Try IPSec
+	err = db.QueryRow(`
+		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
+		FROM ipsec_interfaces WHERE id = $1`, interfaceID,
+	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
+	if err == nil {
+		t.Protocol = "ipsec"
+		return t, nil
+	}
+	return nil, fmt.Errorf("interface not found in any protocol table")
 }
 
 // loadSourcePeer loads complete peer data from database

@@ -1,0 +1,212 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log"
+	"time"
+)
+
+// ipsecConnectionSource holds data for cloning an IPSec connection
+type ipsecConnectionSource struct {
+	ID              int
+	ConnectionName  string
+	InterfaceID     int
+	InterfaceName   string
+	AgentID         string
+	RemoteID        string
+	RemoteIDType    string
+	RemoteAddress   string
+	RemotePort      int
+	LocalTS         string
+	RemoteTS        string
+	ConnectionType  string
+	StartAction     string
+	CloseAction     string
+	DPDAction       string
+	AuthMethod      string
+	PSKEncrypted    string
+	EAPIdentity     string
+	EAPPwdEncrypted string
+	VirtualIP       string
+	VirtualIPv6     string
+	UserID          *string
+	PeerNetworks    string
+	InterfaceRole   string
+}
+
+// processOneIPSecConnection handles clone/move for a single IPSec connection
+func (g *Gateway) processOneIPSecConnection(
+	ctx context.Context, db *sql.DB,
+	connID int, target *targetInterfaceInfo,
+	mode string,
+) PeerCloneMoveResult {
+	src, err := g.loadIPSecConnection(db, connID)
+	if err != nil {
+		return PeerCloneMoveResult{SourcePeerID: connID, Status: "error", Error: fmt.Sprintf("load connection: %v", err)}
+	}
+
+	result := PeerCloneMoveResult{
+		SourcePeerID: connID,
+		PeerName:     src.ConnectionName,
+		SourceIP:     src.VirtualIP,
+	}
+
+	// Check if connection name exists on target
+	var existingCount int
+	db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
+		target.ID, src.ConnectionName).Scan(&existingCount)
+	if existingCount > 0 {
+		result.Status = "error"
+		result.Error = fmt.Sprintf("connection '%s' already exists on target interface", src.ConnectionName)
+		return result
+	}
+
+	// AGENT-FIRST: Add connection to target agent
+	log.Printf("[PeerCloneMove] Adding IPSec connection '%s' on agent %s", src.ConnectionName, target.AgentID)
+
+	_, err = g.SendCommandAndWait(target.AgentID, "ipsec_add_connection", map[string]interface{}{
+		"interface_name":  target.InterfaceName,
+		"interface_id":    target.ID,
+		"connection_name": src.ConnectionName,
+		"child_name":      src.ConnectionName,
+		"remote_id":       src.RemoteID,
+		"remote_address":  src.RemoteAddress,
+		"local_ts":        src.LocalTS,
+		"remote_ts":       src.RemoteTS,
+	}, 30*time.Second)
+	if err != nil {
+		result.Status = "error"
+		result.Error = fmt.Sprintf("agent deploy failed: %v", err)
+		return result
+	}
+
+	log.Printf("[PeerCloneMove] Agent confirmed IPSec connection deployed, saving to DB")
+
+	// Re-encrypt PSK and EAP password for target agent if cross-agent
+	isCrossAgent := src.AgentID != target.AgentID
+	newPSK := src.PSKEncrypted
+	newEAPPwd := src.EAPPwdEncrypted
+	if isCrossAgent {
+		if src.PSKEncrypted != "" {
+			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PSKEncrypted); err == nil {
+				newPSK = re
+			}
+		}
+		if src.EAPPwdEncrypted != "" {
+			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.EAPPwdEncrypted); err == nil {
+				newEAPPwd = re
+			}
+		}
+	}
+
+	var newConnID int
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO ipsec_connections
+			(interface_id, connection_name, remote_id, remote_id_type, remote_address, remote_port,
+			 local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
+			 auth_method, psk_encrypted, eap_identity, eap_password_encrypted,
+			 virtual_ip, virtual_ip_ipv6, user_id, peer_networks,
+			 created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		RETURNING id`,
+		target.ID, src.ConnectionName, src.RemoteID, src.RemoteIDType, src.RemoteAddress, src.RemotePort,
+		src.LocalTS, src.RemoteTS, src.ConnectionType, src.StartAction, src.CloseAction, src.DPDAction,
+		src.AuthMethod, newPSK, src.EAPIdentity, newEAPPwd,
+		src.VirtualIP, src.VirtualIPv6, src.UserID, src.PeerNetworks,
+	).Scan(&newConnID)
+	if err != nil {
+		log.Printf("[PeerCloneMove] CRITICAL: IPSec connection deployed on agent but DB insert failed: %v", err)
+		result.Status = "error"
+		result.Error = fmt.Sprintf("DB insert failed (deployed on agent): %v", err)
+		return result
+	}
+
+	result.NewPeerID = newConnID
+	result.TargetIP = src.VirtualIP
+
+	// Copy routing rules
+	g.copyIPSecRoutingRule(ctx, db, connID, newConnID, target.ID)
+
+	// Copy bypass networks
+	db.ExecContext(ctx, `
+		INSERT INTO ipsec_bypass_networks (connection_id, network, description, enabled, priority, created_at, updated_at)
+		SELECT $1, network, description, enabled, priority, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+		FROM ipsec_bypass_networks WHERE connection_id = $2
+		ON CONFLICT DO NOTHING`, newConnID, connID)
+
+	if mode == "move" {
+		g.removeIPSecConnectionFromSource(ctx, db, connID, src)
+	}
+
+	result.Status = "ok"
+	log.Printf("[PeerCloneMove] IPSec connection %d (%s) %sd → new connection %d on %s", connID, src.ConnectionName, mode, newConnID, target.InterfaceName)
+	return result
+}
+
+func (g *Gateway) loadIPSecConnection(db *sql.DB, connID int) (*ipsecConnectionSource, error) {
+	src := &ipsecConnectionSource{}
+	err := db.QueryRow(`
+		SELECT c.id, c.connection_name, c.interface_id, i.interface_name, i.agent_id,
+			COALESCE(c.remote_id, ''), COALESCE(c.remote_id_type, 'keyid'),
+			COALESCE(c.remote_address, ''), COALESCE(c.remote_port, 500),
+			COALESCE(c.local_ts, ''), COALESCE(c.remote_ts, ''),
+			COALESCE(c.connection_type, 'tunnel'),
+			COALESCE(c.start_action, 'none'), COALESCE(c.close_action, 'none'), COALESCE(c.dpd_action, 'clear'),
+			COALESCE(c.auth_method, 'pubkey'),
+			COALESCE(c.psk_encrypted, ''), COALESCE(c.eap_identity, ''), COALESCE(c.eap_password_encrypted, ''),
+			COALESCE(c.virtual_ip, ''), COALESCE(c.virtual_ip_ipv6, ''),
+			c.user_id, COALESCE(c.peer_networks, ''),
+			COALESCE(i.interface_role, 'server')
+		FROM ipsec_connections c
+		JOIN ipsec_interfaces i ON c.interface_id = i.id
+		WHERE c.id = $1`, connID,
+	).Scan(&src.ID, &src.ConnectionName, &src.InterfaceID, &src.InterfaceName, &src.AgentID,
+		&src.RemoteID, &src.RemoteIDType, &src.RemoteAddress, &src.RemotePort,
+		&src.LocalTS, &src.RemoteTS, &src.ConnectionType,
+		&src.StartAction, &src.CloseAction, &src.DPDAction,
+		&src.AuthMethod, &src.PSKEncrypted, &src.EAPIdentity, &src.EAPPwdEncrypted,
+		&src.VirtualIP, &src.VirtualIPv6,
+		&src.UserID, &src.PeerNetworks, &src.InterfaceRole)
+	return src, err
+}
+
+func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnID, newConnID, targetInterfaceID int) {
+	var routingPolicy, roundRobinRegion, clientProtocol, exitProtocol, protocolPreference string
+	var roundRobinInterval int
+	err := db.QueryRowContext(ctx, `
+		SELECT COALESCE(routing_policy, 'geo'), COALESCE(round_robin_region, ''),
+			COALESCE(round_robin_interval_seconds, 300),
+			COALESCE(client_protocol, 'ipsec'), COALESCE(exit_protocol, 'wireguard'),
+			COALESCE(protocol_preference, 'any')
+		FROM peer_routing_rules WHERE ipsec_connection_id = $1 AND enabled = true LIMIT 1`,
+		srcConnID,
+	).Scan(&routingPolicy, &roundRobinRegion, &roundRobinInterval, &clientProtocol, &exitProtocol, &protocolPreference)
+	if err == nil {
+		db.ExecContext(ctx, `
+			INSERT INTO peer_routing_rules
+				(server_interface_id, ipsec_connection_id, routing_policy, round_robin_region,
+				 round_robin_interval_seconds, client_protocol, exit_protocol, protocol_preference,
+				 enabled, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+			ON CONFLICT DO NOTHING`,
+			targetInterfaceID, newConnID, routingPolicy, roundRobinRegion,
+			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
+		log.Printf("[PeerCloneMove] Copied IPSec routing rule (policy=%s) for connection %d → %d", routingPolicy, srcConnID, newConnID)
+	}
+}
+
+func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.DB, connID int, src *ipsecConnectionSource) {
+	g.SendCommandAndWait(src.AgentID, "ipsec_remove_connection", map[string]interface{}{
+		"interface_name":  src.InterfaceName,
+		"interface_id":    src.InterfaceID,
+		"connection_name": src.ConnectionName,
+		"connection_id":   connID,
+	}, 15*time.Second)
+
+	db.ExecContext(ctx, `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1`, connID)
+	db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE ipsec_connection_id = $1`, connID)
+	db.ExecContext(ctx, `DELETE FROM ipsec_connections WHERE id = $1`, connID)
+	log.Printf("[PeerCloneMove] Removed source IPSec connection %d from %s", connID, src.InterfaceName)
+}

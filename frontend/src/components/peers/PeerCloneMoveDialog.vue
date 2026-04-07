@@ -78,8 +78,8 @@
                   </p>
                 </div>
 
-                <!-- Allow Reassign Toggle -->
-                <div class="flex items-center justify-between">
+                <!-- Allow Reassign Toggle (WireGuard only - IP remapping) -->
+                <div v-if="protocol === 'wireguard'" class="flex items-center justify-between">
                   <div>
                     <label class="text-sm font-medium text-text-primary">Auto-reassign on IP conflict</label>
                     <p class="text-xs text-text-secondary">Assign next free IP if mapped IP is already in use</p>
@@ -250,7 +250,8 @@ const props = defineProps({
   isOpen: { type: Boolean, default: false },
   peerIds: { type: Array, default: () => [] },
   selectedPeers: { type: Array, default: () => [] },
-  sourceInterfaceId: { type: Number, default: 0 }
+  sourceInterfaceId: { type: Number, default: 0 },
+  protocol: { type: String, default: 'wireguard' }
 })
 
 const emit = defineEmits(['close', 'completed'])
@@ -291,7 +292,7 @@ watch(() => props.isOpen, async (open) => {
 
 async function loadInterfaces() {
   try {
-    const data = await getInterfaces({ vpn_type: 'wireguard' })
+    const data = await getInterfaces({ vpn_type: props.protocol })
     const list = data.interfaces || data || []
     availableInterfaces.value = list.filter(i => i.id !== props.sourceInterfaceId)
   } catch (e) {
@@ -307,6 +308,7 @@ async function loadPreview() {
       peer_ids: props.peerIds,
       target_interface_id: targetInterfaceId.value,
       mode: mode.value,
+      protocol: props.protocol,
       allow_reassign: allowReassign.value
     })
   } catch (e) {
@@ -324,6 +326,7 @@ async function execute() {
       peer_ids: props.peerIds,
       target_interface_id: targetInterfaceId.value,
       mode: mode.value,
+      protocol: props.protocol,
       allow_reassign: allowReassign.value
     })
   } catch (e) {

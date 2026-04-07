@@ -658,6 +658,14 @@
                       >
                         <GlobeAltIcon class="h-4 w-4" />
                       </button>
+                      <!-- Clone / Move -->
+                      <button
+                        @click="openCloneMoveDialog(conn)"
+                        class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
+                        title="Clone / Move to another interface"
+                      >
+                        <ArrowsRightLeftIcon class="h-4 w-4" />
+                      </button>
                       <!-- Edit -->
                       <button
                         @click="editConnection(conn)"
@@ -1929,6 +1937,17 @@
       @updated="handleEditSuccess"
     />
 
+    <!-- Peer Clone/Move Dialog -->
+    <PeerCloneMoveDialog
+      :is-open="cloneMoveDialogOpen"
+      :peer-ids="cloneMovePeerIds"
+      :selected-peers="cloneMoveSelectedPeers"
+      :source-interface-id="cloneMoveSourceInterfaceId"
+      :protocol="cloneMoveProtocol"
+      @close="cloneMoveDialogOpen = false"
+      @completed="onCloneMoveCompleted"
+    />
+
       </div>
 
 </template>
@@ -1994,8 +2013,10 @@ import {
   PlusIcon,
   BoltIcon,
   Cog6ToothIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  ArrowsRightLeftIcon
 } from '@heroicons/vue/24/outline'
+import PeerCloneMoveDialog from '@/components/peers/PeerCloneMoveDialog.vue'
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import { listPeerTemplates, deletePeerTemplate } from '@/services/peerTemplatesApi'
@@ -2034,6 +2055,32 @@ watch(() => route.path, () => {
   const tab = getTabFromPath()
   if (tab !== activeTab.value) activeTab.value = tab
 })
+
+// Peer clone/move dialog
+const cloneMoveDialogOpen = ref(false)
+const cloneMovePeerIds = ref([])
+const cloneMoveSelectedPeers = ref([])
+const cloneMoveSourceInterfaceId = ref(0)
+const cloneMoveProtocol = ref('wireguard')
+
+const openCloneMoveDialog = (conn) => {
+  cloneMovePeerIds.value = [conn.id]
+  cloneMoveSelectedPeers.value = [{
+    id: conn.id,
+    peer_name: conn.peer_name || conn.client_name || conn.connection_name || conn.identifier,
+    allowed_ips: conn.allowed_ips || conn.assigned_ip || conn.virtual_ip || '',
+    public_key: conn.identifier,
+    interface_id: conn.interface_id
+  }]
+  cloneMoveSourceInterfaceId.value = conn.interface_id
+  cloneMoveProtocol.value = conn.protocol || 'wireguard'
+  cloneMoveDialogOpen.value = true
+}
+
+const onCloneMoveCompleted = () => {
+  cloneMoveDialogOpen.value = false
+  fetchConnections()
+}
 
 // Routing config modal
 const showRoutingConfig = ref(false)

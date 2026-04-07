@@ -16,6 +16,7 @@ type PeerCloneMoveAPIRequest struct {
 	PeerIDs           []int  `json:"peer_ids"`
 	TargetInterfaceID int    `json:"target_interface_id"`
 	Mode              string `json:"mode"`           // "clone" or "move"
+	Protocol          string `json:"protocol"`       // "wireguard", "openvpn", "ipsec" (default: wireguard)
 	AllowReassign     bool   `json:"allow_reassign"` // if true, assign next free IP on conflict instead of failing
 }
 
@@ -41,7 +42,13 @@ func (g *Gateway) HandlePeerCloneMovePreview(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Collect used IPs
+	// For non-WireGuard, use simplified preview
+	if req.Protocol == "openvpn" || req.Protocol == "ipsec" {
+		g.handleNonWGPreview(w, db, req, target)
+		return
+	}
+
+	// Collect used IPs (WireGuard only)
 	usedIPs, usedIPv6s, err := g.collectUsedIPs(db, req.TargetInterfaceID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to collect used IPs", nil)
@@ -167,8 +174,8 @@ func (g *Gateway) HandlePeerCloneMoveExecute(w http.ResponseWriter, r *http.Requ
 	log.Printf("[PeerCloneMove] Starting %s for %d peers → interface %d (allow_reassign=%v)",
 		req.Mode, len(req.PeerIDs), req.TargetInterfaceID, req.AllowReassign)
 
-	// If allow_reassign is set, we need to handle IP conflicts by reassigning
-	resp, err := g.executePeerCloneMoveWithReassign(ctx, req)
+	// Dispatch to protocol-specific handler
+	resp, err := g.executePeerCloneMoveMultiProtocol(ctx, req)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, err.Error(), nil)
 		return
@@ -407,8 +414,125 @@ func validateCloneMoveRequest(req *PeerCloneMoveAPIRequest) error {
 	if req.Mode != "clone" && req.Mode != "move" {
 		return fmt.Errorf("mode must be 'clone' or 'move'")
 	}
+	if req.Protocol == "" {
+		req.Protocol = "wireguard" // default
+	}
+	if req.Protocol != "wireguard" && req.Protocol != "openvpn" && req.Protocol != "ipsec" {
+		return fmt.Errorf("protocol must be 'wireguard', 'openvpn', or 'ipsec'")
+	}
 	if len(req.PeerIDs) > 100 {
 		return fmt.Errorf("maximum 100 peers per operation")
 	}
 	return nil
+}
+
+// executePeerCloneMoveMultiProtocol dispatches to protocol-specific handlers
+func (g *Gateway) executePeerCloneMoveMultiProtocol(ctx context.Context, req PeerCloneMoveAPIRequest) (*PeerCloneMoveResponse, error) {
+	db := g.dbManager.GetDB()
+
+	target, err := g.loadTargetInterface(db, req.TargetInterfaceID)
+	if err != nil {
+		return nil, fmt.Errorf("target interface %d: %w", req.TargetInterfaceID, err)
+	}
+
+	agent := g.GetAgentByID(target.AgentID)
+	if agent == nil {
+		return nil, fmt.Errorf("target agent %s is not connected", target.AgentID)
+	}
+
+	resp := &PeerCloneMoveResponse{Mode: req.Mode}
+
+	for _, peerID := range req.PeerIDs {
+		var result PeerCloneMoveResult
+		switch req.Protocol {
+		case "openvpn":
+			result = g.processOneOpenVPNClient(ctx, db, peerID, target, req.Mode)
+		case "ipsec":
+			result = g.processOneIPSecConnection(ctx, db, peerID, target, req.Mode)
+		default:
+			// WireGuard uses the existing flow with IP remapping
+			return g.executePeerCloneMoveWithReassign(ctx, req)
+		}
+		resp.Results = append(resp.Results, result)
+		resp.Summary.Total++
+		if result.Status == "ok" {
+			resp.Summary.Success++
+		} else {
+			resp.Summary.Failed++
+		}
+	}
+
+	return resp, nil
+}
+
+// handleNonWGPreview generates preview for OpenVPN/IPSec clone/move (no IP remapping needed)
+func (g *Gateway) handleNonWGPreview(w http.ResponseWriter, db *sql.DB, req PeerCloneMoveAPIRequest, target *targetInterfaceInfo) {
+	type previewItem struct {
+		PeerID      int    `json:"peer_id"`
+		PeerName    string `json:"peer_name"`
+		SourceIP    string `json:"source_ip"`
+		TargetIP    string `json:"target_ip"`
+		Status      string `json:"status"`
+		Error       string `json:"error,omitempty"`
+		SourceAgent string `json:"source_agent"`
+		TargetAgent string `json:"target_agent"`
+	}
+	var items []previewItem
+
+	for _, peerID := range req.PeerIDs {
+		item := previewItem{PeerID: peerID, TargetAgent: target.AgentID}
+
+		if req.Protocol == "openvpn" {
+			src, err := g.loadOpenVPNClient(db, peerID)
+			if err != nil {
+				item.Status = "error"
+				item.Error = fmt.Sprintf("client not found: %v", err)
+			} else {
+				item.PeerName = src.ClientName
+				item.SourceIP = src.AssignedIP
+				item.TargetIP = src.AssignedIP
+				item.SourceAgent = src.AgentID
+				var cnt int
+				db.QueryRow(`SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
+					target.ID, src.ClientName).Scan(&cnt)
+				if cnt > 0 {
+					item.Status = "error"
+					item.Error = fmt.Sprintf("client '%s' already exists on target", src.ClientName)
+				} else {
+					item.Status = "ok"
+				}
+			}
+		} else if req.Protocol == "ipsec" {
+			src, err := g.loadIPSecConnection(db, peerID)
+			if err != nil {
+				item.Status = "error"
+				item.Error = fmt.Sprintf("connection not found: %v", err)
+			} else {
+				item.PeerName = src.ConnectionName
+				item.SourceIP = src.VirtualIP
+				item.TargetIP = src.VirtualIP
+				item.SourceAgent = src.AgentID
+				var cnt int
+				db.QueryRow(`SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
+					target.ID, src.ConnectionName).Scan(&cnt)
+				if cnt > 0 {
+					item.Status = "error"
+					item.Error = fmt.Sprintf("connection '%s' already exists on target", src.ConnectionName)
+				} else {
+					item.Status = "ok"
+				}
+			}
+		}
+
+		items = append(items, item)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"mode":             req.Mode,
+		"protocol":         req.Protocol,
+		"target_interface": target.InterfaceName,
+		"target_agent":     target.AgentID,
+		"peers":            items,
+	})
 }

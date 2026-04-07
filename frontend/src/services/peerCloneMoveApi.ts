@@ -4,6 +4,7 @@ export interface PeerCloneMoveRequest {
   peer_ids: number[]
   target_interface_id: number
   mode: 'clone' | 'move'
+  protocol?: 'wireguard' | 'openvpn' | 'ipsec'
   allow_reassign?: boolean
 }
 
