@@ -1,0 +1,414 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// PeerCloneMoveAPIRequest is the HTTP request body for peer clone/move
+type PeerCloneMoveAPIRequest struct {
+	PeerIDs           []int  `json:"peer_ids"`
+	TargetInterfaceID int    `json:"target_interface_id"`
+	Mode              string `json:"mode"`           // "clone" or "move"
+	AllowReassign     bool   `json:"allow_reassign"` // if true, assign next free IP on conflict instead of failing
+}
+
+// HandlePeerCloneMovePreview returns what would happen without executing
+func (g *Gateway) HandlePeerCloneMovePreview(w http.ResponseWriter, r *http.Request) {
+	var req PeerCloneMoveAPIRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+
+	if err := validateCloneMoveRequest(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+
+	// Load target interface
+	target, err := g.loadTargetInterface(db, req.TargetInterfaceID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, fmt.Sprintf("Target interface %d not found", req.TargetInterfaceID), nil)
+		return
+	}
+
+	// Collect used IPs
+	usedIPs, usedIPv6s, err := g.collectUsedIPs(db, req.TargetInterfaceID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Failed to collect used IPs", nil)
+		return
+	}
+
+	targetV4Prefix, targetV6Prefix := parseInterfacePrefixes(target.Address)
+
+	type previewItem struct {
+		PeerID      int    `json:"peer_id"`
+		PeerName    string `json:"peer_name"`
+		SourceIP    string `json:"source_ip"`
+		TargetIP    string `json:"target_ip"`
+		Status      string `json:"status"` // "ok", "ip_conflict", "reassigned", "error"
+		Error       string `json:"error,omitempty"`
+		SourceAgent string `json:"source_agent"`
+		TargetAgent string `json:"target_agent"`
+	}
+	var items []previewItem
+
+	for _, peerID := range req.PeerIDs {
+		src, err := g.loadSourcePeer(db, peerID)
+		if err != nil {
+			items = append(items, previewItem{PeerID: peerID, Status: "error", Error: fmt.Sprintf("peer not found: %v", err)})
+			continue
+		}
+
+		// Check duplicate public key
+		var existingCount int
+		db.QueryRow(`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
+			target.ID, src.PublicKey).Scan(&existingCount)
+		if existingCount > 0 {
+			items = append(items, previewItem{
+				PeerID: peerID, PeerName: src.PeerName, SourceIP: src.AllowedIPs,
+				SourceAgent: src.AgentID, TargetAgent: target.AgentID,
+				Status: "error", Error: "public key already exists on target interface",
+			})
+			continue
+		}
+
+		newAllowedIPs, _, ipConflicts := remapPeerIPs(src.AllowedIPs, src.WgInterfaceIP, targetV4Prefix, targetV6Prefix, usedIPs, usedIPv6s)
+
+		item := previewItem{
+			PeerID:      peerID,
+			PeerName:    src.PeerName,
+			SourceIP:    src.AllowedIPs,
+			TargetIP:    newAllowedIPs,
+			SourceAgent: src.AgentID,
+			TargetAgent: target.AgentID,
+		}
+
+		if len(ipConflicts) > 0 {
+			if req.AllowReassign {
+				// Find next free IPs as alternative
+				altIPv4 := findNextFreeIPv4(target.Address, usedIPs)
+				altIPv6 := findNextFreeIPv6(target.Address, usedIPv6s)
+				altParts := []string{}
+				if altIPv4 != "" {
+					altParts = append(altParts, altIPv4)
+				}
+				if altIPv6 != "" {
+					altParts = append(altParts, altIPv6)
+				}
+				item.TargetIP = strings.Join(altParts, ",")
+				item.Status = "reassigned"
+				item.Error = fmt.Sprintf("original IP(s) %s in use, reassigned to %s", strings.Join(ipConflicts, ", "), item.TargetIP)
+				// Mark reassigned IPs as used for subsequent peers
+				for _, ip := range altParts {
+					ipOnly := strings.Split(ip, "/")[0]
+					if strings.Contains(ipOnly, ":") {
+						usedIPv6s[ipOnly] = true
+					} else {
+						usedIPs[ipOnly] = true
+					}
+				}
+			} else {
+				item.Status = "ip_conflict"
+				item.Error = fmt.Sprintf("IP(s) already in use: %s (enable allow_reassign to auto-assign)", strings.Join(ipConflicts, ", "))
+			}
+		} else {
+			item.Status = "ok"
+			// Mark mapped IPs as used for subsequent peers in the batch
+			for _, ip := range strings.Split(newAllowedIPs, ",") {
+				ip = strings.TrimSpace(ip)
+				ipOnly := strings.Split(ip, "/")[0]
+				if strings.Contains(ipOnly, ":") {
+					usedIPv6s[ipOnly] = true
+				} else {
+					usedIPs[ipOnly] = true
+				}
+			}
+		}
+
+		items = append(items, item)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"mode":             req.Mode,
+		"target_interface": target.InterfaceName,
+		"target_agent":     target.AgentID,
+		"allow_reassign":   req.AllowReassign,
+		"peers":            items,
+	})
+}
+
+// HandlePeerCloneMoveExecute executes the clone/move operation
+func (g *Gateway) HandlePeerCloneMoveExecute(w http.ResponseWriter, r *http.Request) {
+	var req PeerCloneMoveAPIRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
+		return
+	}
+
+	if err := validateCloneMoveRequest(&req); err != nil {
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	defer cancel()
+
+	log.Printf("[PeerCloneMove] Starting %s for %d peers → interface %d (allow_reassign=%v)",
+		req.Mode, len(req.PeerIDs), req.TargetInterfaceID, req.AllowReassign)
+
+	// If allow_reassign is set, we need to handle IP conflicts by reassigning
+	resp, err := g.executePeerCloneMoveWithReassign(ctx, req)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, err.Error(), nil)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+}
+
+// executePeerCloneMoveWithReassign wraps executePeerCloneMove with IP reassignment support
+func (g *Gateway) executePeerCloneMoveWithReassign(ctx context.Context, req PeerCloneMoveAPIRequest) (*PeerCloneMoveResponse, error) {
+	db := g.dbManager.GetDB()
+
+	target, err := g.loadTargetInterface(db, req.TargetInterfaceID)
+	if err != nil {
+		return nil, fmt.Errorf("target interface %d: %w", req.TargetInterfaceID, err)
+	}
+
+	agent := g.GetAgentByID(target.AgentID)
+	if agent == nil {
+		return nil, fmt.Errorf("target agent %s is not connected", target.AgentID)
+	}
+
+	usedIPs, usedIPv6s, err := g.collectUsedIPs(db, req.TargetInterfaceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to collect used IPs: %w", err)
+	}
+
+	targetV4Prefix, targetV6Prefix := parseInterfacePrefixes(target.Address)
+
+	resp := &PeerCloneMoveResponse{Mode: req.Mode}
+
+	for _, peerID := range req.PeerIDs {
+		// Pre-check IP conflicts and handle reassignment if needed
+		src, err := g.loadSourcePeer(db, peerID)
+		if err != nil {
+			resp.Results = append(resp.Results, PeerCloneMoveResult{
+				SourcePeerID: peerID, Status: "error", Error: fmt.Sprintf("load peer: %v", err),
+			})
+			resp.Summary.Total++
+			resp.Summary.Failed++
+			continue
+		}
+
+		_, _, ipConflicts := remapPeerIPs(src.AllowedIPs, src.WgInterfaceIP, targetV4Prefix, targetV6Prefix, usedIPs, usedIPv6s)
+
+		if len(ipConflicts) > 0 && req.AllowReassign {
+			// Override source AllowedIPs with next free IPs on target
+			altIPv4 := findNextFreeIPv4(target.Address, usedIPs)
+			altIPv6 := findNextFreeIPv6(target.Address, usedIPv6s)
+			altParts := []string{}
+			if altIPv4 != "" {
+				altParts = append(altParts, altIPv4)
+			}
+			if altIPv6 != "" {
+				altParts = append(altParts, altIPv6)
+			}
+			if len(altParts) == 0 {
+				resp.Results = append(resp.Results, PeerCloneMoveResult{
+					SourcePeerID: peerID, PeerName: src.PeerName, Status: "error",
+					Error: "IP conflict and no free IPs available on target interface",
+				})
+				resp.Summary.Total++
+				resp.Summary.Failed++
+				continue
+			}
+			// Temporarily override the source allowed_ips and wg_interface_ip in the DB query
+			// We do this by directly processing with remapped IPs
+			result := g.processOnePeerWithOverrideIPs(ctx, db, peerID, target, strings.Join(altParts, ","), altIPv4, usedIPs, usedIPv6s, req.Mode)
+			resp.Results = append(resp.Results, result)
+			resp.Summary.Total++
+			if result.Status == "ok" {
+				resp.Summary.Success++
+				for _, ip := range altParts {
+					ipOnly := strings.Split(ip, "/")[0]
+					if strings.Contains(ipOnly, ":") {
+						usedIPv6s[ipOnly] = true
+					} else {
+						usedIPs[ipOnly] = true
+					}
+				}
+			} else {
+				resp.Summary.Failed++
+			}
+		} else {
+			// Normal processing (no conflict or conflict without reassign)
+			result := g.processOnePeer(ctx, db, peerID, target, targetV4Prefix, targetV6Prefix, usedIPs, usedIPv6s, req.Mode)
+			resp.Results = append(resp.Results, result)
+			resp.Summary.Total++
+			if result.Status == "ok" {
+				resp.Summary.Success++
+				if result.TargetIP != "" {
+					for _, ip := range strings.Split(result.TargetIP, ",") {
+						ip = strings.TrimSpace(ip)
+						ipOnly := strings.Split(ip, "/")[0]
+						if strings.Contains(ipOnly, ":") {
+							usedIPv6s[ipOnly] = true
+						} else {
+							usedIPs[ipOnly] = true
+						}
+					}
+				}
+			} else {
+				resp.Summary.Failed++
+			}
+		}
+	}
+
+	return resp, nil
+}
+
+// processOnePeerWithOverrideIPs processes a peer with explicitly assigned IPs (for reassignment)
+func (g *Gateway) processOnePeerWithOverrideIPs(
+	ctx context.Context, db *sql.DB,
+	peerID int, target *targetInterfaceInfo,
+	overrideAllowedIPs, overrideWgInterfaceIP string,
+	usedIPs, usedIPv6s map[string]bool,
+	mode string,
+) PeerCloneMoveResult {
+	src, err := g.loadSourcePeer(db, peerID)
+	if err != nil {
+		return PeerCloneMoveResult{SourcePeerID: peerID, Status: "error", Error: fmt.Sprintf("load peer: %v", err)}
+	}
+
+	result := PeerCloneMoveResult{
+		SourcePeerID: peerID,
+		PeerName:     src.PeerName,
+		SourceIP:     src.AllowedIPs,
+		TargetIP:     overrideAllowedIPs,
+	}
+
+	// Check duplicate public key
+	var existingCount int
+	db.QueryRowContext(ctx, `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1 AND public_key = $2`,
+		target.ID, src.PublicKey).Scan(&existingCount)
+	if existingCount > 0 {
+		result.Status = "error"
+		result.Error = fmt.Sprintf("peer with public key %s... already exists on target interface", src.PublicKey[:12])
+		return result
+	}
+
+	// Decrypt PSK
+	presharedKeyPlain := ""
+	if src.PresharedKeyEnc != "" {
+		presharedKeyPlain, err = g.agentKeyManager.DecryptWithAnyAgentKey(src.AgentID, src.PresharedKeyEnc)
+		if err != nil {
+			presharedKeyPlain, _ = g.agentKeyManager.decryptKey(src.PresharedKeyEnc)
+		}
+	}
+
+	// Build allowed_ips list
+	allowedIPsList := strings.Split(overrideAllowedIPs, ",")
+	for i := range allowedIPsList {
+		allowedIPsList[i] = strings.TrimSpace(allowedIPsList[i])
+	}
+
+	// AGENT-FIRST: Deploy to agent
+	peerAddPayload := map[string]interface{}{
+		"interface_name":       target.InterfaceName,
+		"public_key":           src.PublicKey,
+		"wg_interface_ip":      overrideWgInterfaceIP,
+		"allowed_ips":          allowedIPsList,
+		"persistent_keepalive": src.PersistentKeepalive,
+	}
+	if presharedKeyPlain != "" {
+		peerAddPayload["preshared_key"] = presharedKeyPlain
+	}
+
+	log.Printf("[PeerCloneMove] Deploying peer %d (%s) with reassigned IPs to agent %s", peerID, src.PeerName, target.AgentID)
+
+	_, err = g.SendCommandAndWait(target.AgentID, "peer.add", peerAddPayload, 30*time.Second)
+	if err != nil {
+		result.Status = "error"
+		result.Error = fmt.Sprintf("agent deploy failed: %v", err)
+		return result
+	}
+
+	// Agent confirmed — write to DB
+	isCrossAgent := src.AgentID != target.AgentID
+	newPrivKeyEnc := src.PrivateKeyEncrypted
+	newPSKEnc := src.PresharedKeyEnc
+	if isCrossAgent {
+		if src.PrivateKeyEncrypted != "" {
+			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PrivateKeyEncrypted); err == nil {
+				newPrivKeyEnc = re
+			}
+		}
+		if src.PresharedKeyEnc != "" {
+			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PresharedKeyEnc); err == nil {
+				newPSKEnc = re
+			}
+		}
+	}
+
+	var newPeerID int
+	err = db.QueryRowContext(ctx, `
+		INSERT INTO wireguard_peers
+			(interface_id, public_key, peer_name, private_key_encrypted, preshared_key_encrypted,
+			 encryption_method, endpoint, allowed_ips, persistent_keepalive,
+			 peer_type, user_id, country_code, wg_interface_ip, peer_networks, server_networks,
+			 network_namespace, overlay_autostart, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		RETURNING id`,
+		target.ID, src.PublicKey, src.PeerName, newPrivKeyEnc, newPSKEnc,
+		src.EncryptionMethod, src.Endpoint, overrideAllowedIPs, src.PersistentKeepalive,
+		src.PeerType, src.UserID, src.CountryCode, overrideWgInterfaceIP, src.PeerNetworks, src.ServerNetworks,
+		src.NetworkNamespace, src.OverlayAutostart,
+	).Scan(&newPeerID)
+	if err != nil {
+		log.Printf("[PeerCloneMove] CRITICAL: Peer %d deployed to agent but DB insert failed: %v", peerID, err)
+		result.Status = "error"
+		result.Error = fmt.Sprintf("DB insert failed (peer deployed on agent): %v", err)
+		return result
+	}
+
+	result.NewPeerID = newPeerID
+	g.copyPeerRelatedData(ctx, db, peerID, newPeerID, src.InterfaceID, target.ID, isCrossAgent)
+
+	if mode == "move" {
+		g.removePeerFromSource(ctx, db, peerID, src)
+	}
+
+	result.Status = "ok"
+	log.Printf("[PeerCloneMove] Peer %d (%s) %sd with reassigned IP → new peer %d", peerID, src.PeerName, mode, newPeerID)
+	return result
+}
+
+// validateCloneMoveRequest validates the API request
+func validateCloneMoveRequest(req *PeerCloneMoveAPIRequest) error {
+	if len(req.PeerIDs) == 0 {
+		return fmt.Errorf("peer_ids is required and must not be empty")
+	}
+	if req.TargetInterfaceID == 0 {
+		return fmt.Errorf("target_interface_id is required")
+	}
+	if req.Mode != "clone" && req.Mode != "move" {
+		return fmt.Errorf("mode must be 'clone' or 'move'")
+	}
+	if len(req.PeerIDs) > 100 {
+		return fmt.Errorf("maximum 100 peers per operation")
+	}
+	return nil
+}

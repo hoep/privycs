@@ -555,6 +555,13 @@
                       <GlobeAltIcon class="h-4 w-4" />
                     </button>
                     <button
+                      @click="openCloneMoveDialog([peer])"
+                      class="inline-flex items-center text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300 transition-colors"
+                      title="Clone / Move to another interface"
+                    >
+                      <ArrowsRightLeftIcon class="h-4 w-4" />
+                    </button>
+                    <button
                       @click="openEditModal(peer)"
                       class="inline-flex items-center text-secondary-600 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-secondary-300 transition-colors"
                       title="Edit peer"
@@ -2459,6 +2466,16 @@
     @saved="handleRoutingConfigSaved"
   />
 
+  <!-- Peer Clone/Move Dialog -->
+  <PeerCloneMoveDialog
+    :is-open="cloneMoveDialogOpen"
+    :peer-ids="cloneMovePeerIds"
+    :selected-peers="cloneMoveSelectedPeers"
+    :source-interface-id="cloneMoveSourceInterfaceId"
+    @close="cloneMoveDialogOpen = false"
+    @completed="onCloneMoveCompleted"
+  />
+
   <!-- Geolocation Tooltip -->
   <GeolocationTooltip
     :geo-data="tooltipGeoData"
@@ -2542,7 +2559,8 @@ import {
   BoltIcon,
   SparklesIcon,
   XMarkIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  ArrowsRightLeftIcon
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
@@ -2553,6 +2571,7 @@ import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import PeersGeoGraph from '@/components/peers/PeersGeoGraph.vue'
 import PeerBulkActions from '@/components/peers/PeerBulkActions.vue'
 import PeerTemplatesTab from '@/components/peers/PeerTemplatesTab.vue'
+import PeerCloneMoveDialog from '@/components/peers/PeerCloneMoveDialog.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
@@ -2688,6 +2707,12 @@ const deleting = ref(false)
 const routingConfigModalOpen = ref(false)
 const selectedPeerForRouting = ref<Peer | null>(null)
 const overlayProviderInterfaceId = ref<number | null>(null)
+
+// Peer clone/move dialog state
+const cloneMoveDialogOpen = ref(false)
+const cloneMovePeerIds = ref<number[]>([])
+const cloneMoveSelectedPeers = ref<any[]>([])
+const cloneMoveSourceInterfaceId = ref(0)
 
 // Allowed IPs generator modal state (for Add Manually dialog)
 const showAllowedIpsGenerator = ref(false)
@@ -4405,6 +4430,19 @@ const handleGeoMapInterfaceClick = (geoNode: any, allInterfacesAtLocation?: any[
   } else {
     console.warn('[PeersView] Could not find interface data for:', geoNode, 'numericId:', numericId)
   }
+}
+
+// Peer clone/move dialog functions
+const openCloneMoveDialog = (peersToClone: any[]) => {
+  cloneMovePeerIds.value = peersToClone.map(p => p.id)
+  cloneMoveSelectedPeers.value = peersToClone
+  cloneMoveSourceInterfaceId.value = peersToClone[0]?.interface_id || 0
+  cloneMoveDialogOpen.value = true
+}
+
+const onCloneMoveCompleted = () => {
+  cloneMoveDialogOpen.value = false
+  fetchPeers()
 }
 
 // Config download modal functions
