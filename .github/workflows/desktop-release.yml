@@ -1,5 +1,5 @@
 # Privycs VPN Desktop Client Release
-# Builds Wails v2 app for Linux (primary), with macOS/Windows on tagged releases.
+# Builds Wails v2 app for Linux, macOS, and Windows.
 # Triggered on tag push (v*) or manual dispatch.
 name: Desktop App Release
 
@@ -8,14 +8,14 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
-    inputs:
-      platforms:
-        description: 'Platforms to build (linux, all)'
-        required: false
-        default: 'linux'
 
 permissions:
   contents: write
+
+env:
+  GO_VERSION: '1.23'
+  NODE_VERSION: '20'
+  WAILS_VERSION: 'latest'
 
 jobs:
   build-linux:
@@ -27,13 +27,13 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: desktop/go.sum
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Install Linux dependencies
         run: |
@@ -41,7 +41,7 @@ jobs:
           sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev
 
       - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
 
       - name: Install frontend dependencies
         working-directory: desktop/frontend
@@ -49,25 +49,13 @@ jobs:
 
       - name: Build desktop app
         working-directory: desktop
-        run: ~/go/bin/wails build -tags webkit2_41
+        run: ~/go/bin/wails build
 
-      - name: Get version
-        id: version
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
-          else
-            echo "version=dev-$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Rename binary
+      - name: Rename and prepare artifacts
         run: |
           mv desktop/build/bin/privycs-vpn desktop/build/bin/privycs-vpn-linux-amd64
           chmod +x desktop/build/bin/privycs-vpn-linux-amd64
-
-      - name: Generate checksum
-        working-directory: desktop/build/bin
-        run: sha256sum privycs-vpn-linux-amd64 > privycs-vpn-linux-amd64.sha256
+          cd desktop/build/bin && sha256sum privycs-vpn-linux-amd64 > privycs-vpn-linux-amd64.sha256
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -77,13 +65,127 @@ jobs:
             desktop/build/bin/privycs-vpn-linux-amd64
             desktop/build/bin/privycs-vpn-linux-amd64.sha256
 
-      - name: Upload to release
-        if: startsWith(github.ref, 'refs/tags/')
+  build-macos:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: desktop/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+
+      - name: Install frontend dependencies
+        working-directory: desktop/frontend
+        run: npm ci
+
+      - name: Build desktop app
+        working-directory: desktop
+        env:
+          GOARCH: ${{ matrix.arch }}
+        run: ~/go/bin/wails build -platform darwin/${{ matrix.arch }}
+
+      - name: Rename and prepare artifacts
+        run: |
+          mv desktop/build/bin/privycs-vpn desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}
+          chmod +x desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}
+          cd desktop/build/bin && shasum -a 256 privycs-vpn-darwin-${{ matrix.arch }} > privycs-vpn-darwin-${{ matrix.arch }}.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: privycs-vpn-darwin-${{ matrix.arch }}
+          path: |
+            desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}
+            desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}.sha256
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: desktop/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+
+      - name: Install frontend dependencies
+        working-directory: desktop/frontend
+        run: npm ci
+
+      - name: Build desktop app
+        working-directory: desktop
+        run: |
+          $env:PATH = "$env:USERPROFILE\go\bin;$env:PATH"
+          wails build -platform windows/amd64
+
+      - name: Rename and prepare artifacts
+        shell: pwsh
+        run: |
+          Move-Item desktop/build/bin/privycs-vpn.exe desktop/build/bin/privycs-vpn-windows-amd64.exe
+          cd desktop/build/bin
+          Get-FileHash privycs-vpn-windows-amd64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  privycs-vpn-windows-amd64.exe" } | Out-File -Encoding ASCII privycs-vpn-windows-amd64.exe.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: privycs-vpn-windows-amd64
+          path: |
+            desktop/build/bin/privycs-vpn-windows-amd64.exe
+            desktop/build/bin/privycs-vpn-windows-amd64.exe.sha256
+
+  release:
+    needs: [build-linux, build-macos, build-windows]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: List artifacts
+        run: find artifacts -type f | sort
+
+      - name: Get version
+        id: version
+        run: echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+
+      - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            desktop/build/bin/privycs-vpn-linux-amd64
-            desktop/build/bin/privycs-vpn-linux-amd64.sha256
           tag_name: ${{ steps.version.outputs.version }}
+          files: |
+            artifacts/privycs-vpn-linux-amd64/privycs-vpn-linux-amd64
+            artifacts/privycs-vpn-linux-amd64/privycs-vpn-linux-amd64.sha256
+            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64
+            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64.sha256
+            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64
+            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.sha256
+            artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe
+            artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
