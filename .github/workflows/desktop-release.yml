@@ -98,19 +98,22 @@ jobs:
           GOARCH: ${{ matrix.arch }}
         run: ~/go/bin/wails build -platform darwin/${{ matrix.arch }}
 
-      - name: Rename and prepare artifacts
+      - name: Package macOS app bundle
         run: |
-          mv desktop/build/bin/privycs-vpn desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}
-          chmod +x desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}
-          cd desktop/build/bin && shasum -a 256 privycs-vpn-darwin-${{ matrix.arch }} > privycs-vpn-darwin-${{ matrix.arch }}.sha256
+          cd desktop/build/bin
+          # Wails creates a .app bundle on macOS
+          ARCHIVE_NAME="privycs-vpn-darwin-${{ matrix.arch }}.zip"
+          ditto -c -k --keepParent privycs-vpn.app "$ARCHIVE_NAME"
+          shasum -a 256 "$ARCHIVE_NAME" > "${ARCHIVE_NAME}.sha256"
+          ls -lh "$ARCHIVE_NAME"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: privycs-vpn-darwin-${{ matrix.arch }}
           path: |
-            desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}
-            desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}.sha256
+            desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}.zip
+            desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}.zip.sha256
 
   build-windows:
     runs-on: windows-latest
@@ -181,10 +184,10 @@ jobs:
           files: |
             artifacts/privycs-vpn-linux-amd64/privycs-vpn-linux-amd64
             artifacts/privycs-vpn-linux-amd64/privycs-vpn-linux-amd64.sha256
-            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64
-            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64.sha256
-            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64
-            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.sha256
+            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64.zip
+            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64.zip.sha256
+            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.zip
+            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.zip.sha256
             artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe
             artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe.sha256
         env:
