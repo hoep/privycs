@@ -204,10 +204,18 @@ func reloadDnsmasq() error {
 		return nil
 	}
 
-	// Fallback: send SIGHUP via kill
-	cmd = execCommand("bash", "-c", "kill -HUP $(pidof dnsmasq) 2>/dev/null || true")
-	if output, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("failed to reload dnsmasq: %w (output: %s)", err, string(output))
+	// Fallback: send SIGHUP via kill (using pidof as argument, not shell substitution)
+	pidCmd := execCommand("pidof", "dnsmasq")
+	pidOutput, pidErr := pidCmd.Output()
+	if pidErr != nil {
+		return fmt.Errorf("dnsmasq not running, cannot send SIGHUP: %w", pidErr)
+	}
+	pid := strings.TrimSpace(string(pidOutput))
+	if pid != "" {
+		killCmd := execCommand("kill", "-HUP", pid)
+		if output, err := killCmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("failed to reload dnsmasq: %w (output: %s)", err, string(output))
+		}
 	}
 
 	logger.Debug("Reloaded dnsmasq via SIGHUP")
@@ -342,4 +350,3 @@ attr {
 	logger.Info("strongSwan reloaded with DNS domain attributes")
 	return nil
 }
-

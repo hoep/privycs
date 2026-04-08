@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -147,11 +148,12 @@ func checkHTTP(method, ip string, port int, path, protocol string, timeout time.
 
 	url := fmt.Sprintf("%s://%s:%d%s", scheme, ip, port, path)
 
+	// TLS verification: skip only for internal services when explicitly configured
+	skipTLS := os.Getenv("PRIVYCS_SKIP_TLS_VERIFY") == "true"
 	client := &http.Client{
 		Timeout: timeout,
-		// Skip TLS verification for internal services (self-signed certs from Privycs Web CA)
 		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: skipTLS}, // #nosec G402 -- configurable for self-signed internal certs
 		},
 	}
 

@@ -854,12 +854,21 @@ func installCrowdSecDebian() error {
 	}
 
 	// Step 2: Download GPG key (curl) then dearmor (gpg) as separate steps
-	curlCmd := execCommand("curl", "-fsSL", "-o", "/tmp/crowdsec-gpgkey.asc", "https://packagecloud.io/crowdsec/crowdsec/gpgkey")
+	// Use unpredictable temp file for GPG key (prevents TOCTOU symlink attacks)
+	gpgTmpFile, tmpErr := os.CreateTemp("", "crowdsec-gpgkey-*.asc")
+	if tmpErr != nil {
+		return fmt.Errorf("failed to create temp file for GPG key: %v", tmpErr)
+	}
+	gpgTmpPath := gpgTmpFile.Name()
+	gpgTmpFile.Close()
+	defer os.Remove(gpgTmpPath)
+
+	curlCmd := execCommand("curl", "-fsSL", "-o", gpgTmpPath, "https://packagecloud.io/crowdsec/crowdsec/gpgkey")
 	if output, err := curlCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to download CrowdSec GPG key: %v - %s", err, string(output))
 	}
 
-	gpgCmd := execCommand("gpg", "--batch", "--yes", "--dearmor", "-o", "/usr/share/keyrings/crowdsec-archive-keyring.gpg", "/tmp/crowdsec-gpgkey.asc")
+	gpgCmd := execCommand("gpg", "--batch", "--yes", "--dearmor", "-o", "/usr/share/keyrings/crowdsec-archive-keyring.gpg", gpgTmpPath)
 	if output, err := gpgCmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to dearmor CrowdSec GPG key: %v - %s", err, string(output))
 	}
@@ -962,11 +971,24 @@ func configureCrowdSecIPSetMode() error {
 
 // detectDistribution detects the Linux distribution
 func detectDistribution() string {
-	// Check /etc/os-release
-	cmd := execCommand("bash", "-c", "source /etc/os-release && echo $ID")
-	output, err := cmd.CombinedOutput()
+	// Check /etc/os-release using Go file I/O (no shell)
+	osRelease, err := readFileWithSudo("/etc/os-release")
 	if err != nil {
-		logger.Warning("Failed to detect distribution: %v", err)
+		logger.Warning("Failed to read /etc/os-release: %v", err)
+		return "unknown"
+	}
+	// Parse ID= line from os-release
+	var output []byte
+	for _, line := range strings.Split(string(osRelease), "\n") {
+		if strings.HasPrefix(line, "ID=") {
+			val := strings.TrimPrefix(line, "ID=")
+			val = strings.Trim(val, "\"'")
+			output = []byte(val)
+			break
+		}
+	}
+	if len(output) == 0 {
+		logger.Warning("Failed to find ID in /etc/os-release")
 		return "unknown"
 	}
 

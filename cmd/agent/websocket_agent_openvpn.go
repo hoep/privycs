@@ -772,9 +772,10 @@ func generateOpenVPNServerConfig(configPath string, args map[string]interface{})
 		return fmt.Errorf("failed to generate config: %v", err)
 	}
 
-	// Write config file with sudo using tee (redirect output to /dev/null)
-	cmd := execCommand("bash", "-c", fmt.Sprintf("sudo tee %s > /dev/null", configPath))
+	// Write config file with sudo (no shell interpolation of configPath)
+	cmd := execCommand("tee", configPath)
 	cmd.Stdin = strings.NewReader(config)
+	cmd.Stdout = nil // Discard tee stdout echo
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to write config file: %v", err)
 	}
@@ -837,11 +838,11 @@ func preservePKIFromExistingConfig(configPath string, args map[string]interface{
 	if interfaceName != "" {
 		pkiDir := filepath.Join("/etc/openvpn/pki", interfaceName)
 		fallbacks := map[string]string{
-			"ca_path":            filepath.Join(pkiDir, "ca.crt"),
-			"server_cert_path":   filepath.Join(pkiDir, "server.crt"),
-			"server_key_path":    filepath.Join(pkiDir, "server.key"),
-			"dh_params_path":     filepath.Join(pkiDir, "dh.pem"),
-			"tls_auth_key_path":  filepath.Join(pkiDir, "ta.key"),
+			"ca_path":           filepath.Join(pkiDir, "ca.crt"),
+			"server_cert_path":  filepath.Join(pkiDir, "server.crt"),
+			"server_key_path":   filepath.Join(pkiDir, "server.key"),
+			"dh_params_path":    filepath.Join(pkiDir, "dh.pem"),
+			"tls_auth_key_path": filepath.Join(pkiDir, "ta.key"),
 		}
 
 		for argsKey, fallbackPath := range fallbacks {
@@ -950,12 +951,17 @@ func generateNATScripts(interfaceName string, serverNetwork string) error {
 		return fmt.Errorf("failed to create scripts directory: %v", err)
 	}
 
-	// Detect default interface for NAT
+	// Detect default interface for NAT (using ip route as args, parsing in Go)
 	defaultIface := "eth0" // fallback
-	cmd = execCommand("bash", "-c", "ip route | grep default | awk '{print $5}' | head -n1")
+	cmd = execCommand("ip", "route", "show", "default")
 	if output, err := cmd.Output(); err == nil {
-		if iface := strings.TrimSpace(string(output)); iface != "" {
-			defaultIface = iface
+		// Parse "default via X.X.X.X dev ethN ..." — extract field after "dev"
+		fields := strings.Fields(strings.TrimSpace(string(output)))
+		for i, f := range fields {
+			if f == "dev" && i+1 < len(fields) {
+				defaultIface = fields[i+1]
+				break
+			}
 		}
 	}
 
@@ -994,18 +1000,20 @@ iptables -D FORWARD -i %s -o tun+ -m state --state RELATED,ESTABLISHED -j ACCEPT
 exit 0
 `, interfaceName, networkCIDR, networkCIDR, defaultIface, defaultIface, defaultIface)
 
-	// Write NAT UP script (interface-specific filename)
+	// Write NAT UP script (interface-specific filename, no shell interpolation)
 	natUpPath := filepath.Join(scriptsDir, fmt.Sprintf("%s-nat-up.sh", interfaceName))
-	cmd = execCommand("bash", "-c", fmt.Sprintf("sudo tee %s > /dev/null", natUpPath))
+	cmd = execCommand("tee", natUpPath)
 	cmd.Stdin = strings.NewReader(natUpScript)
+	cmd.Stdout = nil
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to write nat-up script: %v", err)
 	}
 
-	// Write NAT DOWN script (interface-specific filename)
+	// Write NAT DOWN script (interface-specific filename, no shell interpolation)
 	natDownPath := filepath.Join(scriptsDir, fmt.Sprintf("%s-nat-down.sh", interfaceName))
-	cmd = execCommand("bash", "-c", fmt.Sprintf("sudo tee %s > /dev/null", natDownPath))
+	cmd = execCommand("tee", natDownPath)
 	cmd.Stdin = strings.NewReader(natDownScript)
+	cmd.Stdout = nil
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to write nat-down script: %v", err)
 	}

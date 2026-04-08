@@ -588,21 +588,40 @@ func (w *WebSocketAgent) disconnectOpenVPNClientCommand(args map[string]interfac
 		managementPort = int(port)
 	}
 
-	// TODO Phase 4.5: Use OpenVPNManagementClient for proper connection
-	// For now, use simple netcat-based approach
+	// Validate commonName to prevent injection
+	if err := validateShellIdentifier(commonName); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("invalid common name: %v", err),
+		}
+	}
 
-	// Send kill command via management interface
-	killCmd := fmt.Sprintf("kill %s\n", commonName)
-	cmd := execCommand("bash", "-c",
-		fmt.Sprintf("echo '%s' | nc localhost %d", killCmd, managementPort))
-
-	output, err := cmd.CombinedOutput()
+	// Send kill command via management interface using Go net.Dial (no shell)
+	addr := fmt.Sprintf("localhost:%d", managementPort)
+	conn, err := net.DialTimeout("tcp", addr, 5*time.Second)
 	if err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to send disconnect command: %v, output: %s", err, string(output)),
+			Error:   fmt.Sprintf("failed to connect to management interface at %s: %v", addr, err),
 		}
 	}
+	defer conn.Close()
+
+	killCmd := fmt.Sprintf("kill %s\n", commonName)
+	conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	if _, err := conn.Write([]byte(killCmd)); err != nil {
+		return &CommandResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to send disconnect command: %v", err),
+		}
+	}
+
+	// Read response (brief wait for acknowledgment)
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	buf := make([]byte, 4096)
+	n, _ := conn.Read(buf) // Ignore read errors — command may have already taken effect
+	output := buf[:n]
+	_ = output // Response logged below
 
 	logger.Info("Client disconnected: %s", commonName)
 

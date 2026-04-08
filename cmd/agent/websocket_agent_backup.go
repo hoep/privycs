@@ -470,15 +470,10 @@ func (w *WebSocketAgent) restartAffectedServices(restoredFiles []string) map[str
 	if needsWireGuard {
 		cmd := execCommand("systemctl", "restart", "wg-quick@*")
 		if _, err := cmd.CombinedOutput(); err != nil {
-			// Try to find specific interfaces
-			listCmd := execCommand("bash", "-c", "ls -1 /etc/wireguard/*.conf 2>/dev/null")
-			listOutput, _ := listCmd.CombinedOutput()
-			for _, line := range strings.Split(strings.TrimSpace(string(listOutput)), "\n") {
-				line = strings.TrimSpace(line)
-				if line == "" {
-					continue
-				}
-				iface := strings.TrimSuffix(filepath.Base(line), ".conf")
+			// Try to find specific interfaces using Go filepath.Glob (no shell)
+			wgConfigs, _ := filepath.Glob("/etc/wireguard/*.conf")
+			for _, confPath := range wgConfigs {
+				iface := strings.TrimSuffix(filepath.Base(confPath), ".conf")
 				svc := fmt.Sprintf("wg-quick@%s", iface)
 				restartCmd := execCommand("systemctl", "restart", svc)
 				if output, restartErr := restartCmd.CombinedOutput(); restartErr != nil {

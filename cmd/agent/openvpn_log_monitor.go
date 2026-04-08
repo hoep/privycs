@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"fmt"
 	"log"
 	"os"
 	"os/exec"
@@ -381,19 +382,15 @@ func (m *OpenVPNLogMonitor) syncExistingConnections() {
 	log.Printf("[INFO] agent: OpenVPN startup sync: completed, found %d status files", foundFiles)
 }
 
-// glob is a simple wrapper around filepath.Glob
+// glob is a simple wrapper around filepath.Glob using Go's native implementation
+// instead of shell ls (which was vulnerable to shell injection via pattern).
 func glob(pattern string) ([]string, error) {
-	cmd := execCommand("sh", "-c", "ls "+pattern+" 2>/dev/null")
-	output, err := cmd.Output()
+	matches, err := filepath.Glob(pattern)
 	if err != nil {
 		return nil, err
 	}
-	var matches []string
-	for _, line := range strings.Split(string(output), "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			matches = append(matches, line)
-		}
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("no matches")
 	}
 	return matches, nil
 }

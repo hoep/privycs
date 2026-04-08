@@ -191,6 +191,7 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 			if sourceRole == "overlay_providers" {
 				ms.updateJobProgress(job.ID, 88, "Updating client interface references...")
 				for _, table := range []string{"wireguard_interfaces", "openvpn_interfaces", "ipsec_interfaces"} {
+					assertValidIdentifier(table)
 					db.Exec(fmt.Sprintf(`UPDATE %s SET overlay_provider_interface_id = $1
 						WHERE overlay_provider_interface_id = $2`, table), targetID, req.InterfaceID)
 				}
@@ -503,6 +504,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 		if srcName != "" && srcName != targetName {
 			// Replace interface name (e.g. wgMobile1 -> wgMobile2)
 			for _, col := range []string{"post_up", "post_down", "pre_down", "pre_up"} {
+				assertValidIdentifier(col)
 				db.Exec(fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
 					srcName, targetName, targetInterfaceID)
 			}
@@ -522,6 +524,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 					oldSubnetCIDR := oldV4Prefix + "0/24"
 					newSubnetCIDR := newV4Prefix + "0/24"
 					for _, col := range []string{"post_up", "post_down", "pre_down"} {
+						assertValidIdentifier(col)
 						db.Exec(fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(REPLACE(%s, $1, $2), $3, $4) WHERE id = $5`, col, col),
 							oldSubnetCIDR, newSubnetCIDR, oldV4Prefix, newV4Prefix, targetInterfaceID)
 					}
@@ -541,6 +544,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 				}
 				if oldV6Prefix != "" && newV6Prefix != "" && oldV6Prefix != newV6Prefix {
 					for _, col := range []string{"post_up", "post_down", "pre_down"} {
+						assertValidIdentifier(col)
 						db.Exec(fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
 							oldV6Prefix, newV6Prefix, targetInterfaceID)
 					}
@@ -1767,6 +1771,7 @@ func (ms *MigrationService) rollbackWireguard(db *sql.DB, rb rollbackInfo) {
 }
 
 func (ms *MigrationService) resolveTargetPort(db *sql.DB, req MigrationRequest, table string) int {
+	assertValidIdentifier(table)
 	if req.PortOverride > 0 {
 		return req.PortOverride
 	}

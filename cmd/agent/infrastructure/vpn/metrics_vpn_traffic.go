@@ -2,7 +2,7 @@ package vpn
 
 import (
 	"math"
-	"os/exec"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -20,13 +20,22 @@ func (ws *MetricsWebSocketService) getVPNTrafficMetrics() VPNTrafficMetrics {
 func (ws *MetricsWebSocketService) getVPNTrafficMetricsFromProc() VPNTrafficMetrics {
 
 	var totalRx, totalTx uint64
-	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{rx+=$2; tx+=$10} END {print rx, tx}' 2>/dev/null || echo '0 0'")
-	output, err := cmd.Output()
+	// Read /proc/net/dev directly (no shell) and parse WireGuard interface lines
+	procData, err := os.ReadFile("/proc/net/dev")
 	if err == nil {
-		fields := strings.Fields(strings.TrimSpace(string(output)))
-		if len(fields) >= 2 {
-			totalRx, _ = strconv.ParseUint(fields[0], 10, 64)
-			totalTx, _ = strconv.ParseUint(fields[1], 10, 64)
+		for _, line := range strings.Split(string(procData), "\n") {
+			if !strings.Contains(line, "wg") {
+				continue
+			}
+			fields := strings.Fields(strings.TrimSpace(line))
+			if len(fields) >= 10 {
+				// /proc/net/dev format: iface: rx_bytes rx_packets ... tx_bytes tx_packets ...
+				// After splitting, field 1 = rx_bytes, field 9 = tx_bytes
+				rx, _ := strconv.ParseUint(fields[1], 10, 64)
+				tx, _ := strconv.ParseUint(fields[9], 10, 64)
+				totalRx += rx
+				totalTx += tx
+			}
 		}
 	}
 

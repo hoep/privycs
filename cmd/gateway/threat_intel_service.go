@@ -17,15 +17,15 @@ import (
 
 // ThreatIntelService provides threat intelligence lookup with caching
 type ThreatIntelService struct {
-	cache       map[string]*ThreatIntelResult
-	cacheMutex  sync.RWMutex
-	cacheTTL    time.Duration
-	httpClient  *http.Client
-	settings    *ThreatIntelSettings
-	settingsMu  sync.RWMutex
-	rateLimits  map[string]*ThreatIntelRateLimit
-	rateMu      sync.RWMutex
-	getDB       func() *sql.DB
+	cache      map[string]*ThreatIntelResult
+	cacheMutex sync.RWMutex
+	cacheTTL   time.Duration
+	httpClient *http.Client
+	settings   *ThreatIntelSettings
+	settingsMu sync.RWMutex
+	rateLimits map[string]*ThreatIntelRateLimit
+	rateMu     sync.RWMutex
+	getDB      func() *sql.DB
 }
 
 // NewThreatIntelService creates a new threat intelligence service
@@ -140,7 +140,7 @@ func (s *ThreatIntelService) loadRateLimits() {
 		// Reset counter if past reset time
 		if time.Now().After(rl.ResetAt) {
 			rl.RequestsToday = 0
-			rl.ResetAt = time.Now().Truncate(24*time.Hour).Add(24 * time.Hour)
+			rl.ResetAt = time.Now().Truncate(24 * time.Hour).Add(24 * time.Hour)
 		}
 
 		s.rateLimits[rl.ServiceName] = &rl
@@ -488,7 +488,7 @@ func (s *ThreatIntelService) canQuery(service string) bool {
 	if time.Now().After(rl.ResetAt) {
 		s.rateMu.Lock()
 		rl.RequestsToday = 0
-		rl.ResetAt = time.Now().Truncate(24*time.Hour).Add(24 * time.Hour)
+		rl.ResetAt = time.Now().Truncate(24 * time.Hour).Add(24 * time.Hour)
 		s.rateMu.Unlock()
 	}
 
@@ -659,6 +659,7 @@ func (s *ThreatIntelService) UpdateSettings(req *ThreatIntelSettingsRequest) err
 		return nil
 	}
 
+	// #nosec G201 -- SET clause column names are hardcoded string literals above, not user input
 	query := fmt.Sprintf("UPDATE threat_intel_settings SET %s WHERE id = 1", strings.Join(updates, ", "))
 	_, err := db.Exec(query, args...)
 	if err != nil {
@@ -747,7 +748,7 @@ func (s *ThreatIntelService) getServiceStatus(service string, settings *ThreatIn
 		status.ResetTime = rl.ResetAt.Format(time.RFC3339)
 	} else {
 		status.Remaining = defaultLimit
-		status.ResetTime = time.Now().Truncate(24*time.Hour).Add(24 * time.Hour).Format(time.RFC3339)
+		status.ResetTime = time.Now().Truncate(24 * time.Hour).Add(24 * time.Hour).Format(time.RFC3339)
 	}
 
 	return status

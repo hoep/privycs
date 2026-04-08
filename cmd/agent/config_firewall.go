@@ -301,20 +301,36 @@ func (w *WebSocketAgent) applyIptablesRules(command string, rules []IptablesRule
 func (w *WebSocketAgent) makeIptablesPersistent(method string) error {
 	// Try iptables-save based persistence
 	if method == "" || method == "iptables-persistent" {
-		// Save IPv4 rules
-		cmd := execCommand("sh", "-c", "sudo iptables-save | sudo tee /etc/iptables/rules.v4 > /dev/null")
-		if output, err := cmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to save IPv4 iptables rules: %v (output: %s)", err, string(output))
+		// Save IPv4 rules (capture output, write via tee as argument — no shell interpolation)
+		saveCmd := execCommand("iptables-save")
+		ipv4Rules, err := saveCmd.Output()
+		if err != nil {
+			logger.Warning("Failed to run iptables-save: %v", err)
 		} else {
-			logger.Info("IPv4 iptables rules saved to /etc/iptables/rules.v4")
+			writeCmd := execCommand("tee", "/etc/iptables/rules.v4")
+			writeCmd.Stdin = strings.NewReader(string(ipv4Rules))
+			writeCmd.Stdout = nil
+			if output, err := writeCmd.CombinedOutput(); err != nil {
+				logger.Warning("Failed to save IPv4 iptables rules: %v (output: %s)", err, string(output))
+			} else {
+				logger.Info("IPv4 iptables rules saved to /etc/iptables/rules.v4")
+			}
 		}
 
 		// Save IPv6 rules
-		cmd = execCommand("sh", "-c", "sudo ip6tables-save | sudo tee /etc/iptables/rules.v6 > /dev/null")
-		if output, err := cmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to save IPv6 iptables rules: %v (output: %s)", err, string(output))
+		save6Cmd := execCommand("ip6tables-save")
+		ipv6Rules, err := save6Cmd.Output()
+		if err != nil {
+			logger.Warning("Failed to run ip6tables-save: %v", err)
 		} else {
-			logger.Info("IPv6 iptables rules saved to /etc/iptables/rules.v6")
+			write6Cmd := execCommand("tee", "/etc/iptables/rules.v6")
+			write6Cmd.Stdin = strings.NewReader(string(ipv6Rules))
+			write6Cmd.Stdout = nil
+			if output, err := write6Cmd.CombinedOutput(); err != nil {
+				logger.Warning("Failed to save IPv6 iptables rules: %v (output: %s)", err, string(output))
+			} else {
+				logger.Info("IPv6 iptables rules saved to /etc/iptables/rules.v6")
+			}
 		}
 	}
 

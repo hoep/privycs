@@ -433,9 +433,7 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 
 	// Upgrade HTTP connection to WebSocket
 	upgrader := websocket.Upgrader{
-		CheckOrigin: func(r *http.Request) bool {
-			return true // Allow all origins (CORS already handled by middleware)
-		},
+		CheckOrigin: checkOrigin,
 	}
 
 	conn, err := upgrader.Upgrade(w, r, nil)

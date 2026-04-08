@@ -667,11 +667,19 @@ func (m *CoreDNSManager) copyDoTCerts(srcDir, dstDir string) {
 	chainSrc := srcDir + "/chain.pem"
 	fullchainDst := dstDir + "/cert.pem"
 	if _, err := os.Stat(chainSrc); err == nil {
-		// Concatenate cert + chain into fullchain
-		catCmd := execCommand("bash", "-c",
-			fmt.Sprintf("cat %s %s > %s", certSrc, chainSrc, fullchainDst))
-		if output, err := catCmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to create fullchain cert: %v (%s)", err, strings.TrimSpace(string(output)))
+		// Concatenate cert + chain into fullchain (using Go file I/O, no shell)
+		certData, certErr := readFileWithSudo(certSrc)
+		chainData, chainErr := readFileWithSudo(chainSrc)
+		if certErr == nil && chainErr == nil {
+			fullchain := append(certData, chainData...)
+			if writeErr := writeFileWithSudo(fullchainDst, fullchain, 0644); writeErr != nil {
+				logger.Warning("Failed to write fullchain cert: %v", writeErr)
+				// Fallback: copy cert only
+				cpCmd := execCommand("cp", certSrc, fullchainDst)
+				cpCmd.CombinedOutput()
+			}
+		} else {
+			logger.Warning("Failed to read cert/chain files: cert=%v chain=%v", certErr, chainErr)
 			// Fallback: copy cert only
 			cpCmd := execCommand("cp", certSrc, fullchainDst)
 			cpCmd.CombinedOutput()

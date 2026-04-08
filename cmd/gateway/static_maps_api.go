@@ -32,8 +32,11 @@ func (g *Gateway) HandleWorldMapData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set CORS headers for frontend access
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+	// Set CORS headers for frontend access (use configured origin, not wildcard)
+	origin := r.Header.Get("Origin")
+	if origin != "" && checkOrigin(r) {
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=86400") // Cache for 24 hours
 

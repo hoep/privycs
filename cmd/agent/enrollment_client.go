@@ -35,9 +35,14 @@ func enrollWithGateway(config *PrivycsConfig) error {
 	logger.Info("Starting enrollment with gateway: %s", gatewayURL)
 
 	// Connect to gateway WebSocket
+	// TLS verification: skip only if explicitly configured via environment variable
+	skipTLS := os.Getenv("PRIVYCS_SKIP_TLS_VERIFY") == "true"
 	dialer := websocket.Dialer{
-		TLSClientConfig:  &tls.Config{InsecureSkipVerify: true}, // #nosec G402 -- self-signed certs in dev
+		TLSClientConfig:  &tls.Config{InsecureSkipVerify: skipTLS}, // #nosec G402 -- configurable for self-signed certs
 		HandshakeTimeout: 10 * time.Second,
+	}
+	if skipTLS {
+		logger.Warning("TLS verification disabled for enrollment (PRIVYCS_SKIP_TLS_VERIFY=true)")
 	}
 
 	conn, _, err := dialer.Dial(gatewayURL, nil)
@@ -51,11 +56,11 @@ func enrollWithGateway(config *PrivycsConfig) error {
 		Type:      "enroll_auth",
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"enrollment_token":    enrollmentToken,
-			"hostname":            hostname,
-			"os":                  runtime.GOOS,
-			"arch":                runtime.GOARCH,
-			"agent_version":       version.Version,
+			"enrollment_token":     enrollmentToken,
+			"hostname":             hostname,
+			"os":                   runtime.GOOS,
+			"arch":                 runtime.GOARCH,
+			"agent_version":        version.Version,
 			"wireguard_public_key": "", // Will be generated after enrollment
 		},
 	}

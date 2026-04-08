@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -235,11 +236,21 @@ func parseNSCheckResponse(line string) (bool, float64) {
 // fallbackExecCheck uses the old exec-based approach when subprocess is unavailable.
 func fallbackExecCheck(namespace, address string, timeout time.Duration) (bool, float64) {
 	host := strings.Split(address, ":")[0]
+
+	// Validate namespace and host to prevent shell injection
+	if err := validateShellIdentifier(namespace); err != nil {
+		return false, 0
+	}
+	// Host must be a valid IP or hostname (alphanumeric, dots, colons for IPv6)
+	if !validHostRe.MatchString(host) {
+		return false, 0
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), timeout+time.Second)
 	defer cancel()
 
 	start := time.Now()
-	// #nosec G204 -- namespace and host are validated internal identifiers
+	// #nosec G204 -- namespace and host validated above
 	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace,
 		"bash", "-c", fmt.Sprintf("echo -n | timeout %d openssl s_client -connect %s:443 2>/dev/null | grep -q CONNECTED",
 			int(timeout.Seconds()), host))
@@ -248,6 +259,9 @@ func fallbackExecCheck(namespace, address string, timeout time.Duration) (bool, 
 	}
 	return false, 0
 }
+
+// validHostRe matches valid hostnames and IP addresses (no shell metacharacters)
+var validHostRe = regexp.MustCompile(`^[a-zA-Z0-9._:-]+$`)
 
 // fallbackBatchExecCheck uses individual exec-based checks as fallback.
 func fallbackBatchExecCheck(namespaces []string, address string, timeout time.Duration) map[string]float64 {

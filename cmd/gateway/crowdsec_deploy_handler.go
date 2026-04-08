@@ -175,7 +175,7 @@ func (g *Gateway) handleCrowdSecInstallStream(w http.ResponseWriter, r *http.Req
 
 	// Upgrade to WebSocket
 	upgrader := websocket.Upgrader{
-		CheckOrigin: func(r *http.Request) bool { return true },
+		CheckOrigin: checkOrigin,
 	}
 
 	conn, err := upgrader.Upgrade(w, r, nil)

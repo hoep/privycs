@@ -290,7 +290,7 @@ func (v *VPNMetricsCollector) collectInterfaceMetrics() []map[string]interface{}
 
 // calculatePacketLossPerInterface calculates packet loss for each WireGuard interface
 func (v *VPNMetricsCollector) calculatePacketLossPerInterface() map[string]float64 {
-	cmd := execCommand("sh", "-c", "cat /proc/net/dev | grep 'wg'")
+	cmd := execCommand("grep", "wg", "/proc/net/dev")
 	output, err := cmd.Output()
 	if err != nil {
 		return make(map[string]float64)
@@ -594,7 +594,13 @@ func (v *VPNMetricsCollector) pingPeerFast(ip string) float64 {
 // calculatePacketLossForInterface calculates packet loss from /proc/net/dev for a given
 // interface name prefix (e.g., "tun" for OpenVPN). Returns a map of interface -> loss%.
 func calculatePacketLossForInterface(prefix string) map[string]float64 {
-	cmd := execCommand("sh", "-c", fmt.Sprintf("cat /proc/net/dev | grep '%s'", prefix))
+	// Validate prefix to prevent shell injection (even though typically hardcoded)
+	if err := validateShellIdentifier(prefix); err != nil {
+		return make(map[string]float64)
+	}
+
+	// Read /proc/net/dev directly and grep as argument (not shell interpolation)
+	cmd := execCommand("grep", prefix, "/proc/net/dev")
 	output, err := cmd.Output()
 	if err != nil {
 		return make(map[string]float64)

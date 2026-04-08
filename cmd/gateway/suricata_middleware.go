@@ -413,30 +413,18 @@ func CORSMiddleware(next http.Handler) http.Handler {
 		// Get origin from request
 		origin := r.Header.Get("Origin")
 
-		// Validate origin (basic validation - should be more strict in production)
-		// TODO: Load allowed origins from configuration
-		allowedOrigins := []string{
-			"http://localhost:3000",
-			"http://localhost:5173",
-			"http://10.100.10.150:3000",
-			"https://privycs.com",
-			"https://www.privycs.com",
-		}
-
+		// Validate origin against configured allowed origins (same as WebSocket origin check)
 		originAllowed := false
-		for _, allowed := range allowedOrigins {
+		for _, allowed := range allowedWSOrigins {
 			if origin == allowed {
 				originAllowed = true
 				break
 			}
 		}
 
-		// Set CORS headers for allowed origins
+		// Only set CORS header for explicitly allowed origins (no wildcard fallback)
 		if originAllowed {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
-		} else {
-			// Fallback: Allow all origins in development (should be removed in production)
-			w.Header().Set("Access-Control-Allow-Origin", "*")
 		}
 
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")

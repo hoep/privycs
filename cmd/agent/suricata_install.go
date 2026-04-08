@@ -344,6 +344,11 @@ func (w *WebSocketAgent) installSuricataPackages(distro string) error {
 func (w *WebSocketAgent) configureSuricata(interfaceName, homeNet, mode string) error {
 	configPath := "/etc/suricata/suricata.yaml"
 
+	// Validate interfaceName to prevent sed pattern injection
+	if err := security.ValidateInterface(interfaceName); err != nil {
+		return fmt.Errorf("invalid interface name for suricata config: %w", err)
+	}
+
 	// Backup original config
 	backupPath := fmt.Sprintf("%s.backup.%s", configPath, time.Now().Format("20060102_150405"))
 	cmd := execCommand("cp", configPath, backupPath) // #nosec G204
@@ -351,7 +356,7 @@ func (w *WebSocketAgent) configureSuricata(interfaceName, homeNet, mode string) 
 		logger.Warning("Failed to backup config: %v", err)
 	}
 
-	// Configure interface
+	// Configure interface (interfaceName validated above)
 	w.sendProgress("config", 52, fmt.Sprintf("Setting interface to %s", interfaceName), "in_progress")
 	cmd = execCommand("sed", "-i", fmt.Sprintf("s/interface: .*/interface: %s/", interfaceName), configPath) // #nosec G204
 	if err := cmd.Run(); err != nil {

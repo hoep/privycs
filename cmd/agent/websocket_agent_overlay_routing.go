@@ -205,15 +205,15 @@ func (w *WebSocketAgent) setupPolicyRouting(config map[string]interface{}) error
 
 // addRoutingTable adds routing table to /etc/iproute2/rt_tables
 func (w *WebSocketAgent) addRoutingTable(tableID int, tableName string) error {
-	// This is a simplified implementation
-	// In production, check if entry exists before adding
+	// Validate tableName to prevent injection
+	if err := validateShellIdentifier(tableName); err != nil {
+		return fmt.Errorf("invalid table name: %w", err)
+	}
 
 	entry := fmt.Sprintf("%d\t%s\n", tableID, tableName)
-	// #nosec G204 -- tableID is integer from config, tableName validated from configuration map
-	cmd := execCommand("sh", "-c",
-		fmt.Sprintf("echo '%s' >> /etc/iproute2/rt_tables", entry))
 
-	if err := cmd.Run(); err != nil {
+	// Use appendFileWithSudo instead of shell echo >> to prevent injection
+	if err := appendFileWithSudo("/etc/iproute2/rt_tables", []byte(entry)); err != nil {
 		return fmt.Errorf("write rt_tables failed: %w", err)
 	}
 

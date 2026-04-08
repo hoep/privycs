@@ -150,9 +150,15 @@ onMounted(async () => {
     success.value = true
 
     // Redirect to dashboard after successful login
+    // Validate redirect URL to prevent open redirect attacks
     setTimeout(() => {
       const redirectTo = (route.query.redirect as string) || '/dashboard'
-      router.push(redirectTo)
+      // Only allow relative paths starting with / (not //) to prevent open redirects
+      if (redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
+        router.push(redirectTo)
+      } else {
+        router.push('/dashboard')
+      }
     }, 1500)
 
   } catch (err) {

@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -39,14 +40,14 @@ const (
 
 // PKIPaths holds all paths for interface PKI files
 type PKIPaths struct {
-	BaseDir         string
-	CAKeyPath       string
-	CACertPath      string
-	ServerKeyPath   string
-	ServerCertPath  string
-	DHParamsPath    string
-	TLSAuthKeyPath  string
-	CRLPath         string
+	BaseDir        string
+	CAKeyPath      string
+	CACertPath     string
+	ServerKeyPath  string
+	ServerCertPath string
+	DHParamsPath   string
+	TLSAuthKeyPath string
+	CRLPath        string
 }
 
 // GetPKIPaths returns PKI file paths for interface
@@ -130,9 +131,9 @@ func generateCA(paths PKIPaths, interfaceName string) error {
 	caTemplate := x509.Certificate{
 		SerialNumber: big.NewInt(1),
 		Subject: pkix.Name{
-			Organization:  []string{"Privycs OpenVPN"},
-			Country:       []string{"DE"},
-			CommonName:    fmt.Sprintf("Privycs OpenVPN CA - %s", interfaceName),
+			Organization: []string{"Privycs OpenVPN"},
+			Country:      []string{"DE"},
+			CommonName:   fmt.Sprintf("Privycs OpenVPN CA - %s", interfaceName),
 		},
 		NotBefore:             time.Now(),
 		NotAfter:              time.Now().AddDate(10, 0, 0), // 10 years
@@ -161,7 +162,7 @@ func generateCA(paths PKIPaths, interfaceName string) error {
 		Type:  "CERTIFICATE",
 		Bytes: caCertBytes,
 	})
-	if err := writeFileWithSudo(paths.CACertPath, caCertPEM, 0644); err != nil {
+	if err := writeFileWithSudo(paths.CACertPath, caCertPEM, 0600); err != nil {
 		return fmt.Errorf("failed to write CA certificate: %v", err)
 	}
 
@@ -189,9 +190,9 @@ func generateServerCert(paths PKIPaths, interfaceName string) error {
 	serverTemplate := x509.Certificate{
 		SerialNumber: big.NewInt(2),
 		Subject: pkix.Name{
-			Organization:  []string{"Privycs OpenVPN"},
-			Country:       []string{"DE"},
-			CommonName:    fmt.Sprintf("Privycs OpenVPN Server - %s", interfaceName),
+			Organization: []string{"Privycs OpenVPN"},
+			Country:      []string{"DE"},
+			CommonName:   fmt.Sprintf("Privycs OpenVPN Server - %s", interfaceName),
 		},
 		NotBefore:   time.Now(),
 		NotAfter:    time.Now().AddDate(2, 0, 0), // 2 years
@@ -219,7 +220,7 @@ func generateServerCert(paths PKIPaths, interfaceName string) error {
 		Type:  "CERTIFICATE",
 		Bytes: serverCertBytes,
 	})
-	if err := writeFileWithSudo(paths.ServerCertPath, serverCertPEM, 0644); err != nil {
+	if err := writeFileWithSudo(paths.ServerCertPath, serverCertPEM, 0600); err != nil {
 		return fmt.Errorf("failed to write server certificate: %v", err)
 	}
 
@@ -232,8 +233,14 @@ func generateDHParams(paths PKIPaths) error {
 	logger.Info("Generating DH parameters (this may take a while)...")
 
 	// Use openssl for DH params (faster than Go implementation)
-	// Generate temporary file, then move with sudo
-	tmpFile := "/tmp/dh.pem"
+	// Generate to unpredictable temp file, then move with sudo
+	tmpFileHandle, tmpErr := os.CreateTemp("", "privycs-dh-*.pem")
+	if tmpErr != nil {
+		return fmt.Errorf("failed to create temp file for DH params: %v", tmpErr)
+	}
+	tmpFile := tmpFileHandle.Name()
+	tmpFileHandle.Close()
+	defer os.Remove(tmpFile)
 	cmd := execCommand("openssl", "dhparam", "-out", tmpFile, "2048")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to generate DH params: %v", err)
@@ -246,7 +253,7 @@ func generateDHParams(paths PKIPaths) error {
 	}
 
 	// Set permissions
-	cmd = execCommand("chmod", "0644", paths.DHParamsPath)
+	cmd = execCommand("chmod", "0600", paths.DHParamsPath)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to set DH params permissions: %v", err)
 	}
@@ -259,8 +266,14 @@ func generateDHParams(paths PKIPaths) error {
 func generateTLSAuthKey(paths PKIPaths) error {
 	logger.Info("Generating TLS-Auth key")
 
-	// Generate 256 bytes of random data for TLS-Auth key
-	tmpFile := "/tmp/ta.key"
+	// Generate 256 bytes of random data for TLS-Auth key (unpredictable temp file)
+	taTmpHandle, taTmpErr := os.CreateTemp("", "privycs-ta-*.key")
+	if taTmpErr != nil {
+		return fmt.Errorf("failed to create temp file for TLS-Auth key: %v", taTmpErr)
+	}
+	tmpFile := taTmpHandle.Name()
+	taTmpHandle.Close()
+	defer os.Remove(tmpFile)
 	cmd := execCommand("openvpn", "--genkey", "secret", tmpFile)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("failed to generate TLS-Auth key: %v", err)
@@ -313,7 +326,7 @@ func generateCRL(paths PKIPaths) error {
 	})
 
 	// Write CRL file
-	if err := writeFileWithSudo(paths.CRLPath, crlPEM, 0644); err != nil {
+	if err := writeFileWithSudo(paths.CRLPath, crlPEM, 0600); err != nil {
 		return fmt.Errorf("failed to write CRL: %v", err)
 	}
 

@@ -2,7 +2,7 @@ package vpn
 
 import (
 	"math"
-	"os/exec"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -36,8 +36,8 @@ func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
 	}
 	metricsCacheMutex.RUnlock()
 
-	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg' | awk '{errors+=$3+$11; packets+=$2+$10} END {if(packets>0) print (errors/packets)*100; else print 0}'")
-	output, err := cmd.Output()
+	// Read /proc/net/dev directly (no shell) and calculate packet loss for wg interfaces
+	procData, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
 		// Return cached value if available
 		metricsCacheMutex.RLock()
@@ -50,8 +50,27 @@ func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
 		return 0.0
 	}
 
-	packetLossStr := strings.TrimSpace(string(output))
-	packetLoss, err := strconv.ParseFloat(packetLossStr, 64)
+	var totalErrors, totalPackets float64
+	for _, line := range strings.Split(string(procData), "\n") {
+		if !strings.Contains(line, "wg") {
+			continue
+		}
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) < 11 {
+			continue
+		}
+		rxErrs, _ := strconv.ParseFloat(fields[3], 64)
+		txErrs, _ := strconv.ParseFloat(fields[11], 64)
+		rxPkts, _ := strconv.ParseFloat(fields[2], 64)
+		txPkts, _ := strconv.ParseFloat(fields[10], 64)
+		totalErrors += rxErrs + txErrs
+		totalPackets += rxPkts + txPkts
+	}
+
+	var packetLoss float64
+	if totalPackets > 0 {
+		packetLoss = (totalErrors / totalPackets) * 100
+	}
 	if err != nil {
 		// Return cached value if available
 		metricsCacheMutex.RLock()
@@ -88,14 +107,19 @@ func (ws *MetricsWebSocketService) calculateRealPacketLoss() float64 {
 
 // calculatePacketLossPerInterface calculates packet loss for each WireGuard interface
 func (ws *MetricsWebSocketService) calculatePacketLossPerInterface() map[string]float64 {
-	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | grep 'wg'")
-	output, err := cmd.Output()
+	// Read /proc/net/dev directly (no shell)
+	procData, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
 		return make(map[string]float64)
 	}
 
 	interfacePacketLoss := make(map[string]float64)
-	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	var lines []string
+	for _, line := range strings.Split(string(procData), "\n") {
+		if strings.Contains(line, "wg") {
+			lines = append(lines, line)
+		}
+	}
 
 	for _, line := range lines {
 		if line == "" {

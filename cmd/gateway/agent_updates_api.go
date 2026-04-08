@@ -154,9 +154,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpgradeAgent(w http.ResponseWriter, r *ht
 var updateWSUpgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
-	CheckOrigin: func(r *http.Request) bool {
-		return true // Allow all origins for development
-	},
+	CheckOrigin:     checkOrigin,
 }
 
 // HandleUpdateWebSocket handles WebSocket connections for real-time update streaming

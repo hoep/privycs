@@ -457,7 +457,7 @@ func (m *OpenVPNManager) writePKIFiles(cmd *CreateInstanceCommand) error {
 	// Write CA certificate
 	if cmd.CACert != "" {
 		caPath := filepath.Join(instancePKIDir, "ca.crt")
-		if err := os.WriteFile(caPath, []byte(cmd.CACert), 0644); err != nil {
+		if err := os.WriteFile(caPath, []byte(cmd.CACert), 0600); err != nil {
 			return fmt.Errorf("failed to write CA cert: %w", err)
 		}
 		cmd.Config.CACertPath = caPath
@@ -466,7 +466,7 @@ func (m *OpenVPNManager) writePKIFiles(cmd *CreateInstanceCommand) error {
 	// Write server certificate
 	if cmd.ServerCert != "" {
 		certPath := filepath.Join(instancePKIDir, "server.crt")
-		if err := os.WriteFile(certPath, []byte(cmd.ServerCert), 0644); err != nil {
+		if err := os.WriteFile(certPath, []byte(cmd.ServerCert), 0600); err != nil {
 			return fmt.Errorf("failed to write server cert: %w", err)
 		}
 		cmd.Config.ServerCertPath = certPath
@@ -484,7 +484,7 @@ func (m *OpenVPNManager) writePKIFiles(cmd *CreateInstanceCommand) error {
 	// Write DH parameters
 	if cmd.DHParams != "" {
 		dhPath := filepath.Join(instancePKIDir, "dh.pem")
-		if err := os.WriteFile(dhPath, []byte(cmd.DHParams), 0644); err != nil {
+		if err := os.WriteFile(dhPath, []byte(cmd.DHParams), 0600); err != nil {
 			return fmt.Errorf("failed to write DH params: %w", err)
 		}
 		cmd.Config.DHParamsPath = dhPath
@@ -511,7 +511,7 @@ func (m *OpenVPNManager) writePKIFiles(cmd *CreateInstanceCommand) error {
 	// Write CRL
 	if cmd.CRL != "" {
 		crlPath := filepath.Join(instancePKIDir, "crl.pem")
-		if err := os.WriteFile(crlPath, []byte(cmd.CRL), 0644); err != nil {
+		if err := os.WriteFile(crlPath, []byte(cmd.CRL), 0600); err != nil {
 			return fmt.Errorf("failed to write CRL: %w", err)
 		}
 		cmd.Config.CRLPath = crlPath

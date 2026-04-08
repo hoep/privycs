@@ -8,9 +8,14 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"regexp"
 	"strings"
 	"time"
 )
+
+// validMountOptionsRe validates mount options — only safe characters allowed
+// Prevents shell injection via mount -o options parameter
+var validMountOptionsRe = regexp.MustCompile(`^[a-zA-Z0-9,=._/:-]+$`)
 
 const (
 	cifsCredentialsPath = "/etc/privycs/backup-cifs-credentials"
@@ -95,6 +100,19 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 	share := strings.TrimSpace(config.Share)
 	options := strings.TrimSpace(config.Options)
 
+	// Validate mount options to prevent command injection
+	// Mount options must be alphanumeric with commas, equals, dots, slashes, underscores, hyphens
+	if options != "" {
+		if !validMountOptionsRe.MatchString(options) {
+			return fmt.Errorf("invalid mount options: contains unsafe characters")
+		}
+	}
+
+	// Validate mount point path (prevent traversal)
+	if strings.Contains(config.MountPoint, "..") {
+		return fmt.Errorf("invalid mount point: path traversal not allowed")
+	}
+
 	switch config.Type {
 	case "smb":
 		if err := g.writeCIFSCredentials(config.Username, config.Password); err != nil {
@@ -161,27 +179,39 @@ func (g *Gateway) unmountRemoteStorage(mountPoint string) error {
 	return nil
 }
 
-// writeCIFSCredentials writes CIFS credentials file
+// writeCIFSCredentials writes CIFS credentials file securely.
+// Uses tee with stdin to avoid credentials appearing in process arguments.
 func (g *Gateway) writeCIFSCredentials(username, password string) error {
 	content := fmt.Sprintf("username=%s\npassword=%s\n", username, password)
-	cmd := exec.Command("sudo", "bash", "-c",
-		fmt.Sprintf("echo -n '%s' > %s && chmod 600 %s",
-			strings.ReplaceAll(content, "'", "'\\''"), cifsCredentialsPath, cifsCredentialsPath))
-	output, err := cmd.CombinedOutput()
-	if err != nil {
+
+	// Write via tee (path as argument, content via stdin — no shell interpolation)
+	cmd := exec.Command("sudo", "tee", cifsCredentialsPath)
+	cmd.Stdin = strings.NewReader(content)
+	cmd.Stdout = nil // Discard tee stdout echo
+	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to write credentials: %v: %s", err, string(output))
+	}
+
+	// Set restrictive permissions (only root can read)
+	if output, err := exec.Command("sudo", "chmod", "600", cifsCredentialsPath).CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to set credentials permissions: %v: %s", err, string(output))
 	}
 	return nil
 }
 
-// writeSFTPKey writes SSH private key file
+// writeSFTPKey writes SSH private key file securely.
+// Uses tee with stdin to avoid key material in process arguments.
 func (g *Gateway) writeSFTPKey(key string) error {
-	cmd := exec.Command("sudo", "bash", "-c",
-		fmt.Sprintf("cat > %s && chmod 600 %s", sftpKeyPath, sftpKeyPath))
+	cmd := exec.Command("sudo", "tee", sftpKeyPath)
 	cmd.Stdin = strings.NewReader(key)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
+	cmd.Stdout = nil
+	if output, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("failed to write SSH key: %v: %s", err, string(output))
+	}
+
+	// Set restrictive permissions
+	if output, err := exec.Command("sudo", "chmod", "600", sftpKeyPath).CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to set key permissions: %v: %s", err, string(output))
 	}
 	return nil
 }

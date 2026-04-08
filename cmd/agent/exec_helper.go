@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
+	"regexp"
+	"strings"
 )
 
 // ============================================================================
@@ -73,11 +74,18 @@ func execCommandWithoutSudo(name string, args ...string) *exec.Cmd {
 //	err := writeFileWithSudo("/etc/swanctl/x509ca/ca.pem", certData, 0644)
 //	err := writeFileWithSudo("/etc/swanctl/private/key.pem", keyData, 0600)
 func writeFileWithSudo(path string, data []byte, perm os.FileMode) error {
-	// Write to temp file first (in /tmp, always writable)
-	tmpFile := "/tmp/privycs_sudo_temp_" + filepath.Base(path)
-	if err := os.WriteFile(tmpFile, data, 0600); err != nil {
+	// Write to temp file with unpredictable name (prevents TOCTOU symlink attacks)
+	tmpFileHandle, err := os.CreateTemp("", "privycs-sudo-*.tmp")
+	if err != nil {
+		return fmt.Errorf("failed to create temp file: %w", err)
+	}
+	tmpFile := tmpFileHandle.Name()
+	if _, err := tmpFileHandle.Write(data); err != nil {
+		tmpFileHandle.Close()
+		os.Remove(tmpFile)
 		return fmt.Errorf("failed to write temp file: %w", err)
 	}
+	tmpFileHandle.Close()
 	// Clean up temp file on any error path
 	defer os.Remove(tmpFile)
 
@@ -127,5 +135,35 @@ func mkdirWithSudo(path string, perm os.FileMode) error {
 		return fmt.Errorf("sudo chmod %s failed: %v - %s", path, err, string(output))
 	}
 
+	return nil
+}
+
+// appendFileWithSudo appends data to a file using sudo tee -a.
+// This avoids shell injection by passing the path as an argument (not interpolated in a shell string).
+func appendFileWithSudo(path string, data []byte) error {
+	cmd := execCommand("tee", "-a", path)
+	cmd.Stdin = strings.NewReader(string(data))
+	// Discard stdout (tee echoes input to stdout)
+	cmd.Stdout = nil
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("sudo tee -a %s failed: %v - %s", path, err, string(output))
+	}
+	return nil
+}
+
+// validateShellIdentifier validates that a string is safe for use as an identifier
+// (routing table name, namespace name, etc.) — alphanumeric plus hyphens/underscores only.
+var validIdentifierRe = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+func validateShellIdentifier(name string) error {
+	if name == "" {
+		return fmt.Errorf("identifier cannot be empty")
+	}
+	if len(name) > 64 {
+		return fmt.Errorf("identifier too long: %s", name)
+	}
+	if !validIdentifierRe.MatchString(name) {
+		return fmt.Errorf("invalid identifier (must be alphanumeric/hyphen/underscore): %s", name)
+	}
 	return nil
 }

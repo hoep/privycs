@@ -364,6 +364,7 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// #nosec G201 -- SET clause column names are hardcoded string literals above, not user input
 	query := fmt.Sprintf("UPDATE ipsec_connections SET %s WHERE id = $%d",
 		strings.Join(setClauses, ", "), argIdx)
 	args = append(args, id)

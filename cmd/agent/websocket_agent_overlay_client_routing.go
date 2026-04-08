@@ -448,7 +448,7 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 
 	// Flush existing routes in the table
 	flushCmd := execCommand("ip", "route", "flush", "table", table) // #nosec G204
-	_ = flushCmd.Run()                                                      // Ignore errors - table might be empty
+	_ = flushCmd.Run()                                              // Ignore errors - table might be empty
 
 	// Step 1: Add route to veth subnet (required for gateway to be reachable)
 	subnetCmd := execCommand("ip", "route", "add", vethSubnet,
@@ -614,6 +614,12 @@ func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName strin
 		logger.Info("Created directory %s", rtTablesDir)
 	}
 
+	// Validate tableName to prevent shell injection
+	if err := validateShellIdentifier(tableName); err != nil {
+		logger.Warning("Invalid routing table name: %v", err)
+		return
+	}
+
 	// Ensure file exists with default entries (using sudo test)
 	checkFileCmd := execCommand("test", "-f", rtTablesPath) // #nosec G204
 	if checkFileCmd.Run() != nil {
@@ -629,9 +635,8 @@ func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName strin
 #
 #1	inr.ruhep
 `
-		createCmd := execCommand("sh", "-c",
-			fmt.Sprintf("cat > %s << 'EOF'\n%sEOF", rtTablesPath, defaultEntries)) // #nosec G204
-		if err := createCmd.Run(); err != nil {
+		// Use writeFileWithSudo instead of shell cat heredoc
+		if err := writeFileWithSudo(rtTablesPath, []byte(defaultEntries), 0644); err != nil {
 			logger.Warning("Failed to create rt_tables file: %v", err)
 			return
 		}
@@ -644,10 +649,8 @@ func (w *WebSocketAgent) ensureRoutingTableDefined(tableNum int, tableName strin
 		return // Already defined
 	}
 
-	// Add entry
-	addCmd := execCommand("sh", "-c",
-		fmt.Sprintf("echo '%s' >> %s", entry, rtTablesPath)) // #nosec G204
-	if err := addCmd.Run(); err != nil {
+	// Add entry using appendFileWithSudo instead of shell echo >>
+	if err := appendFileWithSudo(rtTablesPath, []byte(entry+"\n")); err != nil {
 		logger.Warning("Failed to add routing table entry: %v", err)
 	}
 }
@@ -684,9 +687,9 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	}
 
 	// Step 2: Add ip rule for fwmark (for forwarded traffic)
-	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)                                        // Higher priority than source-based rule
+	fwmarkPriority := strconv.Itoa(overlayClientRulePriority - 1)                                // Higher priority than source-based rule
 	delFwmarkCmd := execCommand("ip", "rule", "del", "fwmark", mark, "priority", fwmarkPriority) // #nosec G204
-	_ = delFwmarkCmd.Run()                                                                               // Ignore errors
+	_ = delFwmarkCmd.Run()                                                                       // Ignore errors
 
 	addFwmarkCmd := execCommand("ip", "rule", "add", "fwmark", mark,
 		"table", table, "priority", fwmarkPriority) // #nosec G204
@@ -699,7 +702,7 @@ func (w *WebSocketAgent) addClientRoutingRule(clientIP string, tableNum int) err
 	// Step 3: Add source-based ip rule (for locally originated traffic, less common)
 	srcPriority := strconv.Itoa(overlayClientRulePriority)
 	delSrcCmd := execCommand("ip", "rule", "del", "from", clientIP+"/32", "priority", srcPriority) // #nosec G204
-	_ = delSrcCmd.Run()                                                                                    // Ignore errors
+	_ = delSrcCmd.Run()                                                                            // Ignore errors
 
 	addSrcCmd := execCommand("ip", "rule", "add", "from", clientIP+"/32",
 		"table", table, "priority", srcPriority) // #nosec G204
@@ -787,7 +790,7 @@ func (w *WebSocketAgent) disableRpFilter() {
 	}
 	for _, sysctl := range sysctls {
 		cmd := execCommand("sysctl", "-w", sysctl) // #nosec G204
-		_ = cmd.Run()                                      // Ignore errors
+		_ = cmd.Run()                              // Ignore errors
 	}
 }
 
@@ -1579,7 +1582,7 @@ func (w *WebSocketAgent) removeOverlayClientRoutingCommand(args map[string]inter
 
 	// Step 3: Flush routing table
 	flushCmd := execCommand("ip", "route", "flush", "table", strconv.Itoa(tableNum)) // #nosec G204
-	_ = flushCmd.Run()                                                                       // Ignore errors
+	_ = flushCmd.Run()                                                               // Ignore errors
 
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("Removed overlay client routing for peer %d in %dms", clientPeerIDInt, executionTime)

@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
+	"os"
 	"strings"
 	"time"
+
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -364,10 +366,16 @@ func (w *WebSocketAgent) syncWhitelistToBouncerExcludeCIDRs(entries []WhitelistE
 	result = append(result, block...)
 	result = append(result, newLines[insertIdx:]...)
 
-	// Write back via temp file + sudo mv
+	// Write back via temp file + sudo mv (unpredictable name prevents TOCTOU)
 	newContent := strings.Join(result, "\n")
-	tempPath := fmt.Sprintf("/tmp/crowdsec-bouncer-%d.yaml", time.Now().Unix())
+	tmpFile, err := os.CreateTemp("", "crowdsec-bouncer-*.yaml")
+	if err != nil {
+		return fmt.Errorf("failed to create temp file: %w", err)
+	}
+	tempPath := tmpFile.Name()
+	tmpFile.Close()
 	if err := writeFileWithSudo(tempPath, []byte(newContent), 0600); err != nil {
+		os.Remove(tempPath)
 		return fmt.Errorf("failed to write temp file: %w", err)
 	}
 

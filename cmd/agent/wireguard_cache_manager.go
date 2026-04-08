@@ -143,8 +143,13 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 	// This reduces process spawns from ~500/cycle to ~5/cycle.
 
 	// Build shell script: for each namespace, print "NS:nsname" header then wg dump
+	// Validate all namespace names first to prevent shell injection
 	var script strings.Builder
 	for _, ns := range namespaces {
+		if err := validateShellIdentifier(ns); err != nil {
+			logger.Warning("Skipping invalid namespace name %q: %v", ns, err)
+			continue
+		}
 		script.WriteString(fmt.Sprintf(`echo "NS:%s";ip netns exec %s wg show all dump 2>/dev/null;`, ns, ns))
 	}
 

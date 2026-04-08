@@ -137,14 +137,19 @@ func (w *CrowdSecParserWriter) ensureParserDirectory() error {
 
 // writeParserFile writes YAML content to parser file using sudo
 func (w *CrowdSecParserWriter) writeParserFile(content string) error {
-	// Create temporary file in /tmp (writable by privycs user)
-	tempPath := fmt.Sprintf("/tmp/privycs-whitelist-%d.yaml", time.Now().Unix())
+	// Create temporary file with unpredictable name (prevents TOCTOU symlink attacks)
+	tmpFile, err := os.CreateTemp("", "privycs-whitelist-*.yaml")
+	if err != nil {
+		return fmt.Errorf("create temp file failed: %w", err)
+	}
+	tempPath := tmpFile.Name()
+	defer os.Remove(tempPath) // Cleanup temp file
 
-	// G306: Use 0600 (owner-only) for security
-	if err := os.WriteFile(tempPath, []byte(content), 0600); err != nil {
+	if _, err := tmpFile.WriteString(content); err != nil {
+		tmpFile.Close()
 		return fmt.Errorf("write temp file failed: %w", err)
 	}
-	defer os.Remove(tempPath) // Cleanup temp file
+	tmpFile.Close()
 
 	// Use sudo to move file to CrowdSec parser directory
 	// #nosec G204 -- tempPath and w.parserPath are validated internal paths

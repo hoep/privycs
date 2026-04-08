@@ -3,6 +3,7 @@ package timeseries
 import (
 	"database/sql"
 	"fmt"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -188,38 +189,36 @@ func (mc *MetricsCollector) collectAndStore() error {
 
 // getInterfaceStatus returns the operational status of a network interface
 func getInterfaceStatus(interfaceName string) string {
-	if err := security.ValidateCommand("sh"); err != nil {
+	// Validate interface name to prevent path traversal
+	if err := security.ValidateInterface(interfaceName); err != nil {
 		return "down"
 	}
-	statusShellCmd := fmt.Sprintf("cat /sys/class/net/%s/operstate 2>/dev/null || echo unknown", interfaceName)
-	statusArgs := []string{"-c", statusShellCmd}
-	if err := security.ValidateArguments(statusArgs); err != nil {
+	// Read sysfs directly (no shell)
+	path := fmt.Sprintf("/sys/class/net/%s/operstate", interfaceName)
+	data, err := os.ReadFile(path)
+	if err != nil {
 		return "down"
 	}
-	statusCmd := exec.Command("sh", statusArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	if statusOut, err := statusCmd.Output(); err == nil {
-		if strings.TrimSpace(string(statusOut)) == "up" {
-			return "up"
-		}
+	if strings.TrimSpace(string(data)) == "up" {
+		return "up"
 	}
 	return "down"
 }
 
 // getInterfaceSpeed returns the speed in Mbps for a network interface
 func getInterfaceSpeed(interfaceName string) int {
-	if err := security.ValidateCommand("sh"); err != nil {
+	// Validate interface name to prevent path traversal
+	if err := security.ValidateInterface(interfaceName); err != nil {
 		return 0
 	}
-	speedShellCmd := fmt.Sprintf("cat /sys/class/net/%s/speed 2>/dev/null || echo 0", interfaceName)
-	speedArgs := []string{"-c", speedShellCmd}
-	if err := security.ValidateArguments(speedArgs); err != nil {
+	// Read sysfs directly (no shell)
+	path := fmt.Sprintf("/sys/class/net/%s/speed", interfaceName)
+	data, err := os.ReadFile(path)
+	if err != nil {
 		return 0
 	}
-	speedCmd := exec.Command("sh", speedArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	if speedOut, err := speedCmd.Output(); err == nil {
-		if s, err := strconv.Atoi(strings.TrimSpace(string(speedOut))); err == nil {
-			return s
-		}
+	if s, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil {
+		return s
 	}
 	return 0
 }
@@ -228,13 +227,18 @@ func getInterfaceSpeed(interfaceName string) int {
 func (mc *MetricsCollector) collectNetworkMetrics(timestamp time.Time) ([]NetworkMetric, error) {
 	var metrics []NetworkMetric
 
-	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | tail -n +3")
-	output, err := cmd.Output()
+	// Read /proc/net/dev directly (no shell)
+	procData, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
 		return nil, fmt.Errorf("failed to read /proc/net/dev: %w", err)
 	}
 
-	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	allLines := strings.Split(strings.TrimSpace(string(procData)), "\n")
+	// Skip first 2 header lines (equivalent to tail -n +3)
+	var lines []string
+	if len(allLines) > 2 {
+		lines = allLines[2:]
+	}
 	for _, line := range lines {
 		fields := strings.Fields(line)
 		if len(fields) < 17 {
@@ -440,13 +444,14 @@ func (mc *MetricsCollector) getCPUUsage() float64 {
 }
 
 func (mc *MetricsCollector) getCurrentCPUStat() *CPUStat {
-	cmd := exec.Command("sh", "-c", "head -1 /proc/stat")
-	output, err := cmd.Output()
+	// Read /proc/stat directly (no shell)
+	data, err := os.ReadFile("/proc/stat")
 	if err != nil {
 		return nil
 	}
 
-	line := strings.TrimSpace(string(output))
+	// Get first line only (equivalent to head -1)
+	line := strings.TrimSpace(strings.SplitN(string(data), "\n", 2)[0])
 	fields := strings.Fields(line)
 	if len(fields) < 11 {
 		return nil
@@ -479,121 +484,159 @@ func (mc *MetricsCollector) getCPUCores() int {
 }
 
 func (mc *MetricsCollector) getTotalMemory() int64 {
-	cmd := exec.Command("sh", "-c", "grep '^MemTotal:' /proc/meminfo | awk '{print $2}'")
-	output, err := cmd.Output()
-	if err != nil {
-		return 0
-	}
-	memKB, _ := strconv.ParseInt(strings.TrimSpace(string(output)), 10, 64)
-	return memKB * 1024
+	return mc.readMeminfoField("MemTotal")
 }
 
 func (mc *MetricsCollector) getFreeMemory() int64 {
-	cmd := exec.Command("sh", "-c", "grep '^MemFree:' /proc/meminfo | awk '{print $2}'")
-	output, err := cmd.Output()
+	return mc.readMeminfoField("MemFree")
+}
+
+// readMeminfoField reads a single field from /proc/meminfo and returns value in bytes
+func (mc *MetricsCollector) readMeminfoField(field string) int64 {
+	data, err := os.ReadFile("/proc/meminfo")
 	if err != nil {
 		return 0
 	}
-	memKB, _ := strconv.ParseInt(strings.TrimSpace(string(output)), 10, 64)
-	return memKB * 1024
+	prefix := field + ":"
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(line, prefix) {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				val, _ := strconv.ParseInt(fields[1], 10, 64)
+				return val * 1024 // kB to bytes
+			}
+		}
+	}
+	return 0
 }
 
 // getMemoryStats reads memory directly from /proc/meminfo using htop/free/Proxmox formula
 // Used = MemTotal - MemFree - Buffers - Cached - SReclaimable
 // For virtualized environments (Proxmox/LXC), fallback calculations are applied
 func (mc *MetricsCollector) getMemoryStats() (total int64, used int64, available int64) {
-	cmd := exec.Command("sh", "-c", `cat /proc/meminfo | awk '
-/^MemTotal:/ {total=$2}
-/^MemFree:/ {free=$2}
-/^Buffers:/ {buffers=$2}
-/^Cached:/ {cached=$2}
-/^SReclaimable:/ {sreclaimable=$2}
-/^MemAvailable:/ {available=$2}
-END {
-    # Primary calculation like htop/free
-    used = total - free - buffers - cached - sreclaimable
-
-    # Fallback for virtualized environments where primary calc goes negative
-    if (used <= 0 && available > 0 && available <= total) {
-        used = total - available
-    }
-
-    # Last resort: simple total - free minus caches
-    if (used <= 0 && free > 0) {
-        used = total - free
-        if (buffers + cached < used) {
-            used = used - buffers - cached
-        }
-    }
-
-    if (used < 0) used = 0
-    printf "%d %d %d", total, used, available
-}'`)
-	output, err := cmd.Output()
+	data, err := os.ReadFile("/proc/meminfo")
 	if err != nil {
 		return 0, 0, 0
 	}
 
-	fields := strings.Fields(strings.TrimSpace(string(output)))
-	if len(fields) < 3 {
-		return 0, 0, 0
+	// Parse all relevant fields from /proc/meminfo
+	memFields := make(map[string]int64)
+	for _, line := range strings.Split(string(data), "\n") {
+		parts := strings.Fields(line)
+		if len(parts) >= 2 {
+			key := strings.TrimSuffix(parts[0], ":")
+			val, _ := strconv.ParseInt(parts[1], 10, 64)
+			memFields[key] = val
+		}
 	}
 
-	totalKB, _ := strconv.ParseInt(fields[0], 10, 64)
-	usedKB, _ := strconv.ParseInt(fields[1], 10, 64)
-	availableKB, _ := strconv.ParseInt(fields[2], 10, 64)
+	totalKB := memFields["MemTotal"]
+	freeKB := memFields["MemFree"]
+	buffersKB := memFields["Buffers"]
+	cachedKB := memFields["Cached"]
+	sreclaimableKB := memFields["SReclaimable"]
+	availableKB := memFields["MemAvailable"]
+
+	// Primary calculation like htop/free
+	usedKB := totalKB - freeKB - buffersKB - cachedKB - sreclaimableKB
+
+	// Fallback for virtualized environments where primary calc goes negative
+	if usedKB <= 0 && availableKB > 0 && availableKB <= totalKB {
+		usedKB = totalKB - availableKB
+	}
+
+	// Last resort: simple total - free minus caches
+	if usedKB <= 0 && freeKB > 0 {
+		usedKB = totalKB - freeKB
+		if buffersKB+cachedKB < usedKB {
+			usedKB = usedKB - buffersKB - cachedKB
+		}
+	}
+
+	if usedKB < 0 {
+		usedKB = 0
+	}
 
 	return totalKB * 1024, usedKB * 1024, availableKB * 1024
 }
 
 func (mc *MetricsCollector) getTotalNetworkBytes() (int64, int64) {
-	// Read current /proc/net/dev counters
-	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | tail -n +3 | grep -v 'lo:' | awk '{rx+=$2; tx+=$10} END {printf \"%.0f %.0f\\n\", rx, tx}'")
-	output, err := cmd.Output()
+	// Read /proc/net/dev directly (no shell)
+	data, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
 		return 0, 0
 	}
-	fields := strings.Fields(strings.TrimSpace(string(output)))
-	if len(fields) < 2 {
-		return 0, 0
+	var totalRx, totalTx int64
+	allLines := strings.Split(string(data), "\n")
+	for i, line := range allLines {
+		if i < 2 { // Skip header lines
+			continue
+		}
+		if strings.Contains(line, "lo:") || strings.TrimSpace(line) == "" {
+			continue
+		}
+		fields := strings.Fields(strings.TrimSpace(line))
+		if len(fields) >= 10 {
+			rx, _ := strconv.ParseInt(fields[1], 10, 64)
+			tx, _ := strconv.ParseInt(fields[9], 10, 64)
+			totalRx += rx
+			totalTx += tx
+		}
 	}
-
-	currentRx, _ := strconv.ParseInt(fields[0], 10, 64)
-	currentTx, _ := strconv.ParseInt(fields[1], 10, 64)
-
 	// TODO: Implement reboot-persistent cumulative calculation
 	// For now, return current counters (will be enhanced later)
-	return currentRx, currentTx
+	return totalRx, totalTx
 }
 
 func (mc *MetricsCollector) getActiveConnections() int {
-	cmd := exec.Command("sh", "-c", "netstat -ant | grep ESTABLISHED | wc -l")
-	output, err := cmd.Output()
+	// Read /proc/net/tcp directly (no shell) — count ESTABLISHED (state 01)
+	data, err := os.ReadFile("/proc/net/tcp")
 	if err != nil {
 		return 0
 	}
-	connections, _ := strconv.Atoi(strings.TrimSpace(string(output)))
-	return connections
+	count := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 4 && fields[3] == "01" { // 01 = ESTABLISHED
+			count++
+		}
+	}
+	return count
 }
 
 func (mc *MetricsCollector) getNetworkInterfacesCount() int {
-	cmd := exec.Command("sh", "-c", "cat /proc/net/dev | tail -n +3 | grep -v 'lo:' | wc -l")
-	output, err := cmd.Output()
+	// Read /proc/net/dev directly (no shell)
+	data, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
 		return 0
 	}
-	count, _ := strconv.Atoi(strings.TrimSpace(string(output)))
+	count := 0
+	allLines := strings.Split(string(data), "\n")
+	for i, line := range allLines {
+		if i < 2 { // Skip headers
+			continue
+		}
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" && !strings.HasPrefix(trimmed, "lo:") {
+			count++
+		}
+	}
 	return count
 }
 
 func (mc *MetricsCollector) getVPNActiveConnections() int {
-	cmd := exec.Command("sh", "-c", "wg show all | grep peer | wc -l 2>/dev/null || echo 0")
+	cmd := exec.Command("wg", "show", "all")
 	output, err := cmd.Output()
 	if err != nil {
 		return 0
 	}
-	connections, _ := strconv.Atoi(strings.TrimSpace(string(output)))
-	return connections
+	count := 0
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.Contains(line, "peer") {
+			count++
+		}
+	}
+	return count
 }
 
 func (mc *MetricsCollector) getVPNTotalPeers() int {
@@ -601,32 +644,36 @@ func (mc *MetricsCollector) getVPNTotalPeers() int {
 }
 
 func (mc *MetricsCollector) getVPNInterfacesCount() int {
-	cmd := exec.Command("sh", "-c", "wg show interfaces 2>/dev/null | wc -l || echo 0")
+	cmd := exec.Command("wg", "show", "interfaces")
 	output, err := cmd.Output()
 	if err != nil {
 		return 0
 	}
-	count, _ := strconv.Atoi(strings.TrimSpace(string(output)))
-	return count
+	ifaces := strings.Fields(strings.TrimSpace(string(output)))
+	return len(ifaces)
 }
 
 func (mc *MetricsCollector) getSystemUptimeSeconds() int {
-	cmd := exec.Command("sh", "-c", "awk '{print $1}' /proc/uptime")
-	output, err := cmd.Output()
+	// Read /proc/uptime directly (no shell)
+	data, err := os.ReadFile("/proc/uptime")
 	if err != nil {
 		return 0
 	}
-	uptime, _ := strconv.ParseFloat(strings.TrimSpace(string(output)), 64)
+	fields := strings.Fields(strings.TrimSpace(string(data)))
+	if len(fields) < 1 {
+		return 0
+	}
+	uptime, _ := strconv.ParseFloat(fields[0], 64)
 	return int(uptime)
 }
 
 func (mc *MetricsCollector) getLoadAverages() (float64, float64, float64) {
-	cmd := exec.Command("sh", "-c", "awk '{print $1, $2, $3}' /proc/loadavg")
-	output, err := cmd.Output()
+	// Read /proc/loadavg directly (no shell)
+	data, err := os.ReadFile("/proc/loadavg")
 	if err != nil {
 		return 0, 0, 0
 	}
-	fields := strings.Fields(strings.TrimSpace(string(output)))
+	fields := strings.Fields(strings.TrimSpace(string(data)))
 	if len(fields) < 3 {
 		return 0, 0, 0
 	}
@@ -637,11 +684,20 @@ func (mc *MetricsCollector) getLoadAverages() (float64, float64, float64) {
 }
 
 func (mc *MetricsCollector) getProcessCount() int {
-	cmd := exec.Command("sh", "-c", "ps aux | wc -l")
-	output, err := cmd.Output()
+	// Read /proc/stat and count processes (no shell)
+	// /proc/stat has a "processes" line with total forks, but for current count
+	// we read /proc/loadavg field 4 (running/total format: "1/234")
+	data, err := os.ReadFile("/proc/loadavg")
 	if err != nil {
 		return 0
 	}
-	count, _ := strconv.Atoi(strings.TrimSpace(string(output)))
-	return count - 1 // Subtract header line
+	fields := strings.Fields(string(data))
+	if len(fields) >= 4 {
+		parts := strings.Split(fields[3], "/")
+		if len(parts) == 2 {
+			count, _ := strconv.Atoi(parts[1])
+			return count
+		}
+	}
+	return 0
 }
