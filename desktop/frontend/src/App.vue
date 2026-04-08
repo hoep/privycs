@@ -1,0 +1,74 @@
+<template>
+  <div class="min-h-screen bg-gray-900 flex flex-col">
+    <!-- Header -->
+    <header class="flex items-center justify-between px-4 py-3 bg-gray-800/50 border-b border-gray-700/50">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-primary-600 flex items-center justify-center">
+          <span class="text-white text-xs font-bold">P</span>
+        </div>
+        <span class="text-sm font-semibold text-gray-200">Privycs VPN</span>
+      </div>
+      <div class="flex items-center gap-1">
+        <span v-if="vpn.status?.connected" class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+        <span v-else class="w-2 h-2 rounded-full bg-gray-500"></span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto">
+      <router-view v-slot="{ Component }">
+        <transition name="fade" mode="out-in">
+          <component :is="Component" />
+        </transition>
+      </router-view>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="flex items-center justify-around py-2 bg-gray-800/50 border-t border-gray-700/50">
+      <router-link
+        v-for="item in navItems"
+        :key="item.path"
+        :to="item.path"
+        class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg transition-colors"
+        :class="isActiveRoute(item.path) ? 'text-primary-400' : 'text-gray-500 hover:text-gray-300'"
+      >
+        <component :is="item.icon" class="w-5 h-5" />
+        <span class="text-[10px] font-medium">{{ item.label }}</span>
+      </router-link>
+    </nav>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, onUnmounted, markRaw } from 'vue'
+import { useRoute } from 'vue-router'
+import { useVpnStore } from '@/stores/vpn'
+import {
+  ShieldCheckIcon,
+  Cog6ToothIcon,
+  PlusCircleIcon,
+  QueueListIcon,
+} from '@heroicons/vue/24/outline'
+
+const route = useRoute()
+const vpn = useVpnStore()
+
+const navItems = [
+  { path: '/connection', label: 'Connect', icon: markRaw(ShieldCheckIcon) },
+  { path: '/connections', label: 'Configs', icon: markRaw(QueueListIcon) },
+  { path: '/add', label: 'Add', icon: markRaw(PlusCircleIcon) },
+  { path: '/settings', label: 'Settings', icon: markRaw(Cog6ToothIcon) },
+]
+
+function isActiveRoute(path: string) {
+  return route.path === path
+}
+
+onMounted(() => {
+  vpn.init()
+})
+
+onUnmounted(() => {
+  vpn.stopListening()
+})
+</script>

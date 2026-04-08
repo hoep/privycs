@@ -1,0 +1,622 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/options"
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+// App is the main application struct. All public methods are callable from the Vue frontend
+// via auto-generated TypeScript bindings in wailsjs/go/main/App.ts
+type App struct {
+	ctx context.Context
+	mu  sync.RWMutex
+
+	// VPN protocol management
+	protocols      map[string]VPNProtocol
+	activeProtocol string
+
+	// Connection registry for multi-config support
+	connections *ConnectionRegistry
+
+	// Features
+	killSwitch  *KillSwitch
+	autoConnect *AutoConnectManager
+	settings    *AppSettings
+
+	// State
+	connected   bool
+	connectedAt time.Time
+	stopStats   chan struct{}
+}
+
+// NewApp creates a new App instance
+func NewApp() *App {
+	return &App{
+		protocols:   make(map[string]VPNProtocol),
+		connections: NewConnectionRegistry(),
+		killSwitch:  NewKillSwitch(),
+		autoConnect: NewAutoConnectManager(),
+		settings:    LoadSettings(),
+		stopStats:   make(chan struct{}),
+	}
+}
+
+// startup is called by Wails when the application starts
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+	log.Println("Privycs VPN starting...")
+
+	// Register protocol handlers
+	a.protocols["wireguard"] = NewWireGuardProtocol()
+	a.protocols["openvpn"] = NewOpenVPNProtocol()
+	a.protocols["ipsec"] = NewIPSecProtocol()
+
+	// Load last active protocol
+	a.activeProtocol = a.settings.ActiveProtocol
+	if a.activeProtocol == "" {
+		a.activeProtocol = "wireguard"
+	}
+
+	// Start periodic status emitter for real-time UI updates
+	go a.statusEmitter()
+
+	log.Println("Privycs VPN ready")
+}
+
+// shutdown is called when the application is closing
+func (a *App) shutdown(ctx context.Context) {
+	log.Println("Privycs VPN shutting down...")
+
+	// Stop stats emitter
+	close(a.stopStats)
+
+	// Disconnect if connected
+	if a.connected {
+		a.Disconnect()
+	}
+
+	// Disable kill switch
+	a.killSwitch.Disable()
+
+	log.Println("Privycs VPN stopped")
+}
+
+// beforeClose is called before the window closes — return true to prevent closing
+func (a *App) beforeClose(ctx context.Context) (prevent bool) {
+	if a.connected && a.settings.MinimizeToTray {
+		// Hide window instead of closing when connected
+		wailsRuntime.WindowHide(ctx)
+		return true
+	}
+	return false
+}
+
+// onSecondInstance is called when a second instance tries to start
+func (a *App) onSecondInstance(data options.SecondInstanceData) {
+	// Bring existing window to front
+	wailsRuntime.WindowShow(a.ctx)
+	wailsRuntime.WindowSetAlwaysOnTop(a.ctx, true)
+	wailsRuntime.WindowSetAlwaysOnTop(a.ctx, false)
+
+	// Handle deep links (privycs://enroll?gateway=X&token=Y)
+	if len(data.Args) > 1 {
+		wailsRuntime.EventsEmit(a.ctx, "deeplink", data.Args[1])
+	}
+}
+
+// ============================================================================
+// CONNECTION METHODS (callable from Vue frontend)
+// ============================================================================
+
+// StatusResponse is the full status returned to the frontend
+type StatusResponse struct {
+	Connected           bool     `json:"connected"`
+	ActiveProtocol      string   `json:"active_protocol"`
+	AvailableProtocols  []string `json:"available_protocols"`
+	ServerAddress       string   `json:"server_address,omitempty"`
+	LocalAddress        string   `json:"local_address,omitempty"`
+	BytesRx             int64    `json:"bytes_rx"`
+	BytesTx             int64    `json:"bytes_tx"`
+	ConnectedAt         string   `json:"connected_at,omitempty"`
+	LastHandshake       string   `json:"last_handshake,omitempty"`
+	LatencyMs           float64  `json:"latency_ms,omitempty"`
+	Uptime              string   `json:"uptime,omitempty"`
+	KillSwitchEnabled   bool     `json:"kill_switch_enabled"`
+	AutoConnectEnabled  bool     `json:"auto_connect_enabled"`
+	ConnectionName      string   `json:"connection_name,omitempty"`
+	ConnectionID        string   `json:"connection_id,omitempty"`
+	ConnectionProtocols []string `json:"connection_protocols,omitempty"` // protocols available for this connection
+	Error               string   `json:"error,omitempty"`
+}
+
+// Status returns the current VPN connection status
+func (a *App) Status() *StatusResponse {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	resp := &StatusResponse{
+		Connected:          a.connected,
+		ActiveProtocol:     a.activeProtocol,
+		AvailableProtocols: a.availableProtocols(),
+		KillSwitchEnabled:  a.killSwitch.IsEnabled(),
+		AutoConnectEnabled: a.autoConnect.IsRunning(),
+	}
+
+	if proto, ok := a.protocols[a.activeProtocol]; ok {
+		status := proto.Status()
+		resp.Connected = status.Connected
+		resp.ServerAddress = status.ServerAddress
+		resp.LocalAddress = status.LocalAddress
+		resp.BytesRx = status.BytesRx
+		resp.BytesTx = status.BytesTx
+		resp.LastHandshake = status.LastHandshake
+		resp.LatencyMs = status.LatencyMs
+		if status.Error != "" {
+			resp.Error = status.Error
+		}
+	}
+
+	if a.connected && !a.connectedAt.IsZero() {
+		resp.ConnectedAt = a.connectedAt.Format(time.RFC3339)
+		resp.Uptime = formatDuration(time.Since(a.connectedAt))
+	}
+
+	// Active connection info
+	if conn := a.connections.Active(); conn != nil {
+		resp.ConnectionName = conn.Name
+		resp.ConnectionID = conn.ID
+		resp.ConnectionProtocols = conn.AvailableProtocols()
+	}
+
+	return resp
+}
+
+// Connect establishes a VPN connection using the active protocol
+func (a *App) Connect(protocol string) (*StatusResponse, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	// Switch protocol if specified
+	if protocol != "" && protocol != a.activeProtocol {
+		if _, ok := a.protocols[protocol]; !ok {
+			return nil, fmt.Errorf("unknown protocol: %s", protocol)
+		}
+		a.activeProtocol = protocol
+		a.settings.ActiveProtocol = protocol
+		SaveSettings(a.settings)
+	}
+
+	proto, ok := a.protocols[a.activeProtocol]
+	if !ok {
+		return nil, fmt.Errorf("no active protocol configured")
+	}
+
+	if !proto.IsAvailable() {
+		return nil, fmt.Errorf("%s is not available on this system", a.activeProtocol)
+	}
+
+	// Activate kill switch if enabled
+	if a.killSwitch.IsEnabled() {
+		a.killSwitch.Activate()
+	}
+
+	log.Printf("Connecting via %s...", a.activeProtocol)
+	if err := proto.Up(a.ctx); err != nil {
+		wailsRuntime.EventsEmit(a.ctx, "vpn:error", err.Error())
+		return nil, fmt.Errorf("connection failed: %w", err)
+	}
+
+	a.connected = true
+	a.connectedAt = time.Now()
+
+	// Update connection last-used timestamp
+	if conn := a.connections.Active(); conn != nil {
+		conn.LastConnected = time.Now()
+		a.connections.Save()
+	}
+
+	wailsRuntime.EventsEmit(a.ctx, "vpn:connected", a.activeProtocol)
+	log.Printf("Connected via %s", a.activeProtocol)
+
+	return a.statusLocked(), nil
+}
+
+// Disconnect tears down the active VPN connection
+func (a *App) Disconnect() error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	proto, ok := a.protocols[a.activeProtocol]
+	if !ok {
+		return nil
+	}
+
+	log.Printf("Disconnecting %s...", a.activeProtocol)
+	if err := proto.Down(a.ctx); err != nil {
+		return fmt.Errorf("disconnect failed: %w", err)
+	}
+
+	a.connected = false
+	a.connectedAt = time.Time{}
+
+	if a.killSwitch.IsEnabled() {
+		a.killSwitch.Deactivate()
+	}
+
+	wailsRuntime.EventsEmit(a.ctx, "vpn:disconnected", a.activeProtocol)
+	log.Println("Disconnected")
+
+	return nil
+}
+
+// ============================================================================
+// PROTOCOL METHODS
+// ============================================================================
+
+// SetProtocol switches the active VPN protocol (disconnects first if connected)
+func (a *App) SetProtocol(protocol string) error {
+	if _, ok := a.protocols[protocol]; !ok {
+		return fmt.Errorf("unknown protocol: %s", protocol)
+	}
+
+	// Disconnect current if connected
+	if a.connected {
+		if err := a.Disconnect(); err != nil {
+			return fmt.Errorf("failed to disconnect before switching: %w", err)
+		}
+	}
+
+	a.mu.Lock()
+	a.activeProtocol = protocol
+	a.settings.ActiveProtocol = protocol
+	SaveSettings(a.settings)
+	a.mu.Unlock()
+
+	wailsRuntime.EventsEmit(a.ctx, "vpn:protocol_changed", protocol)
+	log.Printf("Active protocol changed to: %s", protocol)
+
+	return nil
+}
+
+// GetAvailableProtocols returns which protocols are usable on this system
+func (a *App) GetAvailableProtocols() []ProtocolInfo {
+	var protocols []ProtocolInfo
+	for name, proto := range a.protocols {
+		protocols = append(protocols, ProtocolInfo{
+			Name:        name,
+			Available:   proto.IsAvailable(),
+			DisplayName: protocolDisplayName(name),
+			Description: protocolDescription(name),
+		})
+	}
+	return protocols
+}
+
+// ProtocolInfo describes a protocol for the frontend
+type ProtocolInfo struct {
+	Name        string `json:"name"`
+	Available   bool   `json:"available"`
+	DisplayName string `json:"display_name"`
+	Description string `json:"description"`
+}
+
+// ============================================================================
+// CONFIG IMPORT METHODS
+// ============================================================================
+
+// ImportConfig imports a VPN configuration file.
+// If connectionID is provided, the config is added as an additional protocol
+// to an existing connection. Otherwise a new connection is created.
+func (a *App) ImportConfig(protocol string, content string, filename string, connectionName string, connectionID string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	// Auto-detect protocol if not specified
+	if protocol == "" {
+		protocol = detectProtocol(content, filename)
+		if protocol == "" {
+			return fmt.Errorf("cannot detect protocol from file content")
+		}
+	}
+
+	proto, ok := a.protocols[protocol]
+	if !ok {
+		return fmt.Errorf("unsupported protocol: %s", protocol)
+	}
+
+	// Validate config by configuring the protocol handler
+	if err := proto.Configure([]byte(content)); err != nil {
+		return fmt.Errorf("invalid config: %w", err)
+	}
+
+	// Build protocol config entry
+	pc := &ProtocolConfig{
+		Protocol:      protocol,
+		ConfigContent: content,
+		Filename:      filename,
+		AddedAt:       time.Now().Format(time.RFC3339),
+	}
+	// Extract server address from protocol handler
+	status := proto.Status()
+	if status.ServerAddress != "" {
+		pc.ServerAddress = status.ServerAddress
+	}
+	if status.LocalAddress != "" {
+		pc.LocalAddress = status.LocalAddress
+	}
+
+	// Add to existing connection or create new one
+	name := connectionName
+	if name == "" {
+		name = filename
+	}
+	conn, err := a.connections.AddOrUpdate(connectionID, name, pc)
+	if err != nil {
+		return err
+	}
+
+	a.connections.SetActive(conn.ID)
+	a.activeProtocol = protocol
+	a.settings.ActiveProtocol = protocol
+	SaveSettings(a.settings)
+
+	log.Printf("Config imported: %s (%s, %d bytes) -> connection %s", name, protocol, len(content), conn.ID)
+	wailsRuntime.EventsEmit(a.ctx, "vpn:config_imported", map[string]string{
+		"connection_id": conn.ID,
+		"name":          conn.Name,
+		"protocol":      protocol,
+	})
+
+	return nil
+}
+
+// ============================================================================
+// CONNECTION REGISTRY METHODS
+// ============================================================================
+
+// ListConnections returns all saved VPN connections
+func (a *App) ListConnections() []*SavedConnection {
+	return a.connections.List()
+}
+
+// ActivateConnection switches to a saved connection and optionally a specific protocol
+func (a *App) ActivateConnection(id string, protocol string) error {
+	conn := a.connections.Get(id)
+	if conn == nil {
+		return fmt.Errorf("connection not found: %s", id)
+	}
+
+	// Disconnect current if connected
+	if a.connected {
+		if err := a.Disconnect(); err != nil {
+			return err
+		}
+	}
+
+	// Select protocol: use specified, or connection's active, or first available
+	selectedProtocol := protocol
+	if selectedProtocol == "" {
+		selectedProtocol = conn.ActiveProtocol
+	}
+	if selectedProtocol == "" && len(conn.Protocols) > 0 {
+		selectedProtocol = conn.Protocols[0].Protocol
+	}
+
+	cfg := conn.GetProtocol(selectedProtocol)
+	if cfg == nil {
+		return fmt.Errorf("protocol %s not configured for connection %s", selectedProtocol, conn.Name)
+	}
+
+	// Configure protocol handler with saved config
+	protoHandler, ok := a.protocols[selectedProtocol]
+	if !ok {
+		return fmt.Errorf("protocol handler not available: %s", selectedProtocol)
+	}
+
+	if err := protoHandler.Configure([]byte(cfg.ConfigContent)); err != nil {
+		return fmt.Errorf("failed to configure: %w", err)
+	}
+
+	a.mu.Lock()
+	a.connections.SetActive(id)
+	conn.ActiveProtocol = selectedProtocol
+	a.activeProtocol = selectedProtocol
+	a.settings.ActiveProtocol = selectedProtocol
+	a.connections.Save()
+	SaveSettings(a.settings)
+	a.mu.Unlock()
+
+	log.Printf("Activated connection: %s (%s)", conn.Name, selectedProtocol)
+	return nil
+}
+
+// SwitchConnectionProtocol switches protocol within the active connection
+func (a *App) SwitchConnectionProtocol(protocol string) error {
+	conn := a.connections.Active()
+	if conn == nil {
+		return fmt.Errorf("no active connection")
+	}
+
+	if !conn.HasProtocol(protocol) {
+		return fmt.Errorf("protocol %s not configured for %s", protocol, conn.Name)
+	}
+
+	// Disconnect first if connected
+	if a.connected {
+		if err := a.Disconnect(); err != nil {
+			return err
+		}
+	}
+
+	// Configure and switch
+	cfg := conn.GetProtocol(protocol)
+	protoHandler, ok := a.protocols[protocol]
+	if !ok {
+		return fmt.Errorf("protocol handler not available: %s", protocol)
+	}
+
+	if err := protoHandler.Configure([]byte(cfg.ConfigContent)); err != nil {
+		return fmt.Errorf("failed to configure: %w", err)
+	}
+
+	a.mu.Lock()
+	conn.ActiveProtocol = protocol
+	a.activeProtocol = protocol
+	a.settings.ActiveProtocol = protocol
+	a.connections.Save()
+	SaveSettings(a.settings)
+	a.mu.Unlock()
+
+	wailsRuntime.EventsEmit(a.ctx, "vpn:protocol_changed", protocol)
+	log.Printf("Switched connection %s to protocol %s", conn.Name, protocol)
+	return nil
+}
+
+// DeleteConnection removes a saved connection
+func (a *App) DeleteConnection(id string) error {
+	return a.connections.Delete(id)
+}
+
+// RemoveProtocolFromConnection removes a single protocol config from a connection
+func (a *App) RemoveProtocolFromConnection(connectionID string, protocol string) error {
+	return a.connections.RemoveProtocol(connectionID, protocol)
+}
+
+// ============================================================================
+// SETTINGS METHODS
+// ============================================================================
+
+// GetSettings returns current app settings
+func (a *App) GetSettings() *AppSettings {
+	return a.settings
+}
+
+// UpdateSettings saves updated settings
+func (a *App) UpdateSettings(settings *AppSettings) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.settings = settings
+	SaveSettings(settings)
+
+	// Apply kill switch setting
+	if settings.KillSwitchEnabled {
+		a.killSwitch.Enable()
+	} else {
+		a.killSwitch.Disable()
+	}
+
+	wailsRuntime.EventsEmit(a.ctx, "vpn:settings_changed", settings)
+	return nil
+}
+
+// SetKillSwitch toggles the kill switch
+func (a *App) SetKillSwitch(enabled bool) error {
+	if enabled {
+		a.killSwitch.Enable()
+	} else {
+		a.killSwitch.Disable()
+	}
+	a.settings.KillSwitchEnabled = enabled
+	SaveSettings(a.settings)
+	return nil
+}
+
+// ============================================================================
+// LOGS & DIAGNOSTICS
+// ============================================================================
+
+// GetLogs returns recent log entries
+func (a *App) GetLogs() []string {
+	return getRecentLogs(100)
+}
+
+// GetVersion returns the app version
+func (a *App) GetVersion() string {
+	return AppVersion
+}
+
+// ============================================================================
+// INTERNAL HELPERS
+// ============================================================================
+
+func (a *App) availableProtocols() []string {
+	var names []string
+	for name, proto := range a.protocols {
+		if proto.IsAvailable() {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// statusLocked returns status while already holding the lock
+func (a *App) statusLocked() *StatusResponse {
+	resp := &StatusResponse{
+		Connected:      a.connected,
+		ActiveProtocol: a.activeProtocol,
+	}
+	if proto, ok := a.protocols[a.activeProtocol]; ok {
+		s := proto.Status()
+		resp.ServerAddress = s.ServerAddress
+		resp.LocalAddress = s.LocalAddress
+		resp.BytesRx = s.BytesRx
+		resp.BytesTx = s.BytesTx
+	}
+	return resp
+}
+
+// statusEmitter periodically sends status updates to the frontend via events
+func (a *App) statusEmitter() {
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-a.stopStats:
+			return
+		case <-ticker.C:
+			status := a.Status()
+			wailsRuntime.EventsEmit(a.ctx, "vpn:status", status)
+		}
+	}
+}
+
+func formatDuration(d time.Duration) string {
+	h := int(d.Hours())
+	m := int(d.Minutes()) % 60
+	s := int(d.Seconds()) % 60
+	return fmt.Sprintf("%02d:%02d:%02d", h, m, s)
+}
+
+func protocolDisplayName(name string) string {
+	switch name {
+	case "wireguard":
+		return "WireGuard"
+	case "openvpn":
+		return "OpenVPN"
+	case "ipsec":
+		return "IPSec/IKEv2"
+	default:
+		return name
+	}
+}
+
+func protocolDescription(name string) string {
+	switch name {
+	case "wireguard":
+		return "Fast, modern VPN protocol with state-of-the-art cryptography"
+	case "openvpn":
+		return "Flexible protocol with TCP/UDP support, works behind restrictive firewalls"
+	case "ipsec":
+		return "Native OS support, enterprise standard IKEv2 protocol"
+	default:
+		return ""
+	}
+}

@@ -1,0 +1,244 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// WireGuardProtocol implements VPNProtocol for WireGuard connections
+type WireGuardProtocol struct {
+	confPath    string
+	ifaceName   string
+	connectedAt time.Time
+	serverAddr  string
+	localAddr   string
+}
+
+// NewWireGuardProtocol creates a new WireGuard protocol handler
+func NewWireGuardProtocol() *WireGuardProtocol {
+	return &WireGuardProtocol{
+		confPath:  filepath.Join(appDataDir(), "privycs0.conf"),
+		ifaceName: "privycs0",
+	}
+}
+
+func (w *WireGuardProtocol) Name() string { return "wireguard" }
+
+func (w *WireGuardProtocol) IsAvailable() bool {
+	if runtime.GOOS == "windows" {
+		// Check for wireguard.exe
+		for _, p := range []string{
+			`C:\Program Files\WireGuard\wireguard.exe`,
+			`C:\Program Files (x86)\WireGuard\wireguard.exe`,
+		} {
+			if _, err := os.Stat(p); err == nil {
+				return true
+			}
+		}
+		_, err := exec.LookPath("wireguard.exe")
+		return err == nil
+	}
+	_, err := exec.LookPath("wg-quick")
+	return err == nil
+}
+
+func (w *WireGuardProtocol) Up(ctx context.Context) error {
+	if runtime.GOOS == "windows" {
+		return w.upWindows(ctx)
+	}
+	return w.upUnix(ctx)
+}
+
+func (w *WireGuardProtocol) Down(ctx context.Context) error {
+	if runtime.GOOS == "windows" {
+		return w.downWindows(ctx)
+	}
+	return w.downUnix(ctx)
+}
+
+func (w *WireGuardProtocol) Status() ProtocolStatus {
+	status := ProtocolStatus{
+		Protocol:      "wireguard",
+		ServerAddress: w.serverAddr,
+		LocalAddress:  w.localAddr,
+	}
+
+	if runtime.GOOS == "windows" {
+		// Check via wg show on Windows
+		out, err := exec.Command("wg", "show", w.ifaceName).CombinedOutput()
+		if err == nil && len(out) > 0 {
+			status.Connected = true
+			w.parseWgShowOutput(string(out), &status)
+		}
+	} else {
+		out, err := exec.Command("wg", "show", w.ifaceName).CombinedOutput()
+		if err == nil && len(out) > 0 {
+			status.Connected = true
+			w.parseWgShowOutput(string(out), &status)
+		}
+	}
+
+	if status.Connected && !w.connectedAt.IsZero() {
+		status.ConnectedAt = w.connectedAt.Format(time.RFC3339)
+	}
+
+	return status
+}
+
+func (w *WireGuardProtocol) Configure(cfg []byte) error {
+	// Ensure directory exists
+	os.MkdirAll(filepath.Dir(w.confPath), 0700)
+
+	if err := os.WriteFile(w.confPath, cfg, 0600); err != nil {
+		return fmt.Errorf("failed to write WireGuard config: %w", err)
+	}
+
+	// Parse config for status display
+	w.parseConfFile(string(cfg))
+
+	log.Printf("WireGuard config written to %s", w.confPath)
+	return nil
+}
+
+// ============================================================================
+// Unix (Linux/macOS) — wg-quick
+// ============================================================================
+
+func (w *WireGuardProtocol) upUnix(ctx context.Context) error {
+	// wg-quick expects the conf file path without .conf extension, or the full path
+	out, err := exec.CommandContext(ctx, "sudo", "wg-quick", "up", w.confPath).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("wg-quick up failed: %s: %w", string(out), err)
+	}
+	w.connectedAt = time.Now()
+	log.Printf("WireGuard connected via wg-quick")
+	return nil
+}
+
+func (w *WireGuardProtocol) downUnix(ctx context.Context) error {
+	out, err := exec.CommandContext(ctx, "sudo", "wg-quick", "down", w.confPath).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("wg-quick down failed: %s: %w", string(out), err)
+	}
+	w.connectedAt = time.Time{}
+	log.Printf("WireGuard disconnected")
+	return nil
+}
+
+// ============================================================================
+// Windows — wireguard.exe /installtunnelservice
+// ============================================================================
+
+func (w *WireGuardProtocol) upWindows(ctx context.Context) error {
+	// Copy config to WireGuard config directory
+	wgDir := `C:\Program Files\WireGuard\Data\Configurations`
+	os.MkdirAll(wgDir, 0700)
+	destConf := filepath.Join(wgDir, w.ifaceName+".conf.dpapi")
+
+	// Use wireguard.exe to install and start the tunnel
+	out, err := exec.CommandContext(ctx, "wireguard.exe", "/installtunnelservice", w.confPath).CombinedOutput()
+	if err != nil {
+		// Fallback: try wg-quick if available
+		out2, err2 := exec.CommandContext(ctx, "wg-quick", "up", w.confPath).CombinedOutput()
+		if err2 != nil {
+			return fmt.Errorf("wireguard start failed: %s / %s: %w", string(out), string(out2), err)
+		}
+		_ = destConf // suppress unused warning
+	}
+
+	w.connectedAt = time.Now()
+	log.Printf("WireGuard connected on Windows")
+	return nil
+}
+
+func (w *WireGuardProtocol) downWindows(ctx context.Context) error {
+	exec.CommandContext(ctx, "wireguard.exe", "/uninstalltunnelservice", w.ifaceName).Run()
+	// Fallback
+	exec.CommandContext(ctx, "wg-quick", "down", w.confPath).Run()
+	w.connectedAt = time.Time{}
+	log.Printf("WireGuard disconnected on Windows")
+	return nil
+}
+
+// ============================================================================
+// Config Parsing
+// ============================================================================
+
+func (w *WireGuardProtocol) parseConfFile(content string) {
+	for _, line := range strings.Split(content, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "Address") {
+			parts := strings.SplitN(line, "=", 2)
+			if len(parts) == 2 {
+				w.localAddr = strings.TrimSpace(parts[1])
+			}
+		}
+		if strings.HasPrefix(line, "Endpoint") {
+			parts := strings.SplitN(line, "=", 2)
+			if len(parts) == 2 {
+				w.serverAddr = strings.TrimSpace(parts[1])
+			}
+		}
+	}
+}
+
+func (w *WireGuardProtocol) parseWgShowOutput(output string, status *ProtocolStatus) {
+	for _, line := range strings.Split(output, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "endpoint:") {
+			status.ServerAddress = strings.TrimSpace(strings.TrimPrefix(line, "endpoint:"))
+		}
+		if strings.HasPrefix(line, "latest handshake:") {
+			status.LastHandshake = strings.TrimSpace(strings.TrimPrefix(line, "latest handshake:"))
+		}
+		if strings.HasPrefix(line, "transfer:") {
+			status.BytesRx, status.BytesTx = parseWgTransfer(line)
+		}
+	}
+}
+
+// parseWgTransfer extracts bytes from "transfer: X received, Y sent"
+func parseWgTransfer(line string) (rx, tx int64) {
+	line = strings.TrimSpace(strings.TrimPrefix(line, "transfer:"))
+	parts := strings.Split(line, ",")
+	if len(parts) >= 1 {
+		rx = parseHumanBytes(strings.TrimSpace(parts[0]))
+	}
+	if len(parts) >= 2 {
+		tx = parseHumanBytes(strings.TrimSpace(parts[1]))
+	}
+	return
+}
+
+// parseHumanBytes converts human-readable byte strings to int64
+func parseHumanBytes(s string) int64 {
+	s = strings.TrimSuffix(s, " received")
+	s = strings.TrimSuffix(s, " sent")
+	s = strings.TrimSpace(s)
+
+	multiplier := int64(1)
+	switch {
+	case strings.HasSuffix(s, " KiB"):
+		multiplier = 1024
+		s = strings.TrimSuffix(s, " KiB")
+	case strings.HasSuffix(s, " MiB"):
+		multiplier = 1024 * 1024
+		s = strings.TrimSuffix(s, " MiB")
+	case strings.HasSuffix(s, " GiB"):
+		multiplier = 1024 * 1024 * 1024
+		s = strings.TrimSuffix(s, " GiB")
+	case strings.HasSuffix(s, " B"):
+		s = strings.TrimSuffix(s, " B")
+	}
+
+	var val float64
+	fmt.Sscan(s, &val)
+	return int64(val * float64(multiplier))
+}

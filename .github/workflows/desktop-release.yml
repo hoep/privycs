@@ -1,17 +1,89 @@
-# Desktop VPN Client builds — TEMPORARILY DISABLED
-# Re-enable when desktop app is ready for production.
+# Privycs VPN Desktop Client Release
+# Builds Wails v2 app for Linux (primary), with macOS/Windows on tagged releases.
+# Triggered on tag push (v*) or manual dispatch.
 name: Desktop App Release
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
-      confirm:
-        description: 'Type ENABLE to run desktop builds'
-        required: true
+      platforms:
+        description: 'Platforms to build (linux, all)'
+        required: false
+        default: 'linux'
+
+permissions:
+  contents: write
 
 jobs:
-  disabled:
-    if: github.event.inputs.confirm == 'ENABLE'
-    runs-on: ubuntu-latest
+  build-linux:
+    runs-on: ubuntu-22.04
     steps:
-      - run: echo "Desktop builds temporarily disabled. Re-enable workflow when ready."
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+          cache-dependency-path: desktop/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.0-dev
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+      - name: Install frontend dependencies
+        working-directory: desktop/frontend
+        run: npm ci
+
+      - name: Build desktop app
+        working-directory: desktop
+        run: ~/go/bin/wails build -tags webkit2_41
+
+      - name: Get version
+        id: version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          else
+            echo "version=dev-$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Rename binary
+        run: |
+          mv desktop/build/bin/privycs-vpn desktop/build/bin/privycs-vpn-linux-amd64
+          chmod +x desktop/build/bin/privycs-vpn-linux-amd64
+
+      - name: Generate checksum
+        working-directory: desktop/build/bin
+        run: sha256sum privycs-vpn-linux-amd64 > privycs-vpn-linux-amd64.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: privycs-vpn-linux-amd64
+          path: |
+            desktop/build/bin/privycs-vpn-linux-amd64
+            desktop/build/bin/privycs-vpn-linux-amd64.sha256
+
+      - name: Upload to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            desktop/build/bin/privycs-vpn-linux-amd64
+            desktop/build/bin/privycs-vpn-linux-amd64.sha256
+          tag_name: ${{ steps.version.outputs.version }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
