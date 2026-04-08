@@ -189,6 +189,12 @@ const routes: RouteRecordRaw[] = [
             meta: { requiresAuth: true, title: 'NAT Traversal' }
           },
           {
+            path: 'log-rotation',
+            name: 'server-config-log-rotation',
+            component: () => import('@/views/servers/config/security/LogRotationConfig.vue'),
+            meta: { requiresAuth: true, title: 'Log Rotation' }
+          },
+          {
             path: 'logging',
             name: 'server-config-logging',
             component: () => import('@/views/servers/config/LoggingConfig.vue'),
@@ -892,6 +898,12 @@ const routes: RouteRecordRaw[] = [
             name: 'settings-web-access',
             component: () => import('@/views/settings/WebAccessSettings.vue'),
             meta: { requiresAuth: true, title: 'Web Access' }
+          },
+          {
+            path: 'log-rotation',
+            name: 'settings-log-rotation',
+            component: () => import('@/views/settings/LogRotationSettings.vue'),
+            meta: { requiresAuth: true, title: 'Log Rotation' }
           },
           {
             path: 'compliance',

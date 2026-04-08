@@ -146,6 +146,22 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		trafficFlowAPI := NewTrafficFlowAPIHandler(g)
 		trafficFlowAPI.RegisterTrafficFlowRoutes(router, authMiddleware)
 
+		// Gateway Log Rotation settings endpoints
+		router.HandleFunc("/api/v1/settings/log-rotation",
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(g.HandleGetGatewayLogRotation))))).Methods("GET", "OPTIONS")
+		router.HandleFunc("/api/v1/settings/log-rotation",
+			authMiddleware.CORSMiddleware(
+				authMiddleware.SecurityHeadersMiddleware(
+					authMiddleware.LoggingMiddleware(
+						authMiddleware.RequireAdmin(g.HandleUpdateGatewayLogRotation))))).Methods("PUT", "OPTIONS")
+		log.Println("Gateway log rotation settings endpoints registered")
+
+		// Apply logrotate config from DB on startup
+		g.EnsureLogRotationOnStartup()
+
 	} else {
 		log.Println("WARNING: Database is not available - SSL/Alert/Settings endpoints NOT registered")
 	}

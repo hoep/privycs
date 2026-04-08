@@ -133,6 +133,12 @@ func (h *LogRotationAPIHandler) HandleUpdateLogRotationConfig(w http.ResponseWri
 			return
 		}
 	}
+	if req.Privycs != nil {
+		if err := req.Privycs.Validate(); err != nil {
+			h.writeError(w, "invalid privycs config: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
 
 	// Get user from context
 	updatedBy := getLogRotationUserFromContext(r)
@@ -141,6 +147,7 @@ func (h *LogRotationAPIHandler) HandleUpdateLogRotationConfig(w http.ResponseWri
 	config := &LogRotationFullConfig{
 		CrowdSec:  req.CrowdSec,
 		Suricata:  req.Suricata,
+		Privycs:   req.Privycs,
 		UpdatedAt: time.Now(),
 		UpdatedBy: updatedBy,
 	}

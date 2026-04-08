@@ -7,19 +7,19 @@ import (
 
 // LogRotationServiceConfig represents log rotation settings for a single service
 type LogRotationServiceConfig struct {
-	Enabled         bool     `json:"enabled"`
-	Frequency       string   `json:"frequency"`         // daily, weekly, monthly
-	RetentionDays   int      `json:"retention_days"`    // rotate N
-	MaxSizeMB       int      `json:"max_size_mb"`       // maxsize NM
-	Compress        bool     `json:"compress"`          // compress
-	DelayCompress   bool     `json:"delay_compress"`    // delaycompress
-	Missingok       bool     `json:"missingok"`         // missingok
-	Notifempty      bool     `json:"notifempty"`        // notifempty
-	CreateMode      string   `json:"create_mode"`       // file mode (e.g., "0640")
-	CreateOwner     string   `json:"create_owner"`      // file owner
-	CreateGroup     string   `json:"create_group"`      // file group
-	PostrotateCmd   string   `json:"postrotate_command"` // postrotate script
-	LogPaths        []string `json:"log_paths"`         // paths to rotate
+	Enabled       bool     `json:"enabled"`
+	Frequency     string   `json:"frequency"`          // daily, weekly, monthly
+	RetentionDays int      `json:"retention_days"`     // rotate N
+	MaxSizeMB     int      `json:"max_size_mb"`        // maxsize NM
+	Compress      bool     `json:"compress"`           // compress
+	DelayCompress bool     `json:"delay_compress"`     // delaycompress
+	Missingok     bool     `json:"missingok"`          // missingok
+	Notifempty    bool     `json:"notifempty"`         // notifempty
+	CreateMode    string   `json:"create_mode"`        // file mode (e.g., "0640")
+	CreateOwner   string   `json:"create_owner"`       // file owner
+	CreateGroup   string   `json:"create_group"`       // file group
+	PostrotateCmd string   `json:"postrotate_command"` // postrotate script
+	LogPaths      []string `json:"log_paths"`          // paths to rotate
 }
 
 // LogRotationFullConfig represents the complete log rotation configuration
@@ -27,6 +27,7 @@ type LogRotationFullConfig struct {
 	Version   int                       `json:"version"`
 	CrowdSec  *LogRotationServiceConfig `json:"crowdsec,omitempty"`
 	Suricata  *LogRotationServiceConfig `json:"suricata,omitempty"`
+	Privycs   *LogRotationServiceConfig `json:"privycs,omitempty"` // Agent's own logs
 	UpdatedAt time.Time                 `json:"updated_at"`
 	UpdatedBy string                    `json:"updated_by,omitempty"`
 }
@@ -35,6 +36,7 @@ type LogRotationFullConfig struct {
 type LogRotationRequest struct {
 	CrowdSec *LogRotationServiceConfig `json:"crowdsec,omitempty"`
 	Suricata *LogRotationServiceConfig `json:"suricata,omitempty"`
+	Privycs  *LogRotationServiceConfig `json:"privycs,omitempty"`
 }
 
 // LogRotationResponse represents an API response
@@ -60,7 +62,7 @@ type LogRotationServiceStatus struct {
 
 // LogRotationStatusResponse represents a status API response
 type LogRotationStatusResponse struct {
-	Success bool                                `json:"success"`
+	Success bool                                 `json:"success"`
 	Status  map[string]*LogRotationServiceStatus `json:"status"`
 	Error   string                               `json:"error,omitempty"`
 }
@@ -75,21 +77,24 @@ type LogRotationSyncMessage struct {
 	ConfigVersion int                       `json:"config_version"`
 	CrowdSec      *LogRotationServiceConfig `json:"crowdsec,omitempty"`
 	Suricata      *LogRotationServiceConfig `json:"suricata,omitempty"`
+	Privycs       *LogRotationServiceConfig `json:"privycs,omitempty"`
 }
 
 // LogRotationAckMessage represents the WebSocket acknowledgment from agent
 type LogRotationAckMessage struct {
-	Type              string    `json:"type"`
-	AgentID           string    `json:"agent_id"`
-	Timestamp         time.Time `json:"timestamp"`
-	Success           bool      `json:"success"`
-	ConfigVersion     int       `json:"config_version"`
-	PendingID         string    `json:"pending_id,omitempty"`
-	CrowdSecApplied   bool      `json:"crowdsec_applied"`
-	SuricataApplied   bool      `json:"suricata_applied"`
-	CrowdSecConfigFile string   `json:"crowdsec_config_file,omitempty"`
-	SuricataConfigFile string   `json:"suricata_config_file,omitempty"`
-	Error             string    `json:"error,omitempty"`
+	Type               string    `json:"type"`
+	AgentID            string    `json:"agent_id"`
+	Timestamp          time.Time `json:"timestamp"`
+	Success            bool      `json:"success"`
+	ConfigVersion      int       `json:"config_version"`
+	PendingID          string    `json:"pending_id,omitempty"`
+	CrowdSecApplied    bool      `json:"crowdsec_applied"`
+	SuricataApplied    bool      `json:"suricata_applied"`
+	PrivycsApplied     bool      `json:"privycs_applied"`
+	CrowdSecConfigFile string    `json:"crowdsec_config_file,omitempty"`
+	SuricataConfigFile string    `json:"suricata_config_file,omitempty"`
+	PrivycsConfigFile  string    `json:"privycs_config_file,omitempty"`
+	Error              string    `json:"error,omitempty"`
 }
 
 // ToMap converts LogRotationFullConfig to map for WebSocket message
@@ -104,6 +109,9 @@ func (c *LogRotationFullConfig) ToMap() map[string]interface{} {
 	}
 	if c.Suricata != nil {
 		result["suricata"] = c.Suricata
+	}
+	if c.Privycs != nil {
+		result["privycs"] = c.Privycs
 	}
 	if c.UpdatedBy != "" {
 		result["updated_by"] = c.UpdatedBy
@@ -163,12 +171,34 @@ func DefaultSuricataConfig() *LogRotationServiceConfig {
 	}
 }
 
-// DefaultLogRotationConfig returns default full config with both services
+// DefaultPrivycsAgentLogConfig returns default Privycs agent log rotation settings
+func DefaultPrivycsAgentLogConfig() *LogRotationServiceConfig {
+	return &LogRotationServiceConfig{
+		Enabled:       true,
+		Frequency:     "daily",
+		RetentionDays: 14,
+		MaxSizeMB:     50,
+		Compress:      true,
+		DelayCompress: true,
+		Missingok:     true,
+		Notifempty:    true,
+		CreateMode:    "0644",
+		CreateOwner:   "privycs",
+		CreateGroup:   "privycs",
+		PostrotateCmd: "", // copytruncate used — no postrotate needed
+		LogPaths: []string{
+			"/home/privycs/projects/privycs/logs/agent.log",
+		},
+	}
+}
+
+// DefaultLogRotationConfig returns default full config with all services
 func DefaultLogRotationConfig() *LogRotationFullConfig {
 	return &LogRotationFullConfig{
 		Version:   1,
 		CrowdSec:  DefaultCrowdSecConfig(),
 		Suricata:  DefaultSuricataConfig(),
+		Privycs:   DefaultPrivycsAgentLogConfig(),
 		UpdatedAt: time.Now(),
 	}
 }

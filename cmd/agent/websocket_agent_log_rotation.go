@@ -61,6 +61,7 @@ type LogRotationFullConfig struct {
 	ConfigVersion int                `json:"config_version"`
 	CrowdSec      *LogRotationConfig `json:"crowdsec,omitempty"`
 	Suricata      *LogRotationConfig `json:"suricata,omitempty"`
+	Privycs       *LogRotationConfig `json:"privycs,omitempty"` // Agent's own logs
 	PendingID     string             `json:"pending_id,omitempty"`
 }
 
@@ -139,14 +140,39 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 		}
 	}
 
-	// Send acknowledgment
+	// Apply Privycs agent log configuration (uses copytruncate — no restart needed)
+	var privycsApplied bool
+	var privycsConfigFile string
+	if config.Privycs != nil && config.Privycs.Enabled {
+		configFile, err := w.applyLogRotateConfig("privycs-agent", config.Privycs)
+		if err != nil {
+			logger.Error("Failed to apply Privycs agent log rotation config: %v", err)
+			errors = append(errors, fmt.Sprintf("privycs: %v", err))
+		} else {
+			privycsApplied = true
+			privycsConfigFile = configFile
+			logger.Info("Privycs agent log rotation config applied: %s", configFile)
+		}
+	} else if config.Privycs != nil && !config.Privycs.Enabled {
+		configFile := filepath.Join(LogrotateDir, "privycs-agent")
+		cmd := execCommand("rm", "-f", configFile)
+		if output, err := cmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to remove Privycs agent logrotate config: %v: %s", err, string(output))
+		} else {
+			logger.Info("Privycs agent log rotation config removed (disabled)")
+		}
+	}
+
+	// Send acknowledgment (extended with privycs fields)
 	if len(errors) > 0 {
-		w.sendLogRotationConfigAck(false, config.ConfigVersion, config.PendingID,
-			crowdsecApplied, suricataApplied, crowdsecConfigFile, suricataConfigFile,
+		w.sendLogRotationConfigAckExtended(false, config.ConfigVersion, config.PendingID,
+			crowdsecApplied, suricataApplied, privycsApplied,
+			crowdsecConfigFile, suricataConfigFile, privycsConfigFile,
 			strings.Join(errors, "; "))
 	} else {
-		w.sendLogRotationConfigAck(true, config.ConfigVersion, config.PendingID,
-			crowdsecApplied, suricataApplied, crowdsecConfigFile, suricataConfigFile, "")
+		w.sendLogRotationConfigAckExtended(true, config.ConfigVersion, config.PendingID,
+			crowdsecApplied, suricataApplied, privycsApplied,
+			crowdsecConfigFile, suricataConfigFile, privycsConfigFile, "")
 		logger.Info("Log rotation config applied successfully (version %d)", config.ConfigVersion)
 	}
 }
@@ -326,6 +352,50 @@ func (w *WebSocketAgent) sendLogRotationConfigAck(success bool, configVersion in
 		logger.Error("Failed to send log rotation config ack: %v", err)
 	} else {
 		logger.Debug("Log rotation config ack sent (success=%v, version=%d)", success, configVersion)
+	}
+}
+
+// sendLogRotationConfigAckExtended sends ack including privycs agent log rotation status
+func (w *WebSocketAgent) sendLogRotationConfigAckExtended(success bool, configVersion int, pendingID string,
+	crowdsecApplied, suricataApplied, privycsApplied bool,
+	crowdsecConfigFile, suricataConfigFile, privycsConfigFile, errorMsg string) {
+
+	ackData := map[string]interface{}{
+		"success":          success,
+		"config_version":   configVersion,
+		"crowdsec_applied": crowdsecApplied,
+		"suricata_applied": suricataApplied,
+		"privycs_applied":  privycsApplied,
+		"timestamp":        time.Now().Unix(),
+	}
+
+	if pendingID != "" {
+		ackData["pending_id"] = pendingID
+	}
+	if crowdsecConfigFile != "" {
+		ackData["crowdsec_config_file"] = crowdsecConfigFile
+	}
+	if suricataConfigFile != "" {
+		ackData["suricata_config_file"] = suricataConfigFile
+	}
+	if privycsConfigFile != "" {
+		ackData["privycs_config_file"] = privycsConfigFile
+	}
+	if errorMsg != "" {
+		ackData["error"] = errorMsg
+	}
+
+	msg := GatewayMessage{
+		Type:      LogRotationMessageTypeConfigAck,
+		AgentID:   w.config.AgentID,
+		Timestamp: time.Now(),
+		Data:      ackData,
+	}
+
+	if err := w.sendMessage(msg); err != nil {
+		logger.Error("Failed to send log rotation config ack: %v", err)
+	} else {
+		logger.Debug("Log rotation config ack sent (success=%v, version=%d, privycs=%v)", success, configVersion, privycsApplied)
 	}
 }
 

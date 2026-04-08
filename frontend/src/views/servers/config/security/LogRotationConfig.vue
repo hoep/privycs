@@ -103,6 +103,16 @@
         icon-bg-class="bg-warning-50 dark:bg-warning-900/30"
       />
 
+      <!-- Privycs Agent Log Rotation -->
+      <ServiceLogRotationCard
+        v-model="config.privycs"
+        title="Privycs Agent Logs"
+        description="Rotate the Privycs agent log file (agent.log)"
+        :icon="CommandLineIcon"
+        icon-class="text-primary-600 dark:text-primary-400"
+        icon-bg-class="bg-info-50 dark:bg-info-900/30"
+      />
+
       <!-- Error Message -->
       <div
         v-if="errorMessage"
@@ -136,6 +146,7 @@ import {
   CheckIcon,
   ShieldCheckIcon,
   EyeIcon,
+  CommandLineIcon,
   InformationCircleIcon,
   ExclamationTriangleIcon,
   CheckCircleIcon
@@ -189,6 +200,21 @@ const getDefaultConfig = () => ({
     create_group: 'suricata',
     postrotate_command: 'systemctl reload suricata 2>/dev/null || true',
     log_paths: ['/var/log/suricata/eve.json', '/var/log/suricata/fast.log', '/var/log/suricata/suricata.log']
+  },
+  privycs: {
+    enabled: true,
+    frequency: 'daily',
+    retention_days: 14,
+    max_size_mb: 50,
+    compress: true,
+    delay_compress: true,
+    missingok: true,
+    notifempty: true,
+    create_mode: '0644',
+    create_owner: 'privycs',
+    create_group: 'privycs',
+    postrotate_command: '',
+    log_paths: ['/home/privycs/projects/privycs/logs/agent.log']
   }
 })
 
@@ -225,6 +251,9 @@ const loadConfig = async () => {
       if (loadedConfig.suricata) {
         Object.assign(config.suricata, loadedConfig.suricata)
       }
+      if (loadedConfig.privycs) {
+        Object.assign(config.privycs, loadedConfig.privycs)
+      }
       // Use sync_status from API response
       syncStatus.value = response.sync_status || 'synced'
     }
@@ -253,7 +282,8 @@ const saveConfig = async () => {
       method: 'PUT',
       body: JSON.stringify({
         crowdsec: config.crowdsec,
-        suricata: config.suricata
+        suricata: config.suricata,
+        privycs: config.privycs
       })
     })
 
