@@ -199,9 +199,16 @@ export const apiRequest = async (url, options = {}) => {
     // Authentication: prefer httpOnly cookies (automatic via credentials: 'include')
     // Fallback: Bearer token from localStorage for backward compatibility during migration
     const token = localStorage.getItem('auth-token')
+
+    // Read CSRF token from cookie for state-changing requests (double-submit pattern)
+    const csrfToken = document.cookie.split('; ')
+      .find(row => row.startsWith('csrf-token='))
+      ?.split('=')[1] || ''
+
     const headers = {
       'Content-Type': 'application/json',
       'X-Requested-With': 'XMLHttpRequest', // CSRF protection: browsers enforce CORS preflight for custom headers
+      ...(csrfToken && { 'X-CSRF-Token': csrfToken }), // Double-submit CSRF token
       ...options.headers
     }
 

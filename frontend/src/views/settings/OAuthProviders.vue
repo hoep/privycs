@@ -226,7 +226,7 @@
                               ]"
                             >
                               <span class="flex items-center gap-x-2">
-                                <span v-if="providerForm.provider_type" v-html="getProviderIconSVG(providerForm.provider_type)" class="flex-shrink-0"></span>
+                                <span v-if="providerForm.provider_type" v-html="DOMPurify.sanitize(getProviderIconSVG(providerForm.provider_type), { USE_PROFILES: { svg: true } })" class="flex-shrink-0"></span>
                                 <GlobeAltIcon v-else class="h-5 w-5 flex-shrink-0 text-text-tertiary" />
                                 {{ selectedProviderLabel }}
                               </span>
@@ -251,7 +251,7 @@
                                       ]"
                                     >
                                       <span
-                                        v-html="getProviderIconSVG(option.value)"
+                                        v-html="DOMPurify.sanitize(getProviderIconSVG(option.value), { USE_PROFILES: { svg: true } })"
                                         :class="[
                                           active ? 'text-text' : 'text-text-tertiary',
                                           'mr-3 flex-shrink-0'
@@ -707,6 +707,7 @@ import {
   GlobeAltIcon
 } from '@heroicons/vue/24/outline'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import DOMPurify from 'dompurify'
 
 const { addToast } = useToast()
 
@@ -780,7 +781,7 @@ const selectedProviderLabel = computed(() => {
   return provider ? provider.label : 'Select provider type'
 })
 
-// Get provider icon component (returns SVG markup as string for use in template)
+// Get provider icon component (returns sanitized SVG markup as string for use in template)
 const getProviderIconSVG = (providerType: string) => {
   const svgClass = 'h-5 w-5'
 

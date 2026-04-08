@@ -19,6 +19,12 @@ func (g *Gateway) Start() error {
 
 	// Setup HTTP router
 	router := mux.NewRouter()
+
+	// Global security middleware (applied to ALL routes)
+	router.Use(BodySizeLimitMiddleware)  // 10MB max request body
+	router.Use(WriteRateLimitMiddleware) // 60 writes/min per IP
+	router.Use(CSRFMiddleware)           // CSRF token validation for browser requests
+
 	authMiddleware := NewAuthMiddleware(g)
 
 	// Register all API routes (sets webAccessRepo etc.)

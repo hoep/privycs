@@ -44,7 +44,6 @@
               ]"></div>
               <span class="text-sm font-medium capitalize">{{ serverData.status || 'Unknown' }}</span>
             </div>
-            <ActionMenu :server-id="serverId" />
           </div>
         </div>
 
@@ -120,7 +119,6 @@ import {
   ArrowUpCircleIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api.js'
-import ActionMenu from '@/components/servers/ActionMenu.vue'
 
 const route = useRoute()
 const serverId = computed(() => route.params.serverId as string)

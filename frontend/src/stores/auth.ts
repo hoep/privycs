@@ -489,6 +489,10 @@ export const useAuthStore = defineStore('auth', () => {
 
         // Set up expiration timer for existing token
         setTokenExpirationTimer(storedToken)
+
+        // Refresh avatar in background (non-blocking) — ensures avatar is current
+        // even if it was uploaded in another session or the localStorage is stale
+        loadUserAvatar().catch(() => {})
       } catch (err) {
         console.error('Failed to parse stored user:', err)
         // Clear local state without API call

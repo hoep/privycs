@@ -211,7 +211,7 @@
                     </h4>
                     <div class="bg-surface-secondary rounded-lg p-4 h-64 overflow-auto">
                       <div class="prose prose-sm dark:prose-invert max-w-none">
-                        <div class="text-xs space-y-2" v-html="platformInstructions"></div>
+                        <div class="text-xs space-y-2" v-html="sanitizedPlatformInstructions"></div>
                       </div>
                     </div>
                   </div>
@@ -344,6 +344,7 @@ import {
   ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 import QRCode from 'qrcode'
+import DOMPurify from 'dompurify'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 
@@ -582,6 +583,10 @@ sudo systemctl enable wg-quick@wg0  # Start on boot</pre>
   }
 
   return instructions[selectedPlatform.value] || ''
+})
+
+const sanitizedPlatformInstructions = computed(() => {
+  return DOMPurify.sanitize(platformInstructions.value)
 })
 
 function copyToClipboard() {
