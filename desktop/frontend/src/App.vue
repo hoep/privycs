@@ -1,9 +1,9 @@
 <template>
-  <div class="min-h-screen bg-gray-900 flex flex-col">
+  <div class="min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-200 flex flex-col">
     <!-- Header -->
-    <header class="flex items-center justify-between px-4 py-3 bg-gray-800/50 border-b border-gray-700/50">
+    <header class="flex items-center justify-between px-4 py-3 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700/50">
       <div class="flex items-center gap-2">
-        <div class="w-7 h-7 rounded-lg bg-primary-600 flex items-center justify-center">
+        <div class="w-7 h-7 rounded-lg bg-primary-500 flex items-center justify-center">
           <span class="text-white text-xs font-bold">P</span>
         </div>
         <span class="text-sm font-semibold text-gray-200">Privycs VPN</span>
@@ -24,7 +24,7 @@
     </main>
 
     <!-- Bottom Navigation -->
-    <nav class="flex items-center justify-around py-2 bg-gray-800/50 border-t border-gray-700/50">
+    <nav class="flex items-center justify-around py-2 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700/50">
       <router-link
         v-for="item in navItems"
         :key="item.path"

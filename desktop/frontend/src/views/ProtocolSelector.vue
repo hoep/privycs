@@ -13,7 +13,7 @@
         :key="proto.name"
         @click="selectProtocol(proto.name)"
         :disabled="!proto.available"
-        class="w-full text-left bg-gray-800/50 rounded-xl p-4 transition-all border-2"
+        class="w-full text-left card p-4 transition-all border-2"
         :class="[
           vpn.status?.active_protocol === proto.name
             ? 'border-primary-500/50 bg-primary-500/5'

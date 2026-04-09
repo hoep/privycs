@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{vue,js,ts,jsx,tsx}",
@@ -8,18 +9,34 @@ export default {
     extend: {
       colors: {
         primary: {
-          50: '#eef7ff',
-          100: '#d9ecff',
-          200: '#bce0ff',
-          300: '#8eccff',
-          400: '#59b0ff',
-          500: '#3b8eff',
-          600: '#1e6df5',
-          700: '#1757e1',
-          800: '#1946b6',
-          900: '#1a3f8f',
-          950: '#152857',
+          50: '#ecfdf8',
+          100: '#d1faf0',
+          200: '#a7f3e1',
+          300: '#6ee7cb',
+          400: '#34d4b2',
+          500: '#00cdab',
+          600: '#00a88c',
+          700: '#008672',
+          800: '#006a5c',
+          900: '#00574c',
+          950: '#00332d',
         },
+        secondary: {
+          500: '#1f8efa',
+          600: '#1a75d4',
+        },
+        danger: {
+          500: '#ee423d',
+          600: '#d63a36',
+        },
+        warning: {
+          500: '#ffc107',
+          600: '#e0aa00',
+        },
+      },
+      fontFamily: {
+        sans: ['Inter', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        mono: ['Fira Code', 'Consolas', 'Monaco', 'Courier New', 'monospace'],
       },
     },
   },

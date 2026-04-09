@@ -173,22 +173,57 @@ jobs:
       - name: List artifacts
         run: find artifacts -type f | sort
 
-      - name: Get version
+      - name: Determine release tag
         id: version
-        run: echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+        run: |
+          ORIGINAL_TAG="${GITHUB_REF#refs/tags/}"
+          # The main release.yml converts 4-component versions (v0.8.1.10)
+          # to semver format (v0.8.1+10). Desktop assets must go to the
+          # same release, so we apply the same conversion here.
+          if echo "$ORIGINAL_TAG" | grep -qP '^v\d+\.\d+\.\d+\.\d+$'; then
+            SEMVER_BASE=$(echo "$ORIGINAL_TAG" | sed 's/^v//' | cut -d. -f1-3)
+            BUILD_NUMBER=$(echo "$ORIGINAL_TAG" | sed 's/^v//' | cut -d. -f4)
+            RELEASE_TAG="v${SEMVER_BASE}+${BUILD_NUMBER}"
+          else
+            RELEASE_TAG="$ORIGINAL_TAG"
+          fi
+          echo "release_tag=${RELEASE_TAG}" >> $GITHUB_OUTPUT
+          echo "Uploading desktop assets to release: ${RELEASE_TAG}"
 
-      - name: Upload to GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.version.outputs.version }}
-          files: |
-            artifacts/privycs-vpn-linux-amd64/privycs-vpn-linux-amd64
-            artifacts/privycs-vpn-linux-amd64/privycs-vpn-linux-amd64.sha256
-            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64.zip
-            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64.zip.sha256
-            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.zip
-            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.zip.sha256
-            artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe
-            artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe.sha256
+      - name: Wait for main release to be created
+        run: |
+          # The main release.yml (GoReleaser) creates the release.
+          # Wait up to 5 minutes for it to appear.
+          TAG="${{ steps.version.outputs.release_tag }}"
+          for i in $(seq 1 30); do
+            if gh release view "$TAG" > /dev/null 2>&1; then
+              echo "Release $TAG found"
+              exit 0
+            fi
+            echo "Waiting for release $TAG... (attempt $i/30)"
+            sleep 10
+          done
+          echo "Release $TAG not found after 5 minutes, creating it"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload desktop assets to release
+        run: |
+          TAG="${{ steps.version.outputs.release_tag }}"
+          # Upload each desktop asset to the existing release
+          for file in \
+            artifacts/privycs-vpn-linux-amd64/privycs-vpn-linux-amd64 \
+            artifacts/privycs-vpn-linux-amd64/privycs-vpn-linux-amd64.sha256 \
+            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64.zip \
+            artifacts/privycs-vpn-darwin-amd64/privycs-vpn-darwin-amd64.zip.sha256 \
+            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.zip \
+            artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.zip.sha256 \
+            artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe \
+            artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe.sha256; do
+            if [ -f "$file" ]; then
+              echo "Uploading $(basename $file)..."
+              gh release upload "$TAG" "$file" --clobber
+            fi
+          done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

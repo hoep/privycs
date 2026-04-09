@@ -12,7 +12,7 @@
       </button>
     </div>
 
-    <div ref="logContainer" class="flex-1 overflow-y-auto bg-gray-950 rounded-lg p-3 font-mono text-[11px] leading-relaxed">
+    <div ref="logContainer" class="flex-1 overflow-y-auto card p-3 font-mono text-[11px] leading-relaxed">
       <div v-if="logs.length === 0" class="text-gray-500 text-center mt-8">
         No logs available
       </div>

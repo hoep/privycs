@@ -8,7 +8,7 @@
       <h2 class="text-lg font-bold text-white mb-2">Welcome to Privycs VPN</h2>
       <p class="text-sm text-gray-400 mb-6">Import a VPN config to get started</p>
       <router-link to="/add"
-        class="inline-block px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg text-sm transition-colors">
+        class="btn-primary px-6 py-2.5 rounded-md text-sm">
         Add Connection
       </router-link>
     </div>
@@ -78,14 +78,14 @@
 
       <!-- Transfer Stats -->
       <div v-if="vpn.status?.connected" class="w-full max-w-sm grid grid-cols-2 gap-3 mb-4">
-        <div class="bg-gray-800/50 rounded-xl p-3 text-center">
+        <div class="card p-3 text-center">
           <div class="flex items-center justify-center gap-1 mb-1">
             <ArrowDownTrayIcon class="w-3 h-3 text-green-400" />
             <span class="text-[10px] text-gray-500">Download</span>
           </div>
           <span class="text-base font-semibold text-white">{{ formatBytes(vpn.status.bytes_rx) }}</span>
         </div>
-        <div class="bg-gray-800/50 rounded-xl p-3 text-center">
+        <div class="card p-3 text-center">
           <div class="flex items-center justify-center gap-1 mb-1">
             <ArrowUpTrayIcon class="w-3 h-3 text-blue-400" />
             <span class="text-[10px] text-gray-500">Upload</span>
@@ -96,19 +96,19 @@
 
       <!-- Connection Details -->
       <div class="w-full max-w-sm space-y-1.5">
-        <div v-if="vpn.status?.local_address" class="flex justify-between items-center py-1.5 px-3 bg-gray-800/30 rounded-lg">
+        <div v-if="vpn.status?.local_address" class="flex justify-between items-center py-1.5 px-3 bg-gray-800 rounded-lg">
           <span class="text-[11px] text-gray-500">VPN IP</span>
           <span class="text-[11px] text-gray-300 font-mono">{{ vpn.status.local_address }}</span>
         </div>
-        <div v-if="vpn.status?.server_address" class="flex justify-between items-center py-1.5 px-3 bg-gray-800/30 rounded-lg">
+        <div v-if="vpn.status?.server_address" class="flex justify-between items-center py-1.5 px-3 bg-gray-800 rounded-lg">
           <span class="text-[11px] text-gray-500">Endpoint</span>
           <span class="text-[11px] text-gray-300 font-mono truncate max-w-[180px]">{{ vpn.status.server_address }}</span>
         </div>
-        <div v-if="vpn.status?.last_handshake" class="flex justify-between items-center py-1.5 px-3 bg-gray-800/30 rounded-lg">
+        <div v-if="vpn.status?.last_handshake" class="flex justify-between items-center py-1.5 px-3 bg-gray-800 rounded-lg">
           <span class="text-[11px] text-gray-500">Handshake</span>
           <span class="text-[11px] text-gray-300">{{ vpn.status.last_handshake }}</span>
         </div>
-        <div v-if="vpn.status?.kill_switch_enabled" class="flex justify-between items-center py-1.5 px-3 bg-gray-800/30 rounded-lg">
+        <div v-if="vpn.status?.kill_switch_enabled" class="flex justify-between items-center py-1.5 px-3 bg-gray-800 rounded-lg">
           <span class="text-[11px] text-gray-500">Kill Switch</span>
           <span class="text-[11px] text-green-400">Active</span>
         </div>

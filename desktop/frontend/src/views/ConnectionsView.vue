@@ -12,7 +12,7 @@
       <DocumentTextIcon class="w-12 h-12 mx-auto text-gray-600 mb-3" />
       <p class="text-sm text-gray-400 mb-4">No saved connections</p>
       <router-link to="/add"
-        class="inline-block px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium rounded-lg transition-colors">
+        class="btn-primary px-4 py-2 text-xs">
         Import Config
       </router-link>
     </div>
@@ -21,7 +21,7 @@
       <div
         v-for="conn in connections"
         :key="conn.id"
-        class="bg-gray-800/50 rounded-xl p-4 transition-all border-2"
+        class="card p-4 transition-all border-2"
         :class="isActive(conn.id) ? 'border-primary-500/30' : 'border-transparent'"
       >
         <!-- Header: name + status + actions -->

@@ -4,65 +4,62 @@
 
     <div class="space-y-3">
       <!-- Connection Settings -->
-      <div class="bg-gray-800/50 rounded-xl p-4">
+      <div class="card p-4">
         <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Connection</h3>
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-sm text-gray-300">Kill Switch</span>
+            <span class="text-sm text-gray-700 dark:text-gray-300">Kill Switch</span>
             <button
               @click="toggleSetting('kill_switch_enabled')"
-              class="relative w-10 h-5 rounded-full transition-colors"
-              :class="settings.kill_switch_enabled ? 'bg-primary-600' : 'bg-gray-600'"
+              class="toggle"
+              :class="settings.kill_switch_enabled ? 'toggle-enabled' : 'toggle-disabled'"
             >
-              <span class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"
-                :class="settings.kill_switch_enabled ? 'translate-x-5' : ''" />
+              <span class="toggle-knob" :class="settings.kill_switch_enabled ? 'translate-x-5' : 'translate-x-0'" />
             </button>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-sm text-gray-300">Auto-connect on start</span>
+            <span class="text-sm text-gray-700 dark:text-gray-300">Auto-connect on start</span>
             <button
               @click="toggleSetting('auto_connect_on_start')"
-              class="relative w-10 h-5 rounded-full transition-colors"
-              :class="settings.auto_connect_on_start ? 'bg-primary-600' : 'bg-gray-600'"
+              class="toggle"
+              :class="settings.auto_connect_on_start ? 'toggle-enabled' : 'toggle-disabled'"
             >
-              <span class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"
-                :class="settings.auto_connect_on_start ? 'translate-x-5' : ''" />
+              <span class="toggle-knob" :class="settings.auto_connect_on_start ? 'translate-x-5' : 'translate-x-0'" />
             </button>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-sm text-gray-300">Minimize to tray</span>
+            <span class="text-sm text-gray-700 dark:text-gray-300">Minimize to tray</span>
             <button
               @click="toggleSetting('minimize_to_tray')"
-              class="relative w-10 h-5 rounded-full transition-colors"
-              :class="settings.minimize_to_tray ? 'bg-primary-600' : 'bg-gray-600'"
+              class="toggle"
+              :class="settings.minimize_to_tray ? 'toggle-enabled' : 'toggle-disabled'"
             >
-              <span class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform"
-                :class="settings.minimize_to_tray ? 'translate-x-5' : ''" />
+              <span class="toggle-knob" :class="settings.minimize_to_tray ? 'translate-x-5' : 'translate-x-0'" />
             </button>
           </div>
         </div>
       </div>
 
       <!-- Network -->
-      <div class="bg-gray-800/50 rounded-xl p-4">
+      <div class="card p-4">
         <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Network</h3>
         <div class="space-y-3">
           <div>
-            <label class="text-sm text-gray-300 block mb-1">DNS Override</label>
+            <label class="text-sm text-gray-700 dark:text-gray-300 block mb-1">DNS Override</label>
             <input
               v-model="settings.dns_override"
               @blur="saveSettings"
               type="text"
               placeholder="Leave empty for default"
-              class="w-full bg-gray-700/50 border border-gray-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-primary-500"
+              class="input"
             />
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-sm text-gray-300">Routing Mode</span>
+            <span class="text-sm text-gray-700 dark:text-gray-300">Routing Mode</span>
             <select
               v-model="settings.routing_mode"
               @change="saveSettings"
-              class="bg-gray-700/50 border border-gray-600 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-primary-500"
+              class="input w-auto"
             >
               <option value="full">Full Tunnel</option>
               <option value="split">Split Tunnel</option>
@@ -72,16 +69,31 @@
       </div>
 
       <!-- Logs -->
-      <div class="bg-gray-800/50 rounded-xl p-4">
+      <div class="card p-4">
         <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Diagnostics</h3>
         <router-link to="/logs"
-          class="block w-full py-2 text-center text-xs font-medium bg-gray-700 text-gray-300 hover:text-white rounded-lg transition-colors">
+          class="btn-secondary block w-full py-2 text-center text-xs">
           View Logs
         </router-link>
       </div>
 
+      <!-- Appearance -->
+      <div class="card p-4">
+        <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Appearance</h3>
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-gray-700 dark:text-gray-300">Dark Mode</span>
+          <button
+            @click="toggleTheme"
+            class="toggle"
+            :class="isDark ? 'toggle-enabled' : 'toggle-disabled'"
+          >
+            <span class="toggle-knob" :class="isDark ? 'translate-x-5' : 'translate-x-0'" />
+          </button>
+        </div>
+      </div>
+
       <!-- About -->
-      <div class="bg-gray-800/50 rounded-xl p-4">
+      <div class="card p-4">
         <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">About</h3>
         <div class="space-y-1">
           <div class="flex justify-between">
@@ -109,6 +121,19 @@ import { GetSettings, UpdateSettings } from '../../wailsjs/go/main/App'
 
 const vpn = useVpnStore()
 
+const isDark = ref(document.documentElement.classList.contains('dark'))
+
+function toggleTheme() {
+  isDark.value = !isDark.value
+  if (isDark.value) {
+    document.documentElement.classList.add('dark')
+  } else {
+    document.documentElement.classList.remove('dark')
+  }
+  settings.value.theme = isDark.value ? 'dark' : 'light'
+  saveSettings()
+}
+
 const settings = ref<any>({
   kill_switch_enabled: false,
   auto_connect_on_start: false,
@@ -120,6 +145,14 @@ const settings = ref<any>({
 async function loadSettings() {
   try {
     settings.value = await GetSettings()
+    // Apply saved theme
+    if (settings.value.theme === 'light') {
+      document.documentElement.classList.remove('dark')
+      isDark.value = false
+    } else {
+      document.documentElement.classList.add('dark')
+      isDark.value = true
+    }
   } catch (e) {
     console.error('Failed to load settings:', e)
   }
