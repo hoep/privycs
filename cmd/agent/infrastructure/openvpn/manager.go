@@ -620,10 +620,8 @@ func (m *OpenVPNManager) generateConfigContent(config *Instance) string {
 	for _, route := range config.PushRoutes {
 		lines = append(lines, fmt.Sprintf("push \"route %s\"", route))
 	}
-	for idx, dns := range config.PushDNS {
+	for _, dns := range config.PushDNS {
 		lines = append(lines, fmt.Sprintf("push \"dhcp-option DNS %s\"", dns))
-		// OpenVPN 2.7+: new dns option uses NRPT on Windows (bypasses broken netsh)
-		lines = append(lines, fmt.Sprintf("push \"dns server %d address %s\"", idx+1, dns))
 	}
 	for _, opt := range config.PushOptions {
 		lines = append(lines, fmt.Sprintf("push \"%s\"", opt))
