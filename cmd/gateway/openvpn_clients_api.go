@@ -600,6 +600,14 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
 				ccdData["redirect_gateway"] = rgw
 			}
+			// For overlay_clients: always push redirect-gateway
+			if iface.InterfaceRole == "overlay_clients" {
+				if _, hasRGW := ccdData["redirect_gateway"]; !hasRGW {
+					ccdData["redirect_gateway"] = "redirect-gateway def1 bypass-dhcp"
+				}
+			}
+			// Pass interface_role for MTU optimization
+			ccdData["interface_role"] = iface.InterfaceRole
 			// Fetch excluded networks for client-side local routing (net_gateway)
 			routingMgr := NewOverlayClientRoutingManager(g)
 			excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(context.Background(), existingClientID, "excluded")

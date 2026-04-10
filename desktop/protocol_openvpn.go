@@ -111,12 +111,14 @@ func (o *OpenVPNProtocol) Down(ctx context.Context) error {
 	log.Println("Stopping OpenVPN...")
 
 	if runtime.GOOS == "windows" {
-		// Windows: OpenVPN runs as an elevated separate process (Start-Process -Verb RunAs).
-		// We don't have the PID, so use taskkill to stop all openvpn.exe processes.
-		cmd := execHiddenContext(ctx, "taskkill", "/IM", "openvpn.exe", "/F")
+		// Windows: OpenVPN runs as an elevated process. taskkill from a non-elevated
+		// process cannot kill it. Must use elevated PowerShell.
+		psCmd := `Stop-Process -Name openvpn -Force -ErrorAction SilentlyContinue`
+		cmd := execHiddenContext(ctx, "powershell", "-NoProfile", "-Command",
+			fmt.Sprintf("Start-Process powershell -ArgumentList '-NoProfile','-Command','%s' -Verb RunAs -Wait -WindowStyle Hidden", psCmd))
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			log.Printf("taskkill openvpn.exe: %s (may already be stopped)", strings.TrimSpace(string(out)))
+			log.Printf("Stop OpenVPN: %s (may already be stopped)", strings.TrimSpace(string(out)))
 		}
 	} else {
 		// Unix: try PID file first, then tracked process
