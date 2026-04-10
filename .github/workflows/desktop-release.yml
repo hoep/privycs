@@ -202,7 +202,7 @@ jobs:
       - name: Build desktop app with NSIS installer
         working-directory: desktop
         run: |
-          $env:PATH = "$env:USERPROFILE\go\bin;$env:PATH"
+          $env:PATH = "$env:USERPROFILE\go\bin;C:\Program Files (x86)\NSIS;$env:PATH"
           $version = "$env:GITHUB_REF" -replace 'refs/tags/', ''
           if (-not $version) { $version = "dev" }
           wails build -platform windows/amd64 -nsis -ldflags "-X main.AppVersion=$version"
