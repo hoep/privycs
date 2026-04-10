@@ -204,52 +204,70 @@ type StatusResponse struct {
 	Error               string   `json:"error,omitempty"`
 }
 
-// Status returns the current VPN connection status
+// Status returns the current VPN connection status.
+// IMPORTANT: Does NOT hold the mutex during proto.Status() calls because
+// those run external commands (PowerShell, sc query) that can take seconds.
+// Holding the RLock during those calls blocks Disconnect() from getting
+// the write lock, causing the disconnect button to hang.
 func (a *App) Status() *StatusResponse {
+	// 1. Read app state quickly under lock
 	a.mu.RLock()
-	defer a.mu.RUnlock()
-
-	resp := &StatusResponse{
-		Connected:          a.connected,
-		ActiveProtocol:     a.activeProtocol,
-		AvailableProtocols: a.availableProtocols(),
-		KillSwitchEnabled:  a.killSwitch.IsEnabled(),
-		AutoConnectEnabled: a.autoConnect.IsRunning(),
-	}
-
-	if proto, ok := a.protocols[a.activeProtocol]; ok {
-		status := proto.Status()
-		// Auto-detect: if tunnel is running but app doesn't know (e.g. after restart).
-		// NEVER auto-detect while disconnecting — proto.Down() may be slow (UAC)
-		// and the tunnel is still "running" until it finishes.
-		if status.Connected && !a.connected && !a.disconnecting {
-			a.connected = true
-			if a.connectedAt.IsZero() {
-				a.connectedAt = time.Now()
-			}
-		}
-		resp.Connected = a.connected
-		resp.ServerAddress = status.ServerAddress
-		resp.LocalAddress = status.LocalAddress
-		resp.BytesRx = status.BytesRx
-		resp.BytesTx = status.BytesTx
-		resp.LastHandshake = status.LastHandshake
-		resp.LatencyMs = status.LatencyMs
-		if status.Error != "" {
-			resp.Error = status.Error
-		}
-	}
-
-	if a.connected && !a.connectedAt.IsZero() {
-		resp.ConnectedAt = a.connectedAt.Format(time.RFC3339)
-		resp.Uptime = formatDuration(time.Since(a.connectedAt))
-	}
-
-	// Active connection info
+	connected := a.connected
+	disconnecting := a.disconnecting
+	activeProtocol := a.activeProtocol
+	connectedAt := a.connectedAt
+	var connName, connID string
+	var connProtocols []string
 	if conn := a.connections.Active(); conn != nil {
-		resp.ConnectionName = conn.Name
-		resp.ConnectionID = conn.ID
-		resp.ConnectionProtocols = conn.AvailableProtocols()
+		connName = conn.Name
+		connID = conn.ID
+		connProtocols = conn.AvailableProtocols()
+	}
+	a.mu.RUnlock()
+
+	// 2. Query protocol status WITHOUT holding the lock (slow on Windows)
+	var protoStatus ProtocolStatus
+	if proto, ok := a.protocols[activeProtocol]; ok {
+		protoStatus = proto.Status()
+	}
+
+	// 3. Auto-detect running tunnel (only on startup, not during disconnect)
+	if protoStatus.Connected && !connected && !disconnecting {
+		a.mu.Lock()
+		a.connected = true
+		if a.connectedAt.IsZero() {
+			a.connectedAt = time.Now()
+		}
+		connected = true
+		connectedAt = a.connectedAt
+		a.mu.Unlock()
+	}
+
+	// 4. Build response
+	resp := &StatusResponse{
+		Connected:           connected,
+		ActiveProtocol:      activeProtocol,
+		AvailableProtocols:  a.availableProtocols(),
+		KillSwitchEnabled:   a.killSwitch.IsEnabled(),
+		AutoConnectEnabled:  a.autoConnect.IsRunning(),
+		ServerAddress:       protoStatus.ServerAddress,
+		LocalAddress:        protoStatus.LocalAddress,
+		BytesRx:             protoStatus.BytesRx,
+		BytesTx:             protoStatus.BytesTx,
+		LastHandshake:       protoStatus.LastHandshake,
+		LatencyMs:           protoStatus.LatencyMs,
+		ConnectionName:      connName,
+		ConnectionID:        connID,
+		ConnectionProtocols: connProtocols,
+	}
+
+	if protoStatus.Error != "" {
+		resp.Error = protoStatus.Error
+	}
+
+	if connected && !connectedAt.IsZero() {
+		resp.ConnectedAt = connectedAt.Format(time.RFC3339)
+		resp.Uptime = formatDuration(time.Since(connectedAt))
 	}
 
 	return resp
