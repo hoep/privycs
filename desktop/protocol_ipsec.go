@@ -431,8 +431,18 @@ func (i *IPSecProtocol) downMacOS(ctx context.Context) error {
 // ============================================================================
 
 func (i *IPSecProtocol) configureWindows(cfg *IPSecConfig) error {
+	// Fast path: already configured in this session
 	if i.configured && i.serverAddr == cfg.RemoteAddress {
-		log.Printf("IPSec: '%s' already configured (cached), skipping", cfg.ConnectionName)
+		return nil
+	}
+	// First time after app start: check if Windows already has this connection
+	checkCmd := fmt.Sprintf(
+		`(Get-VpnConnection -Name '%s' -ErrorAction SilentlyContinue).ServerAddress`,
+		cfg.ConnectionName)
+	chkOut, chkErr := execHidden("powershell", "-NoProfile", "-Command", checkCmd).CombinedOutput()
+	if chkErr == nil && strings.TrimSpace(string(chkOut)) == cfg.RemoteAddress {
+		i.configured = true
+		log.Printf("IPSec: '%s' already exists in Windows, skipping create", cfg.ConnectionName)
 		return nil
 	}
 
