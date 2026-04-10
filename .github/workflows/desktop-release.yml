@@ -117,18 +117,39 @@ jobs:
           VERSION="${GITHUB_REF#refs/tags/}"
           if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF" ]; then VERSION="dev"; fi
           ~/go/bin/wails build -ldflags "-X main.AppVersion=$VERSION"
-      - name: Rename and prepare artifacts
+      - name: Prepare binary
         run: |
           mv desktop/build/bin/privycs-vpn desktop/build/bin/privycs-vpn-linux-amd64
           chmod +x desktop/build/bin/privycs-vpn-linux-amd64
           cd desktop/build/bin && sha256sum privycs-vpn-linux-amd64 > privycs-vpn-linux-amd64.sha256
-      - name: Upload artifact
+      - name: Build .deb package
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          cd desktop
+          # Restore binary name for nfpm
+          cp build/bin/privycs-vpn-linux-amd64 build/bin/privycs-vpn
+          VERSION="${GITHUB_REF#refs/tags/}"
+          VERSION="${VERSION#v}"
+          if [ -z "$VERSION" ] || echo "$VERSION" | grep -q '/'; then VERSION="0.0.1"; fi
+          VERSION=$(echo "$VERSION" | tr -d '+')
+          export VERSION
+          ~/go/bin/nfpm package --packager deb --target build/bin/
+          mv build/bin/*.deb build/bin/privycs-vpn-linux-amd64.deb
+          cd build/bin && sha256sum privycs-vpn-linux-amd64.deb > privycs-vpn-linux-amd64.deb.sha256
+      - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
           name: privycs-vpn-linux-amd64
           path: |
             desktop/build/bin/privycs-vpn-linux-amd64
             desktop/build/bin/privycs-vpn-linux-amd64.sha256
+      - name: Upload .deb package
+        uses: actions/upload-artifact@v4
+        with:
+          name: privycs-vpn-linux-amd64-deb
+          path: |
+            desktop/build/bin/privycs-vpn-linux-amd64.deb
+            desktop/build/bin/privycs-vpn-linux-amd64.deb.sha256
 
   build-macos:
     needs: check-changes
@@ -162,19 +183,45 @@ jobs:
           VERSION="${GITHUB_REF#refs/tags/}"
           if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF" ]; then VERSION="dev"; fi
           ~/go/bin/wails build -platform darwin/${{ matrix.arch }} -ldflags "-X main.AppVersion=$VERSION"
-      - name: Package macOS app bundle
+      - name: Package macOS app bundle as zip
         run: |
           cd desktop/build/bin
           ARCHIVE_NAME="privycs-vpn-darwin-${{ matrix.arch }}.zip"
           ditto -c -k --keepParent privycs-vpn.app "$ARCHIVE_NAME"
           shasum -a 256 "$ARCHIVE_NAME" > "${ARCHIVE_NAME}.sha256"
-      - name: Upload artifact
+      - name: Create macOS DMG installer
+        run: |
+          brew install create-dmg || true
+          cd desktop/build/bin
+          create-dmg \
+            --volname "Privycs VPN" \
+            --volicon "../appicon.png" \
+            --window-pos 200 120 \
+            --window-size 600 400 \
+            --icon-size 100 \
+            --icon "privycs-vpn.app" 150 185 \
+            --app-drop-link 450 185 \
+            --no-internet-enable \
+            "privycs-vpn-darwin-${{ matrix.arch }}.dmg" \
+            "privycs-vpn.app" || true
+          if [ -f "privycs-vpn-darwin-${{ matrix.arch }}.dmg" ]; then
+            shasum -a 256 "privycs-vpn-darwin-${{ matrix.arch }}.dmg" > "privycs-vpn-darwin-${{ matrix.arch }}.dmg.sha256"
+          fi
+      - name: Upload zip
         uses: actions/upload-artifact@v4
         with:
           name: privycs-vpn-darwin-${{ matrix.arch }}
           path: |
             desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}.zip
             desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}.zip.sha256
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: privycs-vpn-darwin-${{ matrix.arch }}-dmg
+          path: |
+            desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}.dmg
+            desktop/build/bin/privycs-vpn-darwin-${{ matrix.arch }}.dmg.sha256
+          if-no-files-found: ignore
 
   build-windows:
     needs: check-changes
@@ -286,7 +333,10 @@ jobs:
                        privycs-vpn-darwin-amd64.zip privycs-vpn-darwin-amd64.zip.sha256 \
                        privycs-vpn-darwin-arm64.zip privycs-vpn-darwin-arm64.zip.sha256 \
                        privycs-vpn-windows-amd64.exe privycs-vpn-windows-amd64.exe.sha256 \
-                       privycs-vpn-windows-amd64-setup.exe privycs-vpn-windows-amd64-setup.exe.sha256; do
+                       privycs-vpn-windows-amd64-setup.exe privycs-vpn-windows-amd64-setup.exe.sha256 \
+                       privycs-vpn-linux-amd64.deb privycs-vpn-linux-amd64.deb.sha256 \
+                       privycs-vpn-darwin-amd64.dmg privycs-vpn-darwin-amd64.dmg.sha256 \
+                       privycs-vpn-darwin-arm64.dmg privycs-vpn-darwin-arm64.dmg.sha256; do
             echo "Copying $asset..."
             gh release download "$PREV_TAG" --pattern "$asset" --dir /tmp/desktop-artifacts --clobber 2>/dev/null || true
             if [ -f "/tmp/desktop-artifacts/$asset" ]; then
@@ -346,7 +396,13 @@ jobs:
             artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe \
             artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe.sha256 \
             artifacts/privycs-vpn-windows-amd64-setup/privycs-vpn-windows-amd64-setup.exe \
-            artifacts/privycs-vpn-windows-amd64-setup/privycs-vpn-windows-amd64-setup.exe.sha256; do
+            artifacts/privycs-vpn-windows-amd64-setup/privycs-vpn-windows-amd64-setup.exe.sha256 \
+            artifacts/privycs-vpn-linux-amd64-deb/privycs-vpn-linux-amd64.deb \
+            artifacts/privycs-vpn-linux-amd64-deb/privycs-vpn-linux-amd64.deb.sha256 \
+            artifacts/privycs-vpn-darwin-amd64-dmg/privycs-vpn-darwin-amd64.dmg \
+            artifacts/privycs-vpn-darwin-amd64-dmg/privycs-vpn-darwin-amd64.dmg.sha256 \
+            artifacts/privycs-vpn-darwin-arm64-dmg/privycs-vpn-darwin-arm64.dmg \
+            artifacts/privycs-vpn-darwin-arm64-dmg/privycs-vpn-darwin-arm64.dmg.sha256; do
             if [ -f "$file" ]; then
               echo "Uploading $(basename $file)..."
               gh release upload "$TAG" "$file" --clobber
