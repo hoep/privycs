@@ -71,13 +71,21 @@ func (w *WireGuardProtocol) Status() ProtocolStatus {
 	}
 
 	if runtime.GOOS == "windows" {
-		// Check via wg show on Windows
-		out, err := execHidden("wg", "show", w.ifaceName).CombinedOutput()
-		if err == nil && len(out) > 0 {
+		// On Windows, check if the WireGuard tunnel service is running.
+		// The service name is "WireGuardTunnel$<ifaceName>".
+		// sc query does NOT require admin privileges.
+		svcName := "WireGuardTunnel$" + w.ifaceName
+		out, err := execHidden("sc", "query", svcName).CombinedOutput()
+		if err == nil && strings.Contains(string(out), "RUNNING") {
 			status.Connected = true
-			w.parseWgShowOutput(string(out), &status)
+			// Try wg show for stats (may fail without admin, that's ok)
+			wgOut, wgErr := execHidden("wg", "show", w.ifaceName).CombinedOutput()
+			if wgErr == nil && len(wgOut) > 0 {
+				w.parseWgShowOutput(string(wgOut), &status)
+			}
 		}
 	} else {
+		// Linux/macOS: wg show works without issues
 		out, err := execHidden("wg", "show", w.ifaceName).CombinedOutput()
 		if err == nil && len(out) > 0 {
 			status.Connected = true
@@ -100,10 +108,15 @@ func (w *WireGuardProtocol) Configure(cfg []byte) error {
 		return fmt.Errorf("failed to write WireGuard config: %w", err)
 	}
 
+	// On Windows, wireguard.exe /installtunnelservice registers the tunnel
+	// under the config file's basename (without .conf). The interface name
+	// used for wg show and /uninstalltunnelservice must match this.
+	w.ifaceName = strings.TrimSuffix(filepath.Base(w.confPath), ".conf")
+
 	// Parse config for status display
 	w.parseConfFile(string(cfg))
 
-	log.Printf("WireGuard config written to %s", w.confPath)
+	log.Printf("WireGuard config written to %s (interface: %s)", w.confPath, w.ifaceName)
 	return nil
 }
 

@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"log"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -50,6 +53,17 @@ func NewApp() *App {
 // startup is called by Wails when the application starts
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+
+	// Set up file logging so GetLogs() has content to return
+	logPath := filepath.Join(appDataDir(), "privycs-vpn.log")
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+	if err == nil {
+		// Write to both stderr and the log file
+		multiWriter := io.MultiWriter(os.Stderr, logFile)
+		log.SetOutput(multiWriter)
+		log.SetFlags(log.Ldate | log.Ltime)
+	}
+
 	log.Println("Privycs VPN starting...")
 
 	// Register protocol handlers
@@ -61,6 +75,28 @@ func (a *App) startup(ctx context.Context) {
 	a.activeProtocol = a.settings.ActiveProtocol
 	if a.activeProtocol == "" {
 		a.activeProtocol = "wireguard"
+	}
+
+	// Load saved connections and configure the active protocol handler
+	// so status checks and disconnect work even after app restart
+	if conn := a.connections.Active(); conn != nil {
+		if cfg := conn.GetActiveConfig(); cfg != nil {
+			if proto, ok := a.protocols[cfg.Protocol]; ok {
+				proto.Configure([]byte(cfg.ConfigContent))
+				a.activeProtocol = cfg.Protocol
+				log.Printf("Restored active connection: %s (%s)", conn.Name, cfg.Protocol)
+			}
+		}
+	}
+
+	// Detect if a tunnel is already running (e.g. after app restart)
+	if proto, ok := a.protocols[a.activeProtocol]; ok {
+		s := proto.Status()
+		if s.Connected {
+			a.connected = true
+			a.connectedAt = time.Now() // approximate, we don't know exact start time
+			log.Printf("Detected running %s tunnel", a.activeProtocol)
+		}
 	}
 
 	// Start periodic status emitter for real-time UI updates
@@ -199,6 +235,17 @@ func (a *App) Connect(protocol string) (*StatusResponse, error) {
 
 	if !proto.IsAvailable() {
 		return nil, fmt.Errorf("%s is not available on this system", a.activeProtocol)
+	}
+
+	// Check if already connected
+	currentStatus := proto.Status()
+	if currentStatus.Connected {
+		log.Printf("Tunnel already running via %s", a.activeProtocol)
+		a.connected = true
+		if a.connectedAt.IsZero() {
+			a.connectedAt = time.Now()
+		}
+		return a.statusLocked(), nil
 	}
 
 	// Activate kill switch if enabled
