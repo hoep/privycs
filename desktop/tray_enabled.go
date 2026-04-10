@@ -1,3 +1,5 @@
+//go:build windows || linux
+
 package main
 
 import (
@@ -34,7 +36,6 @@ func (a *App) onTrayReady() {
 	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("Quit", "Quit Privycs VPN")
 
-	// Update menu items based on connection state
 	go func() {
 		for {
 			select {
@@ -53,7 +54,6 @@ func (a *App) onTrayReady() {
 				systray.SetTooltip("Privycs VPN - Disconnected")
 			}
 
-			// Wait for a menu click or status change
 			select {
 			case <-mShow.ClickedCh:
 				log.Println("Tray: Show window")

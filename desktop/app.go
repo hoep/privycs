@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -128,8 +129,13 @@ func (a *App) shutdown(ctx context.Context) {
 	log.Println("Privycs VPN stopped")
 }
 
-// beforeClose is called before the window closes — minimize to tray if enabled
+// beforeClose is called before the window closes — minimize to tray if enabled.
+// Only prevents close on Windows/Linux where the system tray is available.
 func (a *App) beforeClose(ctx context.Context) (prevent bool) {
+	if runtime.GOOS == "darwin" {
+		// macOS: no tray support, always allow close
+		return false
+	}
 	if a.connected && a.settings.MinimizeToTray {
 		wailsRuntime.WindowHide(ctx)
 		return true
