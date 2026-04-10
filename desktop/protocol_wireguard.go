@@ -72,13 +72,13 @@ func (w *WireGuardProtocol) Status() ProtocolStatus {
 
 	if runtime.GOOS == "windows" {
 		// Check via wg show on Windows
-		out, err := exec.Command("wg", "show", w.ifaceName).CombinedOutput()
+		out, err := execHidden("wg", "show", w.ifaceName).CombinedOutput()
 		if err == nil && len(out) > 0 {
 			status.Connected = true
 			w.parseWgShowOutput(string(out), &status)
 		}
 	} else {
-		out, err := exec.Command("wg", "show", w.ifaceName).CombinedOutput()
+		out, err := execHidden("wg", "show", w.ifaceName).CombinedOutput()
 		if err == nil && len(out) > 0 {
 			status.Connected = true
 			w.parseWgShowOutput(string(out), &status)
@@ -113,7 +113,7 @@ func (w *WireGuardProtocol) Configure(cfg []byte) error {
 
 func (w *WireGuardProtocol) upUnix(ctx context.Context) error {
 	// wg-quick expects the conf file path without .conf extension, or the full path
-	out, err := exec.CommandContext(ctx, "sudo", "wg-quick", "up", w.confPath).CombinedOutput()
+	out, err := execHiddenContext(ctx, "sudo", "wg-quick", "up", w.confPath).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("wg-quick up failed: %s: %w", string(out), err)
 	}
@@ -123,7 +123,7 @@ func (w *WireGuardProtocol) upUnix(ctx context.Context) error {
 }
 
 func (w *WireGuardProtocol) downUnix(ctx context.Context) error {
-	out, err := exec.CommandContext(ctx, "sudo", "wg-quick", "down", w.confPath).CombinedOutput()
+	out, err := execHiddenContext(ctx, "sudo", "wg-quick", "down", w.confPath).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("wg-quick down failed: %s: %w", string(out), err)
 	}
@@ -137,34 +137,64 @@ func (w *WireGuardProtocol) downUnix(ctx context.Context) error {
 // ============================================================================
 
 func (w *WireGuardProtocol) upWindows(ctx context.Context) error {
-	// Copy config to WireGuard config directory
-	wgDir := `C:\Program Files\WireGuard\Data\Configurations`
-	os.MkdirAll(wgDir, 0700)
-	destConf := filepath.Join(wgDir, w.ifaceName+".conf.dpapi")
+	// Find wireguard.exe path
+	wgExe := findWireGuardExe()
+	if wgExe == "" {
+		return fmt.Errorf("wireguard.exe not found")
+	}
 
-	// Use wireguard.exe to install and start the tunnel
-	out, err := exec.CommandContext(ctx, "wireguard.exe", "/installtunnelservice", w.confPath).CombinedOutput()
+	// wireguard.exe /installtunnelservice requires admin privileges.
+	// Use PowerShell Start-Process -Verb RunAs to trigger UAC elevation.
+	psScript := fmt.Sprintf(
+		`Start-Process -FilePath '%s' -ArgumentList '/installtunnelservice',('%s') -Verb RunAs -Wait -WindowStyle Hidden`,
+		wgExe, w.confPath,
+	)
+	cmd := execHiddenContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", psScript)
+	out, err := cmd.CombinedOutput()
 	if err != nil {
-		// Fallback: try wg-quick if available
-		out2, err2 := exec.CommandContext(ctx, "wg-quick", "up", w.confPath).CombinedOutput()
-		if err2 != nil {
-			return fmt.Errorf("wireguard start failed: %s / %s: %w", string(out), string(out2), err)
-		}
-		_ = destConf // suppress unused warning
+		return fmt.Errorf("wireguard start failed: %s: %w", string(out), err)
 	}
 
 	w.connectedAt = time.Now()
-	log.Printf("WireGuard connected on Windows")
+	log.Printf("WireGuard connected on Windows (elevated)")
 	return nil
 }
 
 func (w *WireGuardProtocol) downWindows(ctx context.Context) error {
-	exec.CommandContext(ctx, "wireguard.exe", "/uninstalltunnelservice", w.ifaceName).Run()
-	// Fallback
-	exec.CommandContext(ctx, "wg-quick", "down", w.confPath).Run()
+	wgExe := findWireGuardExe()
+	if wgExe == "" {
+		return nil
+	}
+
+	// Uninstall also needs elevation
+	psScript := fmt.Sprintf(
+		`Start-Process -FilePath '%s' -ArgumentList '/uninstalltunnelservice',('%s') -Verb RunAs -Wait -WindowStyle Hidden`,
+		wgExe, w.ifaceName,
+	)
+	cmd := execHiddenContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", psScript)
+	cmd.Run()
+
 	w.connectedAt = time.Time{}
 	log.Printf("WireGuard disconnected on Windows")
 	return nil
+}
+
+// findWireGuardExe locates the WireGuard executable on Windows
+func findWireGuardExe() string {
+	paths := []string{
+		`C:\Program Files\WireGuard\wireguard.exe`,
+		`C:\Program Files (x86)\WireGuard\wireguard.exe`,
+	}
+	for _, p := range paths {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	// Try PATH
+	if p, err := exec.LookPath("wireguard.exe"); err == nil {
+		return p
+	}
+	return ""
 }
 
 // ============================================================================

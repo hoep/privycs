@@ -94,19 +94,19 @@ func (i *IPSecProtocol) Status() ProtocolStatus {
 
 	switch runtime.GOOS {
 	case "linux":
-		out, err := exec.Command("swanctl", "--list-sas", "--ike", i.connName).CombinedOutput()
+		out, err := execHidden("swanctl", "--list-sas", "--ike", i.connName).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "ESTABLISHED") {
 			status.Connected = true
 			status.ConnectedAt = i.connectedAt.Format(time.RFC3339)
 		}
 	case "darwin":
-		out, err := exec.Command("scutil", "--nc", "status", i.connName).CombinedOutput()
+		out, err := execHidden("scutil", "--nc", "status", i.connName).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "Connected") {
 			status.Connected = true
 			status.ConnectedAt = i.connectedAt.Format(time.RFC3339)
 		}
 	case "windows":
-		out, err := exec.Command("powershell", "-Command",
+		out, err := execHidden("powershell", "-Command",
 			fmt.Sprintf("(Get-VpnConnection -Name '%s').ConnectionStatus", i.connName)).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "Connected") {
 			status.Connected = true
@@ -224,13 +224,13 @@ func (i *IPSecProtocol) configureLinux(cfg *IPSecConfig) error {
 	writeSudoFile(confPath, swanctlConf, 0644)
 
 	// Reload swanctl
-	exec.Command("sudo", "swanctl", "--load-all").Run()
+	execHidden("sudo", "swanctl", "--load-all").Run()
 	log.Printf("IPSec config written: %s", confPath)
 	return nil
 }
 
 func (i *IPSecProtocol) upLinux(ctx context.Context) error {
-	out, err := exec.CommandContext(ctx, "sudo", "swanctl", "--initiate", "--ike", i.connName, "--child", i.connName).CombinedOutput()
+	out, err := execHiddenContext(ctx, "sudo", "swanctl", "--initiate", "--ike", i.connName, "--child", i.connName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("swanctl initiate failed: %s: %w", string(out), err)
 	}
@@ -240,7 +240,7 @@ func (i *IPSecProtocol) upLinux(ctx context.Context) error {
 }
 
 func (i *IPSecProtocol) downLinux(ctx context.Context) error {
-	exec.CommandContext(ctx, "sudo", "swanctl", "--terminate", "--ike", i.connName).Run()
+	execHiddenContext(ctx, "sudo", "swanctl", "--terminate", "--ike", i.connName).Run()
 	i.connectedAt = time.Time{}
 	log.Println("IPSec disconnected")
 	return nil
@@ -251,7 +251,7 @@ func (i *IPSecProtocol) downLinux(ctx context.Context) error {
 // ============================================================================
 
 func (i *IPSecProtocol) upMacOS(ctx context.Context) error {
-	out, err := exec.CommandContext(ctx, "scutil", "--nc", "start", i.connName).CombinedOutput()
+	out, err := execHiddenContext(ctx, "scutil", "--nc", "start", i.connName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("scutil start failed: %s: %w", string(out), err)
 	}
@@ -260,7 +260,7 @@ func (i *IPSecProtocol) upMacOS(ctx context.Context) error {
 }
 
 func (i *IPSecProtocol) downMacOS(ctx context.Context) error {
-	exec.CommandContext(ctx, "scutil", "--nc", "stop", i.connName).Run()
+	execHiddenContext(ctx, "scutil", "--nc", "stop", i.connName).Run()
 	i.connectedAt = time.Time{}
 	return nil
 }
@@ -274,7 +274,7 @@ func (i *IPSecProtocol) configureWindows(cfg *IPSecConfig) error {
 		`Add-VpnConnection -Name '%s' -ServerAddress '%s' -TunnelType IKEv2 -AuthenticationMethod MachineCertificate -EncryptionLevel Required -Force`,
 		cfg.ConnectionName, cfg.RemoteAddress)
 
-	out, err := exec.Command("powershell", "-Command", psScript).CombinedOutput()
+	out, err := execHidden("powershell", "-Command", psScript).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to create VPN connection: %s: %w", string(out), err)
 	}
@@ -283,7 +283,7 @@ func (i *IPSecProtocol) configureWindows(cfg *IPSecConfig) error {
 }
 
 func (i *IPSecProtocol) upWindows(ctx context.Context) error {
-	out, err := exec.CommandContext(ctx, "rasdial", i.connName).CombinedOutput()
+	out, err := execHiddenContext(ctx, "rasdial", i.connName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("rasdial failed: %s: %w", string(out), err)
 	}
@@ -292,7 +292,7 @@ func (i *IPSecProtocol) upWindows(ctx context.Context) error {
 }
 
 func (i *IPSecProtocol) downWindows(ctx context.Context) error {
-	exec.CommandContext(ctx, "rasdial", i.connName, "/disconnect").Run()
+	execHiddenContext(ctx, "rasdial", i.connName, "/disconnect").Run()
 	i.connectedAt = time.Time{}
 	return nil
 }
@@ -305,9 +305,9 @@ func (i *IPSecProtocol) downWindows(ctx context.Context) error {
 func writeSudoFile(path string, content string, mode os.FileMode) error {
 	// Ensure parent directory exists
 	dir := filepath.Dir(path)
-	exec.Command("sudo", "mkdir", "-p", dir).Run()
+	execHidden("sudo", "mkdir", "-p", dir).Run()
 
-	cmd := exec.Command("sudo", "tee", path)
+	cmd := execHidden("sudo", "tee", path)
 	cmd.Stdin = strings.NewReader(content)
 	cmd.Stdout = nil
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -315,7 +315,7 @@ func writeSudoFile(path string, content string, mode os.FileMode) error {
 	}
 
 	// Set permissions
-	exec.Command("sudo", "chmod", fmt.Sprintf("%o", mode), path).Run()
+	execHidden("sudo", "chmod", fmt.Sprintf("%o", mode), path).Run()
 	return nil
 }
 

@@ -45,7 +45,7 @@ func (o *OpenVPNProtocol) Up(ctx context.Context) error {
 	logPath := filepath.Join(appDataDir(), "openvpn.log")
 	pidPath := filepath.Join(appDataDir(), "openvpn.pid")
 
-	o.cmd = exec.CommandContext(ctx, "sudo", "openvpn",
+	o.cmd = execHiddenContext(ctx, "sudo", "openvpn",
 		"--config", o.configPath,
 		"--daemon",
 		"--log", logPath,

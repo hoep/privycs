@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"os/exec"
 	"runtime"
 	"sync"
 )
@@ -101,14 +100,14 @@ func (ks *KillSwitch) activateLinux() {
 		{"sudo", "iptables", "-A", "OUTPUT", "-j", "DROP", "-m", "comment", "--comment", "privycs-ks"},
 	}
 	for _, cmd := range commands {
-		exec.Command(cmd[0], cmd[1:]...).Run()
+		execHidden(cmd[0], cmd[1:]...).Run()
 	}
 }
 
 func (ks *KillSwitch) deactivateLinux() {
 	// Remove all rules with the privycs-ks comment
 	for {
-		out, err := exec.Command("sudo", "iptables", "-L", "OUTPUT", "--line-numbers", "-n").CombinedOutput()
+		out, err := execHidden("sudo", "iptables", "-L", "OUTPUT", "--line-numbers", "-n").CombinedOutput()
 		if err != nil {
 			break
 		}
@@ -117,7 +116,7 @@ func (ks *KillSwitch) deactivateLinux() {
 			if contains(line, "privycs-ks") {
 				fields := splitFields(line)
 				if len(fields) > 0 {
-					exec.Command("sudo", "iptables", "-D", "OUTPUT", fields[0]).Run()
+					execHidden("sudo", "iptables", "-D", "OUTPUT", fields[0]).Run()
 					found = true
 					break // Line numbers shift, restart
 				}
