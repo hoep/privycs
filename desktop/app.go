@@ -104,6 +104,9 @@ func (a *App) startup(ctx context.Context) {
 	// Start periodic status emitter for real-time UI updates
 	go a.statusEmitter()
 
+	// Start system tray icon
+	go a.startTray()
+
 	log.Println("Privycs VPN ready")
 }
 
@@ -125,10 +128,9 @@ func (a *App) shutdown(ctx context.Context) {
 	log.Println("Privycs VPN stopped")
 }
 
-// beforeClose is called before the window closes — return true to prevent closing
+// beforeClose is called before the window closes — minimize to tray if enabled
 func (a *App) beforeClose(ctx context.Context) (prevent bool) {
 	if a.connected && a.settings.MinimizeToTray {
-		// Hide window instead of closing when connected
 		wailsRuntime.WindowHide(ctx)
 		return true
 	}
