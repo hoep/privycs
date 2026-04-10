@@ -405,15 +405,10 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		logger.Debug("Persistent tunnel enabled for client %s - using server keepalive defaults", clientName)
 	}
 
-	// MTU optimization for overlay clients (double encapsulation: OpenVPN + WireGuard exit)
-	// Push reduced MTU to prevent packet fragmentation through overlay tunnels
-	if interfaceRole, ok := args["interface_role"].(string); ok && interfaceRole == "overlay_clients" {
-		ccdConfig.WriteString("# MTU reduced for overlay routing (double encapsulation)\n")
-		ccdConfig.WriteString("push \"tun-mtu 1320\"\n")
-		// Note: mssfix cannot be pushed in OpenVPN 2.6+ (causes "option cannot be used in this context" error)
-		// The server-side mssfix in the server.conf handles this instead.
-		logger.Info("Pushing reduced MTU (1320) for overlay client %s on %s", clientName, interfaceName)
-	}
+	// Note: MTU for overlay_clients is set in the server config (tun-mtu 1320),
+	// not per-client CCD. Per-CCD push "tun-mtu" gets overridden by OpenVPN 2.7
+	// server default (tun-mtu 1500) in the PUSH_REPLY. Server-level tun-mtu applies
+	// globally and cannot be overridden.
 
 	// Write CCD file using sudo tee (directory is owned by root)
 	ccdPath := filepath.Join(ccdDir, clientName)
