@@ -112,6 +112,8 @@ func (o *OpenVPNProtocol) Status() ProtocolStatus {
 		if err == nil && strings.Contains(string(out), "openvpn.exe") {
 			status.Connected = true
 			status.ConnectedAt = o.connectedAt.Format(time.RFC3339)
+			// OpenVPN TAP/TUN adapter — search by common adapter names
+			status.BytesRx, status.BytesTx = getWindowsTrafficStats("OpenVPN")
 		}
 	} else {
 		// On Unix, check PID file + signal

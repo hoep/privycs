@@ -77,21 +77,7 @@ func (w *WireGuardProtocol) Status() ProtocolStatus {
 		out, err := execHidden("sc", "query", svcName).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "RUNNING") {
 			status.Connected = true
-			// Get transfer stats via Get-NetAdapterStatistics (no admin needed).
-			// wg show requires elevation on Windows so we use PowerShell instead.
-			psCmd := fmt.Sprintf(
-				`Get-NetAdapterStatistics -Name '%s' -ErrorAction SilentlyContinue | `+
-					`Select-Object -Property ReceivedBytes,SentBytes | `+
-					`ForEach-Object { "$($_.ReceivedBytes) $($_.SentBytes)" }`,
-				w.ifaceName)
-			statsOut, statsErr := execHidden("powershell", "-NoProfile", "-Command", psCmd).CombinedOutput()
-			if statsErr == nil {
-				parts := strings.Fields(strings.TrimSpace(string(statsOut)))
-				if len(parts) >= 2 {
-					fmt.Sscan(parts[0], &status.BytesRx)
-					fmt.Sscan(parts[1], &status.BytesTx)
-				}
-			}
+			status.BytesRx, status.BytesTx = getWindowsTrafficStats(w.ifaceName)
 		}
 	} else {
 		// Linux/macOS: wg show works without issues
