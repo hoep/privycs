@@ -111,6 +111,11 @@ func (o *OpenVPNProtocol) Up(ctx context.Context) error {
 func (o *OpenVPNProtocol) Down(ctx context.Context) error {
 	log.Println("Stopping OpenVPN...")
 
+	// Reset connectedAt FIRST — the status fallback uses this to report
+	// "still connected" even when the process is gone. Must be cleared
+	// before SIGTERM so the status emitter doesn't flip back to connected.
+	o.connectedAt = time.Time{}
+
 	if runtime.GOOS == "windows" {
 		// First try: graceful shutdown via OpenVPN management interface (no UAC needed).
 		// We start OpenVPN with --management 127.0.0.1 7505
@@ -199,11 +204,9 @@ func (o *OpenVPNProtocol) Status() ProtocolStatus {
 		}
 	}
 
-	// Fallback: trust connectedAt if set
-	if !status.Connected && !o.connectedAt.IsZero() {
-		status.Connected = true
-		status.ConnectedAt = o.connectedAt.Format(time.RFC3339)
-	}
+	// No fallback — only trust actual process detection, not timestamps.
+	// The connectedAt fallback caused disconnect to appear to "reconnect"
+	// because the status emitter would see connectedAt set and report connected.
 
 	return status
 }

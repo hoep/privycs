@@ -120,11 +120,7 @@ func (i *IPSecProtocol) Status() ProtocolStatus {
 		}
 	}
 
-	// Use connectedAt if we know we connected but proto check was slow
-	if !status.Connected && !i.connectedAt.IsZero() {
-		status.Connected = true
-		status.ConnectedAt = i.connectedAt.Format(time.RFC3339)
-	}
+	// No timestamp fallback — only trust actual OS service/connection check.
 
 	return status
 }
