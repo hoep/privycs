@@ -182,7 +182,10 @@ async function selectConnection(connId: string) {
 async function selectProtocol(connId: string, protocol: string) {
   try {
     await ActivateConnection(connId, protocol)
-    await vpn.fetchStatus()
+    if (vpn.status) {
+      vpn.status.active_protocol = protocol
+      vpn.status.connection_id = connId
+    }
     await loadConnections()
   } catch (e: any) {
     console.error('Select protocol failed:', e)

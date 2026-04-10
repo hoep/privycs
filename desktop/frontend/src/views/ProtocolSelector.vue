@@ -101,7 +101,10 @@ const protocols = computed(() => {
 async function selectProtocol(name: string) {
   try {
     await SelectProtocol(name)
-    await vpn.fetchStatus()
+    // Update local state immediately — don't wait for slow Status() poll
+    if (vpn.status) {
+      vpn.status.active_protocol = name
+    }
   } catch (e: any) {
     console.error('Select protocol failed:', e)
   }

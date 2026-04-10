@@ -247,7 +247,9 @@ async function switchProtocol(proto: string) {
   if (proto === vpn.status?.active_protocol) return
   try {
     await SelectProtocol(proto)
-    await vpn.fetchStatus()
+    if (vpn.status) {
+      vpn.status.active_protocol = proto
+    }
   } catch (e: any) {
     vpn.error = e?.toString() || 'Protocol switch failed'
   }

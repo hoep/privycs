@@ -3,10 +3,8 @@
     <!-- Header -->
     <header class="flex items-center justify-between px-4 py-3 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700/50">
       <div class="flex items-center gap-2">
-        <div class="w-7 h-7 rounded-lg bg-primary-500 flex items-center justify-center">
-          <span class="text-white text-xs font-bold">P</span>
-        </div>
-        <span class="text-sm font-semibold text-gray-200">Privycs VPN</span>
+        <img src="@/assets/images/privycs-logo.png" alt="Privycs" class="w-7 h-7 rounded-lg" />
+        <span class="text-sm font-semibold text-gray-700 dark:text-gray-200">Privycs VPN</span>
       </div>
       <div class="flex items-center gap-1">
         <span v-if="vpn.status?.connected" class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
