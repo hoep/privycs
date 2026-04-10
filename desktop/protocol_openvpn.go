@@ -108,26 +108,36 @@ func (o *OpenVPNProtocol) Up(ctx context.Context) error {
 }
 
 func (o *OpenVPNProtocol) Down(ctx context.Context) error {
-	pidPath := filepath.Join(appDataDir(), "openvpn.pid")
+	log.Println("Stopping OpenVPN...")
 
-	// Try PID file first
-	pidData, err := os.ReadFile(pidPath)
-	if err == nil {
-		var pid int
-		if _, err := fmt.Sscan(strings.TrimSpace(string(pidData)), &pid); err == nil && pid > 0 {
-			if proc, err := os.FindProcess(pid); err == nil {
-				proc.Signal(os.Interrupt)
-				time.Sleep(2 * time.Second)
-				proc.Kill()
-			}
+	if runtime.GOOS == "windows" {
+		// Windows: OpenVPN runs as an elevated separate process (Start-Process -Verb RunAs).
+		// We don't have the PID, so use taskkill to stop all openvpn.exe processes.
+		cmd := execHiddenContext(ctx, "taskkill", "/IM", "openvpn.exe", "/F")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			log.Printf("taskkill openvpn.exe: %s (may already be stopped)", strings.TrimSpace(string(out)))
 		}
-		os.Remove(pidPath)
-	}
+	} else {
+		// Unix: try PID file first, then tracked process
+		pidPath := filepath.Join(appDataDir(), "openvpn.pid")
+		pidData, err := os.ReadFile(pidPath)
+		if err == nil {
+			var pid int
+			if _, err := fmt.Sscan(strings.TrimSpace(string(pidData)), &pid); err == nil && pid > 0 {
+				if proc, err := os.FindProcess(pid); err == nil {
+					proc.Signal(os.Interrupt)
+					time.Sleep(1 * time.Second)
+					proc.Kill()
+				}
+			}
+			os.Remove(pidPath)
+		}
 
-	// Also kill tracked process
-	if o.cmd != nil && o.cmd.Process != nil {
-		o.cmd.Process.Kill()
-		o.cmd = nil
+		if o.cmd != nil && o.cmd.Process != nil {
+			o.cmd.Process.Kill()
+			o.cmd = nil
+		}
 	}
 
 	o.connectedAt = time.Time{}

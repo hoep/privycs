@@ -412,6 +412,15 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
 			ccdData["redirect_gateway"] = rgw
 		}
+		// For overlay_clients: always push redirect-gateway so ALL client traffic
+		// goes through the tunnel. The server-side overlay routing (xfrm/namespace)
+		// handles forwarding to the assigned exit peer.
+		if iface.InterfaceRole == "overlay_clients" {
+			if _, hasRGW := ccdData["redirect_gateway"]; !hasRGW {
+				ccdData["redirect_gateway"] = "redirect-gateway def1 bypass-dhcp"
+				log.Printf("[DEBUG] Auto-added redirect-gateway for overlay_clients interface %s", iface.InterfaceName)
+			}
+		}
 		// Pass interface_role for MTU optimization (overlay_clients need reduced MTU)
 		ccdData["interface_role"] = iface.InterfaceRole
 		// Fetch excluded networks for client-side local routing (net_gateway)
