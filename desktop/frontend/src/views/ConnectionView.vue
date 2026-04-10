@@ -42,7 +42,7 @@
       <!-- Connection Name — click to switch between connections -->
       <div v-if="vpn.status?.connection_name" class="mb-2 relative">
         <button
-          @click="showConnectionPicker = !showConnectionPicker"
+          @click.stop="showConnectionPicker = !showConnectionPicker"
           class="flex items-center gap-1 text-sm font-medium text-gray-300 hover:text-primary-400 transition-colors"
         >
           {{ vpn.status.connection_name }}
@@ -51,6 +51,7 @@
         <!-- Dropdown -->
         <div
           v-if="showConnectionPicker && allConnections.length > 1"
+          @click.stop
           class="absolute left-1/2 -translate-x-1/2 mt-1 w-56 card p-1 shadow-lg z-10"
         >
           <button
