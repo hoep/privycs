@@ -38,6 +38,7 @@ type App struct {
 	connected   bool
 	connectedAt time.Time
 	stopStats   chan struct{}
+	forceQuit   bool // set by tray Quit to bypass minimize-to-tray
 }
 
 // NewApp creates a new App instance
@@ -115,12 +116,22 @@ func (a *App) startup(ctx context.Context) {
 func (a *App) shutdown(ctx context.Context) {
 	log.Println("Privycs VPN shutting down...")
 
-	// Stop stats emitter
-	close(a.stopStats)
+	// Stop stats emitter (safe to call multiple times)
+	select {
+	case <-a.stopStats:
+		// already closed
+	default:
+		close(a.stopStats)
+	}
 
-	// Disconnect if connected
+	// Disconnect tunnel if still connected
 	if a.connected {
-		a.Disconnect()
+		log.Println("Disconnecting tunnel on shutdown...")
+		// Call Down() directly to avoid mutex issues during shutdown
+		if proto, ok := a.protocols[a.activeProtocol]; ok {
+			proto.Down(context.Background())
+		}
+		a.connected = false
 	}
 
 	// Disable kill switch
@@ -130,13 +141,17 @@ func (a *App) shutdown(ctx context.Context) {
 }
 
 // beforeClose is called before the window closes — minimize to tray if enabled.
-// Only prevents close on Windows/Linux where the system tray is available.
+// If forceQuit is set (from tray Quit), always allow close.
 func (a *App) beforeClose(ctx context.Context) (prevent bool) {
+	if a.forceQuit {
+		log.Println("Force quit — closing app")
+		return false
+	}
 	if runtime.GOOS == "darwin" {
-		// macOS: no tray support, always allow close
 		return false
 	}
 	if a.connected && a.settings.MinimizeToTray {
+		log.Println("Minimizing to tray (VPN stays connected)")
 		wailsRuntime.WindowHide(ctx)
 		return true
 	}

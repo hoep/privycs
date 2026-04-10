@@ -61,11 +61,20 @@ func (a *App) onTrayReady() {
 				log.Println("Tray: Disconnect")
 				go func() { a.Disconnect() }()
 			case <-mQuit.ClickedCh:
-				log.Println("Tray: Quit")
+				log.Println("Tray: Quit requested")
+				// Disconnect tunnel before quitting
+				if a.connected {
+					log.Println("Tray: Disconnecting tunnel before quit...")
+					a.Disconnect()
+				}
+				// Signal the app to allow window close (bypass minimize-to-tray)
+				a.forceQuit = true
+				log.Println("Tray: Shutting down...")
 				systray.Quit()
 				if a.ctx != nil {
 					wailsRuntime.Quit(a.ctx)
 				}
+				return
 			case <-a.stopStats:
 				return
 			}
