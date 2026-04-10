@@ -254,7 +254,7 @@ jobs:
           echo "Copying desktop artifacts from $PREV_TAG to $RELEASE_TAG"
 
           # Wait for main release to exist
-          for i in $(seq 1 30); do
+          for i in $(seq 1 60); do
             if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
               echo "Release $RELEASE_TAG found"
               break
@@ -303,7 +303,7 @@ jobs:
       - name: Wait for main release to be created
         run: |
           TAG="${{ needs.check-changes.outputs.release_tag }}"
-          for i in $(seq 1 30); do
+          for i in $(seq 1 60); do
             if gh release view "$TAG" > /dev/null 2>&1; then
               echo "Release $TAG found"
               exit 0
