@@ -158,8 +158,8 @@ func (a *App) beforeClose(ctx context.Context) (prevent bool) {
 	if runtime.GOOS == "darwin" {
 		return false
 	}
-	if a.connected && a.settings.MinimizeToTray {
-		log.Println("Minimizing to tray (VPN stays connected)")
+	if a.settings.MinimizeToTray {
+		log.Println("Minimizing to tray")
 		wailsRuntime.WindowHide(ctx)
 		return true
 	}
