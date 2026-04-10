@@ -39,9 +39,38 @@
         <span class="text-lg font-mono text-white">{{ vpn.status.uptime }}</span>
       </div>
 
-      <!-- Connection Name -->
-      <div v-if="vpn.status?.connection_name" class="mb-2">
-        <span class="text-sm font-medium text-gray-300">{{ vpn.status.connection_name }}</span>
+      <!-- Connection Name — click to switch between connections -->
+      <div v-if="vpn.status?.connection_name" class="mb-2 relative">
+        <button
+          @click="showConnectionPicker = !showConnectionPicker"
+          class="flex items-center gap-1 text-sm font-medium text-gray-300 hover:text-primary-400 transition-colors"
+        >
+          {{ vpn.status.connection_name }}
+          <ChevronDownIcon class="w-3.5 h-3.5" :class="showConnectionPicker ? 'rotate-180' : ''" />
+        </button>
+        <!-- Dropdown -->
+        <div
+          v-if="showConnectionPicker && allConnections.length > 1"
+          class="absolute left-1/2 -translate-x-1/2 mt-1 w-56 card p-1 shadow-lg z-10"
+        >
+          <button
+            v-for="conn in allConnections"
+            :key="conn.id"
+            @click="pickConnection(conn)"
+            class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left text-xs transition-colors"
+            :class="conn.id === vpn.status?.connection_id
+              ? 'bg-primary-500/10 text-primary-300'
+              : 'text-gray-400 hover:bg-gray-700/50 hover:text-white'"
+          >
+            <div class="w-1.5 h-1.5 rounded-full flex-shrink-0"
+              :class="conn.id === vpn.status?.connection_id ? 'bg-primary-400' : 'bg-gray-600'">
+            </div>
+            <span class="truncate">{{ conn.name }}</span>
+            <span class="ml-auto text-[9px] text-gray-600">
+              {{ conn.protocols?.map((p: any) => protocolShort(p.protocol)).join('/') }}
+            </span>
+          </button>
+        </div>
       </div>
 
       <!-- Protocol Switcher with proper protocol icons and colors -->
@@ -120,18 +149,66 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
-import { SwitchConnectionProtocol } from '../../wailsjs/go/main/App'
+import { SwitchConnectionProtocol, ListConnections, ActivateConnection } from '../../wailsjs/go/main/App'
 import ProtocolIcon from '@/components/ProtocolIcon.vue'
 import {
   ShieldCheckIcon,
   ArrowPathIcon,
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
+  ChevronDownIcon,
 } from '@heroicons/vue/24/outline'
 
 const vpn = useVpnStore()
+const showConnectionPicker = ref(false)
+const allConnections = ref<any[]>([])
+
+async function loadConnections() {
+  try {
+    allConnections.value = await ListConnections() || []
+  } catch {
+    allConnections.value = []
+  }
+}
+
+async function pickConnection(conn: any) {
+  showConnectionPicker.value = false
+  if (conn.id === vpn.status?.connection_id) return
+  try {
+    const proto = conn.active_protocol || conn.protocols?.[0]?.protocol || ''
+    await ActivateConnection(conn.id, proto)
+    await vpn.fetchStatus()
+    await loadConnections()
+  } catch (e: any) {
+    console.error('Switch connection failed:', e)
+  }
+}
+
+function protocolShort(proto: string): string {
+  switch (proto) {
+    case 'wireguard': return 'WG'
+    case 'openvpn': return 'OVPN'
+    case 'ipsec': return 'IPSec'
+    default: return proto
+  }
+}
+
+// Close picker when clicking outside
+function onClickOutside(e: Event) {
+  if (showConnectionPicker.value) {
+    showConnectionPicker.value = false
+  }
+}
+
+onMounted(() => {
+  loadConnections()
+  document.addEventListener('click', onClickOutside)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', onClickOutside)
+})
 
 // Robust connected state — use status from Go backend
 const isConnected = computed(() => {
