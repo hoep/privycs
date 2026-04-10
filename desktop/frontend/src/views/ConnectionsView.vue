@@ -1,7 +1,7 @@
 <template>
   <div class="p-4 overflow-y-auto max-h-[calc(100vh-7rem)]">
     <div class="flex items-center justify-between mb-4">
-      <h2 class="text-sm font-semibold text-gray-300">Connections</h2>
+      <h2 class="text-sm font-semibold text-gray-600 dark:text-gray-300">Connections</h2>
       <router-link to="/add" class="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1">
         <PlusIcon class="w-4 h-4" />
         Add
@@ -10,7 +10,7 @@
 
     <div v-if="connections.length === 0" class="text-center mt-12">
       <DocumentTextIcon class="w-12 h-12 mx-auto text-gray-600 mb-3" />
-      <p class="text-sm text-gray-400 mb-4">No saved connections</p>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">No saved connections</p>
       <router-link to="/add" class="btn-primary px-4 py-2 text-xs">
         Import Config
       </router-link>
@@ -25,7 +25,7 @@
         class="card p-4 transition-all border-2 cursor-pointer"
         :class="isSelected(conn.id)
           ? 'border-primary-500 bg-primary-500/5'
-          : 'border-transparent hover:border-gray-600'"
+          : 'border-transparent hover:border-gray-300 dark:hover:border-gray-600'"
       >
         <!-- Header: status dot + name + actions -->
         <div class="flex items-center justify-between mb-2">
@@ -39,7 +39,7 @@
               v-if="editingId !== conn.id"
               @dblclick.stop="startRename(conn)"
               class="text-sm font-medium truncate"
-              :class="isSelected(conn.id) ? 'text-primary-300' : 'text-white'"
+              :class="isSelected(conn.id) ? 'text-primary-300' : 'text-gray-900 dark:text-white'"
               title="Double-click to rename"
             >{{ conn.name }}</h3>
             <input
@@ -49,7 +49,7 @@
               @blur="saveRename(conn.id)"
               @keyup.enter="saveRename(conn.id)"
               @keyup.escape="editingId = ''"
-              class="text-sm font-medium text-white bg-gray-700 border border-primary-500 rounded px-1 py-0 w-full focus:outline-none"
+              class="text-sm font-medium text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-700 border border-primary-500 rounded px-1 py-0 w-full focus:outline-none"
               ref="renameInput"
             />
           </div>
@@ -87,7 +87,7 @@
             class="group flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium transition-all"
             :class="isSelectedProtocol(conn.id, pc.protocol)
               ? protocolBadgeActive(pc.protocol)
-              : 'bg-gray-700/50 text-gray-500 hover:text-gray-300 hover:bg-gray-700'"
+              : 'bg-gray-200 dark:bg-gray-700/50 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'"
           >
             <ProtocolIcon :protocol="pc.protocol" size="xs" />
             {{ protocolLabel(pc.protocol) }}
@@ -256,7 +256,7 @@ function protocolBadgeActive(proto: string): string {
     case 'wireguard': return 'bg-red-900/20 text-red-300 ring-1 ring-red-500/30'
     case 'openvpn': return 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/30'
     case 'ipsec': return 'bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/30'
-    default: return 'bg-gray-500/20 text-gray-300'
+    default: return 'bg-gray-500/20 text-gray-600 dark:text-gray-300'
   }
 }
 

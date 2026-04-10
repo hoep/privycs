@@ -1,10 +1,10 @@
 <template>
   <div class="p-4 overflow-y-auto max-h-[calc(100vh-7rem)]">
     <div class="flex items-center gap-2 mb-4">
-      <button @click="$router.back()" class="text-gray-400 hover:text-white">
+      <button @click="$router.back()" class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
         <ArrowLeftIcon class="w-5 h-5" />
       </button>
-      <h2 class="text-sm font-semibold text-gray-300">Select Protocol</h2>
+      <h2 class="text-sm font-semibold text-gray-600 dark:text-gray-300">Select Protocol</h2>
     </div>
 
     <div class="space-y-3">
@@ -18,7 +18,7 @@
           vpn.status?.active_protocol === proto.name
             ? 'border-primary-500/50 bg-primary-500/5'
             : proto.available
-              ? 'border-transparent hover:border-gray-600'
+              ? 'border-transparent hover:border-gray-300 dark:hover:border-gray-600'
               : 'border-transparent opacity-40 cursor-not-allowed'
         ]"
       >
@@ -28,8 +28,8 @@
               <ProtocolIcon :protocol="proto.name" size="lg" />
             </div>
             <div>
-              <h3 class="text-sm font-semibold text-white">{{ proto.displayName }}</h3>
-              <p class="text-xs text-gray-400 mt-0.5">{{ proto.description }}</p>
+              <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ proto.displayName }}</h3>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{{ proto.description }}</p>
             </div>
           </div>
           <div v-if="vpn.status?.active_protocol === proto.name" class="mt-1">

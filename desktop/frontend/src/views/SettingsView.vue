@@ -1,11 +1,11 @@
 <template>
   <div class="p-4 overflow-y-auto max-h-[calc(100vh-7rem)]">
-    <h2 class="text-sm font-semibold text-gray-300 mb-4">Settings</h2>
+    <h2 class="text-sm font-semibold text-gray-600 dark:text-gray-300 mb-4">Settings</h2>
 
     <div class="space-y-3">
       <!-- Connection Settings -->
       <div class="card p-4">
-        <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Connection</h3>
+        <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Connection</h3>
         <div class="space-y-3">
           <div class="flex items-center justify-between">
             <span class="text-sm text-gray-700 dark:text-gray-300">Kill Switch</span>
@@ -42,7 +42,7 @@
 
       <!-- Network -->
       <div class="card p-4">
-        <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Network</h3>
+        <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Network</h3>
         <div class="space-y-3">
           <div>
             <label class="text-sm text-gray-700 dark:text-gray-300 block mb-1">DNS Override</label>
@@ -56,21 +56,21 @@
           </div>
           <div class="flex items-center justify-between">
             <span class="text-sm text-gray-700 dark:text-gray-300">Routing Mode</span>
-            <select
-              v-model="settings.routing_mode"
-              @change="saveSettings"
-              class="input w-auto"
-            >
-              <option value="full">Full Tunnel</option>
-              <option value="split">Split Tunnel</option>
-            </select>
+            <AppSelect
+              :model-value="settings.routing_mode"
+              @update:model-value="settings.routing_mode = $event; saveSettings()"
+              :options="[
+                { value: 'full', label: 'Full Tunnel' },
+                { value: 'split', label: 'Split Tunnel' },
+              ]"
+            />
           </div>
         </div>
       </div>
 
       <!-- Logs -->
       <div class="card p-4">
-        <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Diagnostics</h3>
+        <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Diagnostics</h3>
         <router-link to="/logs"
           class="btn-secondary block w-full py-2 text-center text-xs">
           View Logs
@@ -79,7 +79,7 @@
 
       <!-- Appearance -->
       <div class="card p-4">
-        <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Appearance</h3>
+        <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Appearance</h3>
         <div class="flex items-center justify-between">
           <div>
             <span class="text-sm text-gray-700 dark:text-gray-300">Theme</span>
@@ -87,33 +87,33 @@
               {{ settings.theme === 'system' ? (systemIsDark ? 'System: Dark' : 'System: Light') : '' }}
             </p>
           </div>
-          <select
-            v-model="settings.theme"
-            @change="applyTheme(); saveSettings()"
-            class="input w-auto"
-          >
-            <option value="system">System Default</option>
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-          </select>
+          <AppSelect
+            :model-value="settings.theme"
+            @update:model-value="settings.theme = $event; applyTheme(); saveSettings()"
+            :options="[
+              { value: 'system', label: 'System Default' },
+              { value: 'dark', label: 'Dark' },
+              { value: 'light', label: 'Light' },
+            ]"
+          />
         </div>
       </div>
 
       <!-- About -->
       <div class="card p-4">
-        <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">About</h3>
+        <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">About</h3>
         <div class="space-y-1">
           <div class="flex justify-between">
             <span class="text-xs text-gray-500">App</span>
-            <span class="text-xs text-gray-300">Privycs VPN Client</span>
+            <span class="text-xs text-gray-600 dark:text-gray-300">Privycs VPN Client</span>
           </div>
           <div class="flex justify-between">
             <span class="text-xs text-gray-500">Version</span>
-            <span class="text-xs text-gray-300">{{ vpn.version || '...' }}</span>
+            <span class="text-xs text-gray-600 dark:text-gray-300">{{ vpn.version || '...' }}</span>
           </div>
           <div class="flex justify-between">
             <span class="text-xs text-gray-500">Protocol</span>
-            <span class="text-xs text-gray-300">{{ vpn.status?.active_protocol || '-' }}</span>
+            <span class="text-xs text-gray-600 dark:text-gray-300">{{ vpn.status?.active_protocol || '-' }}</span>
           </div>
         </div>
       </div>
@@ -125,6 +125,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
 import { GetSettings, UpdateSettings } from '../../wailsjs/go/main/App'
+import AppSelect from '@/components/AppSelect.vue'
 
 const vpn = useVpnStore()
 

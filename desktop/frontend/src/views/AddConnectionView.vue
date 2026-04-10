@@ -1,10 +1,10 @@
 <template>
   <div class="p-4 overflow-y-auto max-h-[calc(100vh-7rem)]">
     <div class="flex items-center gap-2 mb-4">
-      <button @click="$router.back()" class="text-gray-400 hover:text-white">
+      <button @click="$router.back()" class="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
         <ArrowLeftIcon class="w-5 h-5" />
       </button>
-      <h2 class="text-sm font-semibold text-gray-300">
+      <h2 class="text-sm font-semibold text-gray-600 dark:text-gray-300">
         {{ targetConnection ? 'Add Protocol to ' + targetConnection.name : 'Add Connection' }}
       </h2>
     </div>
@@ -12,7 +12,7 @@
     <!-- File Import -->
     <div class="space-y-4">
       <div class="text-center mb-2">
-        <p class="text-xs text-gray-400">
+        <p class="text-xs text-gray-500 dark:text-gray-400">
           {{ targetConnection ? 'Add another protocol config' : 'Import a VPN configuration file' }}
         </p>
       </div>
@@ -24,7 +24,7 @@
 
       <!-- Drop zone -->
       <div
-        class="border-2 border-dashed border-gray-600 rounded-xl p-8 text-center cursor-pointer hover:border-primary-500/50 hover:bg-primary-500/5 transition-all"
+        class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-8 text-center cursor-pointer hover:border-primary-500/50 hover:bg-primary-500/5 transition-all"
         @click="($refs.fileInput as HTMLInputElement)?.click()"
         @dragover.prevent="dragOver = true"
         @dragleave="dragOver = false"
@@ -32,7 +32,7 @@
         :class="{ 'border-primary-500 bg-primary-500/10': dragOver }"
       >
         <DocumentArrowUpIcon class="w-10 h-10 mx-auto text-gray-500 mb-3" />
-        <p class="text-sm text-gray-300 font-medium">
+        <p class="text-sm text-gray-600 dark:text-gray-300 font-medium">
           {{ dragOver ? 'Drop file here' : 'Click to select config file' }}
         </p>
         <p class="text-xs text-gray-500 mt-1">
@@ -46,8 +46,8 @@
           <div class="flex items-center gap-3 mb-3">
             <DocumentTextIcon class="w-8 h-8 text-primary-400 flex-shrink-0" />
             <div class="min-w-0">
-              <p class="text-sm text-white font-medium truncate">{{ selectedFile.name }}</p>
-              <p class="text-xs text-gray-400">
+              <p class="text-sm text-gray-900 dark:text-white font-medium truncate">{{ selectedFile.name }}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
                 <span class="font-medium" :class="protocolColor(detectedProtocol)">
                   {{ detectedProtocol ? protocolDisplayName(detectedProtocol) : 'Unknown' }}
                 </span>
@@ -58,7 +58,7 @@
 
           <!-- Connection name (only for new connections) -->
           <div v-if="!targetConnection">
-            <label class="block text-xs text-gray-400 mb-1">Connection Name</label>
+            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Connection Name</label>
             <input
               v-model="connectionName"
               type="text"
@@ -69,16 +69,11 @@
 
           <!-- Add to existing connection (only for new connections) -->
           <div v-if="!targetConnection && existingConnections.length > 0" class="mt-3">
-            <label class="block text-xs text-gray-400 mb-1">Or add to existing connection</label>
-            <select
+            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Or add to existing connection</label>
+            <AppSelect
               v-model="addToExisting"
-              class="input"
-            >
-              <option value="">Create new connection</option>
-              <option v-for="conn in existingConnections" :key="conn.id" :value="conn.id">
-                {{ conn.name }} ({{ conn.protocols?.map((p: any) => protocolShort(p.protocol)).join(', ') }})
-              </option>
-            </select>
+              :options="existingConnectionOptions"
+            />
           </div>
         </div>
 
@@ -97,19 +92,19 @@
 
     <!-- Supported Formats Info -->
     <div class="mt-6 card p-4">
-      <h3 class="text-xs font-semibold text-gray-400 mb-2">Supported Formats</h3>
+      <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">Supported Formats</h3>
       <div class="space-y-1.5">
         <div class="flex items-center gap-2">
           <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-          <span class="text-xs text-gray-300">.conf — WireGuard</span>
+          <span class="text-xs text-gray-600 dark:text-gray-300">.conf — WireGuard</span>
         </div>
         <div class="flex items-center gap-2">
           <span class="w-1.5 h-1.5 rounded-full bg-orange-400"></span>
-          <span class="text-xs text-gray-300">.ovpn — OpenVPN</span>
+          <span class="text-xs text-gray-600 dark:text-gray-300">.ovpn — OpenVPN</span>
         </div>
         <div class="flex items-center gap-2">
           <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
-          <span class="text-xs text-gray-300">.sswan / .mobileconfig — IPSec/IKEv2</span>
+          <span class="text-xs text-gray-600 dark:text-gray-300">.sswan / .mobileconfig — IPSec/IKEv2</span>
         </div>
       </div>
     </div>
@@ -120,6 +115,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ImportConfig, ListConnections } from '../../wailsjs/go/main/App'
+import AppSelect from '@/components/AppSelect.vue'
 import {
   ArrowLeftIcon,
   DocumentArrowUpIcon,
@@ -146,6 +142,16 @@ const targetConnection = computed(() => {
   const id = route.query.connectionId as string
   if (!id) return null
   return existingConnections.value.find(c => c.id === id) || null
+})
+
+const existingConnectionOptions = computed(() => {
+  return [
+    { value: '', label: 'Create new connection' },
+    ...existingConnections.value.map(conn => ({
+      value: conn.id,
+      label: `${conn.name} (${conn.protocols?.map((p: any) => protocolShort(p.protocol)).join(', ')})`
+    }))
+  ]
 })
 
 async function loadConnections() {

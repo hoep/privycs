@@ -5,8 +5,8 @@
       <div class="w-20 h-20 mx-auto mb-4 rounded-2xl bg-primary-600/20 flex items-center justify-center">
         <ShieldCheckIcon class="w-10 h-10 text-primary-400" />
       </div>
-      <h2 class="text-lg font-bold text-white mb-2">Welcome to Privycs VPN</h2>
-      <p class="text-sm text-gray-400 mb-6">Import a VPN config to get started</p>
+      <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-2">Welcome to Privycs VPN</h2>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">Import a VPN config to get started</p>
       <router-link to="/add" class="btn-primary px-6 py-2.5 rounded-md text-sm">
         Add Connection
       </router-link>
@@ -17,17 +17,17 @@
       <!-- Connect Button -->
       <div class="mt-4 mb-5 relative">
         <div class="w-40 h-40 rounded-full flex items-center justify-center"
-          :class="isConnected ? 'bg-primary-500/5' : 'bg-gray-800/50'">
+          :class="isConnected ? 'bg-primary-500/5' : 'bg-gray-100 dark:bg-gray-800/50'">
           <div v-if="isConnected" class="absolute inset-0 rounded-full border-2 border-primary-500/30 pulse-ring pointer-events-none"></div>
           <button @click="toggleConnection" :disabled="vpn.loading"
             class="w-32 h-32 rounded-full flex flex-col items-center justify-center transition-all duration-300 focus:outline-none"
             :class="isConnected
               ? 'bg-gradient-to-br from-primary-500 to-primary-600 shadow-lg shadow-primary-500/25 hover:shadow-primary-500/40'
-              : 'bg-gray-800 border-2 border-gray-600 hover:border-gray-500'">
+              : 'bg-white dark:bg-gray-800 border-2 border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'">
             <ArrowPathIcon v-if="vpn.loading" class="w-8 h-8 text-white animate-spin" />
             <ShieldCheckIcon v-else class="w-12 h-12 transition-all"
               :class="isConnected ? 'text-white' : 'text-gray-500'" />
-            <span class="text-[11px] font-semibold mt-1.5" :class="isConnected ? 'text-white/90' : 'text-gray-400'">
+            <span class="text-[11px] font-semibold mt-1.5" :class="isConnected ? 'text-white/90' : 'text-gray-500 dark:text-gray-400'">
               {{ connectionLabel }}
             </span>
           </button>
@@ -36,14 +36,14 @@
 
       <!-- Uptime -->
       <div v-if="isConnected && vpn.status?.uptime" class="mb-3">
-        <span class="text-lg font-mono text-white">{{ vpn.status.uptime }}</span>
+        <span class="text-lg font-mono text-gray-900 dark:text-white">{{ vpn.status.uptime }}</span>
       </div>
 
       <!-- Connection Name — click to switch between connections -->
       <div v-if="vpn.status?.connection_name" class="mb-2 relative">
         <button
           @click.stop="showConnectionPicker = !showConnectionPicker"
-          class="flex items-center gap-1 text-sm font-medium text-gray-300 hover:text-primary-400 transition-colors"
+          class="flex items-center gap-1 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-primary-400 transition-colors"
         >
           {{ vpn.status.connection_name }}
           <ChevronDownIcon class="w-3.5 h-3.5" :class="showConnectionPicker ? 'rotate-180' : ''" />
@@ -61,7 +61,7 @@
             class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left text-xs transition-colors"
             :class="conn.id === vpn.status?.connection_id
               ? 'bg-primary-500/10 text-primary-300'
-              : 'text-gray-400 hover:bg-gray-700/50 hover:text-white'"
+              : 'text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700/50 hover:text-gray-900 dark:hover:text-white'"
           >
             <div class="w-1.5 h-1.5 rounded-full flex-shrink-0"
               :class="conn.id === vpn.status?.connection_id ? 'bg-primary-400' : 'bg-gray-600'">
@@ -84,14 +84,14 @@
           class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all"
           :class="vpn.status?.active_protocol === proto
             ? protocolBadgeActive(proto)
-            : 'bg-gray-700/50 text-gray-500 hover:text-gray-300'"
+            : 'bg-gray-200 dark:bg-gray-700/50 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'"
         >
           <ProtocolIcon :protocol="proto" size="xs" />
           {{ protocolLabel(proto) }}
         </button>
         <router-link
           :to="{ path: '/add', query: { connectionId: vpn.status?.connection_id } }"
-          class="px-2 py-1 rounded-full text-[11px] text-gray-600 hover:text-gray-400 bg-gray-800/30 hover:bg-gray-700/50 transition-all"
+          class="px-2 py-1 rounded-full text-[11px] text-gray-600 hover:text-gray-500 dark:hover:text-gray-400 bg-gray-100 dark:bg-gray-800/30 hover:bg-gray-200 dark:hover:bg-gray-700/50 transition-all"
           title="Add another protocol config"
         >
           +
@@ -112,32 +112,32 @@
             <ArrowDownTrayIcon class="w-3 h-3 text-green-400" />
             <span class="text-[10px] text-gray-500">Download</span>
           </div>
-          <span class="text-base font-semibold text-white">{{ formatBytes(vpn.status?.bytes_rx) }}</span>
+          <span class="text-base font-semibold text-gray-900 dark:text-white">{{ formatBytes(vpn.status?.bytes_rx) }}</span>
         </div>
         <div class="card p-3 text-center">
           <div class="flex items-center justify-center gap-1 mb-1">
             <ArrowUpTrayIcon class="w-3 h-3 text-blue-400" />
             <span class="text-[10px] text-gray-500">Upload</span>
           </div>
-          <span class="text-base font-semibold text-white">{{ formatBytes(vpn.status?.bytes_tx) }}</span>
+          <span class="text-base font-semibold text-gray-900 dark:text-white">{{ formatBytes(vpn.status?.bytes_tx) }}</span>
         </div>
       </div>
 
       <!-- Connection Details -->
       <div class="w-full max-w-sm space-y-1.5">
-        <div v-if="vpn.status?.local_address" class="flex justify-between items-center py-1.5 px-3 bg-gray-800 rounded-lg">
+        <div v-if="vpn.status?.local_address" class="flex justify-between items-center py-1.5 px-3 bg-white dark:bg-gray-800 rounded-lg">
           <span class="text-[11px] text-gray-500">VPN IP</span>
-          <span class="text-[11px] text-gray-300 font-mono">{{ vpn.status.local_address }}</span>
+          <span class="text-[11px] text-gray-600 dark:text-gray-300 font-mono">{{ vpn.status.local_address }}</span>
         </div>
-        <div v-if="vpn.status?.server_address" class="flex justify-between items-center py-1.5 px-3 bg-gray-800 rounded-lg">
+        <div v-if="vpn.status?.server_address" class="flex justify-between items-center py-1.5 px-3 bg-white dark:bg-gray-800 rounded-lg">
           <span class="text-[11px] text-gray-500">Endpoint</span>
-          <span class="text-[11px] text-gray-300 font-mono truncate max-w-[180px]">{{ vpn.status.server_address }}</span>
+          <span class="text-[11px] text-gray-600 dark:text-gray-300 font-mono truncate max-w-[180px]">{{ vpn.status.server_address }}</span>
         </div>
-        <div v-if="vpn.status?.last_handshake" class="flex justify-between items-center py-1.5 px-3 bg-gray-800 rounded-lg">
+        <div v-if="vpn.status?.last_handshake" class="flex justify-between items-center py-1.5 px-3 bg-white dark:bg-gray-800 rounded-lg">
           <span class="text-[11px] text-gray-500">Handshake</span>
-          <span class="text-[11px] text-gray-300">{{ vpn.status.last_handshake }}</span>
+          <span class="text-[11px] text-gray-600 dark:text-gray-300">{{ vpn.status.last_handshake }}</span>
         </div>
-        <div v-if="vpn.status?.kill_switch_enabled" class="flex justify-between items-center py-1.5 px-3 bg-gray-800 rounded-lg">
+        <div v-if="vpn.status?.kill_switch_enabled" class="flex justify-between items-center py-1.5 px-3 bg-white dark:bg-gray-800 rounded-lg">
           <span class="text-[11px] text-gray-500">Kill Switch</span>
           <span class="text-[11px] text-green-400">Active</span>
         </div>
@@ -268,7 +268,7 @@ function protocolBadgeActive(proto: string): string {
     case 'wireguard': return 'bg-red-900/20 text-red-300 ring-1 ring-red-500/30'       // WireGuard red #88171A
     case 'openvpn': return 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/30' // OpenVPN orange #EA7E20
     case 'ipsec': return 'bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/30'         // IPSec blue #2563eb
-    default: return 'bg-gray-500/20 text-gray-300'
+    default: return 'bg-gray-500/20 text-gray-600 dark:text-gray-300'
   }
 }
 
