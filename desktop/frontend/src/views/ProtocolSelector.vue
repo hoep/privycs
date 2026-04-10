@@ -25,7 +25,7 @@
         <div class="flex items-start justify-between">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-lg flex items-center justify-center" :class="proto.iconBg">
-              <component :is="proto.icon" class="w-5 h-5" :class="proto.iconColor" />
+              <ProtocolIcon :protocol="proto.name" size="lg" />
             </div>
             <div>
               <h3 class="text-sm font-semibold text-white">{{ proto.displayName }}</h3>
@@ -53,14 +53,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVpnStore } from '@/stores/vpn'
+import ProtocolIcon from '@/components/ProtocolIcon.vue'
 import {
   ArrowLeftIcon,
-  ShieldCheckIcon,
-  LockClosedIcon,
-  GlobeAltIcon,
   CheckCircleIcon,
 } from '@heroicons/vue/24/outline'
 
@@ -78,9 +76,7 @@ const protocols = computed(() => {
       description: 'Fast, modern VPN with state-of-the-art cryptography',
       transport: 'UDP 51820',
       available: availableMap.get('wireguard') ?? false,
-      icon: markRaw(ShieldCheckIcon),
-      iconBg: 'bg-purple-500/20',
-      iconColor: 'text-purple-400',
+      iconBg: 'bg-red-900/20',
     },
     {
       name: 'openvpn',
@@ -88,9 +84,7 @@ const protocols = computed(() => {
       description: 'Flexible protocol with TCP/UDP, works behind firewalls',
       transport: 'UDP/TCP 1194',
       available: availableMap.get('openvpn') ?? false,
-      icon: markRaw(LockClosedIcon),
       iconBg: 'bg-orange-500/20',
-      iconColor: 'text-orange-400',
     },
     {
       name: 'ipsec',
@@ -98,9 +92,7 @@ const protocols = computed(() => {
       description: 'Native OS support, enterprise standard protocol',
       transport: 'UDP 500/4500',
       available: availableMap.get('ipsec') ?? false,
-      icon: markRaw(GlobeAltIcon),
       iconBg: 'bg-blue-500/20',
-      iconColor: 'text-blue-400',
     },
   ]
 })

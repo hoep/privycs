@@ -100,7 +100,7 @@
       <h3 class="text-xs font-semibold text-gray-400 mb-2">Supported Formats</h3>
       <div class="space-y-1.5">
         <div class="flex items-center gap-2">
-          <span class="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
           <span class="text-xs text-gray-300">.conf — WireGuard</span>
         </div>
         <div class="flex items-center gap-2">
@@ -244,7 +244,7 @@ function protocolShort(proto: string): string {
 
 function protocolColor(proto: string): string {
   switch (proto) {
-    case 'wireguard': return 'text-purple-400'
+    case 'wireguard': return 'text-red-400'
     case 'openvpn': return 'text-orange-400'
     case 'ipsec': return 'text-blue-400'
     default: return 'text-gray-400'

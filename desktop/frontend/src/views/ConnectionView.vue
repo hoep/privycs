@@ -56,7 +56,7 @@
             ? protocolBadgeActive(proto)
             : 'bg-gray-700/50 text-gray-500 hover:text-gray-300'"
         >
-          <component :is="protocolIcon(proto)" class="w-3 h-3" />
+          <ProtocolIcon :protocol="proto" size="xs" />
           {{ protocolLabel(proto) }}
         </button>
         <router-link
@@ -120,16 +120,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, markRaw } from 'vue'
+import { computed } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
 import { SwitchConnectionProtocol } from '../../wailsjs/go/main/App'
+import ProtocolIcon from '@/components/ProtocolIcon.vue'
 import {
   ShieldCheckIcon,
   ArrowPathIcon,
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
-  LockClosedIcon,
-  GlobeAltIcon,
 } from '@heroicons/vue/24/outline'
 
 const vpn = useVpnStore()
@@ -180,16 +179,6 @@ async function switchProtocol(proto: string) {
   }
 }
 
-// Protocol-specific icons matching the Privycs design system
-function protocolIcon(proto: string) {
-  switch (proto) {
-    case 'wireguard': return markRaw(ShieldCheckIcon)   // shield = security/speed
-    case 'openvpn': return markRaw(LockClosedIcon)      // lock = encryption
-    case 'ipsec': return markRaw(GlobeAltIcon)           // globe = enterprise/native
-    default: return markRaw(ShieldCheckIcon)
-  }
-}
-
 function protocolLabel(proto: string): string {
   switch (proto) {
     case 'wireguard': return 'WireGuard'
@@ -199,12 +188,12 @@ function protocolLabel(proto: string): string {
   }
 }
 
-// Protocol badge colors matching the Privycs web dashboard
+// Protocol badge colors — official brand colors
 function protocolBadgeActive(proto: string): string {
   switch (proto) {
-    case 'wireguard': return 'bg-purple-500/20 text-purple-300 ring-1 ring-purple-500/30'
-    case 'openvpn': return 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/30'
-    case 'ipsec': return 'bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/30'
+    case 'wireguard': return 'bg-red-900/20 text-red-300 ring-1 ring-red-500/30'       // WireGuard red #88171A
+    case 'openvpn': return 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/30' // OpenVPN orange #EA7E20
+    case 'ipsec': return 'bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/30'         // IPSec blue #2563eb
     default: return 'bg-gray-500/20 text-gray-300'
   }
 }
