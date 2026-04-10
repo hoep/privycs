@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -111,14 +112,32 @@ func (o *OpenVPNProtocol) Down(ctx context.Context) error {
 	log.Println("Stopping OpenVPN...")
 
 	if runtime.GOOS == "windows" {
-		// Windows: OpenVPN runs as an elevated process. taskkill from a non-elevated
-		// process cannot kill it. Must use elevated PowerShell.
-		psCmd := `Stop-Process -Name openvpn -Force -ErrorAction SilentlyContinue`
-		cmd := execHiddenContext(ctx, "powershell", "-NoProfile", "-Command",
-			fmt.Sprintf("Start-Process powershell -ArgumentList '-NoProfile','-Command','%s' -Verb RunAs -Wait -WindowStyle Hidden", psCmd))
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			log.Printf("Stop OpenVPN: %s (may already be stopped)", strings.TrimSpace(string(out)))
+		// First try: graceful shutdown via OpenVPN management interface (no UAC needed).
+		// We start OpenVPN with --management 127.0.0.1 7505
+		conn, err := net.DialTimeout("tcp", "127.0.0.1:7505", 2*time.Second)
+		if err == nil {
+			conn.Write([]byte("signal SIGTERM\r\n"))
+			conn.Close()
+			log.Println("OpenVPN: sent SIGTERM via management interface")
+			// Wait for process to exit
+			for i := 0; i < 10; i++ {
+				time.Sleep(500 * time.Millisecond)
+				out, _ := execHidden("tasklist", "/FI", "IMAGENAME eq openvpn.exe", "/NH").CombinedOutput()
+				if !strings.Contains(string(out), "openvpn.exe") {
+					log.Println("OpenVPN process exited")
+					break
+				}
+			}
+		} else {
+			// Fallback: elevated kill (triggers UAC)
+			log.Printf("Management interface not available, using elevated kill: %v", err)
+			psCmd := `Stop-Process -Name openvpn -Force -ErrorAction SilentlyContinue`
+			cmd := execHiddenContext(ctx, "powershell", "-NoProfile", "-Command",
+				fmt.Sprintf("Start-Process powershell -ArgumentList '-NoProfile','-Command','%s' -Verb RunAs -Wait -WindowStyle Hidden", psCmd))
+			out, killErr := cmd.CombinedOutput()
+			if killErr != nil {
+				log.Printf("Stop OpenVPN: %s", strings.TrimSpace(string(out)))
+			}
 		}
 	} else {
 		// Unix: try PID file first, then tracked process
