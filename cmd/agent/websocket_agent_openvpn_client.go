@@ -326,12 +326,17 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		}
 
 		// Re-add DNS servers after push-reset (they were cleared by push-reset)
+		// Push both legacy (dhcp-option) and new (dns server) format:
+		// - dhcp-option DNS: works with OpenVPN 2.5/2.6 clients (uses netsh)
+		// - dns server N address: works with OpenVPN 2.7+ clients (uses NRPT, bypasses netsh)
+		// Clients use whichever they understand; unknown options are ignored.
 		if pushDNS, ok := args["push_dns"].(string); ok && pushDNS != "" {
 			dnsServers := strings.Split(pushDNS, ",")
-			for _, dns := range dnsServers {
+			for idx, dns := range dnsServers {
 				dns = strings.TrimSpace(dns)
 				if dns != "" {
 					ccdConfig.WriteString(fmt.Sprintf("push \"dhcp-option DNS %s\"\n", dns))
+					ccdConfig.WriteString(fmt.Sprintf("push \"dns server %d address %s\"\n", idx+1, dns))
 				}
 			}
 		}

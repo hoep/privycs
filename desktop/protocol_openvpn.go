@@ -81,13 +81,11 @@ func (o *OpenVPNProtocol) Up(ctx context.Context) error {
 
 	if runtime.GOOS == "windows" {
 		// Windows: run elevated via Start-Process -Verb RunAs
-		// OpenVPN 2.7 DCO has unfixed DNS bug (runs set+add for same IP).
-		// OpenVPN 2.7 removed Wintun support.
-		// OpenVPN 2.7 TAP has DHCP IP assignment failure.
-		// Solution: require OpenVPN 2.6.x which supports --disable-dco + --windows-driver wintun.
-		// If 2.7 is installed, fall back to no extra flags and hope DCO works.
+		// No extra driver flags — OpenVPN 2.7+ uses DCO by default.
+		// DNS is handled server-side via push "dns server N address X"
+		// which uses NRPT on Windows instead of netsh (avoids DNS bugs).
 		psCmd := fmt.Sprintf(
-			"Start-Process -FilePath '%s' -ArgumentList '--config','%s','--log','%s','--management','127.0.0.1','7505','--disable-dco','--windows-driver','wintun' -Verb RunAs -WindowStyle Hidden",
+			"Start-Process -FilePath '%s' -ArgumentList '--config','%s','--log','%s','--management','127.0.0.1','7505' -Verb RunAs -WindowStyle Hidden",
 			ovpnExe, o.configPath, logPath)
 		o.cmd = execHiddenContext(ctx, "powershell", "-NoProfile", "-Command", psCmd)
 	} else {
