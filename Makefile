@@ -163,8 +163,9 @@ desktop-dev: desktop-deps ## Start desktop app in development mode
 	@cd $(DESKTOP_DIR) && $(WAILS) dev -tags $(WAILS_TAGS)
 
 desktop-build: desktop-deps ## Build desktop app for current platform (Linux)
-	@cd $(DESKTOP_DIR) && $(WAILS) build -tags $(WAILS_TAGS)
-	@echo "Desktop app built: $(DESKTOP_DIR)/build/bin/privycs-vpn"
+	$(eval DESKTOP_VERSION := $(shell grep '"version"' frontend/package.json | head -1 | sed 's/.*"\([0-9.]*\)".*/\1/'))
+	@cd $(DESKTOP_DIR) && $(WAILS) build -tags $(WAILS_TAGS) -ldflags "-X main.AppVersion=v$(DESKTOP_VERSION)"
+	@echo "Desktop app built: $(DESKTOP_DIR)/build/bin/privycs-vpn (v$(DESKTOP_VERSION))"
 	@ls -lh $(DESKTOP_DIR)/build/bin/privycs-vpn
 
 desktop-bindings: ## Regenerate TypeScript bindings from Go methods

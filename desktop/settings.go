@@ -9,7 +9,12 @@ import (
 	"runtime"
 )
 
-const AppVersion = "0.8.2.0"
+// AppVersion is set at build time via ldflags:
+//
+//	-X main.AppVersion=v0.8.1.29
+//
+// Falls back to "dev" if not set.
+var AppVersion = "dev"
 
 // AppSettings holds the application settings
 type AppSettings struct {

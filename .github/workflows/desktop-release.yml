@@ -49,7 +49,10 @@ jobs:
 
       - name: Build desktop app
         working-directory: desktop
-        run: ~/go/bin/wails build
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF" ]; then VERSION="dev"; fi
+          ~/go/bin/wails build -ldflags "-X main.AppVersion=$VERSION"
 
       - name: Rename and prepare artifacts
         run: |
@@ -96,7 +99,10 @@ jobs:
         working-directory: desktop
         env:
           GOARCH: ${{ matrix.arch }}
-        run: ~/go/bin/wails build -platform darwin/${{ matrix.arch }}
+        run: |
+          VERSION="${GITHUB_REF#refs/tags/}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "$GITHUB_REF" ]; then VERSION="dev"; fi
+          ~/go/bin/wails build -platform darwin/${{ matrix.arch }} -ldflags "-X main.AppVersion=$VERSION"
 
       - name: Package macOS app bundle
         run: |
@@ -143,7 +149,9 @@ jobs:
         working-directory: desktop
         run: |
           $env:PATH = "$env:USERPROFILE\go\bin;$env:PATH"
-          wails build -platform windows/amd64
+          $version = "$env:GITHUB_REF" -replace 'refs/tags/', ''
+          if (-not $version) { $version = "dev" }
+          wails build -platform windows/amd64 -ldflags "-X main.AppVersion=$version"
 
       - name: Rename and prepare artifacts
         shell: pwsh
