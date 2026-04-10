@@ -18,7 +18,7 @@
       <div class="mt-4 mb-5 relative">
         <div class="w-40 h-40 rounded-full flex items-center justify-center"
           :class="isConnected ? 'bg-primary-500/5' : 'bg-gray-800/50'">
-          <div v-if="isConnected" class="absolute inset-0 rounded-full border-2 border-primary-500/30 pulse-ring"></div>
+          <div v-if="isConnected" class="absolute inset-0 rounded-full border-2 border-primary-500/30 pulse-ring pointer-events-none"></div>
           <button @click="toggleConnection" :disabled="vpn.loading"
             class="w-32 h-32 rounded-full flex flex-col items-center justify-center transition-all duration-300 focus:outline-none"
             :class="isConnected

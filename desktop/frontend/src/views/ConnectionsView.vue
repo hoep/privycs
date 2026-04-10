@@ -99,9 +99,12 @@
           {{ activeConfig(conn)?.server_address || activeConfig(conn)?.filename }}
         </div>
 
-        <!-- Connected indicator -->
-        <div v-if="isConnected(conn.id)" class="mt-2 text-[10px] text-green-400 font-medium">
-          Connected via {{ protocolLabel(vpn.status?.active_protocol) }}
+        <!-- Connected indicator with protocol brand color -->
+        <div v-if="isConnected(conn.id)" class="mt-2 flex items-center gap-1.5">
+          <div class="w-1.5 h-1.5 rounded-full animate-pulse" :class="protocolDotColor(vpn.status?.active_protocol)"></div>
+          <span class="text-[10px] font-medium" :class="protocolTextColor(vpn.status?.active_protocol)">
+            Connected via {{ protocolLabel(vpn.status?.active_protocol) }}
+          </span>
         </div>
       </div>
     </div>
@@ -228,6 +231,24 @@ async function saveRename(id: string) {
     }
   }
   editingId.value = ''
+}
+
+function protocolTextColor(proto: string): string {
+  switch (proto) {
+    case 'wireguard': return 'text-red-400'
+    case 'openvpn': return 'text-orange-400'
+    case 'ipsec': return 'text-blue-400'
+    default: return 'text-primary-400'
+  }
+}
+
+function protocolDotColor(proto: string): string {
+  switch (proto) {
+    case 'wireguard': return 'bg-red-400'
+    case 'openvpn': return 'bg-orange-400'
+    case 'ipsec': return 'bg-blue-400'
+    default: return 'bg-primary-400'
+  }
 }
 
 function protocolBadgeActive(proto: string): string {
