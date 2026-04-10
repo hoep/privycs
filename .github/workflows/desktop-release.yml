@@ -197,26 +197,43 @@ jobs:
       - name: Install frontend dependencies
         working-directory: desktop/frontend
         run: npm ci
-      - name: Build desktop app
+      - name: Install NSIS
+        run: choco install nsis -y
+      - name: Build desktop app with NSIS installer
         working-directory: desktop
         run: |
           $env:PATH = "$env:USERPROFILE\go\bin;$env:PATH"
           $version = "$env:GITHUB_REF" -replace 'refs/tags/', ''
           if (-not $version) { $version = "dev" }
-          wails build -platform windows/amd64 -ldflags "-X main.AppVersion=$version"
-      - name: Rename and prepare artifacts
+          wails build -platform windows/amd64 -nsis -ldflags "-X main.AppVersion=$version"
+      - name: Prepare artifacts
         shell: pwsh
         run: |
-          Move-Item desktop/build/bin/privycs-vpn.exe desktop/build/bin/privycs-vpn-windows-amd64.exe
+          # Standalone exe
+          Copy-Item desktop/build/bin/privycs-vpn.exe desktop/build/bin/privycs-vpn-windows-amd64.exe
           cd desktop/build/bin
           Get-FileHash privycs-vpn-windows-amd64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  privycs-vpn-windows-amd64.exe" } | Out-File -Encoding ASCII privycs-vpn-windows-amd64.exe.sha256
-      - name: Upload artifact
+          # NSIS installer
+          $installer = Get-ChildItem -Path . -Filter "*installer.exe" -Recurse | Select-Object -First 1
+          if ($installer) {
+            Copy-Item $installer.FullName "privycs-vpn-windows-amd64-setup.exe"
+            Get-FileHash "privycs-vpn-windows-amd64-setup.exe" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  privycs-vpn-windows-amd64-setup.exe" } | Out-File -Encoding ASCII "privycs-vpn-windows-amd64-setup.exe.sha256"
+          }
+      - name: Upload standalone binary
         uses: actions/upload-artifact@v4
         with:
           name: privycs-vpn-windows-amd64
           path: |
             desktop/build/bin/privycs-vpn-windows-amd64.exe
             desktop/build/bin/privycs-vpn-windows-amd64.exe.sha256
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: privycs-vpn-windows-amd64-setup
+          path: |
+            desktop/build/bin/privycs-vpn-windows-amd64-setup.exe
+            desktop/build/bin/privycs-vpn-windows-amd64-setup.exe.sha256
+          if-no-files-found: ignore
 
   # ================================================================
   # Step 2b: Copy from previous release (if desktop/ NOT changed)
@@ -268,7 +285,8 @@ jobs:
           for asset in privycs-vpn-linux-amd64 privycs-vpn-linux-amd64.sha256 \
                        privycs-vpn-darwin-amd64.zip privycs-vpn-darwin-amd64.zip.sha256 \
                        privycs-vpn-darwin-arm64.zip privycs-vpn-darwin-arm64.zip.sha256 \
-                       privycs-vpn-windows-amd64.exe privycs-vpn-windows-amd64.exe.sha256; do
+                       privycs-vpn-windows-amd64.exe privycs-vpn-windows-amd64.exe.sha256 \
+                       privycs-vpn-windows-amd64-setup.exe privycs-vpn-windows-amd64-setup.exe.sha256; do
             echo "Copying $asset..."
             gh release download "$PREV_TAG" --pattern "$asset" --dir /tmp/desktop-artifacts --clobber 2>/dev/null || true
             if [ -f "/tmp/desktop-artifacts/$asset" ]; then
@@ -326,7 +344,9 @@ jobs:
             artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.zip \
             artifacts/privycs-vpn-darwin-arm64/privycs-vpn-darwin-arm64.zip.sha256 \
             artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe \
-            artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe.sha256; do
+            artifacts/privycs-vpn-windows-amd64/privycs-vpn-windows-amd64.exe.sha256 \
+            artifacts/privycs-vpn-windows-amd64-setup/privycs-vpn-windows-amd64-setup.exe \
+            artifacts/privycs-vpn-windows-amd64-setup/privycs-vpn-windows-amd64-setup.exe.sha256; do
             if [ -f "$file" ]; then
               echo "Uploading $(basename $file)..."
               gh release upload "$TAG" "$file" --clobber

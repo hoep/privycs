@@ -9,5 +9,12 @@
   "author": {
     "name": "Privycs",
     "email": "info@privycs.com"
+  },
+  "info": {
+    "companyName": "Privycs",
+    "productName": "Privycs VPN",
+    "productVersion": "",
+    "copyright": "Copyright 2026 Privycs",
+    "comments": "Enterprise VPN Client for WireGuard, OpenVPN, and IPSec"
   }
 }
