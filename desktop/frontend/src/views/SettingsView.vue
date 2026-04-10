@@ -81,14 +81,21 @@
       <div class="card p-4">
         <h3 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Appearance</h3>
         <div class="flex items-center justify-between">
-          <span class="text-sm text-gray-700 dark:text-gray-300">Dark Mode</span>
-          <button
-            @click="toggleTheme"
-            class="toggle"
-            :class="isDark ? 'toggle-enabled' : 'toggle-disabled'"
+          <div>
+            <span class="text-sm text-gray-700 dark:text-gray-300">Theme</span>
+            <p class="text-[10px] text-gray-500 mt-0.5">
+              {{ settings.theme === 'system' ? (systemIsDark ? 'System: Dark' : 'System: Light') : '' }}
+            </p>
+          </div>
+          <select
+            v-model="settings.theme"
+            @change="applyTheme(); saveSettings()"
+            class="input w-auto"
           >
-            <span class="toggle-knob" :class="isDark ? 'translate-x-5' : 'translate-x-0'" />
-          </button>
+            <option value="system">System Default</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
         </div>
       </div>
 
@@ -115,23 +122,38 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
 import { GetSettings, UpdateSettings } from '../../wailsjs/go/main/App'
 
 const vpn = useVpnStore()
 
-const isDark = ref(document.documentElement.classList.contains('dark'))
+// Detect OS dark mode preference
+const systemIsDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches)
+let mediaQuery: MediaQueryList | null = null
 
-function toggleTheme() {
-  isDark.value = !isDark.value
-  if (isDark.value) {
+function applyTheme() {
+  const theme = settings.value.theme || 'system'
+  let dark: boolean
+
+  if (theme === 'system') {
+    dark = systemIsDark.value
+  } else {
+    dark = theme === 'dark'
+  }
+
+  if (dark) {
     document.documentElement.classList.add('dark')
   } else {
     document.documentElement.classList.remove('dark')
   }
-  settings.value.theme = isDark.value ? 'dark' : 'light'
-  saveSettings()
+}
+
+function onSystemThemeChange(e: MediaQueryListEvent) {
+  systemIsDark.value = e.matches
+  if (settings.value.theme === 'system') {
+    applyTheme()
+  }
 }
 
 const settings = ref<any>({
@@ -140,19 +162,17 @@ const settings = ref<any>({
   minimize_to_tray: true,
   dns_override: '',
   routing_mode: 'full',
+  theme: 'system',
 })
 
 async function loadSettings() {
   try {
     settings.value = await GetSettings()
-    // Apply saved theme
-    if (settings.value.theme === 'light') {
-      document.documentElement.classList.remove('dark')
-      isDark.value = false
-    } else {
-      document.documentElement.classList.add('dark')
-      isDark.value = true
+    // Default to 'system' if not set
+    if (!settings.value.theme) {
+      settings.value.theme = 'system'
     }
+    applyTheme()
   } catch (e) {
     console.error('Failed to load settings:', e)
   }
@@ -171,5 +191,16 @@ function toggleSetting(key: string) {
   saveSettings()
 }
 
-onMounted(loadSettings)
+onMounted(() => {
+  loadSettings()
+  // Listen for OS theme changes (for "System Default" mode)
+  mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+  mediaQuery.addEventListener('change', onSystemThemeChange)
+})
+
+onUnmounted(() => {
+  if (mediaQuery) {
+    mediaQuery.removeEventListener('change', onSystemThemeChange)
+  }
+})
 </script>

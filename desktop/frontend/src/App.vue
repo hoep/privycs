@@ -64,8 +64,23 @@ function isActiveRoute(path: string) {
   return route.path === path
 }
 
-onMounted(() => {
+onMounted(async () => {
   vpn.init()
+  // Load theme from saved settings and apply immediately
+  try {
+    const { GetSettings } = await import('../wailsjs/go/main/App')
+    const settings = await GetSettings()
+    const theme = settings?.theme || 'system'
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+    const useDark = theme === 'dark' || (theme === 'system' && systemDark)
+    if (useDark) {
+      document.documentElement.classList.add('dark')
+    } else {
+      document.documentElement.classList.remove('dark')
+    }
+  } catch {
+    // Settings not available yet, keep system default
+  }
 })
 
 onUnmounted(() => {
