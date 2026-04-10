@@ -19,6 +19,7 @@ type IPSecProtocol struct {
 	connName    string
 	connectedAt time.Time
 	serverAddr  string
+	localAddr   string
 	configured  bool // true after first successful Configure()
 }
 
@@ -92,6 +93,7 @@ func (i *IPSecProtocol) Status() ProtocolStatus {
 	status := ProtocolStatus{
 		Protocol:      "ipsec",
 		ServerAddress: i.serverAddr,
+		LocalAddress:  i.localAddr,
 	}
 
 	switch runtime.GOOS {

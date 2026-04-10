@@ -18,6 +18,7 @@ type OpenVPNProtocol struct {
 	cmd         *exec.Cmd
 	connectedAt time.Time
 	serverAddr  string
+	localAddr   string
 }
 
 // NewOpenVPNProtocol creates a new OpenVPN protocol handler
@@ -153,6 +154,7 @@ func (o *OpenVPNProtocol) Status() ProtocolStatus {
 	status := ProtocolStatus{
 		Protocol:      "openvpn",
 		ServerAddress: o.serverAddr,
+		LocalAddress:  o.localAddr,
 	}
 
 	// Check if OpenVPN process is running
@@ -196,7 +198,7 @@ func (o *OpenVPNProtocol) Configure(cfg []byte) error {
 		return fmt.Errorf("failed to write OpenVPN config: %w", err)
 	}
 
-	// Extract server address for display
+	// Extract server address and local IP for display
 	for _, line := range strings.Split(string(cfg), "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "remote ") {
@@ -205,6 +207,13 @@ func (o *OpenVPNProtocol) Configure(cfg []byte) error {
 				o.serverAddr = parts[1] + ":" + parts[2]
 			} else if len(parts) == 2 {
 				o.serverAddr = parts[1]
+			}
+		}
+		// ifconfig-push or ifconfig line contains the assigned VPN IP
+		if strings.HasPrefix(line, "ifconfig ") || strings.HasPrefix(line, "ifconfig-push ") {
+			parts := strings.Fields(line)
+			if len(parts) >= 2 {
+				o.localAddr = parts[1]
 			}
 		}
 	}
