@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -117,44 +116,12 @@ func (o *OpenVPNProtocol) Down(ctx context.Context) error {
 	o.connectedAt = time.Time{}
 
 	if runtime.GOOS == "windows" {
-		// Step 1: Try management interface (no UAC needed)
-		conn, err := net.DialTimeout("tcp", "127.0.0.1:7505", 2*time.Second)
-		if err == nil {
-			conn.Write([]byte("signal SIGTERM\r\n"))
-			conn.Close()
-			log.Println("OpenVPN: sent SIGTERM via management interface")
-		} else {
-			log.Printf("OpenVPN: management interface unavailable: %v", err)
-		}
-
-		// Step 2: Wait up to 2 seconds for process to exit
-		stopped := false
-		for i := 0; i < 4; i++ {
-			time.Sleep(500 * time.Millisecond)
-			out, _ := execHidden("tasklist", "/FI", "IMAGENAME eq openvpn.exe", "/NH").CombinedOutput()
-			if !strings.Contains(string(out), "openvpn.exe") {
-				log.Println("OpenVPN: process exited after SIGTERM")
-				stopped = true
-				break
-			}
-		}
-
-		// Step 3: Force kill if still running (elevated)
-		if !stopped {
-			log.Println("OpenVPN: still running after SIGTERM, force killing...")
-			psCmd := `Stop-Process -Name openvpn -Force -ErrorAction SilentlyContinue`
-			execHiddenContext(ctx, "powershell", "-NoProfile", "-Command",
-				fmt.Sprintf("Start-Process powershell -ArgumentList '-NoProfile','-Command','%s' -Verb RunAs -Wait -WindowStyle Hidden", psCmd)).Run()
-
-			// Verify kill worked
-			time.Sleep(1 * time.Second)
-			out, _ := execHidden("tasklist", "/FI", "IMAGENAME eq openvpn.exe", "/NH").CombinedOutput()
-			if strings.Contains(string(out), "openvpn.exe") {
-				log.Println("OpenVPN: WARNING - process still running after force kill!")
-			} else {
-				log.Println("OpenVPN: process killed")
-			}
-		}
+		// Force kill OpenVPN process (elevated).
+		// Management interface SIGTERM doesn't work with DCO in OpenVPN 2.7.
+		psCmd := `Stop-Process -Name openvpn -Force -ErrorAction SilentlyContinue`
+		execHiddenContext(ctx, "powershell", "-NoProfile", "-Command",
+			fmt.Sprintf("Start-Process powershell -ArgumentList '-NoProfile','-Command','%s' -Verb RunAs -Wait -WindowStyle Hidden", psCmd)).Run()
+		log.Println("OpenVPN: process killed")
 	} else {
 		// Unix: try PID file first, then tracked process
 		pidPath := filepath.Join(appDataDir(), "openvpn.pid")

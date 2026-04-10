@@ -19,6 +19,7 @@ type IPSecProtocol struct {
 	connName    string
 	connectedAt time.Time
 	serverAddr  string
+	configured  bool // true after first successful Configure()
 }
 
 // IPSecConfig holds IPSec-specific configuration
@@ -224,13 +225,9 @@ func (i *IPSecProtocol) configureFromSSwan(cfg []byte) error {
 }
 
 func (i *IPSecProtocol) configureWindowsFromSSwan(profile *sswanProfile) error {
-	// Check if the VPN connection already exists — skip re-import
-	checkCmd := fmt.Sprintf(
-		`(Get-VpnConnection -Name '%s' -ErrorAction SilentlyContinue).ServerAddress`,
-		i.connName)
-	out, err := execHidden("powershell", "-NoProfile", "-Command", checkCmd).CombinedOutput()
-	if err == nil && strings.TrimSpace(string(out)) == profile.Remote.Addr {
-		log.Printf("IPSec connection '%s' already configured for %s, skipping import", i.connName, profile.Remote.Addr)
+	// Skip if already configured in this session
+	if i.configured && i.serverAddr == profile.Remote.Addr {
+		log.Printf("IPSec: '%s' already configured (cached), skipping", i.connName)
 		return nil
 	}
 
@@ -283,6 +280,7 @@ Write-Host 'VPN connection created: %s -> %s'
 		return fmt.Errorf("failed to configure IPSec on Windows: %s: %w", string(setupOut), setupErr)
 	}
 
+	i.configured = true
 	log.Printf("Windows IKEv2 VPN connection created: %s -> %s", i.connName, profile.Remote.Addr)
 	return nil
 }
@@ -433,13 +431,8 @@ func (i *IPSecProtocol) downMacOS(ctx context.Context) error {
 // ============================================================================
 
 func (i *IPSecProtocol) configureWindows(cfg *IPSecConfig) error {
-	// Check if already configured
-	checkCmd := fmt.Sprintf(
-		`(Get-VpnConnection -Name '%s' -ErrorAction SilentlyContinue).ServerAddress`,
-		cfg.ConnectionName)
-	out, err := execHidden("powershell", "-NoProfile", "-Command", checkCmd).CombinedOutput()
-	if err == nil && strings.TrimSpace(string(out)) == cfg.RemoteAddress {
-		log.Printf("IPSec connection '%s' already exists, skipping", cfg.ConnectionName)
+	if i.configured && i.serverAddr == cfg.RemoteAddress {
+		log.Printf("IPSec: '%s' already configured (cached), skipping", cfg.ConnectionName)
 		return nil
 	}
 
@@ -447,10 +440,11 @@ func (i *IPSecProtocol) configureWindows(cfg *IPSecConfig) error {
 		`Add-VpnConnection -Name '%s' -ServerAddress '%s' -TunnelType IKEv2 -AuthenticationMethod MachineCertificate -EncryptionLevel Required -Force`,
 		cfg.ConnectionName, cfg.RemoteAddress)
 
-	out, err = execHidden("powershell", "-Command", psScript).CombinedOutput()
+	out, err := execHidden("powershell", "-Command", psScript).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to create VPN connection: %s: %w", string(out), err)
 	}
+	i.configured = true
 	log.Printf("Windows IKEv2 connection created: %s", cfg.ConnectionName)
 	return nil
 }
