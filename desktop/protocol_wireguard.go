@@ -169,14 +169,14 @@ func (w *WireGuardProtocol) downUnix(ctx context.Context) error {
 // ============================================================================
 
 func (w *WireGuardProtocol) upWindows(ctx context.Context) error {
-	// Find wireguard.exe path
 	wgExe := findWireGuardExe()
 	if wgExe == "" {
 		return fmt.Errorf("wireguard.exe not found")
 	}
 
+	log.Printf("Starting WireGuard tunnel %s via %s", w.ifaceName, wgExe)
+
 	// wireguard.exe /installtunnelservice requires admin privileges.
-	// Use PowerShell Start-Process -Verb RunAs to trigger UAC elevation.
 	psScript := fmt.Sprintf(
 		`Start-Process -FilePath '%s' -ArgumentList '/installtunnelservice',('%s') -Verb RunAs -Wait -WindowStyle Hidden`,
 		wgExe, w.confPath,
@@ -184,30 +184,59 @@ func (w *WireGuardProtocol) upWindows(ctx context.Context) error {
 	cmd := execHiddenContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", psScript)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
+		log.Printf("WireGuard start failed: %s", string(out))
 		return fmt.Errorf("wireguard start failed: %s: %w", string(out), err)
 	}
 
+	// Wait for the Windows service to actually start (takes 1-3 seconds)
+	svcName := "WireGuardTunnel$" + w.ifaceName
+	log.Printf("Waiting for service %s to start...", svcName)
+	for i := 0; i < 15; i++ {
+		time.Sleep(500 * time.Millisecond)
+		svcOut, svcErr := execHidden("sc", "query", svcName).CombinedOutput()
+		if svcErr == nil && strings.Contains(string(svcOut), "RUNNING") {
+			log.Printf("Service %s is running", svcName)
+			w.connectedAt = time.Now()
+			return nil
+		}
+	}
+
+	// Service installed but may not be running yet — still count as success
 	w.connectedAt = time.Now()
-	log.Printf("WireGuard connected on Windows (elevated)")
+	log.Printf("WireGuard tunnel service installed (may still be starting)")
 	return nil
 }
 
 func (w *WireGuardProtocol) downWindows(ctx context.Context) error {
 	wgExe := findWireGuardExe()
 	if wgExe == "" {
-		return nil
+		return fmt.Errorf("wireguard.exe not found")
 	}
 
-	// Uninstall also needs elevation
+	log.Printf("Stopping WireGuard tunnel %s", w.ifaceName)
+
 	psScript := fmt.Sprintf(
 		`Start-Process -FilePath '%s' -ArgumentList '/uninstalltunnelservice',('%s') -Verb RunAs -Wait -WindowStyle Hidden`,
 		wgExe, w.ifaceName,
 	)
 	cmd := execHiddenContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", psScript)
-	cmd.Run()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("WireGuard uninstall output: %s, error: %v", string(out), err)
+	}
+
+	// Wait for service to stop
+	svcName := "WireGuardTunnel$" + w.ifaceName
+	for i := 0; i < 10; i++ {
+		time.Sleep(500 * time.Millisecond)
+		svcOut, _ := execHidden("sc", "query", svcName).CombinedOutput()
+		if !strings.Contains(string(svcOut), "RUNNING") {
+			break
+		}
+	}
 
 	w.connectedAt = time.Time{}
-	log.Printf("WireGuard disconnected on Windows")
+	log.Printf("WireGuard tunnel %s stopped", w.ifaceName)
 	return nil
 }
 

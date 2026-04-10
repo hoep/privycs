@@ -62,6 +62,7 @@
               ? protocolBadgeActive(pc.protocol)
               : 'bg-gray-700/50 text-gray-500 hover:text-gray-300'"
           >
+            <component :is="protocolIcon(pc.protocol)" class="w-3 h-3" />
             {{ protocolLabel(pc.protocol) }}
             <span v-if="pc.server_address" class="text-[9px] opacity-60 hidden group-hover:inline">
               {{ pc.server_address }}
@@ -79,13 +80,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, markRaw } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
 import { ListConnections, ActivateConnection, Connect, DeleteConnection } from '../../wailsjs/go/main/App'
 import {
   PlusIcon,
   DocumentTextIcon,
   TrashIcon,
+  ShieldCheckIcon,
+  LockClosedIcon,
+  GlobeAltIcon,
 } from '@heroicons/vue/24/outline'
 
 const vpn = useVpnStore()
@@ -139,6 +143,15 @@ function protocolLabel(proto: string): string {
     case 'openvpn': return 'OpenVPN'
     case 'ipsec': return 'IPSec'
     default: return proto
+  }
+}
+
+function protocolIcon(proto: string) {
+  switch (proto) {
+    case 'wireguard': return markRaw(ShieldCheckIcon)
+    case 'openvpn': return markRaw(LockClosedIcon)
+    case 'ipsec': return markRaw(GlobeAltIcon)
+    default: return markRaw(ShieldCheckIcon)
   }
 }
 

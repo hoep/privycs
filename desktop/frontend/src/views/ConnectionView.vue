@@ -7,8 +7,7 @@
       </div>
       <h2 class="text-lg font-bold text-white mb-2">Welcome to Privycs VPN</h2>
       <p class="text-sm text-gray-400 mb-6">Import a VPN config to get started</p>
-      <router-link to="/add"
-        class="btn-primary px-6 py-2.5 rounded-md text-sm">
+      <router-link to="/add" class="btn-primary px-6 py-2.5 rounded-md text-sm">
         Add Connection
       </router-link>
     </div>
@@ -18,17 +17,17 @@
       <!-- Connect Button -->
       <div class="mt-4 mb-5 relative">
         <div class="w-40 h-40 rounded-full flex items-center justify-center"
-          :class="vpn.status?.connected ? 'bg-primary-500/5' : 'bg-gray-800/50'">
-          <div v-if="vpn.status?.connected" class="absolute inset-0 rounded-full border-2 border-primary-500/30 pulse-ring"></div>
+          :class="isConnected ? 'bg-primary-500/5' : 'bg-gray-800/50'">
+          <div v-if="isConnected" class="absolute inset-0 rounded-full border-2 border-primary-500/30 pulse-ring"></div>
           <button @click="toggleConnection" :disabled="vpn.loading"
             class="w-32 h-32 rounded-full flex flex-col items-center justify-center transition-all duration-300 focus:outline-none"
-            :class="vpn.status?.connected
+            :class="isConnected
               ? 'bg-gradient-to-br from-primary-500 to-primary-600 shadow-lg shadow-primary-500/25 hover:shadow-primary-500/40'
               : 'bg-gray-800 border-2 border-gray-600 hover:border-gray-500'">
             <ArrowPathIcon v-if="vpn.loading" class="w-8 h-8 text-white animate-spin" />
             <ShieldCheckIcon v-else class="w-12 h-12 transition-all"
-              :class="vpn.status?.connected ? 'text-white' : 'text-gray-500'" />
-            <span class="text-[11px] font-semibold mt-1.5" :class="vpn.status?.connected ? 'text-white/90' : 'text-gray-400'">
+              :class="isConnected ? 'text-white' : 'text-gray-500'" />
+            <span class="text-[11px] font-semibold mt-1.5" :class="isConnected ? 'text-white/90' : 'text-gray-400'">
               {{ connectionLabel }}
             </span>
           </button>
@@ -36,7 +35,7 @@
       </div>
 
       <!-- Uptime -->
-      <div v-if="vpn.status?.connected && vpn.status?.uptime" class="mb-3">
+      <div v-if="isConnected && vpn.status?.uptime" class="mb-3">
         <span class="text-lg font-mono text-white">{{ vpn.status.uptime }}</span>
       </div>
 
@@ -45,21 +44,21 @@
         <span class="text-sm font-medium text-gray-300">{{ vpn.status.connection_name }}</span>
       </div>
 
-      <!-- Protocol Switcher — shows all protocols available for this connection -->
+      <!-- Protocol Switcher with proper protocol icons and colors -->
       <div class="flex items-center gap-1.5 mb-4">
         <button
           v-for="proto in connectionProtocols"
           :key="proto"
           @click="switchProtocol(proto)"
           :disabled="vpn.loading"
-          class="px-2.5 py-1 rounded-full text-[11px] font-medium transition-all"
+          class="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all"
           :class="vpn.status?.active_protocol === proto
             ? protocolBadgeActive(proto)
             : 'bg-gray-700/50 text-gray-500 hover:text-gray-300'"
         >
+          <component :is="protocolIcon(proto)" class="w-3 h-3" />
           {{ protocolLabel(proto) }}
         </button>
-        <!-- Add more protocols button -->
         <router-link
           :to="{ path: '/add', query: { connectionId: vpn.status?.connection_id } }"
           class="px-2 py-1 rounded-full text-[11px] text-gray-600 hover:text-gray-400 bg-gray-800/30 hover:bg-gray-700/50 transition-all"
@@ -77,20 +76,20 @@
       </div>
 
       <!-- Transfer Stats -->
-      <div v-if="vpn.status?.connected" class="w-full max-w-sm grid grid-cols-2 gap-3 mb-4">
+      <div v-if="isConnected" class="w-full max-w-sm grid grid-cols-2 gap-3 mb-4">
         <div class="card p-3 text-center">
           <div class="flex items-center justify-center gap-1 mb-1">
             <ArrowDownTrayIcon class="w-3 h-3 text-green-400" />
             <span class="text-[10px] text-gray-500">Download</span>
           </div>
-          <span class="text-base font-semibold text-white">{{ formatBytes(vpn.status.bytes_rx) }}</span>
+          <span class="text-base font-semibold text-white">{{ formatBytes(vpn.status?.bytes_rx) }}</span>
         </div>
         <div class="card p-3 text-center">
           <div class="flex items-center justify-center gap-1 mb-1">
             <ArrowUpTrayIcon class="w-3 h-3 text-blue-400" />
             <span class="text-[10px] text-gray-500">Upload</span>
           </div>
-          <span class="text-base font-semibold text-white">{{ formatBytes(vpn.status.bytes_tx) }}</span>
+          <span class="text-base font-semibold text-white">{{ formatBytes(vpn.status?.bytes_tx) }}</span>
         </div>
       </div>
 
@@ -121,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, markRaw } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
 import { SwitchConnectionProtocol } from '../../wailsjs/go/main/App'
 import {
@@ -129,14 +128,20 @@ import {
   ArrowPathIcon,
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
+  LockClosedIcon,
+  GlobeAltIcon,
 } from '@heroicons/vue/24/outline'
 
 const vpn = useVpnStore()
 
-// Show welcome screen only when there are truly no connections configured
+// Robust connected state — use status from Go backend
+const isConnected = computed(() => {
+  return vpn.status?.connected === true
+})
+
 const showWelcome = computed(() => {
   if (!vpn.status) return true
-  if (vpn.status.connected) return false
+  if (isConnected.value) return false
   if (vpn.status.connection_name) return false
   if (vpn.status.connection_protocols?.length > 0) return false
   return true
@@ -144,18 +149,17 @@ const showWelcome = computed(() => {
 
 const connectionLabel = computed(() => {
   if (vpn.loading) {
-    return vpn.status?.connected ? 'Disconnecting...' : 'Connecting...'
+    return isConnected.value ? 'Disconnecting...' : 'Connecting...'
   }
-  return vpn.status?.connected ? 'Connected' : 'Connect'
+  return isConnected.value ? 'Connected' : 'Connect'
 })
 
-// Protocols available for the current connection
 const connectionProtocols = computed(() => {
   return vpn.status?.connection_protocols || []
 })
 
 async function toggleConnection() {
-  if (vpn.status?.connected) {
+  if (isConnected.value) {
     await vpn.disconnect()
   } else {
     await vpn.connect()
@@ -176,6 +180,16 @@ async function switchProtocol(proto: string) {
   }
 }
 
+// Protocol-specific icons matching the Privycs design system
+function protocolIcon(proto: string) {
+  switch (proto) {
+    case 'wireguard': return markRaw(ShieldCheckIcon)   // shield = security/speed
+    case 'openvpn': return markRaw(LockClosedIcon)      // lock = encryption
+    case 'ipsec': return markRaw(GlobeAltIcon)           // globe = enterprise/native
+    default: return markRaw(ShieldCheckIcon)
+  }
+}
+
 function protocolLabel(proto: string): string {
   switch (proto) {
     case 'wireguard': return 'WireGuard'
@@ -185,6 +199,7 @@ function protocolLabel(proto: string): string {
   }
 }
 
+// Protocol badge colors matching the Privycs web dashboard
 function protocolBadgeActive(proto: string): string {
   switch (proto) {
     case 'wireguard': return 'bg-purple-500/20 text-purple-300 ring-1 ring-purple-500/30'
@@ -194,7 +209,7 @@ function protocolBadgeActive(proto: string): string {
   }
 }
 
-function formatBytes(bytes: number): string {
+function formatBytes(bytes: number | undefined): string {
   if (!bytes || bytes === 0) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
   const i = Math.floor(Math.log(bytes) / Math.log(1024))

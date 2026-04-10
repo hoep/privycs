@@ -1,4 +1,4 @@
-//go:build windows || linux
+//go:build windows
 
 package main
 
@@ -10,17 +10,15 @@ import (
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-//go:embed build/tray-icon.png
+// Windows requires .ico format for Shell_NotifyIcon
+//
+//go:embed build/tray-icon.ico
 var trayIconBytes []byte
 
-// startTray initializes the system tray icon and menu.
-// Runs in a goroutine alongside the Wails app.
 func (a *App) startTray() {
 	systray.Run(func() {
 		a.onTrayReady()
-	}, func() {
-		// cleanup on tray exit
-	})
+	}, func() {})
 }
 
 func (a *App) onTrayReady() {
@@ -38,12 +36,6 @@ func (a *App) onTrayReady() {
 
 	go func() {
 		for {
-			select {
-			case <-a.stopStats:
-				return
-			default:
-			}
-
 			if a.connected {
 				mConnect.Hide()
 				mDisconnect.Show()
@@ -64,14 +56,10 @@ func (a *App) onTrayReady() {
 				}
 			case <-mConnect.ClickedCh:
 				log.Println("Tray: Connect")
-				go func() {
-					a.Connect("")
-				}()
+				go func() { a.Connect("") }()
 			case <-mDisconnect.ClickedCh:
 				log.Println("Tray: Disconnect")
-				go func() {
-					a.Disconnect()
-				}()
+				go func() { a.Disconnect() }()
 			case <-mQuit.ClickedCh:
 				log.Println("Tray: Quit")
 				systray.Quit()
