@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -104,18 +105,35 @@ func (o *OpenVPNProtocol) Status() ProtocolStatus {
 		ServerAddress: o.serverAddr,
 	}
 
-	pidPath := filepath.Join(appDataDir(), "openvpn.pid")
-	pidData, err := os.ReadFile(pidPath)
-	if err == nil {
-		var pid int
-		if _, err := fmt.Sscan(strings.TrimSpace(string(pidData)), &pid); err == nil && pid > 0 {
-			if proc, err := os.FindProcess(pid); err == nil {
-				if proc.Signal(nil) == nil {
-					status.Connected = true
-					status.ConnectedAt = o.connectedAt.Format(time.RFC3339)
+	// Check if OpenVPN process is running
+	if runtime.GOOS == "windows" {
+		// On Windows, proc.Signal(nil) doesn't work. Use tasklist instead.
+		out, err := execHidden("tasklist", "/FI", "IMAGENAME eq openvpn.exe", "/NH").CombinedOutput()
+		if err == nil && strings.Contains(string(out), "openvpn.exe") {
+			status.Connected = true
+			status.ConnectedAt = o.connectedAt.Format(time.RFC3339)
+		}
+	} else {
+		// On Unix, check PID file + signal
+		pidPath := filepath.Join(appDataDir(), "openvpn.pid")
+		pidData, err := os.ReadFile(pidPath)
+		if err == nil {
+			var pid int
+			if _, err := fmt.Sscan(strings.TrimSpace(string(pidData)), &pid); err == nil && pid > 0 {
+				if proc, err := os.FindProcess(pid); err == nil {
+					if proc.Signal(nil) == nil {
+						status.Connected = true
+						status.ConnectedAt = o.connectedAt.Format(time.RFC3339)
+					}
 				}
 			}
 		}
+	}
+
+	// Fallback: trust connectedAt if set
+	if !status.Connected && !o.connectedAt.IsZero() {
+		status.Connected = true
+		status.ConnectedAt = o.connectedAt.Format(time.RFC3339)
 	}
 
 	return status

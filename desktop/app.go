@@ -57,15 +57,22 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 
-	// Set up file logging so GetLogs() has content to return
+	// Set up file logging — write to file always, stderr if available
 	logPath := filepath.Join(appDataDir(), "privycs-vpn.log")
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if err == nil {
-		// Write to both stderr and the log file
-		multiWriter := io.MultiWriter(os.Stderr, logFile)
-		log.SetOutput(multiWriter)
-		log.SetFlags(log.Ldate | log.Ltime)
+		// On Windows GUI apps, stderr may not be available
+		// Always write to log file; try stderr as bonus
+		writers := []io.Writer{logFile}
+		if os.Stderr != nil {
+			writers = append(writers, os.Stderr)
+		}
+		log.SetOutput(io.MultiWriter(writers...))
+	} else {
+		// Fallback: try to log the error itself
+		fmt.Fprintf(os.Stderr, "Failed to open log file %s: %v\n", logPath, err)
 	}
+	log.SetFlags(log.Ldate | log.Ltime)
 
 	log.Println("Privycs VPN starting...")
 
@@ -211,7 +218,17 @@ func (a *App) Status() *StatusResponse {
 
 	if proto, ok := a.protocols[a.activeProtocol]; ok {
 		status := proto.Status()
-		resp.Connected = status.Connected
+		// Trust a.connected as the primary source of truth.
+		// Only let proto.Status() set connected=true (auto-detect running tunnel),
+		// never let it override a.connected=false (we might be mid-disconnect).
+		if status.Connected && !a.connected {
+			// Tunnel running but app doesn't know — auto-detect (e.g. after restart)
+			a.connected = true
+			if a.connectedAt.IsZero() {
+				a.connectedAt = time.Now()
+			}
+		}
+		resp.Connected = a.connected
 		resp.ServerAddress = status.ServerAddress
 		resp.LocalAddress = status.LocalAddress
 		resp.BytesRx = status.BytesRx
@@ -313,13 +330,18 @@ func (a *App) disconnectInternal() error {
 		return nil
 	}
 
-	log.Printf("Disconnecting %s...", a.activeProtocol)
-	if err := proto.Down(a.ctx); err != nil {
-		return fmt.Errorf("disconnect failed: %w", err)
-	}
-
+	// Set disconnected FIRST so the status emitter doesn't flip it back
+	// to connected while proto.Down() is running (UAC prompt on Windows)
+	wasConnected := a.connected
 	a.connected = false
 	a.connectedAt = time.Time{}
+
+	// Always try to tear down — the tunnel might be running even if
+	// a.connected was false (e.g. after app restart)
+	log.Printf("Disconnecting %s (was_connected=%v)...", a.activeProtocol, wasConnected)
+	if err := proto.Down(a.ctx); err != nil {
+		log.Printf("Disconnect error (non-fatal): %v", err)
+	}
 
 	if a.killSwitch.IsEnabled() {
 		a.killSwitch.Deactivate()

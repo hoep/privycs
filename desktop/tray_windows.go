@@ -5,13 +5,12 @@ package main
 import (
 	_ "embed"
 	"log"
+	"time"
 
 	"github.com/getlantern/systray"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Windows requires .ico format for Shell_NotifyIcon
-//
 //go:embed build/tray-icon.ico
 var trayIconBytes []byte
 
@@ -34,18 +33,31 @@ func (a *App) onTrayReady() {
 	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("Quit", "Quit Privycs VPN")
 
+	// Periodically update menu items based on connection state
+	ticker := time.NewTicker(2 * time.Second)
 	go func() {
 		for {
-			if a.connected {
-				mConnect.Hide()
-				mDisconnect.Show()
-				systray.SetTooltip("Privycs VPN - Connected")
-			} else {
-				mConnect.Show()
-				mDisconnect.Hide()
-				systray.SetTooltip("Privycs VPN - Disconnected")
+			select {
+			case <-ticker.C:
+				if a.connected {
+					mConnect.Hide()
+					mDisconnect.Show()
+					systray.SetTooltip("Privycs VPN - Connected")
+				} else {
+					mConnect.Show()
+					mDisconnect.Hide()
+					systray.SetTooltip("Privycs VPN - Disconnected")
+				}
+			case <-a.stopStats:
+				ticker.Stop()
+				return
 			}
+		}
+	}()
 
+	// Handle menu clicks
+	go func() {
+		for {
 			select {
 			case <-mShow.ClickedCh:
 				log.Println("Tray: Show window")
@@ -62,16 +74,14 @@ func (a *App) onTrayReady() {
 				go func() { a.Disconnect() }()
 			case <-mQuit.ClickedCh:
 				log.Println("Tray: Quit requested")
-				// Disconnect tunnel directly (avoid Lock issues)
 				if a.connected {
-					log.Println("Tray: Disconnecting tunnel before quit...")
+					log.Println("Tray: Disconnecting tunnel...")
 					if proto, ok := a.protocols[a.activeProtocol]; ok {
 						proto.Down(a.ctx)
 					}
 					a.connected = false
 				}
 				a.forceQuit = true
-				log.Println("Tray: Shutting down...")
 				systray.Quit()
 				if a.ctx != nil {
 					wailsRuntime.Quit(a.ctx)

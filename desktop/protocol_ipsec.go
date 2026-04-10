@@ -107,12 +107,37 @@ func (i *IPSecProtocol) Status() ProtocolStatus {
 			status.ConnectedAt = i.connectedAt.Format(time.RFC3339)
 		}
 	case "windows":
-		out, err := execHidden("powershell", "-Command",
-			fmt.Sprintf("(Get-VpnConnection -Name '%s').ConnectionStatus", i.connName)).CombinedOutput()
+		// Check connection status AND get traffic stats in one PowerShell call
+		psCmd := fmt.Sprintf(
+			`$vpn = Get-VpnConnection -Name '%s' -ErrorAction SilentlyContinue; `+
+				`if ($vpn) { $vpn.ConnectionStatus } else { 'NotFound' }`,
+			i.connName)
+		out, err := execHidden("powershell", "-NoProfile", "-Command", psCmd).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "Connected") {
 			status.Connected = true
 			status.ConnectedAt = i.connectedAt.Format(time.RFC3339)
+			// Get traffic stats from network adapter
+			statsCmd := fmt.Sprintf(
+				`Get-NetAdapterStatistics -ErrorAction SilentlyContinue | `+
+					`Where-Object { $_.InterfaceDescription -like '*VPN*' -or $_.Name -like '*%s*' } | `+
+					`Select-Object -First 1 | `+
+					`ForEach-Object { "$($_.ReceivedBytes) $($_.SentBytes)" }`,
+				i.connName)
+			statsOut, statsErr := execHidden("powershell", "-NoProfile", "-Command", statsCmd).CombinedOutput()
+			if statsErr == nil {
+				parts := strings.Fields(strings.TrimSpace(string(statsOut)))
+				if len(parts) >= 2 {
+					fmt.Sscan(parts[0], &status.BytesRx)
+					fmt.Sscan(parts[1], &status.BytesTx)
+				}
+			}
 		}
+	}
+
+	// Use connectedAt if we know we connected but proto check was slow
+	if !status.Connected && !i.connectedAt.IsZero() {
+		status.Connected = true
+		status.ConnectedAt = i.connectedAt.Format(time.RFC3339)
 	}
 
 	return status
