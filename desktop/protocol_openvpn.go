@@ -127,9 +127,9 @@ func (o *OpenVPNProtocol) Down(ctx context.Context) error {
 			log.Printf("OpenVPN: management interface unavailable: %v", err)
 		}
 
-		// Step 2: Wait up to 5 seconds for process to exit
+		// Step 2: Wait up to 2 seconds for process to exit
 		stopped := false
-		for i := 0; i < 10; i++ {
+		for i := 0; i < 4; i++ {
 			time.Sleep(500 * time.Millisecond)
 			out, _ := execHidden("tasklist", "/FI", "IMAGENAME eq openvpn.exe", "/NH").CombinedOutput()
 			if !strings.Contains(string(out), "openvpn.exe") {
