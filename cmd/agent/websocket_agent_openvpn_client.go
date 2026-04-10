@@ -405,7 +405,8 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	if interfaceRole, ok := args["interface_role"].(string); ok && interfaceRole == "overlay_clients" {
 		ccdConfig.WriteString("# MTU reduced for overlay routing (double encapsulation)\n")
 		ccdConfig.WriteString("push \"tun-mtu 1320\"\n")
-		ccdConfig.WriteString("push \"mssfix 1280\"\n")
+		// Note: mssfix cannot be pushed in OpenVPN 2.6+ (causes "option cannot be used in this context" error)
+		// The server-side mssfix in the server.conf handles this instead.
 		logger.Info("Pushing reduced MTU (1320) for overlay client %s on %s", clientName, interfaceName)
 	}
 
