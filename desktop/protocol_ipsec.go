@@ -228,11 +228,23 @@ func (i *IPSecProtocol) configureFromSSwan(cfg []byte) error {
 }
 
 func (i *IPSecProtocol) configureWindowsFromSSwan(profile *sswanProfile) error {
+	// Check if the VPN connection already exists — skip re-import
+	checkCmd := fmt.Sprintf(
+		`(Get-VpnConnection -Name '%s' -ErrorAction SilentlyContinue).ServerAddress`,
+		i.connName)
+	out, err := execHidden("powershell", "-NoProfile", "-Command", checkCmd).CombinedOutput()
+	if err == nil && strings.TrimSpace(string(out)) == profile.Remote.Addr {
+		log.Printf("IPSec connection '%s' already configured for %s, skipping import", i.connName, profile.Remote.Addr)
+		return nil
+	}
+
 	p12Path := filepath.Join(appDataDir(), i.connName+".p12")
 	p12Password := profile.Local.P12Password
 	if p12Password == "" {
 		p12Password = "privycs"
 	}
+
+	log.Printf("IPSec: creating Windows VPN connection '%s' -> %s (first-time setup)", i.connName, profile.Remote.Addr)
 
 	// PowerShell script to:
 	// 1. Import PKCS#12 certificate bundle into Windows cert store
@@ -269,10 +281,10 @@ Write-Host 'VPN connection created: %s -> %s'
 	cmd := execHidden("powershell", "-NoProfile", "-Command",
 		fmt.Sprintf("Start-Process powershell -ArgumentList '-NoProfile','-Command','%s' -Verb RunAs -Wait -WindowStyle Hidden",
 			escapePowerShellString(psScript)))
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		log.Printf("Windows IPSec setup output: %s", string(out))
-		return fmt.Errorf("failed to configure IPSec on Windows: %s: %w", string(out), err)
+	setupOut, setupErr := cmd.CombinedOutput()
+	if setupErr != nil {
+		log.Printf("Windows IPSec setup output: %s", string(setupOut))
+		return fmt.Errorf("failed to configure IPSec on Windows: %s: %w", string(setupOut), setupErr)
 	}
 
 	log.Printf("Windows IKEv2 VPN connection created: %s -> %s", i.connName, profile.Remote.Addr)
@@ -425,11 +437,21 @@ func (i *IPSecProtocol) downMacOS(ctx context.Context) error {
 // ============================================================================
 
 func (i *IPSecProtocol) configureWindows(cfg *IPSecConfig) error {
+	// Check if already configured
+	checkCmd := fmt.Sprintf(
+		`(Get-VpnConnection -Name '%s' -ErrorAction SilentlyContinue).ServerAddress`,
+		cfg.ConnectionName)
+	out, err := execHidden("powershell", "-NoProfile", "-Command", checkCmd).CombinedOutput()
+	if err == nil && strings.TrimSpace(string(out)) == cfg.RemoteAddress {
+		log.Printf("IPSec connection '%s' already exists, skipping", cfg.ConnectionName)
+		return nil
+	}
+
 	psScript := fmt.Sprintf(
 		`Add-VpnConnection -Name '%s' -ServerAddress '%s' -TunnelType IKEv2 -AuthenticationMethod MachineCertificate -EncryptionLevel Required -Force`,
 		cfg.ConnectionName, cfg.RemoteAddress)
 
-	out, err := execHidden("powershell", "-Command", psScript).CombinedOutput()
+	out, err = execHidden("powershell", "-Command", psScript).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("failed to create VPN connection: %s: %w", string(out), err)
 	}
