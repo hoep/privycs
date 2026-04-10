@@ -213,7 +213,6 @@ func (a *App) Status() *StatusResponse {
 	// 1. Read app state quickly under lock
 	a.mu.RLock()
 	connected := a.connected
-	disconnecting := a.disconnecting
 	activeProtocol := a.activeProtocol
 	connectedAt := a.connectedAt
 	var connName, connID string
@@ -231,17 +230,12 @@ func (a *App) Status() *StatusResponse {
 		protoStatus = proto.Status()
 	}
 
-	// 3. Auto-detect running tunnel (only on startup, not during disconnect)
-	if protoStatus.Connected && !connected && !disconnecting {
-		a.mu.Lock()
-		a.connected = true
-		if a.connectedAt.IsZero() {
-			a.connectedAt = time.Now()
-		}
-		connected = true
-		connectedAt = a.connectedAt
-		a.mu.Unlock()
-	}
+	// No auto-detection here. a.connected is managed exclusively by:
+	// - startup() for detecting tunnels running from a previous session
+	// - Connect() when user explicitly connects
+	// - disconnectInternal() when user explicitly disconnects
+	// Running auto-detect in the poll loop caused disconnect to "reconnect"
+	// because the process was still briefly visible after SIGTERM.
 
 	// 4. Build response
 	resp := &StatusResponse{
