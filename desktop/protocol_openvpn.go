@@ -38,13 +38,35 @@ func (o *OpenVPNProtocol) SetTunnelName(name string) {
 func (o *OpenVPNProtocol) Name() string { return "openvpn" }
 
 func (o *OpenVPNProtocol) IsAvailable() bool {
-	_, err := exec.LookPath("openvpn")
-	return err == nil
+	return findOpenVPNExe() != ""
+}
+
+// findOpenVPNExe locates the OpenVPN executable
+func findOpenVPNExe() string {
+	// Check PATH first
+	if p, err := exec.LookPath("openvpn"); err == nil {
+		return p
+	}
+	if runtime.GOOS == "windows" {
+		// Standard Windows install paths
+		paths := []string{
+			`C:\Program Files\OpenVPN\bin\openvpn.exe`,
+			`C:\Program Files (x86)\OpenVPN\bin\openvpn.exe`,
+			`C:\Program Files\OpenVPN Connect\openvpn.exe`,
+		}
+		for _, p := range paths {
+			if _, err := os.Stat(p); err == nil {
+				return p
+			}
+		}
+	}
+	return ""
 }
 
 func (o *OpenVPNProtocol) Up(ctx context.Context) error {
-	if !o.IsAvailable() {
-		return fmt.Errorf("openvpn binary not found in PATH")
+	ovpnExe := findOpenVPNExe()
+	if ovpnExe == "" {
+		return fmt.Errorf("openvpn not found — install OpenVPN from https://openvpn.net/community-downloads/")
 	}
 
 	if _, err := os.Stat(o.configPath); os.IsNotExist(err) {
@@ -54,20 +76,31 @@ func (o *OpenVPNProtocol) Up(ctx context.Context) error {
 	logPath := filepath.Join(appDataDir(), "openvpn.log")
 	pidPath := filepath.Join(appDataDir(), "openvpn.pid")
 
-	o.cmd = execHiddenContext(ctx, "sudo", "openvpn",
-		"--config", o.configPath,
-		"--daemon",
-		"--log", logPath,
-		"--writepid", pidPath,
-		"--management", "127.0.0.1", "7505",
-	)
+	log.Printf("Starting OpenVPN via %s", ovpnExe)
+
+	if runtime.GOOS == "windows" {
+		// Windows: run elevated via Start-Process -Verb RunAs
+		psCmd := fmt.Sprintf(
+			"Start-Process -FilePath '%s' -ArgumentList '--config','%s','--log','%s','--management','127.0.0.1','7505' -Verb RunAs -WindowStyle Hidden",
+			ovpnExe, o.configPath, logPath)
+		o.cmd = execHiddenContext(ctx, "powershell", "-NoProfile", "-Command", psCmd)
+	} else {
+		// Linux/macOS: use sudo
+		o.cmd = execHiddenContext(ctx, "sudo", ovpnExe,
+			"--config", o.configPath,
+			"--daemon",
+			"--log", logPath,
+			"--writepid", pidPath,
+			"--management", "127.0.0.1", "7505",
+		)
+	}
 
 	if err := o.cmd.Start(); err != nil {
 		return fmt.Errorf("failed to start openvpn: %w", err)
 	}
 
 	o.connectedAt = time.Now()
-	log.Printf("OpenVPN started (pid: %d)", o.cmd.Process.Pid)
+	log.Printf("OpenVPN started")
 	return nil
 }
 
