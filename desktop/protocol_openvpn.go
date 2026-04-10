@@ -80,8 +80,11 @@ func (o *OpenVPNProtocol) Up(ctx context.Context) error {
 
 	if runtime.GOOS == "windows" {
 		// Windows: run elevated via Start-Process -Verb RunAs
+		// --disable-dco: OpenVPN DCO on Windows has a bug where it duplicates
+		// the DNS set/add netsh commands, causing "command failed" and exit.
+		// Disabling DCO forces wintun/tap-windows6 which works correctly.
 		psCmd := fmt.Sprintf(
-			"Start-Process -FilePath '%s' -ArgumentList '--config','%s','--log','%s','--management','127.0.0.1','7505' -Verb RunAs -WindowStyle Hidden",
+			"Start-Process -FilePath '%s' -ArgumentList '--config','%s','--log','%s','--management','127.0.0.1','7505','--disable-dco' -Verb RunAs -WindowStyle Hidden",
 			ovpnExe, o.configPath, logPath)
 		o.cmd = execHiddenContext(ctx, "powershell", "-NoProfile", "-Command", psCmd)
 	} else {
