@@ -11,34 +11,41 @@
     <div v-if="connections.length === 0" class="text-center mt-12">
       <DocumentTextIcon class="w-12 h-12 mx-auto text-gray-600 mb-3" />
       <p class="text-sm text-gray-400 mb-4">No saved connections</p>
-      <router-link to="/add"
-        class="btn-primary px-4 py-2 text-xs">
+      <router-link to="/add" class="btn-primary px-4 py-2 text-xs">
         Import Config
       </router-link>
     </div>
 
     <div v-else class="space-y-3">
+      <!-- Connection Card — click anywhere to SELECT (not connect) -->
       <div
         v-for="conn in connections"
         :key="conn.id"
-        class="card p-4 transition-all border-2"
-        :class="isActive(conn.id) ? 'border-primary-500/30' : 'border-transparent'"
+        @click="selectConnection(conn.id)"
+        class="card p-4 transition-all border-2 cursor-pointer"
+        :class="isSelected(conn.id)
+          ? 'border-primary-500 bg-primary-500/5'
+          : 'border-transparent hover:border-gray-600'"
       >
-        <!-- Header: name + status + actions -->
+        <!-- Header: status dot + name + actions -->
         <div class="flex items-center justify-between mb-2">
           <div class="flex items-center gap-2 min-w-0">
+            <!-- Status dot -->
             <div class="w-2 h-2 rounded-full flex-shrink-0"
-              :class="isActive(conn.id) && vpn.status?.connected ? 'bg-green-400' : 'bg-gray-600'">
+              :class="isConnected(conn.id) ? 'bg-green-400 animate-pulse' : isSelected(conn.id) ? 'bg-primary-400' : 'bg-gray-600'">
             </div>
+            <!-- Name (editable) -->
             <h3
               v-if="editingId !== conn.id"
-              @dblclick="startRename(conn)"
-              class="text-sm font-medium text-white truncate cursor-pointer"
+              @dblclick.stop="startRename(conn)"
+              class="text-sm font-medium truncate"
+              :class="isSelected(conn.id) ? 'text-primary-300' : 'text-white'"
               title="Double-click to rename"
             >{{ conn.name }}</h3>
             <input
               v-else
               v-model="editName"
+              @click.stop
               @blur="saveRename(conn.id)"
               @keyup.enter="saveRename(conn.id)"
               @keyup.escape="editingId = ''"
@@ -46,54 +53,55 @@
               ref="renameInput"
             />
           </div>
-          <div class="flex items-center gap-1.5 flex-shrink-0">
+          <div class="flex items-center gap-1.5 flex-shrink-0" @click.stop>
             <button
               @click="startRename(conn)"
               class="p-1 text-gray-500 hover:text-primary-400 transition-colors"
-              title="Rename connection"
+              title="Rename"
             >
               <PencilIcon class="w-3.5 h-3.5" />
             </button>
-            <!-- Add protocol button -->
             <router-link
               :to="{ path: '/add', query: { connectionId: conn.id } }"
               class="p-1 text-gray-500 hover:text-primary-400 transition-colors"
-              title="Add protocol config"
+              title="Add protocol"
             >
               <PlusIcon class="w-3.5 h-3.5" />
             </router-link>
             <button
               @click="remove(conn.id)"
               class="p-1 text-gray-500 hover:text-red-400 transition-colors"
-              title="Delete connection"
+              title="Delete"
             >
               <TrashIcon class="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        <!-- Protocol badges — click to connect with that protocol -->
-        <div class="flex flex-wrap gap-1.5 mb-2">
+        <!-- Protocol badges — click to SELECT protocol (not connect) -->
+        <div class="flex flex-wrap gap-1.5 mb-2" @click.stop>
           <button
             v-for="pc in conn.protocols"
             :key="pc.protocol"
-            @click="connectWith(conn.id, pc.protocol)"
-            class="group flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium transition-all"
-            :class="isActiveProtocol(conn.id, pc.protocol)
+            @click="selectProtocol(conn.id, pc.protocol)"
+            class="group flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-medium transition-all"
+            :class="isSelectedProtocol(conn.id, pc.protocol)
               ? protocolBadgeActive(pc.protocol)
-              : 'bg-gray-700/50 text-gray-500 hover:text-gray-300'"
+              : 'bg-gray-700/50 text-gray-500 hover:text-gray-300 hover:bg-gray-700'"
           >
             <ProtocolIcon :protocol="pc.protocol" size="xs" />
             {{ protocolLabel(pc.protocol) }}
-            <span v-if="pc.server_address" class="text-[9px] opacity-60 hidden group-hover:inline">
-              {{ pc.server_address }}
-            </span>
           </button>
         </div>
 
-        <!-- Active protocol server info -->
+        <!-- Server info -->
         <div v-if="activeConfig(conn)" class="text-[11px] text-gray-500">
           {{ activeConfig(conn)?.server_address || activeConfig(conn)?.filename }}
+        </div>
+
+        <!-- Connected indicator -->
+        <div v-if="isConnected(conn.id)" class="mt-2 text-[10px] text-green-400 font-medium">
+          Connected via {{ protocolLabel(vpn.status?.active_protocol) }}
         </div>
       </div>
     </div>
@@ -102,8 +110,9 @@
 
 <script setup lang="ts">
 import { ref, nextTick, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useVpnStore } from '@/stores/vpn'
-import { ListConnections, ActivateConnection, Connect, DeleteConnection, RenameConnection } from '../../wailsjs/go/main/App'
+import { ListConnections, ActivateConnection, DeleteConnection, RenameConnection } from '../../wailsjs/go/main/App'
 import ProtocolIcon from '@/components/ProtocolIcon.vue'
 import {
   PlusIcon,
@@ -112,6 +121,7 @@ import {
   TrashIcon,
 } from '@heroicons/vue/24/outline'
 
+const router = useRouter()
 const vpn = useVpnStore()
 const connections = ref<any[]>([])
 const editingId = ref('')
@@ -126,12 +136,19 @@ async function loadConnections() {
   }
 }
 
-function isActive(id: string): boolean {
+// Selected = this connection is chosen (shown on Connect screen)
+function isSelected(id: string): boolean {
   return vpn.status?.connection_id === id
 }
 
-function isActiveProtocol(connId: string, protocol: string): boolean {
-  return isActive(connId) && vpn.status?.active_protocol === protocol
+// Connected = this connection is selected AND tunnel is running
+function isConnected(id: string): boolean {
+  return isSelected(id) && vpn.status?.connected === true
+}
+
+// Selected protocol within a connection
+function isSelectedProtocol(connId: string, protocol: string): boolean {
+  return isSelected(connId) && vpn.status?.active_protocol === protocol
 }
 
 function activeConfig(conn: any): any {
@@ -139,14 +156,33 @@ function activeConfig(conn: any): any {
   return conn.protocols.find((p: any) => p.protocol === conn.active_protocol) || conn.protocols[0]
 }
 
-async function connectWith(connId: string, protocol: string) {
+// SELECT a connection (activate it, but don't connect)
+async function selectConnection(connId: string) {
+  if (isSelected(connId)) {
+    // Already selected — go to Connect screen
+    router.push('/connection')
+    return
+  }
   try {
-    await ActivateConnection(connId, protocol)
-    await Connect('')
+    // Get the connection's active protocol
+    const conn = connections.value.find(c => c.id === connId)
+    const proto = conn?.active_protocol || conn?.protocols?.[0]?.protocol || ''
+    await ActivateConnection(connId, proto)
     await vpn.fetchStatus()
     await loadConnections()
   } catch (e: any) {
-    console.error('Connect failed:', e)
+    console.error('Select failed:', e)
+  }
+}
+
+// SELECT a protocol within a connection (don't connect)
+async function selectProtocol(connId: string, protocol: string) {
+  try {
+    await ActivateConnection(connId, protocol)
+    await vpn.fetchStatus()
+    await loadConnections()
+  } catch (e: any) {
+    console.error('Select protocol failed:', e)
   }
 }
 
@@ -165,7 +201,7 @@ function protocolLabel(proto: string): string {
     case 'wireguard': return 'WireGuard'
     case 'openvpn': return 'OpenVPN'
     case 'ipsec': return 'IPSec'
-    default: return proto
+    default: return proto || ''
   }
 }
 
