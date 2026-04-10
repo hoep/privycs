@@ -1336,12 +1336,40 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 	if pushRoutesRaw.Valid && pushRoutesRaw.String != "" {
 		ccdData["push_routes"] = pushRoutesRaw.String
 	}
+
+	// For overlay_clients: if the client has no push_routes, use the interface's
+	// push_routes (server_networks). These are the networks that should be routed
+	// through the tunnel via the overlay exit.
+	if interfaceRole == "overlay_clients" {
+		if _, hasPR := ccdData["push_routes"]; !hasPR {
+			var ifacePushRoutes sql.NullString
+			_ = db.QueryRowContext(ctx, `
+				SELECT array_to_string(push_routes, ',')
+				FROM openvpn_interfaces WHERE id = $1
+			`, interfaceID).Scan(&ifacePushRoutes)
+			if ifacePushRoutes.Valid && ifacePushRoutes.String != "" {
+				ccdData["push_routes"] = ifacePushRoutes.String
+				logger.Debug("Using interface push_routes for overlay_client CCD: %s", ifacePushRoutes.String)
+			} else {
+				// No explicit routes — use 0.0.0.0/0 (full tunnel via overlay)
+				ccdData["push_routes"] = "0.0.0.0/1,128.0.0.0/1"
+				logger.Debug("Using full-tunnel routes for overlay_client CCD (no interface push_routes)")
+			}
+		}
+	}
+
 	if iroutesRaw.Valid && iroutesRaw.String != "" {
 		ccdData["iroutes"] = iroutesRaw.String
 	}
 	// Read redirect-gateway from server config (push-reset in CCD clears it)
 	if rgw := readRedirectGatewayFromConfig(interfaceName); rgw != "" {
 		ccdData["redirect_gateway"] = rgw
+	}
+	// For overlay_clients: always push redirect-gateway
+	if interfaceRole == "overlay_clients" {
+		if _, hasRGW := ccdData["redirect_gateway"]; !hasRGW {
+			ccdData["redirect_gateway"] = "redirect-gateway def1 bypass-dhcp"
+		}
 	}
 	if pushDNSRaw.Valid && pushDNSRaw.String != "" {
 		ccdData["push_dns"] = pushDNSRaw.String

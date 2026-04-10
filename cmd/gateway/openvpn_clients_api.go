@@ -398,27 +398,33 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		if len(dbReq.PushRoutes) > 0 {
 			ccdData["push_routes"] = strings.Join(dbReq.PushRoutes, ",")
 		}
+		// For overlay_clients: use interface push_routes if client has none
+		if iface.InterfaceRole == "overlay_clients" {
+			if _, hasPR := ccdData["push_routes"]; !hasPR {
+				if len(iface.PushRoutes) > 0 {
+					ccdData["push_routes"] = strings.Join(iface.PushRoutes, ",")
+				} else {
+					ccdData["push_routes"] = "0.0.0.0/1,128.0.0.0/1"
+				}
+			}
+		}
 		// Add iroutes if present
 		if len(dbReq.IRoute) > 0 {
 			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
 		}
-		// Send interface DNS servers (needed when push-reset is used for split tunneling)
-		// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
+		// Send interface DNS servers
 		resolvedCCDDNS := g.resolveOpenVPNPushDNS(r.Context(), iface.PushDNS, iface.AgentID)
 		if len(resolvedCCDDNS) > 0 {
 			ccdData["push_dns"] = strings.Join(resolvedCCDDNS, ",")
 		}
-		// Read redirect-gateway from server config (push-reset in CCD clears it)
+		// Read redirect-gateway from server config
 		if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
 			ccdData["redirect_gateway"] = rgw
 		}
-		// For overlay_clients: always push redirect-gateway so ALL client traffic
-		// goes through the tunnel. The server-side overlay routing (xfrm/namespace)
-		// handles forwarding to the assigned exit peer.
+		// For overlay_clients: always push redirect-gateway
 		if iface.InterfaceRole == "overlay_clients" {
 			if _, hasRGW := ccdData["redirect_gateway"]; !hasRGW {
 				ccdData["redirect_gateway"] = "redirect-gateway def1 bypass-dhcp"
-				log.Printf("[DEBUG] Auto-added redirect-gateway for overlay_clients interface %s", iface.InterfaceName)
 			}
 		}
 		// Pass interface_role for MTU optimization (overlay_clients need reduced MTU)
@@ -586,17 +592,27 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
 				ccdData["assigned_ip"] = *dbReq.AssignedIP
 			}
-			// Always send push_routes (even if empty) so agent can clear them
-			ccdData["push_routes"] = strings.Join(dbReq.PushRoutes, ",")
+			// Send push_routes
+			pushRoutes := strings.Join(dbReq.PushRoutes, ",")
+			if pushRoutes != "" {
+				ccdData["push_routes"] = pushRoutes
+			}
+			// For overlay_clients: use interface push_routes if client has none
+			if iface.InterfaceRole == "overlay_clients" && pushRoutes == "" {
+				if len(iface.PushRoutes) > 0 {
+					ccdData["push_routes"] = strings.Join(iface.PushRoutes, ",")
+				} else {
+					ccdData["push_routes"] = "0.0.0.0/1,128.0.0.0/1"
+				}
+			}
 			// Always send iroutes (even if empty) so agent can clear them
 			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
-			// Send interface DNS servers (needed when push-reset is used for split tunneling)
-			// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
+			// Send interface DNS servers
 			resolvedCCDUpdateDNS := g.resolveOpenVPNPushDNS(context.Background(), iface.PushDNS, iface.AgentID)
 			if len(resolvedCCDUpdateDNS) > 0 {
 				ccdData["push_dns"] = strings.Join(resolvedCCDUpdateDNS, ",")
 			}
-			// Read redirect-gateway from server config (push-reset in CCD clears it)
+			// Read redirect-gateway from server config
 			if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
 				ccdData["redirect_gateway"] = rgw
 			}
