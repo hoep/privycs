@@ -144,7 +144,7 @@
                   <div class="space-y-1.5 max-h-36 overflow-y-auto">
                     <div v-for="peer in selectedPeers" :key="peer.id" class="flex items-center justify-between rounded-md bg-background/50 px-3 py-1.5">
                       <span class="text-sm text-text truncate">{{ peer.peer_name || peer.public_key?.substring(0, 12) + '...' }}</span>
-                      <span class="text-xs text-text-tertiary font-mono ml-2 shrink-0">{{ peer.allowed_ips?.split(',')[0] || '-' }}</span>
+                      <span class="text-xs text-text-tertiary font-mono ml-2 shrink-0">{{ Array.isArray(peer.allowed_ips) ? peer.allowed_ips[0] : peer.allowed_ips?.split(',')[0] || '-' }}</span>
                     </div>
                   </div>
                 </div>
