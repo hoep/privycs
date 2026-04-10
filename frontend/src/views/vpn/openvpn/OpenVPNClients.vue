@@ -401,46 +401,46 @@
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('client_name')" class="group inline-flex">
                     Client Name
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                      <ChevronDownIcon v-if="sortColumn === 'client_name' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'client_name' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    <span class="ml-1 flex-none rounded text-text-secondary group-hover:text-text">
+                      <ChevronDownIcon v-if="sortColumn === 'client_name' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'client_name' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('interface_id')" class="group inline-flex">
                     Interface
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                      <ChevronDownIcon v-if="sortColumn === 'interface_id' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'interface_id' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    <span class="ml-1 flex-none rounded text-text-secondary group-hover:text-text">
+                      <ChevronDownIcon v-if="sortColumn === 'interface_id' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'interface_id' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   IP Address
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Endpoint
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('is_connected')" class="group inline-flex">
                     Status
-                    <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
-                      <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-5 w-5" />
-                      <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-5 w-5" />
-                      <ChevronUpDownIcon v-else class="h-5 w-5 invisible group-hover:visible" />
+                    <span class="ml-1 flex-none rounded text-text-secondary group-hover:text-text">
+                      <ChevronDownIcon v-if="sortColumn === 'is_connected' && sortOrder === 'desc'" class="h-4 w-4" />
+                      <ChevronUpIcon v-else-if="sortColumn === 'is_connected' && sortOrder === 'asc'" class="h-4 w-4" />
+                      <ChevronUpDownIcon v-else class="h-4 w-4 invisible group-hover:visible" />
                     </span>
                   </button>
                 </th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   Certificate
                 </th>
-                <th class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th class="px-2 py-2 text-right text-xs font-medium text-text-secondary uppercase tracking-wider w-1 whitespace-nowrap">
                   Actions
                 </th>
               </tr>
@@ -448,7 +448,7 @@
             <tbody class="bg-surface divide-y divide-border">
               <tr v-for="client in paginatedClients" :key="client.id" class="hover:bg-surface-hover transition-colors">
                 <!-- Client Name with Avatar -->
-                <td class="px-6 py-4 whitespace-nowrap">
+                <td class="px-2 py-2 whitespace-nowrap">
                   <div class="flex items-center space-x-3">
                     <PeerAvatar :peer-type="client.client_type || 'other'" size="md" />
                     <div>
@@ -458,15 +458,15 @@
                   </div>
                 </td>
                 <!-- Interface -->
-                <td class="px-6 py-4 whitespace-nowrap">
+                <td class="px-2 py-2 whitespace-nowrap">
                   <div class="text-sm text-text">{{ getInterfaceName(client.interface_id) }}</div>
                 </td>
                 <!-- IP Address -->
-                <td class="px-6 py-4 whitespace-nowrap">
+                <td class="px-2 py-2 whitespace-nowrap">
                   <code class="text-sm font-mono text-text">{{ client.assigned_ip || client.virtual_address || '-' }}</code>
                 </td>
                 <!-- Endpoint with Flag -->
-                <td class="px-6 py-4 whitespace-nowrap">
+                <td class="px-2 py-2 whitespace-nowrap">
                   <div
                     v-if="client.real_address"
                     class="flex items-center space-x-2"
@@ -491,7 +491,7 @@
                   <div v-else class="text-sm text-text-secondary">-</div>
                 </td>
                 <!-- Connection Status -->
-                <td class="px-6 py-4 whitespace-nowrap">
+                <td class="px-2 py-2 whitespace-nowrap">
                   <div class="flex items-center gap-1.5">
                     <span :class="getStatusBadge(client.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset">
                       {{ client.is_connected ? 'Connected' : 'Disconnected' }}
@@ -507,7 +507,7 @@
                   </div>
                 </td>
                 <!-- Certificate Status -->
-                <td class="px-6 py-4 whitespace-nowrap">
+                <td class="px-2 py-2 whitespace-nowrap">
                   <span v-if="client.certificate_revoked" class="inline-flex items-center rounded-full bg-error-50 dark:bg-error-900/30 px-2.5 py-0.5 text-xs font-medium text-primary-700 dark:text-primary-300 ring-1 ring-inset ring-error-600/20">
                     Revoked
                   </span>
@@ -1006,7 +1006,7 @@
                       />
                     </td>
                     <!-- Exit Point Name -->
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-2 py-2 whitespace-nowrap">
                       <div class="flex items-center space-x-3">
                         <div class="w-10 h-10 bg-warning-100 dark:bg-warning-900/30 rounded-full flex items-center justify-center">
                           <GlobeAltIcon class="h-5 w-5 text-warning-600 dark:text-warning-400" />
@@ -1015,7 +1015,7 @@
                       </div>
                     </td>
                     <!-- Interface -->
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-2 py-2 whitespace-nowrap">
                       <div class="text-sm text-text">{{ exit.interface_name || 'N/A' }}</div>
                     </td>
                     <!-- Endpoint (Flag + IP:port with tooltip) -->
@@ -1035,7 +1035,7 @@
                       </div>
                     </td>
                     <!-- Status -->
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-2 py-2 whitespace-nowrap">
                       <div class="flex items-center gap-2">
                         <span :class="[
                           exit.is_active
@@ -1530,18 +1530,18 @@
                     :key="entry.id"
                     class="hover:bg-surface-hover transition-colors"
                   >
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-2 py-2 whitespace-nowrap">
                       <div class="flex flex-col">
                         <span class="text-sm font-medium text-text">{{ formatHistoryDate(entry.created_at) }}</span>
                         <span class="text-sm text-text-secondary">{{ formatHistoryTimeOnly(entry.created_at) }}</span>
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-2 py-2 whitespace-nowrap">
                       <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset" :class="getHealthChangeBadgeClass(entry)">
                         {{ formatHealthChangeLabel(entry) }}
                       </span>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-2 py-2 whitespace-nowrap">
                       <div class="flex items-center space-x-2">
                         <FlagIcon v-if="entry.exit_country" :country-code="entry.exit_country" size="lg" :show-tooltip="true" />
                         <div class="flex flex-col">
@@ -1550,12 +1550,12 @@
                         </div>
                       </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-2 py-2 whitespace-nowrap">
                       <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset" :class="getTriggerBadgeClass(entry.trigger_reason)">
                         {{ formatTrigger(entry.trigger_reason) }}
                       </span>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
+                    <td class="px-2 py-2 whitespace-nowrap">
                       <div v-if="entry.latency_ms && entry.latency_ms > 0" class="flex items-center gap-1.5">
                         <span :class="getLatencyColorClass(entry.latency_ms)" class="text-sm font-mono">
                           {{ entry.latency_ms.toFixed(1) }} ms

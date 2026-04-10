@@ -221,20 +221,35 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		logger.Debug("SelectExit: IPSec connection %d using overlay_provider_interface_id=%d", req.ClientPeerID, serverInterfaceID)
 
 		// Upsert the routing rule for IPSec connection
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
-			VALUES ($1, $2, $3, $4, 'ipsec', true)
-			ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
-			DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, server_interface_id = $1, updated_at = NOW()
-		`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+		// Use different columns based on exit protocol
+		exitProtocol := exit.ExitProtocol
+		if exitProtocol == "" {
+			exitProtocol = "wireguard"
+		}
+
+		if exitProtocol == "openvpn" {
+			_, err = db.ExecContext(ctx, `
+				INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
+				VALUES ($1, $2, $3, $4, 'ipsec', 'openvpn', true)
+				ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
+				DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', server_interface_id = $1, updated_at = NOW()
+			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+		} else {
+			_, err = db.ExecContext(ctx, `
+				INSERT INTO peer_routing_rules (server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
+				VALUES ($1, $2, $3, $4, 'ipsec', 'wireguard', true)
+				ON CONFLICT (ipsec_connection_id) WHERE ipsec_connection_id IS NOT NULL AND enabled = true
+				DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', server_interface_id = $1, updated_at = NOW()
+			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+		}
 
 		if err != nil {
-			logger.Error("Failed to store routing rule for IPSec connection: %v", err)
+			logger.Error("Failed to store routing rule for IPSec connection (exit_protocol=%s, exit_id=%d): %v", exitProtocol, exit.ExitPeerID, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to store routing rule", nil)
 			return
 		}
 
-		logger.Info("Stored routing policy '%s' for IPSec connection %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
+		logger.Info("Stored routing policy '%s' for IPSec connection %d with %s exit %d", policy, req.ClientPeerID, exitProtocol, exit.ExitPeerID)
 
 		// Trigger routing for already-connected IPSec clients.
 		// When the user sets a routing policy AFTER the client has already connected,
@@ -278,21 +293,37 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 		logger.Debug("SelectExit: OpenVPN client %d using overlay_provider_interface_id=%d", req.ClientPeerID, serverInterfaceID)
 
 		// Upsert the routing rule for OpenVPN client
-		// Note: unique index is on (openvpn_client_id) only, not (server_interface_id, openvpn_client_id)
-		_, err = db.ExecContext(ctx, `
-			INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy, client_protocol, enabled)
-			VALUES ($1, $2, $3, $4, 'openvpn', true)
-			ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
-			DO UPDATE SET routing_provider_peer_id = $3, routing_policy = $4, server_interface_id = $1, updated_at = NOW()
-		`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+		// Use different columns based on exit protocol (cross-protocol support)
+		exitProtocol := exit.ExitProtocol
+		if exitProtocol == "" {
+			exitProtocol = "wireguard"
+		}
+
+		if exitProtocol == "openvpn" {
+			// OpenVPN client → OpenVPN exit
+			_, err = db.ExecContext(ctx, `
+				INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, openvpn_exit_id, routing_policy, client_protocol, exit_protocol, enabled)
+				VALUES ($1, $2, $3, $4, 'openvpn', 'openvpn', true)
+				ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
+				DO UPDATE SET openvpn_exit_id = $3, routing_provider_peer_id = NULL, routing_policy = $4, exit_protocol = 'openvpn', server_interface_id = $1, updated_at = NOW()
+			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+		} else {
+			// OpenVPN client → WireGuard exit
+			_, err = db.ExecContext(ctx, `
+				INSERT INTO peer_routing_rules (server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy, client_protocol, exit_protocol, enabled)
+				VALUES ($1, $2, $3, $4, 'openvpn', 'wireguard', true)
+				ON CONFLICT (openvpn_client_id) WHERE openvpn_client_id IS NOT NULL AND enabled = true
+				DO UPDATE SET routing_provider_peer_id = $3, openvpn_exit_id = NULL, routing_policy = $4, exit_protocol = 'wireguard', server_interface_id = $1, updated_at = NOW()
+			`, serverInterfaceID, req.ClientPeerID, exit.ExitPeerID, string(policy))
+		}
 
 		if err != nil {
-			logger.Error("Failed to store routing rule for OpenVPN client: %v", err)
+			logger.Error("Failed to store routing rule for OpenVPN client (exit_protocol=%s, exit_id=%d): %v", exitProtocol, exit.ExitPeerID, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to store routing rule", nil)
 			return
 		}
 
-		logger.Info("Stored routing policy '%s' for OpenVPN client %d with exit %d", policy, req.ClientPeerID, exit.ExitPeerID)
+		logger.Info("Stored routing policy '%s' for OpenVPN client %d with %s exit %d", policy, req.ClientPeerID, exitProtocol, exit.ExitPeerID)
 
 	} else {
 		// WireGuard peer: original logic
