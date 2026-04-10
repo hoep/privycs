@@ -46,6 +46,10 @@ export function RemoveProtocolFromConnection(arg1, arg2) {
   return window['go']['main']['App']['RemoveProtocolFromConnection'](arg1, arg2);
 }
 
+export function RenameConnection(arg1, arg2) {
+  return window['go']['main']['App']['RenameConnection'](arg1, arg2);
+}
+
 export function SetKillSwitch(arg1) {
   return window['go']['main']['App']['SetKillSwitch'](arg1);
 }

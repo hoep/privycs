@@ -30,9 +30,30 @@
             <div class="w-2 h-2 rounded-full flex-shrink-0"
               :class="isActive(conn.id) && vpn.status?.connected ? 'bg-green-400' : 'bg-gray-600'">
             </div>
-            <h3 class="text-sm font-medium text-white truncate">{{ conn.name }}</h3>
+            <h3
+              v-if="editingId !== conn.id"
+              @dblclick="startRename(conn)"
+              class="text-sm font-medium text-white truncate cursor-pointer"
+              title="Double-click to rename"
+            >{{ conn.name }}</h3>
+            <input
+              v-else
+              v-model="editName"
+              @blur="saveRename(conn.id)"
+              @keyup.enter="saveRename(conn.id)"
+              @keyup.escape="editingId = ''"
+              class="text-sm font-medium text-white bg-gray-700 border border-primary-500 rounded px-1 py-0 w-full focus:outline-none"
+              ref="renameInput"
+            />
           </div>
           <div class="flex items-center gap-1.5 flex-shrink-0">
+            <button
+              @click="startRename(conn)"
+              class="p-1 text-gray-500 hover:text-primary-400 transition-colors"
+              title="Rename connection"
+            >
+              <PencilIcon class="w-3.5 h-3.5" />
+            </button>
             <!-- Add protocol button -->
             <router-link
               :to="{ path: '/add', query: { connectionId: conn.id } }"
@@ -80,18 +101,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, nextTick, onMounted } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
-import { ListConnections, ActivateConnection, Connect, DeleteConnection } from '../../wailsjs/go/main/App'
+import { ListConnections, ActivateConnection, Connect, DeleteConnection, RenameConnection } from '../../wailsjs/go/main/App'
 import ProtocolIcon from '@/components/ProtocolIcon.vue'
 import {
   PlusIcon,
+  PencilIcon,
   DocumentTextIcon,
   TrashIcon,
 } from '@heroicons/vue/24/outline'
 
 const vpn = useVpnStore()
 const connections = ref<any[]>([])
+const editingId = ref('')
+const editName = ref('')
+const renameInput = ref<HTMLInputElement | null>(null)
 
 async function loadConnections() {
   try {
@@ -142,6 +167,31 @@ function protocolLabel(proto: string): string {
     case 'ipsec': return 'IPSec'
     default: return proto
   }
+}
+
+async function startRename(conn: any) {
+  editingId.value = conn.id
+  editName.value = conn.name
+  await nextTick()
+  if (renameInput.value) {
+    renameInput.value.focus()
+    renameInput.value.select()
+  }
+}
+
+async function saveRename(id: string) {
+  if (editingId.value !== id) return
+  const newName = editName.value.trim()
+  if (newName && newName !== '') {
+    try {
+      await RenameConnection(id, newName)
+      await loadConnections()
+      await vpn.fetchStatus()
+    } catch (e: any) {
+      console.error('Rename failed:', e)
+    }
+  }
+  editingId.value = ''
 }
 
 function protocolBadgeActive(proto: string): string {

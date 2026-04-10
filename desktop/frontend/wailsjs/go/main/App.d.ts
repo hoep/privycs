@@ -24,6 +24,8 @@ export function ListConnections():Promise<Array<main.SavedConnection>>;
 
 export function RemoveProtocolFromConnection(arg1:string,arg2:string):Promise<void>;
 
+export function RenameConnection(arg1:string,arg2:string):Promise<void>;
+
 export function SetKillSwitch(arg1:boolean):Promise<void>;
 
 export function SetProtocol(arg1:string):Promise<void>;

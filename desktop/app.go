@@ -35,10 +35,11 @@ type App struct {
 	settings    *AppSettings
 
 	// State
-	connected   bool
-	connectedAt time.Time
-	stopStats   chan struct{}
-	forceQuit   bool // set by tray Quit to bypass minimize-to-tray
+	connected     bool
+	disconnecting bool // true while proto.Down() is running — blocks auto-detect
+	connectedAt   time.Time
+	stopStats     chan struct{}
+	forceQuit     bool // set by tray Quit to bypass minimize-to-tray
 }
 
 // NewApp creates a new App instance
@@ -218,11 +219,10 @@ func (a *App) Status() *StatusResponse {
 
 	if proto, ok := a.protocols[a.activeProtocol]; ok {
 		status := proto.Status()
-		// Trust a.connected as the primary source of truth.
-		// Only let proto.Status() set connected=true (auto-detect running tunnel),
-		// never let it override a.connected=false (we might be mid-disconnect).
-		if status.Connected && !a.connected {
-			// Tunnel running but app doesn't know — auto-detect (e.g. after restart)
+		// Auto-detect: if tunnel is running but app doesn't know (e.g. after restart).
+		// NEVER auto-detect while disconnecting — proto.Down() may be slow (UAC)
+		// and the tunnel is still "running" until it finishes.
+		if status.Connected && !a.connected && !a.disconnecting {
 			a.connected = true
 			if a.connectedAt.IsZero() {
 				a.connectedAt = time.Now()
@@ -330,18 +330,17 @@ func (a *App) disconnectInternal() error {
 		return nil
 	}
 
-	// Set disconnected FIRST so the status emitter doesn't flip it back
-	// to connected while proto.Down() is running (UAC prompt on Windows)
-	wasConnected := a.connected
+	// Block auto-detection while disconnecting
+	a.disconnecting = true
 	a.connected = false
 	a.connectedAt = time.Time{}
 
-	// Always try to tear down — the tunnel might be running even if
-	// a.connected was false (e.g. after app restart)
-	log.Printf("Disconnecting %s (was_connected=%v)...", a.activeProtocol, wasConnected)
+	log.Printf("Disconnecting %s...", a.activeProtocol)
 	if err := proto.Down(a.ctx); err != nil {
 		log.Printf("Disconnect error (non-fatal): %v", err)
 	}
+
+	a.disconnecting = false
 
 	if a.killSwitch.IsEnabled() {
 		a.killSwitch.Deactivate()
@@ -586,6 +585,18 @@ func (a *App) SwitchConnectionProtocol(protocol string) error {
 
 	wailsRuntime.EventsEmit(a.ctx, "vpn:protocol_changed", protocol)
 	log.Printf("Switched connection %s to protocol %s", conn.Name, protocol)
+	return nil
+}
+
+// RenameConnection changes the display name of a saved connection
+func (a *App) RenameConnection(id string, newName string) error {
+	conn := a.connections.Get(id)
+	if conn == nil {
+		return fmt.Errorf("connection not found: %s", id)
+	}
+	conn.Name = newName
+	a.connections.Save()
+	log.Printf("Connection renamed to: %s", newName)
 	return nil
 }
 
