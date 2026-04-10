@@ -116,12 +116,15 @@ func (i *IPSecProtocol) Status() ProtocolStatus {
 		if err == nil && strings.Contains(string(out), "Connected") {
 			status.Connected = true
 			status.ConnectedAt = i.connectedAt.Format(time.RFC3339)
-			// Get traffic stats from network adapter
+			// Get traffic stats: Windows IKEv2 creates a RAS adapter named
+			// after the VPN connection. Try Get-NetAdapter by exact name.
 			statsCmd := fmt.Sprintf(
-				`Get-NetAdapterStatistics -ErrorAction SilentlyContinue | `+
-					`Where-Object { $_.InterfaceDescription -like '*VPN*' -or $_.Name -like '*%s*' } | `+
-					`Select-Object -First 1 | `+
-					`ForEach-Object { "$($_.ReceivedBytes) $($_.SentBytes)" }`,
+				`$a = Get-NetAdapter -Name '%s' -ErrorAction SilentlyContinue; `+
+					`if ($a) { `+
+					`  $s = $a | Get-NetAdapterStatistics -ErrorAction SilentlyContinue; `+
+					`  if ($s) { "$($s.ReceivedBytes) $($s.SentBytes)" } `+
+					`  else { "0 0" } `+
+					`} else { "0 0" }`,
 				i.connName)
 			statsOut, statsErr := execHidden("powershell", "-NoProfile", "-Command", statsCmd).CombinedOutput()
 			if statsErr == nil {
@@ -131,6 +134,8 @@ func (i *IPSecProtocol) Status() ProtocolStatus {
 					fmt.Sscan(parts[1], &status.BytesTx)
 				}
 			}
+			// Log for diagnostics
+			log.Printf("IPSec stats for %s: rx=%d tx=%d", i.connName, status.BytesRx, status.BytesTx)
 		}
 	}
 

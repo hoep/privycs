@@ -50,6 +50,10 @@ export function RenameConnection(arg1, arg2) {
   return window['go']['main']['App']['RenameConnection'](arg1, arg2);
 }
 
+export function SelectProtocol(arg1) {
+  return window['go']['main']['App']['SelectProtocol'](arg1);
+}
+
 export function SetKillSwitch(arg1) {
   return window['go']['main']['App']['SetKillSwitch'](arg1);
 }

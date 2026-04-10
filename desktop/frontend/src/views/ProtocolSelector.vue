@@ -56,6 +56,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVpnStore } from '@/stores/vpn'
+import { SelectProtocol } from '../../wailsjs/go/main/App'
 import ProtocolIcon from '@/components/ProtocolIcon.vue'
 import {
   ArrowLeftIcon,
@@ -98,7 +99,12 @@ const protocols = computed(() => {
 })
 
 async function selectProtocol(name: string) {
-  await vpn.switchProtocol(name)
+  try {
+    await SelectProtocol(name)
+    await vpn.fetchStatus()
+  } catch (e: any) {
+    console.error('Select protocol failed:', e)
+  }
   router.push('/connection')
 }
 </script>

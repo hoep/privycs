@@ -152,7 +152,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
-import { SwitchConnectionProtocol, ListConnections, ActivateConnection } from '../../wailsjs/go/main/App'
+import { SelectProtocol, ListConnections, ActivateConnection } from '../../wailsjs/go/main/App'
 import ProtocolIcon from '@/components/ProtocolIcon.vue'
 import {
   ShieldCheckIcon,
@@ -245,15 +245,11 @@ async function toggleConnection() {
 
 async function switchProtocol(proto: string) {
   if (proto === vpn.status?.active_protocol) return
-  vpn.loading = true
-  vpn.error = ''
   try {
-    await SwitchConnectionProtocol(proto)
+    await SelectProtocol(proto)
     await vpn.fetchStatus()
   } catch (e: any) {
     vpn.error = e?.toString() || 'Protocol switch failed'
-  } finally {
-    vpn.loading = false
   }
 }
 

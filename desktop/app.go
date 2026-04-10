@@ -374,6 +374,38 @@ func (a *App) disconnectInternal() error {
 // PROTOCOL METHODS
 // ============================================================================
 
+// SelectProtocol changes the selected protocol for the active connection
+// WITHOUT disconnecting or connecting. The user must press Connect to apply.
+func (a *App) SelectProtocol(protocol string) error {
+	conn := a.connections.Active()
+	if conn == nil {
+		return fmt.Errorf("no active connection")
+	}
+	if !conn.HasProtocol(protocol) {
+		return fmt.Errorf("protocol %s not available for %s", protocol, conn.Name)
+	}
+
+	a.mu.Lock()
+	conn.ActiveProtocol = protocol
+	a.activeProtocol = protocol
+	a.settings.ActiveProtocol = protocol
+	a.connections.Save()
+	SaveSettings(a.settings)
+	a.mu.Unlock()
+
+	// Configure the protocol handler so Connect() is ready
+	if cfg := conn.GetProtocol(protocol); cfg != nil {
+		if proto, ok := a.protocols[protocol]; ok {
+			setTunnelName(proto, sanitizeTunnelName(conn.Name))
+			proto.Configure([]byte(cfg.ConfigContent))
+		}
+	}
+
+	log.Printf("Selected protocol: %s for %s", protocol, conn.Name)
+	wailsRuntime.EventsEmit(a.ctx, "vpn:protocol_changed", protocol)
+	return nil
+}
+
 // SetProtocol switches the active VPN protocol (disconnects first if connected)
 func (a *App) SetProtocol(protocol string) error {
 	if _, ok := a.protocols[protocol]; !ok {
