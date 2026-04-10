@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	encoding_base64 "encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -152,14 +153,157 @@ func (i *IPSecProtocol) configureFromStruct(cfg *IPSecConfig) error {
 	}
 }
 
+// sswanProfile represents a strongSwan .sswan profile (Android format)
+type sswanProfile struct {
+	UUID   string `json:"uuid"`
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Remote struct {
+		Addr string `json:"addr"`
+		ID   string `json:"id"`
+	} `json:"remote"`
+	Local struct {
+		ID          string `json:"id"`
+		P12         string `json:"p12"`
+		P12Password string `json:"p12-password"`
+	} `json:"local"`
+	SplitTunneling []string `json:"split-tunneling"`
+	DNSServers     []string `json:"dns-servers"`
+}
+
 func (i *IPSecProtocol) configureFromSSwan(cfg []byte) error {
-	// Save raw .sswan profile to app data
-	sswanPath := filepath.Join(appDataDir(), "privycs.sswan")
-	if err := os.WriteFile(sswanPath, cfg, 0600); err != nil {
-		return fmt.Errorf("failed to save .sswan profile: %w", err)
+	var profile sswanProfile
+	if err := json.Unmarshal(cfg, &profile); err != nil {
+		return fmt.Errorf("failed to parse .sswan profile: %w", err)
 	}
-	log.Printf("IPSec .sswan profile saved to %s", sswanPath)
+
+	if profile.Remote.Addr == "" {
+		return fmt.Errorf("invalid .sswan profile: missing remote address")
+	}
+
+	if profile.Name != "" {
+		i.connName = profile.Name
+	}
+	i.serverAddr = profile.Remote.Addr
+
+	log.Printf("Parsed .sswan profile: %s -> %s", i.connName, i.serverAddr)
+
+	// Save the raw .sswan for reference
+	sswanPath := filepath.Join(appDataDir(), i.connName+".sswan")
+	os.WriteFile(sswanPath, cfg, 0600)
+
+	// Extract and save PKCS#12 bundle if present
+	if profile.Local.P12 != "" {
+		p12Path := filepath.Join(appDataDir(), i.connName+".p12")
+		p12Data, err := base64Decode(profile.Local.P12)
+		if err != nil {
+			return fmt.Errorf("failed to decode PKCS#12 from .sswan: %w", err)
+		}
+		if err := os.WriteFile(p12Path, p12Data, 0600); err != nil {
+			return fmt.Errorf("failed to write PKCS#12: %w", err)
+		}
+		log.Printf("PKCS#12 bundle saved to %s (%d bytes)", p12Path, len(p12Data))
+	}
+
+	switch runtime.GOOS {
+	case "windows":
+		return i.configureWindowsFromSSwan(&profile)
+	case "linux":
+		return i.configureLinuxFromSSwan(&profile)
+	default:
+		log.Printf("Platform %s: .sswan saved, manual configuration required", runtime.GOOS)
+		return nil
+	}
+}
+
+func (i *IPSecProtocol) configureWindowsFromSSwan(profile *sswanProfile) error {
+	p12Path := filepath.Join(appDataDir(), i.connName+".p12")
+	p12Password := profile.Local.P12Password
+	if p12Password == "" {
+		p12Password = "privycs"
+	}
+
+	// PowerShell script to:
+	// 1. Import PKCS#12 certificate bundle into Windows cert store
+	// 2. Create IKEv2 VPN connection
+	psScript := fmt.Sprintf(`
+$ErrorActionPreference = 'Stop'
+
+# Import PKCS#12 certificate (includes CA + client cert + key)
+$p12Path = '%s'
+$p12Password = ConvertTo-SecureString -String '%s' -AsPlainText -Force
+try {
+    Import-PfxCertificate -FilePath $p12Path -CertStoreLocation Cert:\LocalMachine\My -Password $p12Password -ErrorAction Stop | Out-Null
+    Write-Host 'Certificate imported to LocalMachine\My'
+} catch {
+    # Try CurrentUser if LocalMachine fails (no admin)
+    Import-PfxCertificate -FilePath $p12Path -CertStoreLocation Cert:\CurrentUser\My -Password $p12Password | Out-Null
+    Write-Host 'Certificate imported to CurrentUser\My'
+}
+
+# Remove existing VPN connection if exists
+Remove-VpnConnection -Name '%s' -Force -ErrorAction SilentlyContinue
+
+# Create IKEv2 VPN connection
+Add-VpnConnection -Name '%s' -ServerAddress '%s' -TunnelType IKEv2 -AuthenticationMethod MachineCertificate -EncryptionLevel Required -RememberCredential -Force
+Write-Host 'VPN connection created: %s -> %s'
+`,
+		p12Path, p12Password,
+		i.connName,
+		i.connName, profile.Remote.Addr,
+		i.connName, profile.Remote.Addr,
+	)
+
+	// Run elevated
+	cmd := execHidden("powershell", "-NoProfile", "-Command",
+		fmt.Sprintf("Start-Process powershell -ArgumentList '-NoProfile','-Command','%s' -Verb RunAs -Wait -WindowStyle Hidden",
+			escapePowerShellString(psScript)))
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		log.Printf("Windows IPSec setup output: %s", string(out))
+		return fmt.Errorf("failed to configure IPSec on Windows: %s: %w", string(out), err)
+	}
+
+	log.Printf("Windows IKEv2 VPN connection created: %s -> %s", i.connName, profile.Remote.Addr)
 	return nil
+}
+
+func (i *IPSecProtocol) configureLinuxFromSSwan(profile *sswanProfile) error {
+	// Convert .sswan to swanctl config
+	ipsecCfg := &IPSecConfig{
+		ConnectionName: i.connName,
+		RemoteAddress:  profile.Remote.Addr,
+		RemoteID:       profile.Remote.ID,
+		LocalID:        profile.Local.ID,
+	}
+	return i.configureLinux(ipsecCfg)
+}
+
+// escapePowerShellString escapes single quotes for nested PowerShell execution
+func escapePowerShellString(s string) string {
+	return strings.ReplaceAll(s, "'", "''")
+}
+
+// base64Decode decodes standard or URL-safe base64
+func base64Decode(s string) ([]byte, error) {
+	// Try standard base64 first
+	data, err := base64StdDecode(s)
+	if err == nil {
+		return data, nil
+	}
+	// Try URL-safe base64
+	return base64StdDecode(strings.NewReplacer("-", "+", "_", "/").Replace(s))
+}
+
+func base64StdDecode(s string) ([]byte, error) {
+	// Add padding if needed
+	switch len(s) % 4 {
+	case 2:
+		s += "=="
+	case 3:
+		s += "="
+	}
+	return encoding_base64.StdEncoding.DecodeString(s)
 }
 
 // ============================================================================
@@ -283,17 +427,22 @@ func (i *IPSecProtocol) configureWindows(cfg *IPSecConfig) error {
 }
 
 func (i *IPSecProtocol) upWindows(ctx context.Context) error {
+	log.Printf("Connecting IPSec %s via rasdial...", i.connName)
 	out, err := execHiddenContext(ctx, "rasdial", i.connName).CombinedOutput()
 	if err != nil {
+		log.Printf("rasdial failed: %s", string(out))
 		return fmt.Errorf("rasdial failed: %s: %w", string(out), err)
 	}
 	i.connectedAt = time.Now()
+	log.Printf("IPSec connected: %s", i.connName)
 	return nil
 }
 
 func (i *IPSecProtocol) downWindows(ctx context.Context) error {
+	log.Printf("Disconnecting IPSec %s...", i.connName)
 	execHiddenContext(ctx, "rasdial", i.connName, "/disconnect").Run()
 	i.connectedAt = time.Time{}
+	log.Printf("IPSec disconnected: %s", i.connName)
 	return nil
 }
 

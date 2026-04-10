@@ -62,12 +62,14 @@ func (a *App) onTrayReady() {
 				go func() { a.Disconnect() }()
 			case <-mQuit.ClickedCh:
 				log.Println("Tray: Quit requested")
-				// Disconnect tunnel before quitting
+				// Disconnect tunnel directly (avoid Lock issues)
 				if a.connected {
 					log.Println("Tray: Disconnecting tunnel before quit...")
-					a.Disconnect()
+					if proto, ok := a.protocols[a.activeProtocol]; ok {
+						proto.Down(a.ctx)
+					}
+					a.connected = false
 				}
-				// Signal the app to allow window close (bypass minimize-to-tray)
 				a.forceQuit = true
 				log.Println("Tray: Shutting down...")
 				systray.Quit()

@@ -303,7 +303,11 @@ func (a *App) Connect(protocol string) (*StatusResponse, error) {
 func (a *App) Disconnect() error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	return a.disconnectInternal()
+}
 
+// disconnectInternal tears down the tunnel without locking (caller must hold lock)
+func (a *App) disconnectInternal() error {
 	proto, ok := a.protocols[a.activeProtocol]
 	if !ok {
 		return nil
@@ -467,19 +471,22 @@ func (a *App) ListConnections() []*SavedConnection {
 
 // ActivateConnection switches to a saved connection and optionally a specific protocol
 func (a *App) ActivateConnection(id string, protocol string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
 	conn := a.connections.Get(id)
 	if conn == nil {
 		return fmt.Errorf("connection not found: %s", id)
 	}
 
-	// Disconnect current if connected
+	// Disconnect current tunnel if connected
 	if a.connected {
-		if err := a.Disconnect(); err != nil {
-			return err
+		if err := a.disconnectInternal(); err != nil {
+			log.Printf("Warning: disconnect failed during activate: %v", err)
 		}
 	}
 
-	// Select protocol: use specified, or connection's active, or first available
+	// Select protocol
 	selectedProtocol := protocol
 	if selectedProtocol == "" {
 		selectedProtocol = conn.ActiveProtocol
@@ -493,27 +500,23 @@ func (a *App) ActivateConnection(id string, protocol string) error {
 		return fmt.Errorf("protocol %s not configured for connection %s", selectedProtocol, conn.Name)
 	}
 
-	// Configure protocol handler with saved config
 	protoHandler, ok := a.protocols[selectedProtocol]
 	if !ok {
 		return fmt.Errorf("protocol handler not available: %s", selectedProtocol)
 	}
 
-	// Set tunnel name from connection name
 	setTunnelName(protoHandler, sanitizeTunnelName(conn.Name))
 
 	if err := protoHandler.Configure([]byte(cfg.ConfigContent)); err != nil {
 		return fmt.Errorf("failed to configure: %w", err)
 	}
 
-	a.mu.Lock()
 	a.connections.SetActive(id)
 	conn.ActiveProtocol = selectedProtocol
 	a.activeProtocol = selectedProtocol
 	a.settings.ActiveProtocol = selectedProtocol
 	a.connections.Save()
 	SaveSettings(a.settings)
-	a.mu.Unlock()
 
 	log.Printf("Activated connection: %s (%s)", conn.Name, selectedProtocol)
 	return nil
@@ -521,6 +524,9 @@ func (a *App) ActivateConnection(id string, protocol string) error {
 
 // SwitchConnectionProtocol switches protocol within the active connection
 func (a *App) SwitchConnectionProtocol(protocol string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
 	conn := a.connections.Active()
 	if conn == nil {
 		return fmt.Errorf("no active connection")
@@ -530,10 +536,10 @@ func (a *App) SwitchConnectionProtocol(protocol string) error {
 		return fmt.Errorf("protocol %s not configured for %s", protocol, conn.Name)
 	}
 
-	// Disconnect first if connected
+	// Disconnect current tunnel first
 	if a.connected {
-		if err := a.Disconnect(); err != nil {
-			return err
+		if err := a.disconnectInternal(); err != nil {
+			log.Printf("Warning: disconnect failed during protocol switch: %v", err)
 		}
 	}
 
@@ -550,13 +556,11 @@ func (a *App) SwitchConnectionProtocol(protocol string) error {
 		return fmt.Errorf("failed to configure: %w", err)
 	}
 
-	a.mu.Lock()
 	conn.ActiveProtocol = protocol
 	a.activeProtocol = protocol
 	a.settings.ActiveProtocol = protocol
 	a.connections.Save()
 	SaveSettings(a.settings)
-	a.mu.Unlock()
 
 	wailsRuntime.EventsEmit(a.ctx, "vpn:protocol_changed", protocol)
 	log.Printf("Switched connection %s to protocol %s", conn.Name, protocol)

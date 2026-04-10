@@ -64,7 +64,10 @@ func (a *App) onTrayReady() {
 				log.Println("Tray: Quit requested")
 				if a.connected {
 					log.Println("Tray: Disconnecting tunnel before quit...")
-					a.Disconnect()
+					if proto, ok := a.protocols[a.activeProtocol]; ok {
+						proto.Down(a.ctx)
+					}
+					a.connected = false
 				}
 				a.forceQuit = true
 				log.Println("Tray: Shutting down...")
