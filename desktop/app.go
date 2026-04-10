@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -82,9 +83,10 @@ func (a *App) startup(ctx context.Context) {
 	if conn := a.connections.Active(); conn != nil {
 		if cfg := conn.GetActiveConfig(); cfg != nil {
 			if proto, ok := a.protocols[cfg.Protocol]; ok {
+				setTunnelName(proto, sanitizeTunnelName(conn.Name))
 				proto.Configure([]byte(cfg.ConfigContent))
 				a.activeProtocol = cfg.Protocol
-				log.Printf("Restored active connection: %s (%s)", conn.Name, cfg.Protocol)
+				log.Printf("Restored active connection: %s (%s, tunnel: %s)", conn.Name, cfg.Protocol, sanitizeTunnelName(conn.Name))
 			}
 		}
 	}
@@ -377,6 +379,14 @@ func (a *App) ImportConfig(protocol string, content string, filename string, con
 		return fmt.Errorf("unsupported protocol: %s", protocol)
 	}
 
+	// Set tunnel name from connection name so each connection
+	// gets its own config file and Windows service name
+	tunnelName := sanitizeTunnelName(connectionName)
+	if tunnelName == "" {
+		tunnelName = sanitizeTunnelName(filename)
+	}
+	setTunnelName(proto, tunnelName)
+
 	// Validate config by configuring the protocol handler
 	if err := proto.Configure([]byte(content)); err != nil {
 		return fmt.Errorf("invalid config: %w", err)
@@ -466,6 +476,9 @@ func (a *App) ActivateConnection(id string, protocol string) error {
 		return fmt.Errorf("protocol handler not available: %s", selectedProtocol)
 	}
 
+	// Set tunnel name from connection name
+	setTunnelName(protoHandler, sanitizeTunnelName(conn.Name))
+
 	if err := protoHandler.Configure([]byte(cfg.ConfigContent)); err != nil {
 		return fmt.Errorf("failed to configure: %w", err)
 	}
@@ -507,6 +520,8 @@ func (a *App) SwitchConnectionProtocol(protocol string) error {
 	if !ok {
 		return fmt.Errorf("protocol handler not available: %s", protocol)
 	}
+
+	setTunnelName(protoHandler, sanitizeTunnelName(conn.Name))
 
 	if err := protoHandler.Configure([]byte(cfg.ConfigContent)); err != nil {
 		return fmt.Errorf("failed to configure: %w", err)
@@ -603,18 +618,34 @@ func (a *App) availableProtocols() []string {
 	return names
 }
 
-// statusLocked returns status while already holding the lock
+// statusLocked returns status while already holding the lock.
+// Must include all fields that the frontend needs to render correctly,
+// especially ConnectionName (controls welcome vs connection screen).
 func (a *App) statusLocked() *StatusResponse {
 	resp := &StatusResponse{
-		Connected:      a.connected,
-		ActiveProtocol: a.activeProtocol,
+		Connected:          a.connected,
+		ActiveProtocol:     a.activeProtocol,
+		AvailableProtocols: a.availableProtocols(),
+		KillSwitchEnabled:  a.killSwitch.IsEnabled(),
+		AutoConnectEnabled: a.autoConnect.IsRunning(),
 	}
 	if proto, ok := a.protocols[a.activeProtocol]; ok {
 		s := proto.Status()
+		resp.Connected = s.Connected || a.connected
 		resp.ServerAddress = s.ServerAddress
 		resp.LocalAddress = s.LocalAddress
 		resp.BytesRx = s.BytesRx
 		resp.BytesTx = s.BytesTx
+		resp.LastHandshake = s.LastHandshake
+	}
+	if a.connected && !a.connectedAt.IsZero() {
+		resp.ConnectedAt = a.connectedAt.Format(time.RFC3339)
+		resp.Uptime = formatDuration(time.Since(a.connectedAt))
+	}
+	if conn := a.connections.Active(); conn != nil {
+		resp.ConnectionName = conn.Name
+		resp.ConnectionID = conn.ID
+		resp.ConnectionProtocols = conn.AvailableProtocols()
 	}
 	return resp
 }
@@ -665,5 +696,43 @@ func protocolDescription(name string) string {
 		return "Native OS support, enterprise standard IKEv2 protocol"
 	default:
 		return ""
+	}
+}
+
+// sanitizeTunnelName converts a connection name into a safe tunnel/filename.
+// "Office VPN" -> "office-vpn", "My Server (prod)" -> "my-server-prod"
+func sanitizeTunnelName(name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	// Remove file extensions
+	for _, ext := range []string{".conf", ".ovpn", ".sswan", ".mobileconfig"} {
+		name = strings.TrimSuffix(name, ext)
+	}
+	// Replace spaces and unsafe chars with hyphens
+	var result []byte
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' {
+			result = append(result, c)
+		} else if c == ' ' || c == '.' || c == '(' || c == ')' {
+			if len(result) > 0 && result[len(result)-1] != '-' {
+				result = append(result, '-')
+			}
+		}
+	}
+	// Trim trailing hyphens
+	s := strings.TrimRight(string(result), "-")
+	if s == "" {
+		return "privycs0"
+	}
+	return s
+}
+
+// setTunnelName calls SetTunnelName on protocol handlers that support it.
+func setTunnelName(proto VPNProtocol, name string) {
+	type tunnelNamer interface {
+		SetTunnelName(string)
+	}
+	if tn, ok := proto.(tunnelNamer); ok {
+		tn.SetTunnelName(name)
 	}
 }

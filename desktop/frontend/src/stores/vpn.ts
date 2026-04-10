@@ -31,8 +31,10 @@ export const useVpnStore = defineStore('vpn', () => {
     loading.value = true
     error.value = ''
     try {
-      const result = await Connect(protocol || '')
-      status.value = result
+      await Connect(protocol || '')
+      // Fetch full status after connect to ensure all fields
+      // (connection_name, protocols, etc.) are populated
+      await fetchStatus()
     } catch (e: any) {
       error.value = e?.toString() || 'Connection failed'
     } finally {

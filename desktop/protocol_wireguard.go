@@ -72,16 +72,25 @@ func (w *WireGuardProtocol) Status() ProtocolStatus {
 
 	if runtime.GOOS == "windows" {
 		// On Windows, check if the WireGuard tunnel service is running.
-		// The service name is "WireGuardTunnel$<ifaceName>".
 		// sc query does NOT require admin privileges.
 		svcName := "WireGuardTunnel$" + w.ifaceName
 		out, err := execHidden("sc", "query", svcName).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "RUNNING") {
 			status.Connected = true
-			// Try wg show for stats (may fail without admin, that's ok)
-			wgOut, wgErr := execHidden("wg", "show", w.ifaceName).CombinedOutput()
-			if wgErr == nil && len(wgOut) > 0 {
-				w.parseWgShowOutput(string(wgOut), &status)
+			// Get transfer stats via Get-NetAdapterStatistics (no admin needed).
+			// wg show requires elevation on Windows so we use PowerShell instead.
+			psCmd := fmt.Sprintf(
+				`Get-NetAdapterStatistics -Name '%s' -ErrorAction SilentlyContinue | `+
+					`Select-Object -Property ReceivedBytes,SentBytes | `+
+					`ForEach-Object { "$($_.ReceivedBytes) $($_.SentBytes)" }`,
+				w.ifaceName)
+			statsOut, statsErr := execHidden("powershell", "-NoProfile", "-Command", psCmd).CombinedOutput()
+			if statsErr == nil {
+				parts := strings.Fields(strings.TrimSpace(string(statsOut)))
+				if len(parts) >= 2 {
+					fmt.Sscan(parts[0], &status.BytesRx)
+					fmt.Sscan(parts[1], &status.BytesTx)
+				}
 			}
 		}
 	} else {
@@ -100,6 +109,16 @@ func (w *WireGuardProtocol) Status() ProtocolStatus {
 	return status
 }
 
+// SetTunnelName sets the tunnel/interface name and updates the config file path.
+// On Windows, the WireGuard tunnel service name is derived from the config filename.
+func (w *WireGuardProtocol) SetTunnelName(name string) {
+	if name == "" {
+		return
+	}
+	w.ifaceName = name
+	w.confPath = filepath.Join(appDataDir(), name+".conf")
+}
+
 func (w *WireGuardProtocol) Configure(cfg []byte) error {
 	// Ensure directory exists
 	os.MkdirAll(filepath.Dir(w.confPath), 0700)
@@ -108,15 +127,15 @@ func (w *WireGuardProtocol) Configure(cfg []byte) error {
 		return fmt.Errorf("failed to write WireGuard config: %w", err)
 	}
 
-	// On Windows, wireguard.exe /installtunnelservice registers the tunnel
-	// under the config file's basename (without .conf). The interface name
-	// used for wg show and /uninstalltunnelservice must match this.
+	// Derive interface name from config filename — this determines the
+	// Windows service name (WireGuardTunnel$<ifaceName>) and the
+	// Linux/macOS wg-quick interface name.
 	w.ifaceName = strings.TrimSuffix(filepath.Base(w.confPath), ".conf")
 
 	// Parse config for status display
 	w.parseConfFile(string(cfg))
 
-	log.Printf("WireGuard config written to %s (interface: %s)", w.confPath, w.ifaceName)
+	log.Printf("WireGuard config written to %s (tunnel: %s)", w.confPath, w.ifaceName)
 	return nil
 }
 

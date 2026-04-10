@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -91,7 +92,15 @@ func getRecentLogs(n int) []string {
 	logPath := filepath.Join(appDataDir(), "privycs-vpn.log")
 	data, err := os.ReadFile(logPath)
 	if err != nil {
-		return []string{"No log file found"}
+		return []string{
+			fmt.Sprintf("Log file not found: %s", logPath),
+			fmt.Sprintf("Error: %v", err),
+			"Logs will appear here after the app writes log entries.",
+		}
+	}
+
+	if len(data) == 0 {
+		return []string{"Log file is empty. Logs will appear after activity."}
 	}
 
 	lines := splitLines(string(data))

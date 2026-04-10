@@ -26,6 +26,14 @@ func NewOpenVPNProtocol() *OpenVPNProtocol {
 	}
 }
 
+// SetTunnelName updates the config file path to match the connection name.
+func (o *OpenVPNProtocol) SetTunnelName(name string) {
+	if name == "" {
+		return
+	}
+	o.configPath = filepath.Join(appDataDir(), name+".ovpn")
+}
+
 func (o *OpenVPNProtocol) Name() string { return "openvpn" }
 
 func (o *OpenVPNProtocol) IsAvailable() bool {

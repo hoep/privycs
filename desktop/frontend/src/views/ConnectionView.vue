@@ -1,7 +1,7 @@
 <template>
   <div class="p-5 flex flex-col items-center min-h-[calc(100vh-7rem)]">
     <!-- No connections yet -->
-    <div v-if="!vpn.status?.connection_name && !vpn.status?.connected" class="w-full max-w-sm mt-8 text-center">
+    <div v-if="showWelcome" class="w-full max-w-sm mt-8 text-center">
       <div class="w-20 h-20 mx-auto mb-4 rounded-2xl bg-primary-600/20 flex items-center justify-center">
         <ShieldCheckIcon class="w-10 h-10 text-primary-400" />
       </div>
@@ -132,6 +132,15 @@ import {
 } from '@heroicons/vue/24/outline'
 
 const vpn = useVpnStore()
+
+// Show welcome screen only when there are truly no connections configured
+const showWelcome = computed(() => {
+  if (!vpn.status) return true
+  if (vpn.status.connected) return false
+  if (vpn.status.connection_name) return false
+  if (vpn.status.connection_protocols?.length > 0) return false
+  return true
+})
 
 const connectionLabel = computed(() => {
   if (vpn.loading) {
