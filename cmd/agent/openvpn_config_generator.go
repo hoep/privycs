@@ -155,6 +155,7 @@ push "redirect-gateway def1 bypass-dhcp"
 {{else if eq .InterfaceRole "overlay"}}# OVERLAY MODE: Chaining configuration
 {{else if eq .InterfaceRole "overlay_clients"}}# OVERLAY CLIENTS: Reduced MTU for double encapsulation (OpenVPN + WireGuard exit)
 tun-mtu 1320
+push "tun-mtu 1320"
 {{else if eq .InterfaceRole "overlay_providers"}}# OVERLAY PROVIDERS: Provider-side tunnel
 {{end}}
 
