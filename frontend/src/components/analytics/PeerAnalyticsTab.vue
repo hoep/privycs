@@ -538,17 +538,51 @@ const timeRangeOptions = [
   { value: '1y', label: '1Y' }
 ]
 
-// Computed aggregated metrics
+// Peers filtered by agent/interface selection (used for stat cards and table)
+const displayPeers = computed(() => {
+  let filtered = peersData.value || []
+  if (filterAgentId.value) {
+    filtered = filtered.filter(p => p.agent_id === filterAgentId.value)
+  }
+  if (filterInterfaceName.value) {
+    filtered = filtered.filter(p => p.interface_name === filterInterfaceName.value)
+  }
+  return filtered
+})
+
+// Computed aggregated metrics - recalculated from filtered peers when filters active
 const aggregatedMetrics = computed(() => {
-  if (!metricsData.value) {
-    return {
-      total_traffic_bytes: 0,
-      active_connections: 0,
-      avg_handshake_age_seconds: 0,
-      connection_stability: 0,
-      total_rx_bytes: 0,
-      total_tx_bytes: 0
+  const hasFilter = filterAgentId.value || filterInterfaceName.value
+
+  if (hasFilter) {
+    // Recalculate from filtered peer data
+    const filtered = displayPeers.value
+    if (filtered.length === 0) {
+      return { total_traffic_bytes: 0, active_connections: 0, avg_handshake_age_seconds: 0, connection_stability: 0, total_rx_bytes: 0, total_tx_bytes: 0 }
     }
+    const totalRx = filtered.reduce((sum, p) => sum + (p.transfer_rx || 0), 0)
+    const totalTx = filtered.reduce((sum, p) => sum + (p.transfer_tx || 0), 0)
+    const connected = filtered.filter(p => p.is_connected).length
+    // Avg handshake age from peers with last_handshake
+    const withHandshake = filtered.filter(p => p.last_handshake)
+    const avgHandshake = withHandshake.length > 0
+      ? withHandshake.reduce((sum, p) => sum + (Date.now() - new Date(p.last_handshake).getTime()) / 1000, 0) / withHandshake.length
+      : 0
+    const stability = filtered.length > 0 ? (connected / filtered.length) * 100 : 0
+
+    return {
+      total_traffic_bytes: totalRx + totalTx,
+      active_connections: connected,
+      avg_handshake_age_seconds: avgHandshake,
+      connection_stability: stability,
+      total_rx_bytes: totalRx,
+      total_tx_bytes: totalTx
+    }
+  }
+
+  // No filter active — use API aggregates
+  if (!metricsData.value) {
+    return { total_traffic_bytes: 0, active_connections: 0, avg_handshake_age_seconds: 0, connection_stability: 0, total_rx_bytes: 0, total_tx_bytes: 0 }
   }
 
   return {
@@ -561,13 +595,13 @@ const aggregatedMetrics = computed(() => {
   }
 })
 
-// Sorted peers for table
+// Sorted peers for table (uses displayPeers which respects agent/interface filters)
 const sortedPeers = computed(() => {
-  if (!peersData.value || peersData.value.length === 0) {
+  if (!displayPeers.value || displayPeers.value.length === 0) {
     return []
   }
 
-  let sorted = [...peersData.value]
+  let sorted = [...displayPeers.value]
 
   if (sortColumn.value && sortOrder.value) {
     sorted.sort((a, b) => {

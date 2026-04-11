@@ -4,7 +4,23 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.69 (2026-04-11) -- Current Release
+## v0.8.1.71 (2026-04-11) -- Current Release
+
+### Multi-Protocol Peer Analytics
+- Peer Analytics now shows WireGuard peers, OpenVPN clients, and IPSec connections in a single unified view via UNION ALL query across `wireguard_peers`, `openvpn_clients`, and `ipsec_connections` tables.
+- Added `agent_id` field to peer analytics API response, enabling the cascading agent filter to work correctly.
+- Stat cards (Total Traffic, Active Connections, Avg Handshake, Stability) now recalculate from filtered peer data when agent or interface filters are active, instead of always showing unfiltered API aggregates.
+- Peer comparison table now respects agent and interface filters.
+
+### Fragmentation Analytics Fixes
+- Fixed `tun0`/`tun1` kernel device names appearing instead of proper OpenVPN interface names (`ovnMobile1`, `ovnShield1`). Gateway now maps tun device indices to OpenVPN interface names via `buildTunDeviceNameMap()` at write time.
+- Historical fragmentation data corrected in all timeseries tables (raw, 5min, hourly).
+- Interface filter now affects all three charts (IP Fragmentation, TX Dropped, TX Errors) and the stat cards.
+- IP Fragmentation chart respects `selectedInterface` instead of always using the first interface.
+
+---
+
+## v0.8.1.69 (2026-04-11)
 
 ### UI Polish and Filter Improvements
 - BackupTab: Replaced 167 hardcoded Tailwind color classes (emerald, blue, green, red, amber) with semantic theme tokens (success, info, error, warning). All backup sections (database, gateway config, agent config, remote storage) now follow the unified theming system.

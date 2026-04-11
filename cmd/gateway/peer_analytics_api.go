@@ -58,6 +58,7 @@ type PeerStatistics struct {
 	ID            int        `json:"id"`
 	PeerName      string     `json:"peer_name"`
 	InterfaceName string     `json:"interface_name"`
+	AgentID       string     `json:"agent_id"`
 	IsConnected   bool       `json:"is_connected"`
 	TransferRx    int64      `json:"transfer_rx"`
 	TransferTx    int64      `json:"transfer_tx"`
@@ -487,6 +488,7 @@ func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, 
 				p.id,
 				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
 				wi.interface_name,
+				wi.agent_id,
 				COALESCE(
 					COALESCE(recent.is_connected, latest.is_connected),
 					p.is_connected,
@@ -527,48 +529,84 @@ func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, 
 		`
 		args = []interface{}{startTime, *peerID}
 	} else {
-		// Query without peer ID filter (all peers) - uses COALESCE to fallback to most recent data
+		// Query all peers across WireGuard, OpenVPN, and IPSec via UNION ALL
 		query = `
-			SELECT
-				p.id,
-				COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
-				wi.interface_name,
-				COALESCE(
-					COALESCE(recent.is_connected, latest.is_connected),
-					p.is_connected,
-					false
-				) as is_connected,
-				COALESCE(
-					COALESCE(recent.rx_bytes, latest.rx_bytes),
-					p.rx_bytes,
-					0
-				) as transfer_rx,
-				COALESCE(
-					COALESCE(recent.tx_bytes, latest.tx_bytes),
-					p.tx_bytes,
-					0
-				) as transfer_tx,
-				COALESCE(
-					COALESCE(recent.last_handshake, latest.last_handshake),
-					p.last_handshake
-				) as last_handshake
-			FROM wireguard_peers p
-			INNER JOIN wireguard_interfaces wi ON p.interface_id = wi.id
-			LEFT JOIN LATERAL (
-				SELECT is_connected, rx_bytes, tx_bytes, last_handshake
-				FROM peer_traffic_metrics
-				WHERE peer_public_key = p.public_key AND timestamp >= $1
-				ORDER BY timestamp DESC
-				LIMIT 1
-			) recent ON true
-			LEFT JOIN LATERAL (
-				SELECT is_connected, rx_bytes, tx_bytes, last_handshake
-				FROM peer_traffic_metrics
-				WHERE peer_public_key = p.public_key
-				ORDER BY timestamp DESC
-				LIMIT 1
-			) latest ON recent.is_connected IS NULL
-			ORDER BY p.peer_name ASC
+			SELECT id, peer_name, interface_name, agent_id, is_connected, transfer_rx, transfer_tx, last_handshake
+			FROM (
+				-- WireGuard peers
+				SELECT
+					p.id,
+					COALESCE(p.peer_name, 'Unnamed Peer') as peer_name,
+					wi.interface_name,
+					wi.agent_id,
+					COALESCE(
+						COALESCE(recent.is_connected, latest.is_connected),
+						p.is_connected,
+						false
+					) as is_connected,
+					COALESCE(
+						COALESCE(recent.rx_bytes, latest.rx_bytes),
+						p.rx_bytes,
+						0
+					) as transfer_rx,
+					COALESCE(
+						COALESCE(recent.tx_bytes, latest.tx_bytes),
+						p.tx_bytes,
+						0
+					) as transfer_tx,
+					COALESCE(
+						COALESCE(recent.last_handshake, latest.last_handshake),
+						p.last_handshake
+					) as last_handshake
+				FROM wireguard_peers p
+				INNER JOIN wireguard_interfaces wi ON p.interface_id = wi.id
+				LEFT JOIN LATERAL (
+					SELECT is_connected, rx_bytes, tx_bytes, last_handshake
+					FROM peer_traffic_metrics
+					WHERE peer_public_key = p.public_key AND timestamp >= $1
+					ORDER BY timestamp DESC
+					LIMIT 1
+				) recent ON true
+				LEFT JOIN LATERAL (
+					SELECT is_connected, rx_bytes, tx_bytes, last_handshake
+					FROM peer_traffic_metrics
+					WHERE peer_public_key = p.public_key
+					ORDER BY timestamp DESC
+					LIMIT 1
+				) latest ON recent.is_connected IS NULL
+
+				UNION ALL
+
+				-- OpenVPN clients
+				SELECT
+					-oc.id as id,
+					COALESCE(oc.client_name, 'Unnamed Client') as peer_name,
+					oi.interface_name,
+					oi.agent_id,
+					COALESCE(oc.is_connected, false) as is_connected,
+					COALESCE(oc.bytes_received, 0) as transfer_rx,
+					COALESCE(oc.bytes_sent, 0) as transfer_tx,
+					oc.connected_since as last_handshake
+				FROM openvpn_clients oc
+				INNER JOIN openvpn_interfaces oi ON oc.interface_id = oi.id
+				WHERE oc.certificate_revoked = false
+
+				UNION ALL
+
+				-- IPSec connections
+				SELECT
+					-(ic.id + 100000) as id,
+					COALESCE(ic.connection_name, 'Unnamed Connection') as peer_name,
+					ii.interface_name,
+					ii.agent_id,
+					COALESCE(ic.is_connected, false) as is_connected,
+					COALESCE(ic.bytes_in, 0) as transfer_rx,
+					COALESCE(ic.bytes_out, 0) as transfer_tx,
+					ic.connected_since as last_handshake
+				FROM ipsec_connections ic
+				INNER JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+			) all_peers
+			ORDER BY peer_name ASC
 		`
 		args = []interface{}{startTime}
 	}
@@ -587,6 +625,7 @@ func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, 
 			&peer.ID,
 			&peer.PeerName,
 			&peer.InterfaceName,
+			&peer.AgentID,
 			&peer.IsConnected,
 			&peer.TransferRx,
 			&peer.TransferTx,

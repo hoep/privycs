@@ -252,11 +252,17 @@ async function loadData() {
   }
 }
 
-// Latest stats (last data point per interface, summed)
+// Latest stats (last data point per interface, summed) - respects interface filter
 const latestStats = computed(() => {
   if (chartData.value.length === 0) return { ipFragFails: 0, ipFragCreates: 0, txDropped: 0, txErrors: 0 }
+  // Filter by selected interface if any
+  let data = chartData.value
+  if (selectedInterface.value) {
+    data = data.filter(d => d.interface_name === selectedInterface.value)
+  }
+  if (data.length === 0) return { ipFragFails: 0, ipFragCreates: 0, txDropped: 0, txErrors: 0 }
   // Get latest timestamp
-  const sorted = [...chartData.value].sort((a, b) => new Date(b.time) - new Date(a.time))
+  const sorted = [...data].sort((a, b) => new Date(b.time) - new Date(a.time))
   const latestTime = sorted[0]?.time
   const latest = sorted.filter(d => d.time === latestTime)
   return {
@@ -288,9 +294,9 @@ function getSeriesForInterface(iface, field) {
     .map(d => [new Date(d.time).getTime(), d[field] || 0])
 }
 
-// Chart: IP Fragmentation (global -- same for all interfaces, use first)
+// Chart: IP Fragmentation (respects interface filter, falls back to first interface)
 const fragChartOption = computed(() => {
-  const globalIface = interfaces.value[0] || '_global'
+  const globalIface = selectedInterface.value || interfaces.value[0] || '_global'
   const failsData = getSeriesForInterface(globalIface, 'ip_frag_fails')
   const createsData = getSeriesForInterface(globalIface, 'ip_frag_creates')
 

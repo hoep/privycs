@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -566,9 +567,17 @@ func (g *Gateway) writeFragmentationTimeseries(agentID string, stats *AgentFragS
 
 	now := time.Now()
 
+	// Build tun device name -> OpenVPN interface name mapping for this agent
+	tunNameMap := g.buildTunDeviceNameMap(ctx, db, agentID)
+
 	// Write one row per interface (with global IP stats duplicated for correlation)
 	if len(stats.PerInterface) > 0 {
 		for _, ifStat := range stats.PerInterface {
+			// Map kernel tun device names (tun0, tun1) to proper OpenVPN interface names
+			ifName := ifStat.InterfaceName
+			if mapped, ok := tunNameMap[ifName]; ok {
+				ifName = mapped
+			}
 			_, err := db.ExecContext(ctx, `
 				INSERT INTO fragmentation_metrics_timeseries
 				(time, agent_id, ip_frag_fails, ip_frag_creates, ip_reasm_fails,
@@ -580,9 +589,9 @@ func (g *Gateway) writeFragmentationTimeseries(agentID string, stats *AgentFragS
 				  tx_errors = EXCLUDED.tx_errors,
 				  tx_dropped = EXCLUDED.tx_dropped
 			`, now, agentID, stats.IPFragFails, stats.IPFragCreates, stats.IPReasmFails,
-				ifStat.InterfaceName, ifStat.TxErrors, ifStat.TxDropped, ifStat.RxErrors, ifStat.MTU)
+				ifName, ifStat.TxErrors, ifStat.TxDropped, ifStat.RxErrors, ifStat.MTU)
 			if err != nil {
-				log.Printf("[FragMetrics] Failed to write timeseries for %s/%s: %v", agentID, ifStat.InterfaceName, err)
+				log.Printf("[FragMetrics] Failed to write timeseries for %s/%s: %v", agentID, ifName, err)
 			}
 		}
 	} else {
@@ -599,6 +608,40 @@ func (g *Gateway) writeFragmentationTimeseries(agentID string, stats *AgentFragS
 			log.Printf("[FragMetrics] Failed to write global timeseries for %s: %v", agentID, err)
 		}
 	}
+}
+
+// buildTunDeviceNameMap queries OpenVPN interfaces for an agent and builds a mapping
+// from kernel tun device index (tun0, tun1, etc.) to the proper OpenVPN interface name.
+// OpenVPN assigns tun devices in the order interfaces are started, so we map by
+// the sequential order of OpenVPN interfaces for this agent.
+func (g *Gateway) buildTunDeviceNameMap(ctx context.Context, db *sql.DB, agentID string) map[string]string {
+	result := make(map[string]string)
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT interface_name FROM openvpn_interfaces
+		WHERE agent_id = $1
+		ORDER BY id ASC
+	`, agentID)
+	if err != nil {
+		return result
+	}
+	defer rows.Close()
+
+	idx := 0
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			continue
+		}
+		tunName := "tun" + strconv.Itoa(idx)
+		result[tunName] = name
+		idx++
+	}
+
+	if len(result) > 0 {
+		log.Printf("[FragMetrics] Built tun device map for %s: %v", agentID, result)
+	}
+	return result
 }
 
 // respondError sends a JSON error response
