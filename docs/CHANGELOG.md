@@ -4,7 +4,14 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.63 (2026-04-11) -- Current Release
+## v0.8.1.65 (2026-04-11) -- Current Release
+
+### API Documentation
+- Added bulk delete connections endpoint (`POST /api/v1/vpn/connections/bulk-delete`) to Unified VPN API reference with request/response examples, method field documentation, and orphan cleanup explanation.
+
+---
+
+## v0.8.1.64 (2026-04-11)
 
 ### Bulk Delete for All Protocols
 - New unified bulk delete endpoint `POST /api/v1/vpn/connections/bulk-delete` supporting WireGuard, OpenVPN, and IPSec connections in a single request. Returns per-connection success/failure results with method indication (agent command vs direct DB delete for orphans).
