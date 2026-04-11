@@ -142,22 +142,33 @@ func (w *WebSocketAgent) setupNAT(overlayInterface string) error {
 	return nil
 }
 
-// setupForwarding configures packet forwarding rules
+// setupForwarding configures packet forwarding rules (IPv4 + IPv6 dual-stack)
 func (w *WebSocketAgent) setupForwarding(serverInterface, overlayInterface string) error {
-	// Forward packets from server interface to overlay interface
+	// Forward packets from server interface to overlay interface (IPv4)
 	cmd := execCommand("iptables", "-A", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("forward rule failed: %w", err)
 	}
 
-	// Allow established/related return traffic
+	// Allow established/related return traffic (IPv4)
 	cmd = execCommand("iptables", "-A", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
 		"-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT")
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("return rule failed: %w", err)
 	}
 
-	logger.Info("Forwarding rules configured between %s and %s", serverInterface, overlayInterface)
+	// IPv6 equivalents — required for IPv6-only or dual-stack interfaces
+	cmd6 := execCommand("ip6tables", "-A", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT")
+	if err := cmd6.Run(); err != nil {
+		logger.Debug("IPv6 forward rule failed (may not have IPv6): %v", err)
+	}
+	cmd6 = execCommand("ip6tables", "-A", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
+		"-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT")
+	if err := cmd6.Run(); err != nil {
+		logger.Debug("IPv6 return rule failed (may not have IPv6): %v", err)
+	}
+
+	logger.Info("Forwarding rules configured between %s and %s (IPv4+IPv6)", serverInterface, overlayInterface)
 	return nil
 }
 
@@ -220,18 +231,22 @@ func (w *WebSocketAgent) addRoutingTable(tableID int, tableName string) error {
 	return nil
 }
 
-// cleanupMultiHop removes multi-hop rules on error
+// cleanupMultiHop removes multi-hop rules on error (IPv4 + IPv6)
 func (w *WebSocketAgent) cleanupMultiHop(serverInterface, overlayInterface string) {
-	// Remove NAT rule
+	// Remove NAT rule (IPv4)
 	_ = execCommand("iptables", "-t", "nat", "-D", "POSTROUTING", "-o", overlayInterface, "-j", "MASQUERADE").Run()
 
-	// Remove forward rules
+	// Remove forward rules (IPv4)
 	_ = execCommand("iptables", "-D", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT").Run()
-
 	_ = execCommand("iptables", "-D", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
 		"-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT").Run()
 
-	logger.Info("Cleaned up multi-hop rules")
+	// Remove forward rules (IPv6 — ignore errors if not present)
+	_ = execCommand("ip6tables", "-D", "FORWARD", "-i", serverInterface, "-o", overlayInterface, "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-D", "FORWARD", "-i", overlayInterface, "-o", serverInterface,
+		"-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT").Run()
+
+	logger.Info("Cleaned up multi-hop rules (IPv4+IPv6)")
 }
 
 // ============================================================================

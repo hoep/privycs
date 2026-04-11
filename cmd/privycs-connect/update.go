@@ -127,9 +127,15 @@ func cmdUpdate(args []string) {
 
 	fmt.Printf("  Downloaded: %d bytes\n", written)
 
-	// Step 3: Verify SHA-256 checksum
+	// Step 3: Verify SHA-256 checksum — MANDATORY
+	// Refuse to install if server did not provide a checksum (prevents MITM stripping)
 	downloadChecksum := "sha256:" + hex.EncodeToString(hasher.Sum(nil))
-	if versionInfo.Checksum != "" && versionInfo.Checksum != downloadChecksum {
+	if versionInfo.Checksum == "" {
+		os.Remove(tmpPath)
+		fmt.Fprintf(os.Stderr, "Error: Server did not provide a checksum — refusing to install unverified binary\n")
+		os.Exit(1)
+	}
+	if versionInfo.Checksum != downloadChecksum {
 		os.Remove(tmpPath)
 		fmt.Fprintf(os.Stderr, "Error: Checksum mismatch!\n  Expected: %s\n  Got:      %s\n", versionInfo.Checksum, downloadChecksum)
 		os.Exit(1)

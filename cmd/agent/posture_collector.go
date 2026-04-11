@@ -355,19 +355,23 @@ func (w *WebSocketAgent) handlePostureEnforcement(msg GatewayMessage) {
 
 	switch action {
 	case "block":
-		// Block: disable all VPN interfaces by adding DROP rules
+		// Block: disable all VPN interfaces by adding DROP rules (IPv4 + IPv6)
 		logger.Warning("POSTURE ENFORCEMENT: Blocking VPN traffic -- device non-compliant")
 		cmd := execCommand("iptables", "-I", "FORWARD", "-m", "comment", "--comment", "privycs-posture-block", "-j", "DROP")
 		if out, err := cmd.CombinedOutput(); err != nil {
-			logger.Error("Failed to apply posture block rule: %v (%s)", err, string(out))
+			logger.Error("Failed to apply posture block rule (IPv4): %v (%s)", err, string(out))
+		}
+		cmd6 := execCommand("ip6tables", "-I", "FORWARD", "-m", "comment", "--comment", "privycs-posture-block", "-j", "DROP")
+		if out, err := cmd6.CombinedOutput(); err != nil {
+			logger.Error("Failed to apply posture block rule (IPv6): %v (%s)", err, string(out))
 		}
 
 	case "quarantine":
-		// Quarantine: allow only management traffic (SSH + gateway), drop rest
+		// Quarantine: allow only management traffic, drop rest (IPv4 + IPv6)
 		logger.Warning("POSTURE ENFORCEMENT: Quarantining device -- restricting to management traffic only")
-		// Allow SSH (port 22) and gateway (port 8090)
 		cmds := [][]string{
 			{"iptables", "-I", "FORWARD", "-m", "comment", "--comment", "privycs-posture-quarantine", "-j", "DROP"},
+			{"ip6tables", "-I", "FORWARD", "-m", "comment", "--comment", "privycs-posture-quarantine", "-j", "DROP"},
 		}
 		for _, args := range cmds {
 			cmd := execCommand(args[0], args[1:]...)
@@ -377,17 +381,25 @@ func (w *WebSocketAgent) handlePostureEnforcement(msg GatewayMessage) {
 		}
 
 	case "none":
-		// Clear: remove all posture enforcement rules
+		// Clear: remove all posture enforcement rules (IPv4 + IPv6)
 		logger.Info("POSTURE ENFORCEMENT: Clearing enforcement -- device compliant")
 		// Remove block rules
 		cmd := execCommand("iptables", "-D", "FORWARD", "-m", "comment", "--comment", "privycs-posture-block", "-j", "DROP")
 		if _, err := cmd.CombinedOutput(); err != nil {
-			logger.Debug("No posture-block rule to remove (expected if not blocked): %v", err)
+			logger.Debug("No posture-block rule to remove (IPv4): %v", err)
+		}
+		cmd6 := execCommand("ip6tables", "-D", "FORWARD", "-m", "comment", "--comment", "privycs-posture-block", "-j", "DROP")
+		if _, err := cmd6.CombinedOutput(); err != nil {
+			logger.Debug("No posture-block rule to remove (IPv6): %v", err)
 		}
 		// Remove quarantine rules
 		cmd = execCommand("iptables", "-D", "FORWARD", "-m", "comment", "--comment", "privycs-posture-quarantine", "-j", "DROP")
 		if _, err := cmd.CombinedOutput(); err != nil {
-			logger.Debug("No posture-quarantine rule to remove (expected if not quarantined): %v", err)
+			logger.Debug("No posture-quarantine rule to remove (IPv4): %v", err)
+		}
+		cmd6 = execCommand("ip6tables", "-D", "FORWARD", "-m", "comment", "--comment", "privycs-posture-quarantine", "-j", "DROP")
+		if _, err := cmd6.CombinedOutput(); err != nil {
+			logger.Debug("No posture-quarantine rule to remove (IPv6): %v", err)
 		}
 
 	default:
@@ -402,4 +414,3 @@ func (w *WebSocketAgent) handlePostureConfig(msg GatewayMessage) {
 		w.postureCollector.UpdateInterval(time.Duration(intervalSec) * time.Second)
 	}
 }
-

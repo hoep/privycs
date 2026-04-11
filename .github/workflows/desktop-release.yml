@@ -191,8 +191,11 @@ jobs:
           shasum -a 256 "$ARCHIVE_NAME" > "${ARCHIVE_NAME}.sha256"
       - name: Create macOS DMG installer
         run: |
-          brew install create-dmg || true
+          brew install create-dmg
           cd desktop/build/bin
+          # create-dmg returns exit code 2 when it succeeds but skips code signing.
+          # Only treat exit codes other than 0 and 2 as real failures.
+          EXIT_CODE=0
           create-dmg \
             --volname "Privycs VPN" \
             --volicon "../appicon.png" \
@@ -203,9 +206,15 @@ jobs:
             --app-drop-link 450 185 \
             --no-internet-enable \
             "privycs-vpn-darwin-${{ matrix.arch }}.dmg" \
-            "privycs-vpn.app" || true
+            "privycs-vpn.app" || EXIT_CODE=$?
+          if [ "$EXIT_CODE" -ne 0 ] && [ "$EXIT_CODE" -ne 2 ]; then
+            echo "ERROR: create-dmg failed with exit code $EXIT_CODE"
+            exit 1
+          fi
           if [ -f "privycs-vpn-darwin-${{ matrix.arch }}.dmg" ]; then
             shasum -a 256 "privycs-vpn-darwin-${{ matrix.arch }}.dmg" > "privycs-vpn-darwin-${{ matrix.arch }}.dmg.sha256"
+          else
+            echo "WARNING: DMG file was not created"
           fi
       - name: Upload zip
         uses: actions/upload-artifact@v4

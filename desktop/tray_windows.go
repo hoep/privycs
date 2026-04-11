@@ -33,13 +33,18 @@ func (a *App) onTrayReady() {
 	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("Quit", "Quit Privycs VPN")
 
-	// Periodically update menu items based on connection state
+	// Periodically update menu items based on connection state.
+	// Must hold RLock when reading a.connected to avoid data races
+	// with Connect/Disconnect goroutines writing it under the write lock.
 	ticker := time.NewTicker(2 * time.Second)
 	go func() {
 		for {
 			select {
 			case <-ticker.C:
-				if a.connected {
+				a.mu.RLock()
+				connected := a.connected
+				a.mu.RUnlock()
+				if connected {
 					mConnect.Hide()
 					mDisconnect.Show()
 					systray.SetTooltip("Privycs VPN - Connected")
@@ -74,14 +79,15 @@ func (a *App) onTrayReady() {
 				go func() { a.Disconnect() }()
 			case <-mQuit.ClickedCh:
 				log.Println("Tray: Quit requested")
+				// Use mutex-protected disconnectInternal to avoid data races
+				// and double-disconnect with concurrent UI disconnect
+				a.mu.Lock()
 				if a.connected {
 					log.Println("Tray: Disconnecting tunnel...")
-					if proto, ok := a.protocols[a.activeProtocol]; ok {
-						proto.Down(a.ctx)
-					}
-					a.connected = false
+					a.disconnectInternal()
 				}
 				a.forceQuit = true
+				a.mu.Unlock()
 				systray.Quit()
 				if a.ctx != nil {
 					wailsRuntime.Quit(a.ctx)

@@ -183,7 +183,7 @@ async function pickConnection(conn: any) {
     await vpn.fetchStatus()
     await loadConnections()
   } catch (e: any) {
-    console.error('Switch connection failed:', e)
+    vpn.error = 'Failed to switch connection'
   }
 }
 
@@ -251,7 +251,7 @@ async function switchProtocol(proto: string) {
       vpn.status.active_protocol = proto
     }
   } catch (e: any) {
-    vpn.error = e?.toString() || 'Protocol switch failed'
+    vpn.error = 'Failed to switch protocol'
   }
 }
 

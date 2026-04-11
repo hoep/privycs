@@ -222,5 +222,7 @@ func (r *ConnectionRegistry) load() {
 	if err != nil {
 		return
 	}
-	json.Unmarshal(data, r)
+	if err := json.Unmarshal(data, r); err != nil {
+		log.Printf("Warning: connections.json corrupted, starting with empty registry: %v", err)
+	}
 }

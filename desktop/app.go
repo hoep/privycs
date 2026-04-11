@@ -39,7 +39,9 @@ type App struct {
 	disconnecting bool // true while proto.Down() is running — blocks auto-detect
 	connectedAt   time.Time
 	stopStats     chan struct{}
-	forceQuit     bool // set by tray Quit to bypass minimize-to-tray
+	forceQuit     bool           // set by tray Quit to bypass minimize-to-tray
+	logFile       *os.File       // log file handle for proper cleanup on shutdown
+	wg            sync.WaitGroup // tracks background goroutines for clean shutdown
 }
 
 // NewApp creates a new App instance
@@ -58,10 +60,12 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 
-	// Set up file logging — write to file always, stderr if available
+	// Set up file logging — write to file always, stderr if available.
+	// Store handle for proper cleanup in shutdown() to prevent file handle leaks.
 	logPath := filepath.Join(appDataDir(), "privycs-vpn.log")
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if err == nil {
+		a.logFile = logFile
 		// On Windows GUI apps, stderr may not be available
 		// Always write to log file; try stderr as bonus
 		writers := []io.Writer{logFile}
@@ -112,10 +116,18 @@ func (a *App) startup(ctx context.Context) {
 	}
 
 	// Start periodic status emitter for real-time UI updates
-	go a.statusEmitter()
+	a.wg.Add(1)
+	go func() {
+		defer a.wg.Done()
+		a.statusEmitter()
+	}()
 
 	// Start system tray icon
-	go a.startTray()
+	a.wg.Add(1)
+	go func() {
+		defer a.wg.Done()
+		a.startTray()
+	}()
 
 	log.Println("Privycs VPN ready")
 }
@@ -145,7 +157,18 @@ func (a *App) shutdown(ctx context.Context) {
 	// Disable kill switch
 	a.killSwitch.Disable()
 
+	// Wait for background goroutines (status emitter, tray) to exit.
+	// They listen on stopStats which was closed above.
+	a.wg.Wait()
+
 	log.Println("Privycs VPN stopped")
+
+	// Close log file handle to prevent file handle leak.
+	// Must be last — no logging after this point.
+	if a.logFile != nil {
+		a.logFile.Close()
+		a.logFile = nil
+	}
 }
 
 // beforeClose is called before the window closes — minimize to tray if enabled.
@@ -385,13 +408,22 @@ func (a *App) SelectProtocol(protocol string) error {
 	a.settings.ActiveProtocol = protocol
 	a.connections.Save()
 	SaveSettings(a.settings)
+
+	// Snapshot config while holding lock — Configure() may be slow (Windows PowerShell)
+	// and we don't want to block other goroutines reading state
+	var configContent []byte
+	var tunnelName string
+	if cfg := conn.GetProtocol(protocol); cfg != nil {
+		configContent = []byte(cfg.ConfigContent)
+		tunnelName = sanitizeTunnelName(conn.Name)
+	}
 	a.mu.Unlock()
 
 	// Configure the protocol handler so Connect() is ready
-	if cfg := conn.GetProtocol(protocol); cfg != nil {
+	if configContent != nil {
 		if proto, ok := a.protocols[protocol]; ok {
-			setTunnelName(proto, sanitizeTunnelName(conn.Name))
-			proto.Configure([]byte(cfg.ConfigContent))
+			setTunnelName(proto, tunnelName)
+			proto.Configure(configContent)
 		}
 	}
 
@@ -708,6 +740,26 @@ func (a *App) GetVersion() string {
 	return AppVersion
 }
 
+// PlatformFeatures describes which features are available on the current OS.
+// The frontend uses this to disable toggles for unimplemented platform features
+// so users aren't misled into thinking their traffic is protected when it isn't.
+type PlatformFeatures struct {
+	KillSwitchSupported  bool   `json:"kill_switch_supported"`
+	AutoConnectSupported bool   `json:"auto_connect_supported"`
+	TraySupported        bool   `json:"tray_supported"`
+	Platform             string `json:"platform"`
+}
+
+// GetPlatformFeatures returns which features are supported on this OS.
+func (a *App) GetPlatformFeatures() *PlatformFeatures {
+	return &PlatformFeatures{
+		KillSwitchSupported:  runtime.GOOS == "linux",
+		AutoConnectSupported: false, // network monitoring not implemented yet
+		TraySupported:        runtime.GOOS != "darwin",
+		Platform:             runtime.GOOS,
+	}
+}
+
 // ============================================================================
 // INTERNAL HELPERS
 // ============================================================================
@@ -754,7 +806,9 @@ func (a *App) statusLocked() *StatusResponse {
 	return resp
 }
 
-// statusEmitter periodically sends status updates to the frontend via events
+// statusEmitter periodically sends status updates to the frontend via events.
+// Includes panic recovery so a single Status() failure doesn't crash the emitter
+// goroutine (which would leave the UI frozen without updates).
 func (a *App) statusEmitter() {
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
@@ -764,8 +818,15 @@ func (a *App) statusEmitter() {
 		case <-a.stopStats:
 			return
 		case <-ticker.C:
-			status := a.Status()
-			wailsRuntime.EventsEmit(a.ctx, "vpn:status", status)
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						log.Printf("Status emitter recovered from panic: %v", r)
+					}
+				}()
+				status := a.Status()
+				wailsRuntime.EventsEmit(a.ctx, "vpn:status", status)
+			}()
 		}
 	}
 }

@@ -28,7 +28,7 @@ $(BIN_DIR)/agent: cmd/agent/main.go cmd/agent/config.go $(GO_FILES)
 		          -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" \
 		-o $(BIN_DIR)/agent cmd/agent/*.go
 	@echo "$(VERSION)" > .version-agent
-	@if [ -d /var/www/privycs/downloads ]; then sudo cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null && echo "Agent published to downloads" || true; fi
+	@if [ -d /var/www/privycs/downloads ]; then sudo cp -f $(BIN_DIR)/agent /var/www/privycs/downloads/privycs-agent-linux-amd64 2>/dev/null && cd /var/www/privycs/downloads && sudo sh -c 'sha256sum privycs-agent-linux-amd64 > privycs-agent-linux-amd64.sha256' && echo "Agent published to downloads" || true; fi
 
 gateway: $(BIN_DIR)/gateway ## Build gateway binary (HTTP + WebSocket hub)
 $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
@@ -39,7 +39,7 @@ $(BIN_DIR)/gateway: cmd/gateway/main.go $(GO_FILES)
 	$(eval BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ))
 	@echo "Building gateway v$(VERSION) (HTTP + WebSocket hub) - Build #$(BUILD_NUMBER)..."
 	@go build -ldflags "-X github.com/hoep/privycs/internal/version.Version=$(VERSION) -X github.com/hoep/privycs/internal/version.BuildNumber=$(BUILD_NUMBER) -X github.com/hoep/privycs/internal/version.GitCommit=$(GIT_COMMIT) -X github.com/hoep/privycs/internal/version.BuildTime=$(BUILD_TIME)" -o $(BIN_DIR)/gateway ./cmd/gateway/
-	@if [ -d /var/www/privycs/downloads ]; then sudo cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-amd64 2>/dev/null && echo "Gateway published to downloads" || true; fi
+	@if [ -d /var/www/privycs/downloads ]; then sudo cp -f $(BIN_DIR)/gateway /var/www/privycs/downloads/privycs-gateway-linux-amd64 2>/dev/null && cd /var/www/privycs/downloads && sudo sh -c 'sha256sum privycs-gateway-linux-amd64 > privycs-gateway-linux-amd64.sha256' && echo "Gateway published to downloads" || true; fi
 
 doh-proxy: $(BIN_DIR)/doh-proxy ## Build DoH proxy binary (DNS-over-HTTPS for iOS domain routing)
 $(BIN_DIR)/doh-proxy: cmd/doh-proxy/main.go

@@ -105,9 +105,9 @@ async function selectProtocol(name: string) {
     if (vpn.status) {
       vpn.status.active_protocol = name
     }
+    router.push('/connection')
   } catch (e: any) {
-    console.error('Select protocol failed:', e)
+    vpn.error = 'Failed to switch protocol'
   }
-  router.push('/connection')
 }
 </script>

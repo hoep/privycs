@@ -97,7 +97,7 @@ func (m *OvpnOverlayStartupManager) runStartupSequenceInternal(ctx context.Conte
 		pidPath := GetOvpnPidPath(exitName)
 
 		// Count OpenVPN processes for this config
-		pgrepCmd := execCommand("pgrep", "-f", configPath)                           // #nosec G204
+		pgrepCmd := execCommand("pgrep", "-f", configPath) // #nosec G204
 		if pgrepOutput, err := pgrepCmd.Output(); err == nil {
 			pids := []string{}
 			for _, line := range strings.Split(strings.TrimSpace(string(pgrepOutput)), "\n") {
@@ -330,6 +330,18 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	if cmd.Run() != nil {
 		// #nosec G204 -- veth interface name is calculated from validated exit ID
 		cmd = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+		_ = cmd.Run()
+	}
+
+	// IPv6 DNS redirect rules — required for IPv6-only or dual-stack namespaces
+	cmd = execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	if cmd.Run() != nil {
+		cmd = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+		_ = cmd.Run()
+	}
+	cmd = execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	if cmd.Run() != nil {
+		cmd = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
 		_ = cmd.Run()
 	}
 

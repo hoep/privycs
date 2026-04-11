@@ -21,6 +21,54 @@ import (
 // Prevents path traversal via "../" in names.
 var validClientNameRegex = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._@-]*$`)
 
+// safeOpenVPNDirective validates that a string only contains safe characters
+// for OpenVPN config directives. Prevents injection of arbitrary directives
+// via crafted push values (e.g. newlines, quotes).
+var safeOpenVPNDirective = regexp.MustCompile(`^[a-zA-Z0-9 ._:/-]+$`)
+
+// validateIPAddress checks that a string is a valid IPv4 or IPv6 address.
+// Returns error if the string contains newlines, quotes, or is not a valid IP.
+func validateIPAddress(ip string) error {
+	if strings.ContainsAny(ip, "\n\r\"'\\") {
+		return fmt.Errorf("IP address contains unsafe characters: %q", ip)
+	}
+	if net.ParseIP(ip) == nil {
+		return fmt.Errorf("invalid IP address: %q", ip)
+	}
+	return nil
+}
+
+// validateCIDROrRoute checks that a string is a valid CIDR (e.g. "10.0.0.0/8")
+// or a simple route in OpenVPN format. Prevents config injection via crafted routes.
+func validateCIDROrRoute(route string) error {
+	if strings.ContainsAny(route, "\n\r\"'\\") {
+		return fmt.Errorf("route contains unsafe characters: %q", route)
+	}
+	// Try CIDR first
+	if strings.Contains(route, "/") {
+		_, _, err := net.ParseCIDR(route)
+		if err != nil {
+			return fmt.Errorf("invalid CIDR route: %q: %w", route, err)
+		}
+		return nil
+	}
+	// IPv6 with colon
+	if strings.Contains(route, ":") {
+		if net.ParseIP(route) == nil {
+			return fmt.Errorf("invalid IPv6 route: %q", route)
+		}
+		return nil
+	}
+	// Plain IP (e.g. "10.0.0.0 255.0.0.0" OpenVPN format)
+	parts := strings.Fields(route)
+	for _, p := range parts {
+		if net.ParseIP(p) == nil {
+			return fmt.Errorf("invalid route component: %q in %q", p, route)
+		}
+	}
+	return nil
+}
+
 func validateClientName(name string) error {
 	if name == "" {
 		return fmt.Errorf("name cannot be empty")
@@ -279,11 +327,14 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	// Build CCD configuration
 	var ccdConfig strings.Builder
 
-	// Assigned IP (ifconfig-push)
+	// Assigned IP (ifconfig-push) — validate to prevent config injection
 	if assignedIP, ok := args["assigned_ip"].(string); ok && assignedIP != "" {
-		// Calculate netmask based on server network
-		// Default to /24 netmask
-		ccdConfig.WriteString(fmt.Sprintf("ifconfig-push %s 255.255.255.0\n", assignedIP))
+		if err := validateIPAddress(assignedIP); err != nil {
+			logger.Warning("Skipping invalid assigned_ip for client %s: %v", clientName, err)
+		} else {
+			// Default to /24 netmask
+			ccdConfig.WriteString(fmt.Sprintf("ifconfig-push %s 255.255.255.0\n", assignedIP))
+		}
 	}
 
 	// Client routes to push (push "route ..." for IPv4, push "route-ipv6 ..." for IPv6)
@@ -309,19 +360,26 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		ccdConfig.WriteString("push \"topology subnet\"\n")
 
 		// Re-add redirect-gateway if server has it (push-reset cleared it)
-		// The gateway sends redirect_gateway flag so we know to re-add it
+		// The gateway sends redirect_gateway flag so we know to re-add it.
+		// Validate directive to prevent injection of arbitrary OpenVPN commands.
 		if redirectGW, ok := args["redirect_gateway"].(string); ok && redirectGW != "" {
-			ccdConfig.WriteString(fmt.Sprintf("push \"%s\"\n", redirectGW))
-			logger.Info("Re-added push \"%s\" after push-reset for client %s", redirectGW, clientName)
+			if !safeOpenVPNDirective.MatchString(redirectGW) {
+				logger.Warning("Skipping unsafe redirect_gateway directive for client %s: %q", clientName, redirectGW)
+			} else {
+				ccdConfig.WriteString(fmt.Sprintf("push \"%s\"\n", redirectGW))
+				logger.Info("Re-added push \"%s\" after push-reset for client %s", redirectGW, clientName)
+			}
 		}
 
 		// Add route-gateway after push-reset (required for routes to work in topology subnet mode)
 		// Calculate server gateway IP from assigned client IP (server is always .254 in the network)
 		if assignedIP, ok := args["assigned_ip"].(string); ok && assignedIP != "" {
-			parts := strings.Split(assignedIP, ".")
-			if len(parts) == 4 {
-				gatewayIP := fmt.Sprintf("%s.%s.%s.254", parts[0], parts[1], parts[2])
-				ccdConfig.WriteString(fmt.Sprintf("push \"route-gateway %s\"\n", gatewayIP))
+			if err := validateIPAddress(assignedIP); err == nil {
+				parts := strings.Split(assignedIP, ".")
+				if len(parts) == 4 {
+					gatewayIP := fmt.Sprintf("%s.%s.%s.254", parts[0], parts[1], parts[2])
+					ccdConfig.WriteString(fmt.Sprintf("push \"route-gateway %s\"\n", gatewayIP))
+				}
 			}
 		}
 
@@ -335,32 +393,44 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 			dnsServers := strings.Split(pushDNS, ",")
 			for _, dns := range dnsServers {
 				dns = strings.TrimSpace(dns)
-				if dns != "" {
-					ccdConfig.WriteString(fmt.Sprintf("push \"dhcp-option DNS %s\"\n", dns))
+				if dns == "" {
+					continue
 				}
+				// Validate each DNS IP to prevent config injection
+				if err := validateIPAddress(dns); err != nil {
+					logger.Warning("Skipping invalid DNS server for client %s: %v", clientName, err)
+					continue
+				}
+				ccdConfig.WriteString(fmt.Sprintf("push \"dhcp-option DNS %s\"\n", dns))
 			}
 		}
 
 		routes := strings.Split(pushRoutes, ",")
 		for _, route := range routes {
 			route = strings.TrimSpace(route)
-			if route != "" {
-				// Skip routes that are in the excluded set (they'll be added with net_gateway below)
-				if excludedSet[route] {
-					continue
-				}
-				// Detect IPv6 by presence of colon
-				if strings.Contains(route, ":") {
-					ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s\"\n", route))
-				} else {
-					// Strip "route " prefix if already present (DB may store with or without prefix)
-					routeValue := route
-					if strings.HasPrefix(routeValue, "route ") {
-						routeValue = strings.TrimPrefix(routeValue, "route ")
-					}
-					// Convert CIDR notation (e.g., "10.0.0.0/8") to OpenVPN format (e.g., "10.0.0.0 255.0.0.0")
-					ccdConfig.WriteString(fmt.Sprintf("push \"route %s\"\n", cidrToOpenVPNRoute(routeValue)))
-				}
+			if route == "" {
+				continue
+			}
+			// Skip routes that are in the excluded set (they'll be added with net_gateway below)
+			if excludedSet[route] {
+				continue
+			}
+			// Strip "route " prefix if already present (DB may store with or without prefix)
+			routeValue := route
+			if strings.HasPrefix(routeValue, "route ") {
+				routeValue = strings.TrimPrefix(routeValue, "route ")
+			}
+			// Validate route to prevent config injection
+			if err := validateCIDROrRoute(routeValue); err != nil {
+				logger.Warning("Skipping invalid push route for client %s: %v", clientName, err)
+				continue
+			}
+			// Detect IPv6 by presence of colon
+			if strings.Contains(route, ":") {
+				ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s\"\n", route))
+			} else {
+				// Convert CIDR notation (e.g., "10.0.0.0/8") to OpenVPN format (e.g., "10.0.0.0 255.0.0.0")
+				ccdConfig.WriteString(fmt.Sprintf("push \"route %s\"\n", cidrToOpenVPNRoute(routeValue)))
 			}
 		}
 	}
@@ -371,20 +441,28 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	if len(excludedSet) > 0 {
 		excludedNetworksStr := args["excluded_networks"].(string)
 		networks := strings.Split(excludedNetworksStr, ",")
+		addedCount := 0
 		for _, network := range networks {
 			network = strings.TrimSpace(network)
-			if network != "" {
-				if strings.Contains(network, ":") {
-					// IPv6: use route-ipv6 with CIDR notation
-					ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s net_gateway\"\n", network))
-				} else {
-					// IPv4: convert CIDR to dotted netmask format
-					routeStr := cidrToOpenVPNRoute(network)
-					ccdConfig.WriteString(fmt.Sprintf("push \"route %s net_gateway\"\n", routeStr))
-				}
+			if network == "" {
+				continue
 			}
+			// Validate each excluded network to prevent config injection
+			if err := validateCIDROrRoute(network); err != nil {
+				logger.Warning("Skipping invalid excluded network for client %s: %v", clientName, err)
+				continue
+			}
+			if strings.Contains(network, ":") {
+				// IPv6: use route-ipv6 with CIDR notation
+				ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s net_gateway\"\n", network))
+			} else {
+				// IPv4: convert CIDR to dotted netmask format
+				routeStr := cidrToOpenVPNRoute(network)
+				ccdConfig.WriteString(fmt.Sprintf("push \"route %s net_gateway\"\n", routeStr))
+			}
+			addedCount++
 		}
-		logger.Info("Added %d excluded networks (net_gateway) to CCD for client %s", len(networks), clientName)
+		logger.Info("Added %d excluded networks (net_gateway) to CCD for client %s", addedCount, clientName)
 	}
 
 	// Internal routes (iroute for client subnets)
@@ -392,9 +470,15 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		routes := strings.Split(iroutes, ",")
 		for _, route := range routes {
 			route = strings.TrimSpace(route)
-			if route != "" {
-				ccdConfig.WriteString(fmt.Sprintf("iroute %s\n", route))
+			if route == "" {
+				continue
 			}
+			// Validate each iroute to prevent config injection
+			if err := validateCIDROrRoute(route); err != nil {
+				logger.Warning("Skipping invalid iroute for client %s: %v", clientName, err)
+				continue
+			}
+			ccdConfig.WriteString(fmt.Sprintf("iroute %s\n", route))
 		}
 	}
 

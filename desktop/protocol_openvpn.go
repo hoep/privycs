@@ -12,6 +12,12 @@ import (
 	"time"
 )
 
+// OpenVPN management interface constants
+const (
+	ovpnMgmtHost = "127.0.0.1"
+	ovpnMgmtPort = "7505"
+)
+
 // OpenVPNProtocol implements VPNProtocol for OpenVPN connections
 type OpenVPNProtocol struct {
 	configPath  string
@@ -82,11 +88,12 @@ func (o *OpenVPNProtocol) Up(ctx context.Context) error {
 	if runtime.GOOS == "windows" {
 		// Windows: run elevated via Start-Process -Verb RunAs
 		// No extra driver flags — OpenVPN 2.7+ uses DCO by default.
-		// DNS is handled server-side via push "dns server N address X"
+		// DNS is handled server-side via push "dhcp-option DNS"
 		// which uses NRPT on Windows instead of netsh (avoids DNS bugs).
+		// Escape paths for PowerShell single-quote context to prevent command injection.
 		psCmd := fmt.Sprintf(
-			"Start-Process -FilePath '%s' -ArgumentList '--config','%s','--log','%s','--management','127.0.0.1','7505' -Verb RunAs -WindowStyle Hidden",
-			ovpnExe, o.configPath, logPath)
+			"Start-Process -FilePath '%s' -ArgumentList '--config','%s','--log','%s','--management','%s','%s' -Verb RunAs -WindowStyle Hidden",
+			escapePowerShellString(ovpnExe), escapePowerShellString(o.configPath), escapePowerShellString(logPath), ovpnMgmtHost, ovpnMgmtPort)
 		o.cmd = execHiddenContext(ctx, "powershell", "-NoProfile", "-Command", psCmd)
 	} else {
 		// Linux/macOS: use sudo
@@ -95,7 +102,7 @@ func (o *OpenVPNProtocol) Up(ctx context.Context) error {
 			"--daemon",
 			"--log", logPath,
 			"--writepid", pidPath,
-			"--management", "127.0.0.1", "7505",
+			"--management", ovpnMgmtHost, ovpnMgmtPort,
 		)
 	}
 

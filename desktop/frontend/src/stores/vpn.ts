@@ -1,7 +1,22 @@
 import { defineStore } from 'pinia'
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref } from 'vue'
 import { Status, Connect, Disconnect, SetProtocol, GetAvailableProtocols, GetVersion } from '../../wailsjs/go/main/App'
 import { EventsOn } from '../../wailsjs/runtime/runtime'
+
+// Map raw backend errors to user-friendly messages.
+// Backend errors often contain Go stack details that confuse end users.
+function friendlyError(e: any, fallback: string): string {
+  const msg = e?.toString() || ''
+  if (msg.includes('not found')) return 'VPN software not installed on this system'
+  if (msg.includes('no active protocol')) return 'No protocol configured — import a config first'
+  if (msg.includes('not available')) return 'This protocol is not available on your system'
+  if (msg.includes('connection failed')) return 'Connection failed — check your config and network'
+  if (msg.includes('timeout') || msg.includes('Timeout')) return 'Operation timed out — please try again'
+  if (msg.includes('permission') || msg.includes('denied')) return 'Permission denied — admin rights required'
+  if (msg.includes('already')) return 'Tunnel is already running'
+  // If none matched, use a short fallback instead of raw error
+  return fallback
+}
 
 export const useVpnStore = defineStore('vpn', () => {
   const status = ref<any>(null)
@@ -15,7 +30,7 @@ export const useVpnStore = defineStore('vpn', () => {
       status.value = await Status()
       error.value = ''
     } catch (e: any) {
-      error.value = e?.toString() || 'Failed to get status'
+      error.value = friendlyError(e, 'Failed to get status')
     }
   }
 
@@ -36,7 +51,7 @@ export const useVpnStore = defineStore('vpn', () => {
       // (connection_name, protocols, etc.) are populated
       await fetchStatus()
     } catch (e: any) {
-      error.value = e?.toString() || 'Connection failed'
+      error.value = friendlyError(e, 'Connection failed')
     } finally {
       loading.value = false
     }
@@ -49,7 +64,7 @@ export const useVpnStore = defineStore('vpn', () => {
       await Disconnect()
       await fetchStatus()
     } catch (e: any) {
-      error.value = e?.toString() || 'Disconnect failed'
+      error.value = friendlyError(e, 'Disconnect failed')
     } finally {
       loading.value = false
     }
@@ -62,7 +77,7 @@ export const useVpnStore = defineStore('vpn', () => {
       await SetProtocol(protocol)
       await fetchStatus()
     } catch (e: any) {
-      error.value = e?.toString() || 'Protocol switch failed'
+      error.value = friendlyError(e, 'Protocol switch failed')
     } finally {
       loading.value = false
     }
@@ -72,6 +87,11 @@ export const useVpnStore = defineStore('vpn', () => {
   let unsubscribe: (() => void) | null = null
 
   function startListening() {
+    // Clean up existing listener to prevent memory leaks
+    // (e.g. if init() is called multiple times)
+    if (unsubscribe) {
+      unsubscribe()
+    }
     unsubscribe = EventsOn('vpn:status', (data: any) => {
       status.value = data
     })

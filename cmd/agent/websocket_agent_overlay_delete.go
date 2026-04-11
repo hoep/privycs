@@ -159,11 +159,11 @@ func (w *WebSocketAgent) executeOverlayDelete(peerName, namespace, configPath, i
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"peer_name":  peerName,
-			"peer_id":    peerID,
-			"namespace":  namespace,
-			"warnings":   errors,
-			"verified":   true,
+			"peer_name": peerName,
+			"peer_id":   peerID,
+			"namespace": namespace,
+			"warnings":  errors,
+			"verified":  true,
 		},
 	}
 }
@@ -279,9 +279,11 @@ func overlayFileExists(path string) bool {
 func CleanupIptablesForPeer(peerID int) error {
 	veth0 := fmt.Sprintf("v0-%d", peerID)
 
-	// Remove FORWARD rules
+	// Remove FORWARD rules (IPv4 + IPv6)
 	execCommand("iptables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
 	execCommand("iptables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
+	execCommand("ip6tables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
+	execCommand("ip6tables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
 
 	// Remove NAT rules - need to find and delete by matching veth interface
 	// List all NAT rules and delete ones matching our veth

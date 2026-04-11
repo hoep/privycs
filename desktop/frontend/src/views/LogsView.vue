@@ -7,8 +7,8 @@
         </button>
         <h2 class="text-sm font-semibold text-gray-600 dark:text-gray-300">Logs</h2>
       </div>
-      <button @click="loadLogs" class="text-xs text-primary-400 hover:text-primary-300">
-        Refresh
+      <button @click="loadLogs" :disabled="loadingLogs" class="text-xs text-primary-400 hover:text-primary-300 disabled:opacity-50">
+        {{ loadingLogs ? 'Loading...' : 'Refresh' }}
       </button>
     </div>
 
@@ -30,8 +30,11 @@ import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
 
 const logs = ref<string[]>([])
 const logContainer = ref<HTMLElement | null>(null)
+const loadingLogs = ref(false)
 
 async function loadLogs() {
+  if (loadingLogs.value) return // prevent rapid-fire clicks
+  loadingLogs.value = true
   try {
     logs.value = await GetLogs()
     await nextTick()
@@ -39,7 +42,9 @@ async function loadLogs() {
       logContainer.value.scrollTop = logContainer.value.scrollHeight
     }
   } catch (e) {
-    logs.value = ['Failed to load logs']
+    logs.value = ['--- Log file could not be loaded ---']
+  } finally {
+    loadingLogs.value = false
   }
 }
 

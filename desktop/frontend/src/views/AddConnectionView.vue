@@ -63,8 +63,12 @@
               v-model="connectionName"
               type="text"
               placeholder="e.g. Office VPN"
+              maxlength="64"
               class="input"
             />
+            <p v-if="connectionName.length > 50" class="text-[10px] text-gray-400 mt-0.5">
+              {{ connectionName.length }}/64
+            </p>
           </div>
 
           <!-- Add to existing connection (only for new connections) -->
@@ -222,9 +226,14 @@ async function importConfig() {
     success.value = connID
       ? `${protocolDisplayName(detectedProtocol.value)} config added`
       : 'Connection imported successfully'
-    setTimeout(() => router.push('/connection'), 500)
+    // Wait for success message to be visible, then navigate
+    await new Promise(resolve => setTimeout(resolve, 500))
+    router.push('/connection')
   } catch (e: any) {
-    error.value = e?.toString() || 'Import failed'
+    const msg = e?.toString() || ''
+    if (msg.includes('invalid config')) error.value = 'Invalid configuration file format'
+    else if (msg.includes('unsupported')) error.value = 'Unsupported protocol or file format'
+    else error.value = 'Import failed — please check your config file'
   } finally {
     importing.value = false
   }

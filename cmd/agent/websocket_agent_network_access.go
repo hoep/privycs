@@ -33,11 +33,11 @@ type NetworkAccessSyncPayload struct {
 
 // NetworkAccessRuleAgent represents a per-client enforcement rule
 type NetworkAccessRuleAgent struct {
-	SourceIP        string                        `json:"source_ip"`
-	Protocol        string                        `json:"protocol"`
-	UserID          string                        `json:"user_id"`
-	UserName        string                        `json:"user_name"`
-	AllowedNetworks []NetworkAccessEntryAgent      `json:"allowed_networks"`
+	SourceIP        string                    `json:"source_ip"`
+	Protocol        string                    `json:"protocol"`
+	UserID          string                    `json:"user_id"`
+	UserName        string                    `json:"user_name"`
+	AllowedNetworks []NetworkAccessEntryAgent `json:"allowed_networks"`
 }
 
 // NetworkAccessEntryAgent represents an allowed network destination
@@ -298,22 +298,37 @@ func (w *WebSocketAgent) applyNetworkAccessRulesFallback(ruleLines []string) err
 	return nil
 }
 
-// ensureAccessChain creates the PRIVYCS-ACCESS chain and inserts it into FORWARD
+// ensureAccessChain creates the PRIVYCS-ACCESS chain and inserts it into FORWARD.
+// Creates both iptables (IPv4) and ip6tables (IPv6) chains so access rules
+// apply to all traffic regardless of IP version — required for IPv6-only interfaces.
 func (w *WebSocketAgent) ensureAccessChain() {
-	// Create chain (ignore error if it exists)
+	// IPv4: Create chain and insert into FORWARD
 	createCmd := execCommand("iptables", "-N", privycsAccessChain)
 	createCmd.Run() // ignore "Chain already exists" error
 
-	// Check if chain is referenced in FORWARD
 	checkCmd := execCommand("iptables", "-C", "FORWARD", "-j", privycsAccessChain)
 	if checkCmd.Run() != nil {
-		// Insert at position 1 in FORWARD chain
 		insertCmd := execCommand("iptables", "-I", "FORWARD", "1", "-j", privycsAccessChain)
 		if out, err := insertCmd.CombinedOutput(); err != nil {
-			logger.Error("Failed to insert %s into FORWARD: %v (%s)",
+			logger.Error("Failed to insert %s into FORWARD (IPv4): %v (%s)",
 				privycsAccessChain, err, strings.TrimSpace(string(out)))
 		} else {
-			logger.Info("Inserted %s chain into FORWARD", privycsAccessChain)
+			logger.Info("Inserted %s chain into FORWARD (IPv4)", privycsAccessChain)
+		}
+	}
+
+	// IPv6: Create chain and insert into FORWARD (mirrors IPv4 for dual-stack)
+	createCmd6 := execCommand("ip6tables", "-N", privycsAccessChain)
+	createCmd6.Run() // ignore "Chain already exists" error
+
+	checkCmd6 := execCommand("ip6tables", "-C", "FORWARD", "-j", privycsAccessChain)
+	if checkCmd6.Run() != nil {
+		insertCmd6 := execCommand("ip6tables", "-I", "FORWARD", "1", "-j", privycsAccessChain)
+		if out, err := insertCmd6.CombinedOutput(); err != nil {
+			logger.Error("Failed to insert %s into FORWARD (IPv6): %v (%s)",
+				privycsAccessChain, err, strings.TrimSpace(string(out)))
+		} else {
+			logger.Info("Inserted %s chain into FORWARD (IPv6)", privycsAccessChain)
 		}
 	}
 }

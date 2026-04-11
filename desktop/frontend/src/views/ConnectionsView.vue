@@ -8,7 +8,16 @@
       </router-link>
     </div>
 
-    <div v-if="connections.length === 0" class="text-center mt-12">
+    <!-- Loading state -->
+    <div v-if="loadingConnections" class="text-center mt-12">
+      <div class="w-6 h-6 mx-auto border-2 border-primary-400 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p class="text-xs text-gray-500">Loading connections...</p>
+    </div>
+
+    <!-- Error banner -->
+    <p v-if="actionError" class="text-xs text-red-400 text-center mb-3 bg-red-500/10 rounded-lg py-2 px-3">{{ actionError }}</p>
+
+    <div v-else-if="connections.length === 0" class="text-center mt-12">
       <DocumentTextIcon class="w-12 h-12 mx-auto text-gray-600 mb-3" />
       <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">No saved connections</p>
       <router-link to="/add" class="btn-primary px-4 py-2 text-xs">
@@ -49,6 +58,7 @@
               @blur="saveRename(conn.id)"
               @keyup.enter="saveRename(conn.id)"
               @keyup.escape="editingId = ''"
+              maxlength="64"
               class="text-sm font-medium text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-700 border border-primary-500 rounded px-1 py-0 w-full focus:outline-none"
               ref="renameInput"
             />
@@ -130,12 +140,17 @@ const connections = ref<any[]>([])
 const editingId = ref('')
 const editName = ref('')
 const renameInput = ref<HTMLInputElement | null>(null)
+const loadingConnections = ref(false)
+const actionError = ref('')
 
 async function loadConnections() {
+  loadingConnections.value = true
   try {
     connections.value = await ListConnections() || []
   } catch {
     connections.value = []
+  } finally {
+    loadingConnections.value = false
   }
 }
 
@@ -166,6 +181,7 @@ async function selectConnection(connId: string) {
     router.push('/connection')
     return
   }
+  actionError.value = ''
   try {
     // Get the connection's active protocol
     const conn = connections.value.find(c => c.id === connId)
@@ -174,12 +190,13 @@ async function selectConnection(connId: string) {
     await vpn.fetchStatus()
     await loadConnections()
   } catch (e: any) {
-    console.error('Select failed:', e)
+    actionError.value = 'Failed to select connection'
   }
 }
 
 // SELECT a protocol within a connection (don't connect)
 async function selectProtocol(connId: string, protocol: string) {
+  actionError.value = ''
   try {
     await ActivateConnection(connId, protocol)
     if (vpn.status) {
@@ -188,17 +205,18 @@ async function selectProtocol(connId: string, protocol: string) {
     }
     await loadConnections()
   } catch (e: any) {
-    console.error('Select protocol failed:', e)
+    actionError.value = 'Failed to switch protocol'
   }
 }
 
 async function remove(id: string) {
+  actionError.value = ''
   try {
     await DeleteConnection(id)
     await loadConnections()
     await vpn.fetchStatus()
   } catch (e: any) {
-    console.error('Delete failed:', e)
+    actionError.value = 'Failed to delete connection'
   }
 }
 
@@ -230,7 +248,7 @@ async function saveRename(id: string) {
       await loadConnections()
       await vpn.fetchStatus()
     } catch (e: any) {
-      console.error('Rename failed:', e)
+      actionError.value = 'Failed to rename connection'
     }
   }
   editingId.value = ''

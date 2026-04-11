@@ -275,13 +275,24 @@ func (w *WebSocketAgent) removeIPSecOverlayClientRoutingCommand(args map[string]
 // the given mark value, regardless of source IP. This ensures complete cleanup
 // even when VIP changed multiple times (e.g., .2 -> .3 -> .5).
 func (w *WebSocketAgent) removeAllMarkRulesForMark(mark string) {
+	// Remove IPv4 MARK rules
 	listCmd := execCommand("iptables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
 	output, err := listCmd.Output()
-	if err != nil {
-		return
+	if err == nil {
+		w.removeMarkRulesFromOutput(string(output), mark, "iptables")
 	}
 
-	for _, line := range strings.Split(string(output), "\n") {
+	// Remove IPv6 MARK rules — required for IPv6-only IPSec overlay clients
+	listCmd6 := execCommand("ip6tables", "-t", "mangle", "-S", "PREROUTING") // #nosec G204
+	output6, err6 := listCmd6.Output()
+	if err6 == nil {
+		w.removeMarkRulesFromOutput(string(output6), mark, "ip6tables")
+	}
+}
+
+// removeMarkRulesFromOutput parses iptables/ip6tables -S output and removes matching MARK rules
+func (w *WebSocketAgent) removeMarkRulesFromOutput(output, mark, iptablesCmd string) {
+	for _, line := range strings.Split(output, "\n") {
 		line = strings.TrimSpace(line)
 		if !strings.Contains(line, mark) || !strings.Contains(line, "MARK") {
 			continue
@@ -291,10 +302,10 @@ func (w *WebSocketAgent) removeAllMarkRulesForMark(mark string) {
 		for i, p := range parts {
 			if p == "-s" && i+1 < len(parts) {
 				srcIP := parts[i+1]
-				delCmd := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
+				delCmd := execCommand(iptablesCmd, "-t", "mangle", "-D", "PREROUTING",
 					"-s", srcIP, "-j", "MARK", "--set-mark", mark) // #nosec G204
 				if delCmd.Run() == nil {
-					logger.Debug("Removed MARK rule: -s %s --set-mark %s", srcIP, mark)
+					logger.Debug("Removed %s MARK rule: -s %s --set-mark %s", iptablesCmd, srcIP, mark)
 				}
 				break
 			}

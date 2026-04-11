@@ -1,4 +1,5 @@
 [Desktop Entry]
+Encoding=UTF-8
 Name=Privycs VPN
 Comment=Enterprise VPN Client for WireGuard, OpenVPN, and IPSec
 Exec=/usr/local/bin/privycs-vpn

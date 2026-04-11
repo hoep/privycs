@@ -375,23 +375,30 @@ func (w *WebSocketAgent) ensureCrossProtocolNATMasquerade(namespace, exitProtoco
 // ensureOpenVPNClientRouting ensures OpenVPN client traffic can reach the namespace
 // OpenVPN clients connect to the server interface, and their traffic needs routing
 func (w *WebSocketAgent) ensureOpenVPNClientRouting(clientIP, clientNetwork string) error {
-	// Enable IP forwarding (should already be enabled)
-	sysctlCmd := execCommand("sysctl", "-w", "net.ipv4.ip_forward=1") // #nosec G204
-	_ = sysctlCmd.Run()
+	// Enable IP forwarding (IPv4 + IPv6, should already be enabled)
+	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run()          // #nosec G204
+	_ = execCommand("sysctl", "-w", "net.ipv6.conf.all.forwarding=1").Run() // #nosec G204
 
-	// For OpenVPN clients, we might need additional iptables FORWARD rules
-	// Check if FORWARD rule exists
+	// IPv4 FORWARD rule
 	checkCmd := execCommand("iptables", "-C", "FORWARD",
 		"-s", clientIP, "-j", "ACCEPT") // #nosec G204
-	if checkCmd.Run() == nil {
-		return nil // Rule exists
+	if checkCmd.Run() != nil {
+		addCmd := execCommand("iptables", "-I", "FORWARD",
+			"-s", clientIP, "-j", "ACCEPT") // #nosec G204
+		if output, err := addCmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to add FORWARD rule for OpenVPN client (IPv4): %v (%s)", err, string(output))
+		}
 	}
 
-	// Add FORWARD accept rule for client
-	addCmd := execCommand("iptables", "-I", "FORWARD",
+	// IPv6 FORWARD rule — required for IPv6-only or dual-stack OpenVPN clients
+	checkCmd6 := execCommand("ip6tables", "-C", "FORWARD",
 		"-s", clientIP, "-j", "ACCEPT") // #nosec G204
-	if output, err := addCmd.CombinedOutput(); err != nil {
-		logger.Warning("Failed to add FORWARD rule for OpenVPN client: %v (%s)", err, string(output))
+	if checkCmd6.Run() != nil {
+		addCmd6 := execCommand("ip6tables", "-I", "FORWARD",
+			"-s", clientIP, "-j", "ACCEPT") // #nosec G204
+		if _, err := addCmd6.CombinedOutput(); err != nil {
+			logger.Debug("IPv6 FORWARD rule for OpenVPN client skipped (may not have IPv6): %v", err)
+		}
 	}
 
 	// Add MSS clamping for traffic going to veth interfaces (prevents MTU fragmentation issues)
@@ -404,22 +411,31 @@ func (w *WebSocketAgent) ensureOpenVPNClientRouting(clientIP, clientNetwork stri
 // ensureMSSClamping adds MSS clamping rule to prevent TCP fragmentation issues
 // when traffic crosses from high-MTU interfaces (OpenVPN 1500) to low-MTU tunnels (WireGuard 1420)
 func (w *WebSocketAgent) ensureMSSClamping() {
-	// Check if MSS clamping rule already exists
+	// IPv4 MSS clamping
 	// #nosec G204 -- no user input in this command
 	checkCmd := execCommand("iptables", "-t", "mangle", "-C", "FORWARD",
 		"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
-	if checkCmd.Run() == nil {
-		return // Rule already exists
+	if checkCmd.Run() != nil {
+		addCmd := execCommand("iptables", "-t", "mangle", "-A", "FORWARD",
+			"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
+		if output, err := addCmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to add MSS clamping rule (IPv4): %v (%s)", err, string(output))
+		} else {
+			logger.Info("Added MSS clamping rule (IPv4) for TCP fragmentation prevention")
+		}
 	}
 
-	// Add MSS clamping rule
-	// #nosec G204 -- no user input in this command
-	addCmd := execCommand("iptables", "-t", "mangle", "-A", "FORWARD",
+	// IPv6 MSS clamping — same logic, prevents fragmentation for IPv6 VPN traffic
+	checkCmd6 := execCommand("ip6tables", "-t", "mangle", "-C", "FORWARD",
 		"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
-	if output, err := addCmd.CombinedOutput(); err != nil {
-		logger.Warning("Failed to add MSS clamping rule: %v (%s)", err, string(output))
-	} else {
-		logger.Info("Added MSS clamping rule for TCP fragmentation prevention")
+	if checkCmd6.Run() != nil {
+		addCmd6 := execCommand("ip6tables", "-t", "mangle", "-A", "FORWARD",
+			"-p", "tcp", "--tcp-flags", "SYN,RST", "SYN", "-j", "TCPMSS", "--clamp-mss-to-pmtu")
+		if _, err := addCmd6.CombinedOutput(); err != nil {
+			logger.Debug("IPv6 MSS clamping rule skipped: %v", err)
+		} else {
+			logger.Info("Added MSS clamping rule (IPv6) for TCP fragmentation prevention")
+		}
 	}
 }
 

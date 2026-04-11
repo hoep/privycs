@@ -607,28 +607,36 @@ func (m *IPSecNamespaceManager) SetupFirewallRules(exitName string, exitID int) 
 
 	logger.Info("IPSec: Setting up firewall rules for %s", namespace)
 
-	// Enable IP forwarding
+	// Enable IP forwarding (IPv4 + IPv6)
 	if err := os.WriteFile("/proc/sys/net/ipv4/ip_forward", []byte("1"), 0644); err != nil {
-		logger.Warning("IPSec: Failed to enable IP forwarding: %v", err)
+		logger.Warning("IPSec: Failed to enable IPv4 forwarding: %v", err)
+	}
+	if err := os.WriteFile("/proc/sys/net/ipv6/conf/all/forwarding", []byte("1"), 0644); err != nil {
+		logger.Debug("IPSec: Failed to enable IPv6 forwarding: %v", err)
 	}
 
-	// Allow forwarding to/from namespace veth
+	// Allow forwarding to/from namespace veth (IPv4 + IPv6)
 	// #nosec G204
 	_ = execCommand("iptables", "-A", "FORWARD", "-i", vethHost, "-j", "ACCEPT").Run()
 	// #nosec G204
 	_ = execCommand("iptables", "-A", "FORWARD", "-o", vethHost, "-j", "ACCEPT").Run()
+	// IPv6 FORWARD — required for IPv6-only or dual-stack IPSec clients
+	_ = execCommand("ip6tables", "-A", "FORWARD", "-i", vethHost, "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-A", "FORWARD", "-o", vethHost, "-j", "ACCEPT").Run()
 
-	// MASQUERADE for outgoing traffic from namespace
+	// MASQUERADE for outgoing traffic from namespace (IPv4)
 	// #nosec G204
 	_ = execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", nsIP+"/32", "-j", "MASQUERADE").Run()
 
-	// Allow ESP protocol (IP protocol 50)
+	// Allow ESP protocol (IP protocol 50) — IPv4 + IPv6
 	// #nosec G204
 	_ = execCommand("iptables", "-A", "INPUT", "-p", "esp", "-j", "ACCEPT").Run()
 	// #nosec G204
 	_ = execCommand("iptables", "-A", "OUTPUT", "-p", "esp", "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-A", "INPUT", "-p", "esp", "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-A", "OUTPUT", "-p", "esp", "-j", "ACCEPT").Run()
 
-	// Allow IKE (UDP 500) and NAT-T (UDP 4500)
+	// Allow IKE (UDP 500) and NAT-T (UDP 4500) — IPv4 + IPv6
 	// #nosec G204
 	_ = execCommand("iptables", "-A", "INPUT", "-p", "udp", "--dport", "500", "-j", "ACCEPT").Run()
 	// #nosec G204
@@ -637,10 +645,15 @@ func (m *IPSecNamespaceManager) SetupFirewallRules(exitName string, exitID int) 
 	_ = execCommand("iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "500", "-j", "ACCEPT").Run()
 	// #nosec G204
 	_ = execCommand("iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "4500", "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-A", "INPUT", "-p", "udp", "--dport", "500", "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-A", "INPUT", "-p", "udp", "--dport", "4500", "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-A", "OUTPUT", "-p", "udp", "--dport", "500", "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-A", "OUTPUT", "-p", "udp", "--dport", "4500", "-j", "ACCEPT").Run()
 
-	// Allow related/established connections
+	// Allow related/established connections (IPv4 + IPv6)
 	// #nosec G204
 	_ = execCommand("iptables", "-A", "INPUT", "-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-A", "INPUT", "-m", "state", "--state", "RELATED,ESTABLISHED", "-j", "ACCEPT").Run()
 
 	logger.Info("IPSec: Firewall rules configured for %s (veth: %s, host IP: %s, ns IP: %s)",
 		namespace, vethHost, hostIP, nsIP)
@@ -653,17 +666,19 @@ func (m *IPSecNamespaceManager) cleanupFirewallRules(namespace string, exitID in
 	_, nsIP, _ := m.calculateVethIPs(exitID)
 	vethHost := IPSecVethHostPrefix + strconv.Itoa(exitID)
 
-	// Remove FORWARD rules
+	// Remove FORWARD rules (IPv4 + IPv6)
 	// #nosec G204
 	_ = execCommand("iptables", "-D", "FORWARD", "-i", vethHost, "-j", "ACCEPT").Run()
 	// #nosec G204
 	_ = execCommand("iptables", "-D", "FORWARD", "-o", vethHost, "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-D", "FORWARD", "-i", vethHost, "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-D", "FORWARD", "-o", vethHost, "-j", "ACCEPT").Run()
 
 	// Remove MASQUERADE rule
 	// #nosec G204
 	_ = execCommand("iptables", "-t", "nat", "-D", "POSTROUTING", "-s", nsIP+"/32", "-j", "MASQUERADE").Run()
 
-	logger.Info("IPSec: Cleaned up firewall rules for %s", namespace)
+	logger.Info("IPSec: Cleaned up firewall rules for %s (IPv4+IPv6)", namespace)
 	return nil
 }
 

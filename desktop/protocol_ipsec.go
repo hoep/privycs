@@ -236,9 +236,12 @@ func (i *IPSecProtocol) configureWindowsFromSSwan(profile *sswanProfile) error {
 	p12Path := filepath.Join(appDataDir(), i.connName+".p12")
 	p12Password := profile.Local.P12Password
 	if p12Password == "" {
+		// Empty p12-password field means the server used the default export password.
+		// This is set during certificate generation on the gateway.
 		p12Password = "privycs"
 	}
 
+	// Never log the p12 password — it appears in PowerShell scripts below
 	log.Printf("IPSec: creating Windows VPN connection '%s' -> %s (first-time setup)", i.connName, profile.Remote.Addr)
 
 	// PowerShell script to:
@@ -278,8 +281,11 @@ Write-Host 'VPN connection created: %s -> %s'
 			escapePowerShellString(psScript)))
 	setupOut, setupErr := cmd.CombinedOutput()
 	if setupErr != nil {
-		log.Printf("Windows IPSec setup output: %s", string(setupOut))
-		return fmt.Errorf("failed to configure IPSec on Windows: %s: %w", string(setupOut), setupErr)
+		// Redact credentials from log output — the PowerShell script contains
+		// the PKCS#12 password which must never appear in log files.
+		safeOutput := redactCredentials(string(setupOut), p12Password)
+		log.Printf("Windows IPSec setup output: %s", safeOutput)
+		return fmt.Errorf("failed to configure IPSec on Windows: %s: %w", safeOutput, setupErr)
 	}
 
 	i.configured = true
@@ -501,6 +507,16 @@ func writeSudoFile(path string, content string, mode os.FileMode) error {
 	// Set permissions
 	execHidden("sudo", "chmod", fmt.Sprintf("%o", mode), path).Run()
 	return nil
+}
+
+// redactCredentials replaces sensitive values in output strings for safe logging
+func redactCredentials(output string, secrets ...string) string {
+	for _, secret := range secrets {
+		if secret != "" {
+			output = strings.ReplaceAll(output, secret, "***REDACTED***")
+		}
+	}
+	return output
 }
 
 // ProtocolError represents a protocol-specific error

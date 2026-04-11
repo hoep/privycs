@@ -377,6 +377,19 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		_ = cmd.Run()
 	}
 
+	// IPv6 DNS redirect rules — required for IPv6-only or dual-stack namespaces
+	// #nosec G204 -- veth interface name is calculated from validated peer ID
+	cmd = execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	if cmd.Run() != nil {
+		cmd = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+		_ = cmd.Run()
+	}
+	cmd = execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	if cmd.Run() != nil {
+		cmd = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", vethHost, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+		_ = cmd.Run()
+	}
+
 	// Step 8.5: Resolve DNS endpoint and replace in config with working IP
 	resolvedIPs, originalEndpoint, err := resolveAndUpdateEndpoint(configPath)
 	if err != nil {

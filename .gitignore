@@ -12,7 +12,10 @@ secrets.env
 
 # Sensitive config files (contain credentials - use .example templates)
 config/privycs.json
+config/privycs.json.backup.*
 cmd/gateway/config/privycs.json
+frontend/public/config/privycs.json
+public/config/privycs.json
 scripts/ssl/config/cloudflare.ini
 
 # ACME/Let's Encrypt account keys (NEVER commit private keys)

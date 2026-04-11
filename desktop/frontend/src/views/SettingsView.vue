@@ -8,23 +8,41 @@
         <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Connection</h3>
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-sm text-gray-700 dark:text-gray-300">Kill Switch</span>
+            <div>
+              <span class="text-sm text-gray-700 dark:text-gray-300">Kill Switch</span>
+              <p v-if="!platform.kill_switch_supported" class="text-[10px] text-gray-400 mt-0.5">
+                Linux only
+              </p>
+            </div>
             <button
               @click="toggleSetting('kill_switch_enabled')"
               class="toggle"
-              :class="settings.kill_switch_enabled ? 'toggle-enabled' : 'toggle-disabled'"
+              :class="[
+                settings.kill_switch_enabled && platform.kill_switch_supported ? 'toggle-enabled' : 'toggle-disabled',
+                !platform.kill_switch_supported ? 'opacity-40 cursor-not-allowed' : ''
+              ]"
+              :disabled="!platform.kill_switch_supported"
             >
-              <span class="toggle-knob" :class="settings.kill_switch_enabled ? 'translate-x-5' : 'translate-x-0'" />
+              <span class="toggle-knob" :class="settings.kill_switch_enabled && platform.kill_switch_supported ? 'translate-x-5' : 'translate-x-0'" />
             </button>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-sm text-gray-700 dark:text-gray-300">Auto-connect on start</span>
+            <div>
+              <span class="text-sm text-gray-700 dark:text-gray-300">Auto-connect on start</span>
+              <p v-if="!platform.auto_connect_supported" class="text-[10px] text-gray-400 mt-0.5">
+                Coming soon
+              </p>
+            </div>
             <button
               @click="toggleSetting('auto_connect_on_start')"
               class="toggle"
-              :class="settings.auto_connect_on_start ? 'toggle-enabled' : 'toggle-disabled'"
+              :class="[
+                settings.auto_connect_on_start && platform.auto_connect_supported ? 'toggle-enabled' : 'toggle-disabled',
+                !platform.auto_connect_supported ? 'opacity-40 cursor-not-allowed' : ''
+              ]"
+              :disabled="!platform.auto_connect_supported"
             >
-              <span class="toggle-knob" :class="settings.auto_connect_on_start ? 'translate-x-5' : 'translate-x-0'" />
+              <span class="toggle-knob" :class="settings.auto_connect_on_start && platform.auto_connect_supported ? 'translate-x-5' : 'translate-x-0'" />
             </button>
           </div>
           <div class="flex items-center justify-between">
@@ -48,11 +66,14 @@
             <label class="text-sm text-gray-700 dark:text-gray-300 block mb-1">DNS Override</label>
             <input
               v-model="settings.dns_override"
-              @blur="saveSettings"
+              @blur="validateAndSave"
               type="text"
-              placeholder="Leave empty for default"
+              placeholder="e.g. 1.1.1.1 or leave empty"
+              pattern="^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})?$"
+              maxlength="45"
               class="input"
             />
+            <p v-if="dnsError" class="text-[10px] text-red-400 mt-0.5">{{ dnsError }}</p>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-sm text-gray-700 dark:text-gray-300">Routing Mode</span>
@@ -124,7 +145,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
-import { GetSettings, UpdateSettings } from '../../wailsjs/go/main/App'
+import { GetSettings, UpdateSettings, GetPlatformFeatures } from '../../wailsjs/go/main/App'
 import AppSelect from '@/components/AppSelect.vue'
 
 const vpn = useVpnStore()
@@ -166,6 +187,14 @@ const settings = ref<any>({
   theme: 'system',
 })
 
+// Platform features — controls which settings toggles are available
+const platform = ref<any>({
+  kill_switch_supported: false,
+  auto_connect_supported: false,
+  tray_supported: true,
+  platform: '',
+})
+
 async function loadSettings() {
   try {
     settings.value = await GetSettings()
@@ -179,12 +208,30 @@ async function loadSettings() {
   }
 }
 
+const dnsError = ref('')
+let saveTimeout: ReturnType<typeof setTimeout> | null = null
+
 async function saveSettings() {
-  try {
-    await UpdateSettings(settings.value)
-  } catch (e) {
-    console.error('Failed to save settings:', e)
+  // Debounce: cancel any pending save and schedule a new one.
+  // Prevents rapid-fire save calls when user tabs through fields.
+  if (saveTimeout) clearTimeout(saveTimeout)
+  saveTimeout = setTimeout(async () => {
+    try {
+      await UpdateSettings(settings.value)
+    } catch (e) {
+      console.error('Failed to save settings:', e)
+    }
+  }, 300)
+}
+
+function validateAndSave() {
+  const dns = settings.value.dns_override?.trim() || ''
+  if (dns && !/^(\d{1,3}\.){3}\d{1,3}$/.test(dns) && !dns.includes(':')) {
+    dnsError.value = 'Enter a valid IP address (e.g. 1.1.1.1)'
+    return
   }
+  dnsError.value = ''
+  saveSettings()
 }
 
 function toggleSetting(key: string) {
@@ -192,8 +239,14 @@ function toggleSetting(key: string) {
   saveSettings()
 }
 
-onMounted(() => {
+onMounted(async () => {
   loadSettings()
+  // Load platform feature flags to disable unsupported toggles
+  try {
+    platform.value = await GetPlatformFeatures()
+  } catch (e) {
+    console.error('Failed to load platform features:', e)
+  }
   // Listen for OS theme changes (for "System Default" mode)
   mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
   mediaQuery.addEventListener('change', onSystemThemeChange)

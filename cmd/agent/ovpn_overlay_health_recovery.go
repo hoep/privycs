@@ -540,6 +540,16 @@ func (r *OvpnOverlayHealthRecovery) recoverExit(entry *OvpnOverlayExitEntry) err
 		_ = execCommand("iptables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353").Run()
 	}
 
+	// IPv6 DNS redirect — required for IPv6-only or dual-stack overlay namespaces
+	dnsCheck6 := execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	if dnsCheck6.Run() != nil {
+		_ = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353").Run()
+	}
+	dnsTcpCheck6 := execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353")
+	if dnsTcpCheck6.Run() != nil {
+		_ = execCommand("ip6tables", "-t", "nat", "-A", "PREROUTING", "-i", veth0, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-port", "5353").Run()
+	}
+
 	// Step 10: Start OpenVPN in namespace
 	var openvpnArgs []string
 	openvpnArgs = append(openvpnArgs, "ip", "netns", "exec", namespace, "openvpn")

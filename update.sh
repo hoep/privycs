@@ -11,7 +11,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.2.0"
+UPDATE_SCRIPT_VERSION="1.3.0"
 
 set -e
 
@@ -67,6 +67,34 @@ log_ok() { echo -e "${GREEN}[OK]${NC} $1"; }
 log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
 log_err() { echo -e "${RED}[ERROR]${NC} $1"; }
 log_step() { echo -e "\n${CYAN}=== $1 ===${NC}"; }
+
+# verify_checksum downloads .sha256 sidecar and verifies binary integrity.
+# Usage: verify_checksum <binary_file> <download_url>
+# Returns 0 on success (or if no checksum available), 1 on mismatch.
+verify_checksum() {
+    local file="$1"
+    local url="$2"
+    local sha_url="${url}.sha256"
+    local expected_sha
+
+    expected_sha=$(curl -fsSL $CURL_AUTH "$sha_url" 2>/dev/null | awk '{print $1}')
+    if [ -z "$expected_sha" ]; then
+        log_warn "No checksum available for $(basename "$file") — skipping verification"
+        return 0
+    fi
+
+    local actual_sha
+    actual_sha=$(sha256sum "$file" | awk '{print $1}')
+    if [ "$actual_sha" = "$expected_sha" ]; then
+        log_ok "Checksum verified: $(basename "$file")"
+        return 0
+    else
+        log_err "Checksum MISMATCH for $(basename "$file")!"
+        log_err "  Expected: $expected_sha"
+        log_err "  Got:      $actual_sha"
+        return 1
+    fi
+}
 
 # --- Root check ---
 if [ "$EUID" -ne 0 ]; then
@@ -172,12 +200,18 @@ cd "$PRIVYCS_HOME/bin"
 
 # Gateway
 log_info "Downloading gateway..."
-if curl -fsSL $CURL_AUTH -o gateway.new "$DOWNLOAD_BASE/privycs-gateway-linux-$ARCH_GO" 2>/dev/null; then
+GW_URL="$DOWNLOAD_BASE/privycs-gateway-linux-$ARCH_GO"
+if curl -fsSL $CURL_AUTH -o gateway.new "$GW_URL" 2>/dev/null; then
     NEW_SIZE=$(stat -c%s gateway.new 2>/dev/null || stat -f%z gateway.new 2>/dev/null)
     if [ "$NEW_SIZE" -gt 1000000 ]; then
-        mv gateway.new gateway
-        chmod +x gateway
-        log_ok "Gateway updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+        if verify_checksum gateway.new "$GW_URL"; then
+            mv gateway.new gateway
+            chmod +x gateway
+            log_ok "Gateway updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+        else
+            rm -f gateway.new
+            log_err "Gateway checksum verification failed - keeping old binary"
+        fi
     else
         rm -f gateway.new
         log_err "Gateway download too small ($NEW_SIZE bytes) - keeping old binary"
@@ -189,12 +223,18 @@ fi
 
 # Agent
 log_info "Downloading agent..."
-if curl -fsSL $CURL_AUTH -o agent.new "$DOWNLOAD_BASE/privycs-agent-linux-$ARCH_GO" 2>/dev/null; then
+AG_URL="$DOWNLOAD_BASE/privycs-agent-linux-$ARCH_GO"
+if curl -fsSL $CURL_AUTH -o agent.new "$AG_URL" 2>/dev/null; then
     NEW_SIZE=$(stat -c%s agent.new 2>/dev/null || stat -f%z agent.new 2>/dev/null)
     if [ "$NEW_SIZE" -gt 1000000 ]; then
-        mv agent.new agent
-        chmod +x agent
-        log_ok "Agent updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+        if verify_checksum agent.new "$AG_URL"; then
+            mv agent.new agent
+            chmod +x agent
+            log_ok "Agent updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+        else
+            rm -f agent.new
+            log_err "Agent checksum verification failed - keeping old binary"
+        fi
     else
         rm -f agent.new
         log_err "Agent download too small ($NEW_SIZE bytes) - keeping old binary"
@@ -208,12 +248,18 @@ fi
 if [ "$SKIP_CONNECT" = false ]; then
     log_info "Downloading privycs-connect..."
     CONNECT_PATH=$(command -v privycs-connect 2>/dev/null || echo "/usr/local/bin/privycs-connect")
-    if curl -fsSL $CURL_AUTH -o connect.new "$DOWNLOAD_BASE/privycs-connect-linux-$ARCH_GO" 2>/dev/null; then
+    PC_URL="$DOWNLOAD_BASE/privycs-connect-linux-$ARCH_GO"
+    if curl -fsSL $CURL_AUTH -o connect.new "$PC_URL" 2>/dev/null; then
         NEW_SIZE=$(stat -c%s connect.new 2>/dev/null || stat -f%z connect.new 2>/dev/null)
         if [ "$NEW_SIZE" -gt 500000 ]; then
-            mv connect.new "$CONNECT_PATH"
-            chmod +x "$CONNECT_PATH"
-            log_ok "Connect client updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+            if verify_checksum connect.new "$PC_URL"; then
+                mv connect.new "$CONNECT_PATH"
+                chmod +x "$CONNECT_PATH"
+                log_ok "Connect client updated ($(numfmt --to=iec $NEW_SIZE 2>/dev/null || echo "${NEW_SIZE} bytes"))"
+            else
+                rm -f connect.new
+                log_warn "Connect checksum verification failed - keeping old binary"
+            fi
         else
             rm -f connect.new
             log_warn "Connect download too small - keeping old binary"

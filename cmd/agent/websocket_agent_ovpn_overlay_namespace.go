@@ -243,7 +243,7 @@ func (w *WebSocketAgent) setupOvpnVethRoutingByID(namespace string, exitID int, 
 
 	// Add NAT for namespace traffic - requires sudo
 	natCmd := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", "eth0", "-j", "MASQUERADE") // #nosec G204
-	_ = natCmd.Run()                                                                                                             // Ignore if already exists
+	_ = natCmd.Run()                                                                                                    // Ignore if already exists
 
 	// Enable IP forwarding
 	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run() // #nosec G204
@@ -263,8 +263,8 @@ func (w *WebSocketAgent) ovpnOverlayStartCommand(args map[string]interface{}) *C
 	exitName, _ := args["exit_name"].(string)
 	exitID, _ := args["exit_id"].(float64)
 	configContent, _ := args["config_content"].(string)
-	authContent, _ := args["auth_content"].(string)     // username\npassword for auth-user-pass
-	useDCO, _ := args["use_dco"].(bool)                 // Enable DCO kernel offload
+	authContent, _ := args["auth_content"].(string) // username\npassword for auth-user-pass
+	useDCO, _ := args["use_dco"].(bool)             // Enable DCO kernel offload
 
 	if exitName == "" {
 		return &CommandResult{Success: false, Error: "exit_name required"}
@@ -535,10 +535,12 @@ func (w *WebSocketAgent) ovpnOverlayNamespaceDeleteCommand(args map[string]inter
 		}
 	}
 
-	// Remove FORWARD rules for veth
+	// Remove FORWARD rules for veth (IPv4 + IPv6)
 	// #nosec G204 -- veth0 is constructed from validated integer exitID
 	_ = execCommand("iptables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
 	_ = execCommand("iptables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-D", "FORWARD", "-i", veth0, "-j", "ACCEPT").Run()
+	_ = execCommand("ip6tables", "-D", "FORWARD", "-o", veth0, "-j", "ACCEPT").Run()
 
 	// Step 3: Remove routes
 	if subnetCIDR != "" {
