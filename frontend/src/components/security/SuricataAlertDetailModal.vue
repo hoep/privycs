@@ -406,7 +406,6 @@ export default {
     }
 
     const banIP = async () => {
-      console.log('[SuricataAlertDetailModal] banIP clicked, emitting ban event')
       emit('ban', props.alert)
     }
 

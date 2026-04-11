@@ -31,7 +31,6 @@ export const useMassDeleteStore = defineStore('massDelete', () => {
 
   // Actions
   function startOperation(total, type = 'peers') {
-    console.log('[MassDeleteStore] startOperation called with total:', total, 'type:', type)
     isActive.value = true
     totalItems.value = total
     processedItems.value = 0
@@ -39,7 +38,6 @@ export const useMassDeleteStore = defineStore('massDelete', () => {
     startTime.value = Date.now()
     completedAt.value = null
     showCompletedMessage.value = false
-    console.log('[MassDeleteStore] Operation started, isActive:', isActive.value)
   }
 
   function incrementProgress() {
@@ -84,10 +82,8 @@ export const useMassDeleteStore = defineStore('massDelete', () => {
 
   // Handle WebSocket peer_deleted events
   function handlePeerDeleted() {
-    console.log('[MassDeleteStore] handlePeerDeleted called, isActive:', isActive.value, 'processed:', processedItems.value, 'total:', totalItems.value)
     if (isActive.value) {
       incrementProgress()
-      console.log('[MassDeleteStore] Progress incremented to:', processedItems.value, '/', totalItems.value)
     }
   }
 

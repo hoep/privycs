@@ -108,7 +108,6 @@ const router = useRouter()
 const { showConfirm } = useDialog()
 
 const restartServer = () => {
-  console.log('Restart server:', props.serverId)
   // TODO: Implement restart functionality
 }
 
@@ -117,7 +116,6 @@ const viewLogs = () => {
 }
 
 const exportConfig = () => {
-  console.log('Export config:', props.serverId)
   // TODO: Implement export functionality
 }
 
@@ -130,7 +128,6 @@ const deleteServer = async () => {
     danger: true
   })
   if (!confirmed) return
-  console.log('Delete server:', props.serverId)
   // TODO: Implement delete functionality
 }
 </script>

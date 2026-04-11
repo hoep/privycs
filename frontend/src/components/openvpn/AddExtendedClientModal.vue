@@ -781,7 +781,6 @@ const saveClient = async () => {
     // Handle bypass networks for overlay_clients
     if (isOverlayClientInterface.value && formData.value.bypass_networks) {
       // Bypass networks would be handled via separate API if needed
-      console.log('Bypass networks to be added:', formData.value.bypass_networks)
     }
 
     emit('created')

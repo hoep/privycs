@@ -186,22 +186,18 @@ const fetchExitPoints = async () => {
     loading.value = true
     error.value = null
 
-    console.log('[OverlayExitPointsGeoGraph] Starting fetchExitPoints...')
 
     // Load all providers
     const providersResponse = await openvpnOverlayApi.getProviders()
     const providersList = providersResponse.providers || []
-    console.log('[OverlayExitPointsGeoGraph] Loaded providers:', providersList.length, providersList)
 
     // Load agents to get public IPs for provider interface geolocation
     let agentMap = new Map() // agent_id -> { ip, hostname, ... }
     try {
       const agentsResponse = await apiRequest('/api/v1/admin/agents')
       const agentsList = agentsResponse.agents || []
-      console.log('[OverlayExitPointsGeoGraph] Loaded agents:', agentsList.length, agentsList)
       agentsList.forEach(agent => {
         const ip = agent.public_ipv4 || agent.public_ip || agent.agent_public_ip
-        console.log('[OverlayExitPointsGeoGraph] Agent', agent.agent_id, '-> IP:', ip)
         agentMap.set(agent.agent_id, {
           ip: ip,
           hostname: agent.agent_hostname || agent.hostname
@@ -242,14 +238,9 @@ const fetchExitPoints = async () => {
     // Get provider interface IPs for geolocation
     const providerIPs = []
     const providersByIP = new Map()
-    console.log('[OverlayExitPointsGeoGraph] Mapping providers to agent IPs...')
-    console.log('[OverlayExitPointsGeoGraph] providers.value:', providers.value)
-    console.log('[OverlayExitPointsGeoGraph] agentMap entries:', Array.from(agentMap.entries()))
 
     providers.value.forEach(provider => {
-      console.log('[OverlayExitPointsGeoGraph] Checking provider:', provider.name, 'agent_id:', provider.agent_id)
       const agentInfo = agentMap.get(provider.agent_id)
-      console.log('[OverlayExitPointsGeoGraph] Agent info for provider:', agentInfo)
       if (agentInfo && agentInfo.ip && agentInfo.ip !== '127.0.0.1') {
         providerIPs.push(agentInfo.ip)
         if (!providersByIP.has(agentInfo.ip)) {
@@ -260,27 +251,22 @@ const fetchExitPoints = async () => {
           agent_hostname: agentInfo.hostname,
           agent_ip: agentInfo.ip
         })
-        console.log('[OverlayExitPointsGeoGraph] Added provider', provider.name, 'with IP:', agentInfo.ip)
       } else {
         console.warn('[OverlayExitPointsGeoGraph] No valid IP for provider:', provider.name, 'agent_id:', provider.agent_id, 'agentInfo:', agentInfo)
       }
     })
 
-    console.log('[OverlayExitPointsGeoGraph] Provider IPs for geolocation:', providerIPs)
 
     // Batch geolocation lookup for provider interfaces
     if (providerIPs.length > 0) {
       try {
-        console.log('[OverlayExitPointsGeoGraph] Calling batch geolocation API for', providerIPs.length, 'IPs')
         const geoResponse = await apiRequest('/api/v1/geolocation/batch-lookup', {
           method: 'POST',
           data: { ips: providerIPs }
         })
-        console.log('[OverlayExitPointsGeoGraph] Geolocation response:', geoResponse)
         if (geoResponse.success && geoResponse.results) {
           const nodes = []
           Object.entries(geoResponse.results).forEach(([ip, geoData]) => {
-            console.log('[OverlayExitPointsGeoGraph] Geo result for IP', ip, ':', geoData)
             const providersAtIP = providersByIP.get(ip)
             if (providersAtIP && geoData.latitude && geoData.longitude) {
               providersAtIP.forEach(provider => {
@@ -304,7 +290,6 @@ const fetchExitPoints = async () => {
             }
           })
           providerNodes.value = nodes
-          console.log('[OverlayExitPointsGeoGraph] Final provider nodes:', nodes.length, nodes)
         } else {
           console.warn('[OverlayExitPointsGeoGraph] Geolocation response not successful or no results:', geoResponse)
         }
@@ -345,17 +330,14 @@ const fetchExitPoints = async () => {
       }
     })
 
-    console.log('[OverlayExitPointsGeoGraph] Exit IPs for geolocation:', exitIPs.length, exitIPs)
 
     // Batch geolocation lookup for exit points (like WireGuard implementation)
     if (exitIPs.length > 0) {
       try {
-        console.log('[OverlayExitPointsGeoGraph] Calling batch geolocation API for', exitIPs.length, 'exit IPs')
         const geoResponse = await apiRequest('/api/v1/geolocation/batch-lookup', {
           method: 'POST',
           data: { ips: [...new Set(exitIPs)] } // Deduplicate IPs
         })
-        console.log('[OverlayExitPointsGeoGraph] Exit geolocation response:', geoResponse)
 
         if (geoResponse.success && geoResponse.results) {
           // Assign geo coordinates to exits based on their server IP
@@ -397,11 +379,6 @@ const fetchExitPoints = async () => {
       return false
     })
 
-    console.log('[OverlayExitPointsGeoGraph] Final exits:', {
-      total: exitPoints.value.length,
-      ipGeolocated: exitPoints.value.filter(e => e._geolocated).length,
-      fallbackGeo: exitPoints.value.filter(e => e._fallbackGeo).length
-    })
 
     if (exitPoints.value.length > 0 || providerNodes.value.length > 0) {
       renderChart()
@@ -526,8 +503,6 @@ const renderChart = async () => {
     type: 'provider_interface',
     provider: node
   }))
-  console.log('[OverlayExitPointsGeoGraph] renderChart - providerNodes.value:', providerNodes.value.length)
-  console.log('[OverlayExitPointsGeoGraph] renderChart - providerScatterData:', providerScatterData)
 
   // Build connection lines from provider interfaces to their active exit points
   const connectionLines = []
@@ -932,7 +907,6 @@ const forceChartResize = () => {
   const container = chartRef.value
   const rect = container.getBoundingClientRect()
 
-  console.log('[OverlayExitPointsGeoGraph] Force resize - container dimensions:', rect.width, 'x', rect.height)
 
   // Only resize if container has valid dimensions
   if (rect.width > 0 && rect.height > 0) {
@@ -968,7 +942,6 @@ onMounted(() => {
   intersectionObserver = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting && chart) {
-        console.log('[OverlayExitPointsGeoGraph] Component became visible, triggering resize sequence')
         // Multiple resize attempts with progressive delays to handle various rendering timings
         // This is necessary because the tab container may not have final dimensions immediately
         setTimeout(forceChartResize, 50)

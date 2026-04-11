@@ -807,7 +807,6 @@ watch(
       const data = props.initialData || {}
 
       // Log for debugging
-      console.log('[InterfaceRoleModeModal] Modal opened, props.initialData:', data)
 
       // Clear all validation errors from previous edits
       clearErrors()
@@ -843,7 +842,6 @@ watch(
         postDown: data.postDown || ''
       }
 
-      console.log('[InterfaceRoleModeModal] formData set to:', formData.value)
     }
   }
 )
@@ -1089,18 +1087,9 @@ const isFormValid = computed(() => {
 })
 
 const handleSubmit = () => {
-  console.log('[InterfaceRoleModeModal] handleSubmit called', {
-    agentId: formData.value.agentId,
-    interfaceName: formData.value.interfaceName,
-    role: formData.value.role,
-    mode: formData.value.mode,
-    listenPort: formData.value.listenPort,
-    address: formData.value.address
-  })
 
   // Check if agent is selected
   if (!formData.value.agentId) {
-    console.log('[InterfaceRoleModeModal] No agent selected')
     return
   }
 
@@ -1117,7 +1106,6 @@ const handleSubmit = () => {
     address: props.initialData.address
   })
 
-  console.log('[InterfaceRoleModeModal] validateAll result:', isValid, 'errors:', JSON.stringify(errors.value))
 
   if (!isValid) {
     return
@@ -1128,7 +1116,6 @@ const handleSubmit = () => {
     const ipv6Error = validateIPv6Address(formData.value.ipv6Address)
     if (ipv6Error) {
       errors.value.ipv6Address = ipv6Error
-      console.log('IPv6 validation failed:', ipv6Error)
       return
     }
   }

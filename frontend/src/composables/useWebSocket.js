@@ -66,7 +66,6 @@ const connect = () => {
 
         // Debug: Log OpenVPN events
         if (message.type && message.type.startsWith('openvpn_')) {
-          console.log('[WebSocket] OpenVPN event received:', message.type, message.data)
         }
 
         // Call all registered handlers for this message type

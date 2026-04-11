@@ -887,8 +887,6 @@ const parseParameterStatus = (errorMessage: string, sysctlParams: Record<string,
     return
   }
 
-  console.log('Parsing error message:', errorMessage)
-  console.log('Total sysctl params:', Object.keys(sysctlParams).length)
 
   // Parse error message to find failed parameters
   const failedParams = new Set<string>()
@@ -907,13 +905,11 @@ const parseParameterStatus = (errorMessage: string, sysctlParams: Record<string,
   // Split by "); " to get individual parameter errors
   const errorEntries = normalized.split(/\)\s*;\s*/)
 
-  console.log(`Found ${errorEntries.length} error entries`)
 
   errorEntries.forEach((entry, idx) => {
     const trimmedEntry = entry.trim()
     if (!trimmedEntry || trimmedEntry === ')') return
 
-    console.log(`Parsing entry ${idx}:`, trimmedEntry.substring(0, 100))
 
     // Extract parameter name from error messages like:
     // "vm.overcommit_memory: exit status 1 (output: sysctl: permission denied on key "vm.overcommit_memory"
@@ -923,11 +919,9 @@ const parseParameterStatus = (errorMessage: string, sysctlParams: Record<string,
       const paramName = match[1].trim()
       const error = match[2].trim()
 
-      console.log(`  -> Matched param: ${paramName}`)
 
       // Check if this is actually a sysctl parameter
       if (!sysctlParams[paramName]) {
-        console.log(`  -> Not in sysctl params, skipping`)
         return
       }
 
@@ -957,9 +951,7 @@ const parseParameterStatus = (errorMessage: string, sysctlParams: Record<string,
         icon: errorIcon
       }
 
-      console.log(`  -> Status: failed - ${errorType}`)
     } else {
-      console.log(`  -> No regex match for entry`)
     }
   })
 
@@ -970,12 +962,6 @@ const parseParameterStatus = (errorMessage: string, sysctlParams: Record<string,
     }
   })
 
-  console.log('Parameter status parsed:', {
-    total: Object.keys(sysctlParams).length,
-    success: Object.values(parameterStatus.value).filter(s => s.status === 'success').length,
-    failed: failedParams.size,
-    failedList: Array.from(failedParams)
-  })
 }
 
 // Save security metrics configuration (separate module)

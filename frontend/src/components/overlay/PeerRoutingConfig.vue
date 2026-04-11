@@ -513,9 +513,7 @@ const loadData = async () => {
 
   try {
     // Load all data in parallel with individual error handling
-    console.log('PeerRoutingConfig: Starting API calls...')
 
-    console.log('PeerRoutingConfig: Using peer ID:', peerId.value, 'from peer object:', props.peer)
 
     const effectiveProvId = props.providerInterfaceId || resolvedProviderInterfaceId.value
 
@@ -543,30 +541,18 @@ const loadData = async () => {
       })
     ])
 
-    console.log('PeerRoutingConfig: API responses:', { exitsRes, regionsRes, routingRes, bypassRes, networksRes })
-    console.log('PeerRoutingConfig: Bypass networks raw response:', bypassRes)
-    console.log('PeerRoutingConfig: Bypass networks array:', bypassRes?.networks)
 
     availableExits.value = exitsRes?.exits || []
     availableRegions.value = regionsRes?.regions || []
     bypassNetworks.value = bypassRes?.networks || []
     allNetworks.value = networksRes?.networks || []
 
-    console.log('PeerRoutingConfig: Assigned bypassNetworks.value:', bypassNetworks.value)
 
-    console.log('PeerRoutingConfig: Data loaded:', {
-      exits: availableExits.value.length,
-      regions: availableRegions.value.length,
-      bypass: bypassNetworks.value.length,
-      networks: allNetworks.value.length
-    })
 
     if (routingRes?.configured) {
       currentRouting.value = routingRes
-      console.log('PeerRoutingConfig: Setting policy from API:', routingRes.routing_policy)
       // Normalize geo_nearest to geo for UI consistency
       selectedPolicy.value = normalizePolicy(routingRes.routing_policy) || 'lowest_latency'
-      console.log('PeerRoutingConfig: selectedPolicy after set:', selectedPolicy.value)
 
       if (routingRes.exit_peer_id) {
         selectedExit.value = availableExits.value.find(e => e.exit_peer_id === routingRes.exit_peer_id)
@@ -579,7 +565,6 @@ const loadData = async () => {
         roundRobinInterval.value = routingRes.interval_seconds
       }
     } else {
-      console.log('PeerRoutingConfig: No routing configured, using default lowest_latency')
     }
   } catch (err) {
     console.error('PeerRoutingConfig loadData error:', err)
@@ -668,8 +653,6 @@ const close = () => {
 
 watch(() => props.isOpen, (isOpen) => {
   if (isOpen) {
-    console.log('PeerRoutingConfig: isOpen changed to true, loading data...')
-    console.log('Props:', { peer: props.peer, providerInterfaceId: props.providerInterfaceId, serverInterfaceId: props.serverInterfaceId })
     loadData()
   }
 }, { immediate: true })

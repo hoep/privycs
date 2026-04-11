@@ -125,18 +125,8 @@ const fetchGeoData = async () => {
       throw new Error('Invalid response format')
     }
 
-    console.log('[OpenVPNGeoGraph] API Response:', {
-      totalNodes: response.nodes.length,
-      interfaces: response.nodes.filter(n => n.type === 'interface').length,
-      clients: response.nodes.filter(n => n.type === 'peer').length,
-      links: response.links?.length || 0
-    })
 
     await enrichNodesWithGeolocation(response)
-    console.log('[OpenVPNGeoGraph] After geolocation:', {
-      nodesWithGeo: response.nodes.filter(n => n.value && n.value.length >= 2).length,
-      interfacesWithGeo: response.nodes.filter(n => n.type === 'interface' && n.value && n.value.length >= 2).length
-    })
 
     cachedGraphData.value = response
     renderChart(response)
@@ -683,7 +673,6 @@ const handleResize = () => {
 }
 
 onMounted(async () => {
-  console.log('[OpenVPNGeoGraph] Mounted with props:', { title: props.title, searchTerm: props.searchTerm })
   updateDarkMode()
 
   // Load world map GeoJSON
@@ -694,7 +683,6 @@ onMounted(async () => {
     }
     const worldJson = await response.json()
     echarts.registerMap('world', worldJson)
-    console.log('[OpenVPNGeoGraph] World map registered')
   } catch (err) {
     console.error('[OpenVPNGeoGraph] Failed to load world map:', err)
     error.value = 'Failed to load world map data'
@@ -748,7 +736,6 @@ onUnmounted(() => {
 
 // Watch for search term changes
 watch(() => props.searchTerm, (newValue, oldValue) => {
-  console.log('[OpenVPNGeoGraph] searchTerm changed:', { newValue, oldValue })
   if (chart && cachedGraphData.value) {
     renderChart(cachedGraphData.value)
   }

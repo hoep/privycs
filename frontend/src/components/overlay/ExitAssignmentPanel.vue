@@ -422,12 +422,6 @@ const vpnTypeFilterLabel = computed(() => {
 const filteredAvailableExits = computed(() => {
   let filtered = availableExits.value
 
-  console.log('[ExitAssignmentPanel] Computing filtered exits:', {
-    totalAvailable: availableExits.value.length,
-    assignmentsCount: assignments.value.length,
-    vpnTypeFilter: vpnTypeFilter.value,
-    searchFilter: exitFilter.value
-  })
 
   // Filter out already assigned exits
   const assignedIds = new Set(assignments.value.map(a => `${a.exit_vpn_type}-${a.exit_id}`))
@@ -453,7 +447,6 @@ const filteredAvailableExits = computed(() => {
     )
   }
 
-  console.log('[ExitAssignmentPanel] Filtered exits result:', filtered.length)
   return filtered
 })
 
@@ -472,11 +465,8 @@ const loadAssignments = async () => {
 
 const loadAvailableExits = async () => {
   try {
-    console.log('[ExitAssignmentPanel] Loading available exits...')
     const response = await getAvailableExits('all', props.agentId)
-    console.log('[ExitAssignmentPanel] API Response:', response)
     availableExits.value = response.exits || []
-    console.log('[ExitAssignmentPanel] Available exits loaded:', availableExits.value.length)
   } catch (error) {
     console.error('[ExitAssignmentPanel] Failed to load available exits:', error)
   }
@@ -489,16 +479,13 @@ const isExitSelected = (exit) => {
 }
 
 const toggleExitSelection = (exit) => {
-  console.log('[ExitAssignmentPanel] toggleExitSelection called:', exit.exit_name)
   const idx = selectedExits.value.findIndex(
     s => s.exit_id === exit.exit_id && s.exit_vpn_type === exit.exit_vpn_type
   )
   if (idx >= 0) {
     selectedExits.value.splice(idx, 1)
-    console.log('[ExitAssignmentPanel] Exit deselected, total selected:', selectedExits.value.length)
   } else {
     selectedExits.value.push(exit)
-    console.log('[ExitAssignmentPanel] Exit selected, total selected:', selectedExits.value.length)
   }
 }
 

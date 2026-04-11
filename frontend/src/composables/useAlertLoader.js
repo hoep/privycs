@@ -30,7 +30,6 @@ export function useAlertLoader() {
 
       switch (type) {
         case 'READY':
-          console.log('[AlertLoader] Worker ready')
           break
 
         case 'LOADING':
@@ -39,7 +38,6 @@ export function useAlertLoader() {
           break
 
         case 'SURICATA_ALERTS_LOADED':
-          console.log(`[AlertLoader] Suricata alerts loaded: ${data.count} for ${data.agentId}`)
 
           // Add agent_id to each alert
           const alertsWithAgent = data.alerts.map(alert => ({
@@ -56,7 +54,6 @@ export function useAlertLoader() {
           break
 
         case 'CROWDSEC_ALERTS_LOADED':
-          console.log(`[AlertLoader] CrowdSec alerts loaded: ${data.count} for ${data.agentId}`)
           crowdsecAlerts.value = [...crowdsecAlerts.value, ...data.alerts]
           break
 
@@ -66,7 +63,6 @@ export function useAlertLoader() {
           break
 
         case 'CROWDSEC_DECISIONS_LOADED':
-          console.log(`[AlertLoader] CrowdSec decisions loaded: ${data.count} for ${data.agentId}`)
           crowdsecDecisions.value = [...crowdsecDecisions.value, ...data.decisions]
           break
 

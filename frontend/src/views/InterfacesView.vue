@@ -1383,7 +1383,6 @@ const openEditModal = (iface: WireGuardInterface) => {
   }
 
   // Log for debugging
-  console.log('[InterfacesView] Opening edit modal with data:', expertModalInitialData.value)
 
   expertModeOpen.value = true
 }
@@ -1722,7 +1721,6 @@ const { connected, connect, disconnect, on } = useWebSocket()
 
 // Handle interface status updates from WebSocket
 const handleInterfaceStatusUpdate = (data: any) => {
-  console.log('[InterfacesView] Received interface status update:', data)
 
   // Find and update the interface in the list
   const iface = interfaces.value.find(
@@ -1730,11 +1728,9 @@ const handleInterfaceStatusUpdate = (data: any) => {
   )
 
   if (iface) {
-    console.log(`[InterfacesView] Updating ${iface.interface_name} status: ${iface.status} -> ${data.status}`)
     iface.status = data.status
   } else {
     // Interface not found - reload full list
-    console.log('[InterfacesView] Interface not found locally - reloading full list')
     loadInterfaces()
   }
 }

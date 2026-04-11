@@ -400,7 +400,6 @@ const handleSetupDNS = async (domain: WebAccessDomain) => {
   settingUpDNS.value = domain.id
   try {
     const result = await setupDNS(domain.id)
-    console.log('DNS records created:', result.records)
     dnsStatus.value[domain.id] = 'active'
   } catch (error) {
     console.error('Failed to setup DNS:', error)

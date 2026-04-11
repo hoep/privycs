@@ -622,7 +622,6 @@ const formatLastCheck = (timestamp) => {
 }
 
 const handleExitClick = (exit) => {
-  console.log('Exit clicked:', exit)
   // Could navigate to detail view or show a modal
 }
 

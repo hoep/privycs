@@ -225,7 +225,6 @@ async function triggerAggregation() {
       triggered_by_user: 'admin@privycs.com', // TODO: Get from auth context
       dry_run: dryRun.value
     }
-    console.log('[AggregationModal] Sending payload:', JSON.stringify(payload))
     const result = await triggerAggregationApi(payload)
 
     jobResult.value = result

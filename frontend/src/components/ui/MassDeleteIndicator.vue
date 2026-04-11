@@ -63,17 +63,14 @@ const { on } = useWebSocket()
 // Expose test function to browser console
 if (typeof window !== 'undefined') {
   window.testMassDelete = () => {
-    console.log('[TEST] Starting simulated mass delete...')
     massDeleteStore.startOperation(10, 'peers')
 
     let count = 0
     const interval = setInterval(() => {
       count++
       massDeleteStore.incrementProgress()
-      console.log('[TEST] Simulated delete ' + count + '/10')
       if (count >= 10) {
         clearInterval(interval)
-        console.log('[TEST] Mass delete simulation complete!')
       }
     }, 500)
   }
@@ -85,7 +82,6 @@ let unsubscribeSystemActivity = null
 onMounted(() => {
   // Subscribe to system_peer_deleted WebSocket events (direct broadcast)
   unsubscribePeerDeleted = on('system_peer_deleted', () => {
-    console.log('[MassDeleteIndicator] Received system_peer_deleted event')
     massDeleteStore.handlePeerDeleted()
   })
 
@@ -93,10 +89,8 @@ onMounted(() => {
   // This handles both peer_deleted and openvpn_exit_deleted events
   unsubscribeSystemActivity = on('system_activity_update', (data) => {
     if (data?.event_type === 'peer_deleted') {
-      console.log('[MassDeleteIndicator] Received peer_deleted via system_activity_update')
       massDeleteStore.handlePeerDeleted()
     } else if (data?.event_type === 'openvpn_exit_deleted') {
-      console.log('[MassDeleteIndicator] Received openvpn_exit_deleted via system_activity_update')
       massDeleteStore.handlePeerDeleted() // Reuse same handler - increments progress
     }
   })

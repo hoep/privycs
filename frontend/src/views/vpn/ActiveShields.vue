@@ -678,7 +678,6 @@ async function loadShields() {
 
 // Handle WebSocket shield updates
 function handleShieldUpdate(data) {
-  console.log('Received shield update:', data)
 
   if (data.type === 'overlay_shield_update' && data.data) {
     const { connections: newConnections } = data.data
@@ -716,23 +715,19 @@ function handleChangeExit(connection) {
 }
 
 function handleManageRouting(connection) {
-  console.log('handleManageRouting called with connection:', connection)
   selectedConnectionForModal.value = connection
   // Find the overlay_providers interface ID
   const providerInterface = interfaces.value.find(i => i.interface_role === 'overlay_providers')
   overlayProviderInterfaceId.value = providerInterface?.id || null
-  console.log('overlay provider interface ID:', overlayProviderInterfaceId.value)
   showRoutingModal.value = true
 }
 
 function handleViewDetails(connection) {
   // TODO: Implement details modal
-  console.log('View details for:', connection)
 }
 
 // Handle change exit confirmation
 async function handleConfirmExitChange({ connection, newExitPoint }) {
-  console.log('Changing exit point for peer:', connection.peer_id, 'to:', newExitPoint)
 
   // Close modal
   showChangeExitModal.value = false

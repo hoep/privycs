@@ -100,7 +100,6 @@ async function initMap() {
     const worldGeoJSON = await response.json()
     echarts.registerMap('world', worldGeoJSON)
 
-    console.log('[ShieldMap] World map successfully registered')
   } catch (err) {
     console.error('[ShieldMap] Failed to load world map:', err)
     error.value = 'Failed to load world map data'

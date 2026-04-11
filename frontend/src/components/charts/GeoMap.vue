@@ -521,7 +521,6 @@ const loadBanData = async () => {
           const suricataResponse = await apiRequest(`/api/v1/admin/suricata/alerts?agent_id=${server.id}&time_range=${suricataTimeRange}&limit=0`)
 
           if (suricataResponse.status === 'success' && suricataResponse.data?.alerts) {
-            console.log(`[GeoMap] Loaded ${suricataResponse.data.alerts.length} Suricata alerts for agent ${server.id} (${suricataTimeRange})`)
 
             suricataResponse.data.alerts.forEach((alert: any) => {
               // Suricata alerts use 'src_ip' field instead of 'ip_address'
@@ -925,7 +924,6 @@ onMounted(async () => {
     // Register the map with echarts
     echarts.registerMap('world', worldGeoJSON)
 
-    console.log('[GeoMap] World map successfully registered')
   } catch (error) {
     console.error('[GeoMap] Failed to load world map:', error)
     hasError.value = true

@@ -78,7 +78,6 @@ export const useAuthStore = defineStore('auth', () => {
     const timeUntilExpiration = expirationTime - currentTime
 
     if (timeUntilExpiration <= 0) {
-      console.log('Token already expired, logging out immediately')
       silentLogout()
       return
     }
@@ -86,10 +85,8 @@ export const useAuthStore = defineStore('auth', () => {
     // Log out 30 seconds before token expires to prevent race conditions
     const logoutDelay = Math.max(timeUntilExpiration - 30000, 0)
 
-    console.log(`Token expires in ${Math.round(timeUntilExpiration / 1000)}s, logout in ${Math.round(logoutDelay / 1000)}s`)
 
     tokenExpirationTimer.value = setTimeout(() => {
-      console.log('Token expiring, automatically logging out user')
       silentLogout()
     }, logoutDelay)
   }

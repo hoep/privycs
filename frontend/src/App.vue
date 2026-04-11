@@ -35,17 +35,14 @@ const massDeleteStore = useMassDeleteStore()
 // Expose test function globally for browser console testing
 if (typeof window !== 'undefined') {
   window.testMassDelete = () => {
-    console.log('[TEST] Starting simulated mass delete...')
     massDeleteStore.startOperation(10, 'peers')
 
     let count = 0
     const interval = setInterval(() => {
       count++
       massDeleteStore.incrementProgress()
-      console.log('[TEST] Simulated delete ' + count + '/10')
       if (count >= 10) {
         clearInterval(interval)
-        console.log('[TEST] Mass delete simulation complete!')
       }
     }, 500)
   }
@@ -60,10 +57,8 @@ const { syncFromServer: syncUIThemeFromServer, applyUIColors, updateDocumentClas
 const registerGlobalOpenVPNHandlers = () => {
   // These handlers ensure events are always processed, preventing "No handlers registered" warnings
   on('openvpn_client_connected', (data) => {
-    console.log('[App] Global handler: OpenVPN client connected:', data.client_name || data.common_name)
   })
   on('openvpn_client_disconnected', (data) => {
-    console.log('[App] Global handler: OpenVPN client disconnected:', data.client_name)
   })
 }
 

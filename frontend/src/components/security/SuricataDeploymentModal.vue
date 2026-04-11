@@ -411,42 +411,30 @@ export default {
       const valid = hasInterface && config.value.home_net && config.value.mode && !cidrValidationError.value
 
       // DEBUG: Log validation state
-      console.log('[Suricata Deploy] Validation check:', {
-        hasInterface,
-        home_net: config.value.home_net,
-        mode: config.value.mode,
-        cidrError: cidrValidationError.value,
-        valid
-      })
 
       return valid
     })
 
     const startInstallation = async () => {
-      console.log('[Suricata Deploy] startInstallation called')
 
       // Determine final interface value
       const finalInterface = selectedInterface.value?.name === 'custom'
         ? config.value.customInterface.trim()
         : config.value.interface
 
-      console.log('[Suricata Deploy] Final interface:', finalInterface)
 
       // Validate interface
       if (!finalInterface) {
         validationError.value = 'Please select or enter a network interface'
-        console.log('[Suricata Deploy] ERROR: No interface selected')
         return
       }
 
       // Validate CIDR
       if (!validateCIDR()) {
         validationError.value = cidrValidationError.value
-        console.log('[Suricata Deploy] ERROR: CIDR validation failed:', cidrValidationError.value)
         return
       }
 
-      console.log('[Suricata Deploy] Validation passed, starting installation...')
       validationError.value = ''
       isInstalling.value = true
 
@@ -457,9 +445,6 @@ export default {
         // Start installation
         const response = await installSuricata(props.serverId, config.value)
 
-        console.log('[Suricata Deploy] Full response:', JSON.stringify(response, null, 2))
-        console.log('[Suricata Deploy] response.data:', response.data)
-        console.log('[Suricata Deploy] response.status:', response.status)
 
         if (response.status === 'success') {
           const sessionId = response.data.session_id

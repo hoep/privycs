@@ -136,3 +136,5 @@ ui-templates/
 # Deprecated codebase - moved from active development
 .deprecated/
 frontend/package-lock.json
+*.killswitch-backup
+*.backup

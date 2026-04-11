@@ -2512,7 +2512,6 @@ const saveUserEdit = async () => {
             user_id: editForm.value.id
           })
         })
-        console.log(`Added user ${editForm.value.id} to group ${groupId}`)
       } catch (error) {
         console.error(`Failed to add user to group ${groupId}:`, error)
       }
@@ -2525,7 +2524,6 @@ const saveUserEdit = async () => {
         await apiRequest(url, {
           method: 'DELETE'
         })
-        console.log(`Removed user ${editForm.value.id} from group ${groupId}`)
       } catch (error) {
         console.error(`Failed to remove user from group ${groupId}:`, error)
       }

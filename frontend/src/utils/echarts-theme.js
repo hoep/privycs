@@ -325,7 +325,6 @@ export function registerDynamicTheme(themeId, colors) {
   echarts.registerTheme(themeId, createLightTheme(colors))
   echarts.registerTheme(`${themeId}-dark`, createDarkTheme(colors))
 
-  console.log('[ECharts] Registered dynamic theme:', themeId)
   return true
 }
 

@@ -1643,7 +1643,6 @@ const hideTooltip = () => {
 
 // Handle click on exit point in geo map - open edit modal
 const handleExitPointClick = (item) => {
-  console.log('[UnifiedExitPointsView] Geo map exit point clicked:', item)
 
   if (item.protocol === 'wireguard') {
     // Open WireGuard peer edit modal
@@ -1659,7 +1658,6 @@ const handleExitPointClick = (item) => {
 // Open WireGuard peer edit modal
 const openWgEditModal = async (item) => {
   try {
-    console.log('[UnifiedExitPointsView] Opening WireGuard edit modal for:', item)
 
     // Extract peer ID from various possible formats
     let peerId = item.original_id
@@ -1671,7 +1669,6 @@ const openWgEditModal = async (item) => {
       peerId = item.id
     }
 
-    console.log('[UnifiedExitPointsView] Extracted peer ID:', peerId)
 
     // Try to find matching exit from already loaded exits array
     const matchingExit = exits.value.find(e =>
@@ -1679,7 +1676,6 @@ const openWgEditModal = async (item) => {
     )
 
     if (matchingExit) {
-      console.log('[UnifiedExitPointsView] Found matching exit:', matchingExit)
       editingWgPeer.value = {
         id: matchingExit.id || matchingExit.peer_id || peerId,
         peer_name: matchingExit.exit_name || matchingExit.peer_name || item.name || '',
@@ -1692,7 +1688,6 @@ const openWgEditModal = async (item) => {
       }
     } else {
       // Fallback to geo-graph data
-      console.log('[UnifiedExitPointsView] No matching exit found, using geo-graph data')
       editingWgPeer.value = {
         id: peerId,
         peer_name: item.name || item.peer_name || '',

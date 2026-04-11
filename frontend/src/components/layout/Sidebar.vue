@@ -467,7 +467,6 @@ const loadActiveBansCount = async () => {
 // Load security net change (new bans - expired bans) from last hour
 const loadSecurityNetChange = async () => {
   if (!authStore.isAuthenticated) {
-    console.log('[Sidebar] Not authenticated, skipping security net change')
     return
   }
 
@@ -477,10 +476,8 @@ const loadSecurityNetChange = async () => {
     const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000)
 
     const url = `/api/v1/admin/crowdsec/decisions/history?from=${oneHourAgo.toISOString()}&to=${now.toISOString()}&interval=1h`
-    console.log(`[Sidebar] Fetching decisions history:`, url)
 
     const response = await apiRequest(url)
-    console.log(`[Sidebar] History response:`, response)
 
     if (response && response.history && response.history.length > 0) {
       // Sum ALL data points in the last hour (not just the last one)
@@ -492,15 +489,12 @@ const loadSecurityNetChange = async () => {
         totalExpiredBans += dataPoint.expired_bans || 0
       }
 
-      console.log(`[Sidebar] Last hour (${response.history.length} data points) - total new_bans: ${totalNewBans}, total expired_bans: ${totalExpiredBans}`)
 
       // Calculate net change (positive = more bans added, negative = more bans expired)
       const netChange = totalNewBans - totalExpiredBans
-      console.log(`[Sidebar] Net change: ${netChange}`)
 
       securityNetChange.value = netChange
     } else {
-      console.log(`[Sidebar] No valid history data`)
       securityNetChange.value = 0
     }
   } catch (error) {
@@ -765,7 +759,6 @@ const loadConnectClientCount = async () => {
     const conns = r?.connections || []
     const count = conns.filter(c => c.peer_type === 'connect_client').length
     connectClientCount.value = count
-    console.log('[Sidebar] Connect client count:', count)
   } catch (e) {
     console.error('[Sidebar] loadConnectClientCount error:', e)
   }

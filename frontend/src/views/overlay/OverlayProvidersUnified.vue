@@ -184,6 +184,5 @@ function handleProviderImported(result) {
   showWireGuardImport.value = false;
   showOpenVPNImport.value = false;
   // TODO: Reload provider pool tab or show success notification
-  console.log('Provider imported:', result);
 }
 </script>

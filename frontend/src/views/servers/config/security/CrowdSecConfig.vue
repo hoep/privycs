@@ -1441,7 +1441,6 @@ const pollForStatusChange = async (expectedRunning, maxWaitMs) => {
     await loadStats()
 
     if (stats.value.serviceRunning === expectedRunning) {
-      console.log(`Status change confirmed: serviceRunning = ${expectedRunning}`)
       return true
     }
 
@@ -1676,7 +1675,6 @@ onMounted(async () => {
 // WebSocket listeners registered OUTSIDE onMounted to prevent duplicates
 const unsubscribeSuccess = on('crowdsec_settings_update_success', (data) => {
   if (data.agent_id === props.serverId) {
-    console.log('[CrowdSec] Settings update success:', data)
     showToast('Settings Applied', data.message || 'CrowdSec settings updated successfully', 'success', 4000)
     loadSettings()
   }

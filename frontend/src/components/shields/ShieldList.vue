@@ -192,7 +192,7 @@
                 </button>
                 <!-- Manage Routing -->
                 <button
-                  @click.stop="(event) => { console.log('Globe icon clicked!', conn); $emit('manage-routing', conn); }"
+                  @click.stop="$emit('manage-routing', conn)"
                   class="p-1.5 rounded-lg text-primary-600 dark:text-primary-400 hover:bg-secondary-50 dark:hover:bg-secondary-900/30 hover:text-secondary-900 dark:hover:text-secondary-300 transition-colors"
                   title="Manage Routing Policy"
                 >

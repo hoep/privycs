@@ -3225,12 +3225,10 @@ const getGeoData = (endpoint) => {
 
 // Geo view click handlers
 const handleGeoClientClick = (client) => {
-  console.log('[OpenVPNClients] Geo client clicked:', client)
   // Could navigate to client details or show a modal
 }
 
 const handleGeoInterfaceClick = (iface) => {
-  console.log('[OpenVPNClients] Geo interface clicked:', iface)
   // Could navigate to interface details or show a modal
 }
 
@@ -3984,16 +3982,12 @@ const submitCreateOverlayExit = async () => {
     const existingProviders = await openvpnOverlayApi.getProviders(iface.agent_id)
     // Backend returns {"providers": [...], "total": N}
     const providers = existingProviders?.providers || existingProviders?.data?.providers || []
-    console.log('Existing providers response:', existingProviders)
-    console.log('Extracted providers array:', providers)
 
     if (Array.isArray(providers) && providers.length > 0) {
       // Use first existing provider for this agent
       providerId = providers[0].id
-      console.log('Using existing provider:', providerId)
     } else {
       // Create new provider with CA and auth from .ovpn
-      console.log('Creating new provider for agent:', iface.agent_id)
       const providerData = {
         name: iface.interface_name + ' Provider',
         provider_type: 'commercial',
@@ -4015,7 +4009,6 @@ const submitCreateOverlayExit = async () => {
 
       const newProvider = await openvpnOverlayApi.createProvider(iface.agent_id, providerData)
       providerId = newProvider?.data?.id || newProvider?.id
-      console.log('Created provider:', providerId)
     }
 
     if (!providerId) {
@@ -4043,7 +4036,6 @@ const submitCreateOverlayExit = async () => {
       exitData.auth_password = providerFormData.value.password
     }
 
-    console.log('Creating exit:', exitData)
     const exitResult = await openvpnOverlayApi.createExit(exitData)
     const exitId = exitResult?.data?.id || exitResult?.id
 
@@ -4377,11 +4369,7 @@ const openRoutingConfig = (client) => {
   // Get the overlay_provider_interface_id from the client's OpenVPN interface
   // This is the WireGuard interface that provides VPN exits for this overlay
   const clientInterface = interfaces.value.find(i => i.id === client.interface_id)
-  console.log('OpenVPN Routing: interfaces loaded:', interfaces.value.map(i => ({ id: i.id, name: i.interface_name, overlay_provider_interface_id: i.overlay_provider_interface_id })))
-  console.log('OpenVPN Routing: clientInterface found:', clientInterface)
   overlayProviderInterfaceId.value = clientInterface?.overlay_provider_interface_id || null
-  console.log('OpenVPN Routing: client_id=%d, interface_id=%d, overlay_provider_interface_id=%d',
-    client.id, client.interface_id, overlayProviderInterfaceId.value)
   showRoutingModal.value = true
 }
 
@@ -4546,7 +4534,6 @@ const loadExitPoints = async () => {
               cacheObj[ip] = data
             })
             geoDataCache.value = { ...geoDataCache.value, ...cacheObj }
-            console.log('[OpenVPNClients] Cached geo data for exit IPs:', Object.keys(cacheObj))
           } catch (err) {
             console.warn('[OpenVPNClients] Failed to lookup exit point server IPs:', err)
           }
@@ -4568,14 +4555,12 @@ const historySortOrder = ref('desc')
 // Load exit point history for OpenVPN overlay
 // Uses the OpenVPN-specific history endpoint that returns current exit states
 const loadExitPointHistory = async () => {
-  console.log('[OpenVPNClients] Loading exit point history...')
   loadingHistory.value = true
   try {
     const response = await getOpenVPNOverlayExitHistory({
       hours: historyFilters.value.hours,
       event_type: historyFilters.value.eventType || undefined
     })
-    console.log('[OpenVPNClients] History API response:', response)
 
     // Map response to match WireGuard history format for consistent UI
     exitPointHistory.value = (response.history || []).map(entry => ({
@@ -4598,7 +4583,6 @@ const loadExitPointHistory = async () => {
       event_summary: entry.event_summary,
       provider_name: entry.provider_name
     }))
-    console.log('[OpenVPNClients] Mapped history entries:', exitPointHistory.value.length)
   } catch (error) {
     console.error('[OpenVPNClients] Failed to load exit point history:', error)
     exitPointHistory.value = []

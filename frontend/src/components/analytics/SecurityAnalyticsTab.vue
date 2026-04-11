@@ -454,7 +454,6 @@ async function loadMetrics() {
 
     // Store adaptive metadata (use CrowdSec metadata as representative)
     adaptiveMetadata.value = crowdsecHistoryData.metadata || suricataHistoryData.metadata
-    console.log('[loadMetrics] Adaptive metadata:', adaptiveMetadata.value)
 
     // Store ban statistics
     banStatistics.value = banStats.statistics || []

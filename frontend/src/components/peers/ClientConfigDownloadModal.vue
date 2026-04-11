@@ -389,9 +389,7 @@ const platforms = [
 
 // Fetch config data when modal opens
 watch(() => props.isOpen, async (isOpen) => {
-  console.log('[ClientConfigModal] Watch triggered - isOpen:', isOpen)
   if (isOpen) {
-    console.log('[ClientConfigModal] Modal opened, fetching config...')
     await fetchConfigData()
   }
 }, { immediate: true })
@@ -400,25 +398,20 @@ async function fetchConfigData() {
   loading.value = true
   error.value = null
 
-  console.log('[ClientConfigModal] Fetching config for peer:', props.peer.id)
 
   try {
     const data = await apiRequest(`/api/v1/wireguard/peers/${props.peer.id}/client-config`, {
       method: 'GET'
     })
 
-    console.log('[ClientConfigModal] Response data:', data)
 
     // Check for success field in response body
     if (data.success === false || data.error) {
-      console.log('[ClientConfigModal] Error detected:', data.error)
       throw new Error(data.error || 'Failed to fetch configuration data')
     }
 
-    console.log('[ClientConfigModal] Config loaded successfully')
     configData.value = data.config
   } catch (err) {
-    console.log('[ClientConfigModal] Caught error:', err.message)
     error.value = err.message
     // Only show toast for non-expected errors
     if (!err.message.includes('private key not available')) {
@@ -426,7 +419,6 @@ async function fetchConfigData() {
     }
   } finally {
     loading.value = false
-    console.log('[ClientConfigModal] Final state - loading:', loading.value, 'error:', error.value, 'configData:', configData.value)
   }
 }
 
@@ -453,7 +445,6 @@ watch([selectedPlatform, configData], async ([platform, data]) => {
             light: '#FFFFFF'
           }
         })
-        console.log('[ClientConfigModal] QR code generated successfully')
       } catch (err) {
         console.error('[ClientConfigModal] Failed to generate QR code:', err)
       }

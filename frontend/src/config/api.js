@@ -266,7 +266,6 @@ export const apiRequest = async (url, options = {}) => {
       }
 
       if (shouldAutoLogout) {
-        console.log('Token expired, logging out user...')
 
         // Import auth store dynamically to avoid circular dependencies
         try {

@@ -296,15 +296,12 @@ const connectWebSocket = () => {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const wsUrl = `${protocol}//${window.location.host}/ws/updates/${props.serverId}`
 
-  console.log('[SiteUpdates] Connecting to WebSocket:', wsUrl)
   ws = new WebSocket(wsUrl)
 
   ws.onopen = () => {
-    console.log('[SiteUpdates] WebSocket connected successfully')
   }
 
   ws.onmessage = (event) => {
-    console.log('[SiteUpdates] WebSocket raw message:', event.data)
     try {
       const data = JSON.parse(event.data)
       handleWebSocketMessage(data)
@@ -318,7 +315,6 @@ const connectWebSocket = () => {
   }
 
   ws.onclose = (event) => {
-    console.log('[SiteUpdates] WebSocket closed:', event.code, event.reason)
     // Reconnect after 5 seconds if still on the page
     setTimeout(() => {
       if (!isUpgrading.value) {
@@ -330,10 +326,8 @@ const connectWebSocket = () => {
 
 // Handle WebSocket messages
 const handleWebSocketMessage = (data: any) => {
-  console.log('[SiteUpdates] WebSocket message received:', data)
   switch (data.type) {
     case 'update_check_result':
-      console.log('[SiteUpdates] Received update_check_result - packages:', data.packages?.length, 'os_info:', data.os_info)
       isCheckingUpdates.value = false
       lastCheckTime.value = new Date()
       osInfo.value = data.os_info || ''

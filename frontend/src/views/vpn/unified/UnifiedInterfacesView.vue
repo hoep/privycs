@@ -1319,7 +1319,6 @@ const handleEdit = async (iface) => {
     if (iface.protocol === 'wireguard') {
       // Fetch detailed WireGuard interface data from protocol-specific API
       const detailedIface = await apiRequest(`/api/v1/interfaces/${iface.id}`)
-      console.log('[UnifiedInterfacesView] Fetched detailed WireGuard interface:', detailedIface)
 
       editingInterface.value = { ...iface, ...detailedIface }
 
@@ -1360,14 +1359,12 @@ const handleEdit = async (iface) => {
     } else if (iface.protocol === 'ipsec') {
       // Fetch detailed IPSec interface data from protocol-specific API
       const detailedIface = await apiRequest(`/api/v1/ipsec/interfaces/${iface.id}`)
-      console.log('[UnifiedInterfacesView] Fetched detailed IPSec interface:', detailedIface)
 
       editingInterface.value = { ...iface, ...detailedIface }
       showIPSecEditModal.value = true
     } else {
       // Fetch detailed OpenVPN interface data from protocol-specific API
       const detailedIface = await apiRequest(`/api/v1/openvpn/interfaces/${iface.id}`)
-      console.log('[UnifiedInterfacesView] Fetched detailed OpenVPN interface:', detailedIface)
 
       editingInterface.value = { ...iface, ...detailedIface }
       showOpenVPNEditModal.value = true
@@ -1593,7 +1590,6 @@ const fetchIPSecInterfaces = async () => {
 
 // Handle interface creation complete
 const handleInterfaceCreated = async (result) => {
-  console.log('Interface created:', result)
   showAddInterfaceModal.value = false
 
   // Actually create the interface via API
@@ -1608,7 +1604,6 @@ const handleInterfaceCreated = async (result) => {
       const { createIPSecInterface } = await import('@/services/ipsecApi.js')
       await createIPSecInterface(result.data)
     }
-    console.log('Interface API call successful')
   } catch (err) {
     console.error('Failed to create interface:', err)
   }

@@ -357,11 +357,8 @@ function getStatusBadgeColor(status) {
 // Load health ranking for ALL agents - this also populates the agents dropdown
 async function loadAllAgentsRanking() {
   try {
-    console.log('SiteHealth - Fetching /api/v1/sites/health/ranking/all')
     const response = await apiRequest('/api/v1/sites/health/ranking/all')
-    console.log('SiteHealth - API response:', response)
     allAgentsRanking.value = response?.agents || []
-    console.log('SiteHealth - all agents ranking:', allAgentsRanking.value)
 
     // FIX: Use agents from health ranking for dropdown (agent_id matches)
     // Keep original status (optimal, good, degraded, unavailable) for correct badge colors
@@ -370,12 +367,10 @@ async function loadAllAgentsRanking() {
       hostname: agent.id,
       status: agent.status || 'unknown'
     }))
-    console.log('SiteHealth - mapped agents for dropdown:', agents.value)
 
     // Auto-select "All Agents" by default
     if (!selectedAgent.value) {
       selectedAgent.value = 'all'
-      console.log('SiteHealth - auto-selected "all" agents view')
     }
   } catch (error) {
     console.error('SiteHealth - Failed to load all agents ranking:', error)
@@ -390,23 +385,17 @@ async function loadAllAgentsRanking() {
 
 // Load details for specific agent (stats + latency history)
 async function loadAgentDetails() {
-  console.log('SiteHealth - loadAgentDetails() called')
-  console.log('SiteHealth - selectedAgent.value:', selectedAgent.value)
-  console.log('SiteHealth - allAgentsRanking.value:', allAgentsRanking.value)
 
   if (!selectedAgent.value || selectedAgent.value === 'all') {
-    console.log('SiteHealth - No agent selected or "all" selected, skipping detail load')
     return
   }
 
   try {
     // Find agent stats from all agents ranking
     agentStats.value = allAgentsRanking.value.find(a => {
-      console.log('SiteHealth - Comparing:', a.agent_id, '===', selectedAgent.value)
       return a.agent_id === selectedAgent.value
     })
 
-    console.log('SiteHealth - Found agentStats:', agentStats.value)
 
     // Load latency history
     const now = new Date()
@@ -414,16 +403,12 @@ async function loadAgentDetails() {
 
     // Get gateway_id from agent stats
     if (agentStats.value && agentStats.value.gateway_id) {
-      console.log('SiteHealth - Loading latency history for agent:', selectedAgent.value, 'gateway:', agentStats.value.gateway_id)
       const historyResponse = await apiRequest(
         `/api/v1/sites/latency/history?agent_id=${selectedAgent.value}&gateway_id=${agentStats.value.gateway_id}&time_range=${timeRange.value}`
       )
       latencyHistory.value = historyResponse?.data_points || []
       latencyTableUsed.value = historyResponse?.table_used || null
-      console.log('SiteHealth - latency history:', latencyHistory.value)
-      console.log('SiteHealth - table used:', latencyTableUsed.value)
     } else {
-      console.log('SiteHealth - No agentStats or gateway_id found')
       latencyHistory.value = []
       latencyTableUsed.value = null
     }
@@ -435,9 +420,7 @@ async function loadAgentDetails() {
 
 // Select an agent
 function selectAgent(agentId) {
-  console.log('SiteHealth - selectAgent called with:', agentId)
   selectedAgent.value = agentId
-  console.log('SiteHealth - selectedAgent set to:', selectedAgent.value)
   loadAgentDetails()
 }
 
@@ -452,21 +435,16 @@ async function loadAllData() {
   }, 10000)
 
   try {
-    console.log('SiteHealth - loadAllData() started')
     // Load all agents ranking (this also populates the agents dropdown)
     await loadAllAgentsRanking()
-    console.log('SiteHealth - loadAllAgentsRanking() completed')
     if (selectedAgent.value) {
       await loadAgentDetails()
-      console.log('SiteHealth - loadAgentDetails() completed')
     }
-    console.log('SiteHealth - loadAllData() finished successfully')
   } catch (error) {
     console.error('SiteHealth - Failed to load site health data:', error)
   } finally {
     clearTimeout(timeout)
     isLoading.value = false
-    console.log('SiteHealth - Loading state set to false')
   }
 }
 

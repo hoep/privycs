@@ -236,7 +236,6 @@ const loadActivity = async () => {
       const dbEvents = allEvents.filter(event => {
         // FILTER 1: Remove Suricata alert events (suricata_alert, suricata_alert_banned)
         if (event.event_type === 'suricata_alert' || event.event_type === 'suricata_alert_banned') {
-          console.log('[LiveActivity] Filtered out Suricata alert event (alerts not shown in Live Activity):', event.event_type)
           return false
         }
 
@@ -247,7 +246,6 @@ const loadActivity = async () => {
 
           // Skip if this is a Suricata-triggered CrowdSec ban
           if (origin === 'suricata' || (origin === 'cscli' && scenario.includes('Suricata'))) {
-            console.log('[LiveActivity] Filtered out Suricata-triggered CrowdSec ban', event)
             return false
           }
         }
@@ -281,7 +279,6 @@ const loadActivity = async () => {
         return timeB - timeA
       })
 
-      console.log(`[LiveActivity] Loaded ${dbEvents.length} DB events, preserved ${wsEvents.length} WS events, total ${activities.value.length} events`)
     }
   } catch (error) {
     console.error('[LiveActivity] Failed to load activity:', error)
@@ -311,7 +308,6 @@ const isWithinTimeRange = (eventTimestamp) => {
 
 // Handle real-time activity updates via WebSocket
 const handleInterfaceStatusUpdate = (data) => {
-  console.log('[LiveActivity] Interface status update:', data)
 
   // Create activity event from WebSocket data
   const newActivity = {
@@ -330,7 +326,6 @@ const handleInterfaceStatusUpdate = (data) => {
 }
 
 const handlePeerActivityUpdate = (data) => {
-  console.log('[LiveActivity] Peer activity update:', data)
 
   // Create peer activity event from WebSocket data
   const newActivity = {
@@ -357,7 +352,6 @@ const handlePeerActivityUpdate = (data) => {
 
 // Handle system activity updates via WebSocket
 const handleSystemActivityUpdate = (data) => {
-  console.log('[LiveActivity] System activity update:', data)
 
   // Create system activity event from WebSocket data
   const newActivity = {
@@ -380,14 +374,12 @@ const handleSystemActivityUpdate = (data) => {
 
 // Handle security ban created via WebSocket
 const handleSecurityBanCreated = (data) => {
-  console.log('[LiveActivity] Security ban created:', data)
 
   // Filter out CrowdSec bans triggered by Suricata (redundant with Suricata auto-ban events)
   const scenario = data.scenario || ''
   const origin = data.origin || 'crowdsec'
 
   if (origin === 'suricata' || (origin === 'cscli' && scenario.includes('Suricata'))) {
-    console.log('[LiveActivity] Skipping Suricata-triggered CrowdSec ban (redundant)', data)
     return
   }
 
@@ -412,7 +404,6 @@ const handleSecurityBanCreated = (data) => {
 
 // Handle security ban expired via WebSocket
 const handleSecurityBanExpired = (data) => {
-  console.log('[LiveActivity] Security ban expired:', data)
 
   // Create security ban expired activity event
   const newActivity = {
@@ -432,7 +423,6 @@ const handleSecurityBanExpired = (data) => {
 
 // Handle OpenVPN client connected via WebSocket
 const handleOpenVPNClientConnected = (data) => {
-  console.log('[LiveActivity] OpenVPN client connected:', data)
 
   const newActivity = {
     id: `ws_openvpn_client_${Date.now()}_${Math.random()}`,
@@ -453,7 +443,6 @@ const handleOpenVPNClientConnected = (data) => {
 
 // Handle OpenVPN client disconnected via WebSocket
 const handleOpenVPNClientDisconnected = (data) => {
-  console.log('[LiveActivity] OpenVPN client disconnected:', data)
 
   const newActivity = {
     id: `ws_openvpn_client_${Date.now()}_${Math.random()}`,
@@ -474,7 +463,6 @@ const handleOpenVPNClientDisconnected = (data) => {
 
 // Handle IPSec client connected via WebSocket
 const handleIPSecClientConnected = (data) => {
-  console.log('[LiveActivity] IPSec client connected:', data)
 
   const newActivity = {
     id: `ws_ipsec_client_${Date.now()}_${Math.random()}`,
@@ -493,7 +481,6 @@ const handleIPSecClientConnected = (data) => {
 
 // Handle IPSec client disconnected via WebSocket
 const handleIPSecClientDisconnected = (data) => {
-  console.log('[LiveActivity] IPSec client disconnected:', data)
 
   const newActivity = {
     id: `ws_ipsec_client_${Date.now()}_${Math.random()}`,
@@ -512,13 +499,11 @@ const handleIPSecClientDisconnected = (data) => {
 
 // Handle Suricata activity updates via WebSocket
 const handleSuricataActivityUpdate = (data) => {
-  console.log('[LiveActivity] Suricata activity update:', data)
 
   // FILTER: Only show ban/unban events, NOT alerts
   // Skip alert events (suricata_alert, suricata_alert_banned)
   const eventType = data.event_type
   if (eventType === 'suricata_alert' || eventType === 'suricata_alert_banned') {
-    console.log('[LiveActivity] Skipping Suricata alert event (alerts filtered out, only bans shown):', eventType)
     return
   }
 

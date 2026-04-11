@@ -493,7 +493,6 @@ const getVerbosityLabel = (val) => verbosityOptions.find(o => o.value === val)?.
 watch(() => props.open, (isOpen) => {
   if (isOpen && props.interfaceData) {
     const iface = props.interfaceData
-    console.log('[OpenVPNEditModal] Interface data received:', iface)
 
     formData.value = {
       protocol: iface.protocol || 'udp',
@@ -515,7 +514,6 @@ watch(() => props.open, (isOpen) => {
       log_verbosity: iface.log_verbosity ?? 3
     }
 
-    console.log('[OpenVPNEditModal] Form data set to:', formData.value)
   }
 }, { immediate: true })
 

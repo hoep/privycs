@@ -129,7 +129,6 @@ const loadInterfaces = async () => {
 }
 
 const openLinkModal = (iface) => {
-  console.log('Open link modal for:', iface)
   // TODO: Implement link modal
 }
 

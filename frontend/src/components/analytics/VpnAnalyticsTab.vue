@@ -512,7 +512,6 @@ async function loadMetrics() {
   const agentId = localSelectedAgent.value || props.agentId
   if (!agentId || agentId === 'all') {
     // TODO: Handle "All Agents" aggregation
-    console.log('All Agents view not yet implemented')
     return
   }
 
@@ -535,8 +534,6 @@ async function loadMetrics() {
       rows_returned: metrics?.rows_returned || 0
     }
 
-    console.log('[VPN Analytics] Adaptive metadata:', adaptiveMetadata.value)
-    console.log('[VPN Analytics] Loaded peers:', peers?.length, 'peers')
 
     // Load geolocation data for peers
     if (peers && peers.length > 0) {
@@ -569,10 +566,8 @@ async function loadGeolocationData(peers) {
       })
       .filter(ip => ip && ip.length > 0)
 
-    console.log('[VPN Analytics] IPs to geolocate:', ips)
 
     if (ips.length === 0) {
-      console.log('[VPN Analytics] No IPs to geolocate')
       return
     }
 
@@ -582,7 +577,6 @@ async function loadGeolocationData(peers) {
       body: JSON.stringify({ ips })
     })
 
-    console.log('[VPN Analytics] Geolocation API response:', response)
 
     if (!response.success || !response.results) {
       console.error('[VPN Analytics] Invalid geolocation response:', response)
@@ -592,13 +586,11 @@ async function loadGeolocationData(peers) {
 
     const results = new Map()
     Object.entries(response.results).forEach(([ip, data]) => {
-      console.log('[VPN Analytics] Geolocation data for', ip, ':', data)
       results.set(ip, data)
     })
 
     geolocationData.value = results
     geolocationAvailable.value = true
-    console.log('[VPN Analytics] Geolocation data loaded:', results.size, 'entries')
   } catch (error) {
     console.error('[VPN Analytics] Failed to load geolocation data:', error)
     geolocationAvailable.value = false
@@ -608,7 +600,6 @@ async function loadGeolocationData(peers) {
 // Get geolocation data for an endpoint
 const getGeoData = (endpoint) => {
   if (!endpoint || !geolocationAvailable.value) {
-    console.log('[VPN Analytics] getGeoData called with:', endpoint, 'available:', geolocationAvailable.value)
     return null
   }
 
@@ -632,7 +623,6 @@ const getGeoData = (endpoint) => {
   }
 
   const geoData = geolocationData.value.get(ip)
-  console.log('[VPN Analytics] getGeoData for endpoint:', endpoint, '→ IP:', ip, '→ data:', geoData)
   return geoData || null
 }
 

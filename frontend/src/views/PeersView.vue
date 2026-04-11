@@ -933,7 +933,7 @@
           <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-tertiary" />
           <input
             v-model="exitPointSearch"
-            @input="() => console.log('[PeersView] exitPointSearch changed:', exitPointSearch)"
+            @input="() => {}"
             type="text"
             placeholder="Search exit points..."
             class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm sm:leading-6 bg-background"
@@ -3345,7 +3345,6 @@ const truncateIP = (ip: string | null) => {
 const copyToClipboard = async (text: string) => {
   try {
     await navigator.clipboard.writeText(text)
-    console.log('Copied to clipboard')
   } catch (err) {
     console.error('Failed to copy:', err)
   }
@@ -3414,7 +3413,6 @@ const generateKeyPair = async () => {
     if (response.private_key && response.public_key) {
       generatedPrivateKey.value = response.private_key
       formData.value.public_key = response.public_key
-      console.log('Key pair generated successfully')
     } else {
       console.error('Invalid response from key generation API')
       showToast('Failed to generate key pair: Invalid response', 'error')
@@ -3430,7 +3428,6 @@ const copyPrivateKey = async () => {
 
   try {
     await navigator.clipboard.writeText(generatedPrivateKey.value)
-    console.log('Private key copied to clipboard')
     showToast('Private key copied to clipboard', 'success')
   } catch (err) {
     console.error('Failed to copy private key:', err)
@@ -3447,7 +3444,6 @@ const generatePresharedKey = async () => {
 
     if (response.preshared_key) {
       formData.value.preshared_key = response.preshared_key
-      console.log('Preshared key generated successfully')
     } else {
       console.error('Invalid response from preshared key generation API')
       showToast('Failed to generate preshared key: Invalid response', 'error')
@@ -4054,7 +4050,6 @@ const handleProviderConfigUpload = (event: Event) => {
       formData.value.peer_name = baseName
     }
 
-    console.log('[PeersView] Parsed VPN provider config:', config)
   }
   reader.readAsText(file)
 
@@ -4297,7 +4292,6 @@ const openEditModal = async (peer: Peer) => {
   let ipv4 = ''
   let ipv6 = ''
 
-  console.log('[PeersView] openEditModal - peer.allowed_ips:', peer.allowed_ips)
 
   // Parse allowed_ips to extract IPv4 and IPv6
   if (peer.allowed_ips && peer.allowed_ips.length > 0) {
@@ -4305,21 +4299,17 @@ const openEditModal = async (peer: Peer) => {
       ? peer.allowed_ips
       : peer.allowed_ips.split(',').map(ip => ip.trim())
 
-    console.log('[PeersView] openEditModal - allowedIpsArray:', allowedIpsArray)
 
     for (const ip of allowedIpsArray) {
       const trimmedIp = ip.trim()
       if (trimmedIp.includes(':') && !ipv6) {
         ipv6 = trimmedIp
-        console.log('[PeersView] openEditModal - found IPv6:', ipv6)
       } else if (trimmedIp.includes('.') && !ipv4) {
         ipv4 = trimmedIp
-        console.log('[PeersView] openEditModal - found IPv4:', ipv4)
       }
     }
   }
 
-  console.log('[PeersView] openEditModal - final IPv4:', ipv4, 'IPv6:', ipv6)
 
   // Populate form with peer data
   formData.value = {
@@ -4351,11 +4341,6 @@ const openEditModal = async (peer: Peer) => {
     }
   }
 
-  console.log('[PeersView] openEditModal - formData set:', {
-    wg_interface_ip: formData.value.wg_interface_ip,
-    wg_interface_ipv6: formData.value.wg_interface_ipv6,
-    bypass_networks: formData.value.bypass_networks
-  })
 
   modalOpen.value = true
 }
@@ -4369,7 +4354,6 @@ const closeModal = () => {
 
 // Handle click on peer in geo map - find full peer data and open edit modal
 const handleGeoMapPeerClick = (geoNode: any, allPeersAtLocation?: any[]) => {
-  console.log('[PeersView] Geo map peer clicked:', geoNode, 'All at location:', allPeersAtLocation)
 
   // If multiple peers at location, use the first one (could be enhanced with a selection modal)
   const nodeToUse = geoNode
@@ -4384,7 +4368,6 @@ const handleGeoMapPeerClick = (geoNode: any, allPeersAtLocation?: any[]) => {
     }
   }
 
-  console.log('[PeersView] Extracted numeric ID:', numericId, 'from:', nodeToUse.id)
 
   // Find the full peer data from our peers array by matching ID or name
   const fullPeer = peers.value.find(p =>
@@ -4394,7 +4377,6 @@ const handleGeoMapPeerClick = (geoNode: any, allPeersAtLocation?: any[]) => {
   )
 
   if (fullPeer) {
-    console.log('[PeersView] Found full peer data:', fullPeer)
     openEditModal(fullPeer)
   } else {
     console.warn('[PeersView] Could not find full peer data for:', nodeToUse, 'numericId:', numericId)
@@ -4403,7 +4385,6 @@ const handleGeoMapPeerClick = (geoNode: any, allPeersAtLocation?: any[]) => {
 
 // Handle click on interface in geo map - navigate to interface detail
 const handleGeoMapInterfaceClick = (geoNode: any, allInterfacesAtLocation?: any[]) => {
-  console.log('[PeersView] Geo map interface clicked:', geoNode, 'All at location:', allInterfacesAtLocation)
 
   // Extract numeric ID from geo-graph ID format (e.g., "interface-85" -> 85)
   let numericId: number | null = null
@@ -4415,7 +4396,6 @@ const handleGeoMapInterfaceClick = (geoNode: any, allInterfacesAtLocation?: any[
     }
   }
 
-  console.log('[PeersView] Extracted interface ID:', numericId, 'from:', geoNode.id)
 
   // Find the interface from our interfaces array
   const iface = interfaces.value.find((i: any) =>
@@ -4424,7 +4404,6 @@ const handleGeoMapInterfaceClick = (geoNode: any, allInterfacesAtLocation?: any[
   )
 
   if (iface) {
-    console.log('[PeersView] Found interface, navigating to:', iface)
     // Navigate to the interfaces view with highlight
     router.push({ name: 'interfaces', query: { highlight: iface.id?.toString() } })
   } else {
@@ -4473,7 +4452,6 @@ const closeRoutingConfig = () => {
 }
 
 const handleRoutingConfigSaved = (data: { peerId: number; policy: string }) => {
-  console.log('Routing config saved:', data)
   // Optionally refresh peer data or show a notification
 }
 
@@ -4775,7 +4753,6 @@ const isPeerSelected = (peer: Peer) => {
 }
 
 const handleBulkOperationComplete = (result: any) => {
-  console.log('Bulk operation completed:', result)
 
   // Reload peers after bulk operation
   loadPeers()
@@ -4807,7 +4784,6 @@ const isExitPointSelected = (peer: Peer) => {
 }
 
 const handleExitPointBulkOperationComplete = (result: any) => {
-  console.log('Exit Point bulk operation completed:', result)
   loadPeers()
   clearExitPointSelection()
 }

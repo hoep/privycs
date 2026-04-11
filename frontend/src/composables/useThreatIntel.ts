@@ -302,7 +302,6 @@ export function useThreatIntel() {
 
         // Log statistics
         if (response.from_cache !== undefined || response.from_api !== undefined) {
-          console.log(`[ThreatIntel] Bulk lookup: ${response.from_cache || 0} from cache, ${response.from_api || 0} from API, ${response.skipped || 0} skipped`)
         }
       } catch (error) {
         console.error('[ThreatIntel] Batch lookup failed:', error)
@@ -337,7 +336,6 @@ export function useThreatIntel() {
       return { loaded: 0, fromCache: 0, fromApi: 0 }
     }
 
-    console.log(`[ThreatIntel] Preloading ${ips.length} ban list IPs...`)
 
     const results = await batchLookupIPs(ips)
 
@@ -352,7 +350,6 @@ export function useThreatIntel() {
       }
     })
 
-    console.log(`[ThreatIntel] Preload complete: ${results.size} loaded (${fromCache} cached, ${fromApi} fresh)`)
 
     return {
       loaded: results.size,

@@ -447,9 +447,7 @@ const isFormValid = computed(() => {
 // Methods
 const loadInterfaces = async () => {
   try {
-    console.log('[PeerTemplateModal] Loading interfaces...')
     const response = await getInterfaces()
-    console.log('[PeerTemplateModal] Raw response:', response)
 
     // Handle different response formats
     let interfaceList = []
@@ -462,7 +460,6 @@ const loadInterfaces = async () => {
     }
 
     interfaces.value = interfaceList
-    console.log('[PeerTemplateModal] Loaded interfaces count:', interfaceList.length, interfaceList)
 
     if (interfaceList.length === 0) {
       console.warn('[PeerTemplateModal] No interfaces available')

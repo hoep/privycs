@@ -268,7 +268,6 @@ const loadData = async () => {
 
     // API returns { data: [...] } for templates
     templates.value = templatesResponse?.data || []
-    console.log('Loaded OVPN templates:', templates.value.length, templates.value)
   } catch (error) {
     console.error('Failed to load data:', error)
     templates.value = []

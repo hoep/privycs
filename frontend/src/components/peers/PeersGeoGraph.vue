@@ -186,31 +186,8 @@ const fetchGeoData = async () => {
       throw new Error('Invalid response format')
     }
 
-    console.log('[PeersGeoGraph] API Response:', {
-      totalNodes: response.nodes.length,
-      agents: response.nodes.filter(n => n.type === 'agent').length,
-      interfaces: response.nodes.filter(n => n.type === 'interface').length,
-      peers: response.nodes.filter(n => n.type === 'peer').length,
-      peerEndpoints: response.nodes.filter(n => n.type === 'peer').map(n => ({
-        id: n.id,
-        name: n.name,
-        endpoint: n.endpoint,
-        hasEndpoint: !!n.endpoint
-      })),
-      interfaceDetails: response.nodes.filter(n => n.type === 'interface').map(n => ({
-        id: n.id,
-        name: n.name,
-        ip: n.ip,
-        type: n.interface_type,
-        role: n.interface_role
-      }))
-    })
 
     await enrichNodesWithGeolocation(response)
-    console.log('[PeersGeoGraph] After geolocation:', {
-      nodesWithGeo: response.nodes.filter(n => n.value && n.value.length >= 2).length,
-      interfacesWithGeo: response.nodes.filter(n => n.type === 'interface' && n.value && n.value.length >= 2).length
-    })
     // Cache the graph data for re-rendering with search filter
     cachedGraphData.value = response
     renderChart(response)
@@ -322,7 +299,6 @@ const renderChart = (graphData) => {
   // Apply search term filter if provided
   if (props.searchTerm && props.searchTerm.trim() !== '') {
     const searchLower = props.searchTerm.toLowerCase().trim()
-    console.log('[PeersGeoGraph] Applying search filter:', searchLower, 'to', filteredNodes.length, 'nodes')
 
     // Filter peers by name, country code, or other relevant fields
     const matchingPeerIdsFromSearch = new Set()
@@ -350,7 +326,6 @@ const renderChart = (graphData) => {
       }
     })
 
-    console.log('[PeersGeoGraph] Matched peers:', matchingPeerIdsFromSearch.size, 'interfaces:', matchingInterfaceIdsFromSearch.size)
 
     // Include interfaces connected to matching peers (so we can show the peer-interface connection)
     graphData.links.forEach(link => {
@@ -377,7 +352,6 @@ const renderChart = (graphData) => {
       (matchingPeerIdsFromSearch.has(link.target) || matchingInterfaceIdsFromSearch.has(link.target))
     )
 
-    console.log('[PeersGeoGraph] After search filter:', filteredNodes.length, 'nodes,', filteredLinks.length, 'links')
   }
 
   // Prepare scatter data grouped by type
@@ -495,10 +469,6 @@ const renderChart = (graphData) => {
     const primaryPeer = peers[0]
 
     // Debug: check endpoint values
-    console.log('[PeersGeoGraph] Grouped location:', {
-      peerCount,
-      peers: peers.map(p => ({ name: p.name, endpoint: p.endpoint, hasEndpoint: !!p.endpoint }))
-    })
 
     const point = {
       name: peerCount > 1 ? `${peerCount} Peers` : primaryPeer.name,
@@ -622,14 +592,6 @@ const renderChart = (graphData) => {
     zoom = Math.max(1, Math.min(12, calculatedZoom * 1.5))
   }
 
-  console.log('[PeersGeoGraph] Zoom calculation:', {
-    originalBounds: { minLon, maxLon, minLat, maxLat },
-    paddedBounds: { paddedMinLon, paddedMaxLon, paddedMinLat, paddedMaxLat },
-    center: [centerLon, centerLat],
-    lonRange,
-    latRange,
-    zoom
-  })
 
   const option = {
     // Title is now shown in the card header, not inside the chart
@@ -1106,7 +1068,6 @@ const renderChart = (graphData) => {
 }
 
 onMounted(async () => {
-  console.log('[PeersGeoGraph] Mounted with props:', { filter: props.filter, searchTerm: props.searchTerm, title: props.title })
 
   // Update dark mode status
   updateDarkMode()
@@ -1119,7 +1080,6 @@ onMounted(async () => {
     }
     const worldJson = await response.json()
     echarts.registerMap('world', worldJson)
-    console.log('[PeersGeoGraph] World map successfully registered')
   } catch (err) {
     console.error('[PeersGeoGraph] Failed to load world map:', err)
     error.value = 'Failed to load world map data'
@@ -1170,9 +1130,7 @@ watch(() => document.documentElement.classList.contains('dark'), (newValue) => {
 
 // Watch for searchTerm changes to re-render chart with filter
 watch(() => props.searchTerm, (newValue, oldValue) => {
-  console.log('[PeersGeoGraph] searchTerm changed:', { newValue, oldValue, hasCachedData: !!cachedGraphData.value, hasChart: !!chart })
   if (chart && cachedGraphData.value) {
-    console.log('[PeersGeoGraph] Re-rendering chart with search filter')
     renderChart(cachedGraphData.value)
   }
 }, { immediate: true, deep: true })

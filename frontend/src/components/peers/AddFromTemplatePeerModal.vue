@@ -402,7 +402,6 @@ const loadTemplates = async () => {
     const response = await listPeerTemplates()
     // API returns { data: [...] }
     templates.value = response?.data || []
-    console.log('Loaded WG templates:', templates.value.length, templates.value)
   } catch (error) {
     console.error('Failed to load templates:', error)
     templates.value = []

@@ -3073,7 +3073,6 @@ const loadSuricataData = async () => {
 
     // Use Web Worker for background loading (non-blocking)
     const apiTimeRange = mapTimeRangeToAPI(selectedTimeRangeIntrusion.value)
-    console.log('[SecurityView] Loading Suricata alerts via Web Worker for', filteredAgents.value.length, 'agents', 'with time range:', selectedTimeRangeIntrusion.value, '(API:', apiTimeRange + ')')
     await loadSuricataAlertsForAgents(filteredAgents.value, token, apiUrl, 0, apiTimeRange)
 
     // Web Worker populates workerSuricataAlerts - copy to local suricataAlerts
@@ -3096,7 +3095,6 @@ const loadSuricataData = async () => {
     // Update consolidated alert count (CrowdSec + Suricata)
     stats.value.recentAlerts = alerts.value.length + suricataAlerts.value.length
 
-    console.log('[SecurityView] Loaded', suricataAlerts.value.length, 'Suricata alerts via Web Worker')
   } catch (error) {
     console.error('Failed to load Suricata data:', error)
   }
@@ -3491,7 +3489,6 @@ watch(selectedTimeRange, () => {
 
 // Watch selectedTimeRangeIntrusion and reload Suricata alerts when it changes
 watch(selectedTimeRangeIntrusion, async () => {
-  console.log('[SecurityView] Time range changed to:', selectedTimeRangeIntrusion.value)
   await loadSuricataData()
 })
 

@@ -782,7 +782,6 @@ async function saveUIThemeToServer(darkTheme, lightTheme, activeMode, customColo
         user_ui_themes: userThemes
       })
     })
-    console.log('[UITheme] Saved to server - dark:', darkTheme, 'light:', lightTheme, 'mode:', activeMode)
   } catch (e) {
     console.warn('[UITheme] Failed to save to server:', e)
   }
@@ -994,7 +993,6 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
     root.style.setProperty('--font-sans', fontSansValue.value)
     root.style.setProperty('--font-mono', fontMonoValue.value)
 
-    console.log('[UITheme] Applied UI colors:', activeThemeId.value, 'mode:', mode)
   }
 
   // Set mode (dark/light/system)
@@ -1094,7 +1092,6 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
       fontSansId.value = fontId
       localStorage.setItem(FONT_SANS_KEY, fontId)
       applyUIColors()
-      console.log('[UITheme] Set sans font:', fontId)
     }
   }
 
@@ -1105,7 +1102,6 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
       fontMonoId.value = fontId
       localStorage.setItem(FONT_MONO_KEY, fontId)
       applyUIColors()
-      console.log('[UITheme] Set mono font:', fontId)
     }
   }
 
@@ -1236,7 +1232,6 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
         // Increment version to trigger reactive updates in computed properties
         userThemesVersion.value++
         saveUserUIThemes(userThemes)
-        console.log('[UITheme] Loaded user themes from server:', Object.keys(userThemes))
       }
 
       // Apply custom colors from server
@@ -1249,14 +1244,12 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
       if (darkTheme && UI_THEMES[darkTheme]) {
         darkThemeId.value = darkTheme
         localStorage.setItem(STORAGE_KEY_DARK, darkTheme)
-        console.log('[UITheme] Applied dark theme from server:', darkTheme)
       }
 
       // Apply light theme from server
       if (lightTheme && UI_THEMES[lightTheme]) {
         lightThemeId.value = lightTheme
         localStorage.setItem(STORAGE_KEY_LIGHT, lightTheme)
-        console.log('[UITheme] Applied light theme from server:', lightTheme)
       }
 
       // Apply mode from server
@@ -1264,7 +1257,6 @@ export const useUIThemeStore = defineStore('uiTheme', () => {
         activeMode.value = serverMode
         localStorage.setItem(ACTIVE_MODE_KEY, serverMode)
         updateDocumentClass()
-        console.log('[UITheme] Applied mode from server:', serverMode)
       }
 
       applyUIColors()

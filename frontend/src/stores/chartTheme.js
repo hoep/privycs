@@ -278,7 +278,6 @@ async function saveThemeToServer(themeId, userThemes) {
         user_color_themes: userThemes
       })
     })
-    console.log('[ChartTheme] Saved to server:', themeId)
   } catch (e) {
     console.warn('[ChartTheme] Failed to save to server (using localStorage):', e)
   }
@@ -742,13 +741,11 @@ export const useChartThemeStore = defineStore('chartTheme', () => {
         })
         // Also save to localStorage for offline access
         saveUserThemes(userThemes)
-        console.log('[ChartTheme] Loaded and registered user themes from server:', Object.keys(userThemes))
       }
 
       // If server has a theme preference, apply it
       if (themeId && CHART_THEMES[themeId]) {
         setTheme(themeId, true) // skipServerSync = true to avoid loop
-        console.log('[ChartTheme] Applied theme from server:', themeId)
       }
     } catch (e) {
       console.warn('[ChartTheme] Failed to sync from server:', e)

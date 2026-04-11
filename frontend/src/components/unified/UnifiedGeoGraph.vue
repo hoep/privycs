@@ -147,11 +147,6 @@ const fetchWireGuardData = async () => {
     const response = await apiRequest('/api/v1/peers/geo-graph', { method: 'GET' })
     if (!response?.nodes) return { nodes: [], links: [] }
 
-    console.log('[UnifiedGeoGraph] WireGuard geo-graph:', {
-      totalNodes: response.nodes.length,
-      interfaces: response.nodes.filter(n => n.type === 'interface').length,
-      peers: response.nodes.filter(n => n.type === 'peer').length
-    })
 
     // Step 1: Collect ALL IPs for batch geolocation
     const ipsToLookup = []
@@ -220,11 +215,6 @@ const fetchWireGuardData = async () => {
       matchingPeerIds.has(link.source) && matchingPeerIds.has(link.target)
     ) || []
 
-    console.log('[UnifiedGeoGraph] WireGuard filtered:', {
-      interfaces: filteredNodes.filter(n => n.type === 'interface').length,
-      peers: filteredNodes.filter(n => n.type === 'peer').length,
-      links: filteredLinks.length
-    })
 
     return { nodes: filteredNodes, links: filteredLinks }
   } catch (e) {
@@ -396,11 +386,6 @@ const fetchOpenVPNData = async () => {
       }
     }
 
-    console.log('[UnifiedGeoGraph] OpenVPN data:', {
-      interfaces: nodes.filter(n => n.type === 'interface').length,
-      peers: nodes.filter(n => n.type === 'peer').length,
-      links: links.length
-    })
 
     return { nodes, links }
   } catch (e) {
@@ -506,11 +491,6 @@ const fetchData = async () => {
 
     cachedData.value = { nodes: allNodes, links: allLinks }
 
-    console.log('[UnifiedGeoGraph] Total data:', {
-      interfaces: allNodes.filter(n => n.type === 'interface').length,
-      peers: allNodes.filter(n => n.type === 'peer').length,
-      links: allLinks.length
-    })
 
     renderChart(allNodes, allLinks)
   } catch (e) {
