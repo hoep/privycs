@@ -325,6 +325,52 @@ Returns the configuration file as `application/octet-stream` with a `Content-Dis
 
 ---
 
+### Bulk Delete Connections
+
+Deletes multiple connections across protocols in a single request. Supports orphan cleanup: WireGuard peers not present in the config file and revoked OpenVPN clients are deleted directly from the database without contacting the agent.
+
+**`POST /api/v1/vpn/connections/bulk-delete`** &mdash; Admin
+
+| Field | Type | Description |
+|-------|------|-------------|
+| connection_ids | array | Array of `{"protocol": "wireguard", "id": 123}` objects |
+
+Maximum 500 connections per request.
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/vpn/connections/bulk-delete" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "connection_ids": [
+      {"protocol": "wireguard", "id": 1001},
+      {"protocol": "openvpn", "id": 2005},
+      {"protocol": "ipsec", "id": 3012}
+    ]
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "total": 3,
+  "success": 2,
+  "failed": 1,
+  "results": [
+    {"protocol": "wireguard", "id": 1001, "success": true, "method": "db_direct"},
+    {"protocol": "openvpn", "id": 2005, "success": true, "method": "agent"},
+    {"protocol": "ipsec", "id": 3012, "success": false, "error": "agent not connected"}
+  ]
+}
+```
+
+The `method` field indicates how the deletion was performed:
+- `agent` -- connection was removed via agent command (peer removed from config, namespace cleaned up)
+- `db_direct` -- orphaned entry deleted directly from database (WireGuard peer not in config file, or revoked OpenVPN certificate)
+
+---
+
 ## Exit Points
 
 ### List Exit Points
