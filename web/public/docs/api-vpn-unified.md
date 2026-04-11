@@ -1,0 +1,399 @@
+# Unified VPN API
+
+Manage VPN interfaces and connections across all protocols (WireGuard, OpenVPN, IPSec) through a unified API. All endpoints require authentication. Endpoints marked **(Admin)** require an administrative role.
+
+---
+
+## Interfaces
+
+### List All Interfaces
+
+Returns all VPN interfaces across all protocols and agents. Supports optional query parameters to filter by protocol, agent, or role.
+
+**`GET /api/v1/vpn/interfaces`** &mdash; Requires Authentication
+
+| Query Parameter | Type | Description |
+|---|---|---|
+| `protocol` | string | Filter by protocol: `wireguard`, `openvpn`, `ipsec` |
+| `agent_id` | string | Filter by agent ID |
+| `role` | string | Filter by role: `overlay_clients`, `overlay_exits`, `shielded_clients` |
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/vpn/interfaces?protocol=wireguard&agent_id=ag_01h8x" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "interfaces": [
+    {
+      "id": "intf_7f3a2b",
+      "protocol": "wireguard",
+      "name": "wg0",
+      "agent_id": "ag_01h8x",
+      "agent_name": "gateway-eu-1",
+      "role": "overlay_clients",
+      "status": "running",
+      "listen_port": 51820,
+      "address": "10.100.10.1/24",
+      "peer_count": 14,
+      "rx_bytes": 1482937600,
+      "tx_bytes": 3291054080,
+      "autostart": true,
+      "created_at": "2025-11-02T08:15:00Z"
+    }
+  ],
+  "total": 1
+}
+```
+
+---
+
+### Interface Statistics
+
+**`GET /api/v1/vpn/interfaces/stats`** &mdash; Requires Authentication
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/vpn/interfaces/stats" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "total_interfaces": 8,
+  "by_protocol": {
+    "wireguard": 4,
+    "openvpn": 2,
+    "ipsec": 2
+  },
+  "by_status": {
+    "running": 6,
+    "stopped": 2
+  },
+  "total_connections": 47,
+  "total_rx_bytes": 12948376000,
+  "total_tx_bytes": 29471028000
+}
+```
+
+---
+
+### Get Interface by Protocol
+
+Returns full details for a single interface identified by protocol and ID.
+
+**`GET /api/v1/vpn/interfaces/{protocol}/{id}`** &mdash; Requires Authentication
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/vpn/interfaces/wireguard/intf_7f3a2b" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "id": "intf_7f3a2b",
+  "protocol": "wireguard",
+  "name": "wg0",
+  "agent_id": "ag_01h8x",
+  "status": "running",
+  "listen_port": 51820,
+  "address": "10.100.10.1/24",
+  "mtu": 1420,
+  "dns": ["10.100.10.150"],
+  "peer_count": 14,
+  "autostart": true,
+  "rx_bytes": 1482937600,
+  "tx_bytes": 3291054080,
+  "last_handshake": "2026-04-11T09:42:18Z"
+}
+```
+
+---
+
+### Create Interface
+
+Creates a new VPN interface on the specified agent.
+
+**`POST /api/v1/vpn/interfaces`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/vpn/interfaces" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "protocol": "wireguard",
+    "agent_id": "ag_01h8x",
+    "name": "wg1",
+    "listen_port": 51821,
+    "address": "10.100.11.1/24",
+    "mtu": 1420,
+    "role": "overlay_clients",
+    "autostart": true
+  }'
+```
+
+```json
+{
+  "id": "intf_9c4d1e",
+  "protocol": "wireguard",
+  "name": "wg1",
+  "status": "stopped",
+  "message": "Interface created successfully"
+}
+```
+
+---
+
+### Update Interface
+
+Updates an existing VPN interface configuration.
+
+**`PUT /api/v1/vpn/interfaces/{protocol}/{id}`** &mdash; Requires Admin
+
+```bash
+curl -s -X PUT "YOUR_API_URL/api/v1/vpn/interfaces/wireguard/intf_7f3a2b" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mtu": 1380,
+    "dns": ["10.100.10.150", "1.1.1.1"]
+  }'
+```
+
+```json
+{
+  "id": "intf_7f3a2b",
+  "message": "Interface updated successfully"
+}
+```
+
+---
+
+### Delete Interface
+
+Permanently removes a VPN interface and all associated connections.
+
+**`DELETE /api/v1/vpn/interfaces/{protocol}/{id}`** &mdash; Requires Admin
+
+```bash
+curl -s -X DELETE "YOUR_API_URL/api/v1/vpn/interfaces/wireguard/intf_9c4d1e" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "message": "Interface deleted successfully"
+}
+```
+
+---
+
+## Interface Control
+
+### Start / Stop / Restart Interface
+
+Controls the operational state of a VPN interface on the agent.
+
+**`POST /api/v1/vpn/interfaces/{protocol}/{id}/start`** &mdash; Requires Admin
+
+**`POST /api/v1/vpn/interfaces/{protocol}/{id}/stop`** &mdash; Requires Admin
+
+**`POST /api/v1/vpn/interfaces/{protocol}/{id}/restart`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/vpn/interfaces/wireguard/intf_7f3a2b/restart" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "id": "intf_7f3a2b",
+  "status": "running",
+  "message": "Interface restarted successfully"
+}
+```
+
+---
+
+### Set Autostart
+
+Enables or disables automatic startup of the interface when the agent boots.
+
+**`PUT /api/v1/vpn/interfaces/{protocol}/{id}/autostart`** &mdash; Requires Admin
+
+```bash
+curl -s -X PUT "YOUR_API_URL/api/v1/vpn/interfaces/wireguard/intf_7f3a2b/autostart" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"autostart": true}'
+```
+
+```json
+{
+  "id": "intf_7f3a2b",
+  "autostart": true,
+  "message": "Autostart updated"
+}
+```
+
+---
+
+## Connections
+
+### List All Connections
+
+Returns all VPN connections (peers, clients, tunnels) across all protocols.
+
+**`GET /api/v1/vpn/connections`** &mdash; Requires Authentication
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/vpn/connections?protocol=wireguard" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "connections": [
+    {
+      "id": "conn_a1b2c3",
+      "protocol": "wireguard",
+      "interface_id": "intf_7f3a2b",
+      "name": "laptop-alice",
+      "status": "connected",
+      "allowed_ips": "10.100.10.2/32",
+      "endpoint": "203.0.113.42:48291",
+      "last_handshake": "2026-04-11T09:41:52Z"
+    }
+  ]
+}
+```
+
+---
+
+### Get / Create / Update / Delete Connection
+
+Standard CRUD operations for individual VPN connections.
+
+**`GET /api/v1/vpn/connections/{protocol}/{id}`** &mdash; Requires Authentication
+
+**`POST /api/v1/vpn/connections`** &mdash; Requires Admin
+
+**`PUT /api/v1/vpn/connections/{protocol}/{id}`** &mdash; Requires Admin
+
+**`DELETE /api/v1/vpn/connections/{protocol}/{id}`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/vpn/connections" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "protocol": "wireguard",
+    "interface_id": "intf_7f3a2b",
+    "name": "phone-bob",
+    "allowed_ips": "10.100.10.3/32",
+    "tunnel_type": "full",
+    "persistent_keepalive": 25
+  }'
+```
+
+```json
+{
+  "id": "conn_d4e5f6",
+  "protocol": "wireguard",
+  "name": "phone-bob",
+  "public_key": "xYzAbCdEfGhIjKlMnOpQrStUvWxYz0123456789=",
+  "allowed_ips": "10.100.10.3/32",
+  "message": "Connection created successfully"
+}
+```
+
+---
+
+### Download Connection Config
+
+Downloads the client configuration file for a specific connection.
+
+**`GET /api/v1/vpn/connections/{protocol}/{id}/config`** &mdash; Requires Authentication
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/vpn/connections/wireguard/conn_a1b2c3/config" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -o client-wg0.conf
+```
+
+Returns the configuration file as `application/octet-stream` with a `Content-Disposition` header.
+
+---
+
+## Exit Points
+
+### List Exit Points
+
+Returns all available VPN exit points for overlay routing.
+
+**`GET /api/v1/vpn/exits`** &mdash; Requires Authentication
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/vpn/exits" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "exits": [
+    {
+      "id": "exit_aa11bb",
+      "name": "Frankfurt DE",
+      "country": "DE",
+      "city": "Frankfurt",
+      "protocol": "wireguard",
+      "interface_id": "intf_e8f901",
+      "status": "active",
+      "current_load": 23,
+      "max_capacity": 100
+    }
+  ]
+}
+```
+
+---
+
+### Exit Point Statistics
+
+**`GET /api/v1/vpn/exits/stats`** &mdash; Requires Authentication
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/vpn/exits/stats" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "total_exits": 5,
+  "active_exits": 4,
+  "total_connected_clients": 31,
+  "average_load_percent": 28
+}
+```
+
+---
+
+## Key Management
+
+### Generate WireGuard Key Pair
+
+Generates a new WireGuard private/public key pair. The private key is returned once and is not stored.
+
+**`POST /api/v1/vpn/protocols/wireguard/keypair`** &mdash; Requires Admin
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/vpn/protocols/wireguard/keypair" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "private_key": "oG7EQTX5K3YFPx1mN+rBvSYiJkLmDeFgHiAbCdEfQ=",
+  "public_key": "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789+abc="
+}
+```

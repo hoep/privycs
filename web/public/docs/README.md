@@ -55,14 +55,52 @@ Welcome to the Privycs administrator documentation. This guide covers everything
 |-------|---------------------|
 | [Monitoring & Analytics](monitoring.md) | Read dashboards, configure alerts, understand data retention, use analytics |
 
+### Desktop VPN Client
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Desktop Client Guide](desktop-client.md) | Install the cross-platform VPN client for Windows, macOS, and Linux -- import configs, switch protocols, manage connections |
+
 ### System Settings
 
 | Guide | What you will learn |
 |-------|---------------------|
 | [Settings Reference](settings.md) | Configure SSL, OAuth, email, DNS, data retention, threat intelligence, and more |
 
+### Technical Reference
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Architecture](tech-architecture.md) | Gateway, agent, frontend, and WebSocket architecture |
+| [Gateway](tech-gateway.md) | HTTP API server, middleware, route registration |
+| [Agent](tech-agent.md) | WebSocket agent, system commands, protocol handlers |
+| [Database](tech-database.md) | PostgreSQL schema, migrations, connection pooling |
+| [WebSocket Protocol](tech-websocket.md) | Agent-gateway communication protocol |
+| [Frontend](tech-frontend.md) | Vue 3, Pinia stores, API client |
+| [Connect Client](tech-connect.md) | Privycs Connect CLI architecture |
+| [API Authentication](tech-api-auth.md) | JWT tokens, httpOnly cookies, API keys, CSRF |
+
+### API Reference
+
+| Guide | Endpoints |
+|-------|-----------|
+| [Authentication API](api-authentication.md) | Login, logout, token refresh, MFA, passkeys |
+| [WireGuard API](api-wireguard.md) | Interfaces, peers, keys, status, sync |
+| [OpenVPN API](api-openvpn.md) | Interfaces, clients, certificates, CAs |
+| [IPSec API](api-ipsec.md) | Interfaces, connections, certificates, profiles |
+| [Unified VPN API](api-vpn-unified.md) | Protocol-agnostic interfaces, connections, exits |
+| [Security API](api-security.md) | CrowdSec, Suricata, threat intel, bans |
+| [Users API](api-users.md) | User management, groups, roles, MFA |
+| [System API](api-system.md) | Agents, settings, metrics, alerts, backup |
+| [Connectivity API](api-connectivity.md) | Networks, DNS, domain routing, firewall |
+| [Overlay API](api-overlay.md) | Providers, exits, shields, routing policies |
+| [Web Access API](api-web-access.md) | Domains, resources, certificates, health checks |
+| [Tools API](api-tools.md) | Cloud IP ranges, M365 endpoints, MTU discovery |
+| [Connect API](api-connect.md) | Enrollment tokens, client enrollment, QR codes |
+
 ### Reference
 
 | Guide | What you will learn |
 |-------|---------------------|
+| [Changelog](changelog.md) | Version history with all changes, fixes, and new features |
 | [Competitive Analysis](competitive-analysis.md) | How Privycs compares to Pangolin, Defguard, Netmaker, and Tailscale |

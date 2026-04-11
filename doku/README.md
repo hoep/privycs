@@ -55,6 +55,12 @@ Welcome to the Privycs administrator documentation. This guide covers everything
 |-------|---------------------|
 | [Monitoring & Analytics](monitoring.md) | Read dashboards, configure alerts, understand data retention, use analytics |
 
+### Desktop VPN Client
+
+| Guide | What you will learn |
+|-------|---------------------|
+| [Desktop Client Guide](desktop-client.md) | Install and use the cross-platform VPN client for Windows, macOS, and Linux -- import configs, switch protocols, manage connections |
+
 ### System Settings
 
 | Guide | What you will learn |
@@ -65,4 +71,5 @@ Welcome to the Privycs administrator documentation. This guide covers everything
 
 | Guide | What you will learn |
 |-------|---------------------|
+| [Changelog](../web/public/docs/changelog.md) | Version history with all changes, fixes, and new features |
 | [Competitive Analysis](competitive-analysis.md) | How Privycs compares to Pangolin, Defguard, Netmaker, and Tailscale |

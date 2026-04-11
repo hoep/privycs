@@ -1,6 +1,6 @@
 # Installation
 
-Privycs is an enterprise VPN management platform that runs on Linux servers. This guide covers installation of the gateway (central management server), remote site agents, and the Privycs Connect client.
+Privycs is an enterprise VPN management platform that runs on Linux servers. This guide covers installation of the gateway (central management server), remote site agents, the Privycs Connect CLI client, and the Desktop VPN Client for Windows, macOS, and Linux.
 
 ---
 
@@ -532,3 +532,41 @@ All binaries are available at `https://www.privycs.com/downloads/`.
 | Connect Client | macOS | Intel (amd64) | `privycs-connect-darwin-amd64` |
 | Connect Client | macOS | Apple Silicon (arm64) | `privycs-connect-darwin-arm64` |
 | Connect Client | Windows | amd64 | `privycs-connect-windows-amd64.exe` |
+| Desktop Client | Windows | amd64 | `privycs-vpn-windows-amd64-setup.exe` |
+| Desktop Client | Windows | amd64 | `privycs-vpn-windows-amd64.exe` (portable) |
+| Desktop Client | macOS | Apple Silicon | `privycs-vpn-darwin-arm64.dmg` |
+| Desktop Client | macOS | Intel | `privycs-vpn-darwin-amd64.dmg` |
+| Desktop Client | Linux | amd64 | `privycs-vpn-linux-amd64.deb` |
+| Desktop Client | Linux | amd64 | `privycs-vpn-linux-amd64` (binary) |
+
+---
+
+## Desktop VPN Client
+
+The Desktop Client is a GUI application for end users to connect to Privycs VPN infrastructure. It replaces standalone WireGuard, OpenVPN, and strongSwan applications with a single unified interface.
+
+### Windows
+
+Download and run `privycs-vpn-windows-amd64-setup.exe`. The installer includes the WebView2 runtime and creates a Start Menu shortcut. Requires Administrator privileges for VPN driver installation.
+
+### macOS
+
+Download `privycs-vpn-darwin-arm64.dmg` (Apple Silicon) or `privycs-vpn-darwin-amd64.dmg` (Intel). Open the DMG and drag the app to Applications. On first launch, right-click and select **Open** to bypass Gatekeeper.
+
+### Linux
+
+```bash
+sudo dpkg -i privycs-vpn-linux-amd64.deb
+sudo apt-get install -f
+```
+
+Dependencies: `libgtk-3-0`, `libwebkit2gtk-4.0-0` or `libwebkit2gtk-4.1-0`, `libayatana-appindicator3-1`.
+
+### Usage
+
+1. Launch the application and go to the **Add** tab
+2. Import a `.conf` (WireGuard), `.ovpn` (OpenVPN), or `.sswan` (IPSec) configuration file
+3. Press the shield button on the **Connect** tab to establish the VPN tunnel
+4. Use protocol badges to switch between protocols within the same connection
+
+See the [Desktop Client Guide](desktop-client.md) for full documentation.
