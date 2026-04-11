@@ -14,6 +14,7 @@ export const adminNav = [
         items: [
             { slug: 'agent-guide', title: 'Agent Guide', file: 'agent-guide.md' },
             { slug: 'connect-guide', title: 'Privycs Connect Guide', file: 'connect-guide.md' },
+            { slug: 'desktop-client', title: 'Desktop VPN Client', file: 'desktop-client.md' },
             { slug: 'proxmox-guide', title: 'Proxmox Deployment', file: 'proxmox-guide.md' },
         ]
     },
@@ -70,6 +71,7 @@ export const adminNav = [
         title: 'Administration',
         items: [
             { slug: 'settings', title: 'Settings Reference', file: 'settings.md' },
+            { slug: 'changelog', title: 'Changelog', file: 'changelog.md' },
             { slug: 'competitive-analysis', title: 'Competitive Analysis', file: 'competitive-analysis.md' },
         ]
     },
@@ -125,19 +127,30 @@ export const apiNav = [
             { slug: 'api-wireguard', title: 'WireGuard API', file: 'api-wireguard.md' },
             { slug: 'api-openvpn', title: 'OpenVPN API', file: 'api-openvpn.md' },
             { slug: 'api-ipsec', title: 'IPSec / IKEv2 API', file: 'api-ipsec.md' },
+            { slug: 'api-vpn-unified', title: 'Unified VPN API', file: 'api-vpn-unified.md' },
         ]
     },
     {
-        title: 'Security',
+        title: 'Overlay & Shields',
+        items: [
+            { slug: 'api-overlay', title: 'Overlay & Shield API', file: 'api-overlay.md' },
+        ]
+    },
+    {
+        title: 'Security & Access',
         items: [
             { slug: 'api-security', title: 'Security & Compliance', file: 'api-security.md' },
+            { slug: 'api-access-control', title: 'Access Control & Groups', file: 'api-access-control.md' },
         ]
     },
     {
         title: 'Infrastructure',
         items: [
             { slug: 'api-connectivity', title: 'Connectivity & DNS', file: 'api-connectivity.md' },
+            { slug: 'api-web-access', title: 'Web Access API', file: 'api-web-access.md' },
             { slug: 'api-system', title: 'System & Settings', file: 'api-system.md' },
+            { slug: 'api-tools', title: 'Tools & Cloud IPs', file: 'api-tools.md' },
+            { slug: 'api-connect', title: 'Connect Enrollment', file: 'api-connect.md' },
         ]
     },
 ]
