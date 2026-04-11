@@ -1,112 +1,75 @@
 <template>
   <div class="space-y-8">
     <!-- Filters & Time Range -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="flex items-center justify-between gap-3">
       <!-- Filters (LEFT) -->
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-2">
         <!-- Agent Filter -->
-        <label class="text-sm font-medium text-text whitespace-nowrap">Agent:</label>
-        <Menu as="div" class="relative min-w-[160px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-            <span class="block truncate text-sm text-text">{{ filterAgentId || 'All Agents' }}</span>
-            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-            </span>
+        <Menu as="div" class="relative">
+          <MenuButton class="inline-flex items-center gap-x-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+            {{ filterAgentId || 'Select Agent' }}
+            <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
           </MenuButton>
           <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-              <MenuItem v-slot="{ active }">
-                <button @click="setFilterAgent(null)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', !filterAgentId ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
-                  <span class="block truncate">All Agents</span>
-                  <span v-if="!filterAgentId" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
-                </button>
-              </MenuItem>
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
               <MenuItem v-for="agent in agentList" :key="agent.id" v-slot="{ active }">
-                <button @click="setFilterAgent(agent.id)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', filterAgentId === agent.id ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
-                  <span class="block truncate">{{ agent.id }}</span>
-                  <span v-if="filterAgentId === agent.id" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
-                </button>
+                <button @click="setFilterAgent(agent.id)" :class="[active ? 'bg-surface-hover' : '', filterAgentId === agent.id ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">{{ agent.id }}</button>
               </MenuItem>
             </MenuItems>
           </transition>
         </Menu>
 
         <!-- Interface Filter -->
-        <Menu v-if="interfaceList.length > 0" as="div" class="relative min-w-[160px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-            <span class="block truncate text-sm text-text">{{ filterInterfaceName || 'All Interfaces' }}</span>
-            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-            </span>
+        <Menu v-if="interfaceList.length > 0" as="div" class="relative">
+          <MenuButton class="inline-flex items-center gap-x-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+            {{ filterInterfaceName || 'All Interfaces' }}
+            <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
           </MenuButton>
           <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-48 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
               <MenuItem v-slot="{ active }">
-                <button @click="setFilterInterface(null)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', !filterInterfaceName ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
-                  <span class="block truncate">All Interfaces</span>
-                  <span v-if="!filterInterfaceName" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
-                </button>
+                <button @click="setFilterInterface(null)" :class="[active ? 'bg-surface-hover' : '', !filterInterfaceName ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">All Interfaces</button>
               </MenuItem>
               <MenuItem v-for="iface in interfaceList" :key="iface" v-slot="{ active }">
-                <button @click="setFilterInterface(iface)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', filterInterfaceName === iface ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
-                  <span class="block truncate">{{ iface }}</span>
-                  <span v-if="filterInterfaceName === iface" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
-                </button>
+                <button @click="setFilterInterface(iface)" :class="[active ? 'bg-surface-hover' : '', filterInterfaceName === iface ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">{{ iface }}</button>
               </MenuItem>
             </MenuItems>
           </transition>
         </Menu>
-
-        <!-- Text Search -->
-        <div class="relative min-w-[160px]">
-          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-tertiary" />
-          <input
-            v-model="peerSearchQuery"
-            type="text"
-            placeholder="Search peers..."
-            class="w-full rounded-lg bg-surface py-2 pl-9 pr-3 text-sm text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary"
-          />
-        </div>
 
         <!-- Peer Selector -->
-        <Menu as="div" class="relative min-w-[200px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-            <span class="block truncate text-sm text-text">
-              {{ selectedPeerId === 'all' ? 'All Peers' : (peers.find(p => p.id === selectedPeerId)?.peer_name || selectedPeerId) }}
-            </span>
-            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-            </span>
+        <Menu as="div" class="relative">
+          <MenuButton class="inline-flex items-center gap-x-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+            {{ selectedPeerId === 'all' ? 'All Peers' : (peers.find(p => p.id === selectedPeerId)?.peer_name || 'Peer') }}
+            <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
           </MenuButton>
           <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-64 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
               <MenuItem v-slot="{ active }">
-                <button @click="handlePeerChange('all')" :class="[active ? 'bg-primary-600 text-white' : 'text-text', selectedPeerId === 'all' ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
-                  <span class="block truncate">All Peers</span>
-                  <span v-if="selectedPeerId === 'all'" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
-                </button>
+                <button @click="handlePeerChange('all')" :class="[active ? 'bg-surface-hover' : '', selectedPeerId === 'all' ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">All Peers</button>
               </MenuItem>
               <MenuItem v-for="peer in filteredPeerOptions" :key="peer.id" v-slot="{ active }">
-                <button @click="handlePeerChange(peer.id)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', selectedPeerId === peer.id ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
+                <button @click="handlePeerChange(peer.id)" :class="[active ? 'bg-surface-hover' : '', selectedPeerId === peer.id ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">
                   <div class="flex items-center justify-between">
-                    <div class="flex-1 min-w-0">
-                      <span class="block truncate">{{ peer.peer_name || 'Unnamed Peer' }}</span>
-                      <span class="block text-xs truncate opacity-70">{{ peer.interface_name }}</span>
-                    </div>
-                    <span :class="[peer.is_connected ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' : 'bg-surface-secondary text-text-secondary', 'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium']">
-                      {{ peer.is_connected ? 'Online' : 'Offline' }}
-                    </span>
+                    <span class="truncate">{{ peer.peer_name || 'Unnamed' }}</span>
+                    <span :class="[peer.is_connected ? 'text-success-600' : 'text-text-tertiary', 'ml-1 text-[10px]']">{{ peer.is_connected ? 'ON' : 'OFF' }}</span>
                   </div>
-                  <span v-if="selectedPeerId === peer.id" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
                 </button>
               </MenuItem>
             </MenuItems>
           </transition>
         </Menu>
+
+        <!-- Search -->
+        <div class="relative">
+          <MagnifyingGlassIcon class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-tertiary" />
+          <input v-model="peerSearchQuery" type="text" placeholder="Search peers..."
+            class="w-56 rounded-lg bg-surface py-1.5 pl-8 pr-2 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary" />
+        </div>
       </div>
 
-      <!-- Time Range Selector & Controls (RIGHT) -->
-      <div class="flex items-center gap-4">
+      <!-- Time Range & Controls (RIGHT) -->
+      <div class="flex items-center gap-2">
         <div class="flex items-center space-x-1 card p-0.5">
           <button
             v-for="option in timeRangeOptions"
@@ -123,12 +86,8 @@
           </button>
         </div>
 
-        <button
-          @click="loadMetrics()"
-          :disabled="isLoading"
-          class="p-2 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
-          title="Refresh data"
-        >
+        <button @click="loadMetrics()" :disabled="isLoading"
+          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed" title="Refresh">
           <ArrowPathIcon :class="['h-4 w-4 text-text-secondary', { 'animate-spin': isLoading }]" />
         </button>
 
@@ -333,8 +292,8 @@
           Last handshake distribution
         </h3>
         <PeerHandshakeDistribution
-          v-if="!isLoading && peersData && peersData.length > 0"
-          :data="peersData"
+          v-if="!isLoading && displayPeers && displayPeers.length > 0"
+          :data="displayPeers"
         />
         <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
           <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
@@ -352,7 +311,7 @@
           Peer comparison statistics
         </h3>
       </div>
-      <div v-if="!isLoading && peersData && peersData.length > 0">
+      <div v-if="!isLoading && displayPeers && displayPeers.length > 0">
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary/50">
@@ -550,41 +509,11 @@ const displayPeers = computed(() => {
   return filtered
 })
 
-// Computed aggregated metrics - recalculated from filtered peers when filters active
+// Computed aggregated metrics — always from API (API now handles agent/interface filtering)
 const aggregatedMetrics = computed(() => {
-  const hasFilter = filterAgentId.value || filterInterfaceName.value
-
-  if (hasFilter) {
-    // Recalculate from filtered peer data
-    const filtered = displayPeers.value
-    if (filtered.length === 0) {
-      return { total_traffic_bytes: 0, active_connections: 0, avg_handshake_age_seconds: 0, connection_stability: 0, total_rx_bytes: 0, total_tx_bytes: 0 }
-    }
-    const totalRx = filtered.reduce((sum, p) => sum + (p.transfer_rx || 0), 0)
-    const totalTx = filtered.reduce((sum, p) => sum + (p.transfer_tx || 0), 0)
-    const connected = filtered.filter(p => p.is_connected).length
-    // Avg handshake age from peers with last_handshake
-    const withHandshake = filtered.filter(p => p.last_handshake)
-    const avgHandshake = withHandshake.length > 0
-      ? withHandshake.reduce((sum, p) => sum + (Date.now() - new Date(p.last_handshake).getTime()) / 1000, 0) / withHandshake.length
-      : 0
-    const stability = filtered.length > 0 ? (connected / filtered.length) * 100 : 0
-
-    return {
-      total_traffic_bytes: totalRx + totalTx,
-      active_connections: connected,
-      avg_handshake_age_seconds: avgHandshake,
-      connection_stability: stability,
-      total_rx_bytes: totalRx,
-      total_tx_bytes: totalTx
-    }
-  }
-
-  // No filter active — use API aggregates
   if (!metricsData.value) {
     return { total_traffic_bytes: 0, active_connections: 0, avg_handshake_age_seconds: 0, connection_stability: 0, total_rx_bytes: 0, total_tx_bytes: 0 }
   }
-
   return {
     total_traffic_bytes: metricsData.value.total_traffic_bytes || 0,
     active_connections: metricsData.value.active_connections || 0,
@@ -709,15 +638,15 @@ const filteredPeerOptions = computed(() => {
   return filtered
 })
 
-// Filter setters with cascade reset
+// Filter setters with cascade reset — reload data from API with new filter
 function setFilterAgent(agentId) {
   filterAgentId.value = agentId
   filterInterfaceName.value = null
-  // Reset peer selection if the selected peer is no longer in filtered list
   if (selectedPeerId.value !== 'all') {
     const stillVisible = filteredPeerOptions.value.some(p => p.id === selectedPeerId.value)
     if (!stillVisible) selectedPeerId.value = 'all'
   }
+  loadMetrics()
 }
 
 function setFilterInterface(ifaceName) {
@@ -726,13 +655,17 @@ function setFilterInterface(ifaceName) {
     const stillVisible = filteredPeerOptions.value.some(p => p.id === selectedPeerId.value)
     if (!stillVisible) selectedPeerId.value = 'all'
   }
+  loadMetrics()
 }
 
-// Load agent list for filter dropdown
+// Load agent list for filter dropdown — auto-select first agent
 async function loadAgents() {
   try {
     const data = await apiRequest('/api/v1/agents')
     agentList.value = data || []
+    if (!filterAgentId.value && agentList.value.length > 0) {
+      filterAgentId.value = agentList.value[0].id
+    }
   } catch (error) {
     console.error('Failed to load agents:', error)
     agentList.value = []
@@ -768,12 +701,18 @@ function handlePeerChange(peerId) {
 async function loadMetrics() {
   isLoading.value = true
   try {
-    // Build query params
+    // Build query params with filter support
     const params = new URLSearchParams({
       time_range: timeRange.value
     })
     if (selectedPeerId.value !== 'all') {
       params.append('peer_id', selectedPeerId.value)
+    }
+    if (filterAgentId.value) {
+      params.append('agent_id', filterAgentId.value)
+    }
+    if (filterInterfaceName.value) {
+      params.append('interface_name', filterInterfaceName.value)
     }
 
     // Fetch peer analytics data

@@ -1,79 +1,36 @@
 <template>
   <div class="space-y-8">
     <!-- Agent Selector & Time Range -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="flex items-center justify-between gap-3">
       <!-- Agent Selector (LEFT) -->
-      <div class="flex items-center gap-3">
-        <label class="text-sm font-medium text-text whitespace-nowrap">
-          Agent:
-        </label>
-        <Listbox v-model="localSelectedAgent" @update:modelValue="handleAgentChange">
-          <div class="relative min-w-[200px]">
-            <ListboxButton class="relative w-full cursor-pointer rounded-lg card py-2 pl-3 pr-10 text-left focus:outline-none focus:ring-2 focus:ring-primary-500">
-              <span class="block truncate text-sm text-text">
-                {{ localSelectedAgent || 'Select Agent' }}
-              </span>
-              <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-              </span>
-            </ListboxButton>
-            <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-              <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto dropdown py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-                <!-- Individual Agents -->
-                <ListboxOption v-slot="{ active, selected }" v-for="agent in agents" :key="agent.id" :value="agent.id" as="template">
-                  <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-10 pr-4']">
-                    <span :class="[selected ? 'font-medium' : 'font-normal', 'block truncate']">{{ agent.id }}</span>
-                    <span v-if="selected" class="absolute inset-y-0 left-0 flex items-center pl-3 text-primary-600">
-                      <CheckIcon class="h-5 w-5" aria-hidden="true" />
-                    </span>
-                  </li>
-                </ListboxOption>
-              </ListboxOptions>
-            </transition>
-          </div>
-        </Listbox>
+      <div class="flex items-center gap-2">
+        <Menu as="div" class="relative">
+          <MenuButton class="inline-flex items-center gap-x-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+            {{ localSelectedAgent || 'Select Agent' }}
+            <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
+          </MenuButton>
+          <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+              <MenuItem v-for="agent in agents" :key="agent.id" v-slot="{ active }">
+                <button @click="handleAgentChange(agent.id)" :class="[active ? 'bg-surface-hover' : '', localSelectedAgent === agent.id ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">{{ agent.id }}</button>
+              </MenuItem>
+            </MenuItems>
+          </transition>
+        </Menu>
       </div>
 
-      <!-- Time Range Selector & Controls (RIGHT) -->
-      <div class="flex items-center gap-4">
-        <!-- Time Range Buttons -->
+      <!-- Time Range & Controls (RIGHT) -->
+      <div class="flex items-center gap-2">
         <div class="flex items-center space-x-1 card p-0.5">
-          <button
-            v-for="option in timeRangeOptions"
-            :key="option.value"
-            @click="timeRange = option.value; loadMetrics()"
-            :class="[
-              timeRange === option.value
-                ? 'bg-primary-600 text-white font-semibold'
-                : 'text-text hover:bg-surface-tertiary',
-              'px-2.5 py-1.5 text-xs rounded-md transition-all'
-            ]"
-          >
+          <button v-for="option in timeRangeOptions" :key="option.value" @click="timeRange = option.value; loadMetrics()"
+            :class="[timeRange === option.value ? 'bg-primary-600 text-white font-semibold' : 'text-text hover:bg-surface-tertiary', 'px-2.5 py-1.5 text-xs rounded-md transition-all']">
             {{ option.label }}
           </button>
         </div>
-
-        <!-- Refresh Button -->
-        <button
-          @click="loadMetrics()"
-          :disabled="isLoading"
-          :class="[
-            'p-2 rounded-lg transition-all duration-200',
-            'card',
-            'hover:bg-surface-secondary',
-            'disabled:opacity-50 disabled:cursor-not-allowed'
-          ]"
-          title="Refresh data"
-        >
-          <ArrowPathIcon
-            :class="[
-              'h-4 w-4 text-text-secondary',
-              { 'animate-spin': isLoading }
-            ]"
-          />
+        <button @click="loadMetrics()" :disabled="isLoading"
+          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed" title="Refresh">
+          <ArrowPathIcon :class="['h-4 w-4 text-text-secondary', { 'animate-spin': isLoading }]" />
         </button>
-
-        <!-- Adaptive Table Badge -->
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
       </div>
     </div>
@@ -319,7 +276,7 @@ import {
   ChevronUpIcon,
   ChevronDownIcon
 } from '@heroicons/vue/24/outline'
-import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue'
+import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import AdaptiveTableBadge from '@/components/ui/AdaptiveTableBadge.vue'
 import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'

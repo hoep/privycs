@@ -1,78 +1,37 @@
 <template>
   <div class="space-y-6">
     <!-- Controls -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="flex items-center justify-between gap-3">
       <!-- Filters (LEFT) -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
         <!-- Agent Selector -->
-        <label class="text-sm font-medium text-text whitespace-nowrap">Agent:</label>
-        <Menu as="div" class="relative min-w-[180px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-            <span class="block truncate text-sm text-text">{{ selectedAgent || 'Select Agent' }}</span>
-            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-            </span>
+        <Menu as="div" class="relative">
+          <MenuButton class="inline-flex items-center gap-x-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+            {{ selectedAgent || 'Select Agent' }}
+            <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
           </MenuButton>
           <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-56 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
               <MenuItem v-for="agent in agents" :key="agent" v-slot="{ active }">
-                <button
-                  @click="selectedAgent = agent"
-                  :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-text',
-                    selectedAgent === agent ? 'font-bold' : 'font-normal',
-                    'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
-                  ]"
-                >
-                  <span class="block truncate">{{ agent }}</span>
-                  <span v-if="selectedAgent === agent" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
-                  </span>
-                </button>
+                <button @click="selectedAgent = agent" :class="[active ? 'bg-surface-hover' : '', selectedAgent === agent ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">{{ agent }}</button>
               </MenuItem>
             </MenuItems>
           </transition>
         </Menu>
 
         <!-- Interface Filter -->
-        <Menu v-if="interfaces.length > 0" as="div" class="relative min-w-[160px]">
-          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-            <span class="block truncate text-sm text-text">{{ selectedInterface || 'All Interfaces' }}</span>
-            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
-            </span>
+        <Menu v-if="interfaces.length > 0" as="div" class="relative">
+          <MenuButton class="inline-flex items-center gap-x-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-medium text-text ring-1 ring-inset ring-border hover:bg-surface-hover">
+            {{ selectedInterface || 'All Interfaces' }}
+            <ChevronDownIcon class="h-3.5 w-3.5 text-text-tertiary" />
           </MenuButton>
           <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-48 overflow-auto rounded-md bg-surface py-1 text-sm shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
               <MenuItem v-slot="{ active }">
-                <button
-                  @click="selectedInterface = null"
-                  :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-text',
-                    !selectedInterface ? 'font-bold' : 'font-normal',
-                    'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
-                  ]"
-                >
-                  <span class="block truncate">All Interfaces</span>
-                  <span v-if="!selectedInterface" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
-                  </span>
-                </button>
+                <button @click="selectedInterface = null" :class="[active ? 'bg-surface-hover' : '', !selectedInterface ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">All Interfaces</button>
               </MenuItem>
               <MenuItem v-for="iface in interfaces" :key="iface" v-slot="{ active }">
-                <button
-                  @click="selectedInterface = iface"
-                  :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-text',
-                    selectedInterface === iface ? 'font-bold' : 'font-normal',
-                    'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
-                  ]"
-                >
-                  <span class="block truncate">{{ iface }}</span>
-                  <span v-if="selectedInterface === iface" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
-                  </span>
-                </button>
+                <button @click="selectedInterface = iface" :class="[active ? 'bg-surface-hover' : '', selectedInterface === iface ? 'text-primary-600 font-medium' : 'text-text', 'px-3 py-2 w-full text-left text-xs']">{{ iface }}</button>
               </MenuItem>
             </MenuItems>
           </transition>
@@ -80,34 +39,17 @@
       </div>
 
       <!-- Time Range & Controls (RIGHT) -->
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2">
         <div class="flex items-center space-x-1 card p-0.5">
-          <button
-            v-for="range in timeRanges"
-            :key="range.value"
-            @click="timeRange = range.value"
-            :class="[
-              timeRange === range.value
-                ? 'bg-primary-600 text-white font-semibold'
-                : 'text-text hover:bg-surface-tertiary',
-              'px-2.5 py-1.5 text-xs rounded-md transition-all'
-            ]"
-          >
+          <button v-for="range in timeRanges" :key="range.value" @click="timeRange = range.value"
+            :class="[timeRange === range.value ? 'bg-primary-600 text-white font-semibold' : 'text-text hover:bg-surface-tertiary', 'px-2.5 py-1.5 text-xs rounded-md transition-all']">
             {{ range.label }}
           </button>
         </div>
-
-        <!-- Refresh Button -->
-        <button
-          @click="loadData()"
-          :disabled="loading"
-          class="p-2 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
-          title="Refresh data"
-        >
+        <button @click="loadData()" :disabled="loading"
+          class="p-1.5 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed" title="Refresh">
           <ArrowPathIcon :class="['h-4 w-4 text-text-secondary', { 'animate-spin': loading }]" />
         </button>
-
-        <!-- Adaptive Table Badge -->
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
       </div>
     </div>
@@ -145,19 +87,19 @@
       <!-- IP Fragmentation Over Time -->
       <div class="card p-6">
         <h3 class="text-sm font-semibold text-text mb-4">IP Fragmentation Over Time</h3>
-        <v-chart :option="fragChartOption" :theme="currentTheme" :autoresize="true" class="h-80" />
+        <v-chart :key="'frag-' + selectedInterface" :option="fragChartOption" :theme="currentTheme" :autoresize="true" class="h-80" />
       </div>
 
       <!-- TX Dropped Per Interface -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">TX Dropped Per Interface</h3>
-        <v-chart :option="txDroppedChartOption" :theme="currentTheme" :autoresize="true" class="h-80" />
+        <h3 class="text-sm font-semibold text-text mb-4">TX Dropped Per Interface{{ selectedInterface ? ': ' + selectedInterface : '' }}</h3>
+        <v-chart :key="'txd-' + selectedInterface" :option="txDroppedChartOption" :theme="currentTheme" :autoresize="true" class="h-80" />
       </div>
 
       <!-- TX Errors Per Interface -->
       <div class="card p-6">
-        <h3 class="text-sm font-semibold text-text mb-4">TX Errors Per Interface</h3>
-        <v-chart :option="txErrorsChartOption" :theme="currentTheme" :autoresize="true" class="h-80" />
+        <h3 class="text-sm font-semibold text-text mb-4">TX Errors Per Interface{{ selectedInterface ? ': ' + selectedInterface : '' }}</h3>
+        <v-chart :key="'txe-' + selectedInterface" :option="txErrorsChartOption" :theme="currentTheme" :autoresize="true" class="h-80" />
       </div>
     </template>
 
@@ -172,7 +114,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { ExclamationTriangleIcon, ArrowPathIcon, ChevronUpDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
+import { ExclamationTriangleIcon, ArrowPathIcon, ChevronDownIcon, CheckIcon } from '@heroicons/vue/24/outline'
 import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -401,7 +343,12 @@ function formatTimeAxis(value) {
   return d.toLocaleDateString('de-DE', { month: '2-digit', day: '2-digit' })
 }
 
-watch([timeRange, selectedAgent], loadData)
+// When agent changes, reset interface filter and reload
+watch(selectedAgent, () => {
+  selectedInterface.value = null
+  loadData()
+})
+watch(timeRange, loadData)
 onMounted(async () => {
   await loadAgents()
   await loadData()

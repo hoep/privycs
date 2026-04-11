@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.71 (2026-04-11) -- Current Release
+## v0.8.1.77 (2026-04-11) -- Current Release
+
+### Peer Analytics: Correct Multi-Agent Filtering
+- All peer analytics queries (metrics, traffic time-series, connection history, peer list) now filter directly on `peer_traffic_metrics.agent_id` and `peer_traffic_metrics.interface_name` instead of the previous `peer_public_key IN (...)` approach, which produced wrong results when the same WireGuard public key existed on multiple agents (site-to-site peers share keys across agents).
+- Connection uptime timeline JOIN now matches peers through `interface_id` correlated with `ptm.agent_id`, ensuring "Branchsite" on agent-privycs-dev is never confused with "Branchsite@Site2Site" on agent-wireguard-branch.
+- Stat cards (Total Traffic, Active Connections, Avg Handshake, Stability) always use API-returned metrics which are pre-filtered server-side. Removed the broken client-side recalculation from snapshot peer data.
+- Removed "All Agents" from agent filter dropdown. First agent is auto-selected on load.
+- Search box positioned after peer dropdown, sized to match dropdown height (py-1.5 text-xs) at double width (w-56).
+- Filter changes (agent, interface, peer) trigger a full API reload with the new filter parameters.
+
+### Compact Dropdown Styling Across All Analytics Views
+- Security Analytics, Network Analytics, VPN Analytics, Fragmentation Analytics: replaced HeadlessUI Listbox (large, py-2, min-w-[200px], with "Agent:" label) with compact HeadlessUI Menu buttons (inline-flex, px-3 py-1.5 text-xs, ring-1 border) matching the Peer Analytics dropdown style.
+- Removed unused Listbox/ListboxButton/ListboxOptions/ListboxOption imports, replaced with Menu/MenuButton/MenuItems/MenuItem.
+- Removed unused ChevronUpDownIcon and CheckIcon imports where no longer needed.
+
+### Fragmentation Analytics Filter Fixes
+- Deleted all remaining `tun0`/`tun1` entries from `fragmentation_metrics_1min` table (40,680 rows) that were missed in the initial DB correction.
+- Interface filter now forces chart re-render via `:key="selectedInterface"` on all three v-chart instances (IP Fragmentation, TX Dropped, TX Errors).
+- Chart titles show the selected interface name when a filter is active.
+- Agent selection resets interface filter and reloads data.
+
+---
+
+## v0.8.1.71 (2026-04-11)
 
 ### Multi-Protocol Peer Analytics
 - Peer Analytics now shows WireGuard peers, OpenVPN clients, and IPSec connections in a single unified view via UNION ALL query across `wireguard_peers`, `openvpn_clients`, and `ipsec_connections` tables.
