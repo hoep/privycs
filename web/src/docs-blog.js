@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'desktop-vpn-client',
+    title: 'One App, Three Protocols: The Privycs Desktop VPN Client for Windows, macOS, and Linux',
+    date: '2026-04-11',
+    category: 'Product',
+    readTime: '8 min',
+    excerpt: 'Replace WireGuard, OpenVPN Connect, and strongSwan with a single application. Import configs, switch protocols with one click, manage multiple connections. Built with Wails v2 -- Go backend, Vue 3 frontend, under 15 MB.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'oauth-sso-passkeys',
     title: 'Passwordless VPN Access: OAuth SSO and Passkeys for Enterprise Authentication',
     date: '2026-04-05',

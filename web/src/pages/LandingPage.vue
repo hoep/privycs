@@ -98,6 +98,13 @@ const features = [
     color: 'text-indigo-500',
     bgColor: 'bg-indigo-500/10',
   },
+  {
+    icon: ComputerDesktopIcon,
+    title: 'Desktop VPN Client',
+    description: 'Cross-platform GUI client for Windows, macOS, and Linux. Import .conf, .ovpn, .sswan configs. Switch protocols with one click. System tray, dark/light theme.',
+    color: 'text-teal-500',
+    bgColor: 'bg-teal-500/10',
+  },
 ]
 
 const competitors = [
@@ -112,6 +119,7 @@ const competitors = [
   { feature: 'Browser-Based Access', privycs: true, pangolin: true, defguard: false, netmaker: false, tailscale: false },
   { feature: 'Domain-Based Routing', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'Zero-Touch Connect Client', privycs: true, pangolin: false, defguard: false, netmaker: true, tailscale: true },
+  { feature: 'Desktop GUI Client (Win/Mac/Linux)', privycs: true, pangolin: false, defguard: true, netmaker: false, tailscale: true },
   { feature: 'Subnet Calculator', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'Remote Backup (SMB/NFS/SFTP)', privycs: true, pangolin: false, defguard: false, netmaker: false, tailscale: false },
   { feature: 'Fully Self-Hosted', privycs: true, pangolin: true, defguard: true, netmaker: true, tailscale: false },

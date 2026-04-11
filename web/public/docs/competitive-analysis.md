@@ -229,10 +229,10 @@ As of v0.7.6.296, Privycs has closed 10 of 11 identified competitive gaps:
 | 7 | Device Posture Checks | Closed |
 | 8 | Traffic Flow Logging | Closed |
 | 9 | LDAP/Active Directory Sync | Closed |
-| 10 | Desktop GUI Client | Open |
+| 10 | Desktop GUI Client | Completed (v0.8.1.57) |
 | 11 | Kubernetes Operator | Open |
 
-The remaining gaps (Desktop GUI Client, K8s Operator) are lower priority and do not block enterprise adoption.
+The remaining gap (K8s Operator) is lower priority and does not block enterprise adoption. The Desktop GUI Client was shipped in v0.8.1.57 with support for Windows, macOS, and Linux.
 
 ---
 
