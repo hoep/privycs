@@ -4,7 +4,22 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.62 (2026-04-11) -- Current Release
+## v0.8.1.63 (2026-04-11) -- Current Release
+
+### Bulk Delete for All Protocols
+- New unified bulk delete endpoint `POST /api/v1/vpn/connections/bulk-delete` supporting WireGuard, OpenVPN, and IPSec connections in a single request. Returns per-connection success/failure results with method indication (agent command vs direct DB delete for orphans).
+- Orphaned peer cleanup: WireGuard peers with `in_config_file=false` and OpenVPN clients with `certificate_revoked=true` are deleted directly from the database without contacting the agent. This resolves the "ghost peer" problem where peers existed in the database but not in the running config, and could not be deleted through the UI because the agent command would fail.
+- The existing WireGuard bulk delete (`POST /api/v1/vpn/interfaces/{id}/peers/bulk`) also checks `in_config_file` before sending agent commands, falling back to direct DB deletion for orphans.
+
+### Multi-Select in Protocol-Specific Views
+- OpenVPN Clients view (`OpenVPNClients.vue`): added checkbox column with select-all, bulk action bar with "Delete Selected" button. Selected clients are highlighted with a primary color background.
+- IPSec Clients view (`IPSecClients.vue`): added checkbox column with select-all, bulk action bar with "Delete Selected" button, same visual pattern as OpenVPN.
+- Unified Connections view (`UnifiedConnectionsView.vue`): added checkbox column with select-all and bulk delete across all protocols in a single operation.
+- WireGuard Peers view already had bulk actions via the existing `PeerBulkActions` component.
+
+---
+
+## v0.8.1.62 (2026-04-11)
 
 ### Critical Fix: Interface Update Peer Preservation
 - Fixed a critical bug where editing any WireGuard interface setting (DNS, MTU, NAT, routing policy) would destroy all peer configurations. The config generator produced only the `[Interface]` block -- peers were never appended. The agent then overwrote the complete config file, removing all `[Peer]` sections.

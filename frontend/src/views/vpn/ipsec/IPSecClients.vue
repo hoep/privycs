@@ -357,10 +357,26 @@
             </div>
           </div>
 
+          <!-- Bulk Action Bar -->
+          <div v-if="selectedClients.length > 0" class="mb-3 p-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg flex items-center justify-between">
+            <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
+              {{ selectedClients.length }} client{{ selectedClients.length !== 1 ? 's' : '' }} selected
+            </span>
+            <div class="flex items-center space-x-2">
+              <button @click="bulkDeleteClients" :disabled="bulkDeleting" class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-md disabled:opacity-50">
+                {{ bulkDeleting ? 'Deleting...' : 'Delete Selected' }}
+              </button>
+              <button @click="selectedClients = []" class="px-3 py-1.5 text-sm text-text-secondary hover:text-text">Clear</button>
+            </div>
+          </div>
+
           <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-border">
               <thead class="bg-surface-secondary">
                 <tr>
+                  <th class="px-3 py-3 text-center w-10">
+                    <input type="checkbox" :checked="allClientsSelected" @change="toggleSelectAllClients" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                  </th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortByColumn('connection_name')" class="group inline-flex">
                       Client Name
@@ -403,7 +419,10 @@
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="conn in paginatedClients" :key="conn.id" class="hover:bg-surface-hover transition-colors">
+                <tr v-for="conn in paginatedClients" :key="conn.id" class="hover:bg-surface-hover transition-colors" :class="isClientSelected(conn) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
+                  <td class="px-3 py-3 text-center w-10">
+                    <input type="checkbox" :checked="isClientSelected(conn)" @change="toggleClientSelection(conn)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                  </td>
                   <!-- Client Name with Avatar -->
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center space-x-3">
@@ -1037,6 +1056,50 @@ const loading = ref(false)
 const connections = ref([])
 const interfaces = ref([])
 const viewMode = ref('table')
+
+// Bulk selection
+const selectedClients = ref([])
+const bulkDeleting = ref(false)
+
+const allClientsSelected = computed(() => {
+  return paginatedClients.value.length > 0 &&
+    paginatedClients.value.every(c => selectedClients.value.includes(c.id))
+})
+
+function isClientSelected(conn) {
+  return selectedClients.value.includes(conn.id)
+}
+
+function toggleClientSelection(conn) {
+  const idx = selectedClients.value.indexOf(conn.id)
+  if (idx >= 0) selectedClients.value.splice(idx, 1)
+  else selectedClients.value.push(conn.id)
+}
+
+function toggleSelectAllClients() {
+  if (allClientsSelected.value) selectedClients.value = []
+  else selectedClients.value = paginatedClients.value.map(c => c.id)
+}
+
+async function bulkDeleteClients() {
+  if (!confirm(`Delete ${selectedClients.value.length} IPSec connection(s)?`)) return
+  bulkDeleting.value = true
+  try {
+    const { apiRequest } = await import('@/config/api')
+    await apiRequest('/api/v1/vpn/connections/bulk-delete', {
+      method: 'POST',
+      data: {
+        connection_ids: selectedClients.value.map(id => ({ protocol: 'ipsec', id }))
+      }
+    })
+    selectedClients.value = []
+    await loadConnections()
+  } catch (e) {
+    alert('Bulk delete failed: ' + (e.message || e))
+  } finally {
+    bulkDeleting.value = false
+  }
+}
 
 // Sorting & Pagination
 const sortColumn = ref('connection_name')

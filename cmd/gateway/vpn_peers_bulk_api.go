@@ -432,19 +432,36 @@ func (g *Gateway) executeBulkPeerDeletion(ctx context.Context, db interface{}, i
 
 	// Process each peer
 	for _, peerInfo := range peers {
-		// Store interface name for peer config deletion
 		peerInfo.InterfaceName = interfaceName
 
 		var deleteSuccess bool
 
-		// Determine command type based on peer_type
-		// vpn_exit peers ALWAYS use overlay delete path (namespace derived from peer_name)
-		// regardless of whether network_namespace is already set in DB
+		// Check if peer actually exists in the config file on the agent.
+		// Orphaned peers (in_config_file=false) can be deleted directly from DB
+		// without contacting the agent — they are "ghost" entries left behind
+		// by failed deletions, config overwrites, or manual config edits.
+		var inConfigFile bool
+		_ = sqlDB.QueryRowContext(ctx, `
+			SELECT COALESCE(in_config_file, false) FROM wireguard_peers WHERE id = $1
+		`, peerInfo.PeerID).Scan(&inConfigFile)
+
+		if !inConfigFile {
+			// Orphaned peer — delete directly from DB, no agent command needed
+			_, dbErr := sqlDB.ExecContext(ctx, `DELETE FROM wireguard_peers WHERE id = $1`, peerInfo.PeerID)
+			if dbErr != nil {
+				log.Printf("[BULK] Failed to delete orphaned peer %d from DB: %v", peerInfo.PeerID, dbErr)
+				failureCount++
+			} else {
+				log.Printf("[BULK] Deleted orphaned peer %d (%s) directly from DB (not in config file)", peerInfo.PeerID, peerInfo.PeerName)
+				successCount++
+			}
+			continue
+		}
+
+		// Peer exists in config — use agent to remove from config file
 		if peerInfo.PeerType == "vpn_exit" {
-			// Overlay provider peer - delete namespace and config
 			deleteSuccess = g.deleteOverlayPeerViaAgent(ctx, sqlDB, agentID, agent, peerInfo)
 		} else {
-			// Regular peer - remove from config file
 			deleteSuccess = g.deleteRegularPeerViaAgent(ctx, sqlDB, agentID, agent, peerInfo)
 		}
 

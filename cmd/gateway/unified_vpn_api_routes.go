@@ -124,6 +124,11 @@ func (g *Gateway) registerUnifiedVPNRoutes(router *mux.Router, authMiddleware *A
 	router.Handle("/api/v1/vpn/connections/{protocol}/{id:[0-9]+}",
 		wrap(g.HandleDeleteUnifiedConnection)).Methods("DELETE", "OPTIONS")
 
+	// Bulk delete connections (supports orphan cleanup)
+	// POST /api/v1/vpn/connections/bulk-delete
+	router.Handle("/api/v1/vpn/connections/bulk-delete",
+		wrap(g.HandleBulkDeleteUnifiedConnections)).Methods("POST", "OPTIONS")
+
 	// Disconnect connection (OpenVPN only - WireGuard peers cannot be disconnected)
 	// POST /api/v1/vpn/connections/{protocol}/{id}/disconnect
 	router.Handle("/api/v1/vpn/connections/{protocol}/{id:[0-9]+}/disconnect",

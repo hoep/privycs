@@ -513,10 +513,29 @@
                 </div>
               </div>
             </div>
+            <!-- Bulk Action Bar -->
+            <div v-if="selectedConnections.length > 0" class="mb-4 p-3 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg flex items-center justify-between">
+              <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
+                {{ selectedConnections.length }} connection{{ selectedConnections.length !== 1 ? 's' : '' }} selected
+              </span>
+              <div class="flex items-center space-x-2">
+                <button @click="bulkDeleteSelected" :disabled="bulkDeleting" class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-md disabled:opacity-50">
+                  <TrashIcon class="w-4 h-4 mr-1.5" />
+                  {{ bulkDeleting ? 'Deleting...' : 'Delete Selected' }}
+                </button>
+                <button @click="selectedConnections = []" class="px-3 py-1.5 text-sm text-text-secondary hover:text-text">
+                  Clear
+                </button>
+              </div>
+            </div>
+
             <div class="overflow-x-auto">
               <table class="min-w-full divide-y divide-border">
                 <thead class="bg-surface-secondary">
                   <tr>
+                    <th scope="col" class="px-3 py-3 text-center w-10">
+                      <input type="checkbox" :checked="allConnectionsSelected" @change="toggleSelectAll" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                    </th>
                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       <button @click="sortBy('connection_name')" class="group inline-flex items-center">
                         Connection Name
@@ -562,7 +581,10 @@
                   </tr>
                 </thead>
                 <tbody class="bg-surface divide-y divide-border">
-                  <tr v-for="conn in paginatedConnections" :key="`${conn.protocol}-${conn.id}`" class="hover:bg-surface-secondary transition-colors">
+                  <tr v-for="conn in paginatedConnections" :key="`${conn.protocol}-${conn.id}`" class="hover:bg-surface-secondary transition-colors" :class="isConnectionSelected(conn) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
+                    <td class="px-3 py-3 text-center w-10">
+                      <input type="checkbox" :checked="isConnectionSelected(conn)" @change="toggleConnectionSelection(conn)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                    </td>
                     <td class="px-6 py-3">
                       <div class="flex items-center space-x-3">
                         <PeerAvatar :peer-type="getConnectionType(conn)" size="md" />
@@ -2190,6 +2212,60 @@ const currentPage = ref(1)
 const pageSize = ref(20)
 const totalItems = ref(0)
 const viewMode = ref('table')
+
+// Bulk selection for multi-delete
+const selectedConnections = ref([])
+const bulkDeleting = ref(false)
+
+const allConnectionsSelected = computed(() => {
+  return paginatedConnections.value.length > 0 &&
+    paginatedConnections.value.every(c => isConnectionSelected(c))
+})
+
+function isConnectionSelected(conn) {
+  return selectedConnections.value.some(s => s.protocol === conn.protocol && s.id === conn.id)
+}
+
+function toggleConnectionSelection(conn) {
+  const idx = selectedConnections.value.findIndex(s => s.protocol === conn.protocol && s.id === conn.id)
+  if (idx >= 0) {
+    selectedConnections.value.splice(idx, 1)
+  } else {
+    selectedConnections.value.push({ protocol: conn.protocol, id: conn.id, name: conn.connection_name })
+  }
+}
+
+function toggleSelectAll() {
+  if (allConnectionsSelected.value) {
+    selectedConnections.value = []
+  } else {
+    selectedConnections.value = paginatedConnections.value.map(c => ({
+      protocol: c.protocol, id: c.id, name: c.connection_name
+    }))
+  }
+}
+
+async function bulkDeleteSelected() {
+  if (selectedConnections.value.length === 0) return
+  if (!confirm(`Delete ${selectedConnections.value.length} connection(s)? This cannot be undone.`)) return
+
+  bulkDeleting.value = true
+  try {
+    const { apiRequest } = await import('@/config/api')
+    const result = await apiRequest('/api/v1/vpn/connections/bulk-delete', {
+      method: 'POST',
+      data: {
+        connection_ids: selectedConnections.value.map(c => ({ protocol: c.protocol, id: c.id }))
+      }
+    })
+    selectedConnections.value = []
+    await loadConnections()
+  } catch (e) {
+    console.error('Bulk delete failed:', e)
+  } finally {
+    bulkDeleting.value = false
+  }
+}
 
 // Connect Clients tab
 const connectTabRef = ref(null)
