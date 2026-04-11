@@ -265,8 +265,9 @@ const timeRangeOptions = [
 ]
 
 // Handle agent change
-function handleAgentChange() {
-  emit('agent-changed', localSelectedAgent.value)
+function handleAgentChange(newAgentId) {
+  localSelectedAgent.value = newAgentId
+  emit('agent-changed', newAgentId)
   loadMetrics()
 }
 

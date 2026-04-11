@@ -4,7 +4,14 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.77 (2026-04-11) -- Current Release
+## v0.8.1.78 (2026-04-11) -- Current Release
+
+### Security Analytics Agent Filter Fix
+- Fixed agent selection dropdown in Security Analytics view not updating the selected agent. The `handleAgentChange` function was missing the `newAgentId` parameter after the Listbox-to-Menu migration, so clicking a different agent had no effect. Network and VPN Analytics were not affected (already had the parameter).
+
+---
+
+## v0.8.1.77 (2026-04-11)
 
 ### Peer Analytics: Correct Multi-Agent Filtering
 - All peer analytics queries (metrics, traffic time-series, connection history, peer list) now filter directly on `peer_traffic_metrics.agent_id` and `peer_traffic_metrics.interface_name` instead of the previous `peer_public_key IN (...)` approach, which produced wrong results when the same WireGuard public key existed on multiple agents (site-to-site peers share keys across agents).
