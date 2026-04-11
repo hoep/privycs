@@ -1703,24 +1703,36 @@ func (w *WebSocketAgent) ensureDNSInterceptionDNAT(subnet, dnsmasqIP string) {
 
 	dest := dnsmasqIP + ":53"
 	for _, proto := range []string{"udp", "tcp"} {
-		// Check if DNAT rule already exists
+		// IPv4 DNAT rule
 		checkCmd := execCommand("iptables", "-t", "nat", "-C", "PREROUTING",
 			"-s", subnet, "-p", proto, "--dport", "53",
 			"-j", "DNAT", "--to-destination", dest)
-		if checkCmd.Run() == nil {
-			continue
+		if checkCmd.Run() != nil {
+			// Insert at TOP of PREROUTING chain so it matches before interface-based
+			// CoreDNS REDIRECT rules (port 5353) that would bypass dnsmasq
+			addCmd := execCommand("iptables", "-t", "nat", "-I", "PREROUTING", "1",
+				"-s", subnet, "-p", proto, "--dport", "53",
+				"-j", "DNAT", "--to-destination", dest)
+			if output, err := addCmd.CombinedOutput(); err != nil {
+				logger.Error("Failed to add DNS DNAT for %s/%s: %v (%s)",
+					subnet, proto, err, strings.TrimSpace(string(output)))
+			} else {
+				logger.Info("Added DNS DNAT: %s %s/53 -> %s (dnsmasq)", subnet, proto, dest)
+			}
 		}
 
-		// Insert at TOP of PREROUTING chain so it matches before interface-based
-		// CoreDNS REDIRECT rules (port 5353) that would bypass dnsmasq
-		addCmd := execCommand("iptables", "-t", "nat", "-I", "PREROUTING", "1",
-			"-s", subnet, "-p", proto, "--dport", "53",
+		// IPv6 DNAT rule — required for IPv6-only or dual-stack VPN clients
+		// Uses same dnsmasq destination (IPv4) since dnsmasq binds on all interfaces
+		checkCmd6 := execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING",
+			"-p", proto, "--dport", "53",
 			"-j", "DNAT", "--to-destination", dest)
-		if output, err := addCmd.CombinedOutput(); err != nil {
-			logger.Error("Failed to add DNS DNAT for %s/%s: %v (%s)",
-				subnet, proto, err, strings.TrimSpace(string(output)))
-		} else {
-			logger.Info("Added DNS DNAT: %s %s/53 -> %s (dnsmasq)", subnet, proto, dest)
+		if checkCmd6.Run() != nil {
+			addCmd6 := execCommand("ip6tables", "-t", "nat", "-I", "PREROUTING", "1",
+				"-p", proto, "--dport", "53",
+				"-j", "DNAT", "--to-destination", dest)
+			if _, err := addCmd6.CombinedOutput(); err != nil {
+				logger.Debug("IPv6 DNS DNAT skipped (may not have IPv6 NAT support): %v", err)
+			}
 		}
 	}
 }
@@ -1897,7 +1909,7 @@ func (w *WebSocketAgent) ensureDNSFirewallProtection() {
 		return
 	}
 
-	logger.Info("Setting up DNS firewall iptables rules (blocking external DNS)")
+	logger.Info("Setting up DNS firewall iptables rules (blocking external DNS, IPv4+IPv6)")
 
 	type rule struct {
 		proto  string
@@ -1914,6 +1926,26 @@ func (w *WebSocketAgent) ensureDNSFirewallProtection() {
 		{"udp", "10.0.0.0/8", "ACCEPT"},
 		{"tcp", "127.0.0.0/8", "ACCEPT"},
 		{"udp", "127.0.0.0/8", "ACCEPT"},
+	}
+
+	// IPv6 equivalents: ACCEPT ::1 (localhost), ACCEPT fd00::/8 (ULA VPN), DROP all
+	ipv6Rules := []rule{
+		{"tcp", "", "DROP"},
+		{"udp", "", "DROP"},
+		{"tcp", "fd00::/8", "ACCEPT"},
+		{"udp", "fd00::/8", "ACCEPT"},
+		{"tcp", "::1/128", "ACCEPT"},
+		{"udp", "::1/128", "ACCEPT"},
+	}
+
+	for _, r := range ipv6Rules {
+		args := []string{"ip6tables", "-I", "INPUT", "-p", r.proto, "--dport", "53"}
+		if r.source != "" {
+			args = append(args, "-s", r.source)
+		}
+		args = append(args, "-j", r.action)
+		cmd := execCommand(args[0], args[1:]...)
+		cmd.Run() // ignore errors (IPv6 may not be configured)
 	}
 
 	for _, r := range rules {
