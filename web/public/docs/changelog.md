@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.65 (2026-04-11) -- Current Release
+## v0.8.1.68 (2026-04-11) -- Current Release
+
+### Sites View Improvements
+- Configuration button now navigates to `/sites/{agent-id}/config` instead of opening a modal dialog. Direct navigation is faster and shows the full config page.
+- Replaced graph icon button with HD usage badge showing per-agent disk utilization percentage with color coding: green (< 75%), yellow (75-90%), red (> 90%).
+- Health ranking API (`/api/v1/sites/health/ranking/all`) now includes `disk_usage_percent` and `disk_total_gb` per agent, computed from `system_root_disk_usage_gb / system_root_disk_total_gb` in `system_metrics_timeseries`.
+
+### Log Rotation Fixes
+- Agent deduplicates LogPaths before writing logrotate config, preventing "duplicate log entry" validation errors when the same path appears in both defaults and user input.
+- ServiceLogRotationCard: replaced standard HTML checkboxes with HeadlessUI Switch components for Compress, Delay Compress, Missing OK, and Not If Empty options.
+- Fixed hardcoded colors: `bg-purple-50` replaced with `bg-primary-50`, `text-info-600` replaced with `text-primary-600` throughout log rotation views.
+- Save Configuration button: improved disabled state visibility with `opacity-60` and `text-text-secondary` instead of barely visible `text-text-tertiary`.
+
+### Bulk Delete for All Protocols
+- New unified bulk delete endpoint `POST /api/v1/vpn/connections/bulk-delete` supporting WireGuard, OpenVPN, and IPSec in a single request.
+- Orphaned peer cleanup: WireGuard peers with `in_config_file=false` and revoked OpenVPN clients deleted directly from DB without agent contact.
+- Multi-select checkboxes added to OpenVPN Clients view, IPSec Clients view, and Unified Connections view.
+
+---
+
+## v0.8.1.65 (2026-04-11)
 
 ### API Documentation
 - Added bulk delete connections endpoint (`POST /api/v1/vpn/connections/bulk-delete`) to Unified VPN API reference with request/response examples, method field documentation, and orphan cleanup explanation.

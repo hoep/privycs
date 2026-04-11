@@ -243,8 +243,18 @@ func (w *WebSocketAgent) validateLogRotationConfig(config *LogRotationConfig) er
 func (w *WebSocketAgent) generateLogrotateContent(config *LogRotationConfig) string {
 	var sb strings.Builder
 
-	// Log paths
-	sb.WriteString(strings.Join(config.LogPaths, " "))
+	// Log paths — deduplicate to prevent "duplicate log entry" validation errors
+	// (UI may send the same path twice if it appears in defaults and user input)
+	seen := make(map[string]bool)
+	var uniquePaths []string
+	for _, p := range config.LogPaths {
+		p = strings.TrimSpace(p)
+		if p != "" && !seen[p] {
+			seen[p] = true
+			uniquePaths = append(uniquePaths, p)
+		}
+	}
+	sb.WriteString(strings.Join(uniquePaths, " "))
 	sb.WriteString(" {\n")
 
 	// Frequency

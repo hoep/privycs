@@ -318,6 +318,7 @@ func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(agentID string) ([
 			&score.AgentID, &score.GatewayID, &score.Hostname,
 			&score.LatencyMS, &score.PacketLossPercent,
 			&score.CPUUsagePercent, &score.MemoryUsagePercent,
+			&score.DiskUsagePercent, &score.DiskTotalGB,
 			&score.VPNActiveConns, &score.VPNTotalPeers,
 			&score.HealthScore,
 		)
@@ -360,7 +361,9 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHea
 			SELECT DISTINCT ON (agent_id)
 				agent_id,
 				cpu_usage_percent,
-				memory_used_percent as memory_usage_percent
+				memory_used_percent as memory_usage_percent,
+				COALESCE(system_root_disk_usage_gb, 0) as disk_usage_gb,
+				COALESCE(system_root_disk_total_gb, 0) as disk_total_gb
 			FROM system_metrics_timeseries
 			WHERE time >= NOW() - INTERVAL '1 hour'
 			ORDER BY agent_id, time DESC
@@ -390,6 +393,10 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHea
 			l.packet_loss_percent,
 			COALESCE(s.cpu_usage_percent, 0) as cpu_usage_percent,
 			COALESCE(s.memory_usage_percent, 0) as memory_usage_percent,
+			CASE WHEN COALESCE(s.disk_total_gb, 0) > 0
+				THEN (s.disk_usage_gb / s.disk_total_gb * 100)
+				ELSE 0 END as disk_usage_percent,
+			COALESCE(s.disk_total_gb, 0) as disk_total_gb,
 			COALESCE(v.connected_peers, 0) as vpn_active_connections,
 			COALESCE(v.total_peers, 0) as vpn_total_peers,
 			(
@@ -422,6 +429,7 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHea
 			&score.AgentID, &score.GatewayID, &score.Hostname,
 			&score.LatencyMS, &score.PacketLossPercent,
 			&score.CPUUsagePercent, &score.MemoryUsagePercent,
+			&score.DiskUsagePercent, &score.DiskTotalGB,
 			&score.VPNActiveConns, &score.VPNTotalPeers,
 			&score.HealthScore,
 		)

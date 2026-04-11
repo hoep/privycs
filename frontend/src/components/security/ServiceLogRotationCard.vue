@@ -124,38 +124,23 @@
 
       <!-- Compression Options -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <label class="flex items-center space-x-2 cursor-pointer">
-          <input
-            v-model="config.compress"
-            type="checkbox"
-            class="w-4 h-4 text-info-600 border-border rounded focus:ring-primary-500"
-          />
-          <span class="text-sm text-text">Compress</span>
-        </label>
-        <label class="flex items-center space-x-2 cursor-pointer">
-          <input
-            v-model="config.delay_compress"
-            type="checkbox"
-            class="w-4 h-4 text-info-600 border-border rounded focus:ring-primary-500"
-          />
-          <span class="text-sm text-text">Delay Compress</span>
-        </label>
-        <label class="flex items-center space-x-2 cursor-pointer">
-          <input
-            v-model="config.missingok"
-            type="checkbox"
-            class="w-4 h-4 text-info-600 border-border rounded focus:ring-primary-500"
-          />
-          <span class="text-sm text-text">Missing OK</span>
-        </label>
-        <label class="flex items-center space-x-2 cursor-pointer">
-          <input
-            v-model="config.notifempty"
-            type="checkbox"
-            class="w-4 h-4 text-info-600 border-border rounded focus:ring-primary-500"
-          />
-          <span class="text-sm text-text">Not If Empty</span>
-        </label>
+        <div v-for="opt in compressionOptions" :key="opt.key" class="flex items-center justify-between p-3 rounded-lg bg-surface-secondary">
+          <span class="text-sm text-text">{{ opt.label }}</span>
+          <Switch
+            v-model="config[opt.key]"
+            :class="[
+              config[opt.key] ? 'bg-primary-600' : 'bg-surface-tertiary',
+              'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
+            ]"
+          >
+            <span
+              :class="[
+                config[opt.key] ? 'translate-x-4' : 'translate-x-0',
+                'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+              ]"
+            />
+          </Switch>
+        </div>
       </div>
 
       <!-- File Creation Settings -->
@@ -220,7 +205,7 @@
           </div>
           <button
             @click="addPath"
-            class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-info-600 hover:bg-info-50 dark:hover:bg-info-900/30 rounded-lg transition-colors"
+            class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-900/30 rounded-lg transition-colors"
           >
             <PlusIcon class="h-4 w-4 mr-1" />
             Add Path
@@ -291,6 +276,14 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:modelValue'])
+
+// Compression toggle options
+const compressionOptions = [
+  { key: 'compress', label: 'Compress' },
+  { key: 'delay_compress', label: 'Delay Compress' },
+  { key: 'missingok', label: 'Missing OK' },
+  { key: 'notifempty', label: 'Not If Empty' }
+]
 
 // Frequency options for dropdown
 const frequencyOptions = [

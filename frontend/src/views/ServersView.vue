@@ -561,17 +561,22 @@
                   </div>
 
                   <!-- Action Buttons -->
-                  <div class="flex space-x-2">
-                    <button
-                      @click.stop="openConfigModal(server.id)"
-                      class="p-2 text-text-tertiary hover:text-info-600 rounded-lg hover:bg-surface-hover transition-colors"
+                  <div class="flex items-center space-x-2">
+                    <router-link
+                      :to="`/sites/${server.id}/config`"
+                      @click.stop
+                      class="p-2 text-text-tertiary hover:text-primary-600 rounded-lg hover:bg-surface-hover transition-colors"
                       title="Configure Agent"
                     >
                       <Cog6ToothIcon class="h-5 w-5" />
-                    </button>
-                    <button class="p-2 text-text-tertiary hover:text-success-600 rounded-lg hover:bg-surface-hover transition-colors">
-                      <ChartBarIcon class="h-5 w-5" />
-                    </button>
+                    </router-link>
+                    <div
+                      class="px-2 py-1 rounded-lg text-xs font-semibold"
+                      :class="getDiskUsageClass(server)"
+                      :title="`Disk usage: ${getDiskUsagePercent(server)}%`"
+                    >
+                      HD {{ getDiskUsagePercent(server) }}%
+                    </div>
                   </div>
                 </div>
               </div>
@@ -785,6 +790,23 @@ const closeConfigModal = () => {
 const handleConfigUpdated = () => {
   // Reload servers data after configuration update
   loadServersData()
+}
+
+// Disk usage from health ranking API (includes disk_usage_percent per agent)
+function getDiskUsagePercent(server) {
+  const ranking = healthRankingData.value.find(a => a.agent_id === server.id)
+  if (ranking && ranking.disk_usage_percent != null && ranking.disk_usage_percent > 0) {
+    return Math.round(ranking.disk_usage_percent)
+  }
+  return '--'
+}
+
+function getDiskUsageClass(server) {
+  const pct = getDiskUsagePercent(server)
+  if (pct === '--') return 'bg-surface-tertiary text-text-tertiary'
+  if (pct >= 90) return 'bg-error-100 text-error-700 dark:bg-error-900/30 dark:text-error-300'
+  if (pct >= 75) return 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-300'
+  return 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300'
 }
 
 const navigateToServer = (serverId: string) => {

@@ -64,6 +64,8 @@ type ServerHealthScore struct {
 	// Server resource metrics
 	CPUUsagePercent    float64 `json:"cpu_usage_percent"`
 	MemoryUsagePercent float64 `json:"memory_usage_percent"`
+	DiskUsagePercent   float64 `json:"disk_usage_percent"`
+	DiskTotalGB        float64 `json:"disk_total_gb"`
 	VPNActiveConns     int     `json:"vpn_active_connections"`
 	VPNTotalPeers      int     `json:"vpn_total_peers"`
 

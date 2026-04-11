@@ -11,8 +11,8 @@
         <div class="px-6 py-5 border-b border-border">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-4">
-              <div class="p-3 bg-purple-50 dark:bg-purple-900/30 rounded-lg">
-                <ArrowPathIcon class="h-8 w-8 text-purple-600 dark:text-purple-400" />
+              <div class="p-3 bg-primary-50 dark:bg-primary-900/30 rounded-lg">
+                <ArrowPathIcon class="h-8 w-8 text-primary-600 dark:text-primary-400" />
               </div>
               <div>
                 <h3 class="text-xl font-bold text-text">Log Rotation Configuration</h3>
@@ -48,7 +48,7 @@
               <button
                 @click="saveConfig"
                 :disabled="isSaving || !hasChanges"
-                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:bg-surface-disabled disabled:text-text-tertiary rounded-lg shadow-md transition-all"
+                class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-primary-600 hover:bg-primary-700 disabled:bg-surface-tertiary disabled:text-text-secondary disabled:opacity-60 disabled:cursor-not-allowed rounded-lg shadow-md transition-all"
               >
                 <CheckIcon v-if="!isSaving" class="h-5 w-5 mr-2" />
                 <ArrowPathIcon v-else class="h-5 w-5 mr-2 animate-spin" />
