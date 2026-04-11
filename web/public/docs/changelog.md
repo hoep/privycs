@@ -4,7 +4,18 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.68 (2026-04-11) -- Current Release
+## v0.8.1.69 (2026-04-11) -- Current Release
+
+### UI Polish and Filter Improvements
+- BackupTab: Replaced 167 hardcoded Tailwind color classes (emerald, blue, green, red, amber) with semantic theme tokens (success, info, error, warning). All backup sections (database, gateway config, agent config, remote storage) now follow the unified theming system.
+- VPN Analytics: Removed broken "All Agents" option from the agent dropdown. The option existed but the handler returned early with an empty result. Now only shows individual agents with auto-selection.
+- Peer Analytics: Added cascading filter bar with agent dropdown, interface dropdown, text search input, and the existing peer selector. Selecting an agent filters available interfaces; selecting an interface filters available peers; text search further narrows the peer dropdown by name.
+- Fragmentation Analytics: Replaced basic HTML `<select>` with HeadlessUI Menu dropdown for agent selection. Added interface filter dropdown for per-interface chart filtering. Replaced plain-text datapoint count with AdaptiveTableBadge component. Aligned time range buttons and refresh button layout with VPN and Network analytics views.
+- Fixed hardcoded `border-blue-600` in Peer Analytics loading spinner (now `border-primary-600`).
+
+---
+
+## v0.8.1.68 (2026-04-11)
 
 ### Sites View Improvements
 - Configuration button now navigates to `/sites/{agent-id}/config` instead of opening a modal dialog. Direct navigation is faster and shows the full config page.

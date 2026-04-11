@@ -152,7 +152,7 @@
       <div class="px-6 py-5 border-b border-border">
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-3">
-            <div class="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center">
+            <div class="w-10 h-10 bg-success-600 rounded-lg flex items-center justify-center">
               <CloudArrowUpIcon class="w-5 h-5 text-white" />
             </div>
             <div>
@@ -248,10 +248,10 @@
 
         <!-- Status indicator -->
         <div v-if="mount.status || mount.mounted" class="flex items-center gap-2 px-3 py-2 rounded-md"
-          :class="mount.mounted ? 'bg-emerald-50 dark:bg-emerald-900/20' : mount.status === 'error' ? 'bg-red-50 dark:bg-red-900/20' : 'bg-surface-secondary'">
+          :class="mount.mounted ? 'bg-success-50 dark:bg-success-900/20' : mount.status === 'error' ? 'bg-error-50 dark:bg-error-900/20' : 'bg-surface-secondary'">
           <span class="h-2.5 w-2.5 rounded-full flex-shrink-0"
-            :class="mount.mounted ? 'bg-emerald-500' : mount.status === 'error' ? 'bg-red-500' : 'bg-text-tertiary'" />
-          <span class="text-sm" :class="mount.mounted ? 'text-emerald-700 dark:text-emerald-300' : mount.status === 'error' ? 'text-red-700 dark:text-red-300' : 'text-text-secondary'">
+            :class="mount.mounted ? 'bg-success-500' : mount.status === 'error' ? 'bg-error-500' : 'bg-text-tertiary'" />
+          <span class="text-sm" :class="mount.mounted ? 'text-success-700 dark:text-success-300' : mount.status === 'error' ? 'text-error-700 dark:text-error-300' : 'text-text-secondary'">
             <template v-if="mount.mounted">
               Mounted at {{ mount.mount_point }}
               <span v-if="mount.free_space" class="ml-1 text-text-tertiary">({{ mount.free_space }} free)</span>
@@ -308,11 +308,11 @@
             {{ testingMount ? 'Testing...' : 'Test Connection' }}
           </button>
           <button v-if="!mount.mounted" @click="doMount" :disabled="mountingStorage || !mount.server"
-            class="px-4 py-2 text-sm font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/20 disabled:opacity-50">
+            class="px-4 py-2 text-sm font-medium text-success-700 dark:text-success-300 border border-success-300 dark:border-success-700 rounded-lg hover:bg-success-50 dark:hover:bg-success-900/20 disabled:opacity-50">
             {{ mountingStorage ? 'Mounting...' : 'Mount' }}
           </button>
           <button v-else @click="doUnmount" :disabled="mountingStorage"
-            class="px-4 py-2 text-sm font-medium text-red-700 dark:text-red-300 border border-red-300 dark:border-red-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50">
+            class="px-4 py-2 text-sm font-medium text-error-700 dark:text-error-300 border border-error-300 dark:border-error-700 rounded-lg hover:bg-error-50 dark:hover:bg-error-900/20 disabled:opacity-50">
             {{ mountingStorage ? 'Unmounting...' : 'Unmount' }}
           </button>
           <button v-if="mount.mounted" @click="migrateBackups('copy')" :disabled="migratingBackups"
@@ -320,13 +320,13 @@
             {{ migratingBackups ? 'Copying...' : 'Copy to Remote' }}
           </button>
           <button v-if="mount.mounted" @click="migrateBackups('move')" :disabled="migratingBackups"
-            class="px-4 py-2 text-sm font-medium text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-900/20 disabled:opacity-50">
+            class="px-4 py-2 text-sm font-medium text-warning-700 dark:text-warning-300 border border-warning-300 dark:border-warning-700 rounded-lg hover:bg-warning-50 dark:hover:bg-warning-900/20 disabled:opacity-50">
             {{ migratingBackups ? 'Moving...' : 'Move to Remote' }}
           </button>
         </div>
 
         <!-- Test/mount result message -->
-        <p v-if="mountMessage" class="text-sm" :class="mountMessageSuccess ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
+        <p v-if="mountMessage" class="text-sm" :class="mountMessageSuccess ? 'text-success-600 dark:text-success-400' : 'text-error-600 dark:text-error-400'">
           {{ mountMessage }}
         </p>
       </div>
@@ -369,22 +369,22 @@
       v-if="runningOperation"
       class="mb-6 p-4 rounded-lg border"
       :class="runningOperation.status === 'running'
-        ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
+        ? 'bg-info-50 dark:bg-info-900/20 border-info-200 dark:border-info-800'
         : runningOperation.status === 'completed'
-          ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
-          : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'"
+          ? 'bg-success-50 dark:bg-success-900/20 border-success-200 dark:border-success-800'
+          : 'bg-error-50 dark:bg-error-900/20 border-error-200 dark:border-error-800'"
     >
       <div class="flex items-center space-x-3">
-        <div v-if="runningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-        <CheckCircleIcon v-else-if="runningOperation.status === 'completed'" class="h-5 w-5 text-green-600" />
-        <ExclamationCircleIcon v-else class="h-5 w-5 text-red-600" />
+        <div v-if="runningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-info-600 border-t-transparent" />
+        <CheckCircleIcon v-else-if="runningOperation.status === 'completed'" class="h-5 w-5 text-success-600" />
+        <ExclamationCircleIcon v-else class="h-5 w-5 text-error-600" />
         <div class="flex-1">
-          <p class="text-sm font-medium" :class="runningOperation.status === 'running' ? 'text-blue-800 dark:text-blue-200' : runningOperation.status === 'completed' ? 'text-green-800 dark:text-green-200' : 'text-red-800 dark:text-red-200'">
+          <p class="text-sm font-medium" :class="runningOperation.status === 'running' ? 'text-info-800 dark:text-info-200' : runningOperation.status === 'completed' ? 'text-success-800 dark:text-success-200' : 'text-error-800 dark:text-error-200'">
             {{ getOperationLabel(runningOperation.operation) }}
             <span v-if="runningOperation.status === 'running'">...</span>
           </p>
           <p v-if="runningOperation.message" class="text-xs text-text-secondary mt-0.5">{{ runningOperation.message }}</p>
-          <p v-if="runningOperation.error" class="text-xs text-red-600 mt-0.5">{{ runningOperation.error }}</p>
+          <p v-if="runningOperation.error" class="text-xs text-error-600 mt-0.5">{{ runningOperation.error }}</p>
         </div>
         <button
           v-if="runningOperation.status !== 'running'"
@@ -458,7 +458,7 @@
               <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ backup.size_human }}</td>
               <td class="px-6 py-4">
                 <span v-if="backup.location" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                  :class="backup.location === 'remote' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-surface-secondary text-text-secondary border border-border'">
+                  :class="backup.location === 'remote' ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800' : 'bg-surface-secondary text-text-secondary border border-border'">
                   {{ backup.location === 'remote' ? 'Remote' : 'Local' }}
                 </span>
               </td>
@@ -471,11 +471,11 @@
                     <ArrowDownTrayIcon v-else class="h-4 w-4" />
                   </button>
                   <button @click="confirmRestore(backup.name)" title="Restore database from this backup"
-                    class="p-1.5 rounded-md text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors">
+                    class="p-1.5 rounded-md text-warning-600 hover:text-warning-700 hover:bg-warning-50 dark:hover:bg-warning-900/20 transition-colors">
                     <ArrowUturnLeftIcon class="h-4 w-4" />
                   </button>
                   <button @click="confirmDelete(backup.name)" title="Delete this backup"
-                    class="p-1.5 rounded-md text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                    class="p-1.5 rounded-md text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
                     <TrashIcon class="h-4 w-4" />
                   </button>
                 </div>
@@ -543,22 +543,22 @@
         v-if="gatewayRunningOperation"
         class="mb-6 p-4 rounded-lg border"
         :class="gatewayRunningOperation.status === 'running'
-          ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
+          ? 'bg-info-50 dark:bg-info-900/20 border-info-200 dark:border-info-800'
           : gatewayRunningOperation.status === 'completed'
-            ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
-            : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'"
+            ? 'bg-success-50 dark:bg-success-900/20 border-success-200 dark:border-success-800'
+            : 'bg-error-50 dark:bg-error-900/20 border-error-200 dark:border-error-800'"
       >
         <div class="flex items-center space-x-3">
-          <div v-if="gatewayRunningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-          <CheckCircleIcon v-else-if="gatewayRunningOperation.status === 'completed'" class="h-5 w-5 text-green-600" />
-          <ExclamationCircleIcon v-else class="h-5 w-5 text-red-600" />
+          <div v-if="gatewayRunningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-info-600 border-t-transparent" />
+          <CheckCircleIcon v-else-if="gatewayRunningOperation.status === 'completed'" class="h-5 w-5 text-success-600" />
+          <ExclamationCircleIcon v-else class="h-5 w-5 text-error-600" />
           <div class="flex-1">
-            <p class="text-sm font-medium" :class="gatewayRunningOperation.status === 'running' ? 'text-blue-800 dark:text-blue-200' : gatewayRunningOperation.status === 'completed' ? 'text-green-800 dark:text-green-200' : 'text-red-800 dark:text-red-200'">
+            <p class="text-sm font-medium" :class="gatewayRunningOperation.status === 'running' ? 'text-info-800 dark:text-info-200' : gatewayRunningOperation.status === 'completed' ? 'text-success-800 dark:text-success-200' : 'text-error-800 dark:text-error-200'">
               {{ getOperationLabel(gatewayRunningOperation.operation) }}
               <span v-if="gatewayRunningOperation.status === 'running'">...</span>
             </p>
             <p v-if="gatewayRunningOperation.message" class="text-xs text-text-secondary mt-0.5">{{ gatewayRunningOperation.message }}</p>
-            <p v-if="gatewayRunningOperation.error" class="text-xs text-red-600 mt-0.5">{{ gatewayRunningOperation.error }}</p>
+            <p v-if="gatewayRunningOperation.error" class="text-xs text-error-600 mt-0.5">{{ gatewayRunningOperation.error }}</p>
           </div>
           <button
             v-if="gatewayRunningOperation.status !== 'running'"
@@ -639,7 +639,7 @@
                 <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ backup.size_human }}</td>
                 <td class="px-6 py-4">
                   <span v-if="backup.location" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
-                    :class="backup.location === 'remote' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-surface-secondary text-text-secondary border border-border'">
+                    :class="backup.location === 'remote' ? 'bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800' : 'bg-surface-secondary text-text-secondary border border-border'">
                     {{ backup.location === 'remote' ? 'Remote' : 'Local' }}
                   </span>
                 </td>
@@ -652,7 +652,7 @@
                       <ArrowDownTrayIcon v-else class="h-4 w-4" />
                     </button>
                     <button @click="confirmGatewayDelete(backup.name)" title="Delete this backup"
-                      class="p-1.5 rounded-md text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                      class="p-1.5 rounded-md text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
                       <TrashIcon class="h-4 w-4" />
                     </button>
                   </div>
@@ -692,7 +692,7 @@
           <button
             @click="createAgentBackup"
             :disabled="creatingAgentBackup"
-            class="inline-flex items-center px-4 py-1.5 bg-emerald-600 border border-emerald-600 rounded-lg text-xs font-medium text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            class="inline-flex items-center px-4 py-1.5 bg-success-600 border border-success-600 rounded-lg text-xs font-medium text-white hover:bg-success-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <ServerStackIcon v-if="!creatingAgentBackup" class="h-3.5 w-3.5 mr-1.5" />
             <div v-else class="h-3.5 w-3.5 mr-1.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -706,22 +706,22 @@
         v-if="agentRunningOperation"
         class="mb-6 p-4 rounded-lg border"
         :class="agentRunningOperation.status === 'running'
-          ? 'bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800'
+          ? 'bg-info-50 dark:bg-info-900/20 border-info-200 dark:border-info-800'
           : agentRunningOperation.status === 'completed'
-            ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
-            : 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800'"
+            ? 'bg-success-50 dark:bg-success-900/20 border-success-200 dark:border-success-800'
+            : 'bg-error-50 dark:bg-error-900/20 border-error-200 dark:border-error-800'"
       >
         <div class="flex items-center space-x-3">
-          <div v-if="agentRunningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
-          <CheckCircleIcon v-else-if="agentRunningOperation.status === 'completed'" class="h-5 w-5 text-green-600" />
-          <ExclamationCircleIcon v-else class="h-5 w-5 text-red-600" />
+          <div v-if="agentRunningOperation.status === 'running'" class="h-5 w-5 animate-spin rounded-full border-2 border-info-600 border-t-transparent" />
+          <CheckCircleIcon v-else-if="agentRunningOperation.status === 'completed'" class="h-5 w-5 text-success-600" />
+          <ExclamationCircleIcon v-else class="h-5 w-5 text-error-600" />
           <div class="flex-1">
-            <p class="text-sm font-medium" :class="agentRunningOperation.status === 'running' ? 'text-blue-800 dark:text-blue-200' : agentRunningOperation.status === 'completed' ? 'text-green-800 dark:text-green-200' : 'text-red-800 dark:text-red-200'">
+            <p class="text-sm font-medium" :class="agentRunningOperation.status === 'running' ? 'text-info-800 dark:text-info-200' : agentRunningOperation.status === 'completed' ? 'text-success-800 dark:text-success-200' : 'text-error-800 dark:text-error-200'">
               {{ getOperationLabel(agentRunningOperation.operation) }}
               <span v-if="agentRunningOperation.status === 'running'">...</span>
             </p>
             <p v-if="agentRunningOperation.message" class="text-xs text-text-secondary mt-0.5">{{ agentRunningOperation.message }}</p>
-            <p v-if="agentRunningOperation.error" class="text-xs text-red-600 mt-0.5">{{ agentRunningOperation.error }}</p>
+            <p v-if="agentRunningOperation.error" class="text-xs text-error-600 mt-0.5">{{ agentRunningOperation.error }}</p>
           </div>
           <button
             v-if="agentRunningOperation.status !== 'running'"
@@ -734,15 +734,15 @@
       </div>
 
       <!-- Agent Backup Info Banner -->
-      <div class="mb-6 p-3 bg-blue-50 dark:bg-blue-900/10 rounded-lg border border-blue-200 dark:border-blue-800">
-        <p class="text-xs text-blue-700 dark:text-blue-300">
+      <div class="mb-6 p-3 bg-info-50 dark:bg-info-900/10 rounded-lg border border-info-200 dark:border-info-800">
+        <p class="text-xs text-info-700 dark:text-info-300">
           Agent backups include: WireGuard, IPSec/StrongSwan, OpenVPN configs, iptables rules, sysctl settings, DNS configs, and runtime state.
         </p>
       </div>
 
       <!-- Agent Loading State -->
       <div v-if="agentLoading && !agentBackups.length" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-success-600"></div>
       </div>
 
       <!-- Agent Empty State -->
@@ -801,22 +801,22 @@
               <tr v-for="backup in paginatedAgBackups" :key="backup.name" class="hover:bg-surface-hover transition-colors">
                 <td class="px-6 py-4">
                   <div class="flex items-center space-x-2">
-                    <ServerStackIcon class="h-4 w-4 text-emerald-500 flex-shrink-0" />
+                    <ServerStackIcon class="h-4 w-4 text-success-500 flex-shrink-0" />
                     <span class="text-sm font-medium text-text truncate max-w-xs" :title="backup.name">{{ backup.name }}</span>
                   </div>
                 </td>
                 <td class="px-6 py-4">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800">
                     {{ backup.agent_id || 'unknown' }}
                   </span>
                 </td>
                 <td class="px-6 py-4 text-sm text-text-secondary whitespace-nowrap">{{ backup.size_human }}</td>
                 <td class="px-6 py-4">
                   <div class="flex flex-col gap-1">
-                    <span class="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    <span class="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-info-50 dark:bg-info-900/20 text-info-700 dark:text-info-300 border border-info-200 dark:border-info-800">
                       On Agent
                     </span>
-                    <span v-if="remoteAgentBackups[backup.name]" class="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <span v-if="remoteAgentBackups[backup.name]" class="inline-flex items-center w-fit px-2 py-0.5 rounded-full text-xs font-medium bg-success-50 dark:bg-success-900/20 text-success-700 dark:text-success-300 border border-success-200 dark:border-success-800">
                       Remote
                     </span>
                   </div>
@@ -826,15 +826,15 @@
                   <div class="flex items-center justify-end space-x-1">
                     <button @click="downloadAgentBackup(backup.name, backup.agent_id)" :disabled="downloadingFiles[backup.name]" title="Download from agent"
                       class="p-1.5 rounded-md text-text-secondary hover:text-text hover:bg-surface-hover transition-colors disabled:opacity-50">
-                      <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
+                      <div v-if="downloadingFiles[backup.name]" class="h-4 w-4 animate-spin rounded-full border-2 border-success-600 border-t-transparent" />
                       <ArrowDownTrayIcon v-else class="h-4 w-4" />
                     </button>
                     <button @click="confirmAgentRestore(backup.name, backup.agent_id)" title="Restore config on agent"
-                      class="p-1.5 rounded-md text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors">
+                      class="p-1.5 rounded-md text-warning-600 hover:text-warning-700 hover:bg-warning-50 dark:hover:bg-warning-900/20 transition-colors">
                       <ArrowUturnLeftIcon class="h-4 w-4" />
                     </button>
                     <button @click="confirmAgentDelete(backup.name, backup.agent_id)" title="Delete from agent"
-                      class="p-1.5 rounded-md text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                      class="p-1.5 rounded-md text-error-500 hover:text-error-700 hover:bg-error-50 dark:hover:bg-error-900/20 transition-colors">
                       <TrashIcon class="h-4 w-4" />
                     </button>
                   </div>
@@ -872,8 +872,8 @@
           <button
             @click="confirmModal.action(); confirmModal.show = false"
             :class="confirmModal.destructive
-              ? 'px-4 py-2 bg-red-600 border border-red-600 rounded-lg text-sm font-medium text-white hover:bg-red-700 transition-colors'
-              : 'px-4 py-2 bg-amber-600 border border-amber-600 rounded-lg text-sm font-medium text-white hover:bg-amber-700 transition-colors'"
+              ? 'px-4 py-2 bg-error-600 border border-error-600 rounded-lg text-sm font-medium text-white hover:bg-error-700 transition-colors'
+              : 'px-4 py-2 bg-warning-600 border border-warning-600 rounded-lg text-sm font-medium text-white hover:bg-warning-700 transition-colors'"
           >
             {{ confirmModal.confirmText }}
           </button>

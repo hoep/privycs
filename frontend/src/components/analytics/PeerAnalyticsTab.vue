@@ -1,13 +1,75 @@
 <template>
   <div class="space-y-8">
-    <!-- Peer Selector & Time Range -->
+    <!-- Filters & Time Range -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <!-- Peer Selector -->
-      <div class="flex items-center gap-3">
-        <label class="text-sm font-medium text-text whitespace-nowrap">
-          Peer:
-        </label>
-        <Menu as="div" class="relative min-w-[250px]">
+      <!-- Filters (LEFT) -->
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Agent Filter -->
+        <label class="text-sm font-medium text-text whitespace-nowrap">Agent:</label>
+        <Menu as="div" class="relative min-w-[160px]">
+          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
+            <span class="block truncate text-sm text-text">{{ filterAgentId || 'All Agents' }}</span>
+            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
+            </span>
+          </MenuButton>
+          <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+              <MenuItem v-slot="{ active }">
+                <button @click="setFilterAgent(null)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', !filterAgentId ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
+                  <span class="block truncate">All Agents</span>
+                  <span v-if="!filterAgentId" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
+                </button>
+              </MenuItem>
+              <MenuItem v-for="agent in agentList" :key="agent.id" v-slot="{ active }">
+                <button @click="setFilterAgent(agent.id)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', filterAgentId === agent.id ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
+                  <span class="block truncate">{{ agent.id }}</span>
+                  <span v-if="filterAgentId === agent.id" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
+                </button>
+              </MenuItem>
+            </MenuItems>
+          </transition>
+        </Menu>
+
+        <!-- Interface Filter -->
+        <Menu v-if="interfaceList.length > 0" as="div" class="relative min-w-[160px]">
+          <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
+            <span class="block truncate text-sm text-text">{{ filterInterfaceName || 'All Interfaces' }}</span>
+            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+              <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
+            </span>
+          </MenuButton>
+          <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+            <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
+              <MenuItem v-slot="{ active }">
+                <button @click="setFilterInterface(null)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', !filterInterfaceName ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
+                  <span class="block truncate">All Interfaces</span>
+                  <span v-if="!filterInterfaceName" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
+                </button>
+              </MenuItem>
+              <MenuItem v-for="iface in interfaceList" :key="iface" v-slot="{ active }">
+                <button @click="setFilterInterface(iface)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', filterInterfaceName === iface ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
+                  <span class="block truncate">{{ iface }}</span>
+                  <span v-if="filterInterfaceName === iface" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
+                </button>
+              </MenuItem>
+            </MenuItems>
+          </transition>
+        </Menu>
+
+        <!-- Text Search -->
+        <div class="relative min-w-[160px]">
+          <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-text-tertiary" />
+          <input
+            v-model="peerSearchQuery"
+            type="text"
+            placeholder="Search peers..."
+            class="w-full rounded-lg bg-surface py-2 pl-9 pr-3 text-sm text-text border border-border focus:outline-none focus:ring-2 focus:ring-primary-500 placeholder:text-text-tertiary"
+          />
+        </div>
+
+        <!-- Peer Selector -->
+        <Menu as="div" class="relative min-w-[200px]">
           <MenuButton class="relative w-full cursor-pointer rounded-lg bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
             <span class="block truncate text-sm text-text">
               {{ selectedPeerId === 'all' ? 'All Peers' : (peers.find(p => p.id === selectedPeerId)?.peer_name || selectedPeerId) }}
@@ -16,57 +78,26 @@
               <ChevronUpDownIcon class="h-5 w-5 text-text-tertiary" aria-hidden="true" />
             </span>
           </MenuButton>
-          <transition
-            leave-active-class="transition duration-100 ease-in"
-            leave-from-class="opacity-100"
-            leave-to-class="opacity-0"
-          >
+          <transition leave-active-class="transition duration-100 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
             <MenuItems class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm">
-              <!-- All Peers Option -->
               <MenuItem v-slot="{ active }">
-                <button
-                  @click="handlePeerChange('all')"
-                  :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-text',
-                    selectedPeerId === 'all' ? 'font-bold' : 'font-normal',
-                    'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
-                  ]"
-                >
+                <button @click="handlePeerChange('all')" :class="[active ? 'bg-primary-600 text-white' : 'text-text', selectedPeerId === 'all' ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
                   <span class="block truncate">All Peers</span>
-                  <span v-if="selectedPeerId === 'all'" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
-                  </span>
+                  <span v-if="selectedPeerId === 'all'" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
                 </button>
               </MenuItem>
-              <!-- Individual Peers -->
-              <MenuItem v-for="peer in peers" :key="peer.id" v-slot="{ active }">
-                <button
-                  @click="handlePeerChange(peer.id)"
-                  :class="[
-                    active ? 'bg-primary-600 text-white' : 'text-text',
-                    selectedPeerId === peer.id ? 'font-bold' : 'font-normal',
-                    'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left'
-                  ]"
-                >
+              <MenuItem v-for="peer in filteredPeerOptions" :key="peer.id" v-slot="{ active }">
+                <button @click="handlePeerChange(peer.id)" :class="[active ? 'bg-primary-600 text-white' : 'text-text', selectedPeerId === peer.id ? 'font-bold' : 'font-normal', 'relative cursor-pointer select-none py-2 pl-10 pr-4 w-full text-left']">
                   <div class="flex items-center justify-between">
                     <div class="flex-1 min-w-0">
                       <span class="block truncate">{{ peer.peer_name || 'Unnamed Peer' }}</span>
                       <span class="block text-xs truncate opacity-70">{{ peer.interface_name }}</span>
                     </div>
-                    <span
-                      :class="[
-                        peer.is_connected
-                          ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400'
-                          : 'bg-surface-secondary text-text-secondary',
-                        'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium'
-                      ]"
-                    >
+                    <span :class="[peer.is_connected ? 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400' : 'bg-surface-secondary text-text-secondary', 'ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium']">
                       {{ peer.is_connected ? 'Online' : 'Offline' }}
                     </span>
                   </div>
-                  <span v-if="selectedPeerId === peer.id" class="absolute inset-y-0 left-0 flex items-center pl-3">
-                    <CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" />
-                  </span>
+                  <span v-if="selectedPeerId === peer.id" class="absolute inset-y-0 left-0 flex items-center pl-3"><CheckIcon class="h-5 w-5 text-primary-600" aria-hidden="true" /></span>
                 </button>
               </MenuItem>
             </MenuItems>
@@ -74,9 +105,8 @@
         </Menu>
       </div>
 
-      <!-- Time Range Selector & Controls -->
+      <!-- Time Range Selector & Controls (RIGHT) -->
       <div class="flex items-center gap-4">
-        <!-- Time Range Buttons -->
         <div class="flex items-center space-x-1 card p-0.5">
           <button
             v-for="option in timeRangeOptions"
@@ -93,27 +123,15 @@
           </button>
         </div>
 
-        <!-- Refresh Button -->
         <button
           @click="loadMetrics()"
           :disabled="isLoading"
-          :class="[
-            'p-2 rounded-lg transition-all duration-200',
-            'card',
-            'hover:bg-surface-secondary',
-            'disabled:opacity-50 disabled:cursor-not-allowed'
-          ]"
+          class="p-2 rounded-lg card hover:bg-surface-secondary disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
           title="Refresh data"
         >
-          <ArrowPathIcon
-            :class="[
-              'h-4 w-4 text-text-secondary',
-              { 'animate-spin': isLoading }
-            ]"
-          />
+          <ArrowPathIcon :class="['h-4 w-4 text-text-secondary', { 'animate-spin': isLoading }]" />
         </button>
 
-        <!-- Adaptive Table Badge -->
         <AdaptiveTableBadge :metadata="adaptiveMetadata" />
       </div>
     </div>
@@ -446,7 +464,7 @@
         </div>
       </div>
       <div v-else-if="isLoading" class="h-80 flex items-center justify-center">
-        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
       </div>
       <div v-else class="h-80 flex items-center justify-center text-text-secondary text-sm">
         No peer data available
@@ -469,7 +487,8 @@ import {
   ChevronUpDownIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  CheckIcon
+  CheckIcon,
+  MagnifyingGlassIcon
 } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import PeerTrafficChart from './PeerTrafficChart.vue'
@@ -499,6 +518,12 @@ const adaptiveMetadata = ref(null)
 // Peer selection
 const peers = ref([])
 const selectedPeerId = ref('all')
+
+// Cascading filter state
+const agentList = ref([])
+const filterAgentId = ref(null)
+const filterInterfaceName = ref(null)
+const peerSearchQuery = ref('')
 
 // Sorting state
 const sortColumn = ref(null)
@@ -624,6 +649,62 @@ function sortBy(column) {
   }
 }
 
+// Derived interface list from loaded peers, filtered by selected agent
+const interfaceList = computed(() => {
+  let filtered = peers.value
+  if (filterAgentId.value) {
+    filtered = filtered.filter(p => p.agent_id === filterAgentId.value)
+  }
+  const names = new Set(filtered.map(p => p.interface_name).filter(Boolean))
+  return [...names].sort()
+})
+
+// Filtered peer options for the peer dropdown (cascading: agent -> interface -> text search)
+const filteredPeerOptions = computed(() => {
+  let filtered = peers.value
+  if (filterAgentId.value) {
+    filtered = filtered.filter(p => p.agent_id === filterAgentId.value)
+  }
+  if (filterInterfaceName.value) {
+    filtered = filtered.filter(p => p.interface_name === filterInterfaceName.value)
+  }
+  if (peerSearchQuery.value) {
+    const q = peerSearchQuery.value.toLowerCase()
+    filtered = filtered.filter(p => (p.peer_name || '').toLowerCase().includes(q) || (p.id || '').toLowerCase().includes(q))
+  }
+  return filtered
+})
+
+// Filter setters with cascade reset
+function setFilterAgent(agentId) {
+  filterAgentId.value = agentId
+  filterInterfaceName.value = null
+  // Reset peer selection if the selected peer is no longer in filtered list
+  if (selectedPeerId.value !== 'all') {
+    const stillVisible = filteredPeerOptions.value.some(p => p.id === selectedPeerId.value)
+    if (!stillVisible) selectedPeerId.value = 'all'
+  }
+}
+
+function setFilterInterface(ifaceName) {
+  filterInterfaceName.value = ifaceName
+  if (selectedPeerId.value !== 'all') {
+    const stillVisible = filteredPeerOptions.value.some(p => p.id === selectedPeerId.value)
+    if (!stillVisible) selectedPeerId.value = 'all'
+  }
+}
+
+// Load agent list for filter dropdown
+async function loadAgents() {
+  try {
+    const data = await apiRequest('/api/v1/agents')
+    agentList.value = data || []
+  } catch (error) {
+    console.error('Failed to load agents:', error)
+    agentList.value = []
+  }
+}
+
 // Load peers list from analytics API
 async function loadPeers() {
   try {
@@ -703,7 +784,7 @@ watch(timeRange, () => {
 
 // Initialize on mount
 onMounted(async () => {
-  await loadPeers()
+  await Promise.all([loadAgents(), loadPeers()])
   loadMetrics()
 })
 </script>
