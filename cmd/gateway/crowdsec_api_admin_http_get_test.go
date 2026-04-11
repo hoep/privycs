@@ -373,8 +373,8 @@ func TestHandleGetCrowdSecAlerts_WithLimitParameter(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Setup
 			gateway, mockDB, db := createTestGatewayForAdminGet()
-	defer db.Close()
-	mockDB.ExpectQuery("SELECT").WillReturnError(sql.ErrNoRows)
+			defer db.Close()
+			mockDB.ExpectQuery("SELECT").WillReturnError(sql.ErrNoRows)
 
 			// Create test request with limit parameter
 			url := "/api/v1/agents/agent-001/crowdsec/alerts"
@@ -462,8 +462,8 @@ func TestHandleGetCrowdSecMetricsHistory_PredefinedRanges(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			// Setup
 			gateway, mockDB, db := createTestGatewayForAdminGet()
-	defer db.Close()
-	mockDB.ExpectQuery("SELECT").WillReturnError(sql.ErrNoRows)
+			defer db.Close()
+			mockDB.ExpectQuery("SELECT").WillReturnError(sql.ErrNoRows)
 
 			// Create test request with range parameter
 			req := httptest.NewRequest(http.MethodGet, "/api/v1/agents/agent-001/crowdsec/metrics?range="+tt.rangeParam, nil)
@@ -571,8 +571,8 @@ func TestHandleGetCrowdSecMetricsHistory_AggregationLogic(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			gateway, mockDB, db := createTestGatewayForAdminGet()
-	defer db.Close()
-	mockDB.ExpectQuery("SELECT").WillReturnError(sql.ErrNoRows)
+			defer db.Close()
+			mockDB.ExpectQuery("SELECT").WillReturnError(sql.ErrNoRows)
 
 			req := httptest.NewRequest(http.MethodGet, "/api/v1/agents/agent-001/crowdsec/metrics?range="+tt.rangeParam, nil)
 			req = mux.SetURLVars(req, map[string]string{"agent_id": "agent-001"})

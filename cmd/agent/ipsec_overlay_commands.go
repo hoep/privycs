@@ -271,10 +271,10 @@ func (w *WebSocketAgent) ipsecOverlayStatusCommand(args map[string]interface{}) 
 		return &CommandResult{
 			Success: true,
 			Result: map[string]interface{}{
-				"exit_name":  exitName,
-				"exists":     false,
-				"status":     "not_created",
-				"healthy":    false,
+				"exit_name": exitName,
+				"exists":    false,
+				"status":    "not_created",
+				"healthy":   false,
 			},
 		}
 	}

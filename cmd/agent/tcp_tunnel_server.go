@@ -34,15 +34,15 @@ import (
 
 // TCPTunnelServer wraps WireGuard UDP packets in length-prefixed TCP frames
 type TCPTunnelServer struct {
-	listener     net.Listener
-	wgPort       int    // Local WireGuard UDP port to forward to
-	listenPort   int    // TCP port to listen on
-	listenAddr   string // Bind address
-	mu           sync.RWMutex
-	running      bool
-	stopCh       chan struct{}
-	activeConns  sync.WaitGroup
-	connCount    atomic.Int64
+	listener    net.Listener
+	wgPort      int    // Local WireGuard UDP port to forward to
+	listenPort  int    // TCP port to listen on
+	listenAddr  string // Bind address
+	mu          sync.RWMutex
+	running     bool
+	stopCh      chan struct{}
+	activeConns sync.WaitGroup
+	connCount   atomic.Int64
 }
 
 // NewTCPTunnelServer creates a new TCP tunnel server

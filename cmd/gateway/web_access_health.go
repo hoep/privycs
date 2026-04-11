@@ -12,10 +12,10 @@ import (
 // WebAccessHealthChecker performs periodic health checks on all web access resources
 // respecting per-resource health_check_interval_seconds
 type WebAccessHealthChecker struct {
-	repo       *WebAccessRepository
-	db         *sql.DB
-	stopCh     chan struct{}
-	lastCheck  map[int]time.Time // key: resource ID -> last check time
+	repo      *WebAccessRepository
+	db        *sql.DB
+	stopCh    chan struct{}
+	lastCheck map[int]time.Time // key: resource ID -> last check time
 }
 
 // NewWebAccessHealthChecker creates a new health checker

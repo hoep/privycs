@@ -10,25 +10,25 @@ import (
 type OpenVPNClientType string
 
 const (
-	ClientTypeStandard    OpenVPNClientType = "standard"
-	ClientTypeSiteToSite  OpenVPNClientType = "site-to-site"
-	ClientTypeMobile      OpenVPNClientType = "mobile"
-	ClientTypeServer      OpenVPNClientType = "server"
-	ClientTypeRouter      OpenVPNClientType = "router"
+	ClientTypeStandard   OpenVPNClientType = "standard"
+	ClientTypeSiteToSite OpenVPNClientType = "site-to-site"
+	ClientTypeMobile     OpenVPNClientType = "mobile"
+	ClientTypeServer     OpenVPNClientType = "server"
+	ClientTypeRouter     OpenVPNClientType = "router"
 )
 
 // OpenVPNClientTemplate represents a reusable configuration template for OpenVPN clients
 // This mirrors the WireGuard PeerTemplate pattern for consistent API design
 type OpenVPNClientTemplate struct {
-	ID            int        `json:"id"`
-	TemplateName  string     `json:"template_name"`
-	InterfaceID   int        `json:"interface_id"`
-	InterfaceName string     `json:"interface_name,omitempty"` // Populated from join
-	InterfaceRole string     `json:"interface_role,omitempty"` // Populated from join
+	ID            int    `json:"id"`
+	TemplateName  string `json:"template_name"`
+	InterfaceID   int    `json:"interface_id"`
+	InterfaceName string `json:"interface_name,omitempty"` // Populated from join
+	InterfaceRole string `json:"interface_role,omitempty"` // Populated from join
 
 	// Tunnel Configuration
-	TunnelType      TunnelType `json:"tunnel_type"`       // full or split
-	RedirectGateway bool       `json:"redirect_gateway"`  // Push redirect-gateway to client
+	TunnelType      TunnelType `json:"tunnel_type"`      // full or split
+	RedirectGateway bool       `json:"redirect_gateway"` // Push redirect-gateway to client
 
 	// Routing Configuration (mirrors WireGuard pattern)
 	PushRoutes     []string `json:"push_routes"`     // Networks TO push to client (push "route ...")

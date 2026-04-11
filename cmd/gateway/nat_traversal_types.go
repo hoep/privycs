@@ -132,13 +132,13 @@ type NATTraversalSession struct {
 
 // NATTraversalStatusResponse is the API response for TURN server status
 type NATTraversalStatusResponse struct {
-	ServerRunning      bool   `json:"server_running"`
-	STUNEnabled        bool   `json:"stun_enabled"`
-	TURNEnabled        bool   `json:"turn_enabled"`
-	ListenAddress      string `json:"listen_address,omitempty"`
-	ActiveAllocations  int    `json:"active_allocations"`
-	TotalBytesRelayed  int64  `json:"total_bytes_relayed"`
-	UptimeSeconds      int64  `json:"uptime_seconds"`
+	ServerRunning     bool   `json:"server_running"`
+	STUNEnabled       bool   `json:"stun_enabled"`
+	TURNEnabled       bool   `json:"turn_enabled"`
+	ListenAddress     string `json:"listen_address,omitempty"`
+	ActiveAllocations int    `json:"active_allocations"`
+	TotalBytesRelayed int64  `json:"total_bytes_relayed"`
+	UptimeSeconds     int64  `json:"uptime_seconds"`
 }
 
 // NATTraversalConfigUpdateRequest is the API request to update global config
@@ -181,8 +181,8 @@ const (
 
 // ConnectionMethod constants
 const (
-	ConnectionMethodDirect      = "direct"
-	ConnectionMethodSTUN        = "stun_assisted"
-	ConnectionMethodTURNRelay   = "turn_relay"
-	ConnectionMethodTCPTunnel   = "tcp_tunnel"
+	ConnectionMethodDirect    = "direct"
+	ConnectionMethodSTUN      = "stun_assisted"
+	ConnectionMethodTURNRelay = "turn_relay"
+	ConnectionMethodTCPTunnel = "tcp_tunnel"
 )

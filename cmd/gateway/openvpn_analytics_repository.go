@@ -23,15 +23,15 @@ func NewOpenVPNAnalyticsRepository(db *sql.DB) *OpenVPNAnalyticsRepository {
 
 // OpenVPNInterfaceStats represents statistics for an OpenVPN interface
 type OpenVPNInterfaceStats struct {
-	InterfaceID     int       `json:"interface_id"`
-	InterfaceName   string    `json:"interface_name"`
-	TotalClients    int       `json:"total_clients"`
-	ActiveClients   int       `json:"active_clients"`
-	RevokedClients  int       `json:"revoked_clients"`
-	TotalBytesIn    int64     `json:"total_bytes_in"`
-	TotalBytesOut   int64     `json:"total_bytes_out"`
-	LastActivity    time.Time `json:"last_activity"`
-	UptimeSeconds   int64     `json:"uptime_seconds"`
+	InterfaceID    int       `json:"interface_id"`
+	InterfaceName  string    `json:"interface_name"`
+	TotalClients   int       `json:"total_clients"`
+	ActiveClients  int       `json:"active_clients"`
+	RevokedClients int       `json:"revoked_clients"`
+	TotalBytesIn   int64     `json:"total_bytes_in"`
+	TotalBytesOut  int64     `json:"total_bytes_out"`
+	LastActivity   time.Time `json:"last_activity"`
+	UptimeSeconds  int64     `json:"uptime_seconds"`
 }
 
 // OpenVPNClientStats represents statistics for an OpenVPN client

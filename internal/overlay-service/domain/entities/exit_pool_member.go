@@ -25,13 +25,13 @@ type ExitPoolMember struct {
 	ProviderInterfaceType string // "wireguard", "openvpn", or "ipsec"
 
 	// Exit Metadata (cached from source for display)
-	ExitName       string
-	CountryCode    *string
-	City           *string
-	Endpoint       string
-	LatencyMs      *int
-	HealthStatus   value_objects.HealthStatus
-	LastHandshake  *time.Time
+	ExitName        string
+	CountryCode     *string
+	City            *string
+	Endpoint        string
+	LatencyMs       *int
+	HealthStatus    value_objects.HealthStatus
+	LastHandshake   *time.Time
 	TransferRxBytes int64
 	TransferTxBytes int64
 
@@ -41,7 +41,7 @@ type ExitPoolMember struct {
 	Enabled  bool // Can be disabled without removing from pool
 
 	// Statistics
-	SelectionCount    int64     // How many times this exit was selected
+	SelectionCount    int64 // How many times this exit was selected
 	LastSelectedAt    *time.Time
 	TotalTrafficBytes int64
 	FailureCount      int

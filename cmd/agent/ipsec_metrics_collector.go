@@ -24,8 +24,8 @@ type ipsecConnectionTraffic struct {
 
 // ipsecInterfaceTraffic groups connections by interface
 type ipsecInterfaceTraffic struct {
-	InterfaceName string                    `json:"interface_name"`
-	Connections   []ipsecConnectionTraffic  `json:"connections"`
+	InterfaceName string                   `json:"interface_name"`
+	Connections   []ipsecConnectionTraffic `json:"connections"`
 }
 
 // collectAndSendIPSecMetricsFromOutput extracts traffic bytes from swanctl output

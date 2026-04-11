@@ -8,22 +8,22 @@ import (
 
 // UnifiedOverlayExit represents an exit point from either WireGuard or OpenVPN
 type UnifiedOverlayExit struct {
-	ExitType        string  // "wireguard" or "openvpn"
-	ExitID          int
-	AgentID         string
-	ExitName        string
-	ServerHostname  string
-	ProviderName    string
-	CountryCode     *string
-	City            *string
-	LatencyMs       *int
-	HealthStatus    value_objects.HealthStatus
-	IsActive        bool
+	ExitType         string // "wireguard" or "openvpn"
+	ExitID           int
+	AgentID          string
+	ExitName         string
+	ServerHostname   string
+	ProviderName     string
+	CountryCode      *string
+	City             *string
+	LatencyMs        *int
+	HealthStatus     value_objects.HealthStatus
+	IsActive         bool
 	NetworkNamespace *string
-	LastConnectedAt *string
-	Weight          *int
-	RegionCode      *string
-	RegionName      *string
+	LastConnectedAt  *string
+	Weight           *int
+	RegionCode       *string
+	RegionName       *string
 }
 
 // UnifiedOverlayExitRepository defines the interface for cross-protocol exit queries
@@ -67,12 +67,12 @@ type UnifiedOverlayExitRepository interface {
 
 // UnifiedExitStats contains aggregated statistics for overlay exits
 type UnifiedExitStats struct {
-	TotalExits       int
-	ActiveExits      int
-	HealthyExits     int
-	WireGuardExits   int
-	OpenVPNExits     int
-	CountryCoverage  int // Number of unique countries
-	RegionCoverage   int // Number of unique regions
-	AvgLatencyMs     *float64
+	TotalExits      int
+	ActiveExits     int
+	HealthyExits    int
+	WireGuardExits  int
+	OpenVPNExits    int
+	CountryCoverage int // Number of unique countries
+	RegionCoverage  int // Number of unique regions
+	AvgLatencyMs    *float64
 }

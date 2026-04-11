@@ -1,11 +1,11 @@
 package main
 
 import (
-	"os/exec"
 	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/url"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"time"

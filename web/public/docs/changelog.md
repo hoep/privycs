@@ -4,14 +4,48 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.59 (2026-04-11) -- Current Release
+## v0.8.1.62 (2026-04-11) -- Current Release
+
+### Critical Fix: Interface Update Peer Preservation
+- Fixed a critical bug where editing any WireGuard interface setting (DNS, MTU, NAT, routing policy) would destroy all peer configurations. The config generator produced only the `[Interface]` block -- peers were never appended. The agent then overwrote the complete config file, removing all `[Peer]` sections.
+- Gateway now loads all existing peers from the database (including decrypted PresharedKeys via `agentKeyManager`) and appends them to the generated config before sending to the agent.
+- Gateway now decrypts the PrivateKey from the database when not provided in the update request. Previously, interface edits produced configs without a PrivateKey, causing the interface to fail on restart.
+- Agent now creates a `.pre-update` backup of the config file before every write. If `wg-quick up` fails with the new config, the agent automatically rolls back to the backup and brings the interface back up with the previous working config.
+- Agent now writes config files via `sudo tee` instead of `os.WriteFile`, fixing "permission denied" errors when the agent runs as the `privycs` user and the config is owned by `root`.
+- IPSec namespace manager now uses `sysctl` command instead of direct `/proc/sys` writes for IPv4/IPv6 forwarding, ensuring compatibility with non-root agent processes.
+
+### Interface Edit Completeness
+- Added missing database columns to the interface UPDATE query: `address`, `dns`, `overlay_routing_policy`, `overlay_provider_interface_id`, and `country_code`. Previously these fields were sent to the agent (config updated) but never persisted to the database, causing edits to revert on next sync.
+- Fixed `address` and `dns` persistence: changing from 2 DNS servers to 1, or removing an IPv6 address, now correctly updates the database (direct assignment instead of COALESCE that preserved old values on empty input).
+
+### IPv6 NAT Auto-Detection
+- Interface GET API (`/api/v1/interfaces` and `/api/v1/interfaces/{id}`) now returns `nat_config` with `enable_ipv6_nat` derived from the actual PostUp commands in the database via `DetectNATFromPostUp()`. The UI now shows the real running NAT state instead of always displaying "disabled".
+- Interface CREATE/UPDATE now auto-enables IPv6 NAT when the interface has an IPv6 address and the role requires NAT (`EnableIPv6NAT = requiresNAT && hasIPv6`). Previously defaulted to `false` regardless of IPv6 address presence.
+
+### Role+Mode Validation Fix
+- Removed Role+Mode validation from the interface UPDATE handler. The validation checked for peers with endpoints (hybrid mode requirement), but update requests never include peers -- they are preserved from the database. Validation is now enforced on CREATE only.
+- Config generator passes `hasEndpoints=true` to the entity validator, preventing false "hybrid mode requires at least one peer with endpoint" errors during config regeneration.
+
+### Agent Command Key Compatibility
+- All 7 WireGuard agent command handlers (update, addPeer, removePeer, restart, start, stop, delete) now accept both `"interface"` (legacy) and `"interface_name"` (unified VPN API) via `getInterfaceNameFromArgs()` helper. Previously, the unified API sent `"interface_name"` but the agent only read `"interface"`, causing "interface name required" errors on restart/start/stop.
+
+### OpenVPN MTU Override
+- Added `push "tun-mtu 1320"` to overlay_clients server config template. OpenVPN 2.7 auto-appends `tun-mtu 1500` to PUSH_REPLY when a client advertises `IV_MTU=1600`, overriding the server-side `tun-mtu 1320`. The explicit push ensures the correct MTU reaches the client.
+
+### Documentation
+- New Desktop VPN Client admin guide with platform-specific installation instructions
+- New Changelog with complete version history from v0.6.x through current release
+- 6 new API reference documents covering 219 previously undocumented endpoints (Unified VPN, Overlay/Shields, Web Access, Tools, Connect Enrollment, Access Control)
+- Updated installation guide with desktop client downloads for all platforms
+- New blog post: "One App, Three Protocols" covering desktop client architecture
+- Desktop client added to landing page feature grid and competitive comparison matrix
+- All docs navigation menus updated in `docs.js`
 
 ### Cleanup
 - Removed 283 `console.log` debug statements from 50 frontend source files
 - Removed 78 obsolete files (25 MB) from `.obsolete/` directory in git tracking
-- Removed dead `InterfacesView.vue.killswitch-backup` file
-- Created ESLint configuration (`.eslintrc.cjs`) with vue-eslint-parser
-- Installed golangci-lint v1.64.8 for Go static analysis
+- Created ESLint configuration with vue-eslint-parser
+- Installed golangci-lint v1.64.8
 
 ---
 

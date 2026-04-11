@@ -73,7 +73,7 @@ type ExitPoolRepository interface {
 
 // MemberHealthUpdate represents a health update for a pool member
 type MemberHealthUpdate struct {
-	MemberID    uuid.UUID
+	MemberID     uuid.UUID
 	HealthStatus value_objects.HealthStatus
 	LatencyMs    *int
 }

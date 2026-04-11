@@ -150,6 +150,18 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 		}
 		iface.OverlayRoutingPolicy = overlayRoutingPolicy.String
 
+		// Detect NAT config from PostUp commands (same as single-interface handler)
+		if postUp.Valid && postUp.String != "" {
+			natService := NewNATPreservationService()
+			postUpCmds := strings.Split(postUp.String, "\n")
+			det := natService.DetectNATFromPostUp(postUpCmds)
+			iface.NATConfig = &NATConfigResponse{
+				EnableIPv4NAT:     det.HasIPv4NAT,
+				EnableIPv6NAT:     det.HasIPv6NAT,
+				ExternalInterface: det.ExternalInterface,
+			}
+		}
+
 		interfaces = append(interfaces, iface)
 	}
 
@@ -265,6 +277,21 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 		iface.DNS = strings.Split(dnsStr.String, ",")
 	} else {
 		iface.DNS = []string{}
+	}
+
+	// Detect NAT configuration from PostUp commands.
+	// NAT state is not stored in DB — it is derived from the actual PostUp rules
+	// that the agent writes to the config file. This ensures the UI always shows
+	// the real running state, not a stale DB value.
+	if postUp.Valid && postUp.String != "" {
+		natService := NewNATPreservationService()
+		postUpCommands := strings.Split(postUp.String, "\n")
+		detection := natService.DetectNATFromPostUp(postUpCommands)
+		iface.NATConfig = &NATConfigResponse{
+			EnableIPv4NAT:     detection.HasIPv4NAT,
+			EnableIPv6NAT:     detection.HasIPv6NAT,
+			ExternalInterface: detection.ExternalInterface,
+		}
 	}
 
 	// Get peers for this interface with latest traffic metrics

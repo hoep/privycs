@@ -350,11 +350,11 @@ func TestBanStatisticsIntervalValidation(t *testing.T) {
 	// Tests that fail validation will return 400 without hitting the DB
 
 	tests := []struct {
-		name       string
-		from       string
-		to         string
-		interval   string
-		wantStatus int
+		name        string
+		from        string
+		to          string
+		interval    string
+		wantStatus  int
 		expectPanic bool // Valid params will panic when trying to query nil DB
 	}{
 		{

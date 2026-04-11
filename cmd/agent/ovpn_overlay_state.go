@@ -25,21 +25,21 @@ import (
 
 // OvpnOverlayExitEntry represents a single OpenVPN overlay exit in state
 type OvpnOverlayExitEntry struct {
-	ExitName    string    `json:"exit_name"`
-	ExitID      int       `json:"exit_id"`
-	ProviderID  int       `json:"provider_id"`
-	Autostart   bool      `json:"autostart"`
-	ConfigHash  string    `json:"config_hash"`
-	UseDCO      bool      `json:"use_dco"`
-	Status      string    `json:"status"` // inactive, starting, active, error, stopping
-	LatencyMs   int       `json:"latency_ms"`
-	LastStart   time.Time `json:"last_start,omitempty"`
-	LastError   string    `json:"last_error,omitempty"`
-	RetryCount  int       `json:"retry_count"`
+	ExitName   string    `json:"exit_name"`
+	ExitID     int       `json:"exit_id"`
+	ProviderID int       `json:"provider_id"`
+	Autostart  bool      `json:"autostart"`
+	ConfigHash string    `json:"config_hash"`
+	UseDCO     bool      `json:"use_dco"`
+	Status     string    `json:"status"` // inactive, starting, active, error, stopping
+	LatencyMs  int       `json:"latency_ms"`
+	LastStart  time.Time `json:"last_start,omitempty"`
+	LastError  string    `json:"last_error,omitempty"`
+	RetryCount int       `json:"retry_count"`
 
 	// Traffic metrics (collected from veth interface stats)
-	BytesSent     uint64 `json:"bytes_sent"`
-	BytesReceived uint64 `json:"bytes_received"`
+	BytesSent     uint64    `json:"bytes_sent"`
+	BytesReceived uint64    `json:"bytes_received"`
 	LastTrafficAt time.Time `json:"last_traffic_at,omitempty"`
 }
 
@@ -50,7 +50,7 @@ type OvpnOverlayState struct {
 	AgentID        string                           `json:"agent_id"`
 	mu             sync.RWMutex
 	configSyncDone chan struct{} // Closed when ovpn_overlay_config_sync has populated state
-	syncOnce       sync.Once    // Ensures configSyncDone is closed exactly once
+	syncOnce       sync.Once     // Ensures configSyncDone is closed exactly once
 }
 
 const (
@@ -273,9 +273,9 @@ func (s *OvpnOverlayState) ToSyncMessage() map[string]interface{} {
 			"veth_subnet":    vethSubnet,
 			// Traffic metrics (collected from veth interface stats)
 			// Note: JSON tags match Gateway's OvpnOverlayExitStatusUpdate struct
-			"bytes_tx":       entry.BytesSent,     // TX = data sent by tunnel to internet
-			"bytes_rx":       entry.BytesReceived, // RX = data received by tunnel from internet
-			"last_traffic":   entry.LastTrafficAt,
+			"bytes_tx":     entry.BytesSent,     // TX = data sent by tunnel to internet
+			"bytes_rx":     entry.BytesReceived, // RX = data received by tunnel from internet
+			"last_traffic": entry.LastTrafficAt,
 		})
 	}
 

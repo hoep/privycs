@@ -35,15 +35,15 @@ import (
 
 // WebCA represents the stored Web PKI Certificate Authority
 type WebCA struct {
-	ID              int       `json:"id"`
-	CommonName      string    `json:"common_name"`
-	CACertPEM       string    `json:"ca_cert_pem"`
-	CAKeyPEM        string    `json:"-"` // never expose
-	KeyType         string    `json:"key_type"`
-	SerialCounter   int64     `json:"serial_counter"`
-	CreatedAt       time.Time `json:"created_at"`
-	ExpiresAt       time.Time `json:"expires_at"`
-	FingerprintSHA256 string  `json:"fingerprint_sha256"`
+	ID                int       `json:"id"`
+	CommonName        string    `json:"common_name"`
+	CACertPEM         string    `json:"ca_cert_pem"`
+	CAKeyPEM          string    `json:"-"` // never expose
+	KeyType           string    `json:"key_type"`
+	SerialCounter     int64     `json:"serial_counter"`
+	CreatedAt         time.Time `json:"created_at"`
+	ExpiresAt         time.Time `json:"expires_at"`
+	FingerprintSHA256 string    `json:"fingerprint_sha256"`
 }
 
 // WebCertificate represents a stored TLS certificate for a domain suffix

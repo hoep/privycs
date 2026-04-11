@@ -16,18 +16,18 @@ type HealthMonitorConfig struct {
 	VPNMetricsStaleThreshold time.Duration // How long before metrics are considered stale
 
 	// Agent monitoring
-	AgentCheckInterval    time.Duration // How often to check agent connectivity
-	AgentStaleThreshold   time.Duration // How long before agent is considered disconnected
+	AgentCheckInterval  time.Duration // How often to check agent connectivity
+	AgentStaleThreshold time.Duration // How long before agent is considered disconnected
 
 	// Certificate monitoring
-	CertCheckInterval     time.Duration // How often to check certificate expiry
-	CertWarningDays       int           // Days before expiry to start warning
+	CertCheckInterval time.Duration // How often to check certificate expiry
+	CertWarningDays   int           // Days before expiry to start warning
 
 	// Resource monitoring
-	ResourceCheckInterval time.Duration // How often to check CPU/memory/disk
-	CPUWarningThreshold   float64       // CPU usage percentage to trigger warning
-	MemoryWarningThreshold float64      // Memory usage percentage to trigger warning
-	DiskWarningThreshold  float64       // Disk usage percentage to trigger warning
+	ResourceCheckInterval  time.Duration // How often to check CPU/memory/disk
+	CPUWarningThreshold    float64       // CPU usage percentage to trigger warning
+	MemoryWarningThreshold float64       // Memory usage percentage to trigger warning
+	DiskWarningThreshold   float64       // Disk usage percentage to trigger warning
 }
 
 // DefaultHealthMonitorConfig returns sensible default configuration
@@ -51,21 +51,21 @@ func DefaultHealthMonitorConfig() HealthMonitorConfig {
 
 // HealthMonitor monitors system health and triggers notifications
 type HealthMonitor struct {
-	getDB       func() *sql.DB
-	dispatcher  *NotificationDispatcher
-	config      HealthMonitorConfig
+	getDB      func() *sql.DB
+	dispatcher *NotificationDispatcher
+	config     HealthMonitorConfig
 
 	// Threshold service for user-configurable thresholds
 	thresholdService *NotificationThresholdService
 	flappingDetector *FlappingDetector
 
 	// Track last seen times for agents and metrics
-	agentLastSeen      map[string]time.Time // agentID -> last seen time
-	metricsLastSeen    map[string]time.Time // agentID -> last metrics time
-	agentHostnames     map[string]string    // agentID -> hostname
-	alertedAgents      map[string]bool      // agentID -> already alerted
-	alertedMetrics     map[string]bool      // agentID -> already alerted for metrics
-	alertedCerts       map[string]bool      // domain -> already alerted
+	agentLastSeen   map[string]time.Time // agentID -> last seen time
+	metricsLastSeen map[string]time.Time // agentID -> last metrics time
+	agentHostnames  map[string]string    // agentID -> hostname
+	alertedAgents   map[string]bool      // agentID -> already alerted
+	alertedMetrics  map[string]bool      // agentID -> already alerted for metrics
+	alertedCerts    map[string]bool      // domain -> already alerted
 
 	mutex sync.RWMutex
 

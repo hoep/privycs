@@ -51,25 +51,25 @@ type CoreDNSManager struct {
 
 // CoreDNSConfig represents the DNS configuration received from Gateway
 type CoreDNSConfig struct {
-	ConfigID            int                 `json:"config_id"`
-	ConfigVersion       int                 `json:"config_version"`
-	UpstreamServers     []string            `json:"upstream_servers"`
-	CacheEnabled        bool                `json:"cache_enabled"`
-	CacheTTLSeconds     int                 `json:"cache_ttl_seconds"`
-	CacheMaxSize        int                 `json:"cache_max_size"`
-	DNSSECEnabled       bool                `json:"dnssec_enabled"`
-	LoggingEnabled      bool                `json:"logging_enabled"`
-	LogQueries          bool                `json:"log_queries"`
-	CustomZones         []CoreDNSZone       `json:"custom_zones"`
-	SearchDomains       []string            `json:"search_domains"`
-	CoreDNSPort         int                 `json:"coredns_port"`
-	PrometheusPort      int                 `json:"coredns_prometheus_port"`
-	HealthPort          int                 `json:"coredns_health_port"`
-	BindMode            string              `json:"bind_mode"` // all, localhost, veth, internal
+	ConfigID        int           `json:"config_id"`
+	ConfigVersion   int           `json:"config_version"`
+	UpstreamServers []string      `json:"upstream_servers"`
+	CacheEnabled    bool          `json:"cache_enabled"`
+	CacheTTLSeconds int           `json:"cache_ttl_seconds"`
+	CacheMaxSize    int           `json:"cache_max_size"`
+	DNSSECEnabled   bool          `json:"dnssec_enabled"`
+	LoggingEnabled  bool          `json:"logging_enabled"`
+	LogQueries      bool          `json:"log_queries"`
+	CustomZones     []CoreDNSZone `json:"custom_zones"`
+	SearchDomains   []string      `json:"search_domains"`
+	CoreDNSPort     int           `json:"coredns_port"`
+	PrometheusPort  int           `json:"coredns_prometheus_port"`
+	HealthPort      int           `json:"coredns_health_port"`
+	BindMode        string        `json:"bind_mode"` // all, localhost, veth, internal
 	// Global DNS settings (from global_dns_settings table via Gateway)
 	GlobalDomainSuffix    string                    `json:"global_domain_suffix,omitempty"`
 	GlobalDomainSuffixes  []string                  `json:"global_domain_suffixes,omitempty"`
-	GlobalInternalRecords []GlobalInternalDNSRecord  `json:"global_internal_records,omitempty"`
+	GlobalInternalRecords []GlobalInternalDNSRecord `json:"global_internal_records,omitempty"`
 	// DNS-over-TLS (DoT) configuration for iOS Defender bypass
 	// When enabled, CoreDNS listens on port 853 with TLS, forwarding to dnsmasq.
 	// This allows iOS com.apple.dnsSettings.managed payloads to override
@@ -90,8 +90,8 @@ type GlobalInternalDNSRecord struct {
 
 // CoreDNSZone represents a custom DNS zone
 type CoreDNSZone struct {
-	Zone    string           `json:"zone"`
-	Records []CoreDNSRecord  `json:"records"`
+	Zone    string          `json:"zone"`
+	Records []CoreDNSRecord `json:"records"`
 }
 
 // CoreDNSRecord represents a DNS record
@@ -175,8 +175,8 @@ func (m *CoreDNSManager) installFromBinary() error {
 func (m *CoreDNSManager) EnsureDirectories() error {
 	dirs := []string{
 		filepath.Dir(m.configPath), // /etc/coredns
-		m.dataDir,                   // /var/lib/coredns
-		filepath.Dir(m.logPath),     // /var/log/coredns
+		m.dataDir,                  // /var/lib/coredns
+		filepath.Dir(m.logPath),    // /var/log/coredns
 	}
 
 	for _, dir := range dirs {
@@ -436,11 +436,11 @@ func (m *CoreDNSManager) GetStatus() map[string]interface{} {
 	defer m.mutex.RUnlock()
 
 	status := map[string]interface{}{
-		"installed":    m.IsInstalled(),
-		"running":      m.isRunning,
-		"healthy":      m.healthStatus,
-		"binary_path":  m.binaryPath,
-		"config_path":  m.configPath,
+		"installed":   m.IsInstalled(),
+		"running":     m.isRunning,
+		"healthy":     m.healthStatus,
+		"binary_path": m.binaryPath,
+		"config_path": m.configPath,
 	}
 
 	if m.config != nil {

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -128,8 +127,8 @@ func TestGetProvidersForHealthCheck(t *testing.T) {
 
 	worker := &OverlayHealthWorker{db: db}
 
-	providerID1 := uuid.New()
-	providerID2 := uuid.New()
+	providerID1 := 1
+	providerID2 := 2
 
 	rows := sqlmock.NewRows([]string{
 		"id",
@@ -221,7 +220,7 @@ func TestGetProvidersForHealthCheck_ScanError(t *testing.T) {
 
 // TestProviderHealth_Structure tests struct fields
 func TestProviderHealth_Structure(t *testing.T) {
-	providerID := uuid.New()
+	providerID := 1
 	now := time.Now()
 
 	provider := ProviderHealth{
@@ -253,7 +252,7 @@ func TestCheckInterval_DefaultValue(t *testing.T) {
 
 	worker := &OverlayHealthWorker{db: db}
 
-	providerID := uuid.New()
+	providerID := 1
 
 	rows := sqlmock.NewRows([]string{
 		"id",

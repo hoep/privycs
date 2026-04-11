@@ -403,40 +403,40 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 		VIP:   effectiveVIP,
 		VIPv6: clientVirtualIPv6,
 		Timer: time.AfterFunc(30*time.Second, func() {
-		g.ipsecDisconnectMu.Lock()
-		delete(g.ipsecDisconnectTimers, capturedConnID)
-		g.ipsecDisconnectMu.Unlock()
+			g.ipsecDisconnectMu.Lock()
+			delete(g.ipsecDisconnectTimers, capturedConnID)
+			g.ipsecDisconnectMu.Unlock()
 
-		logger.Info("IPSec disconnect grace period expired for connection %d, tearing down routing (vip=%s)", capturedConnID, capturedVIP)
+			logger.Info("IPSec disconnect grace period expired for connection %d, tearing down routing (vip=%s)", capturedConnID, capturedVIP)
 
-		// Now clear virtual_ip in DB
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cleanupCancel()
+			// Now clear virtual_ip in DB
+			cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cleanupCancel()
 
-		_, dbErr := g.dbManager.GetDB().ExecContext(cleanupCtx, `
+			_, dbErr := g.dbManager.GetDB().ExecContext(cleanupCtx, `
 			UPDATE ipsec_connections
 			SET virtual_ip = NULL, updated_at = NOW()
 			WHERE id = $1 AND is_connected = false
 		`, capturedConnID)
-		if dbErr != nil {
-			logger.Error("Failed to clear virtual_ip for connection %d after grace period: %v", capturedConnID, dbErr)
-		}
+			if dbErr != nil {
+				logger.Error("Failed to clear virtual_ip for connection %d after grace period: %v", capturedConnID, dbErr)
+			}
 
-		// Send remove routing command to agent (includes IPv6 VIP for dual-stack cleanup)
-		removeArgs := map[string]interface{}{
-			"connection_id":     capturedConnID,
-			"client_virtual_ip": capturedVIP,
-		}
-		if capturedVIPv6 != "" {
-			removeArgs["client_virtual_ip_ipv6"] = capturedVIPv6
-		}
-		cmd := map[string]interface{}{
-			"command": "remove_ipsec_overlay_client_routing",
-			"args":    removeArgs,
-		}
-		g.sendOverlayRoutingCommand(capturedAgentID, cmd)
-		logger.Info("Sent remove_ipsec_overlay_client_routing for connection %d (vip=%s) after grace period", capturedConnID, capturedVIP)
-	}),
+			// Send remove routing command to agent (includes IPv6 VIP for dual-stack cleanup)
+			removeArgs := map[string]interface{}{
+				"connection_id":     capturedConnID,
+				"client_virtual_ip": capturedVIP,
+			}
+			if capturedVIPv6 != "" {
+				removeArgs["client_virtual_ip_ipv6"] = capturedVIPv6
+			}
+			cmd := map[string]interface{}{
+				"command": "remove_ipsec_overlay_client_routing",
+				"args":    removeArgs,
+			}
+			g.sendOverlayRoutingCommand(capturedAgentID, cmd)
+			logger.Info("Sent remove_ipsec_overlay_client_routing for connection %d (vip=%s) after grace period", capturedConnID, capturedVIP)
+		}),
 	}
 	g.ipsecDisconnectMu.Unlock()
 	logger.Info("IPSec disconnect timer started (30s) for connection %d (vip=%s)", connectionID, effectiveVIP)

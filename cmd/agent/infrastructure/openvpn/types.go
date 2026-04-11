@@ -18,15 +18,15 @@ type OpenVPNManager struct {
 	mu            sync.RWMutex
 
 	// Instance tracking
-	instances          map[string]*Instance            // map[interface_name]*Instance
-	instanceStatuses   map[string]*InstanceStatus      // map[interface_name]*InstanceStatus
-	lastSeenClients    map[string]*ClientConnectionState // map[common_name]*ClientConnectionState
+	instances        map[string]*Instance              // map[interface_name]*Instance
+	instanceStatuses map[string]*InstanceStatus        // map[interface_name]*InstanceStatus
+	lastSeenClients  map[string]*ClientConnectionState // map[common_name]*ClientConnectionState
 
 	// PKI management
-	pkiDir        string // /etc/openvpn/pki or /etc/easy-rsa/pki
+	pkiDir string // /etc/openvpn/pki or /etc/easy-rsa/pki
 
 	// WebSocket interface
-	wsAgent       WebSocketAgentInterface
+	wsAgent WebSocketAgentInterface
 }
 
 // WebSocketAgentInterface defines the interface for WebSocket communication
@@ -41,18 +41,18 @@ type WebSocketAgentInterface interface {
 
 // Instance represents an OpenVPN server/client instance configuration
 type Instance struct {
-	ID            int       `json:"id,omitempty"`
-	Name          string    `json:"name"`
-	Type          string    `json:"type"` // "server", "client", "p2p"
-	Protocol      string    `json:"protocol"` // "udp", "tcp", "udp6", "tcp6"
-	DeviceType    string    `json:"device_type"` // "tun", "tap"
+	ID         int    `json:"id,omitempty"`
+	Name       string `json:"name"`
+	Type       string `json:"type"`        // "server", "client", "p2p"
+	Protocol   string `json:"protocol"`    // "udp", "tcp", "udp6", "tcp6"
+	DeviceType string `json:"device_type"` // "tun", "tap"
 
 	// Network Configuration
-	ListenAddress string   `json:"listen_address"`
-	ListenPort    int      `json:"listen_port"`
-	ServerNetwork string   `json:"server_network,omitempty"` // e.g., "10.8.0.0/24"
-	ServerNetmask string   `json:"server_netmask,omitempty"` // e.g., "255.255.255.0"
-	Topology      string   `json:"topology,omitempty"` // "subnet", "net30", "p2p"
+	ListenAddress string `json:"listen_address"`
+	ListenPort    int    `json:"listen_port"`
+	ServerNetwork string `json:"server_network,omitempty"` // e.g., "10.8.0.0/24"
+	ServerNetmask string `json:"server_netmask,omitempty"` // e.g., "255.255.255.0"
+	Topology      string `json:"topology,omitempty"`       // "subnet", "net30", "p2p"
 
 	// Push options
 	PushRoutes  []string `json:"push_routes,omitempty"`
@@ -119,15 +119,15 @@ type Instance struct {
 
 // InstanceStatus represents runtime status of an OpenVPN instance
 type InstanceStatus struct {
-	Name              string                 `json:"name"`
-	Status            string                 `json:"status"` // "active", "inactive", "error"
-	ProcessID         int                    `json:"process_id,omitempty"`
-	UptimeSeconds     int                    `json:"uptime_seconds"`
-	ConnectedClients  int                    `json:"connected_clients"`
-	TotalBytesIn      int64                  `json:"total_bytes_in"`
-	TotalBytesOut     int64                  `json:"total_bytes_out"`
-	LastStatusUpdate  time.Time              `json:"last_status_update"`
-	Clients           map[string]*ClientStatus `json:"clients,omitempty"`
+	Name             string                   `json:"name"`
+	Status           string                   `json:"status"` // "active", "inactive", "error"
+	ProcessID        int                      `json:"process_id,omitempty"`
+	UptimeSeconds    int                      `json:"uptime_seconds"`
+	ConnectedClients int                      `json:"connected_clients"`
+	TotalBytesIn     int64                    `json:"total_bytes_in"`
+	TotalBytesOut    int64                    `json:"total_bytes_out"`
+	LastStatusUpdate time.Time                `json:"last_status_update"`
+	Clients          map[string]*ClientStatus `json:"clients,omitempty"`
 }
 
 // ============================================================================
@@ -136,18 +136,18 @@ type InstanceStatus struct {
 
 // ClientStatus represents a connected client's current status (from management interface)
 type ClientStatus struct {
-	CommonName      string    `json:"common_name"`
-	RealAddress     string    `json:"real_address"`     // IP:port of client
-	VirtualAddress  string    `json:"virtual_address"`  // Assigned VPN IP
-	VirtualAddressV6 string   `json:"virtual_address_v6,omitempty"`
-	BytesReceived   int64     `json:"bytes_received"`
-	BytesSent       int64     `json:"bytes_sent"`
-	ConnectedSince  time.Time `json:"connected_since"`
-	LastRef         time.Time `json:"last_ref"`
-	ClientID        int       `json:"client_id,omitempty"`
-	PeerID          int       `json:"peer_id,omitempty"`
-	DataChannelCipher string  `json:"data_channel_cipher,omitempty"`
-	Username        string    `json:"username,omitempty"` // If using auth-user-pass
+	CommonName        string    `json:"common_name"`
+	RealAddress       string    `json:"real_address"`    // IP:port of client
+	VirtualAddress    string    `json:"virtual_address"` // Assigned VPN IP
+	VirtualAddressV6  string    `json:"virtual_address_v6,omitempty"`
+	BytesReceived     int64     `json:"bytes_received"`
+	BytesSent         int64     `json:"bytes_sent"`
+	ConnectedSince    time.Time `json:"connected_since"`
+	LastRef           time.Time `json:"last_ref"`
+	ClientID          int       `json:"client_id,omitempty"`
+	PeerID            int       `json:"peer_id,omitempty"`
+	DataChannelCipher string    `json:"data_channel_cipher,omitempty"`
+	Username          string    `json:"username,omitempty"` // If using auth-user-pass
 }
 
 // ClientConnectionState tracks client connection for event detection
@@ -165,10 +165,10 @@ type ClientConnectionState struct {
 
 // ClientConfig represents client-specific configuration (CCD file content)
 type ClientConfig struct {
-	CommonName string   `json:"common_name"`
+	CommonName string `json:"common_name"`
 
 	// IP Assignment
-	IfconfigPush   string `json:"ifconfig_push,omitempty"`   // Assign specific IP
+	IfconfigPush   string `json:"ifconfig_push,omitempty"` // Assign specific IP
 	IfconfigPushV6 string `json:"ifconfig_push_v6,omitempty"`
 
 	// Routing
@@ -189,23 +189,23 @@ type ClientConfig struct {
 
 // CertificateAuthority represents a CA for OpenVPN PKI
 type CertificateAuthority struct {
-	Name       string    `json:"name"`
-	BasePath   string    `json:"base_path"` // /etc/openvpn/pki
+	Name     string `json:"name"`
+	BasePath string `json:"base_path"` // /etc/openvpn/pki
 
 	// CA Certificate (public)
 	CACertPath string `json:"ca_cert_path"`
 	CACert     string `json:"ca_cert,omitempty"` // PEM content (public, can be shared)
 
 	// CA Private Key (never sent over network - stays on agent)
-	CAKeyPath  string `json:"ca_key_path"`
+	CAKeyPath string `json:"ca_key_path"`
 
 	// Serial tracking
 	SerialFile string `json:"serial_file"`
 	Serial     int    `json:"serial"`
 
 	// CRL
-	CRLPath       string     `json:"crl_path"`
-	CRLUpdatedAt  *time.Time `json:"crl_updated_at,omitempty"`
+	CRLPath      string     `json:"crl_path"`
+	CRLUpdatedAt *time.Time `json:"crl_updated_at,omitempty"`
 
 	// DH Parameters
 	DHParamsPath string `json:"dh_params_path,omitempty"`
@@ -232,13 +232,13 @@ type CertificateRequest struct {
 
 // Certificate represents a generated certificate
 type Certificate struct {
-	CommonName  string    `json:"common_name"`
-	Type        string    `json:"type"` // "ca", "server", "client"
-	Serial      string    `json:"serial"`
-	Fingerprint string    `json:"fingerprint"` // SHA256 fingerprint
-	IssuedAt    time.Time `json:"issued_at"`
-	ExpiresAt   time.Time `json:"expires_at"`
-	Revoked     bool      `json:"revoked"`
+	CommonName  string     `json:"common_name"`
+	Type        string     `json:"type"` // "ca", "server", "client"
+	Serial      string     `json:"serial"`
+	Fingerprint string     `json:"fingerprint"` // SHA256 fingerprint
+	IssuedAt    time.Time  `json:"issued_at"`
+	ExpiresAt   time.Time  `json:"expires_at"`
+	Revoked     bool       `json:"revoked"`
 	RevokedAt   *time.Time `json:"revoked_at,omitempty"`
 
 	// Paths on disk
@@ -282,16 +282,16 @@ type ManagementResponse struct {
 
 // TrafficMetrics represents traffic data for a single client (sent to gateway)
 type TrafficMetrics struct {
-	Timestamp       time.Time `json:"timestamp"`
-	AgentID         string    `json:"agent_id"`
-	InterfaceName   string    `json:"interface_name"`
-	CommonName      string    `json:"common_name"`
-	BytesReceived   int64     `json:"bytes_received"`   // Cumulative
-	BytesSent       int64     `json:"bytes_sent"`       // Cumulative
-	RealAddress     string    `json:"real_address,omitempty"`
-	VirtualAddress  string    `json:"virtual_address,omitempty"`
-	IsConnected     bool      `json:"is_connected"`
-	ConnectedSince  *time.Time `json:"connected_since,omitempty"`
+	Timestamp      time.Time  `json:"timestamp"`
+	AgentID        string     `json:"agent_id"`
+	InterfaceName  string     `json:"interface_name"`
+	CommonName     string     `json:"common_name"`
+	BytesReceived  int64      `json:"bytes_received"` // Cumulative
+	BytesSent      int64      `json:"bytes_sent"`     // Cumulative
+	RealAddress    string     `json:"real_address,omitempty"`
+	VirtualAddress string     `json:"virtual_address,omitempty"`
+	IsConnected    bool       `json:"is_connected"`
+	ConnectedSince *time.Time `json:"connected_since,omitempty"`
 }
 
 // InterfaceMetrics represents interface-level metrics (sent to gateway)
@@ -338,13 +338,13 @@ type CreateInstanceCommand struct {
 	Config Instance `json:"config"`
 
 	// PKI data (sent encrypted from gateway)
-	CACert     string `json:"ca_cert"`
-	ServerCert string `json:"server_cert"`
-	ServerKey  string `json:"server_key"` // Decrypted by gateway before sending
-	DHParams   string `json:"dh_params,omitempty"`
-	TLSAuthKey string `json:"tls_auth_key,omitempty"`
+	CACert      string `json:"ca_cert"`
+	ServerCert  string `json:"server_cert"`
+	ServerKey   string `json:"server_key"` // Decrypted by gateway before sending
+	DHParams    string `json:"dh_params,omitempty"`
+	TLSAuthKey  string `json:"tls_auth_key,omitempty"`
 	TLSCryptKey string `json:"tls_crypt_key,omitempty"`
-	CRL        string `json:"crl,omitempty"`
+	CRL         string `json:"crl,omitempty"`
 }
 
 // UpdateInstanceCommand is received from gateway to update an OpenVPN instance

@@ -41,8 +41,8 @@ type OpenVPNOverlayExitTemplate struct {
 	VethSubnetBase  *string // Base subnet for veth pairs (e.g., 10.201.0.0/16)
 
 	// Autostart Settings
-	Autostart        bool // Whether exits should auto-start
-	MaxAutostarted   int  // Maximum number of exits to auto-start (0 = unlimited)
+	Autostart        bool     // Whether exits should auto-start
+	MaxAutostarted   int      // Maximum number of exits to auto-start (0 = unlimited)
 	AutostartRegions []string // Regions to auto-start exits in
 
 	// Capacity Limits

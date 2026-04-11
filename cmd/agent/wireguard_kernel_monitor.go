@@ -41,12 +41,12 @@ type KernelPeerState struct {
 	InterfaceName    string
 	PeerIndex        int
 	Endpoint         string
-	LastKeypair      time.Time     // Last successful keypair creation
-	LastKeepalive    time.Time     // Last keepalive received
-	LastHandshakeTry int           // Current retry count (0 = connected)
-	IsConnected      bool          // Definitive connection state
-	LastStateChange  time.Time     // When state last changed
-	GaveUp           bool          // True if kernel gave up on handshake
+	LastKeypair      time.Time // Last successful keypair creation
+	LastKeepalive    time.Time // Last keepalive received
+	LastHandshakeTry int       // Current retry count (0 = connected)
+	IsConnected      bool      // Definitive connection state
+	LastStateChange  time.Time // When state last changed
+	GaveUp           bool      // True if kernel gave up on handshake
 }
 
 // WireGuardKernelMonitor monitors WireGuard kernel logs
@@ -54,7 +54,7 @@ type WireGuardKernelMonitor struct {
 	agent              *WebSocketAgent
 	checkInterval      time.Duration
 	stopCh             chan struct{}
-	lastKernelTime     float64            // Last processed kernel timestamp (monotonic)
+	lastKernelTime     float64 // Last processed kernel timestamp (monotonic)
 	isRunning          bool
 	peerStates         map[string]*KernelPeerState // key: "interface:peerIndex"
 	peerStatesMutex    sync.RWMutex

@@ -13,10 +13,10 @@ import (
 // This replaces all indirect health scoring with actual ping tests
 // Supports both WireGuard and OpenVPN overlay exits
 type DirectHealthChecker struct {
-	db         *sql.DB
-	interval   time.Duration
-	stopChan   chan struct{}
-	wg         sync.WaitGroup
+	db       *sql.DB
+	interval time.Duration
+	stopChan chan struct{}
+	wg       sync.WaitGroup
 
 	// Callback for health changes (includes latency from health check)
 	onHealthChange func(peerName, oldStatus, newStatus string, latencyMs float64)

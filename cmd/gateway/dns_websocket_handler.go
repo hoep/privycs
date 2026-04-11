@@ -89,21 +89,21 @@ func (g *Gateway) PushDNSConfigToAgent(agentID string) error {
 		AgentID:   agentID,
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"config_id":              config.ID,
-			"config_version":         config.ConfigVersion,
-			"upstream_servers":       config.UpstreamServers,
-			"cache_enabled":          config.CacheEnabled,
-			"cache_ttl_seconds":      config.CacheTTLSeconds,
-			"cache_max_size":         config.CacheMaxSize,
-			"dnssec_enabled":         config.DNSSECEnabled,
-			"logging_enabled":        config.LoggingEnabled,
-			"log_queries":            config.LogQueries,
-			"custom_zones":           config.CustomZones,
-			"search_domains":         config.SearchDomains,
-			"coredns_port":           config.CoreDNSPort,
+			"config_id":               config.ID,
+			"config_version":          config.ConfigVersion,
+			"upstream_servers":        config.UpstreamServers,
+			"cache_enabled":           config.CacheEnabled,
+			"cache_ttl_seconds":       config.CacheTTLSeconds,
+			"cache_max_size":          config.CacheMaxSize,
+			"dnssec_enabled":          config.DNSSECEnabled,
+			"logging_enabled":         config.LoggingEnabled,
+			"log_queries":             config.LogQueries,
+			"custom_zones":            config.CustomZones,
+			"search_domains":          config.SearchDomains,
+			"coredns_port":            config.CoreDNSPort,
 			"coredns_prometheus_port": config.CoreDNSPrometheusPort,
-			"coredns_health_port":    config.CoreDNSHealthPort,
-			"bind_mode":              config.BindMode,
+			"coredns_health_port":     config.CoreDNSHealthPort,
+			"bind_mode":               config.BindMode,
 			"global_domain_suffix":    globalDomainSuffix,
 			"global_domain_suffixes":  globalDomainSuffixes,
 			"global_internal_records": globalInternalRecords,
@@ -305,9 +305,9 @@ func (g *Gateway) StartDNSConfigSyncWorker() {
 
 // debouncedDNSSyncRequest tracks pending DNS sync requests per agent
 type debouncedDNSSyncRequest struct {
-	timer    *time.Timer
-	agentID  string
-	cancel   chan struct{}
+	timer   *time.Timer
+	agentID string
+	cancel  chan struct{}
 }
 
 // debouncedDNSSyncs tracks all pending debounced sync requests

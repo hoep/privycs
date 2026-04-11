@@ -11,10 +11,10 @@ import (
 // OVPNConfig represents a parsed .ovpn configuration file
 type OVPNConfig struct {
 	// Connection Settings
-	Remote       []RemoteServer // Can have multiple remotes
-	Port         int
-	Protocol     string // udp, tcp, udp6, tcp6
-	DeviceType   string // tun or tap
+	Remote     []RemoteServer // Can have multiple remotes
+	Port       int
+	Protocol   string // udp, tcp, udp6, tcp6
+	DeviceType string // tun or tap
 
 	// Certificates (PEM encoded, extracted from inline blocks)
 	CACertificate     string
@@ -50,9 +50,9 @@ type OVPNConfig struct {
 	ExtraOptions []string
 
 	// Parsing metadata
-	FileName   string
+	FileName    string
 	ParseErrors []string
-	Warnings   []string
+	Warnings    []string
 }
 
 // RemoteServer represents a remote server configuration

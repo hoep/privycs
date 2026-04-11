@@ -22,12 +22,12 @@ type MTUFragmentationHandler struct {
 
 // AgentFragStats holds ICMP fragmentation counters reported by an agent
 type AgentFragStats struct {
-	AgentID        string                       `json:"agent_id"`
-	Timestamp      time.Time                    `json:"timestamp"`
-	IPFragFails    int64                        `json:"ip_frag_fails"`    // Packets that needed frag but DF was set
-	IPFragCreates  int64                        `json:"ip_frag_creates"`  // Fragments created
-	IPReasmFails   int64                        `json:"ip_reasm_fails"`   // Reassembly failures
-	PerInterface   map[string]*InterfaceFragStat `json:"per_interface"`
+	AgentID       string                        `json:"agent_id"`
+	Timestamp     time.Time                     `json:"timestamp"`
+	IPFragFails   int64                         `json:"ip_frag_fails"`   // Packets that needed frag but DF was set
+	IPFragCreates int64                         `json:"ip_frag_creates"` // Fragments created
+	IPReasmFails  int64                         `json:"ip_reasm_fails"`  // Reassembly failures
+	PerInterface  map[string]*InterfaceFragStat `json:"per_interface"`
 }
 
 // InterfaceFragStat holds per-interface fragmentation indicators
@@ -41,18 +41,18 @@ type InterfaceFragStat struct {
 
 // PeerMTUWarning represents an MTU mismatch warning for a VPN connection
 type PeerMTUWarning struct {
-	PeerID          int    `json:"peer_id"`
-	PeerName        string `json:"peer_name"`
-	Protocol        string `json:"protocol"` // wireguard, openvpn, ipsec
-	InterfaceID     int    `json:"interface_id"`
-	InterfaceName   string `json:"interface_name"`
-	InterfaceRole   string `json:"interface_role"`
-	InterfaceMTU    int    `json:"interface_mtu"`
-	RecommendedMTU  int    `json:"recommended_mtu"`
-	Severity        string `json:"severity"` // "warning" or "critical"
-	Message         string `json:"message"`
-	IsConnected     bool   `json:"is_connected"`
-	FragIndicators  *InterfaceFragStat `json:"frag_indicators,omitempty"`
+	PeerID         int                `json:"peer_id"`
+	PeerName       string             `json:"peer_name"`
+	Protocol       string             `json:"protocol"` // wireguard, openvpn, ipsec
+	InterfaceID    int                `json:"interface_id"`
+	InterfaceName  string             `json:"interface_name"`
+	InterfaceRole  string             `json:"interface_role"`
+	InterfaceMTU   int                `json:"interface_mtu"`
+	RecommendedMTU int                `json:"recommended_mtu"`
+	Severity       string             `json:"severity"` // "warning" or "critical"
+	Message        string             `json:"message"`
+	IsConnected    bool               `json:"is_connected"`
+	FragIndicators *InterfaceFragStat `json:"frag_indicators,omitempty"`
 }
 
 // NewMTUFragmentationHandler creates a new handler
@@ -180,16 +180,16 @@ func (h *MTUFragmentationHandler) HandleGetMTUWarnings(w http.ResponseWriter, r 
 
 		if interfaceMTU > recommended {
 			warning := PeerMTUWarning{
-				PeerID:          peerID,
-				PeerName:        peerName,
-				Protocol:        protocol,
-				InterfaceID:     interfaceID,
-				InterfaceName:   interfaceName,
-				InterfaceRole:   interfaceRole,
-				InterfaceMTU:    interfaceMTU,
-				RecommendedMTU:  recommended,
-				IsConnected:     isConnected,
-				FragIndicators:  fragIndicator,
+				PeerID:         peerID,
+				PeerName:       peerName,
+				Protocol:       protocol,
+				InterfaceID:    interfaceID,
+				InterfaceName:  interfaceName,
+				InterfaceRole:  interfaceRole,
+				InterfaceMTU:   interfaceMTU,
+				RecommendedMTU: recommended,
+				IsConnected:    isConnected,
+				FragIndicators: fragIndicator,
 			}
 
 			delta := interfaceMTU - recommended
@@ -219,10 +219,10 @@ func (h *MTUFragmentationHandler) HandleGetMTUWarnings(w http.ResponseWriter, r 
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":          true,
-		"warnings":         warnings,
-		"warning_count":    len(warnings),
-		"frag_stats":       allFragStats,
+		"success":       true,
+		"warnings":      warnings,
+		"warning_count": len(warnings),
+		"frag_stats":    allFragStats,
 	})
 }
 

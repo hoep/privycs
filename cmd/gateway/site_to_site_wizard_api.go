@@ -413,10 +413,10 @@ func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceNa
 		Data: map[string]interface{}{
 			"command": "add_wireguard_peer",
 			"arguments": map[string]interface{}{
-				"interface":   ifaceName,
-				"public_key":  pubKey,
-				"endpoint":    endpoint,
-				"allowed_ips": allowedIPs,
+				"interface":            ifaceName,
+				"public_key":           pubKey,
+				"endpoint":             endpoint,
+				"allowed_ips":          allowedIPs,
 				"persistent_keepalive": fmt.Sprintf("%d", keepalive),
 			},
 		},

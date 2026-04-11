@@ -27,26 +27,26 @@ type WebAccessDomain struct {
 
 // WebAccessResource represents a proxied internal resource
 type WebAccessResource struct {
-	ID              int               `json:"id"`
-	Name            string            `json:"name"`
-	Subdomain       string            `json:"subdomain"`
-	DomainID        int               `json:"domain_id"`
-	TargetHost      string            `json:"target_host"`
-	TargetPort      int               `json:"target_port"`
-	TargetProtocol  string            `json:"target_protocol"`
-	TargetPath      string            `json:"target_path"`
-	Description     string            `json:"description"`
-	IsActive        bool              `json:"is_active"`
-	RequireMFA      bool              `json:"require_mfa"`
-	AllowedUserIDs  []string          `json:"allowed_user_ids"`
-	AllowedGroupIDs []int             `json:"allowed_group_ids"`
-	HealthStatus    string            `json:"health_status"`
+	ID                         int               `json:"id"`
+	Name                       string            `json:"name"`
+	Subdomain                  string            `json:"subdomain"`
+	DomainID                   int               `json:"domain_id"`
+	TargetHost                 string            `json:"target_host"`
+	TargetPort                 int               `json:"target_port"`
+	TargetProtocol             string            `json:"target_protocol"`
+	TargetPath                 string            `json:"target_path"`
+	Description                string            `json:"description"`
+	IsActive                   bool              `json:"is_active"`
+	RequireMFA                 bool              `json:"require_mfa"`
+	AllowedUserIDs             []string          `json:"allowed_user_ids"`
+	AllowedGroupIDs            []int             `json:"allowed_group_ids"`
+	HealthStatus               string            `json:"health_status"`
 	HealthCheckPath            string            `json:"health_check_path"`
 	HealthCheckIntervalSeconds int               `json:"health_check_interval_seconds"`
 	CustomHeaders              map[string]string `json:"custom_headers"`
-	PreserveHost    bool              `json:"preserve_host"`
-	CreatedAt       time.Time         `json:"created_at"`
-	UpdatedAt       time.Time         `json:"updated_at"`
+	PreserveHost               bool              `json:"preserve_host"`
+	CreatedAt                  time.Time         `json:"created_at"`
+	UpdatedAt                  time.Time         `json:"updated_at"`
 	// Joined field
 	BaseDomain string `json:"base_domain,omitempty"`
 }

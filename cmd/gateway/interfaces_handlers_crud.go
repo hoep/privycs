@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -24,12 +25,13 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Get existing interface to retrieve agent_id
+	// Get existing interface to retrieve agent_id, name, and encrypted private key
 	var agentID, interfaceName string
+	var privateKeyEncrypted sql.NullString
 	err := g.dbManager.GetDB().QueryRow(
-		"SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1",
+		"SELECT agent_id, interface_name, private_key_encrypted FROM wireguard_interfaces WHERE id = $1",
 		interfaceID,
-	).Scan(&agentID, &interfaceName)
+	).Scan(&agentID, &interfaceName, &privateKeyEncrypted)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -50,12 +52,21 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		req.InterfaceName = interfaceName
 	}
 
-	// Validate Role+Mode combination (NEW: v0.7.1.2 compliance)
-	if statusCode, errMsg := validateRoleModeCombination(req); statusCode != 0 {
-		log.Printf("ERROR: Role+Mode validation failed: %s", errMsg)
-		respondWithError(w, statusCode, errMsg, nil)
-		return
+	// Decrypt and set PrivateKey from DB if not provided in request.
+	// The frontend never sends the PrivateKey (security). Without this,
+	// the config generator produces configs without PrivateKey → interface fails to start.
+	if req.PrivateKey == "" && privateKeyEncrypted.Valid && privateKeyEncrypted.String != "" && g.agentKeyManager != nil {
+		if decryptedKey, decErr := g.agentKeyManager.decryptKey(privateKeyEncrypted.String); decErr == nil {
+			req.PrivateKey = decryptedKey
+		} else {
+			log.Printf("WARN: Failed to decrypt private key for %s: %v", interfaceName, decErr)
+		}
 	}
+
+	// Skip Role+Mode validation on update — the validation checks for peers
+	// with endpoints (hybrid mode), but updates don't include peers in the
+	// request body. The existing peers are preserved from DB.
+	// Role+Mode validation is enforced on Create only.
 
 	// Build updated config with Role+Mode awareness
 	configContent, err := g.buildWireGuardConfigWithRoleMode(req)
@@ -63,6 +74,17 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		log.Printf("ERROR: Failed to build WireGuard config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate interface configuration", err)
 		return
+	}
+
+	// CRITICAL: Append existing peers from DB to the generated config.
+	// The config generator only produces the [Interface] block.
+	// Without this, updating any interface setting (DNS, MTU, etc.)
+	// would destroy all peer configurations.
+	peerConfigs, peerErr := g.buildPeerConfigsForInterface(interfaceID)
+	if peerErr != nil {
+		log.Printf("WARN: Failed to load peers for interface %s: %v (proceeding without peers)", interfaceID, peerErr)
+	} else if peerConfigs != "" {
+		configContent = configContent + "\n" + peerConfigs
 	}
 
 	// Send command to agent
@@ -101,7 +123,18 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 
 	log.Printf("SUCCESS: Agent %s updated interface %s", req.AgentID, req.InterfaceName)
 
-	// Update database with new configuration values
+	// Update ALL database columns that can be changed via the edit UI.
+	// Missing columns here cause the UI to appear to save but the DB reverts
+	// on next sync — every editable field MUST be persisted.
+	addressStr := strings.Join(req.Address, ",")
+	dnsStr := strings.Join(req.DNS, ",")
+
+	// Handle nullable overlay_provider_interface_id
+	var overlayProviderID interface{} = nil
+	if req.OverlayProviderInterfaceID != nil {
+		overlayProviderID = *req.OverlayProviderInterfaceID
+	}
+
 	updateQuery := `
 		UPDATE wireguard_interfaces SET
 			interface_type = COALESCE(NULLIF($1, ''), interface_type),
@@ -117,24 +150,34 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 			post_down = $11,
 			description = $12,
 			autostart = $13,
+			address = $15,
+			dns = $16,
+			overlay_routing_policy = COALESCE(NULLIF($17, ''), overlay_routing_policy),
+			overlay_provider_interface_id = COALESCE($18, overlay_provider_interface_id),
+			country_code = COALESCE(NULLIF($19, ''), country_code),
 			updated_at = NOW()
 		WHERE id = $14
 	`
 	_, dbErr := g.dbManager.GetDB().ExecContext(r.Context(), updateQuery,
-		req.InterfaceType,
-		req.InterfaceRole,
-		req.InterfaceMode,
-		req.ListenPort,
-		req.MTU,
-		req.FwMark,
-		req.Table,
-		req.PreUp,
-		req.PostUp,
-		req.PreDown,
-		req.PostDown,
-		req.Description,
-		req.Autostart,
-		interfaceID,
+		req.InterfaceType,        // $1
+		req.InterfaceRole,        // $2
+		req.InterfaceMode,        // $3
+		req.ListenPort,           // $4
+		req.MTU,                  // $5
+		req.FwMark,               // $6
+		req.Table,                // $7
+		req.PreUp,                // $8
+		req.PostUp,               // $9
+		req.PreDown,              // $10
+		req.PostDown,             // $11
+		req.Description,          // $12
+		req.Autostart,            // $13
+		interfaceID,              // $14
+		addressStr,               // $15
+		dnsStr,                   // $16
+		req.OverlayRoutingPolicy, // $17
+		overlayProviderID,        // $18
+		"",                       // $19 country_code (not in UI yet)
 	)
 	if dbErr != nil {
 		log.Printf("WARN: Failed to update interface in database: %v (agent update succeeded)", dbErr)
@@ -156,6 +199,59 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		"success": true,
 		"message": fmt.Sprintf("Interface %s updated successfully", req.InterfaceName),
 	})
+}
+
+// buildPeerConfigsForInterface loads all peers from DB and generates WireGuard
+// [Peer] blocks. Private keys (PresharedKey) are decrypted using the agent key manager.
+// This is called during interface updates to preserve existing peer configurations.
+func (g *Gateway) buildPeerConfigsForInterface(interfaceID string) (string, error) {
+	rows, err := g.dbManager.GetDB().Query(`
+		SELECT public_key, COALESCE(allowed_ips, ''), COALESCE(endpoint, ''),
+		       COALESCE(preshared_key_encrypted, ''), COALESCE(persistent_keepalive, 0)
+		FROM wireguard_peers WHERE interface_id = $1 ORDER BY id
+	`, interfaceID)
+	if err != nil {
+		return "", fmt.Errorf("query peers: %w", err)
+	}
+	defer rows.Close()
+
+	var result strings.Builder
+	count := 0
+	for rows.Next() {
+		var pubkey, allowedIPs, endpoint, pskEncrypted string
+		var keepalive int
+		if err := rows.Scan(&pubkey, &allowedIPs, &endpoint, &pskEncrypted, &keepalive); err != nil {
+			log.Printf("WARN: Failed to scan peer row: %v", err)
+			continue
+		}
+		if pubkey == "" {
+			continue
+		}
+
+		result.WriteString("\n[Peer]\n")
+		result.WriteString(fmt.Sprintf("PublicKey = %s\n", pubkey))
+
+		// Decrypt PresharedKey if present
+		if pskEncrypted != "" && g.agentKeyManager != nil {
+			if psk, err := g.agentKeyManager.decryptKey(pskEncrypted); err == nil && psk != "" {
+				result.WriteString(fmt.Sprintf("PresharedKey = %s\n", psk))
+			}
+		}
+
+		if allowedIPs != "" {
+			result.WriteString(fmt.Sprintf("AllowedIPs = %s\n", allowedIPs))
+		}
+		if endpoint != "" {
+			result.WriteString(fmt.Sprintf("Endpoint = %s\n", endpoint))
+		}
+		if keepalive > 0 {
+			result.WriteString(fmt.Sprintf("PersistentKeepalive = %d\n", keepalive))
+		}
+		count++
+	}
+
+	log.Printf("Built %d peer configs for interface %s", count, interfaceID)
+	return result.String(), nil
 }
 
 // HandleDeleteInterface deletes interface via agent command

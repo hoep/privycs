@@ -312,13 +312,13 @@ func (c *OpenVPNMetricsCollector) sendClientIPChangedEvent(interfaceName string,
 		Type: "openvpn_client_ip_changed",
 		Data: map[string]interface{}{
 			"interface_name":  interfaceName,
-			"client_name":    client.CommonName,
-			"common_name":    client.CommonName,
-			"real_address":   client.RealAddress,
+			"client_name":     client.CommonName,
+			"common_name":     client.CommonName,
+			"real_address":    client.RealAddress,
 			"virtual_address": client.VirtualAddress,
-			"previous_ip":    previousIP,
+			"previous_ip":     previousIP,
 			"connected_since": client.ConnectedSince,
-			"timestamp":      time.Now().Unix(),
+			"timestamp":       time.Now().Unix(),
 		},
 	})
 	log.Printf("[INFO] agent: Sent openvpn_client_ip_changed event for %s on %s (prev=%s)", client.CommonName, interfaceName, previousIP)

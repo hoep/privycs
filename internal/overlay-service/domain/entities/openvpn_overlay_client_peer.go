@@ -26,7 +26,7 @@ type OpenVPNOverlayClientPeer struct {
 	RoutingExitType *string // "wireguard" or "openvpn"
 
 	// Client Geo (for geo-routing)
-	LastSeenIP      *net.IP
+	LastSeenIP        *net.IP
 	ClientCountryCode *string
 	ClientCity        *string
 	ClientLatitude    *float64

@@ -161,6 +161,7 @@ type OvpnOverlayTrafficStats struct {
 // We measure on the host-side veth (v0):
 //   - TX bytes on v0 = traffic going TO the VPN (upstream from client perspective)
 //   - RX bytes on v0 = traffic coming FROM the VPN (downstream to client)
+//
 // This is the cumulative counter from /sys/class/net/{interface}/statistics/
 func GetOvpnOverlayTrafficStats(exitID int) (*OvpnOverlayTrafficStats, error) {
 	vethHost, _ := GetOvpnVethNames(exitID)

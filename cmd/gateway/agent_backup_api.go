@@ -29,7 +29,7 @@ import (
 
 // perAgentBackupCache stores backup list + timestamp for one agent.
 type perAgentBackupCache struct {
-	Backups  []interface{}
+	Backups   []interface{}
 	CacheTime time.Time
 }
 

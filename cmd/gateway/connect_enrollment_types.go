@@ -13,7 +13,7 @@ type ConnectEnrollmentToken struct {
 	InterfaceName  string    `json:"interface_name,omitempty"` // Joined from wireguard_interfaces
 	PeerType       string    `json:"peer_type"`
 	TunnelType     string    `json:"tunnel_type"`     // "full" or "split"
-	ServerNetworks string    `json:"server_networks"`  // Comma-separated for split tunnel
+	ServerNetworks string    `json:"server_networks"` // Comma-separated for split tunnel
 	DNSOverride    string    `json:"dns_override"`
 	ExpiresAt      time.Time `json:"expires_at"`
 	MaxUses        int       `json:"max_uses"`
@@ -66,16 +66,16 @@ type ConnectPeerConfig struct {
 
 // ConnectClientCredential tracks JWT credentials for enrolled clients
 type ConnectClientCredential struct {
-	ID         int       `json:"id"`
-	PeerID     int       `json:"peer_id"`
-	JWTSecret  string    `json:"-"` // Never expose
-	Hostname   string    `json:"hostname"`
-	OS         string    `json:"os"`
-	Arch       string    `json:"arch"`
-	EnrolledVia *int     `json:"enrolled_via,omitempty"`
-	IsRevoked  bool      `json:"is_revoked"`
-	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID          int        `json:"id"`
+	PeerID      int        `json:"peer_id"`
+	JWTSecret   string     `json:"-"` // Never expose
+	Hostname    string     `json:"hostname"`
+	OS          string     `json:"os"`
+	Arch        string     `json:"arch"`
+	EnrolledVia *int       `json:"enrolled_via,omitempty"`
+	IsRevoked   bool       `json:"is_revoked"`
+	LastUsedAt  *time.Time `json:"last_used_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
 }
 
 // ConnectRefreshResponse is returned on credential refresh

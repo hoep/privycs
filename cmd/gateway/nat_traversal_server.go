@@ -51,9 +51,9 @@ type pionLogger struct {
 	scope string
 }
 
-func (l *pionLogger) Trace(msg string)                    {}
+func (l *pionLogger) Trace(msg string)                          {}
 func (l *pionLogger) Tracef(format string, args ...interface{}) {}
-func (l *pionLogger) Debug(msg string)                    {}
+func (l *pionLogger) Debug(msg string)                          {}
 func (l *pionLogger) Debugf(format string, args ...interface{}) {}
 func (l *pionLogger) Info(msg string) {
 	plogger.Info("[TURN/%s] %s", l.scope, msg)

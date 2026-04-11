@@ -131,11 +131,11 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 		AgentID:   agentID,
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"dns_entries":            entries,
-			"domain_suffix":          domainSuffix,
-			"domain_suffixes":        domainSuffixes,
+			"dns_entries":             entries,
+			"domain_suffix":           domainSuffix,
+			"domain_suffixes":         domainSuffixes,
 			"global_internal_records": globalRecords,
-			"nginx_ip":               nginxIP,
+			"nginx_ip":                nginxIP,
 		},
 	}
 

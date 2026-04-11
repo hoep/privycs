@@ -27,11 +27,11 @@ type IPSecInterfaceIdentity struct {
 
 // IPSecInterfaceNetwork contains network configuration
 type IPSecInterfaceNetwork struct {
-	ListenPort    int      `json:"listen_port" db:"listen_port"`
-	LocalID       *string  `json:"local_id,omitempty" db:"local_id"`
-	RemoteID      *string  `json:"remote_id,omitempty" db:"remote_id"`
-	LocalAddrs    []string `json:"local_addrs,omitempty" db:"local_addrs"`
-	RemoteAddrs   []string `json:"remote_addrs,omitempty" db:"remote_addrs"`
+	ListenPort  int      `json:"listen_port" db:"listen_port"`
+	LocalID     *string  `json:"local_id,omitempty" db:"local_id"`
+	RemoteID    *string  `json:"remote_id,omitempty" db:"remote_id"`
+	LocalAddrs  []string `json:"local_addrs,omitempty" db:"local_addrs"`
+	RemoteAddrs []string `json:"remote_addrs,omitempty" db:"remote_addrs"`
 	// Address is the server's VPN address in CIDR notation (e.g., "10.100.125.254/24")
 	// Like WireGuard/OpenVPN: defines both the gateway IP and the internal network
 	Address       *string  `json:"address,omitempty" db:"address"`
@@ -42,31 +42,31 @@ type IPSecInterfaceNetwork struct {
 
 // IPSecInterfaceIKE contains IKE/Phase 1 configuration
 type IPSecInterfaceIKE struct {
-	IKEVersion       int      `json:"ike_version" db:"ike_version"`
-	IKEProposals     []string `json:"ike_proposals,omitempty" db:"ike_proposals"`
-	IKELifetime      *string  `json:"ike_lifetime,omitempty" db:"ike_lifetime"`
-	RekeyTime        *string  `json:"rekey_time,omitempty" db:"rekey_time"`
-	DPDDelay         *string  `json:"dpd_delay,omitempty" db:"dpd_delay"`
-	DPDTimeout       *string  `json:"dpd_timeout,omitempty" db:"dpd_timeout"`
-	Fragmentation    *string  `json:"fragmentation,omitempty" db:"fragmentation"`
-	MobIKE           *bool    `json:"mobike,omitempty" db:"mobike"`
-	Encap            *bool    `json:"encap,omitempty" db:"encap"`
-	SendCertRequest  *bool    `json:"send_cert_request,omitempty" db:"send_cert_request"`
-	SendCert         *string  `json:"send_cert,omitempty" db:"send_cert"`
+	IKEVersion      int      `json:"ike_version" db:"ike_version"`
+	IKEProposals    []string `json:"ike_proposals,omitempty" db:"ike_proposals"`
+	IKELifetime     *string  `json:"ike_lifetime,omitempty" db:"ike_lifetime"`
+	RekeyTime       *string  `json:"rekey_time,omitempty" db:"rekey_time"`
+	DPDDelay        *string  `json:"dpd_delay,omitempty" db:"dpd_delay"`
+	DPDTimeout      *string  `json:"dpd_timeout,omitempty" db:"dpd_timeout"`
+	Fragmentation   *string  `json:"fragmentation,omitempty" db:"fragmentation"`
+	MobIKE          *bool    `json:"mobike,omitempty" db:"mobike"`
+	Encap           *bool    `json:"encap,omitempty" db:"encap"`
+	SendCertRequest *bool    `json:"send_cert_request,omitempty" db:"send_cert_request"`
+	SendCert        *string  `json:"send_cert,omitempty" db:"send_cert"`
 }
 
 // IPSecInterfaceESP contains ESP/Phase 2 (Child SA) configuration
 type IPSecInterfaceESP struct {
-	ESPProposals    []string `json:"esp_proposals,omitempty" db:"esp_proposals"`
-	ESPLifetime     *string  `json:"esp_lifetime,omitempty" db:"esp_lifetime"`
-	LocalTS         []string `json:"local_ts,omitempty" db:"local_ts"`
-	RemoteTS        []string `json:"remote_ts,omitempty" db:"remote_ts"`
-	StartAction     *string  `json:"start_action,omitempty" db:"start_action"`
-	CloseAction     *string  `json:"close_action,omitempty" db:"close_action"`
-	DPDAction       *string  `json:"dpd_action,omitempty" db:"dpd_action"`
-	Mode            *string  `json:"mode,omitempty" db:"mode"`
-	ReplayWindow    *int     `json:"replay_window,omitempty" db:"replay_window"`
-	Compress        *bool    `json:"compress,omitempty" db:"compress"`
+	ESPProposals []string `json:"esp_proposals,omitempty" db:"esp_proposals"`
+	ESPLifetime  *string  `json:"esp_lifetime,omitempty" db:"esp_lifetime"`
+	LocalTS      []string `json:"local_ts,omitempty" db:"local_ts"`
+	RemoteTS     []string `json:"remote_ts,omitempty" db:"remote_ts"`
+	StartAction  *string  `json:"start_action,omitempty" db:"start_action"`
+	CloseAction  *string  `json:"close_action,omitempty" db:"close_action"`
+	DPDAction    *string  `json:"dpd_action,omitempty" db:"dpd_action"`
+	Mode         *string  `json:"mode,omitempty" db:"mode"`
+	ReplayWindow *int     `json:"replay_window,omitempty" db:"replay_window"`
+	Compress     *bool    `json:"compress,omitempty" db:"compress"`
 }
 
 // IPSecInterfaceAuth contains authentication configuration
@@ -141,28 +141,28 @@ type IPSecInterface struct {
 
 // IPSecConnection represents an IPSec connection/peer
 type IPSecConnection struct {
-	ID             int       `json:"id" db:"id"`
-	InterfaceID    int       `json:"interface_id" db:"interface_id"`
-	ConnectionName string    `json:"connection_name" db:"connection_name"`
-	RemoteID       *string   `json:"remote_id,omitempty" db:"remote_id"`
-	RemoteAddress  *string   `json:"remote_address,omitempty" db:"remote_address"`
-	LocalTS        []string  `json:"local_ts,omitempty" db:"local_ts"`
-	RemoteTS       []string  `json:"remote_ts,omitempty" db:"remote_ts"`
-	PeerNetworks   []string  `json:"peer_networks,omitempty" db:"peer_networks"`
-	ServerNetworks []string  `json:"server_networks,omitempty" db:"server_networks"`
-	IsConnected    bool      `json:"is_connected" db:"is_connected"`
+	ID             int        `json:"id" db:"id"`
+	InterfaceID    int        `json:"interface_id" db:"interface_id"`
+	ConnectionName string     `json:"connection_name" db:"connection_name"`
+	RemoteID       *string    `json:"remote_id,omitempty" db:"remote_id"`
+	RemoteAddress  *string    `json:"remote_address,omitempty" db:"remote_address"`
+	LocalTS        []string   `json:"local_ts,omitempty" db:"local_ts"`
+	RemoteTS       []string   `json:"remote_ts,omitempty" db:"remote_ts"`
+	PeerNetworks   []string   `json:"peer_networks,omitempty" db:"peer_networks"`
+	ServerNetworks []string   `json:"server_networks,omitempty" db:"server_networks"`
+	IsConnected    bool       `json:"is_connected" db:"is_connected"`
 	ConnectedSince *time.Time `json:"connected_since,omitempty" db:"connected_since"`
-	BytesIn        int64     `json:"bytes_in" db:"bytes_in"`
-	BytesOut       int64     `json:"bytes_out" db:"bytes_out"`
-	PacketsIn      int64     `json:"packets_in" db:"packets_in"`
-	PacketsOut     int64     `json:"packets_out" db:"packets_out"`
-	IKESAState     *string   `json:"ike_sa_state,omitempty" db:"ike_sa_state"`
-	ChildSAState   *string   `json:"child_sa_state,omitempty" db:"child_sa_state"`
+	BytesIn        int64      `json:"bytes_in" db:"bytes_in"`
+	BytesOut       int64      `json:"bytes_out" db:"bytes_out"`
+	PacketsIn      int64      `json:"packets_in" db:"packets_in"`
+	PacketsOut     int64      `json:"packets_out" db:"packets_out"`
+	IKESAState     *string    `json:"ike_sa_state,omitempty" db:"ike_sa_state"`
+	ChildSAState   *string    `json:"child_sa_state,omitempty" db:"child_sa_state"`
 	RekeyTime      *time.Time `json:"rekey_time,omitempty" db:"rekey_time"`
-	UserID         *string   `json:"user_id,omitempty" db:"user_id"`
-	DeviceType     string    `json:"device_type" db:"device_type"`
-	CreatedAt      time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
+	UserID         *string    `json:"user_id,omitempty" db:"user_id"`
+	DeviceType     string     `json:"device_type" db:"device_type"`
+	CreatedAt      time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at"`
 
 	// Computed fields
 	InterfaceName string  `json:"interface_name,omitempty" db:"interface_name"`
@@ -208,22 +208,22 @@ type IPSecCertificateAuthority struct {
 
 // IPSecCertificate represents an IPSec certificate
 type IPSecCertificate struct {
-	ID                 int        `json:"id" db:"id"`
-	CAID               int        `json:"ca_id" db:"ca_id"`
-	CommonName         string     `json:"common_name" db:"common_name"`
-	CertificateType    string     `json:"certificate_type" db:"certificate_type"`
-	SerialNumber       string     `json:"serial_number" db:"serial_number"`
-	SubjectAltNames    []string   `json:"subject_alt_names,omitempty" db:"subject_alt_names"`
-	KeyUsage           []string   `json:"key_usage,omitempty" db:"key_usage"`
-	ExtKeyUsage        []string   `json:"ext_key_usage,omitempty" db:"ext_key_usage"`
-	Certificate        string     `json:"certificate" db:"certificate"`
-	PrivateKeyEncrypted *string   `json:"private_key_encrypted,omitempty" db:"private_key_encrypted"`
-	IssuedAt           time.Time  `json:"issued_at" db:"issued_at"`
-	ExpiresAt          time.Time  `json:"expires_at" db:"expires_at"`
-	RevokedAt          *time.Time `json:"revoked_at,omitempty" db:"revoked_at"`
-	RevocationReason   *string    `json:"revocation_reason,omitempty" db:"revocation_reason"`
-	CreatedAt          time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt          time.Time  `json:"updated_at" db:"updated_at"`
+	ID                  int        `json:"id" db:"id"`
+	CAID                int        `json:"ca_id" db:"ca_id"`
+	CommonName          string     `json:"common_name" db:"common_name"`
+	CertificateType     string     `json:"certificate_type" db:"certificate_type"`
+	SerialNumber        string     `json:"serial_number" db:"serial_number"`
+	SubjectAltNames     []string   `json:"subject_alt_names,omitempty" db:"subject_alt_names"`
+	KeyUsage            []string   `json:"key_usage,omitempty" db:"key_usage"`
+	ExtKeyUsage         []string   `json:"ext_key_usage,omitempty" db:"ext_key_usage"`
+	Certificate         string     `json:"certificate" db:"certificate"`
+	PrivateKeyEncrypted *string    `json:"private_key_encrypted,omitempty" db:"private_key_encrypted"`
+	IssuedAt            time.Time  `json:"issued_at" db:"issued_at"`
+	ExpiresAt           time.Time  `json:"expires_at" db:"expires_at"`
+	RevokedAt           *time.Time `json:"revoked_at,omitempty" db:"revoked_at"`
+	RevocationReason    *string    `json:"revocation_reason,omitempty" db:"revocation_reason"`
+	CreatedAt           time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at" db:"updated_at"`
 
 	// Computed fields
 	CAName string `json:"ca_name,omitempty" db:"ca_name"`
@@ -328,12 +328,12 @@ type CreateIPSecInterfaceRequest struct {
 	RemoteTS     []string `json:"remote_ts,omitempty"`
 
 	// Authentication
-	AuthMethod       string  `json:"auth_method" validate:"required,oneof=pubkey psk eap eap-tls eap-mschapv2"`
-	CAID             *int    `json:"ca_id,omitempty"`
-	LocalCertID      *int    `json:"local_cert_id,omitempty"`
-	PSK              *string `json:"psk,omitempty"`
-	EAPIdentity      *string `json:"eap_identity,omitempty"`
-	EAPMethod        *string `json:"eap_method,omitempty"`
+	AuthMethod  string  `json:"auth_method" validate:"required,oneof=pubkey psk eap eap-tls eap-mschapv2"`
+	CAID        *int    `json:"ca_id,omitempty"`
+	LocalCertID *int    `json:"local_cert_id,omitempty"`
+	PSK         *string `json:"psk,omitempty"`
+	EAPIdentity *string `json:"eap_identity,omitempty"`
+	EAPMethod   *string `json:"eap_method,omitempty"`
 
 	// IKE Options
 	MobIKE *bool `json:"mobike,omitempty"`
@@ -418,20 +418,20 @@ type UpdateIPSecConnectionRequest struct {
 
 // CreateIPSecOverlayProviderRequest is the API request for creating an overlay provider
 type CreateIPSecOverlayProviderRequest struct {
-	AgentID      string   `json:"agent_id" validate:"required"`
-	Name         string   `json:"name" validate:"required,min=1,max=100"`
-	ProviderType string   `json:"provider_type" validate:"required,oneof=mullvad nordvpn custom"`
-	Description  *string  `json:"description,omitempty"`
-	AuthMethod   string   `json:"auth_method" validate:"required,oneof=psk certificate eap"`
-	Username     *string  `json:"username,omitempty"`
-	Password     *string  `json:"password,omitempty"`
-	PSK          *string  `json:"psk,omitempty"`
-	Certificate  *string  `json:"certificate,omitempty"`
-	PrivateKey   *string  `json:"private_key,omitempty"`
-	CACertificate *string `json:"ca_certificate,omitempty"`
-	IKEProposals []string `json:"ike_proposals,omitempty"`
-	ESPProposals []string `json:"esp_proposals,omitempty"`
-	Enabled      bool     `json:"enabled"`
+	AgentID       string   `json:"agent_id" validate:"required"`
+	Name          string   `json:"name" validate:"required,min=1,max=100"`
+	ProviderType  string   `json:"provider_type" validate:"required,oneof=mullvad nordvpn custom"`
+	Description   *string  `json:"description,omitempty"`
+	AuthMethod    string   `json:"auth_method" validate:"required,oneof=psk certificate eap"`
+	Username      *string  `json:"username,omitempty"`
+	Password      *string  `json:"password,omitempty"`
+	PSK           *string  `json:"psk,omitempty"`
+	Certificate   *string  `json:"certificate,omitempty"`
+	PrivateKey    *string  `json:"private_key,omitempty"`
+	CACertificate *string  `json:"ca_certificate,omitempty"`
+	IKEProposals  []string `json:"ike_proposals,omitempty"`
+	ESPProposals  []string `json:"esp_proposals,omitempty"`
+	Enabled       bool     `json:"enabled"`
 }
 
 // CreateIPSecOverlayExitRequest is the API request for creating an overlay exit
@@ -506,25 +506,25 @@ type IPSecInterfaceResponse struct {
 
 // IPSecConnectionResponse is the API response for an IPSec connection
 type IPSecConnectionResponse struct {
-	ID             int        `json:"id"`
-	InterfaceID    int        `json:"interface_id"`
-	InterfaceName  string     `json:"interface_name,omitempty"`
-	ConnectionName string     `json:"connection_name"`
-	RemoteID       *string    `json:"remote_id,omitempty"`
-	RemoteAddress  *string    `json:"remote_address,omitempty"`
-	LocalTS        []string   `json:"local_ts,omitempty"`
-	RemoteTS       []string   `json:"remote_ts,omitempty"`
-	PeerNetworks   []string   `json:"peer_networks,omitempty"`
-	ServerNetworks []string   `json:"server_networks,omitempty"`
-	IsConnected    bool       `json:"is_connected"`
-	ConnectedSince *time.Time `json:"connected_since,omitempty"`
-	BytesIn        int64      `json:"bytes_in"`
-	BytesOut       int64      `json:"bytes_out"`
-	IKESAState     *string    `json:"ike_sa_state,omitempty"`
-	ChildSAState   *string    `json:"child_sa_state,omitempty"`
-	UserID         *string    `json:"user_id,omitempty"`
-	DeviceType     string     `json:"device_type"`
-	VirtualIP      *string    `json:"virtual_ip,omitempty"`
+	ID             int         `json:"id"`
+	InterfaceID    int         `json:"interface_id"`
+	InterfaceName  string      `json:"interface_name,omitempty"`
+	ConnectionName string      `json:"connection_name"`
+	RemoteID       *string     `json:"remote_id,omitempty"`
+	RemoteAddress  *string     `json:"remote_address,omitempty"`
+	LocalTS        []string    `json:"local_ts,omitempty"`
+	RemoteTS       []string    `json:"remote_ts,omitempty"`
+	PeerNetworks   []string    `json:"peer_networks,omitempty"`
+	ServerNetworks []string    `json:"server_networks,omitempty"`
+	IsConnected    bool        `json:"is_connected"`
+	ConnectedSince *time.Time  `json:"connected_since,omitempty"`
+	BytesIn        int64       `json:"bytes_in"`
+	BytesOut       int64       `json:"bytes_out"`
+	IKESAState     *string     `json:"ike_sa_state,omitempty"`
+	ChildSAState   *string     `json:"child_sa_state,omitempty"`
+	UserID         *string     `json:"user_id,omitempty"`
+	DeviceType     string      `json:"device_type"`
+	VirtualIP      *string     `json:"virtual_ip,omitempty"`
 	InterfaceRole  string      `json:"interface_role,omitempty"`
 	MtuWarning     interface{} `json:"mtu_warning"`
 	CreatedAt      time.Time   `json:"created_at"`
@@ -637,20 +637,20 @@ type IPSecAgentResponse struct {
 
 // IPSecConnectionConfig represents the configuration to send to the agent
 type IPSecConnectionConfig struct {
-	Name           string            `json:"name"`
-	Version        int               `json:"version"`
-	LocalAddrs     []string          `json:"local_addrs,omitempty"`
-	RemoteAddrs    []string          `json:"remote_addrs,omitempty"`
-	LocalID        string            `json:"local_id,omitempty"`
-	RemoteID       string            `json:"remote_id,omitempty"`
-	LocalAuth      IPSecAuthConfig   `json:"local_auth"`
-	RemoteAuth     IPSecAuthConfig   `json:"remote_auth"`
-	Children       []IPSecChildConfig `json:"children"`
-	Proposals      []string          `json:"proposals,omitempty"`
-	Rekey          int               `json:"rekey,omitempty"`
-	DPDDelay       int               `json:"dpd_delay,omitempty"`
-	DPDTimeout     int               `json:"dpd_timeout,omitempty"`
-	Pools          []string          `json:"pools,omitempty"`
+	Name        string             `json:"name"`
+	Version     int                `json:"version"`
+	LocalAddrs  []string           `json:"local_addrs,omitempty"`
+	RemoteAddrs []string           `json:"remote_addrs,omitempty"`
+	LocalID     string             `json:"local_id,omitempty"`
+	RemoteID    string             `json:"remote_id,omitempty"`
+	LocalAuth   IPSecAuthConfig    `json:"local_auth"`
+	RemoteAuth  IPSecAuthConfig    `json:"remote_auth"`
+	Children    []IPSecChildConfig `json:"children"`
+	Proposals   []string           `json:"proposals,omitempty"`
+	Rekey       int                `json:"rekey,omitempty"`
+	DPDDelay    int                `json:"dpd_delay,omitempty"`
+	DPDTimeout  int                `json:"dpd_timeout,omitempty"`
+	Pools       []string           `json:"pools,omitempty"`
 }
 
 // IPSecAuthConfig represents authentication configuration
@@ -664,12 +664,12 @@ type IPSecAuthConfig struct {
 
 // IPSecChildConfig represents a child SA configuration
 type IPSecChildConfig struct {
-	Name        string   `json:"name"`
-	LocalTS     []string `json:"local_ts,omitempty"`
-	RemoteTS    []string `json:"remote_ts,omitempty"`
+	Name         string   `json:"name"`
+	LocalTS      []string `json:"local_ts,omitempty"`
+	RemoteTS     []string `json:"remote_ts,omitempty"`
 	ESPProposals []string `json:"esp_proposals,omitempty"`
-	StartAction string   `json:"start_action,omitempty"`
-	CloseAction string   `json:"close_action,omitempty"`
-	DPDAction   string   `json:"dpd_action,omitempty"`
-	Mode        string   `json:"mode,omitempty"`
+	StartAction  string   `json:"start_action,omitempty"`
+	CloseAction  string   `json:"close_action,omitempty"`
+	DPDAction    string   `json:"dpd_action,omitempty"`
+	Mode         string   `json:"mode,omitempty"`
 }

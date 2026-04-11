@@ -41,17 +41,17 @@ type NotificationThresholds struct {
 	VPNPacketLossThresholdPercent   int `json:"vpn_packet_loss_threshold_percent"`
 
 	// Certificate thresholds
-	CertWarningDays       int `json:"cert_warning_days"`
-	CertCriticalDays      int `json:"cert_critical_days"`
+	CertWarningDays        int `json:"cert_warning_days"`
+	CertCriticalDays       int `json:"cert_critical_days"`
 	CertCheckIntervalHours int `json:"cert_check_interval_hours"`
 
 	// System resource thresholds
-	CPUWarningThresholdPercent      int `json:"cpu_warning_threshold_percent"`
-	CPUCriticalThresholdPercent     int `json:"cpu_critical_threshold_percent"`
-	MemoryWarningThresholdPercent   int `json:"memory_warning_threshold_percent"`
-	MemoryCriticalThresholdPercent  int `json:"memory_critical_threshold_percent"`
-	DiskWarningThresholdPercent     int `json:"disk_warning_threshold_percent"`
-	DiskCriticalThresholdPercent    int `json:"disk_critical_threshold_percent"`
+	CPUWarningThresholdPercent     int `json:"cpu_warning_threshold_percent"`
+	CPUCriticalThresholdPercent    int `json:"cpu_critical_threshold_percent"`
+	MemoryWarningThresholdPercent  int `json:"memory_warning_threshold_percent"`
+	MemoryCriticalThresholdPercent int `json:"memory_critical_threshold_percent"`
+	DiskWarningThresholdPercent    int `json:"disk_warning_threshold_percent"`
+	DiskCriticalThresholdPercent   int `json:"disk_critical_threshold_percent"`
 
 	// Security thresholds
 	BruteForceAttemptThreshold int `json:"brute_force_attempt_threshold"`
@@ -76,21 +76,21 @@ type NotificationThresholds struct {
 
 // EventTypeOverride defines per-event-type settings
 type EventTypeOverride struct {
-	Enabled         *bool `json:"enabled,omitempty"`
-	CooldownMinutes *int  `json:"cooldown_minutes,omitempty"`
+	Enabled         *bool   `json:"enabled,omitempty"`
+	CooldownMinutes *int    `json:"cooldown_minutes,omitempty"`
 	MinSeverity     *string `json:"min_severity,omitempty"`
 }
 
 // FlappingState tracks state changes for flapping detection
 type FlappingState struct {
-	SourceID             string
-	SourceType           string
-	EventType            string
-	StateChanges         int
-	FirstChangeAt        time.Time
-	LastChangeAt         time.Time
-	IsFlapping           bool
-	FlapSuppressedUntil  *time.Time
+	SourceID            string
+	SourceType          string
+	EventType           string
+	StateChanges        int
+	FirstChangeAt       time.Time
+	LastChangeAt        time.Time
+	IsFlapping          bool
+	FlapSuppressedUntil *time.Time
 }
 
 // NotificationThresholdService handles threshold configuration CRUD
@@ -98,9 +98,9 @@ type NotificationThresholdService struct {
 	getDB func() *sql.DB
 
 	// Cache for threshold configs (reduces DB queries)
-	cache      map[string]*NotificationThresholds
-	cacheMutex sync.RWMutex
-	cacheExpiry time.Duration
+	cache         map[string]*NotificationThresholds
+	cacheMutex    sync.RWMutex
+	cacheExpiry   time.Duration
 	lastCacheTime map[string]time.Time
 }
 
@@ -581,15 +581,15 @@ func (f *FlappingDetector) ClearFlappingState(ctx context.Context, userID, sourc
 // ToHealthMonitorConfig converts NotificationThresholds to HealthMonitorConfig
 func (t *NotificationThresholds) ToHealthMonitorConfig() HealthMonitorConfig {
 	return HealthMonitorConfig{
-		VPNMetricsCheckInterval:    30 * time.Second, // Fixed check interval
-		VPNMetricsStaleThreshold:   time.Duration(t.VPNMetricsStaleThresholdSeconds) * time.Second,
-		AgentCheckInterval:         30 * time.Second, // Fixed check interval
-		AgentStaleThreshold:        time.Duration(t.AgentDisconnectThresholdSeconds) * time.Second,
-		CertCheckInterval:          time.Duration(t.CertCheckIntervalHours) * time.Hour,
-		CertWarningDays:            t.CertWarningDays,
-		ResourceCheckInterval:      60 * time.Second, // Fixed check interval
-		CPUWarningThreshold:        float64(t.CPUWarningThresholdPercent),
-		MemoryWarningThreshold:     float64(t.MemoryWarningThresholdPercent),
-		DiskWarningThreshold:       float64(t.DiskWarningThresholdPercent),
+		VPNMetricsCheckInterval:  30 * time.Second, // Fixed check interval
+		VPNMetricsStaleThreshold: time.Duration(t.VPNMetricsStaleThresholdSeconds) * time.Second,
+		AgentCheckInterval:       30 * time.Second, // Fixed check interval
+		AgentStaleThreshold:      time.Duration(t.AgentDisconnectThresholdSeconds) * time.Second,
+		CertCheckInterval:        time.Duration(t.CertCheckIntervalHours) * time.Hour,
+		CertWarningDays:          t.CertWarningDays,
+		ResourceCheckInterval:    60 * time.Second, // Fixed check interval
+		CPUWarningThreshold:      float64(t.CPUWarningThresholdPercent),
+		MemoryWarningThreshold:   float64(t.MemoryWarningThresholdPercent),
+		DiskWarningThreshold:     float64(t.DiskWarningThresholdPercent),
 	}
 }

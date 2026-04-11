@@ -396,17 +396,17 @@ func (g *Gateway) activateShieldProviderLinkInternal(ctx context.Context, linkID
 
 	// Get link details
 	var link struct {
-		ShieldAgentID       string
-		ShieldClientSubnet  string
-		ProviderType        string
-		ProviderNamespace   string
-		ProviderVethHost    string
-		ProviderVethNs      string
-		ProviderVethHostIP  string
-		ProviderVethNsIP    string
+		ShieldAgentID        string
+		ShieldClientSubnet   string
+		ProviderType         string
+		ProviderNamespace    string
+		ProviderVethHost     string
+		ProviderVethNs       string
+		ProviderVethHostIP   string
+		ProviderVethNsIP     string
 		ProviderTunnelDevice string
-		RoutingTableBase    int
-		RoutingPriority     int
+		RoutingTableBase     int
+		RoutingPriority      int
 	}
 
 	err := db.QueryRowContext(ctx, `
@@ -433,18 +433,18 @@ func (g *Gateway) activateShieldProviderLinkInternal(ctx context.Context, linkID
 	// Send activation command to agent
 	requestID := uuid.New().String()
 	result, err := g.SendCommandAndWait(link.ShieldAgentID, "shield_provider_link_activate", map[string]interface{}{
-		"link_id":               linkID,
-		"request_id":            requestID,
-		"shield_client_subnet":  link.ShieldClientSubnet,
-		"provider_type":         link.ProviderType,
-		"provider_namespace":    link.ProviderNamespace,
-		"provider_veth_host":    link.ProviderVethHost,
-		"provider_veth_ns":      link.ProviderVethNs,
-		"provider_veth_host_ip": link.ProviderVethHostIP,
-		"provider_veth_ns_ip":   link.ProviderVethNsIP,
+		"link_id":                linkID,
+		"request_id":             requestID,
+		"shield_client_subnet":   link.ShieldClientSubnet,
+		"provider_type":          link.ProviderType,
+		"provider_namespace":     link.ProviderNamespace,
+		"provider_veth_host":     link.ProviderVethHost,
+		"provider_veth_ns":       link.ProviderVethNs,
+		"provider_veth_host_ip":  link.ProviderVethHostIP,
+		"provider_veth_ns_ip":    link.ProviderVethNsIP,
 		"provider_tunnel_device": link.ProviderTunnelDevice,
-		"routing_table_base":    link.RoutingTableBase,
-		"routing_priority":      link.RoutingPriority,
+		"routing_table_base":     link.RoutingTableBase,
+		"routing_priority":       link.RoutingPriority,
 	}, 60*time.Second)
 
 	if err != nil {

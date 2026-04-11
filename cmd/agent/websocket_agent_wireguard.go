@@ -13,6 +13,19 @@ import (
 // ============================================================================
 // WEBSOCKET AGENT COMMANDS - WIREGUARD INTERFACE MANAGEMENT
 // ============================================================================
+
+// getInterfaceNameFromArgs extracts interface name from command arguments.
+// Accepts both "interface" (legacy/internal) and "interface_name" (unified VPN API).
+func getInterfaceNameFromArgs(args map[string]interface{}) string {
+	if name, ok := args["interface"].(string); ok && name != "" {
+		return name
+	}
+	if name, ok := args["interface_name"].(string); ok && name != "" {
+		return name
+	}
+	return ""
+}
+
 //
 // This file implements WireGuard-specific interface management commands
 // received from the gateway via WebSocket.
@@ -47,7 +60,7 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 
-	interfaceName, _ := args["interface"].(string)
+	interfaceName := getInterfaceNameFromArgs(args)
 	configContent, _ := args["config"].(string)
 
 	if interfaceName == "" {
@@ -75,6 +88,12 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 
+	// SAFETY: Backup existing config before overwriting.
+	// If the new config is broken (missing peers, missing PrivateKey),
+	// we can restore from backup.
+	backupPath := configPath + ".pre-update"
+	_ = execCommand("cp", "-f", configPath, backupPath).Run()
+
 	// Stop interface if running - ensure full cleanup
 	// Validate command and arguments
 	if err := security.ValidateCommand("wg-quick"); err != nil {
@@ -91,7 +110,7 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 	cmd := execCommand("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	_ = cmd.Run()                                // Ignore errors if interface not running
+	_ = cmd.Run()                               // Ignore errors if interface not running
 
 	// Additional cleanup: remove interface link if still exists
 	// This handles cases where wg-quick down didn't fully clean up
@@ -99,22 +118,19 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 	cleanupCmd := execCommand("ip", "link", "delete", interfaceName)
 	_ = cleanupCmd.Run() // Ignore errors - interface might not exist
 
-	// Write new config with correct permissions (0600, root:root)
-	if err := os.WriteFile(configPath, []byte(configContent), 0600); err != nil {
+	// Write new config via sudo tee (agent runs as privycs, config owned by root)
+	// Using execCommand() which auto-prepends sudo
+	writeCmd := execCommand("tee", configPath)
+	writeCmd.Stdin = strings.NewReader(configContent)
+	writeCmd.Stdout = nil // suppress tee stdout echo
+	if output, err := writeCmd.CombinedOutput(); err != nil {
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to write config: %v", err),
+			Error:   fmt.Sprintf("failed to write config: %v (%s)", err, string(output)),
 		}
 	}
-
-	// Set ownership to root:root (UID=0, GID=0)
-	// WireGuard configs must be owned by root for security
-	if err := os.Chown(configPath, 0, 0); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to set config ownership to root: %v", err),
-		}
-	}
+	// Set permissions to 0600 (root-only read/write, required by wg-quick)
+	_ = execCommand("chmod", "600", configPath).Run()
 
 	// Start interface with new config
 	// Validate command and arguments
@@ -134,11 +150,24 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 	cmd = execCommand("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	output, err := cmd.CombinedOutput()
 	if err != nil {
+		// ROLLBACK: Restore backup config and try to bring interface back up
+		logger.Error("Failed to start interface %s with new config: %v - %s", interfaceName, err, string(output))
+		logger.Info("Attempting rollback to pre-update config for %s", interfaceName)
+		_ = execCommand("cp", "-f", backupPath, configPath).Run()
+		rollbackCmd := execCommand("wg-quick", "up", interfaceName)
+		if rollbackOut, rollbackErr := rollbackCmd.CombinedOutput(); rollbackErr != nil {
+			logger.Error("Rollback also failed for %s: %v - %s", interfaceName, rollbackErr, string(rollbackOut))
+		} else {
+			logger.Info("Rollback successful — %s restored to previous config", interfaceName)
+		}
 		return &CommandResult{
 			Success: false,
-			Error:   fmt.Sprintf("failed to start interface: %v - %s", err, string(output)),
+			Error:   fmt.Sprintf("failed to start interface with new config (rolled back): %v - %s", err, string(output)),
 		}
 	}
+
+	// Cleanup backup on success
+	_ = execCommand("rm", "-f", backupPath).Run()
 
 	return &CommandResult{
 		Success: true,
@@ -160,7 +189,7 @@ func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandR
 		}
 	}
 
-	interfaceName, _ := args["interface"].(string)
+	interfaceName := getInterfaceNameFromArgs(args)
 	publicKey, _ := args["public_key"].(string)
 	allowedIPs, _ := args["allowed_ips"].(string)
 	endpoint, _ := args["endpoint"].(string)
@@ -230,7 +259,7 @@ func (w *WebSocketAgent) addWireguardPeer(args map[string]interface{}) *CommandR
 
 // removeWireguardPeer removes a peer from WireGuard interface
 func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *CommandResult {
-	interfaceName, _ := args["interface"].(string)
+	interfaceName := getInterfaceNameFromArgs(args)
 	publicKey, _ := args["public_key"].(string)
 
 	if interfaceName == "" || publicKey == "" {
@@ -325,7 +354,7 @@ func (w *WebSocketAgent) removeWireguardPeer(args map[string]interface{}) *Comma
 
 // restartWireguardInterface restarts a WireGuard interface
 func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) *CommandResult {
-	interfaceName, _ := args["interface"].(string)
+	interfaceName := getInterfaceNameFromArgs(args)
 
 	if interfaceName == "" {
 		return &CommandResult{
@@ -358,7 +387,7 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 		}
 	}
 	cmd := execCommand("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	_ = cmd.Run()                                // Ignore error - interface might already be down
+	_ = cmd.Run()                               // Ignore error - interface might already be down
 
 	// Wait a moment to ensure clean shutdown
 	time.Sleep(500 * time.Millisecond)
@@ -395,7 +424,7 @@ func (w *WebSocketAgent) restartWireguardInterface(args map[string]interface{}) 
 
 // startWireguardInterface starts a WireGuard interface
 func (w *WebSocketAgent) startWireguardInterface(args map[string]interface{}) *CommandResult {
-	interfaceName, _ := args["interface"].(string)
+	interfaceName := getInterfaceNameFromArgs(args)
 
 	if interfaceName == "" {
 		return &CommandResult{
@@ -443,7 +472,7 @@ func (w *WebSocketAgent) startWireguardInterface(args map[string]interface{}) *C
 
 // stopWireguardInterface stops a WireGuard interface
 func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *CommandResult {
-	interfaceName, _ := args["interface"].(string)
+	interfaceName := getInterfaceNameFromArgs(args)
 
 	if interfaceName == "" {
 		return &CommandResult{
@@ -491,7 +520,7 @@ func (w *WebSocketAgent) stopWireguardInterface(args map[string]interface{}) *Co
 
 // deleteWireguardInterface stops and removes a WireGuard interface including its config file
 func (w *WebSocketAgent) deleteWireguardInterface(args map[string]interface{}) *CommandResult {
-	interfaceName, _ := args["interface"].(string)
+	interfaceName := getInterfaceNameFromArgs(args)
 
 	if interfaceName == "" {
 		return &CommandResult{
@@ -523,7 +552,7 @@ func (w *WebSocketAgent) deleteWireguardInterface(args map[string]interface{}) *
 		}
 	}
 	cmd := execCommand("wg-quick", downArgs...) // #nosec G204 -- arguments validated
-	_ = cmd.Run()                                // Ignore error - interface might already be down
+	_ = cmd.Run()                               // Ignore error - interface might already be down
 
 	// Remove config file
 	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
@@ -536,7 +565,7 @@ func (w *WebSocketAgent) deleteWireguardInterface(args map[string]interface{}) *
 
 	// Also disable systemd service if it exists
 	disableCmd := execCommand("systemctl", "disable", fmt.Sprintf("wg-quick@%s", interfaceName)) // #nosec G204
-	_ = disableCmd.Run()                                                                          // Ignore error if service doesn't exist
+	_ = disableCmd.Run()                                                                         // Ignore error if service doesn't exist
 
 	return &CommandResult{
 		Success: true,

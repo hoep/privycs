@@ -51,7 +51,7 @@ type AgentConfig struct {
 	OverlayHealthCheckInterval string `json:"overlay_health_check_interval"` // Initial fallback, runtime value from Gateway
 	GatewayURL                 string `json:"gateway_url"`
 	EnrollmentToken            string `json:"enrollment_token,omitempty"` // One-time enrollment token (cleared after enrollment)
-	JWTToken                   string `json:"jwt_token,omitempty"`       // Permanent JWT token (set after enrollment)
+	JWTToken                   string `json:"jwt_token,omitempty"`        // Permanent JWT token (set after enrollment)
 	// NOTE: Runtime intervals (CrowdSec, Firewall, OverlayHealth) are sent by Gateway via WebSocket
 }
 
@@ -77,8 +77,8 @@ type LoggingConf struct {
 	Level               string `json:"level"`
 	Format              string `json:"format"`
 	EnableDebug         bool   `json:"enable_debug"`
-	RemoteLogLevel      string `json:"remote_log_level"`       // Log level for DB storage: DEBUG, INFO, WARNING, ERROR
-	EnableRemoteLogging bool   `json:"enable_remote_logging"`  // Enable/disable sending logs to Gateway/DB
+	RemoteLogLevel      string `json:"remote_log_level"`      // Log level for DB storage: DEBUG, INFO, WARNING, ERROR
+	EnableRemoteLogging bool   `json:"enable_remote_logging"` // Enable/disable sending logs to Gateway/DB
 }
 
 type SecurityConf struct {

@@ -19,8 +19,8 @@ import (
 
 // DNSConfiguration represents the DNS configuration for an Agent/Site
 type DNSConfiguration struct {
-	ID        int    `json:"id"`
-	AgentID   string `json:"agent_id" validate:"required"`
+	ID      int    `json:"id"`
+	AgentID string `json:"agent_id" validate:"required"`
 
 	// Upstream DNS Servers (site-specific)
 	UpstreamServers []string `json:"upstream_servers" validate:"required,min=1,dive,ip"`
@@ -50,17 +50,17 @@ type DNSConfiguration struct {
 	BindMode              string `json:"bind_mode" validate:"oneof=all localhost veth"`
 
 	// Status
-	IsActive      bool    `json:"is_active"`
-	SyncStatus    string  `json:"sync_status"` // pending, syncing, synced, failed
+	IsActive      bool       `json:"is_active"`
+	SyncStatus    string     `json:"sync_status"` // pending, syncing, synced, failed
 	LastSyncAt    *time.Time `json:"last_sync_at,omitempty"`
-	LastSyncError *string `json:"last_sync_error,omitempty"`
-	ConfigVersion int     `json:"config_version"`
+	LastSyncError *string    `json:"last_sync_error,omitempty"`
+	ConfigVersion int        `json:"config_version"`
 
 	// Audit
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
-	CreatedBy *string    `json:"created_by,omitempty"`
-	UpdatedBy *string    `json:"updated_by,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	CreatedBy *string   `json:"created_by,omitempty"`
+	UpdatedBy *string   `json:"updated_by,omitempty"`
 }
 
 // DNSZone represents a custom DNS zone with its records
@@ -71,7 +71,7 @@ type DNSZone struct {
 
 // DNSRecord represents a DNS record within a zone
 type DNSRecord struct {
-	Name  string `json:"name" validate:"required"`           // "@" for zone root, or subdomain
+	Name  string `json:"name" validate:"required"` // "@" for zone root, or subdomain
 	Type  string `json:"type" validate:"required,oneof=A AAAA CNAME MX TXT NS PTR SRV"`
 	Value string `json:"value" validate:"required"`
 	TTL   int    `json:"ttl,omitempty" validate:"min=0,max=604800"` // Max 7 days
@@ -136,12 +136,12 @@ type DomainQueryCount struct {
 
 // DNSConfigAudit represents an audit log entry for DNS configuration changes
 type DNSConfigAudit struct {
-	ID        int    `json:"id"`
-	AgentID   string `json:"agent_id"`
-	ConfigID  *int   `json:"config_id,omitempty"`
+	ID       int    `json:"id"`
+	AgentID  string `json:"agent_id"`
+	ConfigID *int   `json:"config_id,omitempty"`
 
 	// Change Details
-	Action    string `json:"action"` // created, updated, deleted, synced, sync_failed
+	Action string `json:"action"` // created, updated, deleted, synced, sync_failed
 
 	// State (for updates)
 	OldValues json.RawMessage `json:"old_values,omitempty"`
@@ -220,11 +220,11 @@ type DNSSyncRequest struct {
 
 // DNSSyncResponse represents the response for DNS config sync
 type DNSSyncResponse struct {
-	Success      bool   `json:"success"`
-	SyncStatus   string `json:"sync_status"`
-	ConfigVersion int   `json:"config_version"`
-	Message      string `json:"message,omitempty"`
-	Error        string `json:"error,omitempty"`
+	Success       bool   `json:"success"`
+	SyncStatus    string `json:"sync_status"`
+	ConfigVersion int    `json:"config_version"`
+	Message       string `json:"message,omitempty"`
+	Error         string `json:"error,omitempty"`
 }
 
 // =============================================================================

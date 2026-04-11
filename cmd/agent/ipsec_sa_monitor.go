@@ -47,9 +47,9 @@ type ipsecSAState struct {
 
 // pendingDisconnect tracks consecutive poll misses for a disappeared SA
 type pendingDisconnect struct {
-	MissCount int    // Number of consecutive polls where SA was not seen
-	VIP       string // IPv4 VIP when the SA disappeared
-	VIPv6     string // IPv6 VIP when the SA disappeared
+	MissCount int           // Number of consecutive polls where SA was not seen
+	VIP       string        // IPv4 VIP when the SA disappeared
+	VIPv6     string        // IPv6 VIP when the SA disappeared
 	SA        *ipsecSAState // Full SA state snapshot for disconnect event
 }
 
@@ -57,7 +57,7 @@ type pendingDisconnect struct {
 type ipsecSAMonitor struct {
 	agent              *WebSocketAgent
 	known              map[string]*ipsecSAState      // key: "connectionName:remoteID"
-	pendingDisconnects map[string]*pendingDisconnect  // key: same as known; debounce timers for disconnect events
+	pendingDisconnects map[string]*pendingDisconnect // key: same as known; debounce timers for disconnect events
 	mu                 sync.Mutex
 	stopCh             chan struct{}
 	running            bool

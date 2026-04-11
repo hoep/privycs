@@ -46,11 +46,11 @@ type ConfigGenerationData struct {
 	ServerPort    int
 
 	// Decrypted certificates and keys
-	CACertPEM         string
-	ClientCertPEM     string
-	ClientKeyPEM      string
-	TLSAuthKey        string
-	TLSCryptKey       string
+	CACertPEM     string
+	ClientCertPEM string
+	ClientKeyPEM  string
+	TLSAuthKey    string
+	TLSCryptKey   string
 
 	// DNS servers (from agent_configurations)
 	DNSServers []string

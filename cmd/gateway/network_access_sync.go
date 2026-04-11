@@ -29,12 +29,12 @@ import (
 
 // NetworkAccessSyncRule represents a per-client enforcement rule
 type NetworkAccessSyncRule struct {
-	SourceIP        string                    `json:"source_ip"`
-	Protocol        string                    `json:"protocol"`
-	UserID          string                    `json:"user_id"`
-	UserName        string                    `json:"user_name"`
-	PeerName        string                    `json:"peer_name"`
-	AllowedNetworks []NetworkAccessSyncEntry  `json:"allowed_networks"`
+	SourceIP        string                   `json:"source_ip"`
+	Protocol        string                   `json:"protocol"`
+	UserID          string                   `json:"user_id"`
+	UserName        string                   `json:"user_name"`
+	PeerName        string                   `json:"peer_name"`
+	AllowedNetworks []NetworkAccessSyncEntry `json:"allowed_networks"`
 }
 
 // NetworkAccessSyncEntry represents a single allowed network destination

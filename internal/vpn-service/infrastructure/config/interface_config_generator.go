@@ -54,8 +54,10 @@ func (g *InterfaceConfigGenerator) validateInterfaceBasics(iface *entities.VPNIn
 	if err := entities.ValidateInterfaceMode(iface.Mode); err != nil {
 		return fmt.Errorf("invalid interface mode: %w", err)
 	}
-	hasEndpoints := false // Will be determined by peers
-	if err := entities.ValidateRoleModeCombination(iface.Role, iface.Mode, iface.Config.ListenPort, hasEndpoints); err != nil {
+	// Peer validation (hasEndpoints) is handled by the API handler during Create.
+	// The config generator only builds the [Interface] block — peers are appended
+	// separately. Pass hasEndpoints=true to skip the peer-count check here.
+	if err := entities.ValidateRoleModeCombination(iface.Role, iface.Mode, iface.Config.ListenPort, true); err != nil {
 		return fmt.Errorf("invalid Role×Mode combination: %w", err)
 	}
 	return nil

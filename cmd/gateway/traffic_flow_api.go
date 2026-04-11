@@ -67,7 +67,6 @@ func (h *TrafficFlowAPIHandler) selectTable(since time.Time) string {
 	}
 }
 
-
 func (h *TrafficFlowAPIHandler) parseTimeRange(r *http.Request) (time.Time, time.Time) {
 	now := time.Now()
 	sinceStr := r.URL.Query().Get("since")
@@ -304,10 +303,10 @@ func (h *TrafficFlowAPIHandler) handleTopSources(w http.ResponseWriter, r *http.
 			continue
 		}
 		sources = append(sources, map[string]interface{}{
-			"src_ip":    srcIP,
-			"flows":     totalFlows,
-			"rx_bytes":  totalRx,
-			"tx_bytes":  totalTx,
+			"src_ip":   srcIP,
+			"flows":    totalFlows,
+			"rx_bytes": totalRx,
+			"tx_bytes": totalTx,
 		})
 	}
 	if sources == nil {

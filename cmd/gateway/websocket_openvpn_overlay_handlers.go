@@ -223,15 +223,15 @@ func (g *Gateway) handleOvpnOverlaySync(agent *AgentConnection, msg GatewayMessa
 // handleOvpnOverlayActivated processes exit activation confirmation from agent
 func (g *Gateway) handleOvpnOverlayActivated(agent *AgentConnection, msg GatewayMessage) {
 	var activateResult struct {
-		ExitID       int    `json:"exit_id"`
-		ExitName     string `json:"exit_name"`
-		Success      bool   `json:"success"`
-		Namespace    string `json:"namespace,omitempty"`
-		VethHost     string `json:"veth_host,omitempty"`
-		VethNs       string `json:"veth_namespace,omitempty"`
-		VethSubnet   string `json:"veth_subnet,omitempty"`
-		TunnelIP     string `json:"tunnel_ip,omitempty"`
-		Error        string `json:"error,omitempty"`
+		ExitID     int    `json:"exit_id"`
+		ExitName   string `json:"exit_name"`
+		Success    bool   `json:"success"`
+		Namespace  string `json:"namespace,omitempty"`
+		VethHost   string `json:"veth_host,omitempty"`
+		VethNs     string `json:"veth_namespace,omitempty"`
+		VethSubnet string `json:"veth_subnet,omitempty"`
+		TunnelIP   string `json:"tunnel_ip,omitempty"`
+		Error      string `json:"error,omitempty"`
 	}
 
 	data, _ := json.Marshal(msg.Data)
@@ -388,10 +388,10 @@ func mapOvpnStatusToHealth(status string, namespaceUp, openvpnUp bool) value_obj
 // broadcastOvpnOverlayExitStatus broadcasts exit status to frontend clients
 func (g *Gateway) broadcastOvpnOverlayExitStatus(exitID int, status OvpnOverlayExitStatusUpdate) {
 	message := map[string]interface{}{
-		"type":      "ovpn_overlay_exit_status",
-		"exit_id":   exitID,
-		"exit_name": status.ExitName,
-		"status":    status.Status,
+		"type":         "ovpn_overlay_exit_status",
+		"exit_id":      exitID,
+		"exit_name":    status.ExitName,
+		"status":       status.Status,
 		"namespace_up": status.NamespaceUp,
 		"openvpn_up":   status.OpenVPNUp,
 		"tunnel_ip":    status.TunnelIP,

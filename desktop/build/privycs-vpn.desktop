@@ -9,4 +9,3 @@ Type=Application
 Categories=Network;VPN;Security;
 Keywords=vpn;wireguard;openvpn;ipsec;
 StartupWMClass=privycs-vpn
-// v0.8.1.57 - security hardening release

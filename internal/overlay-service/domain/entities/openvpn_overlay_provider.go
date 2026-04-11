@@ -23,9 +23,9 @@ type OpenVPNOverlayProvider struct {
 	AuthType value_objects.OpenVPNAuthType
 
 	// Certificates (PEM encoded)
-	CACertificate        string
-	ClientCertificate    *string // Optional for userpass-only
-	ClientKeyEncrypted   *string // AES-256-GCM encrypted
+	CACertificate      string
+	ClientCertificate  *string // Optional for userpass-only
+	ClientKeyEncrypted *string // AES-256-GCM encrypted
 
 	// User/Pass Auth
 	AuthUsername          *string
@@ -222,7 +222,7 @@ func (p *OpenVPNOverlayProvider) SetTLSCrypt(key string) error {
 		return fmt.Errorf("tls_crypt_key required")
 	}
 	p.TLSCryptKey = &key
-	p.TLSAuthKey = nil       // Clear tls-auth if using tls-crypt
+	p.TLSAuthKey = nil // Clear tls-auth if using tls-crypt
 	p.TLSAuthDirection = nil
 	p.UpdatedAt = time.Now()
 	return nil

@@ -24,20 +24,20 @@ type ExitRecoveryWorker struct {
 	attemptsMu       sync.Mutex
 
 	// Configuration
-	maxRetries       int           // Max recovery attempts before giving up
-	retryInterval    time.Duration // Time between retry attempts
-	cooldownPeriod   time.Duration // Cooldown after max retries before trying again
+	maxRetries     int           // Max recovery attempts before giving up
+	retryInterval  time.Duration // Time between retry attempts
+	cooldownPeriod time.Duration // Cooldown after max retries before trying again
 }
 
 // RecoveryAttempt tracks recovery attempts for an exit
 type RecoveryAttempt struct {
-	ExitType      string
-	PeerName      string
-	Namespace     string
-	Attempts      int
-	LastAttempt   time.Time
-	LastSuccess   time.Time
-	InCooldown    bool
+	ExitType    string
+	PeerName    string
+	Namespace   string
+	Attempts    int
+	LastAttempt time.Time
+	LastSuccess time.Time
+	InCooldown  bool
 }
 
 // NewExitRecoveryWorker creates a new recovery worker

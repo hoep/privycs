@@ -26,13 +26,13 @@ import (
 
 // trustPackageData holds template data for all trust package formats
 type trustPackageData struct {
-	CACertBase64         string   // DER base64 for iOS/Windows
-	CACertPEM            string   // PEM for Linux
+	CACertBase64         string // DER base64 for iOS/Windows
+	CACertPEM            string // PEM for Linux
 	CACommonName         string
 	DomainSuffixes       []string
-	SuffixesJoined       string   // space-separated for Linux
-	SuffixesQuoted       string   // PowerShell array format (double quotes)
-	SuffixesSingleQuoted string   // PowerShell array in single quotes (for cmd.exe context)
+	SuffixesJoined       string // space-separated for Linux
+	SuffixesQuoted       string // PowerShell array format (double quotes)
+	SuffixesSingleQuoted string // PowerShell array in single quotes (for cmd.exe context)
 	ProfileUUID          string
 	CAUUID               string
 	Fingerprint          string
@@ -62,9 +62,9 @@ func buildTrustPackageData(ca *WebCA, suffixes []string) trustPackageData {
 		SuffixesJoined:       strings.Join(suffixes, " "),
 		SuffixesQuoted:       strings.Join(quoted, ", "),
 		SuffixesSingleQuoted: strings.Join(singleQuoted, ", "),
-		ProfileUUID:    uuid.NewSHA1(privycsUUIDNamespace, []byte("web-ca-trust-profile")).String(),
-		CAUUID:         uuid.NewSHA1(privycsUUIDNamespace, []byte("web-ca-trust-cert")).String(),
-		Fingerprint:    ca.FingerprintSHA256,
+		ProfileUUID:          uuid.NewSHA1(privycsUUIDNamespace, []byte("web-ca-trust-profile")).String(),
+		CAUUID:               uuid.NewSHA1(privycsUUIDNamespace, []byte("web-ca-trust-cert")).String(),
+		Fingerprint:          ca.FingerprintSHA256,
 	}
 }
 

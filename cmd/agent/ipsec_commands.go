@@ -77,12 +77,12 @@ type IPSecCommandRequest struct {
 	DPDTimeout string `json:"dpd_timeout"`
 
 	// Authentication
-	AuthMethod string `json:"auth_method"` // psk, pubkey, eap-mschapv2, eap-tls
-	LocalID    string `json:"local_id"`
-	RemoteID   string `json:"remote_id"`
-	LocalCerts []string `json:"local_certs"`  // Certificate files
-	CACerts    []string `json:"ca_certs"`     // CA certificate files
-	PSK        string `json:"psk"`            // Pre-shared key (encrypted)
+	AuthMethod string   `json:"auth_method"` // psk, pubkey, eap-mschapv2, eap-tls
+	LocalID    string   `json:"local_id"`
+	RemoteID   string   `json:"remote_id"`
+	LocalCerts []string `json:"local_certs"` // Certificate files
+	CACerts    []string `json:"ca_certs"`    // CA certificate files
+	PSK        string   `json:"psk"`         // Pre-shared key (encrypted)
 
 	// Traffic selectors
 	LocalTS  []string `json:"local_ts"`
@@ -149,43 +149,43 @@ type IPSecConnectionRequest struct {
 
 // IPSecStatusResult represents the status of an IPSec connection
 type IPSecStatusResult struct {
-	InterfaceName  string                   `json:"interface_name"`
-	State          string                   `json:"state"`
-	IKEVersion     int                      `json:"ike_version"`
-	LocalHost      string                   `json:"local_host"`
-	LocalPort      int                      `json:"local_port"`
-	LocalID        string                   `json:"local_id"`
-	RemoteHost     string                   `json:"remote_host"`
-	RemotePort     int                      `json:"remote_port"`
-	RemoteID       string                   `json:"remote_id"`
-	Initiator      bool                     `json:"initiator"`
-	NATLocal       bool                     `json:"nat_local"`
-	NATRemote      bool                     `json:"nat_remote"`
-	Encap          bool                     `json:"encap"`
-	Established    int64                    `json:"established"`
-	RekeyTime      int64                    `json:"rekey_time"`
-	ChildSAs       []IPSecChildSAStatus     `json:"child_sas"`
+	InterfaceName string               `json:"interface_name"`
+	State         string               `json:"state"`
+	IKEVersion    int                  `json:"ike_version"`
+	LocalHost     string               `json:"local_host"`
+	LocalPort     int                  `json:"local_port"`
+	LocalID       string               `json:"local_id"`
+	RemoteHost    string               `json:"remote_host"`
+	RemotePort    int                  `json:"remote_port"`
+	RemoteID      string               `json:"remote_id"`
+	Initiator     bool                 `json:"initiator"`
+	NATLocal      bool                 `json:"nat_local"`
+	NATRemote     bool                 `json:"nat_remote"`
+	Encap         bool                 `json:"encap"`
+	Established   int64                `json:"established"`
+	RekeyTime     int64                `json:"rekey_time"`
+	ChildSAs      []IPSecChildSAStatus `json:"child_sas"`
 }
 
 // IPSecChildSAStatus represents the status of a child SA
 type IPSecChildSAStatus struct {
-	Name         string   `json:"name"`
-	Reqid        int      `json:"reqid"`
-	State        string   `json:"state"`
-	Mode         string   `json:"mode"`
-	Protocol     string   `json:"protocol"`
-	Encap        bool     `json:"encap"`
-	SPIIn        string   `json:"spi_in"`
-	SPIOut       string   `json:"spi_out"`
-	BytesIn      int64    `json:"bytes_in"`
-	BytesOut     int64    `json:"bytes_out"`
-	PacketsIn    int64    `json:"packets_in"`
-	PacketsOut   int64    `json:"packets_out"`
-	LocalTS      []string `json:"local_ts"`
-	RemoteTS     []string `json:"remote_ts"`
-	InstallTime  int64    `json:"install_time"`
-	RekeyTime    int64    `json:"rekey_time"`
-	LifeTime     int64    `json:"life_time"`
+	Name        string   `json:"name"`
+	Reqid       int      `json:"reqid"`
+	State       string   `json:"state"`
+	Mode        string   `json:"mode"`
+	Protocol    string   `json:"protocol"`
+	Encap       bool     `json:"encap"`
+	SPIIn       string   `json:"spi_in"`
+	SPIOut      string   `json:"spi_out"`
+	BytesIn     int64    `json:"bytes_in"`
+	BytesOut    int64    `json:"bytes_out"`
+	PacketsIn   int64    `json:"packets_in"`
+	PacketsOut  int64    `json:"packets_out"`
+	LocalTS     []string `json:"local_ts"`
+	RemoteTS    []string `json:"remote_ts"`
+	InstallTime int64    `json:"install_time"`
+	RekeyTime   int64    `json:"rekey_time"`
+	LifeTime    int64    `json:"life_time"`
 }
 
 // ============================================================================
@@ -1467,12 +1467,12 @@ func addEAPCompanionConnection(config *SwanctlConfig, req *IPSecCommandRequest) 
 	// Clone the primary connection for EAP
 	eapName := req.InterfaceName + "-eap"
 	eapConn := &SwanctlConnection{
-		Name:        eapName,
-		Version:     primaryConn.Version,
-		LocalAddrs:  primaryConn.LocalAddrs,
-		RemoteAddrs: primaryConn.RemoteAddrs,
-		LocalPort:   primaryConn.LocalPort,
-		RemotePort:  primaryConn.RemotePort,
+		Name:          eapName,
+		Version:       primaryConn.Version,
+		LocalAddrs:    primaryConn.LocalAddrs,
+		RemoteAddrs:   primaryConn.RemoteAddrs,
+		LocalPort:     primaryConn.LocalPort,
+		RemotePort:    primaryConn.RemotePort,
 		Proposals:     primaryConn.Proposals,
 		Encap:         primaryConn.Encap,
 		Fragmentation: "yes",

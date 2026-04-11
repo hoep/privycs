@@ -30,10 +30,10 @@ type ExitPool struct {
 	ProviderInterfaceType *string // "wireguard" or "openvpn"
 
 	// Routing Settings
-	MaxLatencyMs         int  // Maximum acceptable latency in ms (0 = unlimited)
-	HealthCheckInterval  int  // Seconds between health checks
-	EnableAutoFailover   bool // Automatically switch on exit failure
-	FailoverThresholdMs  int  // Latency threshold to trigger failover
+	MaxLatencyMs        int  // Maximum acceptable latency in ms (0 = unlimited)
+	HealthCheckInterval int  // Seconds between health checks
+	EnableAutoFailover  bool // Automatically switch on exit failure
+	FailoverThresholdMs int  // Latency threshold to trigger failover
 
 	// Load Balancing
 	EnableLoadBalancing bool // Distribute traffic across exits
@@ -79,24 +79,24 @@ func NewExitPool(
 	}
 
 	pool := &ExitPool{
-		ID:                   uuid.New(),
-		PoolName:             poolName,
-		PoolType:             poolType,
-		RoutingStrategy:      routingStrategy,
-		RegionCodes:          []string{},
-		MaxLatencyMs:         0,
-		HealthCheckInterval:  60,
-		EnableAutoFailover:   true,
-		FailoverThresholdMs:  500,
-		EnableLoadBalancing:  false,
-		MaxConcurrentExits:   0,
-		Enabled:              true,
-		MemberCount:          0,
-		HealthyExitCount:     0,
-		DegradedExitCount:    0,
-		OfflineExitCount:     0,
-		CreatedAt:            time.Now(),
-		UpdatedAt:            time.Now(),
+		ID:                  uuid.New(),
+		PoolName:            poolName,
+		PoolType:            poolType,
+		RoutingStrategy:     routingStrategy,
+		RegionCodes:         []string{},
+		MaxLatencyMs:        0,
+		HealthCheckInterval: 60,
+		EnableAutoFailover:  true,
+		FailoverThresholdMs: 500,
+		EnableLoadBalancing: false,
+		MaxConcurrentExits:  0,
+		Enabled:             true,
+		MemberCount:         0,
+		HealthyExitCount:    0,
+		DegradedExitCount:   0,
+		OfflineExitCount:    0,
+		CreatedAt:           time.Now(),
+		UpdatedAt:           time.Now(),
 	}
 
 	return pool, nil

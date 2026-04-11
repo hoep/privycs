@@ -15,21 +15,21 @@ import (
 // ARCHITECTURE: Gateway sends commands to Agent via WebSocket - Agent executes system commands
 // Frontend -> Gateway (API/DB) -> WebSocket -> Agent (System Commands)
 type OverlayNamespaceManager struct {
-	getDB            func() *sql.DB
-	gateway          *Gateway
-	configGenerator  *WireGuardConfigGenerator
-	policyRouter     *PolicyRoutingManager
-	subnetAllocator  *OverlaySubnetAllocator
+	getDB           func() *sql.DB
+	gateway         *Gateway
+	configGenerator *WireGuardConfigGenerator
+	policyRouter    *PolicyRoutingManager
+	subnetAllocator *OverlaySubnetAllocator
 }
 
 // NewOverlayNamespaceManager creates a new namespace manager
 func NewOverlayNamespaceManager(getDB func() *sql.DB, gateway *Gateway) *OverlayNamespaceManager {
 	return &OverlayNamespaceManager{
-		getDB:            getDB,
-		gateway:          gateway,
-		configGenerator:  NewWireGuardConfigGenerator(getDB),
-		policyRouter:     NewPolicyRoutingManager(getDB),
-		subnetAllocator:  NewOverlaySubnetAllocator(getDB),
+		getDB:           getDB,
+		gateway:         gateway,
+		configGenerator: NewWireGuardConfigGenerator(getDB),
+		policyRouter:    NewPolicyRoutingManager(getDB),
+		subnetAllocator: NewOverlaySubnetAllocator(getDB),
 	}
 }
 

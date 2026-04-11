@@ -607,13 +607,9 @@ func (m *IPSecNamespaceManager) SetupFirewallRules(exitName string, exitID int) 
 
 	logger.Info("IPSec: Setting up firewall rules for %s", namespace)
 
-	// Enable IP forwarding (IPv4 + IPv6)
-	if err := os.WriteFile("/proc/sys/net/ipv4/ip_forward", []byte("1"), 0644); err != nil {
-		logger.Warning("IPSec: Failed to enable IPv4 forwarding: %v", err)
-	}
-	if err := os.WriteFile("/proc/sys/net/ipv6/conf/all/forwarding", []byte("1"), 0644); err != nil {
-		logger.Debug("IPSec: Failed to enable IPv6 forwarding: %v", err)
-	}
+	// Enable IP forwarding (IPv4 + IPv6) via sysctl command (works as non-root with sudo)
+	_ = execCommand("sysctl", "-w", "net.ipv4.ip_forward=1").Run()
+	_ = execCommand("sysctl", "-w", "net.ipv6.conf.all.forwarding=1").Run()
 
 	// Allow forwarding to/from namespace veth (IPv4 + IPv6)
 	// #nosec G204

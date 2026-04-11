@@ -124,10 +124,10 @@ func (w *WebSocketAgent) createOpenVPNCACommand(args map[string]interface{}) *Co
 	return &CommandResult{
 		Success: true,
 		Result: map[string]interface{}{
-			"ca_name":   caName,
-			"ca_cert":   string(caCertPEM),
-			"ca_key":    string(caKeyPEM),
-			"key_size":  keySize,
+			"ca_name":    caName,
+			"ca_cert":    string(caCertPEM),
+			"ca_key":     string(caKeyPEM),
+			"key_size":   keySize,
 			"days_valid": daysValid,
 		},
 	}

@@ -46,7 +46,7 @@ func NewAgentConnection(conn *websocket.Conn, remoteAddr string) *AgentConnectio
 		RemoteAddr:     remoteAddr,
 		ConnectedAt:    time.Now(),
 		LastHeartbeat:  time.Now(),
-		commandChannel: make(chan GatewayMessage, 100),  // Increased buffer: 10 -> 100 for high-load scenarios
+		commandChannel: make(chan GatewayMessage, 100),   // Increased buffer: 10 -> 100 for high-load scenarios
 		messageQueue:   make(chan GatewayMessage, 10000), // Increased: 1000 -> 10000 for high peer traffic
 		MetricsBuffer:  make([]GatewayMessage, 0),
 		LatestMetrics:  make(map[string]interface{}),

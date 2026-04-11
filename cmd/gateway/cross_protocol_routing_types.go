@@ -30,23 +30,23 @@ type CrossProtocolClient struct {
 	ClientNetwork string `json:"client_network"` // Allowed IPs (WG) or Assigned IP (OVPN)
 
 	// Interface information
-	AgentID           string `json:"agent_id"`
-	InterfaceID       int    `json:"interface_id"`
-	InterfaceName     string `json:"interface_name"`
-	InterfaceRole     string `json:"interface_role"`
+	AgentID       string `json:"agent_id"`
+	InterfaceID   int    `json:"interface_id"`
+	InterfaceName string `json:"interface_name"`
+	InterfaceRole string `json:"interface_role"`
 
 	// Geo information for geo-based routing
-	LastSeenIP    string  `json:"last_seen_ip,omitempty"`
-	CountryCode   string  `json:"country_code,omitempty"`
-	City          string  `json:"city,omitempty"`
-	Latitude      float64 `json:"latitude,omitempty"`
-	Longitude     float64 `json:"longitude,omitempty"`
-	ClientRTTMs   float64 `json:"client_rtt_ms,omitempty"`
+	LastSeenIP  string  `json:"last_seen_ip,omitempty"`
+	CountryCode string  `json:"country_code,omitempty"`
+	City        string  `json:"city,omitempty"`
+	Latitude    float64 `json:"latitude,omitempty"`
+	Longitude   float64 `json:"longitude,omitempty"`
+	ClientRTTMs float64 `json:"client_rtt_ms,omitempty"`
 
 	// Connection status
-	IsConnected   bool   `json:"is_connected"`
-	ConnectedAt   string `json:"connected_at,omitempty"`
-	LastSeenAt    string `json:"last_seen_at,omitempty"`
+	IsConnected bool   `json:"is_connected"`
+	ConnectedAt string `json:"connected_at,omitempty"`
+	LastSeenAt  string `json:"last_seen_at,omitempty"`
 
 	// Traffic stats
 	BytesReceived int64 `json:"bytes_received"`
@@ -135,9 +135,9 @@ type ApplyRoutingRequest struct {
 
 // ApplyRoutingResponse contains the result of applying routing
 type ApplyRoutingResponse struct {
-	Success        bool   `json:"success"`
-	Message        string `json:"message,omitempty"`
-	Error          string `json:"error,omitempty"`
+	Success bool   `json:"success"`
+	Message string `json:"message,omitempty"`
+	Error   string `json:"error,omitempty"`
 
 	// Applied routing details
 	ClientID       int            `json:"client_id"`
@@ -201,9 +201,9 @@ type CrossProtocolRoutingStats struct {
 // OpenVPNClientConnectedEvent is sent by the agent when an OpenVPN client connects
 type OpenVPNClientConnectedEvent struct {
 	// Client identification
-	ClientID     int    `json:"client_id"`
-	CommonName   string `json:"common_name"`
-	InterfaceID  int    `json:"interface_id"`
+	ClientID    int    `json:"client_id"`
+	CommonName  string `json:"common_name"`
+	InterfaceID int    `json:"interface_id"`
 
 	// Connection information
 	RealAddress    string `json:"real_address"`
@@ -217,9 +217,9 @@ type OpenVPNClientConnectedEvent struct {
 // OpenVPNClientDisconnectedEvent is sent by the agent when an OpenVPN client disconnects
 type OpenVPNClientDisconnectedEvent struct {
 	// Client identification
-	ClientID     int    `json:"client_id"`
-	CommonName   string `json:"common_name"`
-	InterfaceID  int    `json:"interface_id"`
+	ClientID    int    `json:"client_id"`
+	CommonName  string `json:"common_name"`
+	InterfaceID int    `json:"interface_id"`
 
 	// Connection information
 	DisconnectedAt   string `json:"disconnected_at"`

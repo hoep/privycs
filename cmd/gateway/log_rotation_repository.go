@@ -363,14 +363,14 @@ func (r *LogRotationRepository) GetPendingLogRotationConfigs(ctx context.Context
 
 // LogRotationConfigWithAgent includes agent info with the config
 type LogRotationConfigWithAgent struct {
-	AgentID       string                  `json:"agent_id"`
-	Hostname      string                  `json:"hostname"`
-	Version       int                     `json:"version"`
-	Config        *LogRotationFullConfig  `json:"config"`
-	Status        string                  `json:"status"`
-	LastAppliedAt *time.Time              `json:"last_applied_at,omitempty"`
-	LastError     *string                 `json:"last_error,omitempty"`
-	UpdatedAt     time.Time               `json:"updated_at"`
+	AgentID       string                 `json:"agent_id"`
+	Hostname      string                 `json:"hostname"`
+	Version       int                    `json:"version"`
+	Config        *LogRotationFullConfig `json:"config"`
+	Status        string                 `json:"status"`
+	LastAppliedAt *time.Time             `json:"last_applied_at,omitempty"`
+	LastError     *string                `json:"last_error,omitempty"`
+	UpdatedAt     time.Time              `json:"updated_at"`
 }
 
 // EnsureDefaultConfig creates default config if none exists

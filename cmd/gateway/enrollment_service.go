@@ -16,28 +16,28 @@ import (
 
 // EnrollmentToken represents a time-limited agent enrollment token
 type EnrollmentToken struct {
-	ID           int        `json:"id"`
-	Token        string     `json:"token"`
-	Label        string     `json:"label"`
-	CreatedBy    *int       `json:"created_by,omitempty"`
-	Location     string     `json:"location,omitempty"`
-	AgentTags    []string   `json:"agent_tags"`
-	ExpiresAt    time.Time  `json:"expires_at"`
-	UsedAt       *time.Time `json:"used_at,omitempty"`
-	UsedByAgent  string     `json:"used_by_agent_id,omitempty"`
-	UsedFromIP   string     `json:"used_from_ip,omitempty"`
-	MaxUses      int        `json:"max_uses"`
-	UseCount     int        `json:"use_count"`
-	IsRevoked    bool       `json:"is_revoked"`
-	CreatedAt    time.Time  `json:"created_at"`
+	ID          int        `json:"id"`
+	Token       string     `json:"token"`
+	Label       string     `json:"label"`
+	CreatedBy   *int       `json:"created_by,omitempty"`
+	Location    string     `json:"location,omitempty"`
+	AgentTags   []string   `json:"agent_tags"`
+	ExpiresAt   time.Time  `json:"expires_at"`
+	UsedAt      *time.Time `json:"used_at,omitempty"`
+	UsedByAgent string     `json:"used_by_agent_id,omitempty"`
+	UsedFromIP  string     `json:"used_from_ip,omitempty"`
+	MaxUses     int        `json:"max_uses"`
+	UseCount    int        `json:"use_count"`
+	IsRevoked   bool       `json:"is_revoked"`
+	CreatedAt   time.Time  `json:"created_at"`
 }
 
 // AgentEnrollmentResult is returned after successful enrollment
 type AgentEnrollmentResult struct {
-	AgentID   string `json:"agent_id"`
-	JWTToken  string `json:"jwt_token"`
-	Location  string `json:"location"`
-	ServerID  string `json:"server_id"`
+	AgentID  string `json:"agent_id"`
+	JWTToken string `json:"jwt_token"`
+	Location string `json:"location"`
+	ServerID string `json:"server_id"`
 }
 
 // AgentCredential stores per-agent JWT secrets

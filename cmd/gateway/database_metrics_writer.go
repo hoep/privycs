@@ -518,8 +518,8 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 	// BATCH INSERT: Collect all rows first, then write in one bulk INSERT
 	// This reduces 103+ individual round-trips to 1 single database call
 	type tsRow struct {
-		interfaceName   string
-		peerPublicKey   *string // nil for interface-level
+		interfaceName    string
+		peerPublicKey    *string // nil for interface-level
 		rxBytes, txBytes int64
 		rxRate, txRate   int64
 		latencyMs        float64
@@ -860,8 +860,8 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 					peerTxRate,
 					peerLatency,
 					handshakeSecondsAgo,
-					0, // connected_peers not applicable at peer level
-					0, // total_peers not applicable at peer level
+					0,   // connected_peers not applicable at peer level
+					0,   // total_peers not applicable at peer level
 					0.0) // packet_loss not available per-peer
 
 				if err != nil {
@@ -1017,10 +1017,10 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 			dmw.peerStatusManager.UpdatePeerStatus(
 				SourceTrafficHandler,
 				peerPublicKey,
-				"", // peerName not needed for non-overlay peers
+				"",    // peerName not needed for non-overlay peers
 				false, // isOverlay = false
 				isConnected,
-				"", // Let PeerStatusManager calculate health
+				"",  // Let PeerStatusManager calculate health
 				nil, // No latency from traffic handler
 				lastHandshake,
 				true, // Traffic data is always "complete"

@@ -53,12 +53,12 @@ type ServiceHealthEntry struct {
 
 // ServiceDashboardStats holds aggregated stats for the dashboard
 type ServiceDashboardStats struct {
-	TotalServices    int `json:"total_services"`
-	HealthyCount     int `json:"healthy_count"`
-	UnhealthyCount   int `json:"unhealthy_count"`
-	DegradedCount    int `json:"degraded_count"`
-	UnknownCount     int `json:"unknown_count"`
-	NetworkCount     int `json:"network_count"`
+	TotalServices  int `json:"total_services"`
+	HealthyCount   int `json:"healthy_count"`
+	UnhealthyCount int `json:"unhealthy_count"`
+	DegradedCount  int `json:"degraded_count"`
+	UnknownCount   int `json:"unknown_count"`
+	NetworkCount   int `json:"network_count"`
 }
 
 // ServiceDiscoveryRepository handles database operations for services

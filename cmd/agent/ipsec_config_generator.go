@@ -76,9 +76,9 @@ type SwanctlConnection struct {
 	Unique        string   `json:"unique,omitempty"` // no, never, keep, replace
 
 	// Lifetime and rekeying
-	RekeyTime   string `json:"rekey_time,omitempty"`
-	OverTime    string `json:"over_time,omitempty"`
-	RandTime    string `json:"rand_time,omitempty"`
+	RekeyTime string `json:"rekey_time,omitempty"`
+	OverTime  string `json:"over_time,omitempty"`
+	RandTime  string `json:"rand_time,omitempty"`
 
 	// DPD settings
 	DPDDelay   string `json:"dpd_delay,omitempty"`
@@ -101,14 +101,14 @@ type SwanctlConnection struct {
 
 // SwanctlAuth represents authentication configuration
 type SwanctlAuth struct {
-	Auth     string   `json:"auth,omitempty"`
-	ID       string   `json:"id,omitempty"`
-	EAPType  string   `json:"eap_type,omitempty"`
-	AAID     string   `json:"aaa_id,omitempty"`
-	Certs    []string `json:"certs,omitempty"`
-	CACerts  []string `json:"cacerts,omitempty"`
-	Pubkeys  []string `json:"pubkeys,omitempty"`
-	Groups   []string `json:"groups,omitempty"`
+	Auth       string   `json:"auth,omitempty"`
+	ID         string   `json:"id,omitempty"`
+	EAPType    string   `json:"eap_type,omitempty"`
+	AAID       string   `json:"aaa_id,omitempty"`
+	Certs      []string `json:"certs,omitempty"`
+	CACerts    []string `json:"cacerts,omitempty"`
+	Pubkeys    []string `json:"pubkeys,omitempty"`
+	Groups     []string `json:"groups,omitempty"`
 	CertPolicy []string `json:"cert_policy,omitempty"`
 }
 
@@ -162,12 +162,12 @@ type SwanctlSecret struct {
 
 // SwanctlAuthority represents a CA configuration
 type SwanctlAuthority struct {
-	Name       string   `json:"-"`
-	CACert     string   `json:"cacert,omitempty"`
-	File       string   `json:"file,omitempty"`
-	CRLURIs    []string `json:"crl_uris,omitempty"`
-	OCSPURIs   []string `json:"ocsp_uris,omitempty"`
-	CertURIBase string  `json:"cert_uri_base,omitempty"`
+	Name        string   `json:"-"`
+	CACert      string   `json:"cacert,omitempty"`
+	File        string   `json:"file,omitempty"`
+	CRLURIs     []string `json:"crl_uris,omitempty"`
+	OCSPURIs    []string `json:"ocsp_uris,omitempty"`
+	CertURIBase string   `json:"cert_uri_base,omitempty"`
 }
 
 // SwanctlPool represents a virtual IP pool

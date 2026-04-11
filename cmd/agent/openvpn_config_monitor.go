@@ -48,29 +48,29 @@ type OpenVPNConfigMonitor struct {
 
 // OpenVPNInterfaceConfig represents a parsed OpenVPN server interface configuration
 type OpenVPNInterfaceConfig struct {
-	Name             string   `json:"name"`
-	ConfigFilePath   string   `json:"config_file_path"`
-	ConfigFileMTime  int64    `json:"config_file_mtime"`
-	Status           string   `json:"status"` // active/inactive
-	Port             int      `json:"port"`
-	Protocol         string   `json:"protocol"` // udp/tcp
-	Device           string   `json:"device"`   // tun/tap
-	DeviceName       string   `json:"device_name"`
-	ServerNetwork    string   `json:"server_network"`
-	ServerNetmask    string   `json:"server_netmask"`
-	ManagementPort   int      `json:"management_port"`
-	MaxClients       int      `json:"max_clients"`
-	Cipher           string   `json:"cipher"`
-	Auth             string   `json:"auth"`
-	TLSAuth          bool     `json:"tls_auth"`
-	CompLZO          bool     `json:"comp_lzo"`
-	PersistKey       bool     `json:"persist_key"`
-	PersistTun       bool     `json:"persist_tun"`
-	Keepalive        string   `json:"keepalive"`
-	DNSServers       []string `json:"dns_servers"`
-	Routes           []string `json:"routes"`
-	ClientToClient   bool     `json:"client_to_client"`
-	DuplicateCN      bool     `json:"duplicate_cn"`
+	Name            string   `json:"name"`
+	ConfigFilePath  string   `json:"config_file_path"`
+	ConfigFileMTime int64    `json:"config_file_mtime"`
+	Status          string   `json:"status"` // active/inactive
+	Port            int      `json:"port"`
+	Protocol        string   `json:"protocol"` // udp/tcp
+	Device          string   `json:"device"`   // tun/tap
+	DeviceName      string   `json:"device_name"`
+	ServerNetwork   string   `json:"server_network"`
+	ServerNetmask   string   `json:"server_netmask"`
+	ManagementPort  int      `json:"management_port"`
+	MaxClients      int      `json:"max_clients"`
+	Cipher          string   `json:"cipher"`
+	Auth            string   `json:"auth"`
+	TLSAuth         bool     `json:"tls_auth"`
+	CompLZO         bool     `json:"comp_lzo"`
+	PersistKey      bool     `json:"persist_key"`
+	PersistTun      bool     `json:"persist_tun"`
+	Keepalive       string   `json:"keepalive"`
+	DNSServers      []string `json:"dns_servers"`
+	Routes          []string `json:"routes"`
+	ClientToClient  bool     `json:"client_to_client"`
+	DuplicateCN     bool     `json:"duplicate_cn"`
 }
 
 // NewOpenVPNConfigMonitor creates a new OpenVPN config monitor

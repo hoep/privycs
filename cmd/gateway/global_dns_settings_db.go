@@ -24,16 +24,16 @@ import (
 
 // GlobalDNSSettings represents the system-wide DNS configuration
 type GlobalDNSSettings struct {
-	ID                     int                `json:"id"`
-	DomainSuffix           string             `json:"domain_suffix"`
-	DomainSuffixes         []string           `json:"domain_suffixes"`
+	ID                     int                 `json:"id"`
+	DomainSuffix           string              `json:"domain_suffix"`
+	DomainSuffixes         []string            `json:"domain_suffixes"`
 	InternalDNSRecords     []InternalDNSRecord `json:"internal_dns_records"`
-	CoreDNSPort            int                `json:"coredns_port"`
-	BindMode               string             `json:"bind_mode"`
-	UpstreamForwardEnabled bool               `json:"upstream_forward_enabled"`
-	UpstreamForwardServers []string           `json:"upstream_forward_servers"`
-	CreatedAt              time.Time          `json:"created_at"`
-	UpdatedAt              time.Time          `json:"updated_at"`
+	CoreDNSPort            int                 `json:"coredns_port"`
+	BindMode               string              `json:"bind_mode"`
+	UpstreamForwardEnabled bool                `json:"upstream_forward_enabled"`
+	UpstreamForwardServers []string            `json:"upstream_forward_servers"`
+	CreatedAt              time.Time           `json:"created_at"`
+	UpdatedAt              time.Time           `json:"updated_at"`
 }
 
 // InternalDNSRecord represents a custom internal DNS entry

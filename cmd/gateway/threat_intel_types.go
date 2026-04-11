@@ -84,16 +84,16 @@ type GreyNoiseResponse struct {
 // OTXResponse represents the response from OTX AlienVault API
 // Endpoint: https://otx.alienvault.com/api/v1/indicators/IPv4/{ip}/general
 type OTXResponse struct {
-	Indicator    string          `json:"indicator"`
-	Type         string          `json:"type"`
-	TypeTitle    string          `json:"type_title"`
-	PulseInfo    OTXPulseInfo    `json:"pulse_info"`
-	Reputation   int             `json:"reputation"`
-	CountryCode  string          `json:"country_code"`
-	CountryName  string          `json:"country_name"`
-	ASN          string          `json:"asn"`
-	City         string          `json:"city"`
-	Validation   []OTXValidation `json:"validation"`
+	Indicator   string          `json:"indicator"`
+	Type        string          `json:"type"`
+	TypeTitle   string          `json:"type_title"`
+	PulseInfo   OTXPulseInfo    `json:"pulse_info"`
+	Reputation  int             `json:"reputation"`
+	CountryCode string          `json:"country_code"`
+	CountryName string          `json:"country_name"`
+	ASN         string          `json:"asn"`
+	City        string          `json:"city"`
+	Validation  []OTXValidation `json:"validation"`
 }
 
 // OTXPulseInfo contains pulse (threat feed) information
@@ -125,20 +125,20 @@ type OTXRelated struct {
 
 // OTXAlienvault contains AlienVault-specific threat data
 type OTXAlienvault struct {
-	Reputation   int      `json:"reputation"`
-	Malware      int      `json:"malware_samples"`
-	URLList      int      `json:"url_list"`
-	PassiveDNS   int      `json:"passive_dns"`
-	Industries   []string `json:"industries"`
-	Adversary    []string `json:"adversary"`
-	MalwareFams  []string `json:"malware_families"`
+	Reputation  int      `json:"reputation"`
+	Malware     int      `json:"malware_samples"`
+	URLList     int      `json:"url_list"`
+	PassiveDNS  int      `json:"passive_dns"`
+	Industries  []string `json:"industries"`
+	Adversary   []string `json:"adversary"`
+	MalwareFams []string `json:"malware_families"`
 }
 
 // OTXOther contains other threat intelligence sources
 type OTXOther struct {
-	Malware     int `json:"malware"`
-	URLList     int `json:"url_list"`
-	PassiveDNS  int `json:"passive_dns"`
+	Malware    int `json:"malware"`
+	URLList    int `json:"url_list"`
+	PassiveDNS int `json:"passive_dns"`
 }
 
 // OTXValidation represents validation warnings/errors from OTX
@@ -241,12 +241,12 @@ type ThreatIntelResult struct {
 	AbuseIPDB     *AbuseIPDBData     `json:"abuseipdb,omitempty"`
 	GreyNoise     *GreyNoiseResponse `json:"greynoise,omitempty"`
 	OTX           *OTXResponse       `json:"otx,omitempty"`
-	RiskScore     int                `json:"risk_score"`       // Calculated 0-100
-	RiskLevel     string             `json:"risk_level"`       // low, medium, high, critical
-	ThreatSummary string             `json:"threat_summary"`   // Human-readable summary
+	RiskScore     int                `json:"risk_score"`     // Calculated 0-100
+	RiskLevel     string             `json:"risk_level"`     // low, medium, high, critical
+	ThreatSummary string             `json:"threat_summary"` // Human-readable summary
 	CachedAt      time.Time          `json:"cached_at"`
 	ExpiresAt     time.Time          `json:"expires_at"`
-	Cached        bool               `json:"cached"`           // True if loaded from cache
+	Cached        bool               `json:"cached"` // True if loaded from cache
 
 	// Track which services were queried
 	AbuseIPDBQueried bool `json:"abuseipdb_queried"`
@@ -390,9 +390,9 @@ type ThreatIntelLookupResponse struct {
 
 // ThreatIntelBatchLookupResponse represents the API response for batch lookup
 type ThreatIntelBatchLookupResponse struct {
-	Success bool                         `json:"success"`
+	Success bool                          `json:"success"`
 	Results map[string]*ThreatIntelResult `json:"results"`
-	Errors  map[string]string            `json:"errors,omitempty"`
+	Errors  map[string]string             `json:"errors,omitempty"`
 }
 
 // ThreatIntelSettingsRequest represents a settings update request
@@ -408,18 +408,18 @@ type ThreatIntelSettingsRequest struct {
 
 // ThreatIntelCacheEntry represents a cached threat intel result (for DB persistence)
 type ThreatIntelCacheEntry struct {
-	IPAddress       string          `json:"ip_address"`
-	AbuseIPDBData   json.RawMessage `json:"abuseipdb_data,omitempty"`
-	GreyNoiseData   json.RawMessage `json:"greynoise_data,omitempty"`
-	OTXData         json.RawMessage `json:"otx_data,omitempty"`
-	RiskScore       int             `json:"risk_score"`
-	RiskLevel       string          `json:"risk_level"`
-	ThreatSummary   string          `json:"threat_summary"`
-	CachedAt        time.Time       `json:"cached_at"`
-	ExpiresAt       time.Time       `json:"expires_at"`
-	AbuseIPDBQueried bool           `json:"abuseipdb_queried"`
-	GreyNoiseQueried bool           `json:"greynoise_queried"`
-	OTXQueried       bool           `json:"otx_queried"`
+	IPAddress        string          `json:"ip_address"`
+	AbuseIPDBData    json.RawMessage `json:"abuseipdb_data,omitempty"`
+	GreyNoiseData    json.RawMessage `json:"greynoise_data,omitempty"`
+	OTXData          json.RawMessage `json:"otx_data,omitempty"`
+	RiskScore        int             `json:"risk_score"`
+	RiskLevel        string          `json:"risk_level"`
+	ThreatSummary    string          `json:"threat_summary"`
+	CachedAt         time.Time       `json:"cached_at"`
+	ExpiresAt        time.Time       `json:"expires_at"`
+	AbuseIPDBQueried bool            `json:"abuseipdb_queried"`
+	GreyNoiseQueried bool            `json:"greynoise_queried"`
+	OTXQueried       bool            `json:"otx_queried"`
 }
 
 // ==================== Constants ====================
@@ -431,9 +431,9 @@ const (
 	RiskLevelHigh     = "high"
 	RiskLevelCritical = "critical"
 
-	RiskScoreLowMax      = 29
-	RiskScoreMediumMax   = 59
-	RiskScoreHighMax     = 79
+	RiskScoreLowMax    = 29
+	RiskScoreMediumMax = 59
+	RiskScoreHighMax   = 79
 	// >= 80 is critical
 
 	// Default cache TTL

@@ -354,10 +354,10 @@ func (h *PostureReportHandler) sendPostureNotification(agent *AgentConnection, a
 		Timestamp: time.Now(),
 		NotifyAll: action == "block" || action == "quarantine",
 		Metadata: map[string]interface{}{
-			"action":           action,
-			"policy_name":      policyName,
-			"violation_count":  violationCount,
-			"agent_id":         agent.ID,
+			"action":          action,
+			"policy_name":     policyName,
+			"violation_count": violationCount,
+			"agent_id":        agent.ID,
 		},
 	})
 }
