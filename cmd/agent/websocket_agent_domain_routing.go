@@ -694,29 +694,48 @@ func (w *WebSocketAgent) discoverIPsViaConntrack(group DomainRoutingSyncGroupAge
 // Called on each sync to clean up legacy DoH blocking rules. Once all agents
 // have synced at least once, this becomes a no-op (no rules left to remove).
 func (w *WebSocketAgent) cleanupAllDoHRules() {
+	removed := 0
+
+	// IPv4 cleanup
 	listCmd := execCommand("iptables", "-S", "FORWARD")
 	out, err := listCmd.CombinedOutput()
-	if err != nil {
-		return
+	if err == nil {
+		for _, line := range strings.Split(string(out), "\n") {
+			if !strings.Contains(line, "--dport 443") || !strings.Contains(line, "-j DROP") {
+				continue
+			}
+			deleteRule := strings.Replace(line, "-A FORWARD", "-D FORWARD", 1)
+			delParts := strings.Fields(deleteRule)
+			if len(delParts) > 1 {
+				delCmd := execCommand("iptables", delParts...)
+				if _, delErr := delCmd.CombinedOutput(); delErr == nil {
+					removed++
+				}
+			}
+		}
 	}
 
-	removed := 0
-	for _, line := range strings.Split(string(out), "\n") {
-		if !strings.Contains(line, "--dport 443") || !strings.Contains(line, "-j DROP") {
-			continue
-		}
-		deleteRule := strings.Replace(line, "-A FORWARD", "-D FORWARD", 1)
-		delParts := strings.Fields(deleteRule)
-		if len(delParts) > 1 {
-			delCmd := execCommand("iptables", delParts...)
-			if _, delErr := delCmd.CombinedOutput(); delErr == nil {
-				removed++
+	// IPv6 cleanup — required for IPv6-only or dual-stack clients
+	listCmd6 := execCommand("ip6tables", "-S", "FORWARD")
+	out6, err6 := listCmd6.CombinedOutput()
+	if err6 == nil {
+		for _, line := range strings.Split(string(out6), "\n") {
+			if !strings.Contains(line, "--dport 443") || !strings.Contains(line, "-j DROP") {
+				continue
+			}
+			deleteRule := strings.Replace(line, "-A FORWARD", "-D FORWARD", 1)
+			delParts := strings.Fields(deleteRule)
+			if len(delParts) > 1 {
+				delCmd := execCommand("ip6tables", delParts...)
+				if _, delErr := delCmd.CombinedOutput(); delErr == nil {
+					removed++
+				}
 			}
 		}
 	}
 
 	if removed > 0 {
-		logger.Info("Removed %d legacy DoH blocking rules from FORWARD chain", removed)
+		logger.Info("Removed %d legacy DoH blocking rules from FORWARD chain (IPv4+IPv6)", removed)
 	}
 }
 

@@ -11,7 +11,7 @@
 #   --skip-connect   Skip privycs-connect update
 # ============================================================================
 
-UPDATE_SCRIPT_VERSION="1.3.0"
+UPDATE_SCRIPT_VERSION="1.3.1"
 
 set -e
 
@@ -79,8 +79,8 @@ verify_checksum() {
 
     expected_sha=$(curl -fsSL $CURL_AUTH "$sha_url" 2>/dev/null | awk '{print $1}')
     if [ -z "$expected_sha" ]; then
-        log_warn "No checksum available for $(basename "$file") — skipping verification"
-        return 0
+        log_err "No checksum available for $(basename "$file") — refusing to install unverified binary"
+        return 1
     fi
 
     local actual_sha
