@@ -4,7 +4,38 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.80 (2026-04-12) -- Current Release
+## v0.8.1.81 (2026-04-12) -- Current Release
+
+### Desktop Client: Connection Reliability and Config Editor
+- Added in-app config editor: "Edit Config" button on the connection view opens a modal with the raw WireGuard/OpenVPN/IPSec config in a monospace textarea. Save disconnects, applies the new config, and reconnects automatically.
+- Fixed WireGuard `wg-quick up` failing with "config file must be a valid interface name". Desktop client now copies config to `/etc/wireguard/<name>.conf` via `sudo tee` and calls `wg-quick up <name>` by interface name.
+- Fixed Linux interface name collisions: `sanitizeTunnelName()` now appends a 4-character CRC32 hash when truncating names to 15 characters (IFNAMSIZ). "Privycs Shielded" becomes `privycs-sh-335c`, "Privycs Shielded Roadwarrior" becomes `privycs-sh-5287`.
+- Added automatic endpoint bypass route injection. Before `wg-quick up`, the desktop client parses the Endpoint from the [Peer] section, resolves both IPv4 and IPv6 addresses (including reverse DNS lookup for IP literals), and injects PostUp/PreDown rules for both address families. This prevents routing loops when AllowedIPs cover the VPN server's address range.
+- Fixed `wg show` and `swanctl --list-sas` requiring `sudo` on Linux. Traffic stats and connection status now display correctly.
+- Added 120-second timeout for `wg-quick up` using a dedicated context. Configs with hundreds of AllowedIPs subnets take 30-60 seconds for route setup and previously timed out.
+- Connect mutex released during long `wg-quick up` operation so the UI stays responsive.
+- Config in `/etc/wireguard/` no longer deleted on disconnect, preventing edit-save-reconnect flow from losing the config.
+- Added `sudo mkdir -p /etc/wireguard` before config copy to handle fresh installs.
+
+### Desktop Client: Kill Switch Improvements
+- Kill switch cleanup on every app start: removes stale iptables rules from previous crash/kill that would otherwise block all traffic permanently.
+- Kill switch now uses interface wildcards (`privycs+`, `tun+`) instead of hardcoded `privycs0` to match all WireGuard and OpenVPN interface names.
+- Added DHCP port allowance (UDP 67:68) so WiFi lease is maintained while kill switch is active.
+- Added local network allowance (10/8, 192.168/16, 172.16/12) so the VPN endpoint and local gateway remain reachable.
+- Added all VPN protocol ports: WireGuard 51820-51823, OpenVPN 1194 TCP+UDP, IKE 500/4500.
+
+### Desktop Client: System Tray Fix
+- Replaced `getlantern/systray` v1.2.2 with `fyne.io/systray` v1.12.0. The unmaintained library caused SIGABRT crashes on GNOME desktops (Ubuntu, Zorin OS, Fedora) due to libdbusmenu-glib incompatibility. Tray can be disabled with `PRIVYCS_TRAY=0` if issues persist.
+
+### Server: IPv6 NAT and MASQUERADE Fixes
+- Fixed `getFirstIPv6Subnet()` in the config generator returning the raw host address instead of the network address. `fd43:43:45::ffff:ffff:ffff:ffff/64` now correctly generates MASQUERADE for `fd43:43:45::/64` instead of the wrong subnet.
+- Fixed `getFirstSubnet()` widening `/32` host addresses to `/24` for MASQUERADE rules. Previously, the PostUp rule only NATed the server IP (`10.100.113.254/32`), not the client subnet (`10.100.113.0/24`).
+- Fixed `ensureVIPSubnetMasquerade()` in the agent creating MASQUERADE rules without `-o eth0`. Without the output interface restriction, MASQUERADE applied on all interfaces including the VPN interface itself, causing NAT to rewrite source addresses incorrectly and breaking return traffic for all VPN clients.
+- Added `detectExternalInterface()` to the agent that reads the default route to determine the correct output interface for NAT rules.
+
+---
+
+## v0.8.1.80 (2026-04-12)
 
 ### Desktop Client Fixes
 - Replaced `getlantern/systray` v1.2.2 with `fyne.io/systray` v1.12.0 (maintained fork). The old library caused SIGABRT crashes on GNOME-based Linux desktops (Ubuntu, Zorin OS, Fedora) due to libdbusmenu-glib incompatibility. Tray can be disabled with `PRIVYCS_TRAY=0` if issues persist.

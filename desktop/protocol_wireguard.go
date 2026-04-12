@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -132,14 +133,13 @@ func (w *WireGuardProtocol) Configure(cfg []byte) error {
 func (w *WireGuardProtocol) upUnix(ctx context.Context) error {
 	// wg-quick requires the config to be in /etc/wireguard/<name>.conf
 	etcConf := filepath.Join("/etc/wireguard", w.ifaceName+".conf")
-	if err := copyConfToEtc(w.confPath, etcConf); err != nil {
+	if err := copyConfToEtcWithBypass(w.confPath, etcConf); err != nil {
 		return fmt.Errorf("failed to install config: %w", err)
 	}
 
 	// Use a dedicated timeout context — NOT the Wails app context.
 	// Configs with many AllowedIPs (hundreds of subnets) cause wg-quick to
 	// run ip route add for each entry, which can take 60+ seconds.
-	// The app context may cancel on UI navigation, killing wg-quick mid-setup.
 	cmdCtx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 
@@ -158,29 +158,155 @@ func (w *WireGuardProtocol) downUnix(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("wg-quick down failed: %s: %w", string(out), err)
 	}
-	// Clean up the config from /etc/wireguard
-	etcConf := filepath.Join("/etc/wireguard", w.ifaceName+".conf")
-	execHiddenContext(ctx, "sudo", "rm", "-f", etcConf).Run()
+	// Keep /etc/wireguard/<name>.conf — it will be overwritten on next Connect.
+	// Removing it here breaks the edit-save-reconnect flow.
 	w.connectedAt = time.Time{}
 	log.Printf("WireGuard disconnected")
 	return nil
 }
 
-// copyConfToEtc copies the config file to /etc/wireguard/ via sudo tee
-func copyConfToEtc(src, dst string) error {
+// copyConfToEtcWithBypass copies the config to /etc/wireguard/ and injects
+// PostUp/PreDown rules for endpoint bypass routing. When AllowedIPs include
+// subnets that cover the VPN server's IP, traffic to the server itself would
+// go through the tunnel, breaking the connection. The bypass route sends
+// server traffic through the default gateway instead.
+func copyConfToEtcWithBypass(src, dst string) error {
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return err
 	}
+
+	content := string(data)
+
+	// Parse the endpoint IP from the [Peer] section
+	endpointIP, endpointIPv6 := parseEndpointIPs(content)
+
+	// Inject PostUp/PreDown bypass routes if not already present
+	if endpointIP != "" && !strings.Contains(content, endpointIP+"/32") {
+		bypassRules := fmt.Sprintf(
+			"PostUp = ip route add %s/32 $(ip route show default | sed 's/default//') || true\n"+
+				"PreDown = ip route del %s/32 || true\n",
+			endpointIP, endpointIP)
+
+		if endpointIPv6 != "" {
+			bypassRules += fmt.Sprintf(
+				"PostUp = ip -6 route add %s/128 $(ip -6 route show default | sed 's/default//') || true\n"+
+					"PreDown = ip -6 route del %s/128 || true\n",
+				endpointIPv6, endpointIPv6)
+		}
+
+		// Insert after the last line of [Interface] section (before [Peer])
+		peerIdx := strings.Index(content, "[Peer]")
+		if peerIdx > 0 {
+			content = content[:peerIdx] + bypassRules + "\n" + content[peerIdx:]
+			log.Printf("Injected endpoint bypass routes for %s (IPv6: %s)", endpointIP, endpointIPv6)
+		}
+	}
+
+	// Ensure /etc/wireguard/ exists
+	execHidden("sudo", "mkdir", "-p", filepath.Dir(dst)).Run()
 	cmd := execHidden("sudo", "tee", dst)
-	cmd.Stdin = strings.NewReader(string(data))
-	cmd.Stdout = nil // suppress tee stdout
+	cmd.Stdin = strings.NewReader(content)
+	cmd.Stdout = nil
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("sudo tee %s: %w", dst, err)
 	}
-	// Restrict permissions
 	execHidden("sudo", "chmod", "600", dst).Run()
 	return nil
+}
+
+// parseEndpointIPs extracts the IPv4 and IPv6 addresses of the VPN server
+// from the Endpoint line in the [Peer] section.
+// Endpoint can be: "1.2.3.4:51820", "[2a01::1]:51820", or "hostname:51820"
+func parseEndpointIPs(config string) (ipv4, ipv6 string) {
+	for _, line := range strings.Split(config, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "Endpoint") {
+			continue
+		}
+		parts := strings.SplitN(line, "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		endpoint := strings.TrimSpace(parts[1])
+
+		// Extract host part (remove port)
+		var host string
+		if strings.HasPrefix(endpoint, "[") {
+			// IPv6: [2a01::1]:51820
+			bracketEnd := strings.Index(endpoint, "]")
+			if bracketEnd > 0 {
+				host = endpoint[1:bracketEnd]
+			}
+		} else {
+			// IPv4 or hostname: 1.2.3.4:51820 or host.example.com:51820
+			colonIdx := strings.LastIndex(endpoint, ":")
+			if colonIdx > 0 {
+				host = endpoint[:colonIdx]
+			} else {
+				host = endpoint
+			}
+		}
+
+		if host == "" {
+			continue
+		}
+
+		// Always resolve to get BOTH IPv4 and IPv6 addresses.
+		// Even if Endpoint is an IPv4 literal, the server likely also has an IPv6.
+		// WireGuard or the OS may prefer IPv6, so we need bypass routes for both.
+		ip := net.ParseIP(host)
+		if ip != nil {
+			if ip.To4() != nil {
+				ipv4 = host
+			} else {
+				ipv6 = host
+			}
+			// For IP literals, do reverse lookup to find the hostname, then resolve for both families
+			names, _ := net.LookupAddr(host)
+			for _, name := range names {
+				name = strings.TrimSuffix(name, ".")
+				addrs, err := net.LookupHost(name)
+				if err != nil {
+					continue
+				}
+				for _, addr := range addrs {
+					resolved := net.ParseIP(addr)
+					if resolved == nil {
+						continue
+					}
+					if resolved.To4() != nil && ipv4 == "" {
+						ipv4 = addr
+					} else if resolved.To4() == nil && ipv6 == "" {
+						ipv6 = addr
+					}
+				}
+				if ipv4 != "" && ipv6 != "" {
+					break
+				}
+			}
+		} else {
+			// It's a hostname — resolve it directly
+			addrs, err := net.LookupHost(host)
+			if err != nil {
+				log.Printf("Failed to resolve endpoint hostname %s: %v", host, err)
+				continue
+			}
+			for _, addr := range addrs {
+				resolved := net.ParseIP(addr)
+				if resolved == nil {
+					continue
+				}
+				if resolved.To4() != nil && ipv4 == "" {
+					ipv4 = addr
+				} else if resolved.To4() == nil && ipv6 == "" {
+					ipv6 = addr
+				}
+			}
+		}
+		break
+	}
+	return ipv4, ipv6
 }
 
 // ============================================================================

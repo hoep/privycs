@@ -93,11 +93,31 @@ func (ks *KillSwitch) deactivatePlatform() {
 
 // Linux: iptables rules
 func (ks *KillSwitch) activateLinux() {
+	// First clean up any stale rules from previous crash/kill
+	ks.deactivateLinux()
+
 	commands := [][]string{
 		{"sudo", "iptables", "-I", "OUTPUT", "-o", "lo", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
-		{"sudo", "iptables", "-I", "OUTPUT", "-o", "privycs0", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
-		{"sudo", "iptables", "-I", "OUTPUT", "-o", "tun0", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		// Allow all WireGuard interfaces (privycs-sh-*, wg*, etc.)
+		{"sudo", "iptables", "-I", "OUTPUT", "-m", "comment", "--comment", "privycs-ks", "-o", "privycs+", "-j", "ACCEPT"},
+		// Allow tun interfaces (OpenVPN)
+		{"sudo", "iptables", "-I", "OUTPUT", "-m", "comment", "--comment", "privycs-ks", "-o", "tun+", "-j", "ACCEPT"},
+		// Allow VPN protocol ports (WireGuard, OpenVPN, IKE, ESP)
 		{"sudo", "iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "51820", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		{"sudo", "iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "51821", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		{"sudo", "iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "51822", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		{"sudo", "iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "51823", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		{"sudo", "iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "1194", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		{"sudo", "iptables", "-A", "OUTPUT", "-p", "tcp", "--dport", "1194", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		{"sudo", "iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "500", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		{"sudo", "iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "4500", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		// Allow DHCP (needed to maintain WiFi lease)
+		{"sudo", "iptables", "-A", "OUTPUT", "-p", "udp", "--dport", "67:68", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		// Allow local network (for gateway/DNS resolution)
+		{"sudo", "iptables", "-A", "OUTPUT", "-d", "10.0.0.0/8", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		{"sudo", "iptables", "-A", "OUTPUT", "-d", "192.168.0.0/16", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		{"sudo", "iptables", "-A", "OUTPUT", "-d", "172.16.0.0/12", "-j", "ACCEPT", "-m", "comment", "--comment", "privycs-ks"},
+		// Block everything else
 		{"sudo", "iptables", "-A", "OUTPUT", "-j", "DROP", "-m", "comment", "--comment", "privycs-ks"},
 	}
 	for _, cmd := range commands {

@@ -138,3 +138,5 @@ ui-templates/
 frontend/package-lock.json
 *.killswitch-backup
 *.backup
+desktop/desktop
+desktop/desktop.exe

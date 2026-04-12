@@ -18,12 +18,20 @@ export function Disconnect() {
   return window['go']['main']['App']['Disconnect']();
 }
 
+export function GetActiveConfigContent() {
+  return window['go']['main']['App']['GetActiveConfigContent']();
+}
+
 export function GetAvailableProtocols() {
   return window['go']['main']['App']['GetAvailableProtocols']();
 }
 
 export function GetLogs() {
   return window['go']['main']['App']['GetLogs']();
+}
+
+export function GetPlatformFeatures() {
+  return window['go']['main']['App']['GetPlatformFeatures']();
 }
 
 export function GetSettings() {
@@ -48,6 +56,10 @@ export function RemoveProtocolFromConnection(arg1, arg2) {
 
 export function RenameConnection(arg1, arg2) {
   return window['go']['main']['App']['RenameConnection'](arg1, arg2);
+}
+
+export function SaveActiveConfigContent(arg1) {
+  return window['go']['main']['App']['SaveActiveConfigContent'](arg1);
 }
 
 export function SelectProtocol(arg1) {

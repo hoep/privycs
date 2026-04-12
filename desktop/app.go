@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"log"
 	"os"
@@ -80,6 +81,11 @@ func (a *App) startup(ctx context.Context) {
 	log.SetFlags(log.Ldate | log.Ltime)
 
 	log.Println("Privycs VPN starting...")
+
+	// Always clean up stale kill switch rules from previous crash/kill.
+	// If the app was killed without graceful shutdown, iptables DROP rules
+	// remain and block all traffic.
+	NewKillSwitch().Deactivate()
 
 	// Ensure sudoers is configured for passwordless VPN commands (Linux only, shows pkexec prompt once)
 	ensureSudoers()
@@ -765,6 +771,82 @@ func (a *App) SetKillSwitch(enabled bool) error {
 }
 
 // ============================================================================
+// CONFIG EDITOR
+// ============================================================================
+
+// GetActiveConfigContent returns the raw config content for the active protocol
+// of the active connection. Used by the frontend config editor.
+func (a *App) GetActiveConfigContent() (string, error) {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	conn := a.connections.Active()
+	if conn == nil {
+		return "", fmt.Errorf("no active connection")
+	}
+
+	cfg := conn.GetActiveConfig()
+	if cfg == nil {
+		return "", fmt.Errorf("no config for active protocol")
+	}
+
+	return cfg.ConfigContent, nil
+}
+
+// SaveActiveConfigContent saves edited config content for the active protocol.
+// If connected, disconnects first, saves, then reconnects.
+func (a *App) SaveActiveConfigContent(content string) error {
+	a.mu.Lock()
+
+	conn := a.connections.Active()
+	if conn == nil {
+		a.mu.Unlock()
+		return fmt.Errorf("no active connection")
+	}
+
+	cfg := conn.GetActiveConfig()
+	if cfg == nil {
+		a.mu.Unlock()
+		return fmt.Errorf("no config for active protocol")
+	}
+
+	wasConnected := a.connected
+	protocol := a.activeProtocol
+	a.mu.Unlock()
+
+	// Disconnect if currently connected
+	if wasConnected {
+		log.Println("Config editor: disconnecting before config change")
+		a.Disconnect()
+	}
+
+	// Update the config
+	a.mu.Lock()
+	cfg.ConfigContent = content
+
+	// Re-configure the protocol handler with new content
+	if proto, ok := a.protocols[cfg.Protocol]; ok {
+		if err := proto.Configure([]byte(content)); err != nil {
+			a.mu.Unlock()
+			return fmt.Errorf("invalid config: %w", err)
+		}
+	}
+
+	a.connections.Save()
+	a.mu.Unlock()
+
+	log.Printf("Config editor: saved %d bytes for %s", len(content), protocol)
+
+	// Reconnect if was connected
+	if wasConnected {
+		log.Println("Config editor: reconnecting with new config")
+		a.Connect(protocol)
+	}
+
+	return nil
+}
+
+// ============================================================================
 // LOGS & DIAGNOSTICS
 // ============================================================================
 
@@ -906,16 +988,19 @@ func protocolDescription(name string) string {
 
 // sanitizeTunnelName converts a connection name into a safe tunnel/filename.
 // "Office VPN" -> "office-vpn", "My Server (prod)" -> "my-server-prod"
+// On Linux/macOS, interface names are limited to 15 characters (IFNAMSIZ).
+// If truncation is needed, a 4-char hash suffix ensures uniqueness:
+// "privycs-shielded" -> "pv-shielde-a1b2" (10 chars base + 4 char hash + dash)
 func sanitizeTunnelName(name string) string {
-	name = strings.ToLower(strings.TrimSpace(name))
+	original := strings.ToLower(strings.TrimSpace(name))
 	// Remove file extensions
 	for _, ext := range []string{".conf", ".ovpn", ".sswan", ".mobileconfig"} {
-		name = strings.TrimSuffix(name, ext)
+		original = strings.TrimSuffix(original, ext)
 	}
 	// Replace spaces and unsafe chars with hyphens
 	var result []byte
-	for i := 0; i < len(name); i++ {
-		c := name[i]
+	for i := 0; i < len(original); i++ {
+		c := original[i]
 		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' {
 			result = append(result, c)
 		} else if c == ' ' || c == '.' || c == '(' || c == ')' {
@@ -929,10 +1014,17 @@ func sanitizeTunnelName(name string) string {
 	if s == "" {
 		return "privycs0"
 	}
-	// Linux interface names are limited to 15 characters (IFNAMSIZ)
+	// Linux/macOS interface names are limited to 15 characters (IFNAMSIZ).
+	// Append a 4-char hash of the full name to prevent collisions when truncating.
 	if runtime.GOOS != "windows" && len(s) > 15 {
-		s = s[:15]
-		s = strings.TrimRight(s, "-")
+		hash := fmt.Sprintf("%x", crc32.ChecksumIEEE([]byte(s)))
+		if len(hash) > 4 {
+			hash = hash[:4]
+		}
+		// 15 - 1 (dash) - 4 (hash) = 10 chars for base name
+		base := s[:10]
+		base = strings.TrimRight(base, "-")
+		s = base + "-" + hash
 	}
 	return s
 }

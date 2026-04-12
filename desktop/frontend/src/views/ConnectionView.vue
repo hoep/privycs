@@ -143,16 +143,61 @@
         </div>
       </div>
 
+      <!-- Edit Config Button -->
+      <div class="w-full max-w-sm mt-3">
+        <button
+          @click="openConfigEditor"
+          :disabled="!vpn.status?.connection_name"
+          class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-[11px] font-medium text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 hover:text-primary-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          <PencilSquareIcon class="w-3.5 h-3.5" />
+          Edit Config
+        </button>
+      </div>
+
       <!-- Error -->
       <p v-if="vpn.error" class="mt-3 text-xs text-red-400 text-center max-w-sm">{{ vpn.error }}</p>
     </template>
+
+    <!-- Config Editor Modal -->
+    <div v-if="showConfigEditor" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" @click.self="showConfigEditor = false">
+      <div class="bg-white dark:bg-gray-900 rounded-xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+          <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+            Edit {{ protocolLabel(vpn.status?.active_protocol || '') }} Config
+          </h3>
+          <button @click="showConfigEditor = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+            <XMarkIcon class="w-4 h-4" />
+          </button>
+        </div>
+        <div class="flex-1 overflow-hidden p-3">
+          <textarea
+            v-model="configEditorContent"
+            spellcheck="false"
+            class="w-full h-full min-h-[300px] bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-xs font-mono p-3 rounded-lg border border-gray-200 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
+          />
+        </div>
+        <div class="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-gray-700">
+          <span v-if="configSaveStatus" class="text-[10px]" :class="configSaveStatus === 'saved' ? 'text-green-400' : 'text-red-400'">
+            {{ configSaveStatus === 'saved' ? 'Saved and applied' : configSaveStatus }}
+          </span>
+          <span v-else class="text-[10px] text-gray-500">{{ configEditorContent.length }} bytes</span>
+          <div class="flex gap-2">
+            <button @click="showConfigEditor = false" class="px-3 py-1.5 text-[11px] text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">Cancel</button>
+            <button @click="saveConfig" :disabled="configSaving" class="px-3 py-1.5 text-[11px] font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-md disabled:opacity-50">
+              {{ configSaving ? 'Saving...' : 'Save' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
-import { SelectProtocol, ListConnections, ActivateConnection } from '../../wailsjs/go/main/App'
+import { SelectProtocol, ListConnections, ActivateConnection, GetActiveConfigContent, SaveActiveConfigContent } from '../../wailsjs/go/main/App'
 import ProtocolIcon from '@/components/ProtocolIcon.vue'
 import {
   ShieldCheckIcon,
@@ -160,11 +205,45 @@ import {
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
   ChevronDownIcon,
+  PencilSquareIcon,
+  XMarkIcon,
 } from '@heroicons/vue/24/outline'
 
 const vpn = useVpnStore()
 const showConnectionPicker = ref(false)
 const allConnections = ref<any[]>([])
+
+// Config editor state
+const showConfigEditor = ref(false)
+const configEditorContent = ref('')
+const configSaving = ref(false)
+const configSaveStatus = ref('')
+
+async function openConfigEditor() {
+  try {
+    configEditorContent.value = await GetActiveConfigContent()
+    configSaveStatus.value = ''
+    showConfigEditor.value = true
+  } catch (e: any) {
+    vpn.error = 'Failed to load config: ' + (e?.message || e)
+  }
+}
+
+async function saveConfig() {
+  configSaving.value = true
+  configSaveStatus.value = ''
+  try {
+    await SaveActiveConfigContent(configEditorContent.value)
+    configSaveStatus.value = 'saved'
+    setTimeout(() => { showConfigEditor.value = false }, 1000)
+    // Refresh status after reconnect
+    setTimeout(() => { vpn.fetchStatus() }, 3000)
+  } catch (e: any) {
+    configSaveStatus.value = e?.message || 'Save failed'
+  } finally {
+    configSaving.value = false
+  }
+}
 
 async function loadConnections() {
   try {

@@ -416,24 +416,37 @@ func (g *InterfaceConfigGenerator) getFirstSubnet(addresses []string) string {
 		return "0.0.0.0/0"
 	}
 
-	// Parse CIDR to get network address
-	_, ipNet, err := net.ParseCIDR(addresses[0])
-	if err != nil {
-		return addresses[0]
+	for _, addr := range addresses {
+		ip, ipNet, err := net.ParseCIDR(addr)
+		if err != nil || ip.To4() == nil {
+			continue
+		}
+
+		// For NAT MASQUERADE, a /32 host address is useless — it only covers
+		// the server itself, not the clients. Widen to /24 so all peers in the
+		// subnet are NATed.
+		ones, _ := ipNet.Mask.Size()
+		if ones == 32 {
+			ipNet.Mask = net.CIDRMask(24, 32)
+			ipNet.IP = ipNet.IP.Mask(ipNet.Mask)
+		}
+
+		return ipNet.String()
 	}
 
-	return ipNet.String()
+	return "0.0.0.0/0"
 }
 
-// getFirstIPv6Subnet extracts the first IPv6 subnet from address list
+// getFirstIPv6Subnet extracts the first IPv6 network subnet from address list.
+// Returns the network address (e.g. fd43:43:45::/64), not the host address.
 func (g *InterfaceConfigGenerator) getFirstIPv6Subnet(addresses []string) string {
 	for _, addr := range addresses {
-		ip, _, err := net.ParseCIDR(addr)
+		ip, ipNet, err := net.ParseCIDR(addr)
 		if err != nil {
 			continue
 		}
 		if ip.To4() == nil { // IPv6
-			return addr
+			return ipNet.String()
 		}
 	}
 	return "::/0"

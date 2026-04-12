@@ -4,6 +4,7 @@ export namespace main {
 	    active_protocol: string;
 	    kill_switch_enabled: boolean;
 	    auto_connect_on_start: boolean;
+	    autostart_enabled: boolean;
 	    minimize_to_tray: boolean;
 	    theme: string;
 	    dns_override?: string;
@@ -19,11 +20,32 @@ export namespace main {
 	        this.active_protocol = source["active_protocol"];
 	        this.kill_switch_enabled = source["kill_switch_enabled"];
 	        this.auto_connect_on_start = source["auto_connect_on_start"];
+	        this.autostart_enabled = source["autostart_enabled"];
 	        this.minimize_to_tray = source["minimize_to_tray"];
 	        this.theme = source["theme"];
 	        this.dns_override = source["dns_override"];
 	        this.routing_mode = source["routing_mode"];
 	        this.log_level = source["log_level"];
+	    }
+	}
+	export class PlatformFeatures {
+	    kill_switch_supported: boolean;
+	    auto_connect_supported: boolean;
+	    autostart_supported: boolean;
+	    tray_supported: boolean;
+	    platform: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PlatformFeatures(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kill_switch_supported = source["kill_switch_supported"];
+	        this.auto_connect_supported = source["auto_connect_supported"];
+	        this.autostart_supported = source["autostart_supported"];
+	        this.tray_supported = source["tray_supported"];
+	        this.platform = source["platform"];
 	    }
 	}
 	export class ProtocolConfig {

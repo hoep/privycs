@@ -836,22 +836,42 @@ func (w *WebSocketAgent) ensureVIPSubnetMasquerade(subnet string) error {
 		return fmt.Errorf("subnet required")
 	}
 
-	// Check if a catch-all MASQUERADE for this subnet already exists
+	// Detect the external interface for NAT
+	externalIf := detectExternalInterface()
+
+	// Check if a MASQUERADE for this subnet on the external interface already exists
 	checkCmd := execCommand("iptables", "-t", "nat", "-C", "POSTROUTING",
-		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
+		"-s", subnet, "-o", externalIf, "-j", "MASQUERADE") // #nosec G204
 	if checkCmd.Run() == nil {
 		return nil // Already exists
 	}
 
-	// Add catch-all MASQUERADE (no -o restriction = all interfaces)
-	addCmd := execCommand("iptables", "-t", "nat", "-I", "POSTROUTING", "1",
-		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
+	// Add MASQUERADE bound to external interface only.
+	// Without -o, MASQUERADE applies on ALL interfaces including the VPN interface
+	// itself, which breaks NAT for VPN clients (replies go to wrong source).
+	addCmd := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING",
+		"-s", subnet, "-o", externalIf, "-j", "MASQUERADE") // #nosec G204
 	if output, err := addCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("iptables MASQUERADE for %s failed: %w (%s)", subnet, err, string(output))
+		return fmt.Errorf("iptables MASQUERADE for %s on %s failed: %w (%s)", subnet, externalIf, err, string(output))
 	}
 
-	logger.Info("Added VIP subnet MASQUERADE for %s on all interfaces", subnet)
+	logger.Info("Added VIP subnet MASQUERADE for %s on %s", subnet, externalIf)
 	return nil
+}
+
+// detectExternalInterface returns the outgoing network interface from the default route.
+// Falls back to "eth0" if detection fails.
+func detectExternalInterface() string {
+	out, err := execCommand("ip", "route", "show", "default").CombinedOutput()
+	if err == nil {
+		fields := strings.Fields(string(out))
+		for i, f := range fields {
+			if f == "dev" && i+1 < len(fields) {
+				return fields[i+1]
+			}
+		}
+	}
+	return "eth0"
 }
 
 // ============================================================================

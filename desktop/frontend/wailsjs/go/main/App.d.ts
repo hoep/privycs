@@ -10,9 +10,13 @@ export function DeleteConnection(arg1:string):Promise<void>;
 
 export function Disconnect():Promise<void>;
 
+export function GetActiveConfigContent():Promise<string>;
+
 export function GetAvailableProtocols():Promise<Array<main.ProtocolInfo>>;
 
 export function GetLogs():Promise<Array<string>>;
+
+export function GetPlatformFeatures():Promise<main.PlatformFeatures>;
 
 export function GetSettings():Promise<main.AppSettings>;
 
@@ -25,6 +29,8 @@ export function ListConnections():Promise<Array<main.SavedConnection>>;
 export function RemoveProtocolFromConnection(arg1:string,arg2:string):Promise<void>;
 
 export function RenameConnection(arg1:string,arg2:string):Promise<void>;
+
+export function SaveActiveConfigContent(arg1:string):Promise<void>;
 
 export function SelectProtocol(arg1:string):Promise<void>;
 
