@@ -42,3 +42,8 @@ func getWindowsTrafficStats(adapterName string) (rx, tx int64) {
 	}
 	return rx, tx
 }
+
+// getLinuxInterfaceStats is a no-op on Windows.
+func getLinuxInterfaceStats(ifaceName string) (rx, tx int64) {
+	return 0, 0
+}
