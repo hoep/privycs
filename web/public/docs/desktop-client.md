@@ -67,7 +67,15 @@ sudo mv privycs-vpn-linux-amd64 /usr/local/bin/privycs-vpn
 |----------|-------------------|
 | Windows | WebView2 Runtime (installed automatically by setup) |
 | macOS | macOS 10.13 (High Sierra) or later |
-| Linux | GTK 3, WebKit2GTK 4.0 or 4.1, libayatana-appindicator3 |
+| Linux | GTK 3, WebKit2GTK 4.1, libayatana-appindicator3 |
+
+**Linux prerequisite install (Debian/Ubuntu/Zorin/Mint):**
+
+```bash
+sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1
+```
+
+On older distributions (Ubuntu 20.04 or earlier), use `libwebkit2gtk-4.0-37` instead of `libwebkit2gtk-4.1-0`.
 
 ---
 

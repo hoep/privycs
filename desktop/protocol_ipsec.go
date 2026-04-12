@@ -98,7 +98,7 @@ func (i *IPSecProtocol) Status() ProtocolStatus {
 
 	switch runtime.GOOS {
 	case "linux":
-		out, err := execHidden("swanctl", "--list-sas", "--ike", i.connName).CombinedOutput()
+		out, err := execHidden("sudo", "swanctl", "--list-sas", "--ike", i.connName).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "ESTABLISHED") {
 			status.Connected = true
 			status.ConnectedAt = i.connectedAt.Format(time.RFC3339)

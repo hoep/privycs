@@ -81,6 +81,9 @@ func (a *App) startup(ctx context.Context) {
 
 	log.Println("Privycs VPN starting...")
 
+	// Ensure sudoers is configured for passwordless VPN commands (Linux only, shows pkexec prompt once)
+	ensureSudoers()
+
 	// Register protocol handlers
 	a.protocols["wireguard"] = NewWireGuardProtocol()
 	a.protocols["openvpn"] = NewOpenVPNProtocol()
@@ -350,9 +353,20 @@ func (a *App) Connect(protocol string) (*StatusResponse, error) {
 	}
 
 	log.Printf("Connecting via %s...", a.activeProtocol)
-	if err := proto.Up(a.ctx); err != nil {
-		wailsRuntime.EventsEmit(a.ctx, "vpn:error", err.Error())
-		return nil, fmt.Errorf("connection failed: %w", err)
+	wailsRuntime.EventsEmit(a.ctx, "vpn:connecting", a.activeProtocol)
+
+	// Run Up() in a goroutine so the UI stays responsive.
+	// Configs with many AllowedIPs can take 60+ seconds for wg-quick.
+	activeProto := a.activeProtocol
+	appCtx := a.ctx
+	a.mu.Unlock() // Release lock during long operation
+
+	upErr := proto.Up(appCtx)
+
+	a.mu.Lock() // Re-acquire lock
+	if upErr != nil {
+		wailsRuntime.EventsEmit(appCtx, "vpn:error", upErr.Error())
+		return nil, fmt.Errorf("connection failed: %w", upErr)
 	}
 
 	a.connected = true
@@ -364,8 +378,8 @@ func (a *App) Connect(protocol string) (*StatusResponse, error) {
 		a.connections.Save()
 	}
 
-	wailsRuntime.EventsEmit(a.ctx, "vpn:connected", a.activeProtocol)
-	log.Printf("Connected via %s", a.activeProtocol)
+	wailsRuntime.EventsEmit(appCtx, "vpn:connected", activeProto)
+	log.Printf("Connected via %s", protocol)
 
 	return a.statusLocked(), nil
 }
@@ -914,6 +928,11 @@ func sanitizeTunnelName(name string) string {
 	s := strings.TrimRight(string(result), "-")
 	if s == "" {
 		return "privycs0"
+	}
+	// Linux interface names are limited to 15 characters (IFNAMSIZ)
+	if runtime.GOOS != "windows" && len(s) > 15 {
+		s = s[:15]
+		s = strings.TrimRight(s, "-")
 	}
 	return s
 }

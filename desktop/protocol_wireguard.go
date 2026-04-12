@@ -80,8 +80,8 @@ func (w *WireGuardProtocol) Status() ProtocolStatus {
 			status.BytesRx, status.BytesTx = getWindowsTrafficStats(w.ifaceName)
 		}
 	} else {
-		// Linux/macOS: wg show works without issues
-		out, err := execHidden("wg", "show", w.ifaceName).CombinedOutput()
+		// Linux/macOS: wg show requires root to display transfer stats
+		out, err := execHidden("sudo", "wg", "show", w.ifaceName).CombinedOutput()
 		if err == nil && len(out) > 0 {
 			status.Connected = true
 			w.parseWgShowOutput(string(out), &status)
@@ -130,23 +130,56 @@ func (w *WireGuardProtocol) Configure(cfg []byte) error {
 // ============================================================================
 
 func (w *WireGuardProtocol) upUnix(ctx context.Context) error {
-	// wg-quick expects the conf file path without .conf extension, or the full path
-	out, err := execHiddenContext(ctx, "sudo", "wg-quick", "up", w.confPath).CombinedOutput()
+	// wg-quick requires the config to be in /etc/wireguard/<name>.conf
+	etcConf := filepath.Join("/etc/wireguard", w.ifaceName+".conf")
+	if err := copyConfToEtc(w.confPath, etcConf); err != nil {
+		return fmt.Errorf("failed to install config: %w", err)
+	}
+
+	// Use a dedicated timeout context — NOT the Wails app context.
+	// Configs with many AllowedIPs (hundreds of subnets) cause wg-quick to
+	// run ip route add for each entry, which can take 60+ seconds.
+	// The app context may cancel on UI navigation, killing wg-quick mid-setup.
+	cmdCtx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+
+	log.Printf("Running wg-quick up %s (this may take a while with many routes)...", w.ifaceName)
+	out, err := execHiddenContext(cmdCtx, "sudo", "wg-quick", "up", w.ifaceName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("wg-quick up failed: %s: %w", string(out), err)
 	}
 	w.connectedAt = time.Now()
-	log.Printf("WireGuard connected via wg-quick")
+	log.Printf("WireGuard connected via wg-quick (interface: %s)", w.ifaceName)
 	return nil
 }
 
 func (w *WireGuardProtocol) downUnix(ctx context.Context) error {
-	out, err := execHiddenContext(ctx, "sudo", "wg-quick", "down", w.confPath).CombinedOutput()
+	out, err := execHiddenContext(ctx, "sudo", "wg-quick", "down", w.ifaceName).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("wg-quick down failed: %s: %w", string(out), err)
 	}
+	// Clean up the config from /etc/wireguard
+	etcConf := filepath.Join("/etc/wireguard", w.ifaceName+".conf")
+	execHiddenContext(ctx, "sudo", "rm", "-f", etcConf).Run()
 	w.connectedAt = time.Time{}
 	log.Printf("WireGuard disconnected")
+	return nil
+}
+
+// copyConfToEtc copies the config file to /etc/wireguard/ via sudo tee
+func copyConfToEtc(src, dst string) error {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	cmd := execHidden("sudo", "tee", dst)
+	cmd.Stdin = strings.NewReader(string(data))
+	cmd.Stdout = nil // suppress tee stdout
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("sudo tee %s: %w", dst, err)
+	}
+	// Restrict permissions
+	execHidden("sudo", "chmod", "600", dst).Run()
 	return nil
 }
 

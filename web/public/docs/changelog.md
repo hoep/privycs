@@ -4,7 +4,21 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.79 (2026-04-12) -- Current Release
+## v0.8.1.80 (2026-04-12) -- Current Release
+
+### Desktop Client Fixes
+- Replaced `getlantern/systray` v1.2.2 with `fyne.io/systray` v1.12.0 (maintained fork). The old library caused SIGABRT crashes on GNOME-based Linux desktops (Ubuntu, Zorin OS, Fedora) due to libdbusmenu-glib incompatibility. Tray can be disabled with `PRIVYCS_TRAY=0` if issues persist.
+- Fixed WireGuard `wg-quick up` failing with "config file must be a valid interface name". Desktop client now copies the config to `/etc/wireguard/<name>.conf` via `sudo tee` and calls `wg-quick up <name>` by interface name instead of full path. Config is cleaned up from `/etc/wireguard/` on disconnect.
+- Fixed Linux interface name length exceeding 15 character limit (IFNAMSIZ). `sanitizeTunnelName()` now truncates to 15 characters on Linux and macOS.
+- Fixed `wg show` and `swanctl --list-sas` not returning data because they require `sudo` on Linux. Status checks and traffic stats now use `sudo wg show` and `sudo swanctl --list-sas`.
+- Fixed WireGuard connect timeout with large configs (hundreds of AllowedIPs subnets). `wg-quick up` now runs with a 120-second timeout using a dedicated context instead of the Wails app context. The mutex is released during the long operation so the UI stays responsive.
+- Added automatic sudoers installation on first launch (Linux). The app checks for `/etc/sudoers.d/privycs-vpn` and uses `pkexec` (graphical auth prompt) to create it with NOPASSWD rules for `wg-quick`, `wg`, `openvpn`, `swanctl`, `ip`, `iptables`, `tee`, `rm`, `chmod`, `mkdir`.
+- Added Linux traffic stats for OpenVPN via `/sys/class/net/tun0/statistics/rx_bytes` and `tx_bytes`.
+- Updated desktop client documentation with Linux prerequisite install command (`sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1`).
+
+---
+
+## v0.8.1.79 (2026-04-12)
 
 ### Desktop Client: Kill Switch, Auto-Connect, Autostart
 - Kill Switch now works on all three platforms. Linux uses iptables rules tagged with `privycs-ks` comment. macOS uses pf anchor rules at `/etc/pf.anchors/privycs_ks` loaded via pfctl. Windows uses netsh advfirewall rules prefixed with `PrivycsKS-`. All implementations allow WireGuard (UDP 51820), OpenVPN (UDP+TCP 1194), and IPSec (UDP 500/4500 + ESP) while blocking all other outbound traffic.

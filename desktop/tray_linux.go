@@ -5,9 +5,10 @@ package main
 import (
 	_ "embed"
 	"log"
+	"os"
 	"time"
 
-	"github.com/getlantern/systray"
+	"fyne.io/systray"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -15,6 +16,14 @@ import (
 var trayIconBytes []byte
 
 func (a *App) startTray() {
+	// Using fyne.io/systray (maintained fork of getlantern/systray).
+	// The original getlantern/systray v1.2.2 caused SIGABRT crashes on
+	// GNOME-based desktops due to libdbusmenu-glib incompatibility.
+	// Disable with PRIVYCS_TRAY=0 if issues persist.
+	if os.Getenv("PRIVYCS_TRAY") == "0" {
+		log.Println("System tray: disabled via PRIVYCS_TRAY=0")
+		return
+	}
 	systray.Run(func() {
 		a.onTrayReady()
 	}, func() {})

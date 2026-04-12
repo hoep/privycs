@@ -185,6 +185,10 @@ func (o *OpenVPNProtocol) Status() ProtocolStatus {
 					if proc.Signal(nil) == nil {
 						status.Connected = true
 						status.ConnectedAt = o.connectedAt.Format(time.RFC3339)
+						// Read traffic stats from tun interface
+						if runtime.GOOS == "linux" {
+							status.BytesRx, status.BytesTx = getLinuxInterfaceStats("tun0")
+						}
 					}
 				}
 			}

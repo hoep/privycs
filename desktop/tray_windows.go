@@ -7,7 +7,7 @@ import (
 	"log"
 	"time"
 
-	"github.com/getlantern/systray"
+	"fyne.io/systray"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
