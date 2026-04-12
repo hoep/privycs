@@ -49,7 +49,7 @@ func (g *Gateway) handleGetCrowdSecSettings(w http.ResponseWriter, r *http.Reque
 		WHERE agent_id = $1
 	`
 
-	err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, agentID).Scan(
 		&settings.AgentID,
 		&settings.BanDuration,
 		&settings.ProgressiveBan,
@@ -141,7 +141,7 @@ func (g *Gateway) handleUpdateCrowdSecSettings(w http.ResponseWriter, r *http.Re
 			updated_at = NOW()
 	`
 
-	_, err := g.dbManager.GetDB().Exec(query,
+	_, err := g.dbManager.GetDB().ExecContext(r.Context(), query,
 		agentID,
 		req.BanDuration,
 		req.ProgressiveBan,

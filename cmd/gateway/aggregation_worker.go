@@ -370,13 +370,22 @@ func (w *AggregationWorker) runAggregation(ctx context.Context, db *sql.DB, name
 
 	startTime := time.Now()
 	// #nosec G201 -- sqlFunc is from hardcoded function list in run*Aggregations(), not user input
+	// Try 4-column scan first (rows, window_start, window_end, exec_time_ms).
+	// Some aggregation functions (e.g. fragmentation) return only 2 columns (rows, time_taken).
 	err := db.QueryRowContext(ctx, "SELECT * FROM "+sqlFunc).Scan(&rows, &start, &end, &execTime)
-	duration := time.Since(startTime)
-
 	if err != nil {
-		log.Printf("[AggregationWorker] ERROR: %s failed after %v: %v", name, duration.Round(time.Millisecond), err)
-		return 0
+		// Retry with 2-column scan for functions that return (rows_inserted, time_taken)
+		var timeTaken string
+		err2 := db.QueryRowContext(ctx, "SELECT * FROM "+sqlFunc).Scan(&rows, &timeTaken)
+		if err2 != nil {
+			duration := time.Since(startTime)
+			log.Printf("[AggregationWorker] ERROR: %s failed after %v: %v", name, duration.Round(time.Millisecond), err)
+			return 0
+		}
+		start = time.Now()
+		end = time.Now()
 	}
+	duration := time.Since(startTime)
 
 	log.Printf("[AggregationWorker] SUCCESS: %s - %d rows, window: %s → %s, db_time: %.2fms, total: %v",
 		name, rows, start.Format("15:04"), end.Format("15:04"), execTime, duration.Round(time.Millisecond))

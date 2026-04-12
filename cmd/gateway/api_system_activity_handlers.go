@@ -85,7 +85,7 @@ func (g *Gateway) handleGetSystemActivity(w http.ResponseWriter, r *http.Request
 
 	args = append(args, limit)
 
-	rows, err := g.dbManager.GetDB().Query(query, args...)
+	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), query, args...)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query system activity events: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)

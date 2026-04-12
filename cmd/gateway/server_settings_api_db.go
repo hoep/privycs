@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -54,7 +55,7 @@ func (h *ServerSettingsAPIHandler) ensureServerSettingsTable() error {
 		)
 	`
 
-	_, err := h.db.Exec(createTableQuery)
+	_, err := h.db.ExecContext(context.Background(), createTableQuery)
 	if err != nil {
 		// Check if it's a permission error
 		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "42501" {

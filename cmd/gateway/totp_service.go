@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/base64"
@@ -139,7 +140,7 @@ func (ts *TOTPService) getUnverifiedTOTPSecret(userID string) (string, error) {
 	var secret string
 	query := `SELECT secret_key FROM user_totp_secrets WHERE user_id = $1 AND verified = false`
 
-	err := ts.getDB().QueryRow(query, userID).Scan(&secret)
+	err := ts.getDB().QueryRowContext(context.Background(), query, userID).Scan(&secret)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}
@@ -180,7 +181,7 @@ func (ts *TOTPService) GetTOTPStatus(userID string) (bool, bool, error) {
 	var mfaEnabled bool
 
 	query := `SELECT totp_enabled, mfa_enabled FROM users WHERE id = $1`
-	err := ts.getDB().QueryRow(query, userID).Scan(&totpEnabled, &mfaEnabled)
+	err := ts.getDB().QueryRowContext(context.Background(), query, userID).Scan(&totpEnabled, &mfaEnabled)
 	if err != nil {
 		return false, false, fmt.Errorf("failed to get TOTP status: %w", err)
 	}
@@ -202,27 +203,27 @@ func (ts *TOTPService) DisableTOTP(userID string) error {
 	}()
 
 	// Delete TOTP secret
-	_, err = tx.Exec("DELETE FROM user_totp_secrets WHERE user_id = $1", userID)
+	_, err = tx.ExecContext(context.Background(), "DELETE FROM user_totp_secrets WHERE user_id = $1", userID)
 	if err != nil {
 		return fmt.Errorf("failed to delete TOTP secret: %w", err)
 	}
 
 	// Disable TOTP in users table
-	_, err = tx.Exec("UPDATE users SET totp_enabled = false WHERE id = $1", userID)
+	_, err = tx.ExecContext(context.Background(), "UPDATE users SET totp_enabled = false WHERE id = $1", userID)
 	if err != nil {
 		return fmt.Errorf("failed to disable TOTP: %w", err)
 	}
 
 	// Check if any other MFA methods are enabled
 	var passkeyEnabled bool
-	err = tx.QueryRow("SELECT passkey_enabled FROM users WHERE id = $1", userID).Scan(&passkeyEnabled)
+	err = tx.QueryRowContext(context.Background(), "SELECT passkey_enabled FROM users WHERE id = $1", userID).Scan(&passkeyEnabled)
 	if err != nil {
 		return fmt.Errorf("failed to check passkey status: %w", err)
 	}
 
 	// If no other MFA methods, disable MFA entirely
 	if !passkeyEnabled {
-		_, err = tx.Exec("UPDATE users SET mfa_enabled = false WHERE id = $1", userID)
+		_, err = tx.ExecContext(context.Background(), "UPDATE users SET mfa_enabled = false WHERE id = $1", userID)
 		if err != nil {
 			return fmt.Errorf("failed to disable MFA: %w", err)
 		}
@@ -263,7 +264,7 @@ func (ts *TOTPService) storeTOTPSecret(userID, secret string, backupCodes []stri
 			created_at = CURRENT_TIMESTAMP
 	`
 
-	_, err := ts.getDB().Exec(query, userID, secret, backupCodesArray)
+	_, err := ts.getDB().ExecContext(context.Background(), query, userID, secret, backupCodesArray)
 	if err != nil {
 		return fmt.Errorf("failed to store TOTP secret: %w", err)
 	}
@@ -276,7 +277,7 @@ func (ts *TOTPService) getTOTPSecret(userID string) (string, error) {
 	var secret string
 	query := `SELECT secret_key FROM user_totp_secrets WHERE user_id = $1 AND verified = true`
 
-	err := ts.getDB().QueryRow(query, userID).Scan(&secret)
+	err := ts.getDB().QueryRowContext(context.Background(), query, userID).Scan(&secret)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}
@@ -291,7 +292,7 @@ func (ts *TOTPService) getTOTPSecret(userID string) (string, error) {
 func (ts *TOTPService) getBackupCodes(userID string) ([]string, error) {
 	var backupCodesArray []string
 
-	rows, err := ts.getDB().Query("SELECT unnest(backup_codes) FROM user_totp_secrets WHERE user_id = $1", userID)
+	rows, err := ts.getDB().QueryContext(context.Background(), "SELECT unnest(backup_codes) FROM user_totp_secrets WHERE user_id = $1", userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query backup codes: %w", err)
 	}
@@ -327,13 +328,13 @@ func (ts *TOTPService) markTOTPVerified(userID string) error {
 	}()
 
 	// Mark TOTP secret as verified
-	_, err = tx.Exec("UPDATE user_totp_secrets SET verified = true WHERE user_id = $1", userID)
+	_, err = tx.ExecContext(context.Background(), "UPDATE user_totp_secrets SET verified = true WHERE user_id = $1", userID)
 	if err != nil {
 		return fmt.Errorf("failed to mark TOTP as verified: %w", err)
 	}
 
 	// Enable TOTP and MFA in users table
-	_, err = tx.Exec("UPDATE users SET totp_enabled = true, mfa_enabled = true WHERE id = $1", userID)
+	_, err = tx.ExecContext(context.Background(), "UPDATE users SET totp_enabled = true, mfa_enabled = true WHERE id = $1", userID)
 	if err != nil {
 		return fmt.Errorf("failed to enable TOTP: %w", err)
 	}
@@ -344,7 +345,7 @@ func (ts *TOTPService) markTOTPVerified(userID string) error {
 // updateLastUsed updates the last_used timestamp
 func (ts *TOTPService) updateLastUsed(userID string) error {
 	query := `UPDATE user_totp_secrets SET last_used = CURRENT_TIMESTAMP WHERE user_id = $1`
-	_, err := ts.getDB().Exec(query, userID)
+	_, err := ts.getDB().ExecContext(context.Background(), query, userID)
 	return err
 }
 
@@ -364,7 +365,7 @@ func (ts *TOTPService) removeUsedBackupCode(userID string, index int) error {
 	// Update database
 	backupCodesArray := "{" + strings.Join(backupCodes, ",") + "}"
 	query := `UPDATE user_totp_secrets SET backup_codes = $1 WHERE user_id = $2`
-	_, err = ts.getDB().Exec(query, backupCodesArray, userID)
+	_, err = ts.getDB().ExecContext(context.Background(), query, backupCodesArray, userID)
 
 	return err
 }

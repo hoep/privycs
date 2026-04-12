@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -226,7 +227,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 	}
 
 	// Get database name and size
-	err := db.QueryRow(`SELECT current_database(), pg_database_size(current_database())`).Scan(
+	err := db.QueryRowContext(r.Context(), `SELECT current_database(), pg_database_size(current_database())`).Scan(
 		&overview.DatabaseName, &overview.DatabaseSizeBytes)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get database info: %v", err)
@@ -236,23 +237,23 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 	overview.DatabaseSizeHuman = formatBytes(overview.DatabaseSizeBytes)
 
 	// Get PostgreSQL version
-	err = db.QueryRow(`SELECT version()`).Scan(&overview.PostgresVersion)
+	err = db.QueryRowContext(r.Context(), `SELECT version()`).Scan(&overview.PostgresVersion)
 	if err != nil {
 		overview.PostgresVersion = "Unknown"
 	}
 
 	// Check if pg_repack extension is installed
 	var pgRepackCount int
-	err = db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&pgRepackCount)
+	err = db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&pgRepackCount)
 	overview.PgRepackInstalled = err == nil && pgRepackCount > 0
 
 	// Check if pgstattuple extension is available
 	var pgStatTupleCount int
-	err = db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pgstattuple'`).Scan(&pgStatTupleCount)
+	err = db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM pg_extension WHERE extname = 'pgstattuple'`).Scan(&pgStatTupleCount)
 	overview.PgStatTupleEnabled = err == nil && pgStatTupleCount > 0
 
 	// Get table statistics
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT
 			schemaname,
 			relname,
@@ -379,7 +380,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWrite
 	config := AutovacuumConfig{}
 
 	// Query autovacuum settings
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT name, setting FROM pg_settings
 		WHERE name IN (
 			'autovacuum',
@@ -485,37 +486,37 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateAutovacuumConfig(w http.ResponseWr
 	var errors []string
 
 	// Update vacuum threshold
-	_, err := db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_vacuum_threshold = %d", config.AutovacuumVacuumThreshold))
+	_, err := db.ExecContext(r.Context(), fmt.Sprintf("ALTER SYSTEM SET autovacuum_vacuum_threshold = %d", config.AutovacuumVacuumThreshold))
 	if err != nil {
 		errors = append(errors, fmt.Sprintf("vacuum_threshold: %v", err))
 	}
 
 	// Update analyze threshold
-	_, err = db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_analyze_threshold = %d", config.AutovacuumAnalyzeThreshold))
+	_, err = db.ExecContext(r.Context(), fmt.Sprintf("ALTER SYSTEM SET autovacuum_analyze_threshold = %d", config.AutovacuumAnalyzeThreshold))
 	if err != nil {
 		errors = append(errors, fmt.Sprintf("analyze_threshold: %v", err))
 	}
 
 	// Update vacuum scale factor
-	_, err = db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_vacuum_scale_factor = %f", config.AutovacuumVacuumScaleFactor))
+	_, err = db.ExecContext(r.Context(), fmt.Sprintf("ALTER SYSTEM SET autovacuum_vacuum_scale_factor = %f", config.AutovacuumVacuumScaleFactor))
 	if err != nil {
 		errors = append(errors, fmt.Sprintf("vacuum_scale_factor: %v", err))
 	}
 
 	// Update analyze scale factor
-	_, err = db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_analyze_scale_factor = %f", config.AutovacuumAnalyzeScaleFactor))
+	_, err = db.ExecContext(r.Context(), fmt.Sprintf("ALTER SYSTEM SET autovacuum_analyze_scale_factor = %f", config.AutovacuumAnalyzeScaleFactor))
 	if err != nil {
 		errors = append(errors, fmt.Sprintf("analyze_scale_factor: %v", err))
 	}
 
 	// Update naptime
-	_, err = db.Exec(fmt.Sprintf("ALTER SYSTEM SET autovacuum_naptime = '%ds'", config.AutovacuumNaptime))
+	_, err = db.ExecContext(r.Context(), fmt.Sprintf("ALTER SYSTEM SET autovacuum_naptime = '%ds'", config.AutovacuumNaptime))
 	if err != nil {
 		errors = append(errors, fmt.Sprintf("naptime: %v", err))
 	}
 
 	// Reload PostgreSQL configuration to apply changes
-	_, err = db.Exec("SELECT pg_reload_conf()")
+	_, err = db.ExecContext(r.Context(), "SELECT pg_reload_conf()")
 	if err != nil {
 		errors = append(errors, fmt.Sprintf("pg_reload_conf: %v", err))
 	}
@@ -612,7 +613,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http
 		log.Printf("[INFO] Starting async %s: %s", opName, cmdStr)
 		startTime := time.Now()
 
-		_, err := db.Exec(cmdStr)
+		_, err := db.ExecContext(r.Context(), cmdStr)
 		duration := time.Since(startTime)
 
 		if err != nil {
@@ -659,7 +660,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 
 	// First check if pg_repack is installed
 	var count int
-	err := db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&count)
+	err := db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&count)
 	if err != nil || count == 0 {
 		respondWithError(w, http.StatusBadRequest, "pg_repack extension not installed. Please install it first.", nil)
 		return
@@ -673,7 +674,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 
 	// Get database name
 	var dbName string
-	db.QueryRow(`SELECT current_database()`).Scan(&dbName)
+	db.QueryRowContext(r.Context(), `SELECT current_database()`).Scan(&dbName)
 
 	// Build pg_repack command
 	args := []string{"-d", dbName}
@@ -762,7 +763,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 
 	// Get current database name
 	var dbName string
-	db.QueryRow(`SELECT current_database()`).Scan(&dbName)
+	db.QueryRowContext(r.Context(), `SELECT current_database()`).Scan(&dbName)
 
 	var sqlCmd string
 	if tableName != "" {
@@ -825,14 +826,14 @@ func (h *DBMaintenanceAPIHandler) HandleGetPgRepackStatus(w http.ResponseWriter,
 
 	// Get PostgreSQL version
 	var fullVersion string
-	err := db.QueryRow(`SELECT version()`).Scan(&fullVersion)
+	err := db.QueryRowContext(r.Context(), `SELECT version()`).Scan(&fullVersion)
 	if err == nil {
 		status.PostgresVersion = extractPgVersion(fullVersion)
 	}
 
 	// Check if pg_repack extension is created in database
 	var extCount int
-	err = db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&extCount)
+	err = db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&extCount)
 	status.ExtensionCreated = err == nil && extCount > 0
 
 	// Check if pg_repack binary is available
@@ -891,7 +892,7 @@ func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r
 
 	// First check if extension is already created
 	var extCount int
-	db.QueryRow(`SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&extCount)
+	db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM pg_extension WHERE extname = 'pg_repack'`).Scan(&extCount)
 	if extCount > 0 {
 		result.Success = true
 		result.Message = "pg_repack extension already installed"
@@ -916,7 +917,7 @@ func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r
 	}
 
 	// Create extension in database
-	_, err := db.Exec(`CREATE EXTENSION IF NOT EXISTS pg_repack`)
+	_, err := db.ExecContext(r.Context(), `CREATE EXTENSION IF NOT EXISTS pg_repack`)
 	result.CompletedAt = time.Now()
 	result.DurationMs = result.CompletedAt.Sub(result.StartedAt).Milliseconds()
 
@@ -976,7 +977,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *htt
 		log.Printf("[INFO] Starting async ANALYZE: %s", cmd)
 		startTime := time.Now()
 
-		_, err := db.Exec(cmd)
+		_, err := db.ExecContext(r.Context(), cmd)
 		duration := time.Since(startTime)
 
 		if err != nil {
@@ -1099,7 +1100,7 @@ func (w *ScheduledMaintenanceWorker) loadConfig() {
 	var lastStatus, lastMessage sql.NullString
 	var lastDuration sql.NullInt64
 
-	err := w.db.QueryRow(`
+	err := w.db.QueryRowContext(context.Background(), `
 		SELECT
 			COALESCE(enabled, false),
 			COALESCE(interval_hours, 24),
@@ -1118,7 +1119,7 @@ func (w *ScheduledMaintenanceWorker) loadConfig() {
 
 	if err != nil {
 		// Table might not exist, create it
-		_, err = w.db.Exec(`
+		_, err = w.db.ExecContext(context.Background(), `
 			CREATE TABLE IF NOT EXISTS scheduled_maintenance_config (
 				id INTEGER PRIMARY KEY DEFAULT 1,
 				enabled BOOLEAN DEFAULT false,
@@ -1140,7 +1141,7 @@ func (w *ScheduledMaintenanceWorker) loadConfig() {
 		}
 
 		// Insert default config
-		_, err = w.db.Exec(`
+		_, err = w.db.ExecContext(context.Background(), `
 			INSERT INTO scheduled_maintenance_config (id, enabled, interval_hours, vacuum_enabled, analyze_enabled, reindex_enabled)
 			VALUES (1, false, 24, true, true, false)
 			ON CONFLICT (id) DO NOTHING
@@ -1181,7 +1182,7 @@ func (w *ScheduledMaintenanceWorker) saveConfig() error {
 	cfg := w.config
 	w.mutex.RUnlock()
 
-	_, err := w.db.Exec(`
+	_, err := w.db.ExecContext(context.Background(), `
 		UPDATE scheduled_maintenance_config SET
 			enabled = $1,
 			interval_hours = $2,
@@ -1205,7 +1206,7 @@ func (w *ScheduledMaintenanceWorker) saveRunResult(status, message string, durat
 	w.config.NextRun = time.Now().Add(time.Duration(w.config.IntervalHours) * time.Hour)
 	w.mutex.Unlock()
 
-	_, err := w.db.Exec(`
+	_, err := w.db.ExecContext(context.Background(), `
 		UPDATE scheduled_maintenance_config SET
 			last_run = $1,
 			next_run = $2,
@@ -1291,7 +1292,7 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 	// Run VACUUM if enabled
 	if vacuum {
 		log.Printf("[INFO] Scheduled maintenance: Running VACUUM ANALYZE")
-		_, err := w.db.Exec("VACUUM ANALYZE")
+		_, err := w.db.ExecContext(context.Background(), "VACUUM ANALYZE")
 		if err != nil {
 			messages = append(messages, fmt.Sprintf("VACUUM ANALYZE failed: %v", err))
 			hadError = true
@@ -1303,7 +1304,7 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 	// Run ANALYZE if enabled (separate from vacuum)
 	if analyze && !vacuum { // Only run separately if vacuum didn't include analyze
 		log.Printf("[INFO] Scheduled maintenance: Running ANALYZE")
-		_, err := w.db.Exec("ANALYZE")
+		_, err := w.db.ExecContext(context.Background(), "ANALYZE")
 		if err != nil {
 			messages = append(messages, fmt.Sprintf("ANALYZE failed: %v", err))
 			hadError = true
@@ -1316,7 +1317,7 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 	if reindex {
 		log.Printf("[INFO] Scheduled maintenance: Running REINDEX CONCURRENTLY")
 		var dbName string
-		w.db.QueryRow(`SELECT current_database()`).Scan(&dbName)
+		w.db.QueryRowContext(context.Background(), `SELECT current_database()`).Scan(&dbName)
 
 		cmd := exec.Command("sudo", "-u", "postgres", "psql", "-d", dbName, "-c",
 			fmt.Sprintf("REINDEX DATABASE CONCURRENTLY %s", dbName))

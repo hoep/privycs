@@ -4,7 +4,42 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.83 (2026-04-12) -- Current Release
+## v0.8.1.86 (2026-04-12) -- Current Release
+
+### Production Readiness: Context Propagation (Block 1)
+- Migrated 847 database calls across 151 files from `QueryRow`/`Exec`/`Query` to their `Context` variants (`QueryRowContext`/`ExecContext`/`QueryContext`). Zero non-context DB calls remain in the gateway codebase.
+- All HTTP handler functions use `r.Context()` for request-scoped cancellation. Background/service functions use `context.Background()`.
+- Prevents database connection pool exhaustion when clients abort requests during long-running queries.
+- Files with highest call counts: `interface_migration_service.go` (109), `db_maintenance_api.go` (29), `ldap_sync_api.go` (21), `crowdsec_repository.go` (18), `database_metrics_writer.go` (18).
+
+### Production Readiness: Error Swallowing Fix (Block 2)
+- Fixed 6 critical security-path error swallowing instances in `auth_service.go`, `auth_database_sessions.go`, and `auth_integration.go`.
+- `IncrementFailedAttempts()` and `ResetFailedAttempts()` errors now logged as WARNING instead of silently discarded. Ensures login lockout mechanism failures are visible in logs.
+- `RevokeAllUserSessions()` error after password change now logged as ERROR.
+- `UpdateJWTSecret()` error during gateway initialization now logged as WARNING.
+- `RowsAffected()` errors in session cleanup and invalidation now handled with WARNING logs.
+- Session cleanup replaced `fmt.Printf` with `log.Printf` for consistent logging.
+
+### Bug Fixes
+- Fixed shield connection status constraint violation (`valid_connection_status`). Agent `determineConnectionStatus()` returned `"inactive"` and `"stale"` which violated the DB check constraint. Mapped to valid values: `"inactive"` to `"disconnected"`, `"stale"` to `"degraded"`.
+- Fixed fragmentation aggregation Scan mismatch. `aggregate_fragmentation_to_1min()` returns 2 columns (rows_inserted, time_taken) but `runAggregation()` expected 4. Added fallback 2-column Scan when 4-column Scan fails.
+- Fixed bypass rule netmask format. Agent passed netmask notation (`"169.0.0.0 255.128.0.0"`) to `ip rule add` which requires CIDR. Added `netmaskToCIDR()` conversion function.
+- Removed orphaned CA-VAN-MV-202 exit point (no DB entry, no Address in config, subnet allocation failed). Cleaned up config, namespace, and veth interfaces.
+
+### Exit Points View Improvements
+- Protocol filter dropdown now uses branded badges (WireGuard `#88171A`, OpenVPN `#EA7E20`) instead of generic Heroicons. Replaces the distorted WireGuard dragon SVG that rendered poorly at small sizes.
+- Status filter now matches table display values: "Online", "Degraded", "Offline" instead of the previous "Healthy"/"Unhealthy" which did not correspond to any displayed status. Filter operates client-side using `getExitStatusIndicator()` for consistent matching.
+
+### Checkbox Styling Consistency
+- OpenVPN Clients, IPSec Clients, and Unified Connections views now use the same checkbox styling as WireGuard Peers: `absolute left-4 top-1/2 -mt-2` positioning with `dark:bg-surface dark:ring-offset-surface` theming.
+- Fixed missing `relative` on `<th>` and `<td>` containers in Unified Connections view that caused checkboxes to render outside visible area due to `absolute` positioning without a `relative` parent.
+
+### Connect Clients View Layout
+- Restructured `/vpn/connect-clients` to match the standard page schema used by `/vpn/unified/connections`. Added header bar with icon badge and Live status indicator, `max-w-7xl` container wrapper. Removed duplicate stats cards (the ConnectClientsTab component already includes its own).
+
+---
+
+## v0.8.1.83 (2026-04-12)
 
 ### IPv6 Overlay Exit Routing (all platforms)
 - VPN overlay clients now route IPv6 traffic through VPN exit points, matching existing IPv4 overlay routing. Previously only IPv4 was routed through exits; IPv6 was either dropped or went direct.

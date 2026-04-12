@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 )
@@ -27,7 +28,7 @@ func ensureAPIKeysSchema(db *sql.DB) {
 		CREATE INDEX IF NOT EXISTS idx_api_keys_prefix ON api_keys(key_prefix);
 	`
 
-	_, err := db.Exec(query)
+	_, err := db.ExecContext(context.Background(), query)
 	if err != nil {
 		log.Printf("[APIKeys] Failed to create api_keys schema: %v", err)
 	} else {

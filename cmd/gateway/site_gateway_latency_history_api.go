@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -151,7 +152,7 @@ func (h *SiteLatencyHistoryAPIHandler) getLatencyHistory(
 		`, tableName)
 	}
 
-	rows, err := db.Query(query, agentID, gatewayID, startTime, endTime)
+	rows, err := db.QueryContext(context.Background(), query, agentID, gatewayID, startTime, endTime)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}

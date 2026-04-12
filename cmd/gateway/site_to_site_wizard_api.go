@@ -260,7 +260,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 func (h *SiteToSiteWizardHandler) detectEndpoint(agentID string) string {
 	db := h.gateway.connectionPool.GetDB()
 	var ip string
-	_ = db.QueryRow("SELECT COALESCE(public_ipv4, agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1", agentID).Scan(&ip)
+	_ = db.QueryRowContext(context.Background(), "SELECT COALESCE(public_ipv4, agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1", agentID).Scan(&ip)
 	if ip != "" {
 		return ip
 	}
@@ -282,7 +282,7 @@ func (h *SiteToSiteWizardHandler) detectEndpoint(agentID string) string {
 func (h *SiteToSiteWizardHandler) findAvailablePort(agentID string) int {
 	db := h.gateway.connectionPool.GetDB()
 	// Find ports already used by this agent
-	rows, err := db.Query("SELECT listen_port FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port > 0", agentID)
+	rows, err := db.QueryContext(context.Background(), "SELECT listen_port FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port > 0", agentID)
 	if err != nil {
 		return 51830
 	}
@@ -436,7 +436,7 @@ func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceNa
 
 	// Insert peer into database
 	db := h.gateway.connectionPool.GetDB()
-	_, err = db.Exec(
+	_, err = db.ExecContext(context.Background(),
 		`INSERT INTO wireguard_peers (interface_id, public_key, peer_name, peer_type, endpoint, allowed_ips, persistent_keepalive, in_config_file, created_at, updated_at)
 		 VALUES ($1, $2, $3, 'routing', $4, $5, $6, true, NOW(), NOW())
 		 ON CONFLICT (interface_id, public_key) DO UPDATE SET
@@ -563,7 +563,7 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	// Get link details for cleanup
 	var aAgent, bAgent, ifaceName string
 	var aIfaceID, bIfaceID sql.NullInt64
-	err := db.QueryRow(
+	err := db.QueryRowContext(r.Context(),
 		`SELECT site_a_agent_id, site_b_agent_id, site_a_interface_id, site_b_interface_id, link_name
 		 FROM site_to_site_links WHERE id = $1 AND status != 'deleted'`, linkID).Scan(
 		&aAgent, &bAgent, &aIfaceID, &bIfaceID, &ifaceName)
@@ -593,16 +593,16 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 
 	// Clean up database
 	if aIfaceID.Valid {
-		_, _ = db.Exec("DELETE FROM wireguard_peers WHERE interface_id = $1", aIfaceID.Int64)
-		_, _ = db.Exec("DELETE FROM wireguard_interfaces WHERE id = $1", aIfaceID.Int64)
+		_, _ = db.ExecContext(r.Context(), "DELETE FROM wireguard_peers WHERE interface_id = $1", aIfaceID.Int64)
+		_, _ = db.ExecContext(r.Context(), "DELETE FROM wireguard_interfaces WHERE id = $1", aIfaceID.Int64)
 	}
 	if bIfaceID.Valid {
-		_, _ = db.Exec("DELETE FROM wireguard_peers WHERE interface_id = $1", bIfaceID.Int64)
-		_, _ = db.Exec("DELETE FROM wireguard_interfaces WHERE id = $1", bIfaceID.Int64)
+		_, _ = db.ExecContext(r.Context(), "DELETE FROM wireguard_peers WHERE interface_id = $1", bIfaceID.Int64)
+		_, _ = db.ExecContext(r.Context(), "DELETE FROM wireguard_interfaces WHERE id = $1", bIfaceID.Int64)
 	}
 
 	// Mark link as deleted
-	_, _ = db.Exec("UPDATE site_to_site_links SET status = 'deleted', updated_at = NOW() WHERE id = $1", linkID)
+	_, _ = db.ExecContext(r.Context(), "UPDATE site_to_site_links SET status = 'deleted', updated_at = NOW() WHERE id = $1", linkID)
 
 	log.Printf("[S2S Wizard] Link %s deleted", linkID)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
@@ -643,7 +643,7 @@ func (h *SiteToSiteWizardHandler) handleAvailableAgents(w http.ResponseWriter, r
 			continue
 		}
 		var hostname, publicIP string
-		_ = db.QueryRow("SELECT COALESCE(agent_hostname, ''), COALESCE(public_ipv4, agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1", id).Scan(&hostname, &publicIP)
+		_ = db.QueryRowContext(r.Context(), "SELECT COALESCE(agent_hostname, ''), COALESCE(public_ipv4, agent_public_ip, '') FROM agent_configurations WHERE agent_id = $1", id).Scan(&hostname, &publicIP)
 
 		agents = append(agents, map[string]interface{}{
 			"agent_id":  id,
@@ -668,7 +668,7 @@ func (h *SiteToSiteWizardHandler) handleSuggestSubnet(w http.ResponseWriter, r *
 	db := h.gateway.connectionPool.GetDB()
 
 	// Find used subnets
-	rows, err := db.Query("SELECT address FROM wireguard_interfaces WHERE address IS NOT NULL AND address != ''")
+	rows, err := db.QueryContext(r.Context(), "SELECT address FROM wireguard_interfaces WHERE address IS NOT NULL AND address != ''")
 	if err != nil {
 		h.sendJSON(w, http.StatusOK, map[string]interface{}{"success": true, "subnet": "10.100.50.0/24"})
 		return

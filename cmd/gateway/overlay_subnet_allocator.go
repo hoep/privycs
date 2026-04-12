@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"sync"
@@ -37,7 +38,7 @@ func (a *OverlaySubnetAllocator) getOverlayConfigForAgent(db *sql.DB, agentID st
 	var baseSubnet string
 	var prefixLength int
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT
 			COALESCE(overlay_veth_base_subnet::text, '10.200.0.0/16'),
 			COALESCE(overlay_veth_prefix_length, 28)
@@ -95,7 +96,7 @@ func (a *OverlaySubnetAllocator) AllocateSubnetForAgent(peerID int, agentID stri
 
 	// Check if peer already has a subnet allocated
 	var existingSubnet sql.NullString
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT overlay_veth_subnet::text
 		FROM wireguard_peers
 		WHERE id = $1 AND overlay_veth_subnet IS NOT NULL
@@ -114,7 +115,7 @@ func (a *OverlaySubnetAllocator) AllocateSubnetForAgent(peerID int, agentID stri
 	subnet, encodedIndex := findFreeSubnetWithConfig(db, initialIndex, config)
 
 	// Store the allocated subnet
-	_, err = db.Exec(`
+	_, err = db.ExecContext(context.Background(), `
 		UPDATE wireguard_peers
 		SET overlay_veth_subnet = $1::cidr
 		WHERE id = $2
@@ -171,7 +172,7 @@ func findFreeSubnetWithConfig(db *sql.DB, startIndex int, config OverlayNetworkC
 
 		// Check if subnet is already in use
 		var count int
-		err := db.QueryRow(`
+		err := db.QueryRowContext(context.Background(), `
 			SELECT COUNT(*) FROM wireguard_peers
 			WHERE overlay_veth_subnet = $1::cidr
 		`, subnet).Scan(&count)
@@ -217,7 +218,7 @@ func (a *OverlaySubnetAllocator) ReleaseSubnet(peerID int) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	_, err := a.getDB().Exec(`
+	_, err := a.getDB().ExecContext(context.Background(), `
 		UPDATE wireguard_peers
 		SET overlay_veth_subnet = NULL
 		WHERE id = $1
@@ -234,7 +235,7 @@ func (a *OverlaySubnetAllocator) ReleaseSubnet(peerID int) error {
 // GetAllocatedSubnet returns the currently allocated subnet for a peer
 func (a *OverlaySubnetAllocator) GetAllocatedSubnet(peerID int) (string, error) {
 	var subnet sql.NullString
-	err := a.getDB().QueryRow(`
+	err := a.getDB().QueryRowContext(context.Background(), `
 		SELECT overlay_veth_subnet::text
 		FROM wireguard_peers
 		WHERE id = $1

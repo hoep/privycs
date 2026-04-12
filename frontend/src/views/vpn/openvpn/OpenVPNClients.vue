@@ -414,8 +414,8 @@
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
-                <th class="px-2 py-2 text-center w-8">
-                  <input type="checkbox" :checked="allClientsSelected" @change="toggleSelectAllClients" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
+                  <input type="checkbox" :checked="allClientsSelected" @change="toggleSelectAllClients" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                 </th>
                 <th class="px-2 py-2 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('client_name')" class="group inline-flex">
@@ -463,8 +463,8 @@
             </thead>
             <tbody class="bg-surface divide-y divide-border">
               <tr v-for="client in paginatedClients" :key="client.id" class="hover:bg-surface-hover transition-colors" :class="isClientSelected(client) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
-                <td class="px-2 py-2 text-center w-8">
-                  <input type="checkbox" :checked="isClientSelected(client)" @change="toggleClientSelection(client)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                <td class="relative px-7 sm:w-12 sm:px-6">
+                  <input type="checkbox" :checked="isClientSelected(client)" @change="toggleClientSelection(client)" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                 </td>
                 <!-- Client Name with Avatar -->
                 <td class="px-2 py-2 whitespace-nowrap">

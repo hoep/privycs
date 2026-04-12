@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -50,7 +51,7 @@ func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 	argCount++
 	args = append(args, offset)
 
-	rows, err := h.getDB().Query(query, args...)
+	rows, err := h.getDB().QueryContext(r.Context(), query, args...)
 	if err != nil {
 		log.Printf("Error fetching events: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
@@ -113,7 +114,7 @@ func (h *SSLAPIHandler) logEvent(domain, eventType, eventLevel, eventMessage str
 		) VALUES ($1, $2, $3, $4, $5, $6)
 	`
 
-	_, _ = h.getDB().Exec(query, configID, eventType, eventLevel, eventMessage, data, "api")
+	_, _ = h.getDB().ExecContext(context.Background(), query, configID, eventType, eventLevel, eventMessage, data, "api")
 }
 
 // Helper method for logging deployment operations
@@ -130,13 +131,13 @@ func (h *SSLAPIHandler) logDeployment(domain, operationType, operationStatus, lo
 		) VALUES ($1, $2, $3, $4, $5, $6)
 	`
 
-	_, _ = h.getDB().Exec(query, configID, operationType, operationStatus, logLevel, message, progress)
+	_, _ = h.getDB().ExecContext(context.Background(), query, configID, operationType, operationStatus, logLevel, message, progress)
 }
 
 // Helper method to get configuration ID by domain
 func (h *SSLAPIHandler) getConfigID(domain string) int {
 	var id int
 	query := "SELECT id FROM ssl_configurations WHERE domain = $1"
-	_ = h.getDB().QueryRow(query, domain).Scan(&id)
+	_ = h.getDB().QueryRowContext(context.Background(), query, domain).Scan(&id)
 	return id
 }

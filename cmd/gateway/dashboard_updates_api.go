@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -265,7 +266,7 @@ func gatewayAptVersions(pkg string) (installed, candidate string) {
 func (g *Gateway) resolveAgentDisplayName(agentID string) string {
 	db := g.dbManager.GetDB()
 	var name string
-	err := db.QueryRow("SELECT COALESCE(agent_hostname, $1) FROM agent_configurations WHERE agent_id = $1", agentID).Scan(&name)
+	err := db.QueryRowContext(context.Background(), "SELECT COALESCE(agent_hostname, $1) FROM agent_configurations WHERE agent_id = $1", agentID).Scan(&name)
 	if err != nil {
 		return agentID
 	}

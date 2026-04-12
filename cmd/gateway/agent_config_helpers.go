@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -21,7 +22,7 @@ func (g *Gateway) notifyAgentConfigUpdated(agentID, moduleName string) {
 	var moduleVersion int
 	var autoApply bool
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT desired_state, module_version, auto_apply
 		FROM agent_config_modules
 		WHERE agent_id = $1 AND module_name = $2
@@ -112,7 +113,7 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 	// Check if module exists
 	var currentVersion int
 	var oldDesiredState json.RawMessage
-	err = tx.QueryRow(`
+	err = tx.QueryRowContext(context.Background(), `
 		SELECT module_version, desired_state
 		FROM agent_config_modules
 		WHERE agent_id = $1 AND module_name = $2`,
@@ -132,7 +133,7 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 
 	// Update or insert module configuration
 	if moduleExists {
-		_, err = tx.Exec(`
+		_, err = tx.ExecContext(context.Background(), `
 			UPDATE agent_config_modules
 			SET module_version = $1,
 			    desired_state = $2,
@@ -147,14 +148,14 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 		)
 	} else {
 		// Ensure agent configuration exists
-		_, _ = tx.Exec(`
+		_, _ = tx.ExecContext(context.Background(), `
 			INSERT INTO agent_configurations (agent_id, status)
 			VALUES ($1, 'active')
 			ON CONFLICT (agent_id) DO NOTHING`, ctx.AgentID,
 		)
 
 		// Insert new module
-		_, err = tx.Exec(`
+		_, err = tx.ExecContext(context.Background(), `
 			INSERT INTO agent_config_modules
 			(agent_id, module_name, module_version, desired_state, applied_state, status,
 			 apply_status_message, auto_apply, last_applied_at, created_at, updated_at)
@@ -176,7 +177,7 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 		appliedStateValue = nil
 	}
 
-	_, err = tx.Exec(`
+	_, err = tx.ExecContext(context.Background(), `
 		INSERT INTO agent_config_history
 		(agent_id, module_name, module_version, desired_state, applied_state,
 		 change_type, changed_by, change_reason, created_at)

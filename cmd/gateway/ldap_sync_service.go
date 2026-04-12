@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/tls"
 	"database/sql"
@@ -66,7 +67,7 @@ func loadLDAPConfig(g *Gateway) (*LDAPConfig, error) {
 	var lastSyncAt sql.NullTime
 	var bindPasswordEncrypted string
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT enabled, server_url, bind_dn, bind_password_encrypted,
 		       base_dn, search_filter, username_attr, email_attr,
 		       firstname_attr, lastname_attr, group_filter, group_dn,
@@ -234,11 +235,11 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 	db := g.connectionPool.GetDB()
 
 	// Mark sync as running
-	db.Exec(`UPDATE ldap_configurations SET sync_running = true, updated_at = NOW() WHERE id = 1`)
+	db.ExecContext(context.Background(), `UPDATE ldap_configurations SET sync_running = true, updated_at = NOW() WHERE id = 1`)
 
 	// Ensure sync_running is cleared on exit
 	defer func() {
-		db.Exec(`UPDATE ldap_configurations SET sync_running = false, updated_at = NOW() WHERE id = 1`)
+		db.ExecContext(context.Background(), `UPDATE ldap_configurations SET sync_running = false, updated_at = NOW() WHERE id = 1`)
 	}()
 
 	conn, err := connectLDAP(config)
@@ -285,7 +286,7 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 		var existingIsActive bool
 		var existingRole string
 		var existingRoleOverride bool
-		err := db.QueryRow(`SELECT id, COALESCE(ldap_source, false), is_active, role, COALESCE(role_override, false) FROM users WHERE email = $1`, email).
+		err := db.QueryRowContext(context.Background(), `SELECT id, COALESCE(ldap_source, false), is_active, role, COALESCE(role_override, false) FROM users WHERE email = $1`, email).
 			Scan(&existingID, &existingLDAPSource, &existingIsActive, &existingRole, &existingRoleOverride)
 
 		if err == sql.ErrNoRows {
@@ -314,7 +315,7 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 			counter := 1
 			for {
 				var count int
-				db.QueryRow("SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
+				db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
 				if count == 0 {
 					break
 				}
@@ -328,7 +329,7 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 			}
 			lastName := lu.LastName
 
-			_, err = db.Exec(`
+			_, err = db.ExecContext(context.Background(), `
 				INSERT INTO users (id, email, password_hash, role, first_name, last_name,
 				                   is_active, ldap_source, ldap_dn, created_at, updated_at)
 				VALUES ($1, $2, $3, $4, $5, $6, true, true, $7, NOW(), NOW())
@@ -354,7 +355,7 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 			if existingRoleOverride {
 				updateRole = existingRole
 			}
-			_, err = db.Exec(`
+			_, err = db.ExecContext(context.Background(), `
 				UPDATE users SET first_name = $1, last_name = $2, role = $3,
 				       ldap_dn = $4, is_active = true, updated_at = NOW()
 				WHERE id = $5
@@ -367,7 +368,7 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 		} else {
 			// User exists but is NOT ldap_source (local/OAuth user)
 			// Add LDAP as additional auth method without changing role or other data
-			_, err = db.Exec(`
+			_, err = db.ExecContext(context.Background(), `
 				UPDATE users SET ldap_source = true, ldap_dn = $1, updated_at = NOW()
 				WHERE id = $2
 			`, lu.DN, existingID)
@@ -400,7 +401,7 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 			strings.Join(placeholders, ","),
 		)
 
-		res, err := db.Exec(query, args...)
+		res, err := db.ExecContext(context.Background(), query, args...)
 		if err != nil {
 			log.Printf("[LDAP] Warning: Failed to deactivate removed LDAP users: %v", err)
 		} else {
@@ -411,7 +412,7 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 		}
 	} else {
 		// No users found at all -- deactivate all LDAP users
-		res, err := db.Exec(`UPDATE users SET is_active = false, updated_at = NOW() WHERE ldap_source = true AND is_active = true`)
+		res, err := db.ExecContext(context.Background(), `UPDATE users SET is_active = false, updated_at = NOW() WHERE ldap_source = true AND is_active = true`)
 		if err != nil {
 			log.Printf("[LDAP] Warning: Failed to deactivate all LDAP users: %v", err)
 		} else {
@@ -436,7 +437,7 @@ func syncUsers(g *Gateway) (*LDAPSyncResult, error) {
 
 // updateSyncStatus updates the last sync status in the database
 func updateSyncStatus(db *sql.DB, resultText, errorText string) {
-	db.Exec(`
+	db.ExecContext(context.Background(), `
 		UPDATE ldap_configurations
 		SET last_sync_at = NOW(), last_sync_result = $1, last_sync_error = $2, updated_at = NOW()
 		WHERE id = 1

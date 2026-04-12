@@ -35,7 +35,7 @@ func (g *Gateway) handleGetAgentOverlayConfig(w http.ResponseWriter, r *http.Req
 		WHERE agent_id = $1
 	`
 
-	err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, agentID).Scan(
 		&config.OverlayVethBaseSubnet,
 		&config.OverlayVethPrefixLength,
 	)
@@ -93,7 +93,7 @@ func (g *Gateway) handleUpdateAgentOverlayConfig(w http.ResponseWriter, r *http.
 		WHERE agent_id = $3
 	`
 
-	result, err := g.dbManager.GetDB().Exec(query,
+	result, err := g.dbManager.GetDB().ExecContext(r.Context(), query,
 		config.OverlayVethBaseSubnet,
 		config.OverlayVethPrefixLength,
 		agentID,

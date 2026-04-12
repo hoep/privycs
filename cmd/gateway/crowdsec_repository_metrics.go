@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -28,7 +29,7 @@ func (r *CrowdSecRepository) RecordMetrics(metrics *CrowdSecMetrics) error {
 		scenariosListValue = nil
 	}
 
-	_, err := r.getDB().Exec(
+	_, err := r.getDB().ExecContext(context.Background(),
 		query,
 		metrics.Time,
 		metrics.AgentID,
@@ -75,7 +76,7 @@ func (r *CrowdSecRepository) GetMetricsHistory(agentID string, from, to time.Tim
 		WHERE agent_id = $1 AND time >= $2 AND time <= $3
 		ORDER BY time ASC`
 
-	rows, err := r.getDB().Query(query, agentID, from, to)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query metrics history: %w", err)
 	}
@@ -180,7 +181,7 @@ func (r *CrowdSecRepository) GetAggregatedMetricsHistory(agentID string, from, t
 		GROUP BY bucket, agent_id
 		ORDER BY bucket ASC`, timeExpression)
 
-	rows, err := r.getDB().Query(query, agentID, from, to)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query aggregated metrics history: %w", err)
 	}

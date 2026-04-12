@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -61,7 +62,7 @@ func (s *OAuthProviderService) CreateOAuthState(providerID, originalURL, userAge
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 	`
 
-	_, err = db.Exec(query,
+	_, err = db.ExecContext(context.Background(), query,
 		state.ID, state.StateToken, state.ProviderID, state.CodeVerifier,
 		state.CodeChallenge, state.CodeChallengeMethod, state.OriginalURL,
 		state.UserAgent, state.IPAddress, state.CreatedAt, state.ExpiresAt,
@@ -90,7 +91,7 @@ func (s *OAuthProviderService) ValidateAndConsumeOAuthState(stateToken, userAgen
 	var state OAuthState
 	var usedAt sql.NullTime
 
-	err := db.QueryRow(query, stateToken).Scan(
+	err := db.QueryRowContext(context.Background(), query, stateToken).Scan(
 		&state.ID, &state.StateToken, &state.ProviderID, &state.CodeVerifier,
 		&state.CodeChallenge, &state.CodeChallengeMethod, &state.OriginalURL,
 		&state.UserAgent, &state.IPAddress, &state.CreatedAt, &state.ExpiresAt, &usedAt,
@@ -122,7 +123,7 @@ func (s *OAuthProviderService) ValidateAndConsumeOAuthState(stateToken, userAgen
 	}
 
 	// Mark state as used
-	_, err = db.Exec("UPDATE oauth_states SET used_at = $1 WHERE id = $2", time.Now(), state.ID)
+	_, err = db.ExecContext(context.Background(), "UPDATE oauth_states SET used_at = $1 WHERE id = $2", time.Now(), state.ID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to mark OAuth state as used: %w", err)
 	}
@@ -134,7 +135,7 @@ func (s *OAuthProviderService) ValidateAndConsumeOAuthState(stateToken, userAgen
 func (s *OAuthProviderService) CleanupExpiredStates() (int, error) {
 	db := s.connectionPool.GetDB()
 
-	result, err := db.Exec("DELETE FROM oauth_states WHERE expires_at < NOW() AND used_at IS NULL")
+	result, err := db.ExecContext(context.Background(), "DELETE FROM oauth_states WHERE expires_at < NOW() AND used_at IS NULL")
 	if err != nil {
 		return 0, fmt.Errorf("failed to cleanup expired OAuth states: %w", err)
 	}

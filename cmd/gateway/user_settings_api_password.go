@@ -55,7 +55,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	// Get current password hash from database
 	var currentHashedPassword string
 	query := `SELECT password_hash FROM users WHERE id = $1`
-	err := api.getDB().QueryRow(query, userID).Scan(&currentHashedPassword)
+	err := api.getDB().QueryRowContext(r.Context(), query, userID).Scan(&currentHashedPassword)
 
 	if err != nil {
 		log.Printf("ERROR: Failed to retrieve user password for verification: %v", err)
@@ -89,7 +89,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 		WHERE id = $2
 	`
 
-	_, err = api.getDB().Exec(updateQuery, string(hashedNewPassword), userID)
+	_, err = api.getDB().ExecContext(r.Context(), updateQuery, string(hashedNewPassword), userID)
 
 	if err != nil {
 		log.Printf("ERROR: Failed to update user password: %v", err)

@@ -82,7 +82,7 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 	interfaces := make([]map[string]interface{}, 0)
 
 	// WireGuard interfaces + peers
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT wi.id, wi.interface_name, wi.address, wi.mtu, wi.interface_role,
 			wp.id as peer_id, wp.peer_name, wp.allowed_ips, wp.is_connected,
 			wp.endpoint, wp.last_handshake
@@ -203,7 +203,7 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 	}
 
 	// OpenVPN interfaces + clients
-	ovpnRows, err := db.Query(`
+	ovpnRows, err := db.QueryContext(r.Context(), `
 		SELECT oi.id, oi.interface_name, oi.interface_role, oi.device_type,
 			oc.id as client_id, oc.client_name, oc.assigned_ip, oc.is_connected
 		FROM openvpn_interfaces oi
@@ -272,7 +272,7 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 	}
 
 	// IPSec interfaces + connections
-	ipsecRows, err := db.Query(`
+	ipsecRows, err := db.QueryContext(r.Context(), `
 		SELECT ii.id, ii.interface_name, ii.interface_role,
 			ic.id as conn_id, ic.connection_name, ic.virtual_ip, ic.is_connected, ic.remote_address
 		FROM ipsec_interfaces ii

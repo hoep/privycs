@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -140,7 +141,7 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 
 	log.Printf("[DEBUG] Executing query with args: %v", args)
 
-	rows, err := r.getDB().Query(query, args...)
+	rows, err := r.getDB().QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query decisions history: %w", err)
 	}

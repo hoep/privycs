@@ -26,9 +26,9 @@ func (g *Gateway) HandleGetEncryptionStatus(w http.ResponseWriter, r *http.Reque
 	// Count encrypted fields in DB
 	db := g.connectionPool.GetDB()
 	var pskCount, privKeyCount, agentKeyCount int
-	db.QueryRow("SELECT COUNT(*) FROM wireguard_peers WHERE preshared_key_encrypted IS NOT NULL AND preshared_key_encrypted <> ''").Scan(&pskCount)
-	db.QueryRow("SELECT COUNT(*) FROM wireguard_peers WHERE private_key_encrypted IS NOT NULL AND private_key_encrypted <> ''").Scan(&privKeyCount)
-	db.QueryRow("SELECT COUNT(*) FROM agent_encryption_keys WHERE is_active = true").Scan(&agentKeyCount)
+	db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM wireguard_peers WHERE preshared_key_encrypted IS NOT NULL AND preshared_key_encrypted <> ''").Scan(&pskCount)
+	db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM wireguard_peers WHERE private_key_encrypted IS NOT NULL AND private_key_encrypted <> ''").Scan(&privKeyCount)
+	db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM agent_encryption_keys WHERE is_active = true").Scan(&agentKeyCount)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -106,7 +106,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 
 	// Read private keys
 	var privKeys []encRow
-	privRows, err := db.Query("SELECT id, private_key_encrypted FROM wireguard_peers WHERE private_key_encrypted IS NOT NULL AND private_key_encrypted <> ''")
+	privRows, err := db.QueryContext(r.Context(), "SELECT id, private_key_encrypted FROM wireguard_peers WHERE private_key_encrypted IS NOT NULL AND private_key_encrypted <> ''")
 	if err == nil {
 		for privRows.Next() {
 			var r encRow
@@ -118,7 +118,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 
 	// Read PSKs
 	var pskKeys []encRow
-	pskRows, err := db.Query("SELECT id, preshared_key_encrypted FROM wireguard_peers WHERE preshared_key_encrypted IS NOT NULL AND preshared_key_encrypted <> ''")
+	pskRows, err := db.QueryContext(r.Context(), "SELECT id, preshared_key_encrypted FROM wireguard_peers WHERE preshared_key_encrypted IS NOT NULL AND preshared_key_encrypted <> ''")
 	if err == nil {
 		for pskRows.Next() {
 			var r encRow
@@ -130,7 +130,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 
 	// Read agent keys
 	var agentKeys []encRow
-	agentRows, err := db.Query("SELECT id, encrypted_key FROM agent_encryption_keys WHERE is_active = true")
+	agentRows, err := db.QueryContext(r.Context(), "SELECT id, encrypted_key FROM agent_encryption_keys WHERE is_active = true")
 	if err == nil {
 		for agentRows.Next() {
 			var r encRow
@@ -144,6 +144,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 		len(privKeys), len(pskKeys), len(agentKeys))
 
 	// Phase 2: Decrypt with old key, re-encrypt with new key, update in transaction
+	ctx := r.Context()
 	for _, r := range privKeys {
 		plain, decErr := g.agentKeyManager.decryptKey(r.encrypted)
 		if decErr != nil {
@@ -155,7 +156,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 			errors = append(errors, fmt.Sprintf("peer %d re-encrypt: %v", r.id, encErr))
 			continue
 		}
-		if _, err := tx.Exec("UPDATE wireguard_peers SET private_key_encrypted = $1 WHERE id = $2", newEnc, r.id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE wireguard_peers SET private_key_encrypted = $1 WHERE id = $2", newEnc, r.id); err != nil {
 			errors = append(errors, fmt.Sprintf("peer %d update: %v", r.id, err))
 			continue
 		}
@@ -173,7 +174,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 			errors = append(errors, fmt.Sprintf("peer %d psk re-encrypt: %v", r.id, encErr))
 			continue
 		}
-		if _, err := tx.Exec("UPDATE wireguard_peers SET preshared_key_encrypted = $1 WHERE id = $2", newEnc, r.id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE wireguard_peers SET preshared_key_encrypted = $1 WHERE id = $2", newEnc, r.id); err != nil {
 			errors = append(errors, fmt.Sprintf("peer %d psk update: %v", r.id, err))
 			continue
 		}
@@ -191,7 +192,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 			errors = append(errors, fmt.Sprintf("agent_key %d re-encrypt: %v", r.id, encErr))
 			continue
 		}
-		if _, err := tx.Exec("UPDATE agent_encryption_keys SET encrypted_key = $1 WHERE id = $2", newEnc, r.id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE agent_encryption_keys SET encrypted_key = $1 WHERE id = $2", newEnc, r.id); err != nil {
 			errors = append(errors, fmt.Sprintf("agent_key %d update: %v", r.id, err))
 			continue
 		}
@@ -231,7 +232,7 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 	db := g.connectionPool.GetDB()
 
 	// Get all interfaces grouped by agent (exclude overlay providers -- no live peers)
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT DISTINCT wi.interface_name, wi.agent_id
 		FROM wireguard_interfaces wi
 		JOIN wireguard_peers wp ON wp.interface_id = wi.id
@@ -293,7 +294,7 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 			}
 
 			// Update DB
-			result, err := db.Exec(`UPDATE wireguard_peers SET preshared_key_encrypted = $1
+			result, err := db.ExecContext(r.Context(), `UPDATE wireguard_peers SET preshared_key_encrypted = $1
 				WHERE public_key = $2 AND interface_id IN (
 					SELECT id FROM wireguard_interfaces WHERE interface_name = $3 AND agent_id = $4
 				)`, encrypted, pubKey, iface.Name, iface.AgentID)

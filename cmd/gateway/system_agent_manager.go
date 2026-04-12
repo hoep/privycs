@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -206,7 +207,7 @@ func (sam *SystemAgentManager) handleLocalWhitelistConfig(agentID string, config
 
 	// Get whitelist entries from database
 	db := sam.gateway.connectionPool.GetDB()
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT id, ip_address, cidr_notation, whitelist_type, reason, created_by, created_at
 		FROM crowdsec_whitelist
 		WHERE agent_id = $1 AND is_active = true

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -118,7 +119,7 @@ func (g *Gateway) handleInterfaceCommandResponse(cmd *InterfaceCommandContext, m
 			newStatus = "active" // restart ends with interface active
 		}
 
-		_, err := g.dbManager.GetDB().Exec(`
+		_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 			UPDATE wireguard_interfaces
 			SET status = $1, updated_at = NOW()
 			WHERE id = $2
@@ -256,7 +257,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "delete":
 			// TWO-PHASE COMMIT PHASE 2: Agent successfully removed peer from config
 			// NOW complete deletion by removing from database
-			_, err := g.dbManager.GetDB().Exec(`
+			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 				DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true
 			`, cmd.PeerID)
 
@@ -276,7 +277,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "delete_overlay":
 			// TWO-PHASE COMMIT PHASE 2: Agent successfully deleted namespace and cleaned up resources
 			// NOW complete deletion by removing overlay provider peer from database
-			_, err := g.dbManager.GetDB().Exec(`
+			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 				DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true
 			`, cmd.PeerID)
 
@@ -311,7 +312,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 
 			newNamespace := fmt.Sprintf("ns-%s", newPeerName)
 
-			_, err := g.dbManager.GetDB().Exec(`
+			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 				UPDATE wireguard_peers
 				SET peer_name = $1, network_namespace = $2, pending_rename = false, is_active = true, updated_at = NOW()
 				WHERE id = $3 AND pending_rename = true
@@ -359,7 +360,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "delete":
 			// TWO-PHASE COMMIT ROLLBACK: Agent failed to remove peer from config
 			// Revert pending_deletion flag to restore peer
-			_, err := g.dbManager.GetDB().Exec(`
+			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 				UPDATE wireguard_peers
 				SET pending_deletion = false, in_config_file = true
 				WHERE id = $1
@@ -376,7 +377,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "delete_overlay":
 			// TWO-PHASE COMMIT ROLLBACK: Agent failed to cleanup namespace
 			// Revert pending_deletion flag to restore overlay provider peer
-			_, err := g.dbManager.GetDB().Exec(`
+			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 				UPDATE wireguard_peers
 				SET pending_deletion = false, is_active = true
 				WHERE id = $1
@@ -393,7 +394,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "rename_overlay":
 			// TWO-PHASE COMMIT ROLLBACK: Agent failed to rename namespace/config
 			// Revert pending_rename flag
-			_, err := g.dbManager.GetDB().Exec(`
+			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 				UPDATE wireguard_peers
 				SET pending_rename = false, is_active = true
 				WHERE id = $1
@@ -416,7 +417,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		case "add":
 			// Agent failed to add peer to config file
 			// Revert optimistic in_config_file=true update
-			_, err := g.dbManager.GetDB().Exec(`
+			_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 				UPDATE wireguard_peers
 				SET in_config_file = false
 				WHERE id = $1

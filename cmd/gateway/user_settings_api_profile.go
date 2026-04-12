@@ -32,7 +32,7 @@ func (api *UserSettingsAPI) GetUserProfile(w http.ResponseWriter, r *http.Reques
 
 	var profile UserProfile
 	var avatar sql.NullString
-	err := api.getDB().QueryRow(query, userID).Scan(
+	err := api.getDB().QueryRowContext(r.Context(), query, userID).Scan(
 		&profile.ID,
 		&profile.Email,
 		&profile.FirstName,
@@ -98,7 +98,7 @@ func (api *UserSettingsAPI) UpdateUserProfile(w http.ResponseWriter, r *http.Req
 		WHERE id = $4
 	`
 
-	_, err := api.getDB().Exec(query,
+	_, err := api.getDB().ExecContext(r.Context(), query,
 		profile.FirstName,
 		profile.LastName,
 		profile.Email,

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -59,7 +60,7 @@ func (g *Gateway) handleAgentReportPublicEndpoints(w http.ResponseWriter, r *htt
 	// This is a safety net in case agent didn't check properly
 	db := g.dbManager.GetDB()
 	var desiredState string
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT desired_state
 		FROM agent_config_modules
 		WHERE agent_id = $1 AND module_name = 'endpoint'`,
@@ -93,7 +94,7 @@ func (g *Gateway) handleGetEndpointConfig(w http.ResponseWriter, r *http.Request
 
 	// Try to get endpoint config from agent_config_modules first
 	var desiredState string
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT desired_state
 		FROM agent_config_modules
 		WHERE agent_id = $1 AND module_name = 'endpoint'`,
@@ -124,14 +125,14 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 	db := g.dbManager.GetDB()
 
 	// Ensure agent configuration exists
-	_, _ = db.Exec(`
+	_, _ = db.ExecContext(context.Background(), `
 		INSERT INTO agent_configurations (agent_id, status)
 		VALUES ($1, 'active')
 		ON CONFLICT (agent_id) DO NOTHING`, agentID,
 	)
 
 	// Update agent public endpoints and DNS servers
-	_, err := db.Exec(`
+	_, err := db.ExecContext(context.Background(), `
 		UPDATE agent_configurations
 		SET public_ipv4 = $1,
 		    public_ipv6 = $2,
@@ -170,7 +171,7 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 		log.Printf("[ERROR] Failed to marshal endpoint config: %v", err)
 	}
 
-	_, err = db.Exec(`
+	_, err = db.ExecContext(context.Background(), `
 		INSERT INTO agent_config_modules (agent_id, module_name, module_version, desired_state, status, auto_apply)
 		VALUES ($1, 'endpoint', 1, $2, 'pending', true)
 		ON CONFLICT (agent_id, module_name)
@@ -230,7 +231,7 @@ func (g *Gateway) logEndpointConfigurationChange(agentID string, req *UpdateEndp
 	}
 
 	// Insert system activity event
-	_, err := db.Exec(`
+	_, err := db.ExecContext(context.Background(), `
 		INSERT INTO system_activity_events (
 			event_id, event_type, actor_type, actor_id, actor_username,
 			target_type, target_id, target_name, details, severity, success, event_timestamp

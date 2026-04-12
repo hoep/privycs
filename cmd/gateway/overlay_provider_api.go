@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -184,7 +185,7 @@ func (h *OverlayProviderAPIHandler) HandleListProviders(w http.ResponseWriter, r
 	healthyOnly := r.URL.Query().Get("healthy_only") == "true"
 
 	// List all providers from global pool (wireguard_peers on overlay_providers interfaces)
-	providers, err := h.getDB().Query(`
+	providers, err := h.getDB().QueryContext(r.Context(), `
 		SELECT
 			p.id, COALESCE(p.peer_name, ''), COALESCE(p.provider_country_code, ''),
 			p.provider_city, p.endpoint, p.public_key,
@@ -391,7 +392,7 @@ func (h *OverlayProviderAPIHandler) sendOverlaySwitchCommand(
 func (h *OverlayProviderAPIHandler) getAgentForInterface(interfaceID int) *AgentConnection {
 	// Query interface to get agent_id
 	var agentID string
-	err := h.getDB().QueryRow(
+	err := h.getDB().QueryRowContext(context.Background(),
 		"SELECT agent_id FROM wireguard_interfaces WHERE id = $1",
 		interfaceID,
 	).Scan(&agentID)

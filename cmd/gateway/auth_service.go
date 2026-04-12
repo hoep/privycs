@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
@@ -182,7 +183,9 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 		if err := as.ldapAuthFunc(req.Email, req.Password); err == nil {
 			// LDAP auth succeeded
 			authenticated = true
-			_ = as.ResetFailedAttempts(user.ID)
+			if err := as.ResetFailedAttempts(user.ID); err != nil {
+				log.Printf("[WARNING] Failed to reset failed attempts after LDAP auth for user %s: %v", user.ID, err)
+			}
 		}
 		// LDAP failed -- fall through to bcrypt as fallback
 	}
@@ -190,7 +193,9 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	if !authenticated {
 		// Standard password verification via bcrypt (also serves as fallback for LDAP users)
 		if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
-			_ = as.IncrementFailedAttempts(user.ID)
+			if incErr := as.IncrementFailedAttempts(user.ID); incErr != nil {
+				log.Printf("[WARNING] Failed to increment failed attempts for user %s: %v", user.ID, incErr)
+			}
 			as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid credentials")
 			return &LoginResponse{
 				Success: false,
@@ -199,7 +204,9 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 		}
 
 		// Reset failed attempts on successful password verification
-		_ = as.ResetFailedAttempts(user.ID)
+		if err := as.ResetFailedAttempts(user.ID); err != nil {
+			log.Printf("[WARNING] Failed to reset failed attempts for user %s: %v", user.ID, err)
+		}
 	}
 
 	// Check if any MFA method is enabled - Intelligent Authentication Hierarchy
@@ -284,7 +291,7 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 	// Get user's session timeout preference from user_settings
 	var sessionTimeout sql.NullInt32
 	var isCustom sql.NullBool
-	timeoutErr := as.getDB().QueryRow(`
+	timeoutErr := as.getDB().QueryRowContext(context.Background(), `
 		SELECT us.session_timeout, COALESCE(us.session_timeout_is_custom, false)
 		FROM user_settings us
 		WHERE us.user_id = $1
@@ -296,7 +303,7 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 		defaultTimeout := getSessionTimeoutForRole(user.Role)
 
 		// Create default settings for user
-		_, err := as.getDB().Exec(`
+		_, err := as.getDB().ExecContext(context.Background(), `
 			INSERT INTO user_settings (user_id, session_timeout, session_timeout_is_custom)
 			VALUES ($1, $2, false)
 			ON CONFLICT (user_id) DO UPDATE SET
@@ -457,12 +464,14 @@ func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, 
 		WHERE id = $2
 	`
 
-	if _, err := as.getDB().Exec(query, hashedPassword, userID); err != nil {
+	if _, err := as.getDB().ExecContext(context.Background(), query, hashedPassword, userID); err != nil {
 		return fmt.Errorf("failed to update password: %w", err)
 	}
 
 	// Revoke all existing sessions for this user (force re-login)
-	_ = as.RevokeAllUserSessions(userID)
+	if err := as.RevokeAllUserSessions(userID); err != nil {
+		log.Printf("[ERROR] Failed to revoke sessions after password change for user %s: %v", userID, err)
+	}
 
 	as.LogAuthEvent(userID, user.Email, "password_change", ipAddress, userAgent, true, "Password changed successfully")
 	return nil
@@ -477,7 +486,7 @@ func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent str
 		WHERE session_token = $1 OR id::text = $1
 	`
 
-	if _, err := as.getDB().Exec(query, sessionID); err != nil {
+	if _, err := as.getDB().ExecContext(context.Background(), query, sessionID); err != nil {
 		return fmt.Errorf("failed to revoke session: %w", err)
 	}
 

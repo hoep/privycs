@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -99,7 +100,7 @@ func (s *AuthSeeder) createNewUser(id, email, password, role, firstName, lastNam
 		)
 	`
 
-	_, err = s.getDB().Exec(query, id, email, hashedPassword, role, firstName, lastName, isActive)
+	_, err = s.getDB().ExecContext(context.Background(), query, id, email, hashedPassword, role, firstName, lastName, isActive)
 	if err != nil {
 		return fmt.Errorf("failed to insert user %s: %w", email, err)
 	}
@@ -122,7 +123,7 @@ func (s *AuthSeeder) updateExistingUser(userID, password, role, firstName, lastN
 		WHERE id = $5
 	`
 
-	_, err := s.getDB().Exec(query, role, firstName, lastName, isActive, userID)
+	_, err := s.getDB().ExecContext(context.Background(), query, role, firstName, lastName, isActive, userID)
 	if err != nil {
 		return fmt.Errorf("failed to update user %s: %w", userID, err)
 	}
@@ -274,7 +275,7 @@ func (s *AuthSeeder) CleanupOldAuditLogs() error {
 		WHERE created_at < CURRENT_TIMESTAMP - INTERVAL '90 days'
 	`
 
-	result, err := s.getDB().Exec(query)
+	result, err := s.getDB().ExecContext(context.Background(), query)
 	if err != nil {
 		return fmt.Errorf("failed to cleanup old audit logs: %w", err)
 	}
@@ -293,7 +294,7 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 
 	// Total users
 	var totalUsers int
-	err := s.getDB().QueryRow("SELECT COUNT(*) FROM users").Scan(&totalUsers)
+	err := s.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM users").Scan(&totalUsers)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get total users: %w", err)
 	}
@@ -301,7 +302,7 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 
 	// Active users
 	var activeUsers int
-	err = s.getDB().QueryRow("SELECT COUNT(*) FROM users WHERE is_active = true").Scan(&activeUsers)
+	err = s.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM users WHERE is_active = true").Scan(&activeUsers)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active users: %w", err)
 	}
@@ -316,7 +317,7 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 		ORDER BY count DESC
 	`
 
-	rows, err := s.getDB().Query(roleQuery)
+	rows, err := s.getDB().QueryContext(context.Background(), roleQuery)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get users by role: %w", err)
 	}
@@ -339,7 +340,7 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 
 	// MFA enabled users
 	var mfaUsers int
-	err = s.getDB().QueryRow("SELECT COUNT(*) FROM users WHERE mfa_enabled = true AND is_active = true").Scan(&mfaUsers)
+	err = s.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM users WHERE mfa_enabled = true AND is_active = true").Scan(&mfaUsers)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get MFA users: %w", err)
 	}
@@ -347,7 +348,7 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 
 	// Recent logins (last 24 hours)
 	var recentLogins int
-	err = s.getDB().QueryRow(`
+	err = s.getDB().QueryRowContext(context.Background(), `
 		SELECT COUNT(DISTINCT user_id)
 		FROM auth_audit_log
 		WHERE action = 'login'
@@ -384,7 +385,7 @@ func (s *AuthSeeder) RunDailyMaintenance() error {
 		  AND locked_until < CURRENT_TIMESTAMP
 	`
 
-	result, err := s.getDB().Exec(unlockQuery)
+	result, err := s.getDB().ExecContext(context.Background(), unlockQuery)
 	if err != nil {
 		log.Printf("Warning: Failed to unlock expired accounts: %v", err)
 	} else {

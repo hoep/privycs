@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -40,7 +41,7 @@ func ensureAgentLogsPartition(db *sql.DB, t time.Time) {
 		endDate.Format("2006-01-02"),
 	)
 
-	if _, err := db.Exec(query); err != nil {
+	if _, err := db.ExecContext(context.Background(), query); err != nil {
 		log.Printf("[ERROR] Failed to create agent_logs partition %s: %v", tableName, err)
 		return
 	}
@@ -137,7 +138,7 @@ func (g *Gateway) storeAgentLog(agentID string, logData map[string]interface{}) 
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 	`
 
-	_, err := g.dbManager.GetDB().Exec(query,
+	_, err := g.dbManager.GetDB().ExecContext(context.Background(), query,
 		agentID,
 		timestamp,
 		level,
@@ -218,7 +219,7 @@ func (g *Gateway) storeAgentLogBatch(agentID string, logs []interface{}) error {
 		}
 
 		// Execute insert
-		_, err = stmt.Exec(
+		_, err = stmt.ExecContext(context.Background(),
 			agentID,
 			timestamp,
 			level,
@@ -324,7 +325,7 @@ func (g *Gateway) handleLogConfigUpdate(w http.ResponseWriter, r *http.Request) 
 
 		// Persist to DB so it survives gateway restarts
 		if g.dbManager != nil {
-			_, _ = g.dbManager.GetDB().Exec(
+			_, _ = g.dbManager.GetDB().ExecContext(r.Context(),
 				`UPDATE agent_configurations SET log_level = $1, remote_logging_enabled = $2, updated_at = NOW() WHERE agent_id = $3`,
 				req.GlobalLevel, req.EnableRemote, req.AgentID)
 		}
@@ -368,7 +369,7 @@ func (g *Gateway) handleGetLogConfig(w http.ResponseWriter, r *http.Request) {
 	if level == "info" && g.dbManager != nil {
 		var dbLevel sql.NullString
 		var dbRemote sql.NullBool
-		err := g.dbManager.GetDB().QueryRow(
+		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
 			`SELECT log_level, remote_logging_enabled FROM agent_configurations WHERE agent_id = $1`, agentID,
 		).Scan(&dbLevel, &dbRemote)
 		if err == nil {
@@ -399,7 +400,7 @@ func (g *Gateway) pushLogConfigToAgent(agent *AgentConnection) {
 
 	var dbLevel sql.NullString
 	var dbRemote sql.NullBool
-	err := g.dbManager.GetDB().QueryRow(
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(),
 		`SELECT log_level, remote_logging_enabled FROM agent_configurations WHERE agent_id = $1`, agent.ID,
 	).Scan(&dbLevel, &dbRemote)
 	if err != nil || !dbLevel.Valid {
@@ -471,7 +472,7 @@ func (g *Gateway) getLogStats(agentID string, hours int) ([]LogStatsResult, erro
 
 	query += " ORDER BY hour DESC, count DESC"
 
-	rows, err := g.dbManager.GetDB().Query(query, args...)
+	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, err
 	}

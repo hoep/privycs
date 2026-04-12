@@ -71,7 +71,7 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 	var backupRetention, backupLocation sql.NullString
 	var updatedAt sql.NullTime
 
-	err := h.db.QueryRow(query).Scan(
+	err := h.db.QueryRowContext(r.Context(), query).Scan(
 		&settings.ID, &systemHostname, &systemTimezone, &systemLogLevel,
 		&networkPrimaryDNS, &networkSecondaryDNS, &networkDefaultGateway,
 		&securityFirewallEnabled, &securityAutoUpdates, &securitySSHKeyAuth,

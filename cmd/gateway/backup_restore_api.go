@@ -55,7 +55,7 @@ type BackupInfo struct {
 // getBackupLocation reads the backup location from server_settings or returns default
 func (h *BackupRestoreHandler) getBackupLocation() string {
 	var location sql.NullString
-	err := h.db.QueryRow("SELECT backup_location FROM server_settings WHERE id = 1").Scan(&location)
+	err := h.db.QueryRowContext(context.Background(), "SELECT backup_location FROM server_settings WHERE id = 1").Scan(&location)
 	if err != nil || !location.Valid || location.String == "" {
 		return "/var/backups/privycs"
 	}

@@ -110,7 +110,7 @@ func (s *WebhookService) getUserConfig(userID string) (*WebhookConfig, error) {
 	var webhookURL, secret sql.NullString
 	var notifJSON []byte
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT COALESCE(webhook_enabled, false), webhook_url, webhook_secret, webhook_notifications
 		FROM user_settings WHERE user_id = $1`, userID).Scan(&enabled, &webhookURL, &secret, &notifJSON)
 	if err != nil {

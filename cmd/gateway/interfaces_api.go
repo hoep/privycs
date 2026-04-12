@@ -81,7 +81,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 	query += " GROUP BY i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode, i.listen_port, i.public_key, i.address, i.dns, i.mtu, i.pre_up, i.post_up, i.pre_down, i.post_down, i.config_file_path, i.status, i.created_at, i.updated_at, i.overlay_provider_interface_id, i.overlay_routing_policy, i.autostart, i.systemd_enabled"
 	query += " ORDER BY i.agent_id, i.interface_name"
 
-	rows, err := g.dbManager.GetDB().Query(query, args...)
+	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), query, args...)
 	if err != nil {
 		log.Printf("ERROR: Failed to query interfaces: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
@@ -221,7 +221,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	var overlayRoutingPolicy sql.NullString
 	var preUp, postUp, preDown, postDown, configFilePath sql.NullString
 
-	err := g.dbManager.GetDB().QueryRow(query, interfaceID).Scan(
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, interfaceID).Scan(
 		&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType,
 		&interfaceRole, &interfaceMode,
 		&iface.ListenPort, &iface.PublicKey, &addressStr, &dnsStr, &iface.MTU,
@@ -320,7 +320,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 		ORDER BY p.peer_name, p.public_key
 	`
 
-	peerRows, err := g.dbManager.GetDB().Query(peersQuery, interfaceID, iface.AgentID, iface.InterfaceName)
+	peerRows, err := g.dbManager.GetDB().QueryContext(r.Context(), peersQuery, interfaceID, iface.AgentID, iface.InterfaceName)
 	if err != nil {
 		log.Printf("ERROR: Failed to query peers: %v", err)
 	} else {
@@ -369,7 +369,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	`
 
 	var stats InterfaceStatistics
-	err = g.dbManager.GetDB().QueryRow(statsQuery, iface.AgentID, iface.InterfaceName).Scan(
+	err = g.dbManager.GetDB().QueryRowContext(r.Context(), statsQuery, iface.AgentID, iface.InterfaceName).Scan(
 		&stats.TotalRxBytes, &stats.TotalTxBytes, &stats.AvgLatencyMs,
 	)
 	if err == nil {
@@ -527,7 +527,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	} else {
 		log.Printf("SUCCESS: Interface %s stored in database with role=%s, mode=%s", req.InterfaceName, req.InterfaceRole, req.InterfaceMode)
 		// Set autostart=true for all new interfaces
-		g.dbManager.GetDB().Exec(`UPDATE wireguard_interfaces SET autostart = true WHERE agent_id = $1 AND interface_name = $2`, req.AgentID, req.InterfaceName)
+		g.dbManager.GetDB().ExecContext(r.Context(), `UPDATE wireguard_interfaces SET autostart = true WHERE agent_id = $1 AND interface_name = $2`, req.AgentID, req.InterfaceName)
 	}
 
 	// For overlay_clients role, we need to update the overlay fields and create Shield-Provider Link
@@ -547,7 +547,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 				time.Sleep(500 * time.Millisecond)
 
 				// Update overlay fields and get interface ID
-				err := g.dbManager.GetDB().QueryRow(`
+				err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
 					UPDATE wireguard_interfaces
 					SET overlay_provider_interface_id = $1, overlay_routing_policy = $2
 					WHERE agent_id = $3 AND interface_name = $4

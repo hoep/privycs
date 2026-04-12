@@ -299,7 +299,7 @@ func (g *Gateway) HandleRegenerateOpenVPNInterfaceConfigs(w http.ResponseWriter,
 
 	// Get count of affected clients
 	var count int
-	g.dbManager.GetDB().QueryRow("SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND certificate_revoked = false", id).Scan(&count)
+	g.dbManager.GetDB().QueryRowContext(r.Context(), "SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND certificate_revoked = false", id).Scan(&count)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success":         true,

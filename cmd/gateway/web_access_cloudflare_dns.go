@@ -116,7 +116,7 @@ func (m *CloudflareDNSManager) RemoveWildcardDNS(ctx context.Context, baseDomain
 // detectServerIPs reads the server's public IPv4 and IPv6 from agent_configurations or network interfaces
 func (m *CloudflareDNSManager) detectServerIPs() (ipv4, ipv6 string, err error) {
 	// Try agent_configurations first
-	row := m.db.QueryRow(`
+	row := m.db.QueryRowContext(context.Background(), `
 		SELECT COALESCE(public_ipv4, ''), COALESCE(public_ipv6, '')
 		FROM agent_configurations
 		WHERE public_ipv4 IS NOT NULL AND public_ipv4 != ''

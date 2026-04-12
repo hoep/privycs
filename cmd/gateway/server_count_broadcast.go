@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"time"
 )
@@ -26,7 +27,7 @@ func (g *Gateway) broadcastServerCount() {
 	var totalCount int
 	if g.dbManager != nil {
 		query := `SELECT COUNT(*) FROM agent_configurations WHERE status = 'active'`
-		err := g.dbManager.GetDB().QueryRow(query).Scan(&totalCount)
+		err := g.dbManager.GetDB().QueryRowContext(context.Background(), query).Scan(&totalCount)
 		if err != nil {
 			log.Printf("[ERROR] Failed to query total server count: %v", err)
 			// Fallback to connected count only

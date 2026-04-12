@@ -533,8 +533,8 @@
               <table class="min-w-full divide-y divide-border">
                 <thead class="bg-surface-secondary">
                   <tr>
-                    <th scope="col" class="px-3 py-3 text-center w-10">
-                      <input type="checkbox" :checked="allConnectionsSelected" @change="toggleSelectAll" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                    <th scope="col" class="relative px-7 sm:w-12 sm:px-6">
+                      <input type="checkbox" :checked="allConnectionsSelected" @change="toggleSelectAll" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                     </th>
                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                       <button @click="sortBy('connection_name')" class="group inline-flex items-center">
@@ -582,8 +582,8 @@
                 </thead>
                 <tbody class="bg-surface divide-y divide-border">
                   <tr v-for="conn in paginatedConnections" :key="`${conn.protocol}-${conn.id}`" class="hover:bg-surface-secondary transition-colors" :class="isConnectionSelected(conn) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
-                    <td class="px-3 py-3 text-center w-10">
-                      <input type="checkbox" :checked="isConnectionSelected(conn)" @change="toggleConnectionSelection(conn)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                    <td class="relative px-7 sm:w-12 sm:px-6">
+                      <input type="checkbox" :checked="isConnectionSelected(conn)" @change="toggleConnectionSelection(conn)" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                     </td>
                     <td class="px-6 py-3">
                       <div class="flex items-center space-x-3">

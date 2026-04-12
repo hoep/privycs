@@ -65,7 +65,7 @@ func (r *CrowdSecRepository) CreateDecision(decision *CrowdSecDecision) error {
 	fmt.Printf("[DEBUG] CreateDecision - IP: %s, CIDR: %v, Type: %s, Origin: %s, ThreatDomain: %v, Subcategory: %v\n",
 		decision.IPAddress.String(), decision.CIDRRange, decision.DecisionType, decision.Origin, threatDomain.String, threatSubcategoryName.String)
 
-	err := r.getDB().QueryRow(
+	err := r.getDB().QueryRowContext(context.Background(),
 		query,
 		decision.AgentID,
 		decision.DecisionID,
@@ -114,7 +114,7 @@ func (r *CrowdSecRepository) GetActiveDecisions(agentID string) ([]CrowdSecDecis
 		WHERE agent_id = $1 AND is_active = TRUE
 		ORDER BY created_at DESC`
 
-	rows, err := r.getDB().Query(query, agentID)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query active decisions: %w", err)
 	}
@@ -178,7 +178,7 @@ func (r *CrowdSecRepository) GetActiveDecisionsPaginated(agentID string, limit i
 		AND (expires_at IS NULL OR expires_at > NOW())%s`, timeFilter)
 
 	var totalCount int
-	if err := r.getDB().QueryRow(countQuery, agentID).Scan(&totalCount); err != nil {
+	if err := r.getDB().QueryRowContext(context.Background(), countQuery, agentID).Scan(&totalCount); err != nil {
 		return nil, 0, fmt.Errorf("failed to count decisions: %w", err)
 	}
 
@@ -199,7 +199,7 @@ func (r *CrowdSecRepository) GetActiveDecisionsPaginated(agentID string, limit i
 
 	args = append(args, limit, offset)
 
-	rows, err := r.getDB().Query(query, args...)
+	rows, err := r.getDB().QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to query active decisions: %w", err)
 	}
@@ -261,7 +261,7 @@ func (r *CrowdSecRepository) GetDecisionByIP(agentID string, ipAddress net.IP) (
 	var durationStr *string
 	var metadataBytes []byte
 
-	err := r.getDB().QueryRow(query, agentID, ipAddress.String()).Scan(
+	err := r.getDB().QueryRowContext(context.Background(), query, agentID, ipAddress.String()).Scan(
 		&d.ID, &d.AgentID, &d.DecisionID, &ipStr, &d.DecisionType, &d.Origin,
 		&d.Scenario, &d.Scope, &d.Value, &durationStr, &d.CreatedAt, &d.ExpiresAt,
 		&d.DeletedAt, &d.IsActive, &d.Reason, &metadataBytes, &d.CreatedBy, &d.UpdatedAt,
@@ -295,7 +295,7 @@ func (r *CrowdSecRepository) DeleteDecision(agentID string, ipAddress net.IP) er
 		SET is_active = FALSE, deleted_at = NOW(), updated_at = NOW()
 		WHERE agent_id = $1 AND ip_address = $2 AND is_active = TRUE`
 
-	result, err := r.getDB().Exec(query, agentID, ipAddress.String())
+	result, err := r.getDB().ExecContext(context.Background(), query, agentID, ipAddress.String())
 	if err != nil {
 		return fmt.Errorf("failed to delete decision: %w", err)
 	}
@@ -319,7 +319,7 @@ func (r *CrowdSecRepository) GetExpiredDecisions() ([]CrowdSecDecision, error) {
 		  AND expires_at <= NOW()
 		ORDER BY expires_at ASC`
 
-	rows, err := r.getDB().Query(query)
+	rows, err := r.getDB().QueryContext(context.Background(), query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query expired decisions: %w", err)
 	}
@@ -371,7 +371,7 @@ func (r *CrowdSecRepository) GetExpiredDecisions() ([]CrowdSecDecision, error) {
 // ExpireDecisions marks expired decisions as inactive
 func (r *CrowdSecRepository) ExpireDecisions() error {
 	query := `SELECT expire_crowdsec_decisions()`
-	_, err := r.getDB().Exec(query)
+	_, err := r.getDB().ExecContext(context.Background(), query)
 	if err != nil {
 		return fmt.Errorf("failed to expire decisions: %w", err)
 	}
@@ -388,7 +388,7 @@ func (r *CrowdSecRepository) UpsertDecision(decision *CrowdSecDecision) error {
 	query := `SELECT id, created_at, origin FROM crowdsec_decisions
 	          WHERE agent_id = $1 AND ip_address = $2 AND is_active = true LIMIT 1`
 
-	err := r.getDB().QueryRow(query, decision.AgentID, decision.IPAddress.String()).Scan(&existingID, &existingCreatedAt, &existingOrigin)
+	err := r.getDB().QueryRowContext(context.Background(), query, decision.AgentID, decision.IPAddress.String()).Scan(&existingID, &existingCreatedAt, &existingOrigin)
 
 	if err == nil {
 		// Found existing active decision - update it
@@ -418,7 +418,7 @@ func (r *CrowdSecRepository) UpsertDecision(decision *CrowdSecDecision) error {
 			durationInterval = &interval
 		}
 
-		err = r.getDB().QueryRow(
+		err = r.getDB().QueryRowContext(context.Background(),
 			updateQuery,
 			decision.DecisionID,
 			decision.DecisionType,
@@ -497,7 +497,7 @@ func (r *CrowdSecRepository) CreateAlert(alert *CrowdSecAlert) error {
 		ipStr = &ip
 	}
 
-	err := r.getDB().QueryRow(
+	err := r.getDB().QueryRowContext(context.Background(),
 		query,
 		alert.AgentID,
 		alert.AlertID,
@@ -552,7 +552,7 @@ func (r *CrowdSecRepository) GetAlerts(agentID string, limit int) ([]CrowdSecAle
 		ORDER BY created_at DESC
 		LIMIT $2`
 
-	rows, err := r.getDB().Query(query, agentID, limit)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query alerts: %w", err)
 	}
@@ -653,7 +653,7 @@ func (r *CrowdSecRepository) GetAlertStatistics(agentID string, timeRange string
 	}
 
 	stats := &CrowdSecAlertStatistics{AgentID: agentID}
-	err := r.getDB().QueryRow(query, params...).Scan(
+	err := r.getDB().QueryRowContext(context.Background(), query, params...).Scan(
 		&stats.TotalCount,
 		&stats.LastHour,
 		&stats.Last24h,
@@ -688,7 +688,7 @@ func (r *CrowdSecRepository) GetDecisionStatistics(agentID string, timeRange str
 	}
 
 	stats := &CrowdSecDecisionStatistics{AgentID: agentID}
-	err := r.getDB().QueryRow(query, params...).Scan(
+	err := r.getDB().QueryRowContext(context.Background(), query, params...).Scan(
 		&stats.TotalCount,
 		&stats.ActiveCount,
 		&stats.ExpiredCount,
@@ -720,7 +720,7 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 		FROM crowdsec_decisions
 		WHERE agent_id = $1`
 
-	err := r.getDB().QueryRow(query, agentID).Scan(
+	err := r.getDB().QueryRowContext(context.Background(), query, agentID).Scan(
 		&stats.TotalDecisions,
 		&stats.ActiveDecisions,
 		&stats.ExpiredDecisions,
@@ -742,7 +742,7 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 		ORDER BY COUNT(*) DESC
 		LIMIT 10`
 
-	rows, err := r.getDB().Query(ipQuery, agentID)
+	rows, err := r.getDB().QueryContext(context.Background(), ipQuery, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get most blocked IPs: %w", err)
 	}
@@ -769,7 +769,7 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 		ORDER BY COUNT(*) DESC
 		LIMIT 5`
 
-	rows, err = r.getDB().Query(scenarioQuery, agentID)
+	rows, err = r.getDB().QueryContext(context.Background(), scenarioQuery, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get top scenarios: %w", err)
 	}
@@ -808,7 +808,7 @@ func (r *CrowdSecRepository) GetStatistics(agentID string) (*CrowdSecStatistics,
 	var collectionsListBytes []byte
 	var scenariosListBytes []byte
 
-	err = r.getDB().QueryRow(metricsQuery, agentID).Scan(
+	err = r.getDB().QueryRowContext(context.Background(), metricsQuery, agentID).Scan(
 		&bouncerMode,
 		&stats.ServiceRunning,
 		&stats.IPSetSizeV4,

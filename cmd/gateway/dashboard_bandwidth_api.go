@@ -48,7 +48,7 @@ func (g *Gateway) HandleBandwidthHistory(w http.ResponseWriter, r *http.Request)
 	WHERE time > $1
 	GROUP BY bucket ORDER BY bucket`
 
-	rows, err := db.Query(query, since)
+	rows, err := db.QueryContext(r.Context(), query, since)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query bandwidth data", err)
 		return

@@ -26,7 +26,7 @@ func (g *Gateway) handleGetDesiredState(w http.ResponseWriter, r *http.Request) 
 
 	// Get desired state for module
 	var module AgentConfigModule
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT id, agent_id, module_name, module_version, desired_state,
 		       status, auto_apply, created_at, updated_at
 		FROM agent_config_modules
@@ -50,7 +50,7 @@ func (g *Gateway) handleGetDesiredState(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Update last_seen timestamp for agent
-	_, _ = db.Exec("UPDATE agent_configurations SET last_seen = NOW() WHERE agent_id = $1", agentID)
+	_, _ = db.ExecContext(r.Context(), "UPDATE agent_configurations SET last_seen = NOW() WHERE agent_id = $1", agentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, module)
@@ -72,7 +72,7 @@ func (g *Gateway) handleReportActualState(w http.ResponseWriter, r *http.Request
 	now := time.Now()
 
 	// Update agent configuration module with actual state
-	_, err := db.Exec(`
+	_, err := db.ExecContext(r.Context(), `
 		UPDATE agent_config_modules
 		SET applied_state = $1,
 		    status = $2,
@@ -90,7 +90,7 @@ func (g *Gateway) handleReportActualState(w http.ResponseWriter, r *http.Request
 	}
 
 	// Log apply action
-	_, _ = db.Exec(`
+	_, _ = db.ExecContext(r.Context(), `
 		INSERT INTO agent_apply_actions
 		(agent_id, module_name, module_version, action_type, action_status,
 		 changes_applied, execution_time_ms, triggered_by, started_at, completed_at)
@@ -121,7 +121,7 @@ func (g *Gateway) handleReportDrift(w http.ResponseWriter, r *http.Request) {
 
 	// Insert drift items
 	for _, item := range req.DriftItems {
-		_, err := db.Exec(`
+		_, err := db.ExecContext(r.Context(), `
 			INSERT INTO agent_config_drift
 			(agent_id, module_name, drift_type, resource_type, resource_path,
 			 expected_value, actual_value, detected_at)
@@ -137,7 +137,7 @@ func (g *Gateway) handleReportDrift(w http.ResponseWriter, r *http.Request) {
 
 	// Update module status if drift detected
 	if len(req.DriftItems) > 0 {
-		_, _ = db.Exec(`
+		_, _ = db.ExecContext(r.Context(), `
 			UPDATE agent_config_modules
 			SET status = 'drift_detected',
 			    last_drift_check = $1

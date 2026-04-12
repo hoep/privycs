@@ -393,6 +393,21 @@ func isIPv6(ip string) bool {
 	return strings.Contains(ip, ":")
 }
 
+// netmaskToCIDR converts "169.0.0.0" + "255.128.0.0" to "169.0.0.0/9"
+func netmaskToCIDR(ip, mask string) string {
+	ipAddr := net.ParseIP(ip)
+	maskAddr := net.ParseIP(mask)
+	if ipAddr == nil || maskAddr == nil {
+		return ""
+	}
+	maskBytes := maskAddr.To4()
+	if maskBytes == nil {
+		return ""
+	}
+	ones, _ := net.IPv4Mask(maskBytes[0], maskBytes[1], maskBytes[2], maskBytes[3]).Size()
+	return fmt.Sprintf("%s/%d", ip, ones)
+}
+
 // determineIPFlag returns "-6" for IPv6 addresses or "-4" for IPv4.
 // Used as argument to ip command: ip -6 route add ... or ip -4 route add ...
 func determineIPFlag(addr string) string {
@@ -1695,6 +1710,18 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 	// Ensure bypass routing table is initialized with local network routes
 	if err := w.ensureBypassRoutingTable(); err != nil {
 		logger.Warning("Failed to initialize bypass routing table: %v", err)
+	}
+
+	// Convert netmask notation (e.g. "169.0.0.0 255.128.0.0") to CIDR (e.g. "169.0.0.0/9")
+	// The ip rule command requires CIDR notation.
+	if strings.Contains(network, " ") && !strings.Contains(network, "/") {
+		parts := strings.Fields(network)
+		if len(parts) == 2 {
+			cidr := netmaskToCIDR(parts[0], parts[1])
+			if cidr != "" {
+				network = cidr
+			}
+		}
 	}
 
 	// Detect if network is IPv6 (contains :)

@@ -66,7 +66,7 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 	var listenPort sql.NullInt64
 	var interfaceName, agentID string
 
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
 		SELECT agent_id, interface_name, listen_port
 		FROM wireguard_interfaces
 		WHERE id = $1
@@ -85,7 +85,7 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 
 	// Check if interface has peers with endpoints
 	var peerCount int
-	err = g.dbManager.GetDB().QueryRow(`
+	err = g.dbManager.GetDB().QueryRowContext(r.Context(), `
 		SELECT COUNT(*)
 		FROM wireguard_peers
 		WHERE interface_id = $1 AND endpoint IS NOT NULL AND endpoint != ''
@@ -120,7 +120,7 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 // POST /api/v1/interfaces/backfill-role-mode
 func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request) {
 	// Query all interfaces without Role+Mode
-	rows, err := g.dbManager.GetDB().Query(`
+	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
 		SELECT id, interface_type, listen_port
 		FROM wireguard_interfaces
 		WHERE interface_role IS NULL OR interface_mode IS NULL
@@ -154,7 +154,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 		// Determine Role based on legacy InterfaceType
 		// IMPORTANT: Skip interfaces that already have overlay roles set
 		var existingRole sql.NullString
-		_ = g.dbManager.GetDB().QueryRow(`
+		_ = g.dbManager.GetDB().QueryRowContext(r.Context(), `
 			SELECT interface_role FROM wireguard_interfaces WHERE id = $1
 		`, interfaceID).Scan(&existingRole)
 
@@ -184,7 +184,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 
 		// Count peers with endpoints
 		var peerCount int
-		err := g.dbManager.GetDB().QueryRow(`
+		err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
 			SELECT COUNT(*)
 			FROM wireguard_peers
 			WHERE interface_id = $1 AND endpoint IS NOT NULL AND endpoint != ''
@@ -200,7 +200,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 		mode := detectInterfaceMode(port, hasEndpoints)
 
 		// Update interface with detected Role+Mode
-		_, err = g.dbManager.GetDB().Exec(`
+		_, err = g.dbManager.GetDB().ExecContext(r.Context(), `
 			UPDATE wireguard_interfaces
 			SET interface_role = $1, interface_mode = $2, updated_at = CURRENT_TIMESTAMP
 			WHERE id = $3

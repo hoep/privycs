@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 )
@@ -8,7 +9,7 @@ import (
 // ensureLDAPSyncSchema creates the ldap_configurations table and adds LDAP columns to users
 func ensureLDAPSyncSchema(db *sql.DB) {
 	// Create ldap_configurations table (singleton row with CHECK constraint)
-	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS ldap_configurations (
+	_, err := db.ExecContext(context.Background(), `CREATE TABLE IF NOT EXISTS ldap_configurations (
 		id INTEGER PRIMARY KEY DEFAULT 1,
 		enabled BOOLEAN DEFAULT false,
 		server_url TEXT DEFAULT '',
@@ -40,23 +41,23 @@ func ensureLDAPSyncSchema(db *sql.DB) {
 	}
 
 	// Insert default row if not exists
-	_, err = db.Exec(`INSERT INTO ldap_configurations (id) VALUES (1) ON CONFLICT DO NOTHING`)
+	_, err = db.ExecContext(context.Background(), `INSERT INTO ldap_configurations (id) VALUES (1) ON CONFLICT DO NOTHING`)
 	if err != nil {
 		log.Printf("[LDAP] Warning: Failed to insert default LDAP config row: %v", err)
 	}
 
 	// Add LDAP columns to users table
-	_, err = db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_source BOOLEAN DEFAULT false`)
+	_, err = db.ExecContext(context.Background(), `ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_source BOOLEAN DEFAULT false`)
 	if err != nil {
 		log.Printf("[LDAP] Warning: Failed to add ldap_source column: %v", err)
 	}
 
-	_, err = db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_dn TEXT DEFAULT ''`)
+	_, err = db.ExecContext(context.Background(), `ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_dn TEXT DEFAULT ''`)
 	if err != nil {
 		log.Printf("[LDAP] Warning: Failed to add ldap_dn column: %v", err)
 	}
 
-	_, err = db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS role_override BOOLEAN DEFAULT false`)
+	_, err = db.ExecContext(context.Background(), `ALTER TABLE users ADD COLUMN IF NOT EXISTS role_override BOOLEAN DEFAULT false`)
 	if err != nil {
 		log.Printf("[LDAP] Warning: Failed to add role_override column: %v", err)
 	}

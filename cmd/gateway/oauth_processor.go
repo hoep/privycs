@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -16,7 +17,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 	// Check if user exists by email
 	var user User
 	var userExists bool
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT id, email, first_name, last_name, role, is_active, created_at, last_login_at
 		FROM users WHERE email = $1
 	`, userInfo.Email).Scan(
@@ -64,7 +65,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		}
 
 		// Self-registered OAuth users are created as inactive (admin must activate)
-		_, err = db.Exec(`
+		_, err = db.ExecContext(context.Background(), `
 			INSERT INTO users (id, email, first_name, last_name, role, is_active, created_at, last_login_at)
 			VALUES ($1, $2, $3, $4, 'user', false, NOW(), NOW())
 		`, userID, userInfo.Email, firstName, lastName)
@@ -109,7 +110,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		}
 
 		// Update user's name and last login
-		_, err = db.Exec(`UPDATE users SET first_name = $2, last_name = $3, last_login_at = NOW() WHERE id = $1`,
+		_, err = db.ExecContext(context.Background(), `UPDATE users SET first_name = $2, last_name = $3, last_login_at = NOW() WHERE id = $1`,
 			user.ID, firstName, lastName)
 		if err != nil {
 			log.Printf("Warning: Failed to update user info for user %s: %v", user.ID, err)
@@ -124,7 +125,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 
 	// Check if OAuth account already linked
 	var accountExists bool
-	err = db.QueryRow(`
+	err = db.QueryRowContext(context.Background(), `
 		SELECT EXISTS(SELECT 1 FROM user_oauth_accounts
 		WHERE user_id = $1 AND provider_id = $2 AND provider_user_id = $3)
 	`, userID, provider.ID, userInfo.ID).Scan(&accountExists)
@@ -146,7 +147,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 			expiresAt = &expiry
 		}
 
-		_, err = db.Exec(`
+		_, err = db.ExecContext(context.Background(), `
 			INSERT INTO user_oauth_accounts
 			(id, user_id, provider_id, provider_user_id, provider_email, provider_display_name,
 			 access_token, refresh_token, token_expires_at, linked_at, last_used_at)
@@ -169,7 +170,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 			expiresAt = &expiry
 		}
 
-		_, err = db.Exec(`
+		_, err = db.ExecContext(context.Background(), `
 			UPDATE user_oauth_accounts
 			SET access_token = $1, refresh_token = $2, token_expires_at = $3,
 			    last_used_at = NOW(), provider_email = $4, provider_name = $5
@@ -184,7 +185,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 
 	// Get user's session timeout preference from user_settings (no hardcoded defaults)
 	var sessionTimeout sql.NullInt32
-	err = db.QueryRow(`
+	err = db.QueryRowContext(context.Background(), `
 		SELECT us.session_timeout
 		FROM user_settings us
 		WHERE us.user_id = $1
@@ -193,7 +194,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 	// If no settings exist, create them with default 5 minutes for new OAuth users
 	if err == sql.ErrNoRows || !sessionTimeout.Valid {
 		// Create default settings for OAuth user if they don't exist
-		_, err := db.Exec(`
+		_, err := db.ExecContext(context.Background(), `
 			INSERT INTO user_settings (user_id, session_timeout)
 			VALUES ($1, $2)
 			ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
@@ -242,7 +243,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 func (g *Gateway) getUserOAuthAccounts(userID string) ([]map[string]interface{}, error) {
 	db := g.connectionPool.GetDB()
 
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT
 			uoa.id,
 			uoa.provider_id,
@@ -319,7 +320,7 @@ func (g *Gateway) unlinkOAuthAccount(userID, accountID string) error {
 
 	// Check if account exists and belongs to user
 	var exists bool
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT EXISTS(SELECT 1 FROM user_oauth_accounts
 		WHERE id = $1 AND user_id = $2)
 	`, accountID, userID).Scan(&exists)
@@ -336,12 +337,12 @@ func (g *Gateway) unlinkOAuthAccount(userID, accountID string) error {
 	var hasPassword bool
 	var otherOAuthCount int
 
-	err = db.QueryRow(`SELECT password_hash IS NOT NULL FROM users WHERE id = $1`, userID).Scan(&hasPassword)
+	err = db.QueryRowContext(context.Background(), `SELECT password_hash IS NOT NULL FROM users WHERE id = $1`, userID).Scan(&hasPassword)
 	if err != nil {
 		return fmt.Errorf("failed to check user password: %w", err)
 	}
 
-	err = db.QueryRow(`
+	err = db.QueryRowContext(context.Background(), `
 		SELECT COUNT(*) FROM user_oauth_accounts
 		WHERE user_id = $1 AND id != $2
 	`, userID, accountID).Scan(&otherOAuthCount)
@@ -355,7 +356,7 @@ func (g *Gateway) unlinkOAuthAccount(userID, accountID string) error {
 	}
 
 	// Delete OAuth account
-	result, err := db.Exec(`
+	result, err := db.ExecContext(context.Background(), `
 		DELETE FROM user_oauth_accounts
 		WHERE id = $1 AND user_id = $2
 	`, accountID, userID)

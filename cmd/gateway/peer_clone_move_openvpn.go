@@ -159,7 +159,7 @@ func (g *Gateway) processOneOpenVPNClient(
 
 func (g *Gateway) loadOpenVPNClient(db *sql.DB, clientID int) (*openvpnClientSource, error) {
 	src := &openvpnClientSource{}
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT c.id, c.client_name, c.interface_id, i.interface_name, i.agent_id,
 			COALESCE(c.certificate_cn, ''), COALESCE(c.certificate_pem, ''),
 			COALESCE(c.private_key_encrypted, ''),

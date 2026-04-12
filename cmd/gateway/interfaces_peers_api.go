@@ -708,7 +708,7 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 
 	// Get interface address (contains both IPv4 and IPv6)
 	var address string
-	err = g.dbManager.GetDB().QueryRow(`
+	err = g.dbManager.GetDB().QueryRowContext(r.Context(), `
 		SELECT address FROM wireguard_interfaces WHERE id = $1
 	`, interfaceID).Scan(&address)
 
@@ -730,7 +730,7 @@ func (g *Gateway) HandleGetNextFreeIP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get all used IPs for this interface from allowed_ips column (populated by agent sync)
-	rows, err := g.dbManager.GetDB().Query(`
+	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), `
 		SELECT allowed_ips FROM wireguard_peers WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''
 	`, interfaceID)
 	if err != nil {

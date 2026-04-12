@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 	"sync"
@@ -652,7 +653,7 @@ func (psm *PeerStatusManager) writeRegularPeerStatus(update *PeerStatusUpdate) {
 		log.Printf("[PeerStatusManager] WARN: Using public_key fallback for %s - may cause collision", update.PublicKey[:8])
 	}
 
-	_, err := psm.db.Exec(query, args...)
+	_, err := psm.db.ExecContext(context.Background(), query, args...)
 	if err != nil {
 		log.Printf("[PeerStatusManager] Failed to update peer %s: %v", update.PublicKey[:8], err)
 	}
@@ -676,7 +677,7 @@ func (psm *PeerStatusManager) logOverlayHealthChange(update *PeerStatusUpdate) {
 		}
 	}
 
-	_, err := psm.db.Exec(`
+	_, err := psm.db.ExecContext(context.Background(), `
 		INSERT INTO overlay_endpoint_history
 		(event_type, peer_id, peer_name, new_status, latency_ms, trigger_reason, exit_country)
 		VALUES ('health_change', $1, $2, $3, $4, 'peer_status_manager', $5)
@@ -707,12 +708,12 @@ func (psm *PeerStatusManager) lookupPeerID(publicKey, peerName string, isOverlay
 	var err error
 
 	if isOverlay && peerName != "" {
-		err = psm.db.QueryRow(`
+		err = psm.db.QueryRowContext(context.Background(), `
 			SELECT id FROM wireguard_peers
 			WHERE peer_name = $1 AND network_namespace IS NOT NULL
 		`, peerName).Scan(&peerID)
 	} else if publicKey != "" {
-		err = psm.db.QueryRow(`
+		err = psm.db.QueryRowContext(context.Background(), `
 			SELECT id FROM wireguard_peers WHERE public_key = $1
 		`, publicKey).Scan(&peerID)
 	}

@@ -458,7 +458,7 @@ func (s *PushoverService) updateNotificationLog(db *sql.DB, logID, status, exter
 	if logID == "" {
 		return
 	}
-	_, err := db.Exec(`
+	_, err := db.ExecContext(context.Background(), `
 		UPDATE notification_logs
 		SET status = $1, external_id = $2, error_message = $3, sent_at = NOW()
 		WHERE id = $4

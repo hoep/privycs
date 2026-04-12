@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
@@ -104,7 +105,7 @@ func (dmw *DatabaseMetricsWriter) loadOverlayInterfaceNames() {
 		return
 	}
 
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT interface_name FROM wireguard_interfaces
 		WHERE interface_role = 'overlay_providers'
 	`)
@@ -145,7 +146,7 @@ func (dmw *DatabaseMetricsWriter) loadOverlayProviderPubKeys() {
 		return
 	}
 
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT wp.public_key
 		FROM wireguard_peers wp
 		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
@@ -257,7 +258,7 @@ func (dmw *DatabaseMetricsWriter) WriteNetworkMetrics(agentID string, metrics []
 
 		if metric.Data["metric_type"] == "network" {
 			// Legacy flat structure - single interface
-			_, err := dmw.connectionPool.GetDB().Exec(`
+			_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
 				INSERT INTO network_metrics_timeseries (
 					time, agent_id, interface_name, rx_bytes, tx_bytes,
 					rx_packets, tx_packets, interface_status,
@@ -300,7 +301,7 @@ func (dmw *DatabaseMetricsWriter) WriteNetworkMetrics(agentID string, metrics []
 				continue
 			}
 
-			_, err := dmw.connectionPool.GetDB().Exec(`
+			_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
 				INSERT INTO network_metrics_timeseries (
 					time, agent_id, interface_name, rx_bytes, tx_bytes,
 					rx_packets, tx_packets, interface_status,
@@ -382,7 +383,7 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 			memoryUsedPercent = 100.0
 		}
 
-		_, err := dmw.connectionPool.GetDB().Exec(`
+		_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
 			INSERT INTO system_metrics_timeseries (
 				time, agent_id, cpu_usage_percent, cpu_cores,
 				memory_total_bytes, memory_used_bytes, memory_available_bytes, memory_used_percent,
@@ -661,7 +662,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 		}
 
 		for _, row := range tsRows {
-			_, err := stmt.Exec(
+			_, err := stmt.ExecContext(context.Background(),
 				metric.Timestamp, agentID, row.interfaceName, row.peerPublicKey,
 				row.rxBytes, row.txBytes, row.rxRate, row.txRate,
 				row.latencyMs, row.handshakeAgo, row.connectedPeers, row.totalPeers, row.packetLoss)
@@ -698,7 +699,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				peerEndpoint = ""
 			}
 
-			_, updateErr := updateStmt.Exec(pu.isConnected, peerEndpoint, lastHandshakeTimestamp, latencyMs, peerPublicKey, pu.interfaceName)
+			_, updateErr := updateStmt.ExecContext(context.Background(), pu.isConnected, peerEndpoint, lastHandshakeTimestamp, latencyMs, peerPublicKey, pu.interfaceName)
 			if updateErr != nil {
 				if len(peerPublicKey) > 8 {
 					log.Printf("WARN: Failed to update peer %s: %v", peerPublicKey[:8], updateErr)
@@ -788,7 +789,7 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 		packetLoss := getDBFloat64Value(interfaceData, "packet_loss", 0.0)
 
 		// Write interface-level summary metric
-		_, err := dmw.connectionPool.GetDB().Exec(`
+		_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
 			INSERT INTO wireguard_metrics_timeseries (
 				time, agent_id, interface_name, peer_public_key,
 				rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
@@ -844,7 +845,7 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 				peerLatency := getDBFloat64Value(peerData, "latency_ms", 0.0)
 
 				// Write peer metric
-				_, err := dmw.connectionPool.GetDB().Exec(`
+				_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
 					INSERT INTO wireguard_metrics_timeseries (
 						time, agent_id, interface_name, peer_public_key,
 						rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
@@ -901,7 +902,7 @@ func (dmw *DatabaseMetricsWriter) WriteHealthStatus(agentID string, metrics []Ga
 			unhealthyServicesArray = unhealthyServices
 		}
 
-		_, err := dmw.connectionPool.GetDB().Exec(`
+		_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
 			INSERT INTO agent_health_status (
 				time, agent_id, healthy_services, total_services,
 				health_percentage, deployment_state, unhealthy_services
@@ -930,7 +931,7 @@ func (dmw *DatabaseMetricsWriter) WriteHealthStatus(agentID string, metrics []Ga
 
 // writeFlatVPNMetric handles legacy flat VPN metric structure
 func (dmw *DatabaseMetricsWriter) writeFlatVPNMetric(agentID string, metric GatewayMessage) error {
-	_, err := dmw.connectionPool.GetDB().Exec(`
+	_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), `
 		INSERT INTO wireguard_metrics_timeseries (
 			time, agent_id, interface_name, peer_public_key,
 			rx_bytes, tx_bytes, rx_rate_bytes_per_sec, tx_rate_bytes_per_sec,
@@ -962,7 +963,7 @@ func (dmw *DatabaseMetricsWriter) StoreAgentLog(agentID string, level string, me
 		INSERT INTO agent_logs (timestamp, agent_id, level, message)
 		VALUES (NOW(), $1, $2, $3)
 	`
-	_, err := dmw.connectionPool.GetDB().Exec(query, agentID, level, message)
+	_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), query, agentID, level, message)
 	return err
 }
 
@@ -990,7 +991,7 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 		connectedIPParam = connectedIP
 	}
 
-	_, err := dmw.connectionPool.GetDB().Exec(
+	_, err := dmw.connectionPool.GetDB().ExecContext(context.Background(),
 		query,
 		agentID,
 		interfaceName,
@@ -1041,7 +1042,7 @@ func (dmw *DatabaseMetricsWriter) StorePeerTrafficMetrics(
 				SELECT id FROM wireguard_interfaces WHERE interface_name = $6
 			)
 		`
-		_, _ = dmw.connectionPool.GetDB().Exec(
+		_, _ = dmw.connectionPool.GetDB().ExecContext(context.Background(),
 			updatePeerQuery,
 			isConnected,
 			lastHandshake,
@@ -1137,7 +1138,7 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 		  AND network_namespace IS NOT NULL
 	`
 
-	result, err := dmw.connectionPool.GetDB().Exec(query, lastHandshake, timestamp, latencyMs, peerName)
+	result, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), query, lastHandshake, timestamp, latencyMs, peerName)
 	if err != nil {
 		log.Printf("WARN: Failed to update overlay peer status for %s: %v", peerName, err)
 		return
@@ -1180,7 +1181,7 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 			}
 		}
 
-		_, trafficErr := dmw.connectionPool.GetDB().Exec(
+		_, trafficErr := dmw.connectionPool.GetDB().ExecContext(context.Background(),
 			trafficQuery,
 			parentInterface,
 			peerPublicKey,
@@ -1201,7 +1202,7 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 // Looks up the interface_name from wireguard_interfaces where the peer belongs
 func (dmw *DatabaseMetricsWriter) getOverlayParentInterface(peerName string) string {
 	var parentInterface string
-	err := dmw.connectionPool.GetDB().QueryRow(`
+	err := dmw.connectionPool.GetDB().QueryRowContext(context.Background(), `
 		SELECT wi.interface_name
 		FROM wireguard_peers wp
 		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
@@ -1311,7 +1312,7 @@ func (dmw *DatabaseMetricsWriter) broadcastStabilizedHealthChange(peerName strin
 					exitCountry = &countryCode
 				}
 			}
-			_, insertErr := db.Exec(`
+			_, insertErr := db.ExecContext(context.Background(), `
 				INSERT INTO overlay_endpoint_history
 				(event_type, peer_id, peer_name, old_status, new_status, latency_ms, trigger_reason, exit_country)
 				VALUES ('health_change', $1, $2, $3, $4, $5, 'health_check_stabilized', $6)

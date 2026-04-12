@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -109,7 +110,7 @@ func (s *UserManagementService) GetUsers(params UserQueryParams) (*UserListRespo
 	query += fmt.Sprintf(` LIMIT %d OFFSET %d`, params.PageSize, offset)
 
 	// Execute query
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.db.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query users: %w", err)
 	}
@@ -191,7 +192,7 @@ func (s *UserManagementService) GetUser(userID string) (*UserDetails, error) {
 	var user UserDetails
 	var firstName, lastName, avatar, mimeType sql.NullString
 
-	err := s.db.QueryRow(query, userID).Scan(
+	err := s.db.QueryRowContext(context.Background(), query, userID).Scan(
 		&user.ID, &user.Email, &firstName, &lastName, &user.Role,
 		&user.IsActive, &user.IsVerified, &user.MFAEnabled,
 		&user.CreatedAt, &user.UpdatedAt, &user.LastLoginAt, &user.LoginCount,
@@ -220,19 +221,19 @@ func (s *UserManagementService) GetUserStats() (*UserStatsResponse, error) {
 	}
 
 	// Total users
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&stats.TotalUsers)
+	err := s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users`).Scan(&stats.TotalUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get total users: %v", err)
 	}
 
 	// Active users
-	err = s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE is_active = true`).Scan(&stats.ActiveUsers)
+	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users WHERE is_active = true`).Scan(&stats.ActiveUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get active users: %v", err)
 	}
 
 	// Online users (have active sessions OR recent login activity within 72 hours)
-	err = s.db.QueryRow(`
+	err = s.db.QueryRowContext(context.Background(), `
 		SELECT COUNT(DISTINCT user_id) FROM (
 			SELECT user_id FROM user_sessions WHERE expires_at > NOW()
 			UNION
@@ -247,7 +248,7 @@ func (s *UserManagementService) GetUserStats() (*UserStatsResponse, error) {
 	}
 
 	// Users by role
-	rows, err := s.db.Query(`SELECT role, COUNT(*) FROM users GROUP BY role`)
+	rows, err := s.db.QueryContext(context.Background(), `SELECT role, COUNT(*) FROM users GROUP BY role`)
 	if err == nil {
 		defer func() {
 			if err := rows.Close(); err != nil {
@@ -264,25 +265,25 @@ func (s *UserManagementService) GetUserStats() (*UserStatsResponse, error) {
 	}
 
 	// MFA enabled users
-	err = s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE mfa_enabled = true`).Scan(&stats.MFAEnabledUsers)
+	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users WHERE mfa_enabled = true`).Scan(&stats.MFAEnabledUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get MFA users: %v", err)
 	}
 
 	// Users with passkeys
-	err = s.db.QueryRow(`SELECT COUNT(DISTINCT user_id) FROM user_passkeys`).Scan(&stats.PasskeyUsers)
+	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(DISTINCT user_id) FROM user_passkeys`).Scan(&stats.PasskeyUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get passkey users: %v", err)
 	}
 
 	// Recent signups (last 7 days)
-	err = s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE created_at > NOW() - INTERVAL '7 days'`).Scan(&stats.RecentSignups)
+	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users WHERE created_at > NOW() - INTERVAL '7 days'`).Scan(&stats.RecentSignups)
 	if err != nil {
 		log.Printf("ERROR: Failed to get recent signups: %v", err)
 	}
 
 	// Unverified users
-	err = s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE is_verified = false`).Scan(&stats.UnverifiedUsers)
+	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users WHERE is_verified = false`).Scan(&stats.UnverifiedUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get unverified users: %v", err)
 	}
@@ -315,7 +316,7 @@ func (s *UserManagementService) getUsersCount(searchTerm, roleFilter string) (in
 	}
 
 	var totalCount int
-	err := s.db.QueryRow(countQuery, countArgs...).Scan(&totalCount)
+	err := s.db.QueryRowContext(context.Background(), countQuery, countArgs...).Scan(&totalCount)
 	return totalCount, err
 }
 
@@ -328,7 +329,7 @@ func (s *UserManagementService) loadOAuthProvidersForUser(userID string) ([]OAut
 		ORDER BY uoa.linked_at DESC
 	`
 
-	rows, err := s.db.Query(query, userID)
+	rows, err := s.db.QueryContext(context.Background(), query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query OAuth providers: %w", err)
 	}

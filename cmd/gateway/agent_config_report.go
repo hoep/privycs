@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -74,7 +75,7 @@ func (g *Gateway) updateAgentActualState(req *ReportActualStateRequest) error {
 		WHERE agent_id = $6 AND module_name = $7
 	`
 
-	result, err := db.Exec(query,
+	result, err := db.ExecContext(context.Background(), query,
 		req.ActualState,
 		req.ApplyStatus,
 		statusMessage,
@@ -127,7 +128,7 @@ func (g *Gateway) logAgentApplyAction(req *ReportActualStateRequest) error {
 		}
 	}
 
-	_, err := db.Exec(query,
+	_, err := db.ExecContext(context.Background(), query,
 		req.AgentID,
 		req.ModuleName,
 		"apply_config",

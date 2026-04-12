@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -31,7 +32,7 @@ func (s *EmailService) GetEmailTemplates(category string) ([]*EmailTemplate, err
 	}
 	query += " ORDER BY category, name"
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query email templates: %w", err)
 	}
@@ -103,7 +104,7 @@ func (s *EmailService) RenderEmailTemplate(templateKey string, variables map[str
 	var textContent sql.NullString
 	var requiredVariablesJSON string
 
-	err := db.QueryRow(query, templateKey).Scan(
+	err := db.QueryRowContext(context.Background(), query, templateKey).Scan(
 		&template.ID, &template.TemplateKey, &template.Name,
 		&template.Subject, &template.HTMLContent, &textContent,
 		&requiredVariablesJSON, &template.Priority,

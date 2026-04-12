@@ -103,7 +103,7 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 		LIMIT $2
 	`
 
-	rows, err := h.gateway.dbManager.GetDB().Query(query, agentID, limit)
+	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, agentID, limit)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query system metrics", err)
 		return
@@ -252,7 +252,7 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 		ORDER BY time ASC
 	`
 
-	rows, err := h.gateway.dbManager.GetDB().Query(query, agentID, limit)
+	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, agentID, limit)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query network metrics", err)
 		return

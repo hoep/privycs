@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -112,7 +113,7 @@ func (bs *BackupScheduler) getConfig() backupConfig {
 	var hour, minute sql.NullInt64
 	var inclDB, inclGW, inclAgent sql.NullBool
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT backup_automatic_backups,
 			COALESCE(backup_retention_db, backup_retention, '30'),
 			COALESCE(backup_retention_gateway, backup_retention, '30'),
@@ -387,7 +388,7 @@ func (bs *BackupScheduler) enforceRetentionForPattern(location, pattern string, 
 
 func (bs *BackupScheduler) updateStatus(status, errMsg string) {
 	db := bs.gateway.connectionPool.GetDB()
-	db.Exec(`UPDATE server_settings SET backup_last_run = NOW(), backup_last_status = $1, backup_last_error = $2 WHERE id = 1`,
+	db.ExecContext(context.Background(), `UPDATE server_settings SET backup_last_run = NOW(), backup_last_status = $1, backup_last_error = $2 WHERE id = 1`,
 		status, errMsg)
 }
 

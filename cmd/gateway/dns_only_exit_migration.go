@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 )
@@ -103,7 +104,7 @@ LEFT JOIN ipsec_interfaces ii_fallback ON ip.agent_id = ii_fallback.agent_id AND
 	}
 
 	for _, m := range migrations {
-		if _, err := db.Exec(m.sql); err != nil {
+		if _, err := db.ExecContext(context.Background(), m.sql); err != nil {
 			log.Printf("[dns_only_exit_migration] WARNING: %s failed: %v", m.name, err)
 		}
 	}

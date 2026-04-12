@@ -431,7 +431,7 @@ func (g *Gateway) getLatencyHistoryFromTable(
 		`
 	}
 
-	rows, err := db.Query(query, agentID, gatewayID, startTime, endTime)
+	rows, err := db.QueryContext(context.Background(), query, agentID, gatewayID, startTime, endTime)
 	if err != nil {
 		return nil, err
 	}

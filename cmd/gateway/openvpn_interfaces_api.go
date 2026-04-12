@@ -755,7 +755,7 @@ func resolveAgentPublicEndpoint(db *sql.DB, agentID string) string {
 		FROM agent_configurations
 		WHERE agent_id = $1`
 
-	err := db.QueryRow(query, agentID).Scan(&publicIPv4, &publicIPv6, &publicFQDN, &endpointPreference)
+	err := db.QueryRowContext(context.Background(), query, agentID).Scan(&publicIPv4, &publicIPv6, &publicFQDN, &endpointPreference)
 	if err != nil {
 		return ""
 	}
@@ -815,7 +815,7 @@ func resolveAgentPublicEndpoints(db *sql.DB, agentIDs []string) map[string]strin
 		FROM agent_configurations
 		WHERE agent_id IN (%s)`, strings.Join(placeholders, ","))
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		log.Printf("WARN: Failed to batch resolve agent endpoints: %v", err)
 		return result
@@ -992,7 +992,7 @@ func (g *Gateway) logOpenVPNControlEvent(agentID, interfaceName, eventType strin
 
 	eventID := uuid.New().String()
 
-	_, err := g.dbManager.GetDB().Exec(`
+	_, err := g.dbManager.GetDB().ExecContext(r.Context(), `
 		INSERT INTO openvpn_control_events
 		(event_id, interface_name, agent_id, event_type, user_email, success, error_message, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

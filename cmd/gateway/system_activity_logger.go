@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -75,7 +76,7 @@ func (g *Gateway) LogSystemEvent(event *SystemActivityEvent) error {
 	}
 
 	// Insert into database with proper NULL handling
-	_, err = g.dbManager.GetDB().Exec(`
+	_, err = g.dbManager.GetDB().ExecContext(context.Background(), `
 		INSERT INTO system_activity_events (
 			event_id, event_type, event_category, event_timestamp,
 			actor_type, actor_id, actor_username, actor_ip_address,

@@ -19,7 +19,7 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 	db := g.dbManager.GetDB()
 
 	// Query all agents
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT ac.id, ac.agent_id, ac.agent_hostname, ac.agent_public_ip,
 		       ac.public_ipv4, ac.public_ipv6, ac.public_fqdn, ac.endpoint_preference,
 		       ac.global_version, ac.drift_policy, ac.last_seen, ac.status,
@@ -77,7 +77,7 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Get modules for this agent
-		moduleRows, err := db.Query(`
+		moduleRows, err := db.QueryContext(r.Context(), `
 			SELECT module_name, module_version, status, last_applied_at, last_drift_check
 			FROM agent_config_modules
 			WHERE agent_id = $1
@@ -108,7 +108,7 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 
 				// Check for unresolved drift
 				var driftCount int
-				if err := db.QueryRow(`
+				if err := db.QueryRowContext(r.Context(), `
 					SELECT COUNT(*) FROM agent_config_drift
 					WHERE agent_id = $1 AND module_name = $2 AND resolved_at IS NULL`,
 					ac.AgentID, modName,
@@ -165,7 +165,7 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	var lastSeen sql.NullTime
 	var agentPublicIP, agentHostname, publicIPv4, publicIPv6, publicFQDN, endpointPref sql.NullString
 	var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT id, agent_id, agent_hostname, agent_public_ip,
 		       public_ipv4, public_ipv6, public_fqdn, endpoint_preference,
 		       dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary,
@@ -226,7 +226,7 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get all modules
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT id, agent_id, module_name, module_version, desired_state,
 		       applied_state, pending_state, status, apply_status_message,
 		       last_applied_at, last_drift_check, drift_policy, auto_apply,
@@ -318,7 +318,7 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 
 	query += ` ORDER BY detected_at DESC`
 
-	rows, err := db.Query(query, agentID)
+	rows, err := db.QueryContext(r.Context(), query, agentID)
 
 	if err != nil {
 		log.Printf("ERROR: Failed to query drift: %v", err)

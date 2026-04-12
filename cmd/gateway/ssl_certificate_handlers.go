@@ -44,7 +44,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 		WHERE domain = $1 AND is_active = true
 	`
 
-	err := h.getDB().QueryRow(query, domain).Scan(
+	err := h.getDB().QueryRowContext(r.Context(), query, domain).Scan(
 		&config.Email, &config.DNSProvider, &config.DNSCredentials,
 	)
 

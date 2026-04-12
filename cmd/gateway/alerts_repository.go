@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -76,7 +77,7 @@ func (r *AlertsRepository) CreateAlert(alert *SystemAlert) error {
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING id, created_at`
 
-	err := r.getDB().QueryRow(
+	err := r.getDB().QueryRowContext(context.Background(),
 		query,
 		alert.AlertID,
 		alert.AlertType,
@@ -109,7 +110,7 @@ func (r *AlertsRepository) AcknowledgeAlert(alertID string, acknowledgedBy strin
 		SET acknowledged_at = CURRENT_TIMESTAMP
 		WHERE alert_id = $1 AND acknowledged_at IS NULL`
 
-	result, err := r.getDB().Exec(query, alertID)
+	result, err := r.getDB().ExecContext(context.Background(), query, alertID)
 	if err != nil {
 		return fmt.Errorf("failed to acknowledge alert: %w", err)
 	}
@@ -137,7 +138,7 @@ func (r *AlertsRepository) ResolveAlert(alertID string, method string, resolvedB
 			resolved_by = $3
 		WHERE alert_id = $1 AND resolved = FALSE`
 
-	result, err := r.getDB().Exec(query, alertID, method, resolvedBy)
+	result, err := r.getDB().ExecContext(context.Background(), query, alertID, method, resolvedBy)
 	if err != nil {
 		return fmt.Errorf("failed to resolve alert: %w", err)
 	}
@@ -171,7 +172,7 @@ func (r *AlertsRepository) GetActiveAlerts() ([]*SystemAlert, error) {
 			END,
 			created_at DESC`
 
-	rows, err := r.getDB().Query(query)
+	rows, err := r.getDB().QueryContext(context.Background(), query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active alerts: %w", err)
 	}
@@ -242,7 +243,7 @@ func (r *AlertsRepository) GetAlertHistory(hours int, category string, severity 
 
 	baseQuery += " ORDER BY created_at DESC LIMIT 100"
 
-	rows, err := r.getDB().Query(baseQuery, args...)
+	rows, err := r.getDB().QueryContext(context.Background(), baseQuery, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get alert history: %w", err)
 	}
@@ -296,7 +297,7 @@ func (r *AlertsRepository) GetAlertStatistics() (*AlertStatistics, error) {
 		FROM alert_statistics`
 
 	stats := &AlertStatistics{}
-	err := r.getDB().QueryRow(query).Scan(
+	err := r.getDB().QueryRowContext(context.Background(), query).Scan(
 		&stats.Last24h,
 		&stats.LastHour,
 		&stats.ActiveCritical,
@@ -315,7 +316,7 @@ func (r *AlertsRepository) GetAlertStatistics() (*AlertStatistics, error) {
 
 // AutoResolveOldAlerts resolves alerts older than 24 hours (except critical)
 func (r *AlertsRepository) AutoResolveOldAlerts() error {
-	_, err := r.getDB().Exec("SELECT auto_resolve_old_alerts()")
+	_, err := r.getDB().ExecContext(context.Background(), "SELECT auto_resolve_old_alerts()")
 	if err != nil {
 		return fmt.Errorf("failed to auto-resolve old alerts: %w", err)
 	}
@@ -332,7 +333,7 @@ func (r *AlertsRepository) CheckAlertCooldown(alertType string) (bool, error) {
 		AND resolved = FALSE`
 
 	var count int
-	err := r.getDB().QueryRow(query, alertType).Scan(&count)
+	err := r.getDB().QueryRowContext(context.Background(), query, alertType).Scan(&count)
 	if err != nil {
 		return false, fmt.Errorf("failed to check cooldown: %w", err)
 	}

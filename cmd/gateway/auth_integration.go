@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -142,13 +143,16 @@ func (am *AuthManager) invalidateAllSessions(reason string) error {
 		WHERE revoked = false
 	`
 
-	result, err := am.authService.getDB().Exec(query)
+	result, err := am.authService.getDB().ExecContext(context.Background(), query)
 	if err != nil {
 		return fmt.Errorf("failed to invalidate sessions: %w", err)
 	}
 
-	rowsAffected, _ := result.RowsAffected()
-	log.Printf("INFO: Invalidated %d active sessions due to: %s", rowsAffected, reason)
+	rowsAffected, raErr := result.RowsAffected()
+	if raErr != nil {
+		log.Printf("[WARNING] Failed to get rows affected for session invalidation: %v", raErr)
+	}
+	log.Printf("[INFO] Invalidated %d active sessions due to: %s", rowsAffected, reason)
 
 	return nil
 }
@@ -225,7 +229,9 @@ func (g *Gateway) InitializeGatewayAuth() error {
 
 	// Update JWT secret from gateway config if available
 	if g.config != nil && g.config.JWTSecret != "" {
-		_ = g.authManager.UpdateJWTSecret(g.config.JWTSecret)
+		if err := g.authManager.UpdateJWTSecret(g.config.JWTSecret); err != nil {
+			log.Printf("[WARNING] Failed to update JWT secret: %v", err)
+		}
 	} else {
 		return fmt.Errorf("JWT secret not configured in privycs.json security section")
 	}

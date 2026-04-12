@@ -311,13 +311,13 @@
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.protocol = 'wireguard'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <ShieldCheckIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                      <span class="mr-3 flex h-5 w-5 items-center justify-center rounded font-bold text-[9px] text-white" style="background-color: #88171A">W</span>
                       WireGuard
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
                     <button @click="filters.protocol = 'openvpn'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <LockClosedIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
+                      <span class="mr-3 flex h-5 w-5 items-center justify-center rounded font-bold text-[9px] text-white" style="background-color: #EA7E20">O</span>
                       OpenVPN
                     </button>
                   </MenuItem>
@@ -348,15 +348,21 @@
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.health_status = 'healthy'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <CheckCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                      Healthy
+                    <button @click="filters.health_status = 'online'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <CheckCircleIcon :class="['mr-3 size-5 text-success-500']" />
+                      Online
                     </button>
                   </MenuItem>
                   <MenuItem v-slot="{ active }">
-                    <button @click="filters.health_status = 'unhealthy'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
-                      <ExclamationCircleIcon :class="[active ? 'text-text' : 'text-text-secondary', 'mr-3 size-5']" />
-                      Unhealthy
+                    <button @click="filters.health_status = 'degraded'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <ExclamationCircleIcon :class="['mr-3 size-5 text-warning-500']" />
+                      Degraded
+                    </button>
+                  </MenuItem>
+                  <MenuItem v-slot="{ active }">
+                    <button @click="filters.health_status = 'offline'" :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex items-center px-4 py-2 text-sm w-full text-left']">
+                      <XCircleIcon :class="['mr-3 size-5 text-text-tertiary']" />
+                      Offline
                     </button>
                   </MenuItem>
                 </div>
@@ -1436,7 +1442,8 @@ const protocolLabel = computed(() => {
 
 const healthLabel = computed(() => {
   if (!filters.health_status) return 'All Status'
-  return filters.health_status === 'healthy' ? 'Healthy' : 'Unhealthy'
+  const labels = { online: 'Online', degraded: 'Degraded', offline: 'Offline' }
+  return labels[filters.health_status] || filters.health_status
 })
 
 // Sorted exits (with client-side interface filter)
@@ -1830,11 +1837,21 @@ const fetchExitPoints = async () => {
       page_size: 1000 // Fetch all for client-side sorting
     }
     if (filters.protocol) params.protocol = filters.protocol
-    if (filters.health_status) params.health_status = filters.health_status
+    // health_status filter applied client-side (matches display logic: online/degraded/offline)
     if (filters.search) params.search = filters.search
 
     const response = await unifiedVpnApi.listExitPoints(params)
-    exits.value = response.exits || []
+    let allExits = response.exits || []
+
+    // Client-side status filter matching the table display logic
+    if (filters.health_status) {
+      allExits = allExits.filter(exit => {
+        const status = getExitStatusIndicator(exit)
+        return status.label.toLowerCase() === filters.health_status
+      })
+    }
+
+    exits.value = allExits
     totalItems.value = response.total || 0
 
     // Use atomic stats from backend with stabilization to prevent flapping

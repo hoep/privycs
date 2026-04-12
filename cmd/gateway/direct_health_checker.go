@@ -500,7 +500,7 @@ func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus stri
 			    updated_at = NOW()
 			WHERE id = $3
 		`
-		_, err = dhc.db.Exec(query, newStatus, isConnected, exit.ID)
+		_, err = dhc.db.ExecContext(context.Background(), query, newStatus, isConnected, exit.ID)
 	case "ipsec":
 		// Note: is_active is an admin toggle, not modified by health checks
 		// Only update health_status based on actual connectivity
@@ -511,7 +511,7 @@ func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus stri
 			    updated_at = NOW()
 			WHERE id = $2
 		`
-		_, err = dhc.db.Exec(query, newStatus, exit.ID)
+		_, err = dhc.db.ExecContext(context.Background(), query, newStatus, exit.ID)
 	default:
 		// OpenVPN and other types
 		// Note: is_active is an admin toggle, not modified by health checks
@@ -523,7 +523,7 @@ func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus stri
 			    updated_at = NOW()
 			WHERE id = $2
 		`
-		_, err = dhc.db.Exec(query, newStatus, exit.ID)
+		_, err = dhc.db.ExecContext(context.Background(), query, newStatus, exit.ID)
 	}
 
 	if err != nil {
@@ -545,7 +545,7 @@ func (dhc *DirectHealthChecker) GetHealthStats() (wgHealthy, wgOffline, ovpnHeal
 		WHERE wi.interface_role = 'overlay_providers'
 		  AND wp.network_namespace IS NOT NULL
 	`
-	_ = dhc.db.QueryRow(wgQuery).Scan(&wgHealthy, &wgOffline)
+	_ = dhc.db.QueryRowContext(context.Background(), wgQuery).Scan(&wgHealthy, &wgOffline)
 
 	// OpenVPN stats
 	ovpnQuery := `
@@ -555,7 +555,7 @@ func (dhc *DirectHealthChecker) GetHealthStats() (wgHealthy, wgOffline, ovpnHeal
 		FROM openvpn_overlay_exits
 		WHERE network_namespace IS NOT NULL
 	`
-	_ = dhc.db.QueryRow(ovpnQuery).Scan(&ovpnHealthy, &ovpnOffline)
+	_ = dhc.db.QueryRowContext(context.Background(), ovpnQuery).Scan(&ovpnHealthy, &ovpnOffline)
 
 	// IPSec stats
 	ipsecQuery := `
@@ -565,7 +565,7 @@ func (dhc *DirectHealthChecker) GetHealthStats() (wgHealthy, wgOffline, ovpnHeal
 		FROM ipsec_overlay_exits
 		WHERE network_namespace IS NOT NULL
 	`
-	_ = dhc.db.QueryRow(ipsecQuery).Scan(&ipsecHealthy, &ipsecOffline)
+	_ = dhc.db.QueryRowContext(context.Background(), ipsecQuery).Scan(&ipsecHealthy, &ipsecOffline)
 
 	return
 }

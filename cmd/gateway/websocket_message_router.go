@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"sync"
 	"time"
@@ -49,7 +50,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 
 		if shouldUpdate {
 			go func(agentID, version string) {
-				_, err := g.dbManager.GetDB().Exec(
+				_, err := g.dbManager.GetDB().ExecContext(context.Background(),
 					`UPDATE agent_configurations
 					 SET last_seen = NOW(), agent_version = $2
 					 WHERE agent_id = $1`,

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"log"
@@ -46,7 +47,7 @@ func (g *Gateway) upsertDriftItem(db *sql.DB, agentID, moduleName, detectedAt st
 	expectedJSON, _ := json.Marshal(item.ExpectedValue)
 	actualJSON, _ := json.Marshal(item.ActualValue)
 
-	result, err := db.Exec(`
+	result, err := db.ExecContext(context.Background(), `
 		UPDATE agent_config_drift
 		SET expected_value = $6, actual_value = $7, detected_at = $8, status = 'active'
 		WHERE agent_id = $1 AND module_name = $2 AND drift_type = $3
@@ -62,7 +63,7 @@ func (g *Gateway) upsertDriftItem(db *sql.DB, agentID, moduleName, detectedAt st
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		_, err = db.Exec(`
+		_, err = db.ExecContext(context.Background(), `
 			INSERT INTO agent_config_drift
 			(agent_id, module_name, drift_type, resource_type, resource_path,
 			 expected_value, actual_value, detected_at, resolved_at, status)
@@ -92,7 +93,7 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 	driftItems := parseDriftItems(driftItemsRaw)
 	db := g.dbManager.GetDB()
 
-	_, err := db.Exec(`UPDATE agent_config_drift SET status = 'checking'
+	_, err := db.ExecContext(context.Background(), `UPDATE agent_config_drift SET status = 'checking'
 		WHERE agent_id = $1 AND module_name = $2 AND resolved_at IS NULL`, agent.ID, moduleName)
 	if err != nil {
 		log.Printf("WARNING: Failed to mark drifts for checking: %v", err)
@@ -102,7 +103,7 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 		g.upsertDriftItem(db, agent.ID, moduleName, detectedAt, item)
 	}
 
-	result, err := db.Exec(`UPDATE agent_config_drift SET resolved_at = NOW(),
+	result, err := db.ExecContext(context.Background(), `UPDATE agent_config_drift SET resolved_at = NOW(),
 		resolution = 'auto_resolved', status = 'resolved'
 		WHERE agent_id = $1 AND module_name = $2 AND status = 'checking'`, agent.ID, moduleName)
 	if err != nil {
@@ -112,7 +113,7 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 	}
 
 	if len(driftItems) > 0 {
-		_, _ = db.Exec(`UPDATE agent_config_modules SET status = 'drift_detected',
+		_, _ = db.ExecContext(context.Background(), `UPDATE agent_config_modules SET status = 'drift_detected',
 			last_drift_check = NOW() WHERE agent_id = $1 AND module_name = $2`, agent.ID, moduleName)
 		log.Printf("[SUCCESS] Recorded %d firewall drift item(s) for agent %s", len(driftItems), agent.ID)
 	}
@@ -230,7 +231,7 @@ func (g *Gateway) writeConfigAppliedToDB(data configAppliedData) {
 	db := g.dbManager.GetDB()
 	now := time.Now()
 
-	_, err := db.Exec(`UPDATE agent_config_modules SET applied_state = $1, status = $2,
+	_, err := db.ExecContext(context.Background(), `UPDATE agent_config_modules SET applied_state = $1, status = $2,
 		apply_status_message = $3, last_applied_at = $4, updated_at = $5
 		WHERE agent_id = $6 AND module_name = $7`,
 		data.actualStateJSON, data.applyStatus, data.errorMessage, now, now, data.agentID, data.moduleName)
@@ -240,7 +241,7 @@ func (g *Gateway) writeConfigAppliedToDB(data configAppliedData) {
 		return
 	}
 
-	_, _ = db.Exec(`INSERT INTO agent_apply_actions (agent_id, module_name, module_version,
+	_, _ = db.ExecContext(context.Background(), `INSERT INTO agent_apply_actions (agent_id, module_name, module_version,
 		action_type, action_status, changes_applied, execution_time_ms, triggered_by,
 		started_at, completed_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 		data.agentID, data.moduleName, "1.0.0", "apply", data.applyStatus,

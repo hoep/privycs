@@ -79,7 +79,7 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 		LIMIT $2`
 
 	serverID := "privycs-server" // Default server ID
-	rows, err := h.gateway.dbManager.GetDB().Query(query, serverID, limit)
+	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, serverID, limit)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query server metrics history", err)
 		return
@@ -157,7 +157,7 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 		LIMIT $2`
 
 	agentID := "agent-privycs-dev" // Default agent ID
-	rows, err := h.gateway.dbManager.GetDB().Query(query, agentID, limit)
+	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, agentID, limit)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query VPN metrics history", err)
 		return
@@ -331,7 +331,7 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 		ORDER BY bucket ASC
 		LIMIT $2`
 
-	rows, err := h.gateway.dbManager.GetDB().Query(query, limit+1, limit)
+	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, limit+1, limit)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query bandwidth history", err)
 		return
@@ -633,7 +633,7 @@ func (h *AgentMetricsAPIHandler) handleConnectedClientsHistory(w http.ResponseWr
 		args = []interface{}{limit}
 	}
 
-	rows, err := h.gateway.dbManager.GetDB().Query(query, args...)
+	rows, err := h.gateway.dbManager.GetDB().QueryContext(r.Context(), query, args...)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query connected clients history", err)
 		return

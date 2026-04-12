@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -88,7 +89,7 @@ func (r *WhitelistRepository) CreateEntry(entry *WhitelistEntry) error {
 		entry.SyncStatus = &defaultStatus
 	}
 
-	err := r.getDB().QueryRow(
+	err := r.getDB().QueryRowContext(context.Background(),
 		query,
 		entry.AgentID,
 		entry.CIDRNotation, // Use CIDR string directly for INET field
@@ -119,7 +120,7 @@ func (r *WhitelistRepository) GetActiveEntries(agentID string) ([]WhitelistEntry
 		WHERE agent_id = $1 AND is_active = true
 		ORDER BY created_at DESC`
 
-	rows, err := r.getDB().Query(query, agentID)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query whitelist entries: %w", err)
 	}
@@ -142,7 +143,7 @@ func (r *WhitelistRepository) GetAllEntries(agentID string) ([]WhitelistEntry, e
 		WHERE agent_id = $1 AND is_active = true
 		ORDER BY created_at DESC`
 
-	rows, err := r.getDB().Query(query, agentID)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query all entries: %w", err)
 	}
@@ -165,7 +166,7 @@ func (r *WhitelistRepository) GetEntryByID(id int64) (*WhitelistEntry, error) {
 		WHERE id = $1`
 
 	entry := &WhitelistEntry{}
-	err := r.getDB().QueryRow(query, id).Scan(
+	err := r.getDB().QueryRowContext(context.Background(), query, id).Scan(
 		&entry.ID,
 		&entry.AgentID,
 		&entry.IPAddress,
@@ -201,7 +202,7 @@ func (r *WhitelistRepository) UpdateEntry(entry *WhitelistEntry) error {
 		WHERE id = $4 AND agent_id = $5
 		RETURNING updated_at`
 
-	err := r.getDB().QueryRow(
+	err := r.getDB().QueryRowContext(context.Background(),
 		query,
 		entry.CIDRNotation,
 		entry.WhitelistType,
@@ -231,7 +232,7 @@ func (r *WhitelistRepository) UpdateEntrySource(id int64, source string) error {
 		RETURNING updated_at`
 
 	var updatedAt *time.Time
-	err := r.getDB().QueryRow(query, source, id).Scan(&updatedAt)
+	err := r.getDB().QueryRowContext(context.Background(), query, source, id).Scan(&updatedAt)
 
 	if err == sql.ErrNoRows {
 		return fmt.Errorf("entry %d not found", id)
@@ -250,7 +251,7 @@ func (r *WhitelistRepository) DeleteEntry(agentID string, ipAddress string) erro
 		DELETE FROM crowdsec_whitelist
 		WHERE agent_id = $1 AND ip_address = $2`
 
-	result, err := r.getDB().Exec(query, agentID, ipAddress)
+	result, err := r.getDB().ExecContext(context.Background(), query, agentID, ipAddress)
 	if err != nil {
 		return fmt.Errorf("failed to delete entry: %w", err)
 	}
@@ -274,7 +275,7 @@ func (r *WhitelistRepository) DeleteEntryByID(id int64, agentID string) error {
 		DELETE FROM crowdsec_whitelist
 		WHERE id = $1 AND agent_id = $2`
 
-	result, err := r.getDB().Exec(query, id, agentID)
+	result, err := r.getDB().ExecContext(context.Background(), query, id, agentID)
 	if err != nil {
 		return fmt.Errorf("failed to delete entry: %w", err)
 	}
@@ -305,7 +306,7 @@ func (r *WhitelistRepository) GetSyncStatus(agentID string) (*WhitelistSyncStatu
 		WHERE agent_id = $1`
 
 	status := &WhitelistSyncStatus{}
-	err := r.getDB().QueryRow(query, agentID).Scan(
+	err := r.getDB().QueryRowContext(context.Background(), query, agentID).Scan(
 		&status.ID,
 		&status.AgentID,
 		&status.LastSyncAt,
@@ -344,7 +345,7 @@ func (r *WhitelistRepository) CreateOrUpdateSyncStatus(status *WhitelistSyncStat
 			updated_at = NOW()
 		RETURNING id, created_at, updated_at`
 
-	err := r.getDB().QueryRow(
+	err := r.getDB().QueryRowContext(context.Background(),
 		query,
 		status.AgentID,
 		status.LastSyncAt,
@@ -378,7 +379,7 @@ func (r *WhitelistRepository) UpdateSyncStatusField(agentID, field string, value
 		SET %s = $1, updated_at = NOW()
 		WHERE agent_id = $2`, field)
 
-	_, err := r.getDB().Exec(query, value, agentID)
+	_, err := r.getDB().ExecContext(context.Background(), query, value, agentID)
 	if err != nil {
 		return fmt.Errorf("failed to update %s: %w", field, err)
 	}
@@ -428,7 +429,7 @@ func (r *WhitelistRepository) GetActiveEntriesCount(agentID string) (int, error)
 	query := `SELECT COUNT(*) FROM crowdsec_whitelist WHERE agent_id = $1 AND is_active = true`
 
 	var count int
-	err := r.getDB().QueryRow(query, agentID).Scan(&count)
+	err := r.getDB().QueryRowContext(context.Background(), query, agentID).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("failed to count entries: %w", err)
 	}

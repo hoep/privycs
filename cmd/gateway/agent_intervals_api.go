@@ -44,7 +44,7 @@ func (g *Gateway) handleGetAgentIntervals(w http.ResponseWriter, r *http.Request
 		WHERE agent_id = $1
 	`
 
-	err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, agentID).Scan(
 		&intervals.MetricsCollectionInterval,
 		&intervals.VPNMonitorInterval,
 		&intervals.CrowdSecReportInterval,
@@ -107,7 +107,7 @@ func (g *Gateway) handleUpdateAgentIntervals(w http.ResponseWriter, r *http.Requ
 		WHERE agent_id = $7
 	`
 
-	result, err := g.dbManager.GetDB().Exec(query,
+	result, err := g.dbManager.GetDB().ExecContext(r.Context(), query,
 		intervals.MetricsCollectionInterval,
 		intervals.VPNMonitorInterval,
 		intervals.CrowdSecReportInterval,

@@ -48,7 +48,7 @@ func (g *Gateway) readMountConfig() BackupMountConfig {
 	}
 
 	db := g.connectionPool.GetDB()
-	row := db.QueryRow(`SELECT
+	row := db.QueryRowContext(context.Background(), `SELECT
 		COALESCE(backup_mount_enabled, false),
 		COALESCE(backup_mount_type, ''),
 		COALESCE(backup_mount_server, ''),
@@ -77,7 +77,7 @@ func (g *Gateway) readMountConfig() BackupMountConfig {
 // updateMountStatus updates mount status and error in DB
 func (g *Gateway) updateMountStatus(status, lastError string) {
 	db := g.connectionPool.GetDB()
-	db.Exec("UPDATE server_settings SET backup_mount_status = $1, backup_mount_last_error = $2 WHERE id = 1",
+	db.ExecContext(context.Background(), "UPDATE server_settings SET backup_mount_status = $1, backup_mount_last_error = $2 WHERE id = 1",
 		status, lastError)
 }
 
@@ -391,7 +391,7 @@ func (g *Gateway) ensureMountOnBoot() {
 		g.updateMountStatus("mounted", "")
 		// Ensure backup_location points to mount
 		db := g.connectionPool.GetDB()
-		db.Exec("UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		db.ExecContext(context.Background(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
 		log.Printf("[BackupMount] Already mounted at %s", config.MountPoint)
 		return
 	}
@@ -434,7 +434,7 @@ func (g *Gateway) ensureMountOnBoot() {
 		}
 		g.updateMountStatus("mounted", "")
 		db := g.connectionPool.GetDB()
-		db.Exec("UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		db.ExecContext(context.Background(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
 		log.Printf("[BackupMount] Mounted %s at %s on boot", config.Type, config.MountPoint)
 	case <-ctx.Done():
 		g.updateMountStatus("error", "Mount timed out after 30s")

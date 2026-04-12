@@ -26,7 +26,7 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 		LastError        *string `json:"last_error"`
 	}
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT COALESCE(backup_automatic_backups, true),
 			COALESCE(backup_retention_db, backup_retention, '30'),
 			COALESCE(backup_retention_gateway, backup_retention, '30'),
@@ -80,34 +80,34 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 	db := g.connectionPool.GetDB()
 
 	if req.Enabled != nil {
-		db.Exec("UPDATE server_settings SET backup_automatic_backups = $1 WHERE id = 1", *req.Enabled)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_automatic_backups = $1 WHERE id = 1", *req.Enabled)
 	}
 	if req.RetentionDB != nil {
-		db.Exec("UPDATE server_settings SET backup_retention_db = $1 WHERE id = 1", *req.RetentionDB)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_db = $1 WHERE id = 1", *req.RetentionDB)
 	}
 	if req.RetentionGateway != nil {
-		db.Exec("UPDATE server_settings SET backup_retention_gateway = $1 WHERE id = 1", *req.RetentionGateway)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_gateway = $1 WHERE id = 1", *req.RetentionGateway)
 	}
 	if req.RetentionAgents != nil {
-		db.Exec("UPDATE server_settings SET backup_retention_agents = $1 WHERE id = 1", *req.RetentionAgents)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_retention_agents = $1 WHERE id = 1", *req.RetentionAgents)
 	}
 	if req.ScheduleHour != nil {
-		db.Exec("UPDATE server_settings SET backup_schedule_hour = $1 WHERE id = 1", *req.ScheduleHour)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_schedule_hour = $1 WHERE id = 1", *req.ScheduleHour)
 	}
 	if req.ScheduleMinute != nil {
-		db.Exec("UPDATE server_settings SET backup_schedule_minute = $1 WHERE id = 1", *req.ScheduleMinute)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_schedule_minute = $1 WHERE id = 1", *req.ScheduleMinute)
 	}
 	if req.IncludeDB != nil {
-		db.Exec("UPDATE server_settings SET backup_include_db = $1 WHERE id = 1", *req.IncludeDB)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_db = $1 WHERE id = 1", *req.IncludeDB)
 	}
 	if req.IncludeGateway != nil {
-		db.Exec("UPDATE server_settings SET backup_include_gateway = $1 WHERE id = 1", *req.IncludeGateway)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_gateway = $1 WHERE id = 1", *req.IncludeGateway)
 	}
 	if req.IncludeAgents != nil {
-		db.Exec("UPDATE server_settings SET backup_include_agents = $1 WHERE id = 1", *req.IncludeAgents)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_include_agents = $1 WHERE id = 1", *req.IncludeAgents)
 	}
 	if req.BackupLocation != nil {
-		db.Exec("UPDATE server_settings SET backup_location = $1 WHERE id = 1", *req.BackupLocation)
+		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", *req.BackupLocation)
 	}
 
 	log.Printf("[Backup] Schedule updated")

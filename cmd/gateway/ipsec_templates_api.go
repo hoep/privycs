@@ -153,7 +153,7 @@ func (g *Gateway) HandleListIPSecTemplates(w http.ResponseWriter, r *http.Reques
 		ORDER BY t.created_at DESC
 	`
 
-	rows, err := db.Query(query)
+	rows, err := db.QueryContext(r.Context(), query)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to fetch templates", nil)
 		return
@@ -268,7 +268,7 @@ func (g *Gateway) HandleGetIPSecTemplate(w http.ResponseWriter, r *http.Request)
 	var description, createdBy sql.NullString
 	var createdAt, updatedAt sql.NullTime
 
-	err = db.QueryRow(query, id).Scan(
+	err = db.QueryRowContext(r.Context(), query, id).Scan(
 		&t.ID, &t.TemplateName, &interfaceID, &description, &t.TemplateType,
 		pq.Array(&t.LocalTS), pq.Array(&t.RemoteTS),
 		&t.AuthMethod, &t.IKEVersion, pq.Array(&t.IKEProposals), &t.IKELifetime,
@@ -432,7 +432,7 @@ func (g *Gateway) HandleCreateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 
 	var id int
 	var createdAt, updatedAt time.Time
-	err := db.QueryRow(query,
+	err := db.QueryRowContext(r.Context(), query,
 		strings.TrimSpace(req.TemplateName),
 		req.InterfaceID,
 		req.Description,
@@ -531,7 +531,7 @@ func (g *Gateway) HandleUpdateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 
 	// Check if template exists and is not a system template
 	var createdBy sql.NullString
-	err = db.QueryRow("SELECT created_by FROM ipsec_connection_templates WHERE id = $1", id).Scan(&createdBy)
+	err = db.QueryRowContext(r.Context(), "SELECT created_by FROM ipsec_connection_templates WHERE id = $1", id).Scan(&createdBy)
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Template not found", nil)
 		return
@@ -685,7 +685,7 @@ func (g *Gateway) HandleUpdateIPSecTemplate(w http.ResponseWriter, r *http.Reque
 		" WHERE id = $" + strconv.Itoa(argIndex) + " RETURNING updated_at"
 
 	var updatedAt time.Time
-	err = db.QueryRow(query, args...).Scan(&updatedAt)
+	err = db.QueryRowContext(r.Context(), query, args...).Scan(&updatedAt)
 	if err != nil {
 		if strings.Contains(err.Error(), "unique_ipsec_template_name") ||
 			strings.Contains(err.Error(), "unique_ipsec_template_per_interface") {
@@ -717,7 +717,7 @@ func (g *Gateway) HandleDeleteIPSecTemplate(w http.ResponseWriter, r *http.Reque
 	db := g.dbManager.GetDB()
 
 	// Delete the template
-	result, err := db.Exec("DELETE FROM ipsec_connection_templates WHERE id = $1", id)
+	result, err := db.ExecContext(r.Context(), "DELETE FROM ipsec_connection_templates WHERE id = $1", id)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete template", nil)
 		return
@@ -767,7 +767,7 @@ func (g *Gateway) HandleListIPSecTemplatesByInterface(w http.ResponseWriter, r *
 		ORDER BY t.created_at DESC
 	`
 
-	rows, err := db.Query(query, interfaceID)
+	rows, err := db.QueryContext(r.Context(), query, interfaceID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to fetch templates", nil)
 		return

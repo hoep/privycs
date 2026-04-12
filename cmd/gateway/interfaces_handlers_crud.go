@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -28,7 +29,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// Get existing interface to retrieve agent_id, name, and encrypted private key
 	var agentID, interfaceName string
 	var privateKeyEncrypted sql.NullString
-	err := g.dbManager.GetDB().QueryRow(
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(),
 		"SELECT agent_id, interface_name, private_key_encrypted FROM wireguard_interfaces WHERE id = $1",
 		interfaceID,
 	).Scan(&agentID, &interfaceName, &privateKeyEncrypted)
@@ -205,7 +206,8 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 // [Peer] blocks. Private keys (PresharedKey) are decrypted using the agent key manager.
 // This is called during interface updates to preserve existing peer configurations.
 func (g *Gateway) buildPeerConfigsForInterface(interfaceID string) (string, error) {
-	rows, err := g.dbManager.GetDB().Query(`
+	ctx := context.Background()
+	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
 		SELECT public_key, COALESCE(allowed_ips, ''), COALESCE(endpoint, ''),
 		       COALESCE(preshared_key_encrypted, ''), COALESCE(persistent_keepalive, 0)
 		FROM wireguard_peers WHERE interface_id = $1 ORDER BY id
@@ -263,7 +265,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 	// Get interface details
 	var agentID, interfaceName, interfaceRole string
-	err := g.dbManager.GetDB().QueryRow(
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(),
 		"SELECT agent_id, interface_name, COALESCE(interface_role, interface_type) FROM wireguard_interfaces WHERE id = $1",
 		interfaceID,
 	).Scan(&agentID, &interfaceName, &interfaceRole)
@@ -283,7 +285,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 		log.Printf("INFO: Deleting overlay interface %s - stopping and cleaning up", interfaceName)
 
 		// Get all peers for this interface to clean up their namespaces
-		rows, err := g.dbManager.GetDB().Query(
+		rows, err := g.dbManager.GetDB().QueryContext(r.Context(),
 			"SELECT id, network_namespace FROM wireguard_peers WHERE interface_id = $1 AND peer_type = 'overlay'",
 			interfaceID,
 		)
@@ -407,13 +409,13 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 deleteFromDB:
 	// Delete associated peers first
-	_, err = g.dbManager.GetDB().Exec("DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID)
+	_, err = g.dbManager.GetDB().ExecContext(r.Context(), "DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID)
 	if err != nil {
 		log.Printf("WARN: Failed to delete peers for interface %s: %v", interfaceID, err)
 	}
 
 	// Delete from database
-	_, err = g.dbManager.GetDB().Exec("DELETE FROM wireguard_interfaces WHERE id = $1", interfaceID)
+	_, err = g.dbManager.GetDB().ExecContext(r.Context(), "DELETE FROM wireguard_interfaces WHERE id = $1", interfaceID)
 	if err != nil {
 		log.Printf("ERROR: Failed to delete interface from database: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete interface from database", nil)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 )
@@ -328,7 +329,7 @@ func (m *AuthMigration) RunMigration() error {
 	for _, migration := range migrations {
 		log.Printf("Executing migration: %s", migration.name)
 
-		if _, err := m.getDB().Exec(migration.sql); err != nil {
+		if _, err := m.getDB().ExecContext(context.Background(), migration.sql); err != nil {
 			log.Printf("Failed to execute migration %s: %v", migration.name, err)
 			return err
 		}
@@ -381,7 +382,7 @@ func (m *AuthMigration) CheckMigrationStatus() error {
 	}
 
 	for _, check := range checks {
-		rows, err := m.getDB().Query(check.query)
+		rows, err := m.getDB().QueryContext(context.Background(), check.query)
 		if err != nil {
 			log.Printf("Migration check failed for %s: %v", check.name, err)
 			return err

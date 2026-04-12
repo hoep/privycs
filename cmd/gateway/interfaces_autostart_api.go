@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -39,7 +40,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 
 	// Get interface details
 	var agentID, interfaceName, interfaceRole string
-	err = db.QueryRow(`
+	err = db.QueryRowContext(r.Context(), `
 		SELECT agent_id, interface_name, COALESCE(interface_role, 'server')
 		FROM wireguard_interfaces
 		WHERE id = $1
@@ -71,7 +72,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 		}
 
 		// Also update all peers on this interface with overlay_autostart
-		_, err = db.Exec(`
+		_, err = db.ExecContext(r.Context(), `
 			UPDATE wireguard_peers
 			SET overlay_autostart = $1
 			WHERE interface_id = $2 AND network_namespace IS NOT NULL
@@ -119,7 +120,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 		systemdEnabled = req.Autostart
 	}
 
-	_, err = db.Exec(`
+	_, err = db.ExecContext(r.Context(), `
 		UPDATE wireguard_interfaces
 		SET autostart = $1, systemd_enabled = $2, updated_at = NOW()
 		WHERE id = $3
@@ -152,7 +153,7 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 	db := g.dbManager.GetDB()
 
 	// Get regular interfaces with autostart
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT id, interface_name, interface_role, autostart, systemd_enabled
 		FROM wireguard_interfaces
 		WHERE agent_id = $1 AND autostart = true
@@ -183,7 +184,7 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 	}
 
 	// Get overlay peers with autostart
-	peerRows, err := db.Query(`
+	peerRows, err := db.QueryContext(r.Context(), `
 		SELECT p.id, p.peer_name, i.interface_name, p.overlay_autostart
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
@@ -228,7 +229,7 @@ func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string
 	// Get all overlay peers with autostart=true including full config data
 	// Must include overlay_veth_subnet, private_key, preshared_key, wg_interface_ip
 	// for the agent to create namespaces with veth pairs and WireGuard tunnels
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT
 			p.id, p.peer_name, p.interface_id, i.interface_name,
 			p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,

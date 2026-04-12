@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -76,7 +77,7 @@ func (r *ServerMetricsRepository) EnsureTableExists() error {
 		CREATE INDEX IF NOT EXISTS idx_server_metrics_time_range
 			ON server_metrics_timeseries (timestamp DESC, server_id);`
 
-	_, err := r.getDB().Exec(query)
+	_, err := r.getDB().ExecContext(context.Background(), query)
 	return err
 }
 
@@ -128,7 +129,7 @@ func (r *ServerMetricsRepository) Insert(metric *ServerMetric) error {
 			$31, $32, $33, $34, $35, $36
 		)`
 
-	_, err := r.getDB().Exec(query,
+	_, err := r.getDB().ExecContext(context.Background(), query,
 		metric.Timestamp, metric.ServerID, metric.Hostname, metric.AgentID,
 		metric.CPUUsagePercent, metric.CPUCores, metric.CPULoadAvg1m, metric.CPULoadAvg5m, metric.CPULoadAvg15m,
 		metric.MemoryUsagePercent, metric.MemoryTotalMB, metric.MemoryUsedMB, metric.MemoryAvailableMB,
@@ -217,7 +218,7 @@ func (r *ServerMetricsRepository) InsertBatch(metrics []*ServerMetric) error {
 			metric.DataQualityScore = 1.0
 		}
 
-		_, err := stmt.Exec(
+		_, err := stmt.ExecContext(context.Background(),
 			metric.Timestamp, metric.ServerID, metric.Hostname, metric.AgentID,
 			metric.CPUUsagePercent, metric.CPUCores, metric.CPULoadAvg1m, metric.CPULoadAvg5m, metric.CPULoadAvg15m,
 			metric.MemoryUsagePercent, metric.MemoryTotalMB, metric.MemoryUsedMB, metric.MemoryAvailableMB,
@@ -257,7 +258,7 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
 		ORDER BY timestamp DESC
 		LIMIT 1`
 
-	row := r.getDB().QueryRow(query, serverID)
+	row := r.getDB().QueryRowContext(context.Background(), query, serverID)
 
 	metric := &ServerMetric{}
 	err := row.Scan(
@@ -290,7 +291,7 @@ func (r *ServerMetricsRepository) GetCPUMemoryHistory(serverID string, duration 
 		ORDER BY timestamp ASC`
 
 	startTime := time.Now().Add(-duration)
-	rows, err := r.getDB().Query(query, serverID, startTime)
+	rows, err := r.getDB().QueryContext(context.Background(), query, serverID, startTime)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to query CPU/Memory history: %w", err)
 	}
@@ -354,7 +355,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
 		WHERE server_id = $1 AND timestamp BETWEEN $2 AND $3
 		ORDER BY timestamp ASC`, column)
 
-	rows, err := r.getDB().Query(query, serverID, startTime, endTime)
+	rows, err := r.getDB().QueryContext(context.Background(), query, serverID, startTime, endTime)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query time series: %w", err)
 	}
@@ -412,7 +413,7 @@ func (r *ServerMetricsRepository) CleanupOldMetrics(retentionDays int) (int, err
 		DELETE FROM server_metrics_timeseries
 		WHERE timestamp < NOW() - INTERVAL '%d days'`
 
-	result, err := r.getDB().Exec(fmt.Sprintf(query, retentionDays))
+	result, err := r.getDB().ExecContext(context.Background(), fmt.Sprintf(query, retentionDays))
 	if err != nil {
 		return 0, fmt.Errorf("failed to cleanup old metrics: %w", err)
 	}

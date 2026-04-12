@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/base64"
 	"fmt"
@@ -32,7 +33,7 @@ func (ps *PasskeyService) GetUserCredentials(userID string) ([]webauthn.Credenti
 		ORDER BY created_at ASC
 	`
 
-	rows, err := ps.gateway.connectionPool.GetDB().Query(query, userID)
+	rows, err := ps.gateway.connectionPool.GetDB().QueryContext(context.Background(), query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query user passkeys: %w", err)
 	}
@@ -109,7 +110,7 @@ func (ps *PasskeyService) storeCredential(userID string, credential *webauthn.Cr
 		VALUES ($1, $2, $3, $4, $5, $6)
 	`
 
-	_, err := ps.gateway.connectionPool.GetDB().Exec(
+	_, err := ps.gateway.connectionPool.GetDB().ExecContext(context.Background(),
 		query, userID, credentialID, credential.PublicKey, name,
 		aaguidStr, credential.Authenticator.SignCount,
 	)
@@ -124,7 +125,7 @@ func (ps *PasskeyService) storeCredential(userID string, credential *webauthn.Cr
 func (ps *PasskeyService) updateCredentialSignCount(credentialID string, signCount uint32) error {
 	query := `UPDATE user_passkeys SET sign_count = $1 WHERE credential_id = $2`
 
-	_, err := ps.gateway.connectionPool.GetDB().Exec(query, signCount, credentialID)
+	_, err := ps.gateway.connectionPool.GetDB().ExecContext(context.Background(), query, signCount, credentialID)
 	if err != nil {
 		return fmt.Errorf("failed to update credential sign count: %w", err)
 	}
@@ -136,7 +137,7 @@ func (ps *PasskeyService) updateCredentialSignCount(credentialID string, signCou
 func (ps *PasskeyService) updateCredentialLastUsed(credentialID string) error {
 	query := `UPDATE user_passkeys SET last_used = CURRENT_TIMESTAMP WHERE credential_id = $1`
 
-	_, err := ps.gateway.connectionPool.GetDB().Exec(query, credentialID)
+	_, err := ps.gateway.connectionPool.GetDB().ExecContext(context.Background(), query, credentialID)
 	if err != nil {
 		return fmt.Errorf("failed to update credential last used: %w", err)
 	}
@@ -173,7 +174,7 @@ func (ps *PasskeyService) getUserByCredentialID(credentialID string) (*User, *we
 	var pc PasskeyCredential
 	var user User
 
-	err := ps.gateway.connectionPool.GetDB().QueryRow(query, credentialID, credentialIDWithPadding).Scan(
+	err := ps.gateway.connectionPool.GetDB().QueryRowContext(context.Background(), query, credentialID, credentialIDWithPadding).Scan(
 		&pc.UserID, &pc.CredentialID, &pc.PublicKey, &pc.AAGUID, &pc.SignCount, &pc.Name,
 		&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.Role, &user.CreatedAt, &user.UpdatedAt,
 	)

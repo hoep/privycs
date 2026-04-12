@@ -112,7 +112,7 @@ func (g *Gateway) storeRoutingSyncStatus(agentID string, success bool, appliedCo
 		) VALUES ($1, $2, $3, $4, $5, $6)
 	`
 
-	_, err := db.Exec(query, agentID, time.Now(), success, appliedCount, removedCount, errorMsg)
+	_, err := db.ExecContext(context.Background(), query, agentID, time.Now(), success, appliedCount, removedCount, errorMsg)
 	if err != nil {
 		logger.Error("Failed to store routing sync status for agent %s: %v", agentID, err)
 		return

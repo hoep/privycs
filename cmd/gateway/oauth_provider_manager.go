@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -91,7 +92,7 @@ func (s *OAuthProviderService) GetProviders(enabledOnly bool) ([]*OAuthProvider,
 	}
 	query += " ORDER BY display_order, name"
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query OAuth providers: %w", err)
 	}
@@ -133,7 +134,7 @@ func (s *OAuthProviderService) GetProvider(providerID string) (*OAuthProvider, e
 	var iconURL, iconDarkURL, createdBy sql.NullString
 	var buttonTextColor, buttonTextColorDark sql.NullString
 
-	err := db.QueryRow(query, providerID).Scan(
+	err := db.QueryRowContext(context.Background(), query, providerID).Scan(
 		&provider.ID, &provider.Name, &provider.ProviderType, &provider.ClientID,
 		&clientSecretEncrypted, &encryptionKeyID, &provider.AuthURL, &provider.TokenURL,
 		&provider.UserInfoURL, &scopesJSON, &additionalParamsJSON,
@@ -276,7 +277,7 @@ func (s *OAuthProviderService) CreateProvider(provider *OAuthProvider, createdBy
 		)
 	`
 
-	_, err = db.Exec(query,
+	_, err = db.ExecContext(context.Background(), query,
 		provider.ID, provider.Name, provider.ProviderType, provider.ClientID,
 		encryptedSecret, keyID, provider.AuthURL, provider.TokenURL, provider.UserInfoURL,
 		string(scopesJSON), string(additionalParamsJSON),
@@ -372,7 +373,7 @@ func (s *OAuthProviderService) UpdateProvider(providerID string, updates *OAuthP
 	query, args := buildUpdateQuery(providerID, updates, encryptedSecret, keyID,
 		scopesJSON, additionalParamsJSON, updatedByUserID)
 
-	result, err := db.Exec(query, args...)
+	result, err := db.ExecContext(context.Background(), query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to update OAuth provider: %w", err)
 	}
@@ -396,7 +397,7 @@ func (s *OAuthProviderService) DeleteProvider(providerID string) error {
 
 	// Check if provider is in use
 	var accountCount int
-	err := db.QueryRow("SELECT COUNT(*) FROM user_oauth_accounts WHERE provider_id = $1", providerID).Scan(&accountCount)
+	err := db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM user_oauth_accounts WHERE provider_id = $1", providerID).Scan(&accountCount)
 	if err != nil {
 		return fmt.Errorf("failed to check provider usage: %w", err)
 	}
@@ -406,7 +407,7 @@ func (s *OAuthProviderService) DeleteProvider(providerID string) error {
 	}
 
 	// Delete provider
-	result, err := db.Exec("DELETE FROM oauth_providers WHERE id = $1", providerID)
+	result, err := db.ExecContext(context.Background(), "DELETE FROM oauth_providers WHERE id = $1", providerID)
 	if err != nil {
 		return fmt.Errorf("failed to delete OAuth provider: %w", err)
 	}

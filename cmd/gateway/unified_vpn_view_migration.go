@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 )
@@ -71,7 +72,7 @@ SELECT 'ipsec'::text AS protocol,
     ic.user_id
 FROM ipsec_connections ic JOIN ipsec_interfaces ii ON ic.interface_id = ii.id;
 `
-	_, err := db.Exec(query)
+	_, err := db.ExecContext(context.Background(), query)
 	if err != nil {
 		log.Printf("[WARNING] Failed to create/update unified_vpn_connections view: %v", err)
 	} else {

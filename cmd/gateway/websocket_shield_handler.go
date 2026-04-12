@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
@@ -103,7 +104,7 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 	if exitPeerName != "" {
 		var exitEndpoint string
 		query := `SELECT endpoint FROM wireguard_peers WHERE peer_name = $1 OR public_key = $1 LIMIT 1`
-		err := g.dbManager.GetDB().QueryRow(query, exitPeerName).Scan(&exitEndpoint)
+		err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, exitPeerName).Scan(&exitEndpoint)
 		if err == nil && exitEndpoint != "" {
 			// Extract IP from endpoint (format: "IP:port")
 			if colonIdx := strings.LastIndex(exitEndpoint, ":"); colonIdx > 0 {
@@ -151,7 +152,7 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 				WHERE p.peer_name = $1
 				LIMIT 1
 			`
-			err := g.dbManager.GetDB().QueryRow(query, exitPeerName).Scan(&exitPID, &exitIID)
+			err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, exitPeerName).Scan(&exitPID, &exitIID)
 			if err == nil {
 				exitPeerID = &exitPID
 				exitInterfaceID = &exitIID
@@ -240,7 +241,7 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 	`
 
 	// Execute with all parameters
-	_, err = g.dbManager.GetDB().Exec(query,
+	_, err = g.dbManager.GetDB().ExecContext(context.Background(), query,
 		peerID, interfaceID, agentID, peerName, peerPublicKey,
 		clientIPNullable, clientCountryCode, clientCountryName,
 		clientCity, nullIfZero(clientLat), nullIfZero(clientLng),
@@ -350,7 +351,7 @@ func (g *Gateway) getRoutingPolicyForPeer(peerID int) string {
 		LIMIT 1
 	`
 
-	err := g.dbManager.GetDB().QueryRow(query, peerID).Scan(&routingPolicy)
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, peerID).Scan(&routingPolicy)
 	if err != nil {
 		// No routing rule found - this is acceptable, return empty string
 		logger.Debug("No routing policy found for peer_id=%d (may not have routing rule yet)", peerID)
@@ -372,7 +373,7 @@ func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID string) (in
 		WHERE p.public_key = $1
 		LIMIT 1
 	`
-	err := g.dbManager.GetDB().QueryRow(query, publicKey).Scan(&peerID, &interfaceID)
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, publicKey).Scan(&peerID, &interfaceID)
 	if err == nil {
 		// Peer found
 		return peerID, interfaceID, nil
@@ -392,7 +393,7 @@ func (g *Gateway) getOrCreateShieldPeer(peerName, publicKey, agentID string) (in
 		) VALUES ($1, $2, $3, 'overlay_client', true, NOW(), NOW())
 		RETURNING id
 	`
-	err = g.dbManager.GetDB().QueryRow(insertQuery, interfaceID, peerName, publicKey).Scan(&peerID)
+	err = g.dbManager.GetDB().QueryRowContext(context.Background(), insertQuery, interfaceID, peerName, publicKey).Scan(&peerID)
 	if err != nil {
 		return 0, 0, fmt.Errorf("failed to create peer: %w", err)
 	}
@@ -413,7 +414,7 @@ func (g *Gateway) getOrCreateShieldInterface(agentID, peerName string) (int, err
 		ORDER BY id ASC
 		LIMIT 1
 	`
-	err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(&interfaceID)
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, agentID).Scan(&interfaceID)
 	if err == nil {
 		// Interface found
 		return interfaceID, nil
@@ -428,7 +429,7 @@ func (g *Gateway) getOrCreateShieldInterface(agentID, peerName string) (int, err
 		) VALUES ($1, 'wgShield1', 'overlay_clients', 51823, '10.100.113.1/24', '', 'active', NOW(), NOW())
 		RETURNING id
 	`
-	err = g.dbManager.GetDB().QueryRow(insertQuery, agentID).Scan(&interfaceID)
+	err = g.dbManager.GetDB().QueryRowContext(context.Background(), insertQuery, agentID).Scan(&interfaceID)
 	if err != nil {
 		return 0, fmt.Errorf("failed to create interface: %w", err)
 	}

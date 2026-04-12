@@ -273,7 +273,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	var port int
 	var protocol string
 
-	err := erw.db.QueryRow(`
+	err := erw.db.QueryRowContext(context.Background(), `
 		SELECT
 			COALESCE(extra_config, ''),
 			server_hostname,

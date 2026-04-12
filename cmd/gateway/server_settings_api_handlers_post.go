@@ -36,7 +36,7 @@ func (h *ServerSettingsAPIHandler) SaveSystemSettings(w http.ResponseWriter, r *
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := h.db.Exec(query, systemReq.System.Hostname, systemReq.System.Timezone, systemReq.System.LogLevel, time.Now())
+	_, err := h.db.ExecContext(r.Context(), query, systemReq.System.Hostname, systemReq.System.Timezone, systemReq.System.LogLevel, time.Now())
 	if err != nil {
 		log.Printf("Error saving system settings: %v", err)
 		h.sendError(w, "Failed to save system settings", http.StatusInternalServerError)
@@ -77,7 +77,7 @@ func (h *ServerSettingsAPIHandler) SaveNetworkSettings(w http.ResponseWriter, r 
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := h.db.Exec(query, networkReq.Network.PrimaryDNS, networkReq.Network.SecondaryDNS, networkReq.Network.DefaultGateway, time.Now())
+	_, err := h.db.ExecContext(r.Context(), query, networkReq.Network.PrimaryDNS, networkReq.Network.SecondaryDNS, networkReq.Network.DefaultGateway, time.Now())
 	if err != nil {
 		log.Printf("Error saving network settings: %v", err)
 		h.sendError(w, "Failed to save network settings", http.StatusInternalServerError)
@@ -118,7 +118,7 @@ func (h *ServerSettingsAPIHandler) SaveSecuritySettings(w http.ResponseWriter, r
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := h.db.Exec(query, securityReq.Security.FirewallEnabled, securityReq.Security.AutoSecurityUpdates,
+	_, err := h.db.ExecContext(r.Context(), query, securityReq.Security.FirewallEnabled, securityReq.Security.AutoSecurityUpdates,
 		securityReq.Security.SSHKeyAuthentication, time.Now())
 	if err != nil {
 		log.Printf("Error saving security settings: %v", err)
@@ -160,7 +160,7 @@ func (h *ServerSettingsAPIHandler) SaveBackupSettings(w http.ResponseWriter, r *
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err := h.db.Exec(query, backupReq.Backup.AutomaticBackups, backupReq.Backup.BackupRetention, backupReq.Backup.BackupLocation, time.Now())
+	_, err := h.db.ExecContext(r.Context(), query, backupReq.Backup.AutomaticBackups, backupReq.Backup.BackupRetention, backupReq.Backup.BackupLocation, time.Now())
 	if err != nil {
 		log.Printf("Error saving backup settings: %v", err)
 		h.sendError(w, "Failed to save backup settings", http.StatusInternalServerError)
@@ -223,7 +223,7 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 			updated_at = EXCLUDED.updated_at
 	`
 
-	_, err = tx.Exec(query,
+	_, err = tx.ExecContext(r.Context(), query,
 		settings.System.Hostname, settings.System.Timezone, settings.System.LogLevel,
 		settings.Network.PrimaryDNS, settings.Network.SecondaryDNS, settings.Network.DefaultGateway,
 		settings.Security.FirewallEnabled, settings.Security.AutoSecurityUpdates, settings.Security.SSHKeyAuthentication,

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 )
@@ -21,7 +22,7 @@ func ensureDiskCleanupSchema(db *sql.DB) {
 	}
 
 	for _, col := range columns {
-		if _, err := db.Exec(col); err != nil {
+		if _, err := db.ExecContext(context.Background(), col); err != nil {
 			log.Printf("[DiskCleanup] Migration warning: %v", err)
 		}
 	}

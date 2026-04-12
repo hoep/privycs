@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -163,7 +164,7 @@ func (h *PrometheusMetricsHandler) writeExitHealthMetrics(b *strings.Builder) {
 	}
 
 	// WireGuard exits
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT p.peer_name, COALESCE(p.provider_country_code, p.country_code, ''),
 		       p.health_status, COALESCE(p.latency_ms, 0), p.is_connected
 		FROM wireguard_peers p
@@ -199,7 +200,7 @@ func (h *PrometheusMetricsHandler) writeExitHealthMetrics(b *strings.Builder) {
 	}
 
 	// OpenVPN exits
-	ovpnRows, err := db.Query(`
+	ovpnRows, err := db.QueryContext(context.Background(), `
 		SELECT exit_name, COALESCE(country_code, ''), health_status, COALESCE(latency_ms, 0), is_active
 		FROM openvpn_overlay_exits
 		ORDER BY exit_name
@@ -240,7 +241,7 @@ func (h *PrometheusMetricsHandler) writeSystemMetrics(b *strings.Builder) {
 	var memoryTotalBytes, memoryUsedBytes, networkRxBytes, networkTxBytes int64
 	var agentID string
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT agent_id,
 		       COALESCE(cpu_usage_percent, 0), COALESCE(memory_used_percent, 0),
 		       COALESCE(memory_total_bytes, 0), COALESCE(memory_used_bytes, 0),

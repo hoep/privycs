@@ -189,7 +189,7 @@ func (h *DataRetentionAPIHandler) handleGetJobHistory(w http.ResponseWriter, r *
 
 	// Execute query
 	db := h.gateway.dbManager.GetDB()
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(r.Context(), query, args...)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return

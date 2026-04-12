@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -88,7 +89,7 @@ func validateAPIKey(db *sql.DB, key string) (userID string, email string, role s
 	`
 
 	var keyID string
-	err = db.QueryRow(query, keyHash).Scan(&keyID, &userID, pq.Array(&scopes), &email, &role)
+	err = db.QueryRowContext(context.Background(), query, keyHash).Scan(&keyID, &userID, pq.Array(&scopes), &email, &role)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return "", "", "", nil, fmt.Errorf("invalid or expired API key")
@@ -98,7 +99,7 @@ func validateAPIKey(db *sql.DB, key string) (userID string, email string, role s
 
 	// Update last_used_at and increment request_count asynchronously
 	go func() {
-		_, updateErr := db.Exec(`
+		_, updateErr := db.ExecContext(context.Background(), `
 			UPDATE api_keys
 			SET last_used_at = NOW(), request_count = request_count + 1, updated_at = NOW()
 			WHERE id = $1
@@ -120,7 +121,7 @@ func createAPIKey(db *sql.DB, userID string, name string, prefix string, keyHash
 	`
 
 	apiKey := &APIKey{}
-	err := db.QueryRow(query, userID, name, prefix, keyHash, pq.Array(scopes), expiresAt).Scan(
+	err := db.QueryRowContext(context.Background(), query, userID, name, prefix, keyHash, pq.Array(scopes), expiresAt).Scan(
 		&apiKey.ID,
 		&apiKey.UserID,
 		&apiKey.Name,
@@ -146,7 +147,7 @@ func listAPIKeysByUser(db *sql.DB, userID string) ([]*APIKey, error) {
 		ORDER BY created_at DESC
 	`
 
-	rows, err := db.Query(query, userID)
+	rows, err := db.QueryContext(context.Background(), query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list API keys: %w", err)
 	}
@@ -175,7 +176,7 @@ func listAllAPIKeys(db *sql.DB) ([]*APIKey, error) {
 		ORDER BY created_at DESC
 	`
 
-	rows, err := db.Query(query)
+	rows, err := db.QueryContext(context.Background(), query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list all API keys: %w", err)
 	}
@@ -211,7 +212,7 @@ func revokeAPIKey(db *sql.DB, keyID string, userID string, isAdmin bool) error {
 		args = []interface{}{keyID, userID}
 	}
 
-	result, err := db.Exec(query, args...)
+	result, err := db.ExecContext(context.Background(), query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to revoke API key: %w", err)
 	}

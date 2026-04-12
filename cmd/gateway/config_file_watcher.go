@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -151,7 +152,7 @@ func (cfw *ConfigFileWatcher) logActivityEvent(eventType, severity, message stri
 
 	alertID := fmt.Sprintf("db_resilience_%d", time.Now().UnixNano())
 
-	_, err := db.Exec(query,
+	_, err := db.ExecContext(context.Background(), query,
 		alertID,
 		eventType,
 		severity,

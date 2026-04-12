@@ -147,7 +147,7 @@ func (g *Gateway) processOneIPSecConnection(
 
 func (g *Gateway) loadIPSecConnection(db *sql.DB, connID int) (*ipsecConnectionSource, error) {
 	src := &ipsecConnectionSource{}
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT c.id, c.connection_name, c.interface_id, i.interface_name, i.agent_id,
 			COALESCE(c.remote_id, ''), COALESCE(c.remote_id_type, 'keyid'),
 			COALESCE(c.remote_address, ''), COALESCE(c.remote_port, 500),

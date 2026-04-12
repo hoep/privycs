@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -131,7 +132,7 @@ func (ms *MigrationService) Execute(req MigrationRequest, userID string) (*Migra
 	// Create job record
 	optionsJSON, _ := json.Marshal(req)
 	var jobID string
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		INSERT INTO interface_migration_jobs
 			(source_agent_id, target_agent_id, protocol, source_interface_id, migration_mode, status, options, created_by, started_at)
 		VALUES ($1, $2, $3, $4, $5, 'in_progress', $6, $7, CURRENT_TIMESTAMP)
@@ -182,17 +183,17 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 	// Move mode: handle provider references and cleanup source
 	if req.Mode == "move" {
 		var targetID int
-		db.QueryRow(`SELECT target_interface_id FROM interface_migration_jobs WHERE id = $1`, job.ID).Scan(&targetID)
+		db.QueryRowContext(context.Background(), `SELECT target_interface_id FROM interface_migration_jobs WHERE id = $1`, job.ID).Scan(&targetID)
 
 		if req.Protocol == "wireguard" && targetID > 0 {
 			// Check if migrated interface is a provider — update client references
 			var sourceRole string
-			db.QueryRow(`SELECT COALESCE(interface_role, '') FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&sourceRole)
+			db.QueryRowContext(context.Background(), `SELECT COALESCE(interface_role, '') FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&sourceRole)
 			if sourceRole == "overlay_providers" {
 				ms.updateJobProgress(job.ID, 88, "Updating client interface references...")
 				for _, table := range []string{"wireguard_interfaces", "openvpn_interfaces", "ipsec_interfaces"} {
 					assertValidIdentifier(table)
-					db.Exec(fmt.Sprintf(`UPDATE %s SET overlay_provider_interface_id = $1
+					db.ExecContext(context.Background(), fmt.Sprintf(`UPDATE %s SET overlay_provider_interface_id = $1
 						WHERE overlay_provider_interface_id = $2`, table), targetID, req.InterfaceID)
 				}
 				log.Printf("[MigrationService] Updated overlay_provider_interface_id references: %d -> %d", req.InterfaceID, targetID)
@@ -246,7 +247,7 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 	// Get source interface
 	var name, role string
 	var port int
-	err := db.QueryRow(`SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 51820)
+	err := db.QueryRowContext(context.Background(), `SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 51820)
 		FROM wireguard_interfaces WHERE id = $1 AND agent_id = $2`, req.InterfaceID, req.SourceAgentID).Scan(&name, &role, &port)
 	if err != nil {
 		return nil, fmt.Errorf("source interface not found: %w", err)
@@ -254,39 +255,39 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 
 	// Count peers
 	var peersCount int
-	db.QueryRow(`SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1`, req.InterfaceID).Scan(&peersCount)
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM wireguard_peers WHERE interface_id = $1`, req.InterfaceID).Scan(&peersCount)
 
 	// Count connect clients
 	var connectCount int
-	db.QueryRow(`SELECT COUNT(*) FROM connect_client_credentials cc
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM connect_client_credentials cc
 		JOIN wireguard_peers wp ON cc.peer_id = wp.id WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&connectCount)
 
 	// Count overlay providers
 	var overlayCount int
 	if req.IncludeOverlayProviders {
-		db.QueryRow(`SELECT COUNT(*) FROM overlay_provider_peers WHERE interface_id = $1`, req.InterfaceID).Scan(&overlayCount)
+		db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM overlay_provider_peers WHERE interface_id = $1`, req.InterfaceID).Scan(&overlayCount)
 	}
 
 	// Count enrollment tokens
 	var tokenCount int
 	if req.IncludeEnrollmentTokens {
-		db.QueryRow(`SELECT COUNT(*) FROM connect_enrollment_tokens WHERE interface_id = $1`, req.InterfaceID).Scan(&tokenCount)
+		db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM connect_enrollment_tokens WHERE interface_id = $1`, req.InterfaceID).Scan(&tokenCount)
 	}
 
 	// Count overlay_clients specific data
 	var bypassNetworkCount int
-	db.QueryRow(`SELECT COUNT(*) FROM peer_bypass_networks pbn
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM peer_bypass_networks pbn
 		JOIN wireguard_peers wp ON pbn.peer_id = wp.id
 		WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&bypassNetworkCount)
 
 	var routingRulesCount int
-	db.QueryRow(`SELECT COUNT(*) FROM peer_routing_rules prr
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM peer_routing_rules prr
 		JOIN wireguard_peers wp ON prr.peer_id = wp.id
 		WHERE wp.interface_id = $1`, req.InterfaceID).Scan(&routingRulesCount)
 
 	// Check overlay provider link
 	var overlayProviderID sql.NullInt64
-	db.QueryRow(`SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1`,
+	db.QueryRowContext(context.Background(), `SELECT overlay_provider_interface_id FROM wireguard_interfaces WHERE id = $1`,
 		req.InterfaceID).Scan(&overlayProviderID)
 
 	// Check port conflicts on target
@@ -296,7 +297,7 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 	}
 	var conflicts []MigrationConflict
 	var portConflict int
-	db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port = $2`,
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port = $2`,
 		req.TargetAgentID, targetPort).Scan(&portConflict)
 	if portConflict > 0 {
 		nextPort := ms.findNextFreePort(db, req.TargetAgentID, targetPort)
@@ -309,7 +310,7 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 
 	// Check name conflicts
 	var nameConflict int
-	db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2`,
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND interface_name = $2`,
 		req.TargetAgentID, name).Scan(&nameConflict)
 	if nameConflict > 0 {
 		conflicts = append(conflicts, MigrationConflict{
@@ -332,7 +333,7 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 
 	// Count peer routing rules that reference provider peers on this interface
 	var routingRuleCount int
-	db.QueryRow(`SELECT COUNT(*) FROM peer_routing_rules prr
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM peer_routing_rules prr
 		JOIN wireguard_peers p ON prr.routing_provider_peer_id = p.id
 		WHERE p.interface_id = $1 AND prr.enabled = true`, req.InterfaceID).Scan(&routingRuleCount)
 	if routingRuleCount > 0 {
@@ -342,11 +343,11 @@ func (ms *MigrationService) previewWireguard(db *sql.DB, req MigrationRequest) (
 	// Move mode: warn about client interfaces referencing this provider
 	if req.Mode == "move" {
 		var clientRefCount int
-		db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&clientRefCount)
+		db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM wireguard_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&clientRefCount)
 		var ovpnRefCount int
-		db.QueryRow(`SELECT COUNT(*) FROM openvpn_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&ovpnRefCount)
+		db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM openvpn_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&ovpnRefCount)
 		var ipsecRefCount int
-		db.QueryRow(`SELECT COUNT(*) FROM ipsec_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&ipsecRefCount)
+		db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM ipsec_interfaces WHERE overlay_provider_interface_id = $1`, req.InterfaceID).Scan(&ipsecRefCount)
 		totalRefs := clientRefCount + ovpnRefCount + ipsecRefCount
 		if totalRefs > 0 {
 			warnings = append(warnings, fmt.Sprintf("%d client interface(s) reference this as overlay provider -- their references will be updated to the new interface", totalRefs))
@@ -402,7 +403,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 
 	// Phase 1: Copy interface record (including PostUp/PostDown for NAT/routing)
 	var targetInterfaceID int
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		INSERT INTO wireguard_interfaces
 			(agent_id, interface_name, interface_type, interface_role, interface_mode,
 			 listen_port, address, private_key_encrypted, public_key, dns, mtu,
@@ -426,7 +427,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 
 	// Re-point overlay_provider_interface_id if a target provider was specified
 	if req.TargetOverlayProviderID > 0 {
-		db.Exec(`UPDATE wireguard_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
+		db.ExecContext(context.Background(), `UPDATE wireguard_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
 			req.TargetOverlayProviderID, targetInterfaceID)
 		log.Printf("[MigrationService] Re-pointed overlay provider to %d for interface %d", req.TargetOverlayProviderID, targetInterfaceID)
 	}
@@ -435,19 +436,19 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	if req.Mode == "clone" && (req.AddressOverride != "" || req.IPv6AddressOverride != "") {
 		// Get the source interface address to compute subnet change
 		var srcAddrRaw sql.NullString
-		db.QueryRow("SELECT address FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcAddrRaw)
+		db.QueryRowContext(context.Background(), "SELECT address FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcAddrRaw)
 
 		newAddress := req.AddressOverride
 		if newAddress == "" {
 			var targetAddr sql.NullString
-			db.QueryRow("SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAddr)
+			db.QueryRowContext(context.Background(), "SELECT address FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAddr)
 			newAddress = targetAddr.String
 		}
 		if req.IPv6AddressOverride != "" && newAddress != "" {
 			newAddress = newAddress + "," + req.IPv6AddressOverride
 		}
 		if newAddress != "" {
-			_, err = db.Exec("UPDATE wireguard_interfaces SET address = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+			_, err = db.ExecContext(context.Background(), "UPDATE wireguard_interfaces SET address = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
 				newAddress, targetInterfaceID)
 			if err != nil {
 				return fmt.Errorf("failed to apply address override: %w", err)
@@ -465,10 +466,10 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 					oldSubnet := extractSubnetPrefix(strings.TrimSpace(srcAddresses[0]))
 					newSubnet := extractSubnetPrefix(req.AddressOverride)
 					if oldSubnet != "" && newSubnet != "" && oldSubnet != newSubnet {
-						db.Exec(`UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
+						db.ExecContext(context.Background(), `UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
 							oldSubnet, newSubnet, targetInterfaceID)
 						// Also remap wg_interface_ip (used by overlay routing to determine client IP)
-						db.Exec(`UPDATE wireguard_peers SET wg_interface_ip = REPLACE(wg_interface_ip, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3 AND wg_interface_ip IS NOT NULL AND wg_interface_ip != ''`,
+						db.ExecContext(context.Background(), `UPDATE wireguard_peers SET wg_interface_ip = REPLACE(wg_interface_ip, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3 AND wg_interface_ip IS NOT NULL AND wg_interface_ip != ''`,
 							oldSubnet, newSubnet, targetInterfaceID)
 						log.Printf("[MigrationService] Remapped IPv4 peer AllowedIPs + wg_interface_ip: %s* -> %s*", oldSubnet, newSubnet)
 					}
@@ -489,7 +490,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 					}
 				}
 				if oldIPv6Prefix != "" && newIPv6Prefix != "" && oldIPv6Prefix != newIPv6Prefix {
-					db.Exec(`UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
+					db.ExecContext(context.Background(), `UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
 						oldIPv6Prefix, newIPv6Prefix, targetInterfaceID)
 					log.Printf("[MigrationService] Remapped IPv6 peer AllowedIPs: %s* -> %s*", oldIPv6Prefix, newIPv6Prefix)
 				}
@@ -500,12 +501,12 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	// Remap PostUp/PostDown/PreDown rules: replace source interface name and subnets
 	if req.Mode == "clone" {
 		var srcName string
-		db.QueryRow("SELECT interface_name FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcName)
+		db.QueryRowContext(context.Background(), "SELECT interface_name FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcName)
 		if srcName != "" && srcName != targetName {
 			// Replace interface name (e.g. wgMobile1 -> wgMobile2)
 			for _, col := range []string{"post_up", "post_down", "pre_down", "pre_up"} {
 				assertValidIdentifier(col)
-				db.Exec(fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
+				db.ExecContext(context.Background(), fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
 					srcName, targetName, targetInterfaceID)
 			}
 			log.Printf("[MigrationService] Remapped PostUp/PostDown interface name: %s -> %s", srcName, targetName)
@@ -514,7 +515,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 		// Replace IPv4 subnet in PostUp/PostDown (e.g. 10.100.110.0/24 -> 10.101.110.0/24)
 		if req.AddressOverride != "" {
 			var srcAddr string
-			db.QueryRow("SELECT address FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcAddr)
+			db.QueryRowContext(context.Background(), "SELECT address FROM wireguard_interfaces WHERE id = $1", req.InterfaceID).Scan(&srcAddr)
 			if srcAddr != "" {
 				srcParts := strings.Split(srcAddr, ",")
 				oldV4Prefix := extractSubnetPrefix(strings.TrimSpace(srcParts[0]))
@@ -525,7 +526,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 					newSubnetCIDR := newV4Prefix + "0/24"
 					for _, col := range []string{"post_up", "post_down", "pre_down"} {
 						assertValidIdentifier(col)
-						db.Exec(fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(REPLACE(%s, $1, $2), $3, $4) WHERE id = $5`, col, col),
+						db.ExecContext(context.Background(), fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(REPLACE(%s, $1, $2), $3, $4) WHERE id = $5`, col, col),
 							oldSubnetCIDR, newSubnetCIDR, oldV4Prefix, newV4Prefix, targetInterfaceID)
 					}
 					log.Printf("[MigrationService] Remapped PostUp/PostDown IPv4: %s -> %s", oldV4Prefix, newV4Prefix)
@@ -545,7 +546,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 				if oldV6Prefix != "" && newV6Prefix != "" && oldV6Prefix != newV6Prefix {
 					for _, col := range []string{"post_up", "post_down", "pre_down"} {
 						assertValidIdentifier(col)
-						db.Exec(fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
+						db.ExecContext(context.Background(), fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
 							oldV6Prefix, newV6Prefix, targetInterfaceID)
 					}
 					log.Printf("[MigrationService] Remapped PostUp/PostDown IPv6: %s -> %s", oldV6Prefix, newV6Prefix)
@@ -558,7 +559,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 	ms.updateJobProgress(job.ID, 15, "Copying peers...")
 
 	// Phase 2: Copy peers (including encrypted key columns for config download)
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		INSERT INTO wireguard_peers
 			(interface_id, public_key, peer_name, preshared_key_encrypted,
 			 private_key_encrypted, encryption_method, endpoint, allowed_ips,
@@ -648,7 +649,7 @@ func (ms *MigrationService) migrateWireguard(job *MigrationJob, db *sql.DB, req 
 
 	// Save rollback data
 	rbJSON, _ := json.Marshal(rb)
-	db.Exec(`UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2,
+	db.ExecContext(context.Background(), `UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2,
 		items_total = $3 WHERE id = $4`, targetInterfaceID, rbJSON, peerCount, job.ID)
 
 	// Phase 6: Deploy to target agent
@@ -681,7 +682,7 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 	var postUp, postDown, preDown sql.NullString
 	var port, mtu int
 	var autostart bool
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT interface_name, COALESCE(address, ''), COALESCE(private_key_encrypted, ''),
 			public_key, COALESCE(dns, ''), COALESCE(listen_port, 51820), COALESCE(mtu, 1420),
 			COALESCE(autostart, false), post_up, post_down, pre_down
@@ -711,7 +712,7 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 	}
 
 	// Read peers (decrypt preshared_key_encrypted for config)
-	peerRows, err := db.Query(`
+	peerRows, err := db.QueryContext(context.Background(), `
 		SELECT public_key, COALESCE(peer_name, ''),
 			COALESCE(preshared_key_encrypted, ''),
 			COALESCE(endpoint, ''), allowed_ips, COALESCE(persistent_keepalive, 0)
@@ -755,8 +756,8 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 		var sourceAddress string
 		// Find source interface address by matching a peer public key back to the source agent
 		var firstPeerKey string
-		db.QueryRow(`SELECT public_key FROM wireguard_peers WHERE interface_id = $1 LIMIT 1`, interfaceID).Scan(&firstPeerKey)
-		rows2, _ := db.Query(`SELECT wi.address FROM wireguard_interfaces wi
+		db.QueryRowContext(context.Background(), `SELECT public_key FROM wireguard_peers WHERE interface_id = $1 LIMIT 1`, interfaceID).Scan(&firstPeerKey)
+		rows2, _ := db.QueryContext(context.Background(), `SELECT wi.address FROM wireguard_interfaces wi
 			JOIN wireguard_peers wp ON wp.interface_id = wi.id
 			WHERE wi.agent_id = $1 AND wp.public_key = $2 LIMIT 1`,
 			sourceAgentID, firstPeerKey)
@@ -851,7 +852,7 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 
 	// Check interface role to determine deployment strategy
 	var interfaceRole string
-	db.QueryRow(`SELECT COALESCE(interface_role, 'server') FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
+	db.QueryRowContext(context.Background(), `SELECT COALESCE(interface_role, 'server') FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
 
 	if interfaceRole == "overlay_providers" {
 		// Overlay provider interfaces do NOT run as a host WG interface.
@@ -859,7 +860,7 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 		// Skip wg-quick entirely — just trigger overlay_config_sync which
 		// creates namespaces via the standard agent boot mechanism.
 		log.Printf("[MigrationService] Overlay provider interface — skipping wg-quick, triggering namespace sync")
-		db.Exec(`UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
+		db.ExecContext(context.Background(), `UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
 
 		go ms.gateway.sendOverlayPeersToAgent(agent)
 		time.Sleep(2 * time.Second)
@@ -885,7 +886,7 @@ func (ms *MigrationService) deployWireguardToAgent(db *sql.DB, sourceAgentID, ag
 			}, 10*time.Second)
 		}
 
-		db.Exec(`UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
+		db.ExecContext(context.Background(), `UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
 	}
 
 	return nil
@@ -897,7 +898,7 @@ func (ms *MigrationService) deployOverlayProviders(db *sql.DB, agentID string, i
 		return fmt.Errorf("agent not connected")
 	}
 
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT p.id, COALESCE(p.peer_name, ''), COALESCE(p.provider_country_code, ''), COALESCE(p.provider_city, ''),
 			COALESCE(p.endpoint, ''), p.public_key, COALESCE(p.preshared_key_encrypted, ''),
 			COALESCE(p.allowed_ips, '0.0.0.0/0'),
@@ -984,14 +985,14 @@ func (ms *MigrationService) deployOverlayProviders(db *sql.DB, agentID string, i
 func (ms *MigrationService) previewOpenVPN(db *sql.DB, req MigrationRequest) (*MigrationPreview, error) {
 	var name, role string
 	var port int
-	err := db.QueryRow(`SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 1194)
+	err := db.QueryRowContext(context.Background(), `SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 1194)
 		FROM openvpn_interfaces WHERE id = $1 AND agent_id = $2`, req.InterfaceID, req.SourceAgentID).Scan(&name, &role, &port)
 	if err != nil {
 		return nil, fmt.Errorf("source OpenVPN interface not found: %w", err)
 	}
 
 	var clientsCount int
-	db.QueryRow(`SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1`, req.InterfaceID).Scan(&clientsCount)
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1`, req.InterfaceID).Scan(&clientsCount)
 
 	targetPort := port
 	if req.PortOverride > 0 {
@@ -1000,7 +1001,7 @@ func (ms *MigrationService) previewOpenVPN(db *sql.DB, req MigrationRequest) (*M
 
 	var conflicts []MigrationConflict
 	var portConflict int
-	db.QueryRow(`SELECT COUNT(*) FROM openvpn_interfaces WHERE agent_id = $1 AND listen_port = $2`,
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM openvpn_interfaces WHERE agent_id = $1 AND listen_port = $2`,
 		req.TargetAgentID, targetPort).Scan(&portConflict)
 	if portConflict > 0 {
 		nextPort := ms.findNextFreePortOpenVPN(db, req.TargetAgentID, targetPort)
@@ -1035,7 +1036,7 @@ func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req Mi
 
 	// Copy interface
 	var targetInterfaceID int
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		INSERT INTO openvpn_interfaces
 			(agent_id, interface_name, interface_type, interface_role, interface_mode,
 			 listen_address, listen_port, protocol, device_type, topology,
@@ -1067,7 +1068,7 @@ func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req Mi
 
 	// Re-point overlay_provider_interface_id if a target provider was specified
 	if req.TargetOverlayProviderID > 0 {
-		db.Exec(`UPDATE openvpn_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
+		db.ExecContext(context.Background(), `UPDATE openvpn_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
 			req.TargetOverlayProviderID, targetInterfaceID)
 		log.Printf("[MigrationService] Re-pointed OpenVPN overlay provider to %d", req.TargetOverlayProviderID)
 	}
@@ -1075,7 +1076,7 @@ func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req Mi
 	ms.updateJobProgress(job.ID, 25, "Copying clients...")
 
 	// Copy clients
-	_, err = db.Exec(`
+	_, err = db.ExecContext(context.Background(), `
 		INSERT INTO openvpn_clients
 			(interface_id, client_name, user_id,
 			 certificate_cn, certificate_serial, certificate_pem, private_key_encrypted,
@@ -1097,7 +1098,7 @@ func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req Mi
 
 	// Save rollback data
 	rbJSON, _ := json.Marshal(rollbackInfo{TargetInterfaceID: targetInterfaceID})
-	db.Exec(`UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
+	db.ExecContext(context.Background(), `UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
 		targetInterfaceID, rbJSON, job.ID)
 
 	// Deploy to agent
@@ -1106,8 +1107,8 @@ func (ms *MigrationService) migrateOpenVPN(job *MigrationJob, db *sql.DB, req Mi
 
 	if err := ms.deployOpenVPNToAgent(db, req.TargetAgentID, targetInterfaceID); err != nil {
 		// Rollback
-		db.Exec(`DELETE FROM openvpn_clients WHERE interface_id = $1`, targetInterfaceID)
-		db.Exec(`DELETE FROM openvpn_interfaces WHERE id = $1`, targetInterfaceID)
+		db.ExecContext(context.Background(), `DELETE FROM openvpn_clients WHERE interface_id = $1`, targetInterfaceID)
+		db.ExecContext(context.Background(), `DELETE FROM openvpn_interfaces WHERE id = $1`, targetInterfaceID)
 		return fmt.Errorf("failed to deploy OpenVPN: %w", err)
 	}
 
@@ -1128,7 +1129,7 @@ func (ms *MigrationService) deployOpenVPNToAgent(db *sql.DB, agentID string, int
 
 	// Read full interface config for deployment
 	var name string
-	err := db.QueryRow(`SELECT interface_name FROM openvpn_interfaces WHERE id = $1`, interfaceID).Scan(&name)
+	err := db.QueryRowContext(context.Background(), `SELECT interface_name FROM openvpn_interfaces WHERE id = $1`, interfaceID).Scan(&name)
 	if err != nil {
 		return err
 	}
@@ -1147,7 +1148,7 @@ func (ms *MigrationService) deployOpenVPNToAgent(db *sql.DB, agentID string, int
 		"interface": name,
 	}, 30*time.Second)
 
-	db.Exec(`UPDATE openvpn_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
+	db.ExecContext(context.Background(), `UPDATE openvpn_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
 	return nil
 }
 
@@ -1158,14 +1159,14 @@ func (ms *MigrationService) deployOpenVPNToAgent(db *sql.DB, agentID string, int
 func (ms *MigrationService) previewIPSec(db *sql.DB, req MigrationRequest) (*MigrationPreview, error) {
 	var name, role string
 	var port int
-	err := db.QueryRow(`SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 500)
+	err := db.QueryRowContext(context.Background(), `SELECT interface_name, COALESCE(interface_role, 'server'), COALESCE(listen_port, 500)
 		FROM ipsec_interfaces WHERE id = $1 AND agent_id = $2`, req.InterfaceID, req.SourceAgentID).Scan(&name, &role, &port)
 	if err != nil {
 		return nil, fmt.Errorf("source IPSec interface not found: %w", err)
 	}
 
 	var connectionsCount int
-	db.QueryRow(`SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1`, req.InterfaceID).Scan(&connectionsCount)
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1`, req.InterfaceID).Scan(&connectionsCount)
 
 	var warnings []string
 	if req.RegenerateKeys {
@@ -1196,7 +1197,7 @@ func (ms *MigrationService) migrateIPSec(job *MigrationJob, db *sql.DB, req Migr
 
 	// Copy interface
 	var targetInterfaceID int
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		INSERT INTO ipsec_interfaces
 			(agent_id, interface_name, interface_type, interface_role, interface_mode,
 			 listen_address, listen_port, nat_traversal, nat_port,
@@ -1228,7 +1229,7 @@ func (ms *MigrationService) migrateIPSec(job *MigrationJob, db *sql.DB, req Migr
 
 	// Re-point overlay_provider_interface_id if a target provider was specified
 	if req.TargetOverlayProviderID > 0 {
-		db.Exec(`UPDATE ipsec_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
+		db.ExecContext(context.Background(), `UPDATE ipsec_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
 			req.TargetOverlayProviderID, targetInterfaceID)
 		log.Printf("[MigrationService] Re-pointed IPSec overlay provider to %d", req.TargetOverlayProviderID)
 	}
@@ -1236,7 +1237,7 @@ func (ms *MigrationService) migrateIPSec(job *MigrationJob, db *sql.DB, req Migr
 	ms.updateJobProgress(job.ID, 25, "Copying connections...")
 
 	// Copy connections
-	_, err = db.Exec(`
+	_, err = db.ExecContext(context.Background(), `
 		INSERT INTO ipsec_connections
 			(interface_id, connection_name, remote_id, remote_address, remote_port,
 			 local_ts, remote_ts, connection_type, start_action, close_action, dpd_action,
@@ -1264,7 +1265,7 @@ func (ms *MigrationService) migrateIPSec(job *MigrationJob, db *sql.DB, req Migr
 
 	// Save rollback data
 	rbJSON, _ := json.Marshal(rollbackInfo{TargetInterfaceID: targetInterfaceID})
-	db.Exec(`UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
+	db.ExecContext(context.Background(), `UPDATE interface_migration_jobs SET target_interface_id = $1, rollback_data = $2 WHERE id = $3`,
 		targetInterfaceID, rbJSON, job.ID)
 
 	// Deploy
@@ -1272,8 +1273,8 @@ func (ms *MigrationService) migrateIPSec(job *MigrationJob, db *sql.DB, req Migr
 	ms.updateJobStatus(job.ID, "deploying", "")
 
 	if err := ms.deployIPSecToAgent(db, req.TargetAgentID, targetInterfaceID); err != nil {
-		db.Exec(`DELETE FROM ipsec_connections WHERE interface_id = $1`, targetInterfaceID)
-		db.Exec(`DELETE FROM ipsec_interfaces WHERE id = $1`, targetInterfaceID)
+		db.ExecContext(context.Background(), `DELETE FROM ipsec_connections WHERE interface_id = $1`, targetInterfaceID)
+		db.ExecContext(context.Background(), `DELETE FROM ipsec_interfaces WHERE id = $1`, targetInterfaceID)
 		return fmt.Errorf("failed to deploy IPSec: %w", err)
 	}
 
@@ -1288,7 +1289,7 @@ func (ms *MigrationService) deployIPSecToAgent(db *sql.DB, agentID string, inter
 	}
 
 	var name string
-	db.QueryRow(`SELECT interface_name FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(&name)
+	db.QueryRowContext(context.Background(), `SELECT interface_name FROM ipsec_interfaces WHERE id = $1`, interfaceID).Scan(&name)
 
 	// Deploy via existing IPSec command infrastructure
 	response := ms.gateway.sendCommandToAgent(agent, "ipsec_create_interface", map[string]interface{}{
@@ -1300,7 +1301,7 @@ func (ms *MigrationService) deployIPSecToAgent(db *sql.DB, agentID string, inter
 	}
 
 	// Load connections
-	connRows, _ := db.Query(`SELECT connection_name FROM ipsec_connections WHERE interface_id = $1`, interfaceID)
+	connRows, _ := db.QueryContext(context.Background(), `SELECT connection_name FROM ipsec_connections WHERE interface_id = $1`, interfaceID)
 	if connRows != nil {
 		defer connRows.Close()
 		for connRows.Next() {
@@ -1318,7 +1319,7 @@ func (ms *MigrationService) deployIPSecToAgent(db *sql.DB, agentID string, inter
 		"interface": name,
 	}, 30*time.Second)
 
-	db.Exec(`UPDATE ipsec_interfaces SET status = 'active', is_running = true WHERE id = $1`, interfaceID)
+	db.ExecContext(context.Background(), `UPDATE ipsec_interfaces SET status = 'active', is_running = true WHERE id = $1`, interfaceID)
 	return nil
 }
 
@@ -1328,7 +1329,7 @@ func (ms *MigrationService) deployIPSecToAgent(db *sql.DB, agentID string, inter
 
 func (ms *MigrationService) copyConnectCredentials(db *sql.DB, sourceInterfaceID, targetInterfaceID int) error {
 	// Build mapping from old peer IDs to new peer IDs using public_key match
-	_, err := db.Exec(`
+	_, err := db.ExecContext(context.Background(), `
 		INSERT INTO connect_client_credentials (peer_id, jwt_secret, hostname, os, arch, enrolled_via, is_revoked, created_at)
 		SELECT new_peer.id, encode(gen_random_bytes(64), 'hex'), cc.hostname, cc.os, cc.arch, NULL, cc.is_revoked, CURRENT_TIMESTAMP
 		FROM connect_client_credentials cc
@@ -1340,7 +1341,7 @@ func (ms *MigrationService) copyConnectCredentials(db *sql.DB, sourceInterfaceID
 }
 
 func (ms *MigrationService) copyEnrollmentTokens(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
-	db.Exec(`
+	db.ExecContext(context.Background(), `
 		INSERT INTO connect_enrollment_tokens
 			(token, label, interface_id, peer_type, tunnel_type, server_networks, dns_override,
 			 expires_at, max_uses, use_count, is_revoked, created_by, created_at)
@@ -1352,7 +1353,7 @@ func (ms *MigrationService) copyEnrollmentTokens(db *sql.DB, sourceInterfaceID, 
 
 // copyPeerBypassNetworks copies bypass network rules for overlay_clients peers
 func (ms *MigrationService) copyPeerBypassNetworks(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
-	result, err := db.Exec(`
+	result, err := db.ExecContext(context.Background(), `
 		INSERT INTO peer_bypass_networks (peer_id, network, enabled, priority, network_type, created_at)
 		SELECT new_peer.id, pbn.network, pbn.enabled, pbn.priority, pbn.network_type,
 			CURRENT_TIMESTAMP
@@ -1372,7 +1373,7 @@ func (ms *MigrationService) copyPeerBypassNetworks(db *sql.DB, sourceInterfaceID
 
 // copyInterfacePoolAssignments copies exit pool assignments for overlay_clients interfaces
 func (ms *MigrationService) copyInterfacePoolAssignments(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
-	result, err := db.Exec(`
+	result, err := db.ExecContext(context.Background(), `
 		INSERT INTO interface_pool_assignments
 			(interface_id, interface_vpn_type, pool_id, priority, weight,
 			 traffic_percent, enabled, match_source_nets, match_dest_nets,
@@ -1400,19 +1401,19 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(db *sql.DB, sourceAgentI
 
 	// Re-encrypt interface private key
 	var ifaceKeyEncrypted string
-	err := db.QueryRow(`SELECT COALESCE(private_key_encrypted, '') FROM wireguard_interfaces WHERE id = $1`, targetInterfaceID).Scan(&ifaceKeyEncrypted)
+	err := db.QueryRowContext(context.Background(), `SELECT COALESCE(private_key_encrypted, '') FROM wireguard_interfaces WHERE id = $1`, targetInterfaceID).Scan(&ifaceKeyEncrypted)
 	if err == nil && ifaceKeyEncrypted != "" {
 		reEncrypted, err := km.ReEncryptForAgent(sourceAgentID, targetAgentID, ifaceKeyEncrypted)
 		if err != nil {
 			log.Printf("[MigrationService] WARNING: Failed to re-encrypt interface key for target agent %s: %v", targetAgentID, err)
 		} else {
-			db.Exec(`UPDATE wireguard_interfaces SET private_key_encrypted = $1 WHERE id = $2`, reEncrypted, targetInterfaceID)
+			db.ExecContext(context.Background(), `UPDATE wireguard_interfaces SET private_key_encrypted = $1 WHERE id = $2`, reEncrypted, targetInterfaceID)
 			log.Printf("[MigrationService] Re-encrypted interface private key for target agent %s", targetAgentID)
 		}
 	}
 
 	// Re-encrypt peer keys (private_key_encrypted and preshared_key_encrypted)
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT id, COALESCE(private_key_encrypted, ''), COALESCE(preshared_key_encrypted, '')
 		FROM wireguard_peers WHERE interface_id = $1`, targetInterfaceID)
 	if err != nil {
@@ -1445,11 +1446,11 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(db *sql.DB, sourceAgentI
 
 		if newPrivKey != "" || newPSK != "" {
 			if newPrivKey != "" && newPSK != "" {
-				db.Exec(`UPDATE wireguard_peers SET private_key_encrypted = $1, preshared_key_encrypted = $2 WHERE id = $3`, newPrivKey, newPSK, peerID)
+				db.ExecContext(context.Background(), `UPDATE wireguard_peers SET private_key_encrypted = $1, preshared_key_encrypted = $2 WHERE id = $3`, newPrivKey, newPSK, peerID)
 			} else if newPrivKey != "" {
-				db.Exec(`UPDATE wireguard_peers SET private_key_encrypted = $1 WHERE id = $2`, newPrivKey, peerID)
+				db.ExecContext(context.Background(), `UPDATE wireguard_peers SET private_key_encrypted = $1 WHERE id = $2`, newPrivKey, peerID)
 			} else {
-				db.Exec(`UPDATE wireguard_peers SET preshared_key_encrypted = $1 WHERE id = $2`, newPSK, peerID)
+				db.ExecContext(context.Background(), `UPDATE wireguard_peers SET preshared_key_encrypted = $1 WHERE id = $2`, newPSK, peerID)
 			}
 			reEncryptedCount++
 		}
@@ -1466,15 +1467,15 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(db *sql.DB, sourceAgentI
 func (ms *MigrationService) remapClientRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect if this is a cross-agent clone (source and target on different agents)
 	var sourceAgentID, targetAgentID string
-	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
-	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	db.QueryRowContext(context.Background(), "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
+	db.QueryRowContext(context.Background(), "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	if isCrossAgent {
 		log.Printf("[MigrationService] Cross-agent clone detected (%s -> %s): routing_provider_peer_id will be set to NULL (auto-select on connect)", sourceAgentID, targetAgentID)
 	}
 
-	result, err := db.Exec(`
+	result, err := db.ExecContext(context.Background(), `
 		INSERT INTO peer_routing_rules
 			(server_interface_id, peer_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
@@ -1510,11 +1511,11 @@ func (ms *MigrationService) remapClientRoutingRules(db *sql.DB, sourceInterfaceI
 func (ms *MigrationService) remapOpenVPNClientRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect cross-agent clone
 	var sourceAgentID, targetAgentID string
-	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
-	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	db.QueryRowContext(context.Background(), "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
+	db.QueryRowContext(context.Background(), "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
 	isCrossAgent := sourceAgentID != targetAgentID
 
-	result, err := db.Exec(`
+	result, err := db.ExecContext(context.Background(), `
 		INSERT INTO peer_routing_rules
 			(server_interface_id, openvpn_client_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
@@ -1550,11 +1551,11 @@ func (ms *MigrationService) remapOpenVPNClientRoutingRules(db *sql.DB, sourceInt
 func (ms *MigrationService) remapIPSecConnectionRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) {
 	// Detect cross-agent clone
 	var sourceAgentID, targetAgentID string
-	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
-	db.QueryRow("SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
+	db.QueryRowContext(context.Background(), "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", sourceInterfaceID).Scan(&sourceAgentID)
+	db.QueryRowContext(context.Background(), "SELECT agent_id FROM wireguard_interfaces WHERE id = $1", targetInterfaceID).Scan(&targetAgentID)
 	isCrossAgent := sourceAgentID != targetAgentID
 
-	result, err := db.Exec(`
+	result, err := db.ExecContext(context.Background(), `
 		INSERT INTO peer_routing_rules
 			(server_interface_id, ipsec_connection_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
@@ -1585,7 +1586,7 @@ func (ms *MigrationService) remapIPSecConnectionRoutingRules(db *sql.DB, sourceI
 }
 
 func (ms *MigrationService) copyOverlayProviders(db *sql.DB, sourceInterfaceID, targetInterfaceID int, rb *rollbackInfo) {
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		INSERT INTO wireguard_peers
 			(interface_id, peer_name, provider_country_code, provider_city,
 			 endpoint, public_key, preshared_key_encrypted, allowed_ips, persistent_keepalive,
@@ -1615,7 +1616,7 @@ func (ms *MigrationService) copyOverlayProviders(db *sql.DB, sourceInterfaceID, 
 // create a copy that points to the matching new provider peer (matched by public_key)
 // on the target interface. The client peer_id stays the same (clients are on another interface).
 func (ms *MigrationService) remapPeerRoutingRules(db *sql.DB, sourceInterfaceID, targetInterfaceID int) (int, error) {
-	result, err := db.Exec(`
+	result, err := db.ExecContext(context.Background(), `
 		INSERT INTO peer_routing_rules
 			(server_interface_id, peer_id, routing_provider_peer_id, routing_policy,
 			 round_robin_region, round_robin_interval_seconds, client_protocol, exit_protocol,
@@ -1654,14 +1655,14 @@ func (ms *MigrationService) generateUniqueInterfaceName(db *sql.DB, req Migratio
 
 	// Get original name
 	var originalName string
-	db.QueryRow(`SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&originalName)
+	db.QueryRowContext(context.Background(), `SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&originalName)
 	if originalName == "" {
 		originalName = "wgClone"
 	}
 
 	// Check if the name is already globally unique (no other interface has it)
 	var count int
-	db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, originalName).Scan(&count)
+	db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, originalName).Scan(&count)
 	if count <= 1 {
 		return originalName
 	}
@@ -1685,7 +1686,7 @@ func (ms *MigrationService) generateUniqueInterfaceName(db *sql.DB, req Migratio
 			candidate = candidate[:15]
 		}
 		var exists int
-		db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, candidate).Scan(&exists)
+		db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM wireguard_interfaces WHERE interface_name = $1`, candidate).Scan(&exists)
 		if exists == 0 {
 			return candidate
 		}
@@ -1721,15 +1722,15 @@ func (ms *MigrationService) cleanupSource(db *sql.DB, req MigrationRequest) erro
 		var name string
 		switch req.Protocol {
 		case "wireguard":
-			db.QueryRow(`SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			db.QueryRowContext(context.Background(), `SELECT interface_name FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
 			ms.gateway.sendCommandToAgent(agent, "stop_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "delete_wireguard_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		case "openvpn":
-			db.QueryRow(`SELECT interface_name FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			db.QueryRowContext(context.Background(), `SELECT interface_name FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
 			ms.gateway.sendCommandToAgent(agent, "openvpn_stop", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "openvpn_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		case "ipsec":
-			db.QueryRow(`SELECT interface_name FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
+			db.QueryRowContext(context.Background(), `SELECT interface_name FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID).Scan(&name)
 			ms.gateway.sendCommandToAgent(agent, "ipsec_stop_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 			ms.gateway.sendCommandToAgent(agent, "ipsec_delete_interface", map[string]interface{}{"interface": name}, 15*time.Second)
 		}
@@ -1738,13 +1739,13 @@ func (ms *MigrationService) cleanupSource(db *sql.DB, req MigrationRequest) erro
 	// Delete DB records (CASCADE handles peers/clients/connections)
 	switch req.Protocol {
 	case "wireguard":
-		_, err := db.Exec(`DELETE FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID)
+		_, err := db.ExecContext(context.Background(), `DELETE FROM wireguard_interfaces WHERE id = $1`, req.InterfaceID)
 		return err
 	case "openvpn":
-		_, err := db.Exec(`DELETE FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID)
+		_, err := db.ExecContext(context.Background(), `DELETE FROM openvpn_interfaces WHERE id = $1`, req.InterfaceID)
 		return err
 	case "ipsec":
-		_, err := db.Exec(`DELETE FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID)
+		_, err := db.ExecContext(context.Background(), `DELETE FROM ipsec_interfaces WHERE id = $1`, req.InterfaceID)
 		return err
 	}
 	return nil
@@ -1754,7 +1755,7 @@ func (ms *MigrationService) rollbackWireguard(db *sql.DB, rb rollbackInfo) {
 	if rb.TargetInterfaceID > 0 {
 		// Stop the interface on the target agent before deleting from DB
 		var targetAgentID, ifaceName string
-		db.QueryRow(`SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID).Scan(&targetAgentID, &ifaceName)
+		db.QueryRowContext(context.Background(), `SELECT agent_id, interface_name FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID).Scan(&targetAgentID, &ifaceName)
 		if targetAgentID != "" && ifaceName != "" {
 			ms.gateway.SendCommandAndWait(targetAgentID, "stop_wireguard_interface", map[string]interface{}{
 				"interface": ifaceName,
@@ -1764,8 +1765,8 @@ func (ms *MigrationService) rollbackWireguard(db *sql.DB, rb rollbackInfo) {
 				"interface": ifaceName,
 			}, 10*time.Second)
 		}
-		db.Exec(`DELETE FROM interface_pool_assignments WHERE interface_id = $1`, rb.TargetInterfaceID)
-		db.Exec(`DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+		db.ExecContext(context.Background(), `DELETE FROM interface_pool_assignments WHERE interface_id = $1`, rb.TargetInterfaceID)
+		db.ExecContext(context.Background(), `DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
 		log.Printf("[MigrationService] Rollback: stopped and deleted interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
@@ -1776,10 +1777,10 @@ func (ms *MigrationService) resolveTargetPort(db *sql.DB, req MigrationRequest, 
 		return req.PortOverride
 	}
 	var currentPort int
-	db.QueryRow(fmt.Sprintf(`SELECT COALESCE(listen_port, 51820) FROM %s WHERE id = $1`, table), req.InterfaceID).Scan(&currentPort)
+	db.QueryRowContext(context.Background(), fmt.Sprintf(`SELECT COALESCE(listen_port, 51820) FROM %s WHERE id = $1`, table), req.InterfaceID).Scan(&currentPort)
 
 	var conflict int
-	db.QueryRow(fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE agent_id = $1 AND listen_port = $2`, table),
+	db.QueryRowContext(context.Background(), fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE agent_id = $1 AND listen_port = $2`, table),
 		req.TargetAgentID, currentPort).Scan(&conflict)
 	if conflict > 0 {
 		return ms.findNextFreePort(db, req.TargetAgentID, currentPort)
@@ -1790,7 +1791,7 @@ func (ms *MigrationService) resolveTargetPort(db *sql.DB, req MigrationRequest, 
 func (ms *MigrationService) findNextFreePort(db *sql.DB, agentID string, startPort int) int {
 	for port := startPort + 1; port < startPort+100; port++ {
 		var count int
-		db.QueryRow(`SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port = $2`, agentID, port).Scan(&count)
+		db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM wireguard_interfaces WHERE agent_id = $1 AND listen_port = $2`, agentID, port).Scan(&count)
 		if count == 0 {
 			return port
 		}
@@ -1801,7 +1802,7 @@ func (ms *MigrationService) findNextFreePort(db *sql.DB, agentID string, startPo
 func (ms *MigrationService) findNextFreePortOpenVPN(db *sql.DB, agentID string, startPort int) int {
 	for port := startPort + 1; port < startPort+100; port++ {
 		var count int
-		db.QueryRow(`SELECT COUNT(*) FROM openvpn_interfaces WHERE agent_id = $1 AND listen_port = $2`, agentID, port).Scan(&count)
+		db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM openvpn_interfaces WHERE agent_id = $1 AND listen_port = $2`, agentID, port).Scan(&count)
 		if count == 0 {
 			return port
 		}
@@ -1815,7 +1816,7 @@ func (ms *MigrationService) Rollback(jobID string) error {
 
 	var status, protocol string
 	var rbJSON json.RawMessage
-	err := db.QueryRow(`SELECT status, protocol, rollback_data FROM interface_migration_jobs WHERE id = $1`, jobID).Scan(&status, &protocol, &rbJSON)
+	err := db.QueryRowContext(context.Background(), `SELECT status, protocol, rollback_data FROM interface_migration_jobs WHERE id = $1`, jobID).Scan(&status, &protocol, &rbJSON)
 	if err != nil {
 		return fmt.Errorf("job not found: %w", err)
 	}
@@ -1832,11 +1833,11 @@ func (ms *MigrationService) Rollback(jobID string) error {
 	if rb.TargetInterfaceID > 0 {
 		switch protocol {
 		case "wireguard":
-			db.Exec(`DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+			db.ExecContext(context.Background(), `DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
 		case "openvpn":
-			db.Exec(`DELETE FROM openvpn_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+			db.ExecContext(context.Background(), `DELETE FROM openvpn_interfaces WHERE id = $1`, rb.TargetInterfaceID)
 		case "ipsec":
-			db.Exec(`DELETE FROM ipsec_interfaces WHERE id = $1`, rb.TargetInterfaceID)
+			db.ExecContext(context.Background(), `DELETE FROM ipsec_interfaces WHERE id = $1`, rb.TargetInterfaceID)
 		}
 	}
 
@@ -1849,7 +1850,7 @@ func (ms *MigrationService) Rollback(jobID string) error {
 func (ms *MigrationService) GetJob(jobID string) (*MigrationJob, error) {
 	db := ms.gateway.connectionPool.GetDB()
 	job := &MigrationJob{}
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT id, source_agent_id, target_agent_id, protocol, source_interface_id,
 			target_interface_id, migration_mode, status, options, progress,
 			COALESCE(progress_detail, ''), COALESCE(error_message, ''),
@@ -1870,7 +1871,7 @@ func (ms *MigrationService) GetJob(jobID string) (*MigrationJob, error) {
 // ListJobs returns all migration jobs
 func (ms *MigrationService) ListJobs() ([]MigrationJob, error) {
 	db := ms.gateway.connectionPool.GetDB()
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT id, source_agent_id, target_agent_id, protocol, source_interface_id,
 			target_interface_id, migration_mode, status, progress,
 			COALESCE(progress_detail, ''), COALESCE(error_message, ''),
@@ -1898,17 +1899,17 @@ func (ms *MigrationService) ListJobs() ([]MigrationJob, error) {
 // Job progress helpers
 func (ms *MigrationService) updateJobProgress(jobID string, progress int, detail string) {
 	db := ms.gateway.connectionPool.GetDB()
-	db.Exec(`UPDATE interface_migration_jobs SET progress = $1, progress_detail = $2 WHERE id = $3`,
+	db.ExecContext(context.Background(), `UPDATE interface_migration_jobs SET progress = $1, progress_detail = $2 WHERE id = $3`,
 		progress, detail, jobID)
 }
 
 func (ms *MigrationService) updateJobStatus(jobID, status, errorMsg string) {
 	db := ms.gateway.connectionPool.GetDB()
 	if status == "completed" || status == "failed" || status == "rolled_back" {
-		db.Exec(`UPDATE interface_migration_jobs SET status = $1, error_message = $2, completed_at = CURRENT_TIMESTAMP WHERE id = $3`,
+		db.ExecContext(context.Background(), `UPDATE interface_migration_jobs SET status = $1, error_message = $2, completed_at = CURRENT_TIMESTAMP WHERE id = $3`,
 			status, errorMsg, jobID)
 	} else {
-		db.Exec(`UPDATE interface_migration_jobs SET status = $1, error_message = $2 WHERE id = $3`,
+		db.ExecContext(context.Background(), `UPDATE interface_migration_jobs SET status = $1, error_message = $2 WHERE id = $3`,
 			status, errorMsg, jobID)
 	}
 }

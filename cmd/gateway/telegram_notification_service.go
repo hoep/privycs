@@ -110,7 +110,7 @@ func (s *TelegramService) getUserConfig(userID string) (*TelegramConfig, error) 
 	var chatID, botTokenEnc sql.NullString
 	var notifJSON []byte
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT COALESCE(telegram_enabled, false), telegram_chat_id, telegram_bot_token_encrypted, telegram_notifications
 		FROM user_settings WHERE user_id = $1`, userID).Scan(&enabled, &chatID, &botTokenEnc, &notifJSON)
 	if err != nil {

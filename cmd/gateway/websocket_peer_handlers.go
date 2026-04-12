@@ -148,7 +148,7 @@ func (g *Gateway) checkPeerEventDuplicate(eventType, peerPublicKey, interfaceNam
 // peerConnectedRecently checks if peer had connection event in last 24 hours
 func (g *Gateway) peerConnectedRecently(peerPublicKey, interfaceName string) bool {
 	var lastConnected time.Time
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
 		SELECT MAX(event_timestamp) FROM peer_activity_events
 		WHERE peer_public_key = $1 AND interface_name = $2
 		  AND event_type = 'connected' AND event_timestamp > NOW() - INTERVAL '24 hours'
@@ -159,7 +159,7 @@ func (g *Gateway) peerConnectedRecently(peerPublicKey, interfaceName string) boo
 // getPeerIDFromDatabase retrieves peer ID from database or returns fallback
 func (g *Gateway) getPeerIDFromDatabase(peerPublicKey, interfaceName, agentID string) string {
 	var peerID string
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
 		SELECT p.id FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		WHERE p.public_key = $1 AND i.interface_name = $2 AND i.agent_id = $3 LIMIT 1
@@ -178,7 +178,7 @@ func (g *Gateway) insertPeerActivityEvent(
 	lastHandshake *time.Time, disconnectReason string,
 ) error {
 	// Insert event into peer_activity_events
-	_, err := g.dbManager.GetDB().Exec(`
+	_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 		INSERT INTO peer_activity_events (
 			event_id, peer_id, peer_public_key, peer_endpoint, allowed_ips, server_id,
 			interface_name, event_type, event_timestamp, last_handshake, disconnect_reason
@@ -192,7 +192,7 @@ func (g *Gateway) insertPeerActivityEvent(
 
 	// UPSERT current connection state
 	isConnected := (eventType == "connected")
-	_, err = g.dbManager.GetDB().Exec(`
+	_, err = g.dbManager.GetDB().ExecContext(context.Background(), `
 		INSERT INTO peer_connection_state (
 			peer_public_key, interface_name, is_connected, last_state_change,
 			last_endpoint, last_handshake
@@ -225,7 +225,7 @@ func (g *Gateway) broadcastPeerActivityEvent(
 	var peerName string
 	var peerType string
 	var interfaceRole string
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
 		SELECT p.peer_name, COALESCE(p.peer_type, 'other'), i.interface_role
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
@@ -290,7 +290,7 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 
 	// Get the current DB state to check if this is actually a state change
 	var dbIsConnected bool
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
 		SELECT is_connected FROM peer_connection_state
 		WHERE peer_public_key = $1 AND interface_name = $2
 	`, peerPublicKey, interfaceName).Scan(&dbIsConnected)
@@ -340,7 +340,7 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 	} else {
 		// Get peer metadata from database
 		var peerName, peerType, interfaceRole string
-		metaErr := g.dbManager.GetDB().QueryRow(`
+		metaErr := g.dbManager.GetDB().QueryRowContext(context.Background(), `
 			SELECT COALESCE(p.peer_name, ''), COALESCE(p.peer_type, 'other'), COALESCE(i.interface_role, 'standard')
 			FROM wireguard_peers p
 			JOIN wireguard_interfaces i ON p.interface_id = i.id

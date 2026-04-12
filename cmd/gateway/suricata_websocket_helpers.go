@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -210,7 +211,7 @@ func extractSuricataAlertHTTPFields(alert *SuricataAlert, data map[string]interf
 func (g *Gateway) isIPWhitelisted(ipAddress string) bool {
 	// Query CrowdSec whitelist
 	var count int
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
 		SELECT COUNT(*) FROM crowdsec_whitelist
 		WHERE ip_address = $1 OR $1::inet <<= ip_range
 	`, ipAddress).Scan(&count)
@@ -272,7 +273,7 @@ func (g *Gateway) createCrowdSecDecisionFromSuricata(agentID string, autoBan *Su
 // updateAgentSuricataInstalled updates agent installation status
 func (g *Gateway) updateAgentSuricataInstalled(agentID string, installed bool) {
 	// Update in database
-	_, err := g.dbManager.GetDB().Exec(`
+	_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 		UPDATE agents SET suricata_installed = $1, updated_at = $2
 		WHERE agent_id = $3
 	`, installed, time.Now(), agentID)

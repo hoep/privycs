@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strconv"
@@ -79,7 +80,7 @@ func calculateActivityTimeFilter(timeRange string) string {
 // queryActivityEvents queries and scans activity events from database
 func (g *Gateway) queryActivityEvents(timeFilter string, limit int) ([]ActivityEvent, error) {
 	query := buildActivityQuery(timeFilter)
-	rows, err := g.dbManager.GetDB().Query(query, limit)
+	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query, limit)
 	if err != nil {
 		return nil, err
 	}

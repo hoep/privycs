@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/x509"
 	"database/sql"
 	"encoding/json"
@@ -81,7 +82,7 @@ func loadCloudflareCredentials(db *sql.DB, baseDomain string) (apiToken, email s
 		candidate := strings.Join(parts[i:], ".")
 		var credJSON []byte
 		var dbEmail string
-		queryErr := db.QueryRow(`
+		queryErr := db.QueryRowContext(context.Background(), `
 			SELECT dns_credentials, email FROM ssl_configurations
 			WHERE domain = $1 AND is_active = true AND dns_provider = 'cloudflare'
 		`, candidate).Scan(&credJSON, &dbEmail)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -123,7 +124,7 @@ func (g *Gateway) getTopCategoriesConsolidated(agentID string, limit int) ([]Cat
 		ORDER BY total_count DESC
 		LIMIT $2`
 
-	rows, err := g.dbManager.GetDB().Query(query, agentID, limit)
+	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query, agentID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +150,7 @@ func (g *Gateway) getTopCategoriesCrowdSec(agentID string, limit int) ([]Categor
 		ORDER BY count DESC
 		LIMIT $2`
 
-	rows, err := g.dbManager.GetDB().Query(query, agentID, limit)
+	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query, agentID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +176,7 @@ func (g *Gateway) getTopCategoriesSuricata(agentID string, limit int) ([]Categor
 		ORDER BY count DESC
 		LIMIT $2`
 
-	rows, err := g.dbManager.GetDB().Query(query, agentID, limit)
+	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query, agentID, limit)
 	if err != nil {
 		return nil, err
 	}

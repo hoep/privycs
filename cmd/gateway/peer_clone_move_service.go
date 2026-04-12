@@ -272,7 +272,7 @@ func (g *Gateway) processOnePeer(
 func (g *Gateway) loadTargetInterface(db *sql.DB, interfaceID int) (*targetInterfaceInfo, error) {
 	t := &targetInterfaceInfo{}
 	// Try WireGuard first
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT id, interface_name, agent_id, COALESCE(address, ''), COALESCE(interface_role, 'server')
 		FROM wireguard_interfaces WHERE id = $1`, interfaceID,
 	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
@@ -281,7 +281,7 @@ func (g *Gateway) loadTargetInterface(db *sql.DB, interfaceID int) (*targetInter
 		return t, nil
 	}
 	// Try OpenVPN
-	err = db.QueryRow(`
+	err = db.QueryRowContext(context.Background(), `
 		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
 		FROM openvpn_interfaces WHERE id = $1`, interfaceID,
 	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
@@ -290,7 +290,7 @@ func (g *Gateway) loadTargetInterface(db *sql.DB, interfaceID int) (*targetInter
 		return t, nil
 	}
 	// Try IPSec
-	err = db.QueryRow(`
+	err = db.QueryRowContext(context.Background(), `
 		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
 		FROM ipsec_interfaces WHERE id = $1`, interfaceID,
 	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
@@ -304,7 +304,7 @@ func (g *Gateway) loadTargetInterface(db *sql.DB, interfaceID int) (*targetInter
 // loadSourcePeer loads complete peer data from database
 func (g *Gateway) loadSourcePeer(db *sql.DB, peerID int) (*peerSourceData, error) {
 	src := &peerSourceData{}
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT p.id, COALESCE(p.peer_name, ''), p.public_key,
 			COALESCE(p.private_key_encrypted, ''), COALESCE(p.preshared_key_encrypted, ''),
 			COALESCE(p.encryption_method, ''), COALESCE(p.endpoint, ''),
@@ -336,7 +336,7 @@ func (g *Gateway) collectUsedIPs(db *sql.DB, interfaceID int) (map[string]bool, 
 	usedIPs := make(map[string]bool)
 	usedIPv6s := make(map[string]bool)
 
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT allowed_ips FROM wireguard_peers
 		WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''`, interfaceID)
 	if err != nil {

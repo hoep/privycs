@@ -58,7 +58,7 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 	}
 
 	db := g.connectionPool.GetDB()
-	_, err := db.Exec(`UPDATE users SET first_name = COALESCE(NULLIF($1, ''), first_name),
+	_, err := db.ExecContext(r.Context(), `UPDATE users SET first_name = COALESCE(NULLIF($1, ''), first_name),
 		last_name = COALESCE(NULLIF($2, ''), last_name),
 		email = COALESCE(NULLIF($3, ''), email),
 		updated_at = CURRENT_TIMESTAMP WHERE id = $4`,
@@ -121,7 +121,7 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 	}
 
 	db := g.connectionPool.GetDB()
-	_, err = db.Exec(`UPDATE users SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
+	_, err = db.ExecContext(r.Context(), `UPDATE users SET password_hash = $1, password_changed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2`,
 		hashedPassword, claims.UserID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to update password", nil)
@@ -144,7 +144,7 @@ func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 	devices := make([]map[string]interface{}, 0)
 
 	// WireGuard peers owned by this user
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT wp.id, wp.peer_name, wp.public_key, wp.allowed_ips, wp.is_connected,
 			wp.last_handshake, wi.interface_name, wi.agent_id
 		FROM wireguard_peers wp
@@ -176,7 +176,7 @@ func (g *Gateway) HandleSelfDevices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// IPSec connections owned by this user
-	ipsecRows, err := db.Query(`
+	ipsecRows, err := db.QueryContext(r.Context(), `
 		SELECT ic.id, ic.connection_name, ic.is_connected, ic.virtual_ip,
 			ii.interface_name, ii.agent_id
 		FROM ipsec_connections ic
@@ -232,7 +232,7 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 
 	switch deviceType {
 	case "wireguard":
-		result, err := db.Exec(`DELETE FROM wireguard_peers WHERE id = $1 AND user_id = $2`, deviceID, claims.UserID)
+		result, err := db.ExecContext(r.Context(), `DELETE FROM wireguard_peers WHERE id = $1 AND user_id = $2`, deviceID, claims.UserID)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
 			return
@@ -243,7 +243,7 @@ func (g *Gateway) HandleSelfDeleteDevice(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	case "ipsec":
-		result, err := db.Exec(`DELETE FROM ipsec_connections WHERE id = $1 AND user_id = $2`, deviceID, claims.UserID)
+		result, err := db.ExecContext(r.Context(), `DELETE FROM ipsec_connections WHERE id = $1 AND user_id = $2`, deviceID, claims.UserID)
 		if err != nil {
 			respondWithError(w, http.StatusInternalServerError, "Failed to delete device", nil)
 			return
@@ -271,7 +271,7 @@ func (g *Gateway) HandleSelfSessions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	db := g.connectionPool.GetDB()
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT id, ip_address, user_agent, created_at, last_activity
 		FROM user_sessions
 		WHERE user_id = $1 AND revoked = false
@@ -317,7 +317,7 @@ func (g *Gateway) HandleSelfRevokeSession(w http.ResponseWriter, r *http.Request
 	sessionID := vars["id"]
 
 	db := g.connectionPool.GetDB()
-	result, err := db.Exec(`UPDATE user_sessions SET revoked = true, revoked_at = CURRENT_TIMESTAMP
+	result, err := db.ExecContext(r.Context(), `UPDATE user_sessions SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE (id::text = $1 OR session_token = $1) AND user_id = $2`, sessionID, claims.UserID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to revoke session", nil)
@@ -356,7 +356,7 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 	var listenPort sql.NullInt64
 	var peerAddress sql.NullString
 
-	err = db.QueryRow(`
+	err = db.QueryRowContext(r.Context(), `
 		SELECT wp.peer_name, wp.private_key_encrypted, wp.preshared_key_encrypted,
 			wp.allowed_ips, wp.allowed_ips,
 			wi.interface_name, wi.agent_id, wi.dns, wi.listen_port, wi.address,
@@ -404,7 +404,7 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 	config += fmt.Sprintf("\n[Peer]\n# %s\n", interfaceName)
 	// Get server public key
 	var serverPubKey string
-	if err := db.QueryRow(`SELECT public_key FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2`,
+	if err := db.QueryRowContext(r.Context(), `SELECT public_key FROM wireguard_interfaces WHERE interface_name = $1 AND agent_id = $2`,
 		interfaceName, agentID).Scan(&serverPubKey); err == nil {
 		config += fmt.Sprintf("PublicKey = %s\n", serverPubKey)
 	}

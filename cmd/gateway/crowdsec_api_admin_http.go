@@ -492,7 +492,7 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 	          AND is_active = true
 	          AND (expires_at IS NULL OR expires_at > NOW())`
 	var activeBansCount int
-	if err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(&activeBansCount); err != nil {
+	if err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, agentID).Scan(&activeBansCount); err != nil {
 		log.Printf("[ERROR] Failed to count non-expired active bans for agent %s: %v", agentID, err)
 		// Continue with original stats.ActiveBans if query fails
 	} else {

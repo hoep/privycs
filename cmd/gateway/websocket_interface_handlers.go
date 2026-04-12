@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -52,7 +53,7 @@ func mapStateToStatus(state string) string {
 // checkInterfaceStatusChanged checks if interface status actually changed
 func (g *Gateway) checkInterfaceStatusChanged(interfaceName, agentID, newStatus string) bool {
 	var currentStatus string
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), `
 		SELECT status FROM wireguard_interfaces
 		WHERE interface_name = $1 AND agent_id = $2
 	`, interfaceName, agentID).Scan(&currentStatus)
@@ -72,7 +73,7 @@ func (g *Gateway) checkInterfaceStatusChanged(interfaceName, agentID, newStatus 
 
 // updateInterfaceStatusInDB updates interface status in database
 func (g *Gateway) updateInterfaceStatusInDB(interfaceName, agentID, newStatus string) bool {
-	result, err := g.dbManager.GetDB().Exec(`
+	result, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 		UPDATE wireguard_interfaces
 		SET status = $1, updated_at = NOW()
 		WHERE interface_name = $2 AND agent_id = $3
@@ -97,7 +98,7 @@ func (g *Gateway) logInterfaceStateChangeEvent(interfaceName, agentID, state str
 	eventID := fmt.Sprintf("state_change_%s_%d", interfaceName, time.Now().UnixNano())
 	eventType := "state_change_" + state
 
-	_, err := g.dbManager.GetDB().Exec(`
+	_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 		INSERT INTO interface_control_events (
 			event_id, interface_name, agent_id, event_type, triggered_by, success, error_message
 		) VALUES ($1, $2, $3, $4, $5, $6, $7)

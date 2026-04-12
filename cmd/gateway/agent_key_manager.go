@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -67,7 +68,7 @@ func (km *AgentKeyManager) getActiveKeyForAgent(agentID string) (string, error) 
 		ORDER BY key_version DESC
 		LIMIT 1`
 
-	err := km.getDB().QueryRow(query, agentID).Scan(&encryptedKey)
+	err := km.getDB().QueryRowContext(context.Background(), query, agentID).Scan(&encryptedKey)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return "", fmt.Errorf("no active key found for agent %s", agentID)
@@ -115,7 +116,7 @@ func (km *AgentKeyManager) generateNewKeyForAgent(agentID string) (string, error
 			COALESCE((SELECT MAX(key_version) FROM agent_encryption_keys WHERE agent_id = $3), 0) + 1,
 			NOW(), NOW(), NOW(), true)`
 
-	_, err = km.getDB().Exec(query, agentID, encryptedKey, agentID)
+	_, err = km.getDB().ExecContext(context.Background(), query, agentID, encryptedKey, agentID)
 	if err != nil {
 		return "", fmt.Errorf("failed to store agent key: %w", err)
 	}
@@ -248,7 +249,7 @@ func (km *AgentKeyManager) DecryptWithAnyAgentKey(agentID string, encryptedData 
 	}
 
 	// Query all keys for this agent (active and inactive)
-	rows, err := km.getDB().Query(`
+	rows, err := km.getDB().QueryContext(context.Background(), `
 		SELECT encryption_key_encrypted FROM agent_encryption_keys
 		WHERE agent_id = $1 ORDER BY is_active DESC, key_version DESC`, agentID)
 	if err != nil {
@@ -372,7 +373,7 @@ func (km *AgentKeyManager) updateKeyLastUsed(agentID string) error {
 		SET last_used = NOW()
 		WHERE agent_id = $1 AND is_active = true`
 
-	_, err := km.getDB().Exec(query, agentID)
+	_, err := km.getDB().ExecContext(context.Background(), query, agentID)
 	if err != nil {
 		log.Printf("Warning: Failed to update last_used for agent %s: %v", agentID, err)
 	}
@@ -387,7 +388,7 @@ func (km *AgentKeyManager) deactivateOldKeys(agentID string) error {
 		SET is_active = false
 		WHERE agent_id = $1 AND is_active = true`
 
-	_, err := km.getDB().Exec(query, agentID)
+	_, err := km.getDB().ExecContext(context.Background(), query, agentID)
 	return err
 }
 
@@ -413,7 +414,7 @@ func (km *AgentKeyManager) logKeyAction(agentID, action string, keyVersion int, 
 		detailsJSON += "}"
 	}
 
-	_, err := km.getDB().Exec(query, agentID, action, keyVersion, detailsJSON)
+	_, err := km.getDB().ExecContext(context.Background(), query, agentID, action, keyVersion, detailsJSON)
 	if err != nil {
 		log.Printf("Warning: Failed to log key action for agent %s: %v", agentID, err)
 	}
@@ -444,7 +445,7 @@ func (km *AgentKeyManager) GetAgentKeyStats() (map[string]interface{}, error) {
 
 	// Total active keys
 	var totalActive int
-	err := km.getDB().QueryRow("SELECT COUNT(*) FROM agent_encryption_keys WHERE is_active = true").Scan(&totalActive)
+	err := km.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM agent_encryption_keys WHERE is_active = true").Scan(&totalActive)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get active key count: %w", err)
 	}
@@ -452,7 +453,7 @@ func (km *AgentKeyManager) GetAgentKeyStats() (map[string]interface{}, error) {
 
 	// Total agents with keys
 	var totalAgents int
-	err = km.getDB().QueryRow("SELECT COUNT(DISTINCT agent_id) FROM agent_encryption_keys WHERE is_active = true").Scan(&totalAgents)
+	err = km.getDB().QueryRowContext(context.Background(), "SELECT COUNT(DISTINCT agent_id) FROM agent_encryption_keys WHERE is_active = true").Scan(&totalAgents)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get agent count: %w", err)
 	}
@@ -460,7 +461,7 @@ func (km *AgentKeyManager) GetAgentKeyStats() (map[string]interface{}, error) {
 
 	// Keys created today
 	var keysToday int
-	err = km.getDB().QueryRow("SELECT COUNT(*) FROM agent_encryption_keys WHERE DATE(created_at) = CURRENT_DATE").Scan(&keysToday)
+	err = km.getDB().QueryRowContext(context.Background(), "SELECT COUNT(*) FROM agent_encryption_keys WHERE DATE(created_at) = CURRENT_DATE").Scan(&keysToday)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get today's key count: %w", err)
 	}

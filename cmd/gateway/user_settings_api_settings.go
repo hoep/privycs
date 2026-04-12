@@ -82,7 +82,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	var sessionTimeout sql.NullInt32
 	var sessionTimeoutIsCustom sql.NullBool
 
-	err := api.getDB().QueryRow(query, userID).Scan(
+	err := api.getDB().QueryRowContext(r.Context(), query, userID).Scan(
 		&settings.ID,
 		&settings.UserID,
 		&settings.Theme,
@@ -125,7 +125,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 			VALUES ($1)
 			RETURNING id, created_at, updated_at
 		`
-		err = api.getDB().QueryRow(createQuery, userID).Scan(&settings.ID, &settings.CreatedAt, &settings.UpdatedAt)
+		err = api.getDB().QueryRowContext(r.Context(), createQuery, userID).Scan(&settings.ID, &settings.CreatedAt, &settings.UpdatedAt)
 		if err != nil {
 			log.Printf("ERROR: Failed to create default settings: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to create settings", nil)
@@ -256,7 +256,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		VALUES ($1)
 		ON CONFLICT (user_id) DO NOTHING
 	`
-	_, err = api.getDB().Exec(insertQuery, userID)
+	_, err = api.getDB().ExecContext(r.Context(), insertQuery, userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to ensure settings exist: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
@@ -313,7 +313,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 		sessionTimeout = sql.NullInt32{Valid: false}
 	}
 
-	_, err = api.getDB().Exec(updateQuery,
+	_, err = api.getDB().ExecContext(r.Context(), updateQuery,
 		userID,
 		settings.Theme,
 		settings.Language,
@@ -346,13 +346,13 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 
 	// Also update the session_timeout in the users table for JWT token generation
 	if settings.SessionTimeout != nil {
-		_, err = api.getDB().Exec(`UPDATE users SET session_timeout = $1 WHERE id = $2`, *settings.SessionTimeout, userID)
+		_, err = api.getDB().ExecContext(r.Context(), `UPDATE users SET session_timeout = $1 WHERE id = $2`, *settings.SessionTimeout, userID)
 		if err != nil {
 			log.Printf("Warning: Failed to sync session_timeout to users table: %v", err)
 		}
 	} else {
 		// NULL means never timeout - set a very large value (10080 minutes = 7 days)
-		_, err = api.getDB().Exec(`UPDATE users SET session_timeout = 10080 WHERE id = $1`, userID)
+		_, err = api.getDB().ExecContext(r.Context(), `UPDATE users SET session_timeout = 10080 WHERE id = $1`, userID)
 		if err != nil {
 			log.Printf("Warning: Failed to sync session_timeout to users table: %v", err)
 		}
@@ -396,7 +396,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 		VALUES ($1)
 		ON CONFLICT (user_id) DO NOTHING
 	`
-	_, err = api.getDB().Exec(insertQuery, userID)
+	_, err = api.getDB().ExecContext(r.Context(), insertQuery, userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to ensure settings exist: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
@@ -413,7 +413,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 
 	// Call database function to update settings
 	var success bool
-	err = api.getDB().QueryRow("SELECT update_user_settings($1, $2)", userID, updatesJSON).Scan(&success)
+	err = api.getDB().QueryRowContext(r.Context(), "SELECT update_user_settings($1, $2)", userID, updatesJSON).Scan(&success)
 	if err != nil {
 		log.Printf("ERROR: Failed to update settings: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)

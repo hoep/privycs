@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -44,7 +45,7 @@ func (r *SiteGatewayLatencyRepository) Insert(latency *SiteGatewayLatency) error
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18
 		)`
 
-	_, err := r.getDB().Exec(query,
+	_, err := r.getDB().ExecContext(context.Background(), query,
 		latency.Timestamp, latency.AgentID, latency.GatewayID, latency.Hostname,
 		latency.LatencyMS, toNullFloat64(latency.MinLatencyMS), toNullFloat64(latency.MaxLatencyMS),
 		toNullFloat64(latency.AvgLatencyMS), latency.JitterMS,
@@ -75,7 +76,7 @@ func (r *SiteGatewayLatencyRepository) InsertBatch(latencies []*SiteGatewayLaten
 	}
 
 	// Start transaction for batch insert
-	tx, err := r.getDB().Begin()
+	tx, err := r.getDB().BeginTx(context.Background(), nil)
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
@@ -105,7 +106,7 @@ func (r *SiteGatewayLatencyRepository) InsertBatch(latencies []*SiteGatewayLaten
 			latency.Timestamp = time.Now()
 		}
 
-		_, err := stmt.Exec(
+		_, err := stmt.ExecContext(context.Background(),
 			latency.Timestamp, latency.AgentID, latency.GatewayID, latency.Hostname,
 			latency.LatencyMS, toNullFloat64(latency.MinLatencyMS), toNullFloat64(latency.MaxLatencyMS),
 			toNullFloat64(latency.AvgLatencyMS), latency.JitterMS,
@@ -143,7 +144,7 @@ func (r *SiteGatewayLatencyRepository) GetLatestByAgentAndServer(agentID, gatewa
 		LIMIT 1`
 
 	var latency SiteGatewayLatency
-	err := r.getDB().QueryRow(query, agentID, gatewayID).Scan(
+	err := r.getDB().QueryRowContext(context.Background(), query, agentID, gatewayID).Scan(
 		&latency.Timestamp, &latency.AgentID, &latency.GatewayID, &latency.Hostname,
 		&latency.LatencyMS, &latency.MinLatencyMS, &latency.MaxLatencyMS,
 		&latency.AvgLatencyMS, &latency.JitterMS,
@@ -180,7 +181,7 @@ func (r *SiteGatewayLatencyRepository) GetLatestByAgent(agentID string) ([]*Site
 			AND measurement_success = true
 		ORDER BY gateway_id, timestamp DESC`
 
-	rows, err := r.getDB().Query(query, agentID)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}
@@ -228,7 +229,7 @@ func (r *SiteGatewayLatencyRepository) GetLatencyHistory(agentID, gatewayID stri
 			AND measurement_success = true
 		ORDER BY timestamp ASC`
 
-	rows, err := r.getDB().Query(query, agentID, gatewayID, startTime, endTime)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID, gatewayID, startTime, endTime)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}
@@ -273,7 +274,7 @@ func (r *SiteGatewayLatencyRepository) GetLatencyHistory(agentID, gatewayID stri
 	// Get hostname from first result
 	if len(history.DataPoints) > 0 {
 		var hostname string
-		err = r.getDB().QueryRow(`
+		err = r.getDB().QueryRowContext(context.Background(), `
 			SELECT hostname FROM site_gateway_latency
 			WHERE agent_id = $1 AND gateway_id = $2
 			LIMIT 1`, agentID, gatewayID).Scan(&hostname)
@@ -304,7 +305,7 @@ func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(agentID string) ([
 		ORDER BY health_score ASC
 		LIMIT 50`
 
-	rows, err := r.getDB().Query(query, agentID)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}
@@ -415,7 +416,7 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHea
 		ORDER BY health_score ASC
 		LIMIT 100`
 
-	rows, err := r.getDB().Query(query)
+	rows, err := r.getDB().QueryContext(context.Background(), query)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}

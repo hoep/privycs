@@ -42,7 +42,7 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 
 	// Get current module version (read-only query)
 	var currentVersion int
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT module_version
 		FROM agent_config_modules
 		WHERE agent_id = $1 AND module_name = $2`,
@@ -155,7 +155,7 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 	db := g.dbManager.GetDB()
 
 	// Resolve drift
-	_, err = db.Exec(`
+	_, err = db.ExecContext(r.Context(), `
 		UPDATE agent_config_drift
 		SET resolved_at = NOW(),
 		    resolution = $1,
@@ -176,7 +176,7 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 		// Get drift details
 		var moduleName string
 		var actualValue json.RawMessage
-		if err := db.QueryRow(`
+		if err := db.QueryRowContext(r.Context(), `
 			SELECT agent_id, module_name, actual_value
 			FROM agent_config_drift
 			WHERE id = $1`, driftID,
@@ -210,7 +210,7 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 
 	// Get historical config
 	var historicalState json.RawMessage
-	if err := db.QueryRow(`
+	if err := db.QueryRowContext(r.Context(), `
 		SELECT desired_state
 		FROM agent_config_history
 		WHERE agent_id = $1 AND module_name = $2 AND module_version = $3`,
@@ -241,7 +241,7 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 
 	// Get current version
 	var currentVersion int
-	if err := tx.QueryRow(`
+	if err := tx.QueryRowContext(r.Context(), `
 		SELECT module_version FROM agent_config_modules
 		WHERE agent_id = $1 AND module_name = $2`,
 		agentID, req.ModuleName,
@@ -254,7 +254,7 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 	newVersion := currentVersion + 1
 
 	// Insert rollback history
-	_, err = tx.Exec(`
+	_, err = tx.ExecContext(r.Context(), `
 		INSERT INTO agent_config_history
 		(agent_id, module_name, module_version, desired_state, change_type,
 		 changed_by, change_reason, created_at)
@@ -270,7 +270,7 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Update module with rolled-back state
-	_, err = tx.Exec(`
+	_, err = tx.ExecContext(r.Context(), `
 		UPDATE agent_config_modules
 		SET module_version = $1,
 		    desired_state = $2,

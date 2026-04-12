@@ -117,7 +117,7 @@ func (g *Gateway) storeOpenVPNInterface(agentID string, payload *OpenVPNInterfac
 	}
 
 	// Upsert interface using existing table schema
-	_, err := db.Exec(`
+	_, err := db.ExecContext(context.Background(), `
 		INSERT INTO openvpn_interfaces (
 			agent_id, interface_name, config_file_path, config_file_mtime,
 			status, listen_port, protocol, device_type,

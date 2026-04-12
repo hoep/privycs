@@ -84,7 +84,7 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 	// Count total
 	var total int
 	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM auth_audit_log WHERE %s", whereClause)
-	db.QueryRow(countQuery, args...).Scan(&total)
+	db.QueryRowContext(r.Context(), countQuery, args...).Scan(&total)
 
 	// Query events
 	query := fmt.Sprintf(`
@@ -100,7 +100,7 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 
 	args = append(args, limit, offset)
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(r.Context(), query, args...)
 	if err != nil {
 		log.Printf("[AuditLog] Query failed: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query audit log", nil)
@@ -186,11 +186,11 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 	whereClause := strings.Join(where, " AND ")
 
 	var total, successCount, failCount int
-	db.QueryRow(fmt.Sprintf("SELECT COUNT(*), COALESCE(SUM(CASE WHEN success THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN NOT success THEN 1 ELSE 0 END),0) FROM auth_audit_log WHERE %s", whereClause), args...).Scan(&total, &successCount, &failCount)
+	db.QueryRowContext(r.Context(), fmt.Sprintf("SELECT COUNT(*), COALESCE(SUM(CASE WHEN success THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN NOT success THEN 1 ELSE 0 END),0) FROM auth_audit_log WHERE %s", whereClause), args...).Scan(&total, &successCount, &failCount)
 
 	// By event type (always unfiltered by event_type so dropdown stays complete)
 	typeArgs := []interface{}{args[0]} // only time filter
-	typeRows, _ := db.Query("SELECT COALESCE(event_type, action), COUNT(*) FROM auth_audit_log WHERE created_at >= $1 GROUP BY COALESCE(event_type, action) ORDER BY count DESC", typeArgs...)
+	typeRows, _ := db.QueryContext(r.Context(), "SELECT COALESCE(event_type, action), COUNT(*) FROM auth_audit_log WHERE created_at >= $1 GROUP BY COALESCE(event_type, action) ORDER BY count DESC", typeArgs...)
 	byType := make(map[string]int)
 	if typeRows != nil {
 		for typeRows.Next() {
@@ -203,7 +203,7 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Recent failures (with filters)
-	failRows, _ := db.Query(fmt.Sprintf(`SELECT COALESCE(email, ''), COALESCE(ip_address::text, ''), COALESCE(error_message, ''), created_at
+	failRows, _ := db.QueryContext(r.Context(), fmt.Sprintf(`SELECT COALESCE(email, ''), COALESCE(ip_address::text, ''), COALESCE(error_message, ''), created_at
 		FROM auth_audit_log WHERE success = false AND %s ORDER BY created_at DESC LIMIT 5`, whereClause), args...)
 	failures := make([]map[string]interface{}, 0)
 	if failRows != nil {
@@ -234,7 +234,7 @@ func (g *Gateway) HandleGetAuditStats(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) HandleExportAuditLog(w http.ResponseWriter, r *http.Request) {
 	db := g.connectionPool.GetDB()
 
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT id, COALESCE(user_id, ''), COALESCE(email, ''), action,
 			COALESCE(event_type, action), COALESCE(ip_address::text, ''),
 			success, COALESCE(error_message, ''), created_at

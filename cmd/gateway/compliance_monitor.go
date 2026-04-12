@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -140,7 +141,7 @@ func (m *ComplianceMonitor) recordComplianceViolation(agentID string, err error)
 	`
 
 	// Execute query with error handling
-	if _, dbErr := m.gateway.dbManager.GetDB().Exec(query, agentID, "code_compliance", err.Error()); dbErr != nil {
+	if _, dbErr := m.gateway.dbManager.GetDB().ExecContext(context.Background(), query, agentID, "code_compliance", err.Error()); dbErr != nil {
 		log.Printf("[COMPLIANCE] ERROR: Failed to record violation: %v", dbErr)
 		// Log the failure but don't return error to avoid blocking the audit process
 	} else {

@@ -138,7 +138,7 @@ func (g *Gateway) HandleMigrationRedeploy(w http.ResponseWriter, r *http.Request
 
 	var sourceAgentID, targetAgentID, protocol string
 	var targetInterfaceID int
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT source_agent_id, target_agent_id, protocol, target_interface_id
 		FROM interface_migration_jobs WHERE id = $1 AND status = 'completed'
 	`, jobID).Scan(&sourceAgentID, &targetAgentID, &protocol, &targetInterfaceID)
@@ -177,7 +177,7 @@ func (g *Gateway) HandleMigrationCancel(w http.ResponseWriter, r *http.Request) 
 	jobID := vars["id"]
 
 	db := g.connectionPool.GetDB()
-	result, err := db.Exec(`DELETE FROM interface_migration_jobs WHERE id = $1 AND status = 'pending'`, jobID)
+	result, err := db.ExecContext(r.Context(), `DELETE FROM interface_migration_jobs WHERE id = $1 AND status = 'pending'`, jobID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to cancel job", nil)
 		return

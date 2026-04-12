@@ -64,7 +64,7 @@ func (s *ThreatIntelService) loadSettings() {
 	var settings ThreatIntelSettings
 	var abuseKey, greynoiseKey, otxKey sql.NullString
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT id, abuseipdb_api_key, abuseipdb_enabled, greynoise_api_key, greynoise_enabled,
 		       otx_api_key, otx_enabled, cache_ttl_hours, created_at, updated_at
 		FROM threat_intel_settings WHERE id = 1
@@ -116,7 +116,7 @@ func (s *ThreatIntelService) loadRateLimits() {
 		return
 	}
 
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT service_name, daily_limit, requests_today, last_request_at, reset_at, updated_at
 		FROM threat_intel_rate_limits
 	`)
@@ -518,7 +518,7 @@ func (s *ThreatIntelService) persistRateLimit(rl *ThreatIntelRateLimit) {
 		return
 	}
 
-	_, err := db.Exec(`
+	_, err := db.ExecContext(context.Background(), `
 		UPDATE threat_intel_rate_limits
 		SET requests_today = $1, last_request_at = $2, reset_at = $3, updated_at = $4
 		WHERE service_name = $5
@@ -540,7 +540,7 @@ func (s *ThreatIntelService) persistCacheEntry(result *ThreatIntelResult) {
 	gnData, _ := json.Marshal(result.GreyNoise)
 	otxData, _ := json.Marshal(result.OTX)
 
-	_, err := db.Exec(`
+	_, err := db.ExecContext(context.Background(), `
 		INSERT INTO threat_intel_cache
 		(ip_address, abuseipdb_data, greynoise_data, otx_data, risk_score, risk_level,
 		 threat_summary, cached_at, expires_at, abuseipdb_queried, greynoise_queried, otx_queried)
@@ -586,7 +586,7 @@ func (s *ThreatIntelService) cleanupExpiredCache() {
 		// Clean database cache
 		db := s.getDB()
 		if db != nil {
-			_, err := db.Exec("DELETE FROM threat_intel_cache WHERE expires_at < $1", now)
+			_, err := db.ExecContext(context.Background(), "DELETE FROM threat_intel_cache WHERE expires_at < $1", now)
 			if err != nil {
 				logger.Error("[ThreatIntel] Failed to cleanup expired cache: %v", err)
 			}
@@ -661,7 +661,7 @@ func (s *ThreatIntelService) UpdateSettings(req *ThreatIntelSettingsRequest) err
 
 	// #nosec G201 -- SET clause column names are hardcoded string literals above, not user input
 	query := fmt.Sprintf("UPDATE threat_intel_settings SET %s WHERE id = 1", strings.Join(updates, ", "))
-	_, err := db.Exec(query, args...)
+	_, err := db.ExecContext(context.Background(), query, args...)
 	if err != nil {
 		return err
 	}
@@ -764,7 +764,7 @@ func (s *ThreatIntelService) ClearCache() error {
 	// Clear database cache
 	db := s.getDB()
 	if db != nil {
-		_, err := db.Exec("DELETE FROM threat_intel_cache")
+		_, err := db.ExecContext(context.Background(), "DELETE FROM threat_intel_cache")
 		if err != nil {
 			return err
 		}
@@ -920,7 +920,7 @@ func (s *ThreatIntelService) LoadCacheFromDatabase() int {
 		return 0
 	}
 
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT ip_address, abuseipdb_data, greynoise_data, otx_data,
 		       risk_score, risk_level, threat_summary, cached_at, expires_at,
 		       abuseipdb_queried, greynoise_queried, otx_queried

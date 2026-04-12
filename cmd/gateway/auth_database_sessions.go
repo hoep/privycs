@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 )
 
@@ -14,14 +16,16 @@ func (as *AuthService) CleanupExpiredSessions() error {
 		   OR refresh_expires_at < CURRENT_TIMESTAMP
 	`
 
-	result, err := as.getDB().Exec(query)
+	result, err := as.getDB().ExecContext(context.Background(), query)
 	if err != nil {
 		return fmt.Errorf("failed to cleanup expired sessions: %w", err)
 	}
 
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected > 0 {
-		fmt.Printf("Cleaned up %d expired sessions\n", rowsAffected)
+	rowsAffected, raErr := result.RowsAffected()
+	if raErr != nil {
+		log.Printf("[WARNING] Failed to get rows affected for session cleanup: %v", raErr)
+	} else if rowsAffected > 0 {
+		log.Printf("[INFO] Cleaned up %d expired sessions", rowsAffected)
 	}
 
 	return nil
@@ -36,7 +40,7 @@ func (as *AuthService) GetUserSessions(userID string) ([]map[string]interface{},
 		ORDER BY last_activity DESC
 	`
 
-	rows, err := as.getDB().Query(query, userID)
+	rows, err := as.getDB().QueryContext(context.Background(), query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user sessions: %w", err)
 	}
@@ -82,7 +86,7 @@ func (as *AuthService) UpdateSessionActivity(sessionID string) error {
 		WHERE (id::text = $1 OR session_token = $1) AND expires_at > CURRENT_TIMESTAMP
 	`
 
-	result, err := as.getDB().Exec(query, sessionID)
+	result, err := as.getDB().ExecContext(context.Background(), query, sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to update session activity: %w", err)
 	}

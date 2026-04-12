@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 )
@@ -26,7 +27,7 @@ func (s *OAuthProviderService) MigrateBrandCompliantProviders() error {
 	// Get all providers
 	db := s.connectionPool.GetDB()
 	query := `SELECT id, provider_type, icon_url, button_color FROM oauth_providers WHERE provider_type IN ('google', 'github', 'microsoft')`
-	rows, err := db.Query(query)
+	rows, err := db.QueryContext(context.Background(), query)
 	if err != nil {
 		return fmt.Errorf("failed to query providers: %w", err)
 	}
@@ -73,7 +74,7 @@ func (s *OAuthProviderService) MigrateBrandCompliantProviders() error {
 
 		if needsUpdate {
 			updateQuery := `UPDATE oauth_providers SET icon_url = $1, button_color = $2 WHERE id = $3`
-			_, err := db.Exec(updateQuery, brandData["icon_url"], brandData["button_color"], provider.id)
+			_, err := db.ExecContext(context.Background(), updateQuery, brandData["icon_url"], brandData["button_color"], provider.id)
 			if err != nil {
 				log.Printf("Failed to update provider %s (%s): %v", provider.id, provider.providerType, err)
 				continue

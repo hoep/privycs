@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -22,7 +23,7 @@ func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Reques
 		FROM ssl_dashboard
 	`
 
-	rows, err := h.getDB().Query(query)
+	rows, err := h.getDB().QueryContext(r.Context(), query)
 	if err != nil {
 		log.Printf("Error fetching SSL dashboard: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
@@ -112,7 +113,7 @@ func (h *SSLAPIHandler) GetHealthMetrics(w http.ResponseWriter, r *http.Request)
 		ORDER BY check_timestamp DESC
 	`
 
-	rows, err := h.getDB().Query(fmt.Sprintf(query, interval), domain)
+	rows, err := h.getDB().QueryContext(r.Context(), fmt.Sprintf(query, interval), domain)
 	if err != nil {
 		log.Printf("Error fetching health metrics: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
@@ -215,5 +216,5 @@ func (h *SSLAPIHandler) storeHealthMetric(domain, metricName string, metricValue
 		) VALUES ($1, $2, $3, $4, $5)
 	`
 
-	_, _ = h.getDB().Exec(query, configID, metricName, metricValue, metricUnit, metricStatus)
+	_, _ = h.getDB().ExecContext(context.Background(), query, configID, metricName, metricValue, metricUnit, metricStatus)
 }

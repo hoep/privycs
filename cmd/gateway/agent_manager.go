@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -124,7 +125,7 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 	db := g.dbManager.GetDB()
 
 	// Load all config modules with applied_state for this agent
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT module_name, applied_state
 		FROM agent_config_modules
 		WHERE agent_id = $1 AND applied_state IS NOT NULL`,
@@ -257,7 +258,7 @@ func (g *Gateway) GetConnectedAgents() []map[string]interface{} {
 
 		// Load DNS servers from agent_configurations table
 		var dnsIPv4Primary, dnsIPv4Secondary, dnsIPv6Primary, dnsIPv6Secondary sql.NullString
-		err := db.QueryRow(`
+		err := db.QueryRowContext(context.Background(), `
 			SELECT dns_ipv4_primary, dns_ipv4_secondary, dns_ipv6_primary, dns_ipv6_secondary
 			FROM agent_configurations
 			WHERE agent_id = $1`,

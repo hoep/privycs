@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"sync"
@@ -176,7 +177,7 @@ func (b *PeerEventBatcher) flushBatch(batch []*PeerActivityEventBatch) {
 		eventID := fmt.Sprintf("%s_%s_%d", event.EventType, event.InterfaceName, event.Timestamp.UnixNano())
 
 		// Insert event
-		_, err := eventStmt.Exec(
+		_, err := eventStmt.ExecContext(context.Background(),
 			eventID, peerID, event.PeerPublicKey, event.PeerEndpoint, event.AllowedIPs,
 			event.AgentID, event.InterfaceName, event.EventType, event.Timestamp,
 			event.LastHandshake, event.DisconnectReason,
@@ -188,7 +189,7 @@ func (b *PeerEventBatcher) flushBatch(batch []*PeerActivityEventBatch) {
 
 		// Update connection state
 		isConnected := (event.EventType == "connected")
-		_, err = stateStmt.Exec(
+		_, err = stateStmt.ExecContext(context.Background(),
 			event.PeerPublicKey, event.InterfaceName, isConnected,
 			event.PeerEndpoint, event.LastHandshake,
 		)

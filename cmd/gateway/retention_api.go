@@ -99,7 +99,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetRetentionPolicies(w http.ResponseWr
 			table_name ASC
 	`
 
-	rows, err := db.Query(query)
+	rows, err := db.QueryContext(r.Context(), query)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query retention policies: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve retention policies", nil)
@@ -167,7 +167,7 @@ func (h *RetentionPolicyAPIHandler) HandleUpdateRetentionPolicy(w http.ResponseW
 		RETURNING id, created_at, updated_at
 	`
 
-	err := db.QueryRow(query,
+	err := db.QueryRowContext(r.Context(), query,
 		policy.RetentionDays,
 		policy.Enabled,
 		policy.Description,
@@ -209,7 +209,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageUsage(w http.ResponseWriter,
 		LIMIT 50
 	`
 
-	rows, err := db.Query(query)
+	rows, err := db.QueryContext(r.Context(), query)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query storage usage: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve storage usage", nil)
@@ -252,7 +252,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 	// Get total database size
 	var totalSize string
 	var totalBytes int64
-	err := db.QueryRow(`SELECT pg_size_pretty(pg_database_size(current_database())), pg_database_size(current_database())`).Scan(&totalSize, &totalBytes)
+	err := db.QueryRowContext(r.Context(), `SELECT pg_size_pretty(pg_database_size(current_database())), pg_database_size(current_database())`).Scan(&totalSize, &totalBytes)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get database size: %v", err)
 	} else {
@@ -261,7 +261,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 	}
 
 	// Get table counts
-	err = db.QueryRow(`
+	err = db.QueryRowContext(r.Context(), `
 		SELECT
 			COUNT(*),
 			COUNT(*) FILTER (WHERE tablename LIKE '%_timeseries' OR tablename LIKE '%_1min' OR tablename LIKE '%_5min' OR tablename LIKE '%_hourly' OR tablename LIKE '%_daily')
@@ -273,7 +273,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 	}
 
 	// Get top 10 tables by size
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT
 			schemaname,
 			tablename,
@@ -301,7 +301,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 
 	// Get retention compliance
 	log.Printf("[DEBUG] Querying v_retention_policy_compliance view...")
-	complianceRows, err := db.Query(`
+	complianceRows, err := db.QueryContext(r.Context(), `
 		SELECT
 			table_name,
 			retention_days,

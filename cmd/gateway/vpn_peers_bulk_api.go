@@ -173,14 +173,19 @@ func (g *Gateway) validateInterfaceAccess(ctx interface{}, db interface{}, inter
 	var id int
 	dbConn, ok := db.(*interface{})
 	if !ok {
-		// Type conversion for proper SQL execution
+		// Type conversion for proper SQL execution with context propagation
 		type execer interface {
-			QueryRow(query string, args ...interface{}) interface {
+			QueryRowContext(ctx context.Context, query string, args ...interface{}) interface {
 				Scan(dest ...interface{}) error
 			}
 		}
 		if dbExec, ok := db.(execer); ok {
-			err := dbExec.QueryRow(query, interfaceID).Scan(&id)
+			// Extract context.Context from the interface{} parameter
+			queryCtx, ctxOk := ctx.(context.Context)
+			if !ctxOk {
+				queryCtx = context.Background()
+			}
+			err := dbExec.QueryRowContext(queryCtx, query, interfaceID).Scan(&id)
 			if err != nil {
 				return fmt.Errorf("interface not found (id=%d)", interfaceID)
 			}
@@ -333,7 +338,8 @@ func (g *Gateway) cleanupOverlayInterface(peerName string) {
 		return
 	}
 
-	result, err := db.Exec(`DELETE FROM wireguard_interfaces WHERE interface_name = $1 AND interface_role = 'overlay'`, peerName)
+	ctx := context.Background()
+	result, err := db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE interface_name = $1 AND interface_role = 'overlay'`, peerName)
 	if err != nil {
 		log.Printf("[BULK] Failed to delete overlay interface %s: %v", peerName, err)
 		return

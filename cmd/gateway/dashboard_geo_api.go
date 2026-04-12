@@ -42,7 +42,7 @@ func (g *Gateway) HandleDashboardGeo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Get agent IPs from DB
-	rows, err := db.Query(`SELECT agent_id, COALESCE(public_ipv4, ''), COALESCE(public_fqdn, '') FROM agent_configurations`)
+	rows, err := db.QueryContext(r.Context(), `SELECT agent_id, COALESCE(public_ipv4, ''), COALESCE(public_fqdn, '') FROM agent_configurations`)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query agents", err)
 		return

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -68,7 +69,7 @@ func (g *Gateway) logInterfaceControlEvent(interfaceID int, interfaceName, agent
 
 	commandJSON, _ := json.Marshal(commandSent)
 
-	_, err := g.dbManager.GetDB().Exec(`
+	_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
 		INSERT INTO interface_control_events (
 			event_id, interface_id, interface_name, agent_id, event_type,
 			user_email, success, error_message, command_sent
@@ -99,7 +100,7 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	var agentID, interfaceName string
 	var interfaceRole sql.NullString
 	var dbInterfaceID int
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
 		SELECT id, agent_id, interface_name, interface_role
 		FROM wireguard_interfaces
 		WHERE id = $1
@@ -302,7 +303,7 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	var agentID, interfaceName string
 	var interfaceRole sql.NullString
 	var dbInterfaceID int
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
 		SELECT id, agent_id, interface_name, interface_role
 		FROM wireguard_interfaces
 		WHERE id = $1
@@ -500,7 +501,7 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	var agentID, interfaceName string
 	var interfaceRole sql.NullString
 	var dbInterfaceID int
-	err := g.dbManager.GetDB().QueryRow(`
+	err := g.dbManager.GetDB().QueryRowContext(r.Context(), `
 		SELECT id, agent_id, interface_name, interface_role
 		FROM wireguard_interfaces
 		WHERE id = $1

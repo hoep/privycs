@@ -150,7 +150,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 				geo := NewGeoIPLookup()
 				info := geo.Lookup(ip)
 				if info != nil && info.CountryCode != "" {
-					_, _ = db.Exec(`UPDATE wireguard_peers SET country_code = $1 WHERE id = $2`, info.CountryCode, pid)
+					_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET country_code = $1 WHERE id = $2`, info.CountryCode, pid)
 				}
 			}(clientIP, peerID)
 		}

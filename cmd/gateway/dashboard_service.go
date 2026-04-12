@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 
@@ -71,7 +72,7 @@ func (g *Gateway) getConfiguredAgentsFromDB() []map[string]interface{} {
 		ORDER BY agent_id
 	`
 
-	rows, err := g.dbManager.GetDB().Query(query)
+	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query configured agents: %v", err)
 		return g.GetConnectedAgents()
@@ -185,7 +186,7 @@ func (g *Gateway) getAgentHealthStatus(agentID string) map[string]interface{} {
 	var unhealthyServices pq.StringArray
 	var timestamp interface{}
 
-	err := g.dbManager.GetDB().QueryRow(query, agentID).Scan(
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, agentID).Scan(
 		&healthyServices,
 		&totalServices,
 		&healthPercentage,
@@ -261,7 +262,7 @@ func (g *Gateway) GetNetworkInterfaces() []map[string]interface{} {
 		ORDER BY wi.id
 	`
 
-	rows, err := db.Query(query)
+	rows, err := db.QueryContext(context.Background(), query)
 	if err != nil {
 		log.Printf("Failed to query interfaces: %v", err)
 		return []map[string]interface{}{}

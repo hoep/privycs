@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 )
@@ -25,7 +26,7 @@ func ensureBackupMountSchema(db *sql.DB) {
 	}
 
 	for _, col := range columns {
-		_, err := db.Exec("ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS " + col.name + " " + col.def)
+		_, err := db.ExecContext(context.Background(), "ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS "+col.name+" "+col.def)
 		if err != nil {
 			log.Printf("[BackupMount] Failed to add column %s: %v", col.name, err)
 		}

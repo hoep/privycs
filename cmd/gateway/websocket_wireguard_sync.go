@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -66,7 +67,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	// Provider codes can be 2-4 letters (WS=Windscribe, MV=Mullvad, etc.)
 	// This catches overlay peer configs even if they were deleted from DB
 	var matchesOverlayPattern bool
-	err := db.QueryRow(`SELECT $1 ~ '^[A-Z]{2}-[A-Z]{2,4}-'`, payload.InterfaceName).Scan(&matchesOverlayPattern)
+	err := db.QueryRowContext(context.Background(), `SELECT $1 ~ '^[A-Z]{2}-[A-Z]{2,4}-'`, payload.InterfaceName).Scan(&matchesOverlayPattern)
 	if err == nil && matchesOverlayPattern {
 		log.Printf("[DEBUG] Skipping interface sync for %s - matches overlay peer naming pattern (XX-XXX-...)", payload.InterfaceName)
 		return nil
@@ -74,7 +75,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 
 	// Check 2: DB-based detection for peers with active namespace OR on overlay_providers interfaces
 	var isOverlayPeer bool
-	err = db.QueryRow(`
+	err = db.QueryRowContext(context.Background(), `
 		SELECT EXISTS(
 			SELECT 1 FROM wireguard_peers p
 			JOIN wireguard_interfaces i ON p.interface_id = i.id
@@ -101,7 +102,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	// Upsert interface with encrypted private key
 	log.Printf("[SYNC-DEBUG] Interface %s from %s: type=%q role=%q mode=%q", payload.InterfaceName, payload.AgentID, payload.InterfaceType, payload.InterfaceRole, payload.InterfaceMode)
 	var interfaceID int
-	err = tx.QueryRow(`
+	err = tx.QueryRowContext(context.Background(), `
 		INSERT INTO wireguard_interfaces (
 			agent_id, interface_name, interface_type, interface_role, interface_mode,
 			listen_port, private_key_encrypted, public_key, address, dns, mtu,
@@ -145,7 +146,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	}
 
 	// First, mark all existing peers as NOT in config file (will be updated if they appear in sync)
-	_, err = tx.Exec(`UPDATE wireguard_peers SET in_config_file = false WHERE interface_id = $1`, interfaceID)
+	_, err = tx.ExecContext(context.Background(), `UPDATE wireguard_peers SET in_config_file = false WHERE interface_id = $1`, interfaceID)
 	if err != nil {
 		return fmt.Errorf("failed to reset in_config_file flags: %w", err)
 	}
@@ -163,7 +164,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 			}
 		}
 
-		_, err = tx.Exec(`
+		_, err = tx.ExecContext(context.Background(), `
 			INSERT INTO wireguard_peers (
 				interface_id, public_key, peer_name, preshared_key_encrypted,
 				endpoint, allowed_ips, persistent_keepalive, peer_type,
@@ -204,7 +205,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	// for auto-discovered Site2Site peers whose keys were originally generated via the API.
 	crossRefCount := 0
 	for _, peer := range payload.Peers {
-		result, execErr := tx.Exec(`
+		result, execErr := tx.ExecContext(context.Background(), `
 			UPDATE wireguard_peers dst
 			SET private_key_encrypted = COALESCE(NULLIF(dst.private_key_encrypted, ''), src.private_key_encrypted),
 			    encryption_method = COALESCE(NULLIF(dst.encryption_method, ''), src.encryption_method),

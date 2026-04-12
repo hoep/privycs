@@ -1,30 +1,53 @@
 <template>
-  <div class="space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-      <div>
-        <h1 class="text-2xl font-bold text-text">Connect Clients</h1>
-        <p class="mt-1 text-sm text-text-secondary">Zero-touch VPN clients enrolled via Privycs Connect</p>
+  <div class="min-h-screen bg-surface-secondary">
+    <!-- Header (matches UnifiedConnectionsView pattern) -->
+    <div class="bg-surface border-b border-border">
+      <div class="max-w-7xl mx-auto px-6 py-6">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-primary-600 rounded-lg flex items-center justify-center">
+                <LinkIcon class="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 class="text-2xl font-semibold text-text">
+                  Connect Clients
+                </h1>
+                <p class="text-sm text-text-secondary">
+                  Zero-touch VPN clients enrolled via Privycs Connect
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center space-x-3">
+            <button
+              @click="refreshData"
+              :disabled="loading"
+              class="inline-flex items-center gap-2 rounded-lg bg-surface border border-border px-4 py-2 text-sm font-medium text-text hover:bg-surface-hover transition-colors"
+            >
+              <ArrowPathIcon :class="['h-4 w-4', loading && 'animate-spin']" />
+              Refresh
+            </button>
+            <div class="flex items-center space-x-2 text-sm text-text-secondary">
+              <div class="w-2 h-2 bg-success-500 rounded-full animate-pulse"></div>
+              <span>Live</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <button
-        @click="refreshData"
-        :disabled="loading"
-        class="inline-flex items-center gap-2 rounded-lg bg-surface border border-border px-4 py-2 text-sm font-medium text-text hover:bg-surface-hover transition-colors"
-      >
-        <ArrowPathIcon :class="['h-4 w-4', loading && 'animate-spin']" />
-        Refresh
-      </button>
     </div>
 
-    <!-- Connect Clients Tab (reuse existing component) -->
-    <ConnectClientsTab
-      :peers="connectPeers"
-      :interfaces="interfaces"
-      :loading="loading"
-      :gateway-url="gatewayUrl"
-      :geo-data-cache="geoDataCache"
-      :geolocation-available="geolocationAvailable"
-    />
+    <div class="max-w-7xl mx-auto px-6 py-8">
+      <!-- Connect Clients Tab (includes its own stats cards) -->
+      <ConnectClientsTab
+        :peers="connectPeers"
+        :interfaces="interfaces"
+        :loading="loading"
+        :gateway-url="gatewayUrl"
+        :geo-data-cache="geoDataCache"
+        :geolocation-available="geolocationAvailable"
+      />
+    </div>
 
     <!-- Geolocation Tooltip -->
     <GeolocationTooltip
@@ -37,7 +60,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { ArrowPathIcon } from '@heroicons/vue/24/outline'
+import { ArrowPathIcon, LinkIcon } from '@heroicons/vue/24/outline'
 import ConnectClientsTab from '@/components/peers/ConnectClientsTab.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
 import { useGeolocation } from '@/composables/useGeolocation'

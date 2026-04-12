@@ -1050,7 +1050,7 @@ func (g *Gateway) handleDomainRoutingLearnedIPs(agent *AgentConnection, msg Gate
 		// currently in the ipset (e.g. after restart when ipsets are still filling up).
 		// Uses jsonb set-union: existing IPs + new IPs, deduplicated.
 		ipsJSON, _ := json.Marshal(ips)
-		_, err := db.Exec(`
+		_, err := db.ExecContext(context.Background(), `
 			UPDATE domain_routing_groups
 			SET learned_ips = (
 				SELECT jsonb_agg(DISTINCT val)

@@ -94,7 +94,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderPeers(w http.Response
 
 	query += " ORDER BY provider_country_code, peer_name"
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(r.Context(), query, args...)
 	if err != nil {
 		logger.Error("Failed to list provider peers: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list provider peers", nil)
@@ -181,7 +181,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleGetProviderPeer(w http.ResponseWr
 	var lastHealthCheck, lastHandshake sql.NullTime
 	var isConnected sql.NullBool
 
-	err = db.QueryRow(`
+	err = db.QueryRowContext(r.Context(), `
 		SELECT
 			id, peer_name, public_key, endpoint, allowed_ips,
 			network_namespace, provider_country_code, provider_city,
@@ -256,7 +256,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleActivateProviderPeer(w http.Respo
 	// Get interface_id for the peer
 	db := api.getDB()
 	var interfaceID int
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT interface_id FROM overlay_provider_peers WHERE id = $1
 	`, req.PeerID).Scan(&interfaceID)
 
@@ -302,7 +302,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeactivateProviderPeer(w http.Res
 	// Get interface_id for the peer
 	db := api.getDB()
 	var interfaceID int
-	err = db.QueryRow(`
+	err = db.QueryRowContext(r.Context(), `
 		SELECT interface_id FROM wireguard_peers WHERE id = $1
 	`, peerID).Scan(&interfaceID)
 
@@ -325,7 +325,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeactivateProviderPeer(w http.Res
 	}
 
 	// Update health status
-	_, _ = db.Exec(`
+	_, _ = db.ExecContext(r.Context(), `
 		UPDATE wireguard_peers SET health_status = 'offline', last_health_check = NOW() WHERE id = $1
 	`, peerID)
 
@@ -366,7 +366,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleUpdateProviderPeer(w http.Respons
 	db := api.getDB()
 
 	// Update the peer metadata
-	_, err = db.Exec(`
+	_, err = db.ExecContext(r.Context(), `
 		UPDATE wireguard_peers SET
 			provider_country_code = COALESCE(NULLIF($1, ''), provider_country_code),
 			provider_city = COALESCE(NULLIF($2, ''), provider_city),
@@ -410,7 +410,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSelectBestProvider(w http.Respons
 
 	// Use the database function to get the best provider
 	var peerID sql.NullInt64
-	err := db.QueryRow(`SELECT get_best_provider_peer($1, $2, $3)`,
+	err := db.QueryRowContext(r.Context(), `SELECT get_best_provider_peer($1, $2, $3)`,
 		req.ProviderInterfaceID, req.Policy, req.CountryCode).Scan(&peerID)
 
 	if err != nil {
@@ -431,7 +431,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSelectBestProvider(w http.Respons
 	var lastHealthCheck, lastHandshake sql.NullTime
 	var isConnected sql.NullBool
 
-	err = db.QueryRow(`
+	err = db.QueryRowContext(r.Context(), `
 		SELECT
 			id, peer_name, public_key, endpoint, allowed_ips,
 			network_namespace, provider_country_code, provider_city,
@@ -520,7 +520,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 	// Get exit peer details for history logging
 	var exitPeerName, exitEndpoint, exitCountry string
 	var exitLatency sql.NullFloat64
-	_ = db.QueryRow(`
+	_ = db.QueryRowContext(r.Context(), `
 		SELECT peer_name, COALESCE(endpoint, ''), COALESCE(provider_country_code, country_code, ''), latency_ms
 		FROM wireguard_peers WHERE id = $1
 	`, req.RoutingProviderPeerID).Scan(&exitPeerName, &exitEndpoint, &exitCountry, &exitLatency)
@@ -528,7 +528,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 	// Upsert the routing rule
 	var ruleID int
 	if req.PeerID != nil {
-		err := db.QueryRow(`
+		err := db.QueryRowContext(r.Context(), `
 			INSERT INTO peer_routing_rules (server_interface_id, peer_id, routing_provider_peer_id, routing_policy, priority, enabled)
 			VALUES ($1, $2, $3, $4, $5, true)
 			ON CONFLICT (server_interface_id, peer_id) WHERE peer_id IS NOT NULL AND enabled = true
@@ -543,19 +543,19 @@ func (api *SimplifiedOverlayProviderAPI) HandleSetRoutingRule(w http.ResponseWri
 
 		// Log client assignment to history
 		var clientPeerName string
-		_ = db.QueryRow(`SELECT peer_name FROM wireguard_peers WHERE id = $1`, *req.PeerID).Scan(&clientPeerName)
+		_ = db.QueryRowContext(r.Context(), `SELECT peer_name FROM wireguard_peers WHERE id = $1`, *req.PeerID).Scan(&clientPeerName)
 
 		var latencyVal interface{} = nil
 		if exitLatency.Valid {
 			latencyVal = exitLatency.Float64
 		}
-		_, _ = db.Exec(`
+		_, _ = db.ExecContext(r.Context(), `
 			INSERT INTO overlay_endpoint_history
 			(event_type, peer_id, peer_name, exit_peer_id, exit_peer_name, exit_endpoint, exit_country, routing_policy, latency_ms, trigger_reason)
 			VALUES ('client_assignment', $1, $2, $3, $4, $5, $6, $7, $8, 'manual')
 		`, *req.PeerID, clientPeerName, req.RoutingProviderPeerID, exitPeerName, exitEndpoint, exitCountry, req.RoutingPolicy, latencyVal)
 	} else {
-		err := db.QueryRow(`
+		err := db.QueryRowContext(r.Context(), `
 			INSERT INTO peer_routing_rules (server_interface_id, peer_country_code, routing_provider_peer_id, routing_policy, priority, enabled)
 			VALUES ($1, $2, $3, $4, $5, true)
 			ON CONFLICT (server_interface_id, peer_country_code) WHERE peer_country_code IS NOT NULL AND enabled = true
@@ -595,7 +595,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleGetRoutingRules(w http.ResponseWr
 
 	db := api.getDB()
 
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		SELECT
 			prr.id, prr.server_interface_id, prr.peer_id, prr.peer_country_code,
 			prr.routing_provider_peer_id, prr.routing_policy, prr.priority, prr.enabled,
@@ -689,7 +689,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleDeleteRoutingRule(w http.Response
 
 	db := api.getDB()
 
-	result, err := db.Exec(`DELETE FROM peer_routing_rules WHERE id = $1`, ruleID)
+	result, err := db.ExecContext(r.Context(), `DELETE FROM peer_routing_rules WHERE id = $1`, ruleID)
 	if err != nil {
 		logger.Error("Failed to delete routing rule: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete routing rule", nil)
@@ -728,7 +728,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleHealthCheckProviderPeer(w http.Re
 	// Note: Actual namespace status is queried via agent during activation
 	var namespace sql.NullString
 	var currentHealthStatus sql.NullString
-	err = db.QueryRow(`
+	err = db.QueryRowContext(r.Context(), `
 		SELECT network_namespace, health_status FROM wireguard_peers WHERE id = $1
 	`, peerID).Scan(&namespace, &currentHealthStatus)
 
@@ -757,7 +757,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleHealthCheckProviderPeer(w http.Re
 	}
 
 	// Update health status in database
-	_, _ = db.Exec(`
+	_, _ = db.ExecContext(r.Context(), `
 		UPDATE wireguard_peers SET last_health_check = NOW() WHERE id = $1
 	`, peerID)
 
@@ -778,7 +778,7 @@ func (api *SimplifiedOverlayProviderAPI) HandleListProviderInterfaces(w http.Res
 	db := api.getDB()
 
 	// Multi-protocol query: WireGuard, OpenVPN, and IPSec overlay provider interfaces
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(r.Context(), `
 		-- WireGuard overlay provider interfaces
 		SELECT
 			i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role,

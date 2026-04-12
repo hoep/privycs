@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"database/sql"
 	"fmt"
@@ -26,7 +27,7 @@ func (s *EmailService) GetSMTPConfigurations() ([]*SMTPConfiguration, error) {
 		ORDER BY is_default DESC, name
 	`
 
-	rows, err := db.Query(query)
+	rows, err := db.QueryContext(context.Background(), query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query SMTP configurations: %w", err)
 	}
@@ -100,7 +101,7 @@ func (s *EmailService) GetSMTPConfiguration(configID string) (*SMTPConfiguration
 	var lastTestedAt sql.NullTime
 	var testStatus sql.NullString
 
-	err := db.QueryRow(query, configID).Scan(
+	err := db.QueryRowContext(context.Background(), query, configID).Scan(
 		&config.ID, &config.Name, &config.SMTPHost, &config.SMTPPort,
 		&config.SecurityType, &config.Username, &passwordEncrypted,
 		&encryptionKeyID, &config.FromEmail, &config.FromName,
@@ -201,7 +202,7 @@ func (s *EmailService) CreateSMTPConfiguration(config *SMTPConfiguration, create
 		)
 	`
 
-	_, err := db.Exec(query,
+	_, err := db.ExecContext(context.Background(), query,
 		config.ID, config.Name, config.SMTPHost, config.SMTPPort,
 		config.SecurityType, config.Username, encryptedPassword, keyID,
 		config.FromEmail, config.FromName, config.ReplyToEmail,
@@ -277,7 +278,7 @@ func (s *EmailService) UpdateSMTPConfiguration(configID string, updates *SMTPCon
 		}
 	}
 
-	result, err := db.Exec(query, args...)
+	result, err := db.ExecContext(context.Background(), query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to update SMTP configuration: %w", err)
 	}
@@ -301,7 +302,7 @@ func (s *EmailService) DeleteSMTPConfiguration(configID string) error {
 
 	// Check if configuration is in use
 	var queueCount int
-	err := db.QueryRow("SELECT COUNT(*) FROM email_queue WHERE smtp_config_id = $1 AND status IN ('pending', 'sending')", configID).Scan(&queueCount)
+	err := db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM email_queue WHERE smtp_config_id = $1 AND status IN ('pending', 'sending')", configID).Scan(&queueCount)
 	if err != nil {
 		return fmt.Errorf("failed to check SMTP configuration usage: %w", err)
 	}
@@ -311,7 +312,7 @@ func (s *EmailService) DeleteSMTPConfiguration(configID string) error {
 	}
 
 	// Delete configuration
-	result, err := db.Exec("DELETE FROM smtp_configurations WHERE id = $1", configID)
+	result, err := db.ExecContext(context.Background(), "DELETE FROM smtp_configurations WHERE id = $1", configID)
 	if err != nil {
 		return fmt.Errorf("failed to delete SMTP configuration: %w", err)
 	}
@@ -351,7 +352,7 @@ func (s *EmailService) TestSMTPConfiguration(configID string) error {
 		testErrorMessage = ""
 	}
 
-	_, updateErr := db.Exec(
+	_, updateErr := db.ExecContext(context.Background(),
 		"UPDATE smtp_configurations SET last_tested_at = $1, test_status = $2, test_error_message = $3 WHERE id = $4",
 		time.Now(), testStatus, testErrorMessage, configID,
 	)

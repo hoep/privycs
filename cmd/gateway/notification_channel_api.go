@@ -20,7 +20,7 @@ func (g *Gateway) HandleGetTelegramConfig(w http.ResponseWriter, r *http.Request
 	var chatID sql.NullString
 	var notifJSON []byte
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT COALESCE(telegram_enabled, false), telegram_chat_id, telegram_notifications
 		FROM user_settings WHERE user_id = $1`, claims.UserID).Scan(&enabled, &chatID, &notifJSON)
 	if err != nil && err != sql.ErrNoRows {
@@ -77,7 +77,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 
 	// Upsert
 	if tokenEnc != nil {
-		_, err := db.Exec(`
+		_, err := db.ExecContext(r.Context(), `
 			INSERT INTO user_settings (user_id, telegram_enabled, telegram_chat_id, telegram_bot_token_encrypted, telegram_notifications)
 			VALUES ($1, $2, $3, $4, $5)
 			ON CONFLICT (user_id) DO UPDATE SET
@@ -89,7 +89,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	} else {
-		_, err := db.Exec(`
+		_, err := db.ExecContext(r.Context(), `
 			INSERT INTO user_settings (user_id, telegram_enabled, telegram_chat_id, telegram_notifications)
 			VALUES ($1, $2, $3, $4)
 			ON CONFLICT (user_id) DO UPDATE SET
@@ -171,7 +171,7 @@ func (g *Gateway) HandleGetWebhookConfig(w http.ResponseWriter, r *http.Request)
 	var webhookURL, secret sql.NullString
 	var notifJSON []byte
 
-	err := db.QueryRow(`
+	err := db.QueryRowContext(r.Context(), `
 		SELECT COALESCE(webhook_enabled, false), webhook_url, webhook_secret, webhook_notifications
 		FROM user_settings WHERE user_id = $1`, claims.UserID).Scan(&enabled, &webhookURL, &secret, &notifJSON)
 	if err != nil && err != sql.ErrNoRows {
@@ -218,7 +218,7 @@ func (g *Gateway) HandleSaveWebhookConfig(w http.ResponseWriter, r *http.Request
 	db := g.connectionPool.GetDB()
 	notifJSON, _ := json.Marshal(req.Notifications)
 
-	_, err := db.Exec(`
+	_, err := db.ExecContext(r.Context(), `
 		INSERT INTO user_settings (user_id, webhook_enabled, webhook_url, webhook_secret, webhook_notifications)
 		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (user_id) DO UPDATE SET

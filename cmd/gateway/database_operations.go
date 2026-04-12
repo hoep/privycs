@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -276,7 +277,7 @@ func (dm *DatabaseManager) GetVPNProviderPeerStats() (*VPNProviderPeerStats, err
 	`
 
 	var stats VPNProviderPeerStats
-	err := dm.connectionPool.GetDB().QueryRow(query).Scan(
+	err := dm.connectionPool.GetDB().QueryRowContext(context.Background(), query).Scan(
 		&stats.Connected,
 		&stats.Healthy,
 	)

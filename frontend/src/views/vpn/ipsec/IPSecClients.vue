@@ -375,7 +375,7 @@
               <thead class="bg-surface-secondary">
                 <tr>
                   <th class="px-3 py-3 text-center w-10">
-                    <input type="checkbox" :checked="allClientsSelected" @change="toggleSelectAllClients" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                    <input type="checkbox" :checked="allClientsSelected" @change="toggleSelectAllClients" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                   </th>
                   <th class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                     <button @click="sortByColumn('connection_name')" class="group inline-flex">
@@ -421,7 +421,7 @@
               <tbody class="bg-surface divide-y divide-border">
                 <tr v-for="conn in paginatedClients" :key="conn.id" class="hover:bg-surface-hover transition-colors" :class="isClientSelected(conn) ? 'bg-primary-50 dark:bg-primary-900/20' : ''">
                   <td class="px-3 py-3 text-center w-10">
-                    <input type="checkbox" :checked="isClientSelected(conn)" @change="toggleClientSelection(conn)" class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500" />
+                    <input type="checkbox" :checked="isClientSelected(conn)" @change="toggleClientSelection(conn)" class="absolute left-4 top-1/2 -mt-2 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-600 dark:border-border dark:bg-surface dark:ring-offset-surface" />
                   </td>
                   <!-- Client Name with Avatar -->
                   <td class="px-6 py-4 whitespace-nowrap">

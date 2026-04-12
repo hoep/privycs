@@ -160,7 +160,7 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 		WHERE agent_id = $1
 	`
 
-	err := g.dbManager.GetDB().QueryRow(query, agent.ID).Scan(
+	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, agent.ID).Scan(
 		&metricsInterval,
 		&vpnMonitorInterval,
 		&crowdsecInterval,
@@ -228,7 +228,7 @@ func (g *Gateway) getDNSNetworksForAgent(agentID string) []string {
 
 	// Read existing DNS server configuration from agent_configurations
 	var dnsPrimary, dnsSecondary sql.NullString
-	err := db.QueryRow(`
+	err := db.QueryRowContext(context.Background(), `
 		SELECT dns_ipv4_primary, dns_ipv4_secondary
 		FROM agent_configurations
 		WHERE agent_id = $1
@@ -307,7 +307,7 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 
 	// Query all VPN exit points (overlay_providers) for this agent
 	// COALESCE on overlay_autostart: NULL or false in legacy data defaults to true for VPN exits
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT p.id, p.peer_name, p.interface_id, COALESCE(p.overlay_autostart, true),
 		       p.public_key, p.endpoint, p.allowed_ips, p.persistent_keepalive,
 		       p.preshared_key_encrypted, p.private_key_encrypted,
@@ -440,7 +440,7 @@ func (g *Gateway) sendOpenVPNOverlayExitsToAgent(agent *AgentConnection) {
 	}
 
 	// Query all OpenVPN overlay exits for this agent (via provider)
-	rows, err := db.Query(`
+	rows, err := db.QueryContext(context.Background(), `
 		SELECT e.id, e.exit_name, e.provider_id, e.autostart, e.config_hash,
 		       p.use_dco
 		FROM openvpn_overlay_exits e

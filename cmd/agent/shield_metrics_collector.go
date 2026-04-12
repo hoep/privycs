@@ -707,10 +707,12 @@ func (c *ShieldMetricsCollector) derivePeerName(publicKey, allowedIPs string) st
 	return "unknown-peer"
 }
 
-// determineConnectionStatus determines if peer connection is active
+// determineConnectionStatus determines if peer connection is active.
+// Returns values matching the DB check constraint valid_connection_status:
+// 'active', 'disconnected', 'degraded'
 func (c *ShieldMetricsCollector) determineConnectionStatus(peer ShieldPeerData) string {
 	if peer.LatestHandshake.IsZero() {
-		return "inactive"
+		return "disconnected"
 	}
 
 	// Consider active if handshake within last 3 minutes
@@ -719,7 +721,7 @@ func (c *ShieldMetricsCollector) determineConnectionStatus(peer ShieldPeerData) 
 		return "active"
 	}
 
-	return "stale"
+	return "degraded"
 }
 
 // ============================================================================

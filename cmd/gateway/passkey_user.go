@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -37,7 +38,7 @@ func (ps *PasskeyService) ListUserPasskeys(userID string) ([]PasskeyCredential, 
 		ORDER BY created_at DESC
 	`
 
-	rows, err := ps.gateway.connectionPool.GetDB().Query(query, userID)
+	rows, err := ps.gateway.connectionPool.GetDB().QueryContext(context.Background(), query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query user passkeys: %w", err)
 	}
@@ -81,7 +82,7 @@ func (ps *PasskeyService) ListUserPasskeys(userID string) ([]PasskeyCredential, 
 func (ps *PasskeyService) DeletePasskey(userID, passkeyID string) error {
 	query := `DELETE FROM user_passkeys WHERE id = $1 AND user_id = $2`
 
-	result, err := ps.gateway.connectionPool.GetDB().Exec(query, passkeyID, userID)
+	result, err := ps.gateway.connectionPool.GetDB().ExecContext(context.Background(), query, passkeyID, userID)
 	if err != nil {
 		return fmt.Errorf("failed to delete passkey: %w", err)
 	}
@@ -98,7 +99,7 @@ func (ps *PasskeyService) DeletePasskey(userID, passkeyID string) error {
 	// Check if user has any remaining passkeys
 	var count int
 	countQuery := `SELECT COUNT(*) FROM user_passkeys WHERE user_id = $1`
-	err = ps.gateway.connectionPool.GetDB().QueryRow(countQuery, userID).Scan(&count)
+	err = ps.gateway.connectionPool.GetDB().QueryRowContext(context.Background(), countQuery, userID).Scan(&count)
 	if err != nil {
 		log.Printf("WARNING: Failed to check remaining passkeys: %v", err)
 	} else if count == 0 {
@@ -116,7 +117,7 @@ func (ps *PasskeyService) DeletePasskey(userID, passkeyID string) error {
 func (ps *PasskeyService) updateUserPasskeyEnabled(userID string, enabled bool) error {
 	query := `UPDATE users SET passkey_enabled = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2`
 
-	_, err := ps.gateway.connectionPool.GetDB().Exec(query, enabled, userID)
+	_, err := ps.gateway.connectionPool.GetDB().ExecContext(context.Background(), query, enabled, userID)
 	if err != nil {
 		return fmt.Errorf("failed to update user passkey enabled: %w", err)
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -20,7 +21,7 @@ func (r *CrowdSecRepository) MarkExpiredDecisionsInactive(agentID string) (int, 
 		AND expires_at IS NOT NULL
 		AND expires_at < NOW()`
 
-	result, err := r.getDB().Exec(query, agentID)
+	result, err := r.getDB().ExecContext(context.Background(), query, agentID)
 	if err != nil {
 		return 0, fmt.Errorf("failed to mark expired decisions inactive: %w", err)
 	}
@@ -47,7 +48,7 @@ func (r *CrowdSecRepository) GetUnsynchronizedSuricataBans(agentID string) ([]*C
 		ORDER BY created_at DESC
 		LIMIT 500`
 
-	rows, err := r.getDB().Query(query, agentID)
+	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get unsynchronized suricata bans: %w", err)
 	}
@@ -98,7 +99,7 @@ func (r *CrowdSecRepository) MarkUnsynchronizedSuricataBansInactive(agentID stri
 		AND is_active = true
 		AND (decision_id IS NULL OR decision_id = '')`
 
-	result, err := r.getDB().Exec(query, agentID)
+	result, err := r.getDB().ExecContext(context.Background(), query, agentID)
 	if err != nil {
 		return 0, fmt.Errorf("failed to mark unsynchronized suricata bans inactive: %w", err)
 	}
@@ -124,7 +125,7 @@ func (r *CrowdSecRepository) MarkOrphanedDecisionsInactive(agentID string, activ
 			AND is_active = true
 			AND origin NOT IN ('manual', 'cscli', 'suricata', 'test')`
 
-		result, err := r.getDB().Exec(query, agentID)
+		result, err := r.getDB().ExecContext(context.Background(), query, agentID)
 		if err != nil {
 			return 0, fmt.Errorf("failed to mark all crowdsec decisions inactive: %w", err)
 		}
@@ -153,7 +154,7 @@ func (r *CrowdSecRepository) MarkOrphanedDecisionsInactive(agentID string, activ
 		AND origin NOT IN ('manual', 'cscli', 'suricata', 'test')
 		AND host(ip_address) != ALL($2)`
 
-	result, err := r.getDB().Exec(query, agentID, pq.Array(ipList))
+	result, err := r.getDB().ExecContext(context.Background(), query, agentID, pq.Array(ipList))
 	if err != nil {
 		return 0, fmt.Errorf("failed to mark orphaned decisions inactive: %w", err)
 	}

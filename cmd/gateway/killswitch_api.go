@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -124,7 +125,7 @@ func (h *KillSwitchHandler) HandleGetKillSwitchStatus(w http.ResponseWriter, r *
 	}
 
 	var killSwitch bool
-	err := db.QueryRow("SELECT COALESCE(kill_switch, false) FROM user_settings WHERE user_id = $1", userID).Scan(&killSwitch)
+	err := db.QueryRowContext(r.Context(), "SELECT COALESCE(kill_switch, false) FROM user_settings WHERE user_id = $1", userID).Scan(&killSwitch)
 	if err != nil {
 		// User settings might not exist yet, default to false
 		killSwitch = false
@@ -147,7 +148,7 @@ func (h *KillSwitchHandler) updateKillSwitchSetting(userID string, enabled bool)
 		return
 	}
 
-	_, err := db.Exec(
+	_, err := db.ExecContext(context.Background(),
 		"UPDATE user_settings SET kill_switch = $1, updated_at = NOW() WHERE user_id = $2",
 		enabled, userID,
 	)

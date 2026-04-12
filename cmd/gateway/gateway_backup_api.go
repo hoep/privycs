@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -233,7 +234,7 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 func (h *GatewayBackupHandler) getActiveBackupDir() string {
 	db := h.gateway.connectionPool.GetDB()
 	var loc string
-	err := db.QueryRow("SELECT COALESCE(backup_location, '/var/backups/privycs') FROM server_settings WHERE id = 1").Scan(&loc)
+	err := db.QueryRowContext(context.Background(), "SELECT COALESCE(backup_location, '/var/backups/privycs') FROM server_settings WHERE id = 1").Scan(&loc)
 	if err != nil || loc == "" {
 		return gatewayBackupDir
 	}

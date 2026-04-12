@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -99,7 +100,7 @@ func parseAgentLogRow(rows *sql.Rows) (AgentLogEntry, error) {
 
 // queryAndParseAgentLogs executes the query and parses all log rows
 func queryAndParseAgentLogs(db *sql.DB, query string, args []interface{}) ([]AgentLogEntry, error) {
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}
