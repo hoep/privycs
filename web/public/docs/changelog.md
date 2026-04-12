@@ -4,7 +4,43 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.81 (2026-04-12) -- Current Release
+## v0.8.1.83 (2026-04-12) -- Current Release
+
+### IPv6 Overlay Exit Routing (all platforms)
+- VPN overlay clients now route IPv6 traffic through VPN exit points, matching existing IPv4 overlay routing. Previously only IPv4 was routed through exits; IPv6 was either dropped or went direct.
+- New per-client IPv6 source routing rules (`ip -6 rule from fd43:43:45::X lookup overlay_client_N`) created automatically alongside IPv4 rules during overlay client routing setup.
+- IPv6 default routes in overlay routing tables now use the namespace-side veth link-local address as gateway (`default via fe80::X dev v0-N`). Without a gateway, the kernel attempted NDP neighbor solicitation for internet destinations which never resolved.
+- IPv6 forwarding enabled in all overlay exit namespaces (`sysctl net.ipv6.conf.all.forwarding=1`).
+- IPv6 NAT MASQUERADE added in all overlay exit namespaces (`ip6tables -t nat -A POSTROUTING -o <exit-interface> -j MASQUERADE`) alongside existing IPv4 MASQUERADE.
+- IPv6 FORWARD ACCEPT rules added in exit namespaces for forwarded traffic.
+- IPv6 return routes added in all exit namespaces for VPN client subnets (e.g., `fd43:43:45::/64 via <host-link-local> dev v1-N`). Without these, reply packets from the internet were routed back through the WG exit (default route) instead of through the veth to the host and back to the client.
+- IPv6 FORWARD rules added on host for traffic between WireGuard client interfaces (wgShield*, wgMobile*) and overlay veth interfaces (v0-*).
+- All IPv6 configuration persists across server reboots via the overlay reboot recovery mechanism (`ensureEndpointRouteForRunningNamespace` → `ensureNamespaceIPv6Routing`).
+- Helper functions: `getClientSubnetIPv6()`, `isIPv6()`, `determineIPFlag()`, `getVethLinkLocalIPv6()`, `getNamespaceVethLinkLocalIPv6()`, `getNamespaceVethLinkLocalIPv6ForExit()`, `getVPNIPv6Subnets()`, `getWireGuardClientInterfaces()`.
+- `extractClientIPFromNetwork()` now accepts IPv6 addresses via `net.ParseIP()` instead of IPv4-only dot counting.
+- `addSingleNamespaceRoute()` detects IP family and uses `ip -6` for IPv6 subnets.
+- Existing `addClientRoutingRuleIPv6()` and `setupClientRoutingTableIPv6()` functions (previously unused) are now called during overlay client routing setup.
+
+### Server: IPv6 NAT and Config Generator Fixes
+- Fixed `getFirstIPv6Subnet()` returning raw host address instead of network address for MASQUERADE rules.
+- Fixed `getFirstSubnet()` widening `/32` to `/24` for NAT MASQUERADE so client subnets are covered.
+- Fixed `ensureVIPSubnetMasquerade()` creating MASQUERADE rules without `-o eth0`, causing NAT on the VPN interface itself. Added `detectExternalInterface()` to read default route.
+- Deleted stale `tun0`/`tun1` fragmentation metrics from all timeseries tables.
+
+### Desktop Client Improvements
+- Config editor: "Edit Config" button opens modal textarea for raw protocol config editing. Save disconnects, applies changes, and reconnects automatically.
+- Window height increased from 720 to 820px (min 700) to accommodate the config editor button.
+- System tray menu updates now only trigger on connection state change instead of every 2 seconds. Fixes intermittent right-click menu not appearing on Windows and Linux caused by concurrent Hide/Show calls during menu display.
+- WireGuard `wg-quick` path fix: config copied to `/etc/wireguard/` via `sudo tee`.
+- Interface name collision fix: CRC32 hash suffix when truncating to 15 chars (IFNAMSIZ).
+- Endpoint bypass routes injected automatically for both IPv4 and IPv6 (reverse DNS lookup for dual-stack).
+- 120-second timeout for `wg-quick up` with large AllowedIPs configs.
+- Kill switch cleanup on app start, wildcard interface matching, DHCP/local network allowance.
+- Automatic sudoers installation via pkexec on first launch (Linux).
+
+---
+
+## v0.8.1.81 (2026-04-12)
 
 ### Desktop Client: Connection Reliability and Config Editor
 - Added in-app config editor: "Edit Config" button on the connection view opens a modal with the raw WireGuard/OpenVPN/IPSec config in a monospace textarea. Save disconnects, applies the new config, and reconnects automatically.

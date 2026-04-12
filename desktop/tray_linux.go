@@ -42,8 +42,9 @@ func (a *App) onTrayReady() {
 	systray.AddSeparator()
 	mQuit := systray.AddMenuItem("Quit", "Quit Privycs VPN")
 
-	// Must hold RLock when reading a.connected to avoid data races
+	// Only update menu when state CHANGES to avoid interfering with menu display
 	ticker := time.NewTicker(2 * time.Second)
+	lastConnected := false
 	go func() {
 		for {
 			select {
@@ -51,14 +52,17 @@ func (a *App) onTrayReady() {
 				a.mu.RLock()
 				connected := a.connected
 				a.mu.RUnlock()
-				if connected {
-					mConnect.Hide()
-					mDisconnect.Show()
-					systray.SetTooltip("Privycs VPN - Connected")
-				} else {
-					mConnect.Show()
-					mDisconnect.Hide()
-					systray.SetTooltip("Privycs VPN - Disconnected")
+				if connected != lastConnected {
+					lastConnected = connected
+					if connected {
+						mConnect.Hide()
+						mDisconnect.Show()
+						systray.SetTooltip("Privycs VPN - Connected")
+					} else {
+						mConnect.Show()
+						mDisconnect.Hide()
+						systray.SetTooltip("Privycs VPN - Disconnected")
+					}
 				}
 			case <-a.stopStats:
 				ticker.Stop()

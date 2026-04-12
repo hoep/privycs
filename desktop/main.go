@@ -20,9 +20,9 @@ func main() {
 	err := wails.Run(&options.App{
 		Title:     "Privycs VPN",
 		Width:     420,
-		Height:    720,
+		Height:    820,
 		MinWidth:  380,
-		MinHeight: 600,
+		MinHeight: 700,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},

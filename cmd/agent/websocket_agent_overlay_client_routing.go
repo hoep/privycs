@@ -107,15 +107,31 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to get veth gateway IP: %v", err)}
 	}
 
-	// Step 3: Create routing table for this client
+	// Step 3: Create routing table for this client (IPv4)
 	tableNum := overlayClientTableBase + clientPeerIDInt
 	if err := w.setupClientRoutingTable(tableNum, vethGatewayIP, exitPeerIDInt); err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to setup routing table: %v", err)}
 	}
 
-	// Step 4: Add ip rule to use the routing table for this client's traffic
+	// Step 3a: Add IPv6 default route to the same routing table
+	if err := w.setupClientRoutingTableIPv6(tableNum, vethGatewayIP, exitPeerIDInt); err != nil {
+		logger.Warning("Failed to setup IPv6 routing table %d: %v (non-fatal)", tableNum, err)
+	}
+
+	// Step 4: Add ip rule to use the routing table for this client's traffic (IPv4)
 	if err := w.addClientRoutingRule(clientWGIP, tableNum); err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to add routing rule: %v", err)}
+	}
+
+	// Step 4a: Add IPv6 routing rule if client has an IPv6 address.
+	// Extract from WireGuard peer allowed_ips (e.g. "10.100.113.6/32, fd43:43:45::6/128")
+	clientIPv6 := w.getClientIPv6FromPeer(clientInterface, clientWGIP)
+	if clientIPv6 != "" {
+		if err := w.addClientRoutingRuleIPv6(clientIPv6, tableNum); err != nil {
+			logger.Warning("Failed to add IPv6 routing rule for %s: %v (non-fatal)", clientIPv6, err)
+		} else {
+			logger.Info("Added IPv6 routing rule for %s -> table %d", clientIPv6, tableNum)
+		}
 	}
 
 	// Step 5: Ensure NAT MASQUERADE is set up in exit namespace for return traffic
@@ -124,7 +140,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 		// Non-fatal - might already be set up
 	}
 
-	// Step 6: Add return route in namespace for client subnet
+	// Step 6: Add return route in namespace for client subnet (IPv4)
 	clientSubnet := w.getClientSubnet(clientWGIP)
 	if err := w.ensureNamespaceReturnRoute(exitNamespace, clientSubnet, vethGatewayIP); err != nil {
 		logger.Warning("Failed to setup namespace return route: %v", err)
@@ -299,7 +315,43 @@ func (w *WebSocketAgent) hostToNamespaceIP(hostIP string) string {
 	return strings.Join(parts, ".")
 }
 
-// getClientSubnet extracts the /24 subnet from a client IP
+// getClientIPv6FromPeer extracts the IPv6 address from a WireGuard peer's allowed_ips.
+// Matches the peer by its IPv4 address, then returns the IPv6 from the same peer.
+// wg show output: "<pubkey>\t10.100.113.6/32\tfd43:43:45::6/128\n"
+func (w *WebSocketAgent) getClientIPv6FromPeer(interfaceName string, clientIPv4 string) string {
+	if interfaceName == "" || clientIPv4 == "" {
+		return ""
+	}
+	// Strip CIDR from search IP
+	searchIP := clientIPv4
+	if idx := strings.Index(searchIP, "/"); idx != -1 {
+		searchIP = searchIP[:idx]
+	}
+
+	out, err := execCommand("wg", "show", interfaceName, "allowed-ips").CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	// Find the line that contains the client's IPv4 address
+	for _, line := range strings.Split(string(out), "\n") {
+		if !strings.Contains(line, searchIP) {
+			continue
+		}
+		// This peer's line — extract IPv6 from it
+		fields := strings.Fields(line)
+		for _, f := range fields {
+			if isIPv6(f) {
+				if idx := strings.Index(f, "/"); idx != -1 {
+					return f[:idx]
+				}
+				return f
+			}
+		}
+	}
+	return ""
+}
+
+// getClientSubnet extracts the /24 subnet from a client IPv4 address
 // e.g., 10.100.113.2 -> 10.100.113.0/24
 func (w *WebSocketAgent) getClientSubnet(clientIP string) string {
 	// Remove any CIDR suffix first
@@ -311,6 +363,119 @@ func (w *WebSocketAgent) getClientSubnet(clientIP string) string {
 		return clientIP + "/24" // Fallback
 	}
 	return fmt.Sprintf("%s.%s.%s.0/24", parts[0], parts[1], parts[2])
+}
+
+// getClientSubnetIPv6 extracts the /64 subnet from a client IPv6 address
+// e.g., fd43:43:45::6 -> fd43:43:45::/64
+func (w *WebSocketAgent) getClientSubnetIPv6(clientIPv6 string) string {
+	if clientIPv6 == "" {
+		return ""
+	}
+	// Remove any CIDR suffix
+	if idx := strings.Index(clientIPv6, "/"); idx != -1 {
+		clientIPv6 = clientIPv6[:idx]
+	}
+	ip := net.ParseIP(clientIPv6)
+	if ip == nil || ip.To4() != nil {
+		return "" // Not a valid IPv6 address
+	}
+	// Apply /64 mask to get the network address
+	mask := net.CIDRMask(64, 128)
+	network := ip.Mask(mask)
+	return network.String() + "/64"
+}
+
+// isIPv6 checks if an IP string (with or without CIDR) is IPv6
+func isIPv6(ip string) bool {
+	if idx := strings.Index(ip, "/"); idx != -1 {
+		ip = ip[:idx]
+	}
+	return strings.Contains(ip, ":")
+}
+
+// determineIPFlag returns "-6" for IPv6 addresses or "-4" for IPv4.
+// Used as argument to ip command: ip -6 route add ... or ip -4 route add ...
+func determineIPFlag(addr string) string {
+	if isIPv6(addr) {
+		return "-6"
+	}
+	return "-4"
+}
+
+// getVethLinkLocalIPv6 reads the link-local IPv6 address of a veth interface.
+// Linux auto-assigns fe80:: addresses to every interface. Returns empty if unavailable.
+func getVethLinkLocalIPv6(ifaceName string) string {
+	out, err := execCommand("ip", "-6", "addr", "show", "dev", ifaceName, "scope", "link").CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	// Parse output: "inet6 fe80::xxxx/64 scope link"
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "inet6 fe80") {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				// Remove /64 prefix length
+				addr := fields[1]
+				if idx := strings.Index(addr, "/"); idx != -1 {
+					addr = addr[:idx]
+				}
+				return addr
+			}
+		}
+	}
+	return ""
+}
+
+// getNamespaceVethLinkLocalIPv6ForExit reads the link-local of v1-<exitPeerID> in its namespace.
+// The link-local is needed as gateway for IPv6 routing through the veth pair.
+func getNamespaceVethLinkLocalIPv6ForExit(exitPeerID int) string {
+	veth1 := fmt.Sprintf("v1-%d", exitPeerID)
+	// v1 is in the namespace — we need to find which namespace
+	// Read link-local from the host perspective (the kernel knows it via the veth link)
+	out, err := execCommand("ip", "-6", "addr", "show", "dev", fmt.Sprintf("v0-%d", exitPeerID), "scope", "link").CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	// We need the PEER's link-local, not our own. Read from the namespace.
+	// Find the namespace for this veth
+	linkOut, _ := execCommand("ip", "link", "show", fmt.Sprintf("v0-%d", exitPeerID)).CombinedOutput()
+	nsName := ""
+	for _, line := range strings.Split(string(linkOut), "\n") {
+		if idx := strings.Index(line, "link-netns "); idx != -1 {
+			nsName = strings.TrimSpace(line[idx+len("link-netns "):])
+			break
+		}
+	}
+	if nsName == "" {
+		// Fallback: try reading our own link-local (the peer's will be different but same subnet)
+		_ = out
+		return ""
+	}
+	return getNamespaceVethLinkLocalIPv6(nsName, veth1)
+}
+
+// getNamespaceVethLinkLocalIPv6 reads the link-local IPv6 of a veth inside a namespace.
+func getNamespaceVethLinkLocalIPv6(namespace, ifaceName string) string {
+	out, err := execCommand("ip", "netns", "exec", namespace,
+		"ip", "-6", "addr", "show", "dev", ifaceName, "scope", "link").CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "inet6 fe80") {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				addr := fields[1]
+				if idx := strings.Index(addr, "/"); idx != -1 {
+					addr = addr[:idx]
+				}
+				return addr
+			}
+		}
+	}
+	return ""
 }
 
 // ensureNamespaceReturnRoute adds routes in the namespace for return traffic to the client subnet
@@ -348,24 +513,31 @@ func (w *WebSocketAgent) ensureNamespaceReturnRoute(namespace, clientSubnet, vet
 	return nil
 }
 
-// addSingleNamespaceRoute adds a single route in the namespace
+// addSingleNamespaceRoute adds a single route in the namespace.
+// Detects IPv4 vs IPv6 and uses the appropriate ip command.
 func (w *WebSocketAgent) addSingleNamespaceRoute(namespace, subnet, hostSideIP string) error {
+	// Determine IP family
+	ipCmd := "ip"
+	if isIPv6(subnet) {
+		ipCmd = "ip -6"
+	}
+
 	// Check if route already exists
 	checkCmd := execCommand("ip", "netns", "exec", namespace,
-		"ip", "route", "show", subnet) // #nosec G204
+		"ip", determineIPFlag(subnet), "route", "show", subnet) // #nosec G204
 	output, _ := checkCmd.Output()
 	if strings.Contains(string(output), subnet) && strings.Contains(string(output), "via") {
-		logger.Debug("Route for %s already exists in namespace %s", subnet, namespace)
+		logger.Debug("Route for %s already exists in namespace %s (family: %s)", subnet, namespace, ipCmd)
 		return nil
 	}
 
 	// Add route: subnet via hostSideIP
 	addCmd := execCommand("ip", "netns", "exec", namespace,
-		"ip", "route", "add", subnet, "via", hostSideIP) // #nosec G204
+		"ip", determineIPFlag(subnet), "route", "add", subnet, "via", hostSideIP) // #nosec G204
 	if _, err := addCmd.CombinedOutput(); err != nil {
 		// Try replace if add fails (route might exist with wrong gateway)
 		replaceCmd := execCommand("ip", "netns", "exec", namespace,
-			"ip", "route", "replace", subnet, "via", hostSideIP) // #nosec G204
+			"ip", determineIPFlag(subnet), "route", "replace", subnet, "via", hostSideIP) // #nosec G204
 		if output2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
 			return fmt.Errorf("failed to add/replace route: %v (%s)", err2, string(output2))
 		}
@@ -1688,13 +1860,28 @@ func (w *WebSocketAgent) setupClientRoutingTableIPv6(tableNum int, gatewayIPv4 s
 	table := strconv.Itoa(tableNum)
 	veth0 := fmt.Sprintf("v0-%d", exitPeerID)
 
-	// Add IPv6 default route through the veth interface.
-	// We use the link-local address of the veth peer (fe80::1) as next-hop,
-	// or just use the device directly (no gateway needed for point-to-point).
-	routeCmd := execCommand("ip", "-6", "route", "replace", "default",
-		"dev", veth0, "table", table) // #nosec G204
-	if output, err := routeCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("ip -6 route add default dev %s table %s failed: %w (%s)", veth0, table, err, string(output))
+	// Get the link-local IPv6 address of the namespace-side veth.
+	// Without a gateway, the kernel sends NDP for the destination IP on the link,
+	// which never resolves because internet IPs aren't on the local link.
+	// Using the link-local as gateway makes the kernel send to the veth peer
+	// which then routes inside the namespace.
+	nsVethLL := getNamespaceVethLinkLocalIPv6ForExit(exitPeerID)
+	if nsVethLL != "" {
+		routeCmd := execCommand("ip", "-6", "route", "replace", "default",
+			"via", nsVethLL, "dev", veth0, "table", table) // #nosec G204
+		if output, err := routeCmd.CombinedOutput(); err != nil {
+			// Fallback to device-only route
+			logger.Warning("IPv6 route via link-local failed (%v: %s), falling back to dev-only", err, string(output))
+			_ = execCommand("ip", "-6", "route", "replace", "default",
+				"dev", veth0, "table", table).Run()
+		} else {
+			logger.Debug("Setup IPv6 routing table %d: default via %s dev %s", tableNum, nsVethLL, veth0)
+			return nil
+		}
+	} else {
+		// No link-local found, use device-only (may not work for all destinations)
+		_ = execCommand("ip", "-6", "route", "replace", "default",
+			"dev", veth0, "table", table).Run()
 	}
 
 	logger.Debug("Setup IPv6 routing table %d with default dev %s", tableNum, veth0)

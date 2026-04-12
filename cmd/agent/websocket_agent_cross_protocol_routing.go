@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 	"time"
@@ -214,17 +215,18 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 }
 
 // extractClientIPFromNetwork extracts the IP address from a network string
-// e.g., "10.8.0.2/24" -> "10.8.0.2", "10.8.0.2" -> "10.8.0.2"
+// Supports both IPv4 and IPv6:
+// e.g., "10.8.0.2/24" -> "10.8.0.2", "fd43:43:45::6/128" -> "fd43:43:45::6"
 func extractClientIPFromNetwork(network string) string {
 	if network == "" {
 		return ""
 	}
 	// Remove CIDR notation if present
 	if idx := strings.Index(network, "/"); idx != -1 {
-		return network[:idx]
+		network = network[:idx]
 	}
-	// Validate it looks like an IP
-	if strings.Count(network, ".") == 3 {
+	// Validate it looks like an IP (IPv4 or IPv6)
+	if net.ParseIP(network) != nil {
 		return network
 	}
 	return ""
@@ -315,8 +317,30 @@ func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP 
 		}
 	}
 
-	logger.Debug("Setup cross-protocol routing table %d: default via %s dev %s (subnet %s)",
+	logger.Debug("Setup cross-protocol routing table %d (IPv4): default via %s dev %s (subnet %s)",
 		tableNum, gatewayIP, vethDev, vethSubnet)
+
+	// Add IPv6 routes in the same table using link-local of the veth device.
+	// Link-local addresses (fe80::) are auto-assigned by the kernel on every interface.
+	ipv6LL := getNamespaceVethLinkLocalIPv6ForExit(exitID)
+	if ipv6LL != "" {
+		// Flush IPv6 routes in this table
+		flushV6 := execCommand("ip", "-6", "route", "flush", "table", table) // #nosec G204
+		_ = flushV6.Run()
+
+		// Add IPv6 default route via link-local
+		routeV6 := execCommand("ip", "-6", "route", "add", "default",
+			"via", ipv6LL, "dev", vethDev, "table", table) // #nosec G204
+		if output, err := routeV6.CombinedOutput(); err != nil {
+			replaceV6 := execCommand("ip", "-6", "route", "replace", "default",
+				"via", ipv6LL, "dev", vethDev, "table", table) // #nosec G204
+			if _, err2 := replaceV6.CombinedOutput(); err2 != nil {
+				logger.Warning("Failed to add IPv6 default route in table %s: %v (%s)", table, err, string(output))
+			}
+		}
+		logger.Debug("Setup cross-protocol routing table %d (IPv6): default via %s dev %s", tableNum, ipv6LL, vethDev)
+	}
+
 	return nil
 }
 

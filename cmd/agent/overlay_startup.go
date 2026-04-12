@@ -312,10 +312,26 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		return fmt.Errorf("failed to bring up namespace veth: %s", string(output))
 	}
 
-	// Step 6: Add default route in namespace via veth
+	// Step 6: Add default route in namespace via veth (IPv4)
 	// #nosec G204 -- namespace and IP address are derived from validated peer data
 	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "route", "add", "default", "via", vethHostIPNoMask)
 	_ = cmd.Run() // Ignore error if already exists
+
+	// Step 6a: Add IPv6 default route in namespace via veth link-local address.
+	// Linux auto-assigns fe80:: on every interface — no explicit IPv6 address needed.
+	ipv6LL := getNamespaceVethLinkLocalIPv6(namespace, vethNs)
+	if ipv6LL != "" {
+		// Enable IPv6 forwarding in namespace
+		_ = execCommand("ip", "netns", "exec", namespace, "sysctl", "-w", "net.ipv6.conf.all.forwarding=1").Run()
+		// Route via host-side link-local (need to read it from the namespace perspective)
+		hostLL := getVethLinkLocalIPv6(vethHost)
+		if hostLL != "" {
+			cmd = execCommand("ip", "netns", "exec", namespace,
+				"ip", "-6", "route", "add", "default", "via", hostLL, "dev", vethNs)
+			_ = cmd.Run()
+			logger.Info("Added IPv6 default route in namespace %s via %s dev %s", namespace, hostLL, vethNs)
+		}
+	}
 
 	// Step 6.5: Configure DNS in namespace (point to veth gateway where unbound listens)
 	// This allows WireGuard to resolve DNS hostnames for endpoints
@@ -409,7 +425,7 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		logger.Info("WireGuard %s already running in namespace %s", peerName, namespace)
 	}
 
-	// Step 9.5: Add NAT MASQUERADE for WireGuard traffic inside namespace
+	// Step 9.5: Add NAT MASQUERADE for WireGuard traffic inside namespace (IPv4)
 	// This enables internet connectivity for traffic routed through this overlay exit point
 	// CRITICAL: Must be added even if WireGuard was already running (iptables rules don't persist across reboots)
 	// Use -C (check) before -A (append) to prevent duplicate rules accumulating across restarts
@@ -421,6 +437,25 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		cmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
 		_ = cmd.Run()
 	}
+
+	// Step 9.5a: Enable IPv6 forwarding in namespace and add IPv6 NAT MASQUERADE.
+	// Without this, IPv6 traffic from overlay clients is dropped at the namespace boundary.
+	_ = execCommand("ip", "netns", "exec", namespace, "sysctl", "-w", "net.ipv6.conf.all.forwarding=1").Run()
+
+	checkMasqV6 := execCommand("ip", "netns", "exec", namespace, "ip6tables", "-t", "nat", "-C", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	if checkMasqV6.Run() != nil {
+		cmd = execCommand("ip", "netns", "exec", namespace, "ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+		_ = cmd.Run()
+	}
+
+	// Accept IPv6 forwarding in namespace (in case default policy is DROP)
+	checkFwdV6 := execCommand("ip", "netns", "exec", namespace, "ip6tables", "-C", "FORWARD", "-j", "ACCEPT")
+	if checkFwdV6.Run() != nil {
+		cmd = execCommand("ip", "netns", "exec", namespace, "ip6tables", "-A", "FORWARD", "-j", "ACCEPT")
+		_ = cmd.Run()
+	}
+
+	logger.Debug("Configured IPv6 forwarding + NAT MASQUERADE in namespace %s", namespace)
 
 	// Step 9.6: Verify handshake and implement failover if multiple IPs available
 	if len(resolvedIPs) > 1 {

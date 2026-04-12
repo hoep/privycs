@@ -34,9 +34,11 @@ func (a *App) onTrayReady() {
 	mQuit := systray.AddMenuItem("Quit", "Quit Privycs VPN")
 
 	// Periodically update menu items based on connection state.
-	// Must hold RLock when reading a.connected to avoid data races
-	// with Connect/Disconnect goroutines writing it under the write lock.
+	// Only update when state CHANGES to avoid interfering with menu display.
+	// Frequent Hide/Show calls while the user opens the menu can cause
+	// the menu to not appear (known systray library issue).
 	ticker := time.NewTicker(2 * time.Second)
+	lastConnected := false
 	go func() {
 		for {
 			select {
@@ -44,14 +46,17 @@ func (a *App) onTrayReady() {
 				a.mu.RLock()
 				connected := a.connected
 				a.mu.RUnlock()
-				if connected {
-					mConnect.Hide()
-					mDisconnect.Show()
-					systray.SetTooltip("Privycs VPN - Connected")
-				} else {
-					mConnect.Show()
-					mDisconnect.Hide()
-					systray.SetTooltip("Privycs VPN - Disconnected")
+				if connected != lastConnected {
+					lastConnected = connected
+					if connected {
+						mConnect.Hide()
+						mDisconnect.Show()
+						systray.SetTooltip("Privycs VPN - Connected")
+					} else {
+						mConnect.Show()
+						mDisconnect.Hide()
+						systray.SetTooltip("Privycs VPN - Disconnected")
+					}
 				}
 			case <-a.stopStats:
 				ticker.Stop()

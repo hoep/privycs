@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"regexp"
 	"strings"
 
@@ -204,8 +205,11 @@ func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName 
 	// Step 2: Ensure DNS network routes exist (critical for DNS resolution)
 	m.ensureDNSRoutes(namespace, vethHostIPNoMask)
 
-	// Step 3: Ensure NAT MASQUERADE rule exists
+	// Step 3: Ensure NAT MASQUERADE rule exists (IPv4 + IPv6)
 	m.ensureNamespaceNAT(namespace, peerName)
+
+	// Step 4: Ensure IPv6 return routes and FORWARD rules
+	m.ensureNamespaceIPv6Routing(namespace, peerName, peerID)
 
 	logger.Info("Reboot recovery completed for namespace %s", namespace)
 }
@@ -320,25 +324,158 @@ func (m *OverlayStartupManager) ensureDNSRoutes(namespace, vethHostIPNoMask stri
 	}
 }
 
-// ensureNamespaceNAT ensures NAT MASQUERADE rule exists for the WireGuard interface
+// ensureNamespaceNAT ensures NAT MASQUERADE rules exist for the WireGuard interface (IPv4 + IPv6)
 func (m *OverlayStartupManager) ensureNamespaceNAT(namespace, peerName string) {
-	// Check if MASQUERADE rule exists
+	// IPv4 MASQUERADE
 	// #nosec G204 -- namespace and peerName are derived from validated data
 	checkCmd := execCommand("ip", "netns", "exec", namespace,
 		"iptables", "-t", "nat", "-C", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
-	if checkCmd.Run() == nil {
-		return // Rule already exists
+	if checkCmd.Run() != nil {
+		// #nosec G204 -- namespace and peerName are derived from validated data
+		addCmd := execCommand("ip", "netns", "exec", namespace,
+			"iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+		if err := addCmd.Run(); err != nil {
+			logger.Warning("Failed to add IPv4 MASQUERADE rule in namespace %s: %v", namespace, err)
+		} else {
+			logger.Info("Added IPv4 MASQUERADE rule in namespace %s for interface %s", namespace, peerName)
+		}
 	}
 
-	// Add MASQUERADE rule
-	// #nosec G204 -- namespace and peerName are derived from validated data
-	addCmd := execCommand("ip", "netns", "exec", namespace,
-		"iptables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
-	if err := addCmd.Run(); err != nil {
-		logger.Warning("Failed to add MASQUERADE rule in namespace %s: %v", namespace, err)
-	} else {
-		logger.Info("Added MASQUERADE rule in namespace %s for interface %s", namespace, peerName)
+	// IPv6: Enable forwarding + MASQUERADE + FORWARD ACCEPT
+	_ = execCommand("ip", "netns", "exec", namespace,
+		"sysctl", "-w", "net.ipv6.conf.all.forwarding=1").Run()
+
+	checkV6 := execCommand("ip", "netns", "exec", namespace,
+		"ip6tables", "-t", "nat", "-C", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+	if checkV6.Run() != nil {
+		addV6 := execCommand("ip", "netns", "exec", namespace,
+			"ip6tables", "-t", "nat", "-A", "POSTROUTING", "-o", peerName, "-j", "MASQUERADE")
+		if err := addV6.Run(); err != nil {
+			logger.Warning("Failed to add IPv6 MASQUERADE rule in namespace %s: %v", namespace, err)
+		}
 	}
+
+	checkFwdV6 := execCommand("ip", "netns", "exec", namespace,
+		"ip6tables", "-C", "FORWARD", "-j", "ACCEPT")
+	if checkFwdV6.Run() != nil {
+		_ = execCommand("ip", "netns", "exec", namespace,
+			"ip6tables", "-A", "FORWARD", "-j", "ACCEPT").Run()
+	}
+}
+
+// ensureNamespaceIPv6Routing adds IPv6 return routes and FORWARD rules for overlay clients.
+// Without the return route, reply packets (e.g. ping reply from Cloudflare) get routed
+// back through the WG exit (default route) instead of through the veth to the host.
+// Without the FORWARD rules, ip6tables blocks forwarded IPv6 between wgShield and veth.
+func (m *OverlayStartupManager) ensureNamespaceIPv6Routing(namespace, peerName string, peerID int) {
+	veth0 := fmt.Sprintf("v0-%d", peerID)
+	veth1 := fmt.Sprintf("v1-%d", peerID)
+
+	// Step 1: Add IPv6 return routes for all VPN client subnets through the veth.
+	// Get the host-side link-local address (the veth peer seen from the namespace).
+	hostLL := getVethLinkLocalIPv6(veth0)
+	if hostLL == "" {
+		return // No link-local means veth has no IPv6
+	}
+
+	// Collect VPN IPv6 subnets from WireGuard interfaces on this agent
+	vpnSubnets := m.getVPNIPv6Subnets()
+	for _, subnet := range vpnSubnets {
+		// Check if route already exists
+		checkCmd := execCommand("ip", "netns", "exec", namespace,
+			"ip", "-6", "route", "show", subnet)
+		out, _ := checkCmd.Output()
+		if strings.Contains(string(out), veth1) {
+			continue // Route already points to veth
+		}
+		// Add/replace return route: client subnet via host link-local through veth
+		addCmd := execCommand("ip", "netns", "exec", namespace,
+			"ip", "-6", "route", "replace", subnet, "via", hostLL, "dev", veth1)
+		if output, err := addCmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to add IPv6 return route %s in namespace %s: %v (%s)", subnet, namespace, err, string(output))
+		} else {
+			logger.Debug("Added IPv6 return route %s via %s dev %s in namespace %s", subnet, hostLL, veth1, namespace)
+		}
+	}
+
+	// Step 2: Ensure IPv6 FORWARD rules on the HOST for wgShield <-> veth
+	// Find which WireGuard shield/client interfaces exist
+	wgInterfaces := m.getWireGuardClientInterfaces()
+	for _, wgIface := range wgInterfaces {
+		// wgIface -> veth (outbound)
+		checkFwd := execCommand("ip6tables", "-C", "FORWARD", "-i", wgIface, "-o", veth0, "-j", "ACCEPT")
+		if checkFwd.Run() != nil {
+			_ = execCommand("ip6tables", "-I", "FORWARD", "2", "-i", wgIface, "-o", veth0, "-j", "ACCEPT").Run()
+		}
+		// veth -> wgIface (return)
+		checkRet := execCommand("ip6tables", "-C", "FORWARD", "-i", veth0, "-o", wgIface, "-j", "ACCEPT")
+		if checkRet.Run() != nil {
+			_ = execCommand("ip6tables", "-I", "FORWARD", "3", "-i", veth0, "-o", wgIface, "-j", "ACCEPT").Run()
+		}
+	}
+}
+
+// getVPNIPv6Subnets returns the IPv6 subnets of all WireGuard client interfaces.
+// These are the subnets that need return routes in overlay namespaces.
+func (m *OverlayStartupManager) getVPNIPv6Subnets() []string {
+	var subnets []string
+	seen := make(map[string]bool)
+
+	// Read IPv6 addresses from WireGuard interfaces (wgShield*, wgMobile*, etc.)
+	out, err := execCommand("ip", "-6", "addr", "show").CombinedOutput()
+	if err != nil {
+		return nil
+	}
+
+	currentIface := ""
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		// Interface header: "123: wgShield1: <...>"
+		if !strings.HasPrefix(line, "inet6") && strings.Contains(line, ": wg") {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				currentIface = strings.TrimSuffix(fields[1], ":")
+			}
+			continue
+		}
+		// IPv6 address line: "inet6 fd43:43:45::ffff:ffff:ffff:ffff/64 scope global"
+		if strings.HasPrefix(line, "inet6 fd") && strings.Contains(line, "scope global") && currentIface != "" {
+			fields := strings.Fields(line)
+			if len(fields) >= 2 {
+				addr := fields[1]
+				// Extract /64 network from the address
+				ip, ipNet, err := net.ParseCIDR(addr)
+				if err != nil || ip.To4() != nil {
+					continue
+				}
+				subnet := ipNet.String()
+				if !seen[subnet] {
+					seen[subnet] = true
+					subnets = append(subnets, subnet)
+				}
+			}
+		}
+	}
+	return subnets
+}
+
+// getWireGuardClientInterfaces returns WireGuard interface names that serve clients
+// (wgShield*, wgMobile*, etc. — not wgVPNProviders or wgRouter)
+func (m *OverlayStartupManager) getWireGuardClientInterfaces() []string {
+	var interfaces []string
+	out, _ := execCommand("ip", "link", "show").CombinedOutput()
+	for _, line := range strings.Split(string(out), "\n") {
+		for _, prefix := range []string{"wgShield", "wgMobile"} {
+			if idx := strings.Index(line, prefix); idx != -1 {
+				fields := strings.Fields(line[idx:])
+				if len(fields) > 0 {
+					name := strings.TrimSuffix(fields[0], ":")
+					interfaces = append(interfaces, name)
+				}
+			}
+		}
+	}
+	return interfaces
 }
 
 // addEndpointRouteAfterWGStart adds a route for the VPN endpoint via veth gateway
