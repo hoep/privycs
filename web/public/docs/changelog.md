@@ -4,7 +4,19 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.78 (2026-04-11) -- Current Release
+## v0.8.1.79 (2026-04-12) -- Current Release
+
+### Desktop Client: Kill Switch, Auto-Connect, Autostart
+- Kill Switch now works on all three platforms. Linux uses iptables rules tagged with `privycs-ks` comment. macOS uses pf anchor rules at `/etc/pf.anchors/privycs_ks` loaded via pfctl. Windows uses netsh advfirewall rules prefixed with `PrivycsKS-`. All implementations allow WireGuard (UDP 51820), OpenVPN (UDP+TCP 1194), and IPSec (UDP 500/4500 + ESP) while blocking all other outbound traffic.
+- Auto-connect on start implemented. When enabled in Settings, the app waits 3 seconds after startup, checks if a tunnel is already running, and if not, connects to the last active VPN using the last active protocol.
+- Start at login (autostart) implemented for all platforms. Linux writes a `.desktop` file to `~/.config/autostart/`. macOS creates a LaunchAgent plist at `~/Library/LaunchAgents/com.privycs.vpn.plist` with `RunAtLoad`. Windows adds a Registry key at `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+- Settings view updated: Kill Switch shows "Block traffic if VPN disconnects" (no longer "Linux only"), Auto-connect shows "Connect VPN when app starts" (no longer "Coming soon"), new "Start at login" toggle added.
+- `PlatformFeatures` updated: `KillSwitchSupported`, `AutoConnectSupported`, `AutostartSupported` now return `true` on all platforms.
+- Blog post and Desktop Client documentation updated to reflect shipped features.
+
+---
+
+## v0.8.1.78 (2026-04-11)
 
 ### Security Analytics Agent Filter Fix
 - Fixed agent selection dropdown in Security Analytics view not updating the selected agent. The `handleAgentChange` function was missing the `newAgentId` parameter after the Listbox-to-Menu migration, so clicking a different agent had no effect. Network and VPN Analytics were not affected (already had the parameter).

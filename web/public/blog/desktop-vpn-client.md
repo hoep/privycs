@@ -113,10 +113,17 @@ All downloads include SHA256 checksums (`.sha256` sidecar files) for integrity v
 
 ## What is next
 
-The desktop client is part of the broader Privycs multi-platform strategy. The Connect CLI handles automated headless enrollment. The Desktop Client handles interactive GUI usage. Future work includes:
+The desktop client is part of the broader Privycs multi-platform strategy. The Connect CLI handles automated headless enrollment. The Desktop Client handles interactive GUI usage.
 
-- Auto-connect on startup and network change detection
-- Kill switch for macOS and Windows (currently Linux only)
+**Recently shipped:**
+
+- Auto-connect on startup — reconnects to the last active VPN automatically when the app starts
+- Kill switch on all platforms — Linux (iptables), macOS (pf anchor rules), Windows (netsh advfirewall)
+- Start at login — configurable autostart via Settings toggle (Linux .desktop, macOS LaunchAgent, Windows Registry)
+
+**Planned:**
+
+- Network change detection — auto-reconnect when switching between WiFi networks or cellular
 - Auto-update with in-app notification
 - QR code scanning for enrollment (webcam-based)
 

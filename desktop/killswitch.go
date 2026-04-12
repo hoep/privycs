@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"runtime"
+	"strings"
 	"sync"
 )
 
@@ -128,24 +129,87 @@ func (ks *KillSwitch) deactivateLinux() {
 	}
 }
 
-// macOS: pf rules
+// macOS: pf anchor rules
+// Creates a pf anchor "privycs_ks" that blocks all traffic except loopback and VPN interfaces.
+// Uses /etc/pf.anchors/privycs_ks for the rule file and loads it via pfctl.
 func (ks *KillSwitch) activateMacOS() {
-	// TODO: implement pf anchor rules
-	log.Println("macOS kill switch not yet implemented")
+	anchorFile := "/etc/pf.anchors/privycs_ks"
+	rules := "# Privycs Kill Switch — block all non-VPN traffic\n" +
+		"pass on lo0 all\n" +
+		"pass on utun0 all\n" +
+		"pass on utun1 all\n" +
+		"pass on utun2 all\n" +
+		"pass on utun3 all\n" +
+		"pass out proto udp to any port 51820\n" + // WireGuard
+		"pass out proto udp to any port 1194\n" + // OpenVPN UDP
+		"pass out proto tcp to any port 1194\n" + // OpenVPN TCP
+		"pass out proto udp to any port 500\n" + // IKE
+		"pass out proto udp to any port 4500\n" + // IKE NAT-T
+		"pass out proto esp all\n" + // IPSec ESP
+		"block drop all\n"
+
+	// Write anchor file
+	cmd := execHidden("sudo", "tee", anchorFile)
+	cmd.Stdin = strings.NewReader(rules)
+	if err := cmd.Run(); err != nil {
+		log.Printf("Kill switch: failed to write pf anchor: %v", err)
+		return
+	}
+
+	// Load anchor into pf
+	commands := [][]string{
+		{"sudo", "pfctl", "-a", "privycs_ks", "-f", anchorFile},
+		{"sudo", "pfctl", "-e"}, // enable pf if not already
+	}
+	for _, cmd := range commands {
+		if err := execHidden(cmd[0], cmd[1:]...).Run(); err != nil {
+			log.Printf("Kill switch: pf command %v failed: %v", cmd, err)
+		}
+	}
+	log.Println("Kill switch: macOS pf anchor activated")
 }
 
 func (ks *KillSwitch) deactivateMacOS() {
-	log.Println("macOS kill switch cleanup")
+	// Flush the anchor rules and remove the anchor file
+	execHidden("sudo", "pfctl", "-a", "privycs_ks", "-F", "all").Run()
+	execHidden("sudo", "rm", "-f", "/etc/pf.anchors/privycs_ks").Run()
+	log.Println("Kill switch: macOS pf anchor deactivated")
 }
 
-// Windows: WFP rules
+// Windows: netsh advfirewall rules
+// Creates firewall rules that block all outbound traffic except loopback and VPN protocols.
+// Uses rule names prefixed with "PrivycsKS-" for easy identification and cleanup.
 func (ks *KillSwitch) activateWindows() {
-	// TODO: implement WFP firewall rules via PowerShell
-	log.Println("Windows kill switch not yet implemented")
+	commands := [][]string{
+		// Allow loopback
+		{"netsh", "advfirewall", "firewall", "add", "rule", "name=PrivycsKS-Loopback", "dir=out", "action=allow", "remoteip=127.0.0.0/8"},
+		// Allow WireGuard (UDP 51820)
+		{"netsh", "advfirewall", "firewall", "add", "rule", "name=PrivycsKS-WireGuard", "dir=out", "action=allow", "protocol=udp", "remoteport=51820"},
+		// Allow OpenVPN (UDP+TCP 1194)
+		{"netsh", "advfirewall", "firewall", "add", "rule", "name=PrivycsKS-OpenVPN-UDP", "dir=out", "action=allow", "protocol=udp", "remoteport=1194"},
+		{"netsh", "advfirewall", "firewall", "add", "rule", "name=PrivycsKS-OpenVPN-TCP", "dir=out", "action=allow", "protocol=tcp", "remoteport=1194"},
+		// Allow IKE (UDP 500, 4500)
+		{"netsh", "advfirewall", "firewall", "add", "rule", "name=PrivycsKS-IKE", "dir=out", "action=allow", "protocol=udp", "remoteport=500"},
+		{"netsh", "advfirewall", "firewall", "add", "rule", "name=PrivycsKS-IKE-NATT", "dir=out", "action=allow", "protocol=udp", "remoteport=4500"},
+		// Block all other outbound
+		{"netsh", "advfirewall", "firewall", "add", "rule", "name=PrivycsKS-BlockAll", "dir=out", "action=block"},
+	}
+	for _, cmd := range commands {
+		if err := execHidden(cmd[0], cmd[1:]...).Run(); err != nil {
+			log.Printf("Kill switch: netsh command failed: %v", err)
+		}
+	}
+	log.Println("Kill switch: Windows firewall rules activated")
 }
 
 func (ks *KillSwitch) deactivateWindows() {
-	log.Println("Windows kill switch cleanup")
+	// Remove all PrivycsKS-* rules
+	rules := []string{"PrivycsKS-Loopback", "PrivycsKS-WireGuard", "PrivycsKS-OpenVPN-UDP",
+		"PrivycsKS-OpenVPN-TCP", "PrivycsKS-IKE", "PrivycsKS-IKE-NATT", "PrivycsKS-BlockAll"}
+	for _, name := range rules {
+		execHidden("netsh", "advfirewall", "firewall", "delete", "rule", "name="+name).Run()
+	}
+	log.Println("Kill switch: Windows firewall rules deactivated")
 }
 
 // helpers

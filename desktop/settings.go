@@ -21,6 +21,7 @@ type AppSettings struct {
 	ActiveProtocol     string `json:"active_protocol"`
 	KillSwitchEnabled  bool   `json:"kill_switch_enabled"`
 	AutoConnectOnStart bool   `json:"auto_connect_on_start"`
+	AutostartEnabled   bool   `json:"autostart_enabled"`
 	MinimizeToTray     bool   `json:"minimize_to_tray"`
 	Theme              string `json:"theme"` // dark, light, system
 	DNSOverride        string `json:"dns_override,omitempty"`

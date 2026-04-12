@@ -10,8 +10,8 @@
           <div class="flex items-center justify-between">
             <div>
               <span class="text-sm text-gray-700 dark:text-gray-300">Kill Switch</span>
-              <p v-if="!platform.kill_switch_supported" class="text-[10px] text-gray-400 mt-0.5">
-                Linux only
+              <p class="text-[10px] text-gray-400 mt-0.5">
+                Block traffic if VPN disconnects
               </p>
             </div>
             <button
@@ -29,8 +29,8 @@
           <div class="flex items-center justify-between">
             <div>
               <span class="text-sm text-gray-700 dark:text-gray-300">Auto-connect on start</span>
-              <p v-if="!platform.auto_connect_supported" class="text-[10px] text-gray-400 mt-0.5">
-                Coming soon
+              <p class="text-[10px] text-gray-400 mt-0.5">
+                Connect VPN when app starts
               </p>
             </div>
             <button
@@ -53,6 +53,23 @@
               :class="settings.minimize_to_tray ? 'toggle-enabled' : 'toggle-disabled'"
             >
               <span class="toggle-knob" :class="settings.minimize_to_tray ? 'translate-x-5' : 'translate-x-0'" />
+            </button>
+          </div>
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-sm text-gray-700 dark:text-gray-300">Start at login</span>
+              <p class="text-[10px] text-gray-400 mt-0.5">Launch app when you log in</p>
+            </div>
+            <button
+              @click="toggleSetting('autostart_enabled')"
+              class="toggle"
+              :class="[
+                settings.autostart_enabled && platform.autostart_supported ? 'toggle-enabled' : 'toggle-disabled',
+                !platform.autostart_supported ? 'opacity-40 cursor-not-allowed' : ''
+              ]"
+              :disabled="!platform.autostart_supported"
+            >
+              <span class="toggle-knob" :class="settings.autostart_enabled && platform.autostart_supported ? 'translate-x-5' : 'translate-x-0'" />
             </button>
           </div>
         </div>
@@ -181,6 +198,7 @@ function onSystemThemeChange(e: MediaQueryListEvent) {
 const settings = ref<any>({
   kill_switch_enabled: false,
   auto_connect_on_start: false,
+  autostart_enabled: false,
   minimize_to_tray: true,
   dns_override: '',
   routing_mode: 'full',
@@ -191,6 +209,7 @@ const settings = ref<any>({
 const platform = ref<any>({
   kill_switch_supported: false,
   auto_connect_supported: false,
+  autostart_supported: false,
   tray_supported: true,
   platform: '',
 })

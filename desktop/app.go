@@ -129,6 +129,25 @@ func (a *App) startup(ctx context.Context) {
 		a.startTray()
 	}()
 
+	// Auto-connect on start if enabled
+	if a.settings.AutoConnectOnStart && !a.connected {
+		a.autoConnect.Start(func() {
+			a.Connect(a.activeProtocol)
+		}, func() bool {
+			a.mu.RLock()
+			defer a.mu.RUnlock()
+			return a.connected
+		})
+	}
+
+	// Restore kill switch state from settings
+	if a.settings.KillSwitchEnabled {
+		a.killSwitch.Enable()
+		if a.connected {
+			a.killSwitch.Activate()
+		}
+	}
+
 	log.Println("Privycs VPN ready")
 }
 
@@ -710,6 +729,11 @@ func (a *App) UpdateSettings(settings *AppSettings) error {
 		a.killSwitch.Disable()
 	}
 
+	// Apply autostart setting
+	if err := SetAutostart(settings.AutostartEnabled); err != nil {
+		log.Printf("Failed to set autostart: %v", err)
+	}
+
 	wailsRuntime.EventsEmit(a.ctx, "vpn:settings_changed", settings)
 	return nil
 }
@@ -746,6 +770,7 @@ func (a *App) GetVersion() string {
 type PlatformFeatures struct {
 	KillSwitchSupported  bool   `json:"kill_switch_supported"`
 	AutoConnectSupported bool   `json:"auto_connect_supported"`
+	AutostartSupported   bool   `json:"autostart_supported"`
 	TraySupported        bool   `json:"tray_supported"`
 	Platform             string `json:"platform"`
 }
@@ -753,8 +778,9 @@ type PlatformFeatures struct {
 // GetPlatformFeatures returns which features are supported on this OS.
 func (a *App) GetPlatformFeatures() *PlatformFeatures {
 	return &PlatformFeatures{
-		KillSwitchSupported:  runtime.GOOS == "linux",
-		AutoConnectSupported: false, // network monitoring not implemented yet
+		KillSwitchSupported:  true, // implemented for Linux (iptables), macOS (pf), Windows (netsh)
+		AutoConnectSupported: true, // auto-connect on app start
+		AutostartSupported:   true, // Linux (.desktop), macOS (LaunchAgent), Windows (Registry)
 		TraySupported:        runtime.GOOS != "darwin",
 		Platform:             runtime.GOOS,
 	}

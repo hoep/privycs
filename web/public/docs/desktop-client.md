@@ -122,8 +122,9 @@ On macOS, the tray icon is not available (system limitation). Use the Dock icon 
 
 | Setting | Description | Default |
 |---------|-------------|---------|
-| Kill Switch | Block all traffic when VPN disconnects (Linux only) | Off |
-| Auto-connect on start | Connect automatically when the app launches | Off (not yet implemented) |
+| Kill Switch | Block all traffic when VPN disconnects. Uses iptables (Linux), pf (macOS), netsh (Windows). | Off |
+| Auto-connect on start | Connect automatically to the last active VPN when the app launches | Off |
+| Start at login | Launch the app automatically when you log into your OS | Off |
 | Minimize to tray | Minimize to system tray instead of closing | On |
 | DNS Override | Override DNS server pushed by the VPN config | Empty (use server DNS) |
 | Routing Mode | Full tunnel or split tunnel | Full |

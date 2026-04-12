@@ -3,9 +3,11 @@ package main
 import (
 	"log"
 	"sync"
+	"time"
 )
 
-// AutoConnectManager monitors network changes and auto-connects VPN
+// AutoConnectManager handles auto-connect on app start.
+// When enabled, it connects to the last active VPN connection after the app starts.
 type AutoConnectManager struct {
 	mu      sync.Mutex
 	running bool
@@ -24,8 +26,9 @@ func (ac *AutoConnectManager) IsRunning() bool {
 	return ac.running
 }
 
-// Start begins monitoring for auto-connect triggers
-func (ac *AutoConnectManager) Start(connectFn func()) {
+// Start begins auto-connect on start: waits briefly then calls connectFn
+// if the VPN is not already connected.
+func (ac *AutoConnectManager) Start(connectFn func(), isConnectedFn func() bool) {
 	ac.mu.Lock()
 	defer ac.mu.Unlock()
 
@@ -35,12 +38,25 @@ func (ac *AutoConnectManager) Start(connectFn func()) {
 
 	ac.stopCh = make(chan struct{})
 	ac.running = true
-	log.Println("Auto-connect monitoring started")
+	log.Println("Auto-connect: enabled, will connect after startup")
 
-	// TODO: implement platform-specific network monitoring
-	// Linux: netlink socket
-	// macOS: SCNetworkReachability
-	// Windows: NotifyIpInterfaceChange
+	go func() {
+		// Wait for app initialization to complete
+		select {
+		case <-time.After(3 * time.Second):
+		case <-ac.stopCh:
+			return
+		}
+
+		// Check if already connected (e.g. tunnel survived app restart)
+		if isConnectedFn() {
+			log.Println("Auto-connect: already connected, skipping")
+			return
+		}
+
+		log.Println("Auto-connect: triggering connection")
+		connectFn()
+	}()
 }
 
 // Stop ends auto-connect monitoring
@@ -54,5 +70,5 @@ func (ac *AutoConnectManager) Stop() {
 
 	close(ac.stopCh)
 	ac.running = false
-	log.Println("Auto-connect monitoring stopped")
+	log.Println("Auto-connect: stopped")
 }
