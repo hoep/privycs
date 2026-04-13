@@ -5,7 +5,7 @@
       <div class="flex items-center gap-3">
         <button
           v-if="hasApiKey"
-          @click="showRemoteConfigs = !showRemoteConfigs"
+          @click="toggleRemoteConfigs"
           class="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1"
         >
           <CloudArrowDownIcon class="w-4 h-4" />
@@ -197,6 +197,13 @@ const remoteConfigs = ref<any[]>([])
 const loadingRemote = ref(false)
 const remoteError = ref('')
 const downloadingId = ref('')
+
+function toggleRemoteConfigs() {
+  showRemoteConfigs.value = !showRemoteConfigs.value
+  if (showRemoteConfigs.value && remoteConfigs.value.length === 0) {
+    loadRemoteConfigs()
+  }
+}
 
 async function loadRemoteConfigs() {
   loadingRemote.value = true

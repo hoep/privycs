@@ -95,10 +95,15 @@
             <input
               v-model="settings.api_key"
               @blur="saveSettings"
-              type="password"
+              type="text"
               placeholder="pvcs_..."
               maxlength="100"
-              class="input font-mono"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              data-form-type="other"
+              class="input font-mono [-webkit-text-security:disc]"
             />
           </div>
           <div class="flex items-center gap-2">

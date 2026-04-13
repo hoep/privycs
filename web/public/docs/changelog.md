@@ -4,7 +4,18 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.99 (2026-04-13) -- Current Release
+## v0.8.1.101 (2026-04-13) -- Current Release
+
+### Fix: Desktop Client API Key Input Window Flicker (Windows)
+- The API Key input field in desktop client Settings used `type="password"`, which triggered the Windows Credential Manager autofill overlay in WebView2 (Wails runtime). This caused windows to repeatedly open and close when the field received focus.
+- Changed to `type="text"` with CSS `-webkit-text-security: disc` to display dots like a password field without triggering OS credential manager detection. Added `autocomplete="off"`, `data-form-type="other"`, and disabled spellcheck/autocorrect/autocapitalize to suppress all autofill heuristics.
+
+### Fix: Desktop Client Gateway Configs Auto-Load
+- Gateway configs panel now automatically loads configs when first opened (clicking the "Gateway" button). Previously required an additional click on "Refresh" after opening the panel. Subsequent opens reuse the cached list; Refresh button still available for manual reload.
+
+---
+
+## v0.8.1.99 (2026-04-13)
 
 ### Feature: API Keys Management Tab (Access Control)
 - New "API Keys" tab under `/access-control/api-keys` with full CRUD for managing API keys across all users. Implemented as standalone `ApiKeysTab.vue` component following the existing AccessControlView tab architecture.
