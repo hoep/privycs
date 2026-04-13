@@ -205,9 +205,12 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 			}
 		}
 
-		// No hardcoded catch-all DROP here. The explicit deny/accept rules from
-		// the access_control_matrix are the sole source of truth. If a network
-		// is not in the deny list, traffic to it is allowed to pass through.
+		// Default DENY: drop all other traffic from this client.
+		// Users can ONLY reach explicitly granted networks + VPN subnets.
+		// This enforces "deny by default" -- the access_control_matrix is the
+		// sole source of allowed destinations.
+		ruleLines = append(ruleLines,
+			fmt.Sprintf("-A %s -s %s -j DROP", privycsAccessChain, sourceIP))
 	}
 
 	// Default RETURN (unassigned peers pass through unrestricted)

@@ -87,10 +87,29 @@ func NewDatabaseMetricsWriter(connectionPool *ConnectionPoolManager) *DatabaseMe
 		overlayInterfaceNames:  make(map[string]bool),
 		overlayProviderPubKeys: make(map[string]bool),
 	}
+	// Ensure disk_usage_percent column exists (added to fix dashboard vs sites discrepancy)
+	dmw.ensureDiskUsagePercentColumn()
 	// Pre-load overlay interface names AND public keys from database
 	dmw.loadOverlayInterfaceNames()
 	dmw.loadOverlayProviderPubKeys()
 	return dmw
+}
+
+// ensureDiskUsagePercentColumn adds the system_disk_usage_percent column if missing.
+// This stores the exact percentage from gopsutil instead of recalculating from rounded GB values.
+func (dmw *DatabaseMetricsWriter) ensureDiskUsagePercentColumn() {
+	if dmw.connectionPool == nil {
+		return
+	}
+	db := dmw.connectionPool.GetDB()
+	if db == nil {
+		return
+	}
+	_, err := db.ExecContext(context.Background(),
+		`ALTER TABLE system_metrics_timeseries ADD COLUMN IF NOT EXISTS system_disk_usage_percent DECIMAL(5,2) DEFAULT 0`)
+	if err != nil {
+		log.Printf("Warning: failed to add system_disk_usage_percent column: %v", err)
+	}
 }
 
 // loadOverlayInterfaceNames loads overlay provider interface names from database
@@ -392,8 +411,9 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 				system_uptime_seconds, system_load_avg_1m, system_load_avg_5m, system_load_avg_15m, system_processes,
 				system_os_name, system_os_version, system_kernel_version, system_architecture,
 				system_cpu_model, system_cpu_cores_physical, system_cpu_threads_logical,
-				system_primary_interface, system_root_disk_usage_gb, system_root_disk_total_gb
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
+				system_primary_interface, system_root_disk_usage_gb, system_root_disk_total_gb,
+				system_disk_usage_percent
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)
 		`,
 			metric.Timestamp, agentID,
 			getDBFloat64Value(systemData, "cpu_usage", 0.0),
@@ -423,7 +443,8 @@ func (dmw *DatabaseMetricsWriter) WriteSystemMetrics(agentID string, metrics []G
 			getDBIntValue(systemData, "cpu_threads", 0),
 			getDBStringValue(systemData, "primary_interface", ""),
 			getDBFloat64Value(systemData, "root_disk_usage_gb", 0.0),
-			getDBFloat64Value(systemData, "root_disk_total_gb", 0.0))
+			getDBFloat64Value(systemData, "root_disk_total_gb", 0.0),
+			getDBFloat64Value(systemData, "disk_usage", 0.0))
 
 		if err != nil {
 			return fmt.Errorf("failed to write system metric: %w", err)

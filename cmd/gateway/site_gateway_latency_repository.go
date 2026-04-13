@@ -364,7 +364,8 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Con
 				cpu_usage_percent,
 				memory_used_percent as memory_usage_percent,
 				COALESCE(system_root_disk_usage_gb, 0) as disk_usage_gb,
-				COALESCE(system_root_disk_total_gb, 0) as disk_total_gb
+				COALESCE(system_root_disk_total_gb, 0) as disk_total_gb,
+				COALESCE(system_disk_usage_percent, 0) as disk_usage_pct
 			FROM system_metrics_timeseries
 			WHERE time >= NOW() - INTERVAL '1 hour'
 			ORDER BY agent_id, time DESC
@@ -394,7 +395,9 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Con
 			l.packet_loss_percent,
 			COALESCE(s.cpu_usage_percent, 0) as cpu_usage_percent,
 			COALESCE(s.memory_usage_percent, 0) as memory_usage_percent,
-			CASE WHEN COALESCE(s.disk_total_gb, 0) > 0
+			CASE WHEN COALESCE(s.disk_usage_pct, 0) > 0
+				THEN s.disk_usage_pct
+				WHEN COALESCE(s.disk_total_gb, 0) > 0
 				THEN (s.disk_usage_gb / s.disk_total_gb * 100)
 				ELSE 0 END as disk_usage_percent,
 			COALESCE(s.disk_total_gb, 0) as disk_total_gb,

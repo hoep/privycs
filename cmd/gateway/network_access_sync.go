@@ -182,7 +182,7 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 		userNameCache[cm.UserID] = userName
 	}
 
-	// Step 3: Build per-client rules
+	// Step 3: Build per-client rules for assigned peers
 	rules := make([]NetworkAccessSyncRule, 0, len(clientMappings))
 	for _, cm := range clientMappings {
 		allowedNetworks := userAccessCache[cm.UserID]
@@ -194,6 +194,28 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 			PeerName:        cm.PeerName,
 			AllowedNetworks: allowedNetworks,
 		})
+	}
+
+	// Step 4: Include unassigned peers from client-facing interfaces.
+	// These get empty AllowedNetworks, which causes the agent to apply
+	// only the per-client DROP rule (default-deny for unassigned devices).
+	unassigned, err := getUnassignedClientPeers(ctx, db, agentID)
+	if err != nil {
+		log.Printf("WARNING: Failed to get unassigned peers for agent %s: %v", agentID, err)
+	} else {
+		for _, up := range unassigned {
+			rules = append(rules, NetworkAccessSyncRule{
+				SourceIP:        up.VPNIP,
+				Protocol:        up.Protocol,
+				UserID:          "",
+				UserName:        "(unassigned)",
+				PeerName:        up.PeerName,
+				AllowedNetworks: []NetworkAccessSyncEntry{},
+			})
+		}
+		if len(unassigned) > 0 {
+			log.Printf("INFO: Including %d unassigned client peers for agent %s (default-deny)", len(unassigned), agentID)
+		}
 	}
 
 	return rules, nil
@@ -270,6 +292,48 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 	}
 
 	return mappings, nil
+}
+
+// getUnassignedClientPeers returns VPN peers on client-facing interfaces that have
+// no user_id assignment. These must receive a DROP rule to enforce default-deny.
+// Excludes overlay_providers and site-to-site (wgRouter*) interfaces.
+func getUnassignedClientPeers(ctx context.Context, db *sql.DB, agentID string) ([]vpnClientMapping, error) {
+	query := `
+		SELECT '' AS user_id,
+		       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
+		       'wireguard' AS protocol,
+		       COALESCE(wp.peer_name, '') AS peer_name
+		FROM wireguard_peers wp
+		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+		WHERE wi.agent_id = $1
+		  AND (wp.user_id IS NULL OR wp.user_id = '')
+		  AND wp.allowed_ips IS NOT NULL AND wp.allowed_ips != ''
+		  AND wp.allowed_ips LIKE '%/32%'
+		  AND wi.interface_role != 'overlay_providers'
+		  AND wi.interface_name NOT LIKE 'wgRouter%'
+		  AND wi.interface_name NOT LIKE 'wgVPNProviders%'
+	`
+
+	rows, err := db.QueryContext(ctx, query, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query unassigned peers: %w", err)
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			log.Printf("Warning: Failed to close rows: %v", err)
+		}
+	}()
+
+	var mappings []vpnClientMapping
+	for rows.Next() {
+		var m vpnClientMapping
+		if err := rows.Scan(&m.UserID, &m.VPNIP, &m.Protocol, &m.PeerName); err != nil {
+			return nil, fmt.Errorf("failed to scan unassigned peer: %w", err)
+		}
+		mappings = append(mappings, m)
+	}
+
+	return mappings, rows.Err()
 }
 
 // resolveUserNetworkAccess returns the combined direct + group network access for a user

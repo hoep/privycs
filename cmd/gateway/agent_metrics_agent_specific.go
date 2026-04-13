@@ -42,6 +42,7 @@ type SystemMetricPoint struct {
 	Processes         int        `json:"system_processes"`
 	RootDiskUsageGB   float64    `json:"root_disk_usage_gb"`
 	RootDiskTotalGB   float64    `json:"root_disk_total_gb"`
+	DiskUsagePercent  float64    `json:"disk_usage_percent"`
 	System            SystemInfo `json:"system"`
 	// Flattened system info for frontend compatibility
 	OSName           string `json:"os_name"`
@@ -95,7 +96,8 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 			COALESCE(system_cpu_threads_logical, 0),
 			COALESCE(system_primary_interface, ''),
 			COALESCE(system_root_disk_usage_gb, 0),
-			COALESCE(system_root_disk_total_gb, 0)
+			COALESCE(system_root_disk_total_gb, 0),
+			COALESCE(system_disk_usage_percent, 0)
 		FROM system_metrics_timeseries
 		WHERE agent_id = $1
 		AND time >= NOW() - INTERVAL '10 minutes'
@@ -139,6 +141,7 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 			&m.System.PrimaryInterface,
 			&m.RootDiskUsageGB,
 			&m.RootDiskTotalGB,
+			&m.DiskUsagePercent,
 		); err != nil {
 			continue
 		}

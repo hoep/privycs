@@ -216,7 +216,7 @@
                 {{ formatNumber(systemMetrics.root_disk_usage_gb) }} GB / {{ formatNumber(systemMetrics.root_disk_total_gb) }} GB
               </p>
               <p class="text-xs text-text-tertiary mt-0.5">
-                {{ formatNumber((systemMetrics.root_disk_usage_gb / systemMetrics.root_disk_total_gb) * 100) }}% used
+                {{ formatNumber(systemMetrics.disk_usage_percent > 0 ? systemMetrics.disk_usage_percent : (systemMetrics.root_disk_usage_gb / systemMetrics.root_disk_total_gb) * 100) }}% used
               </p>
             </div>
           </div>
@@ -267,7 +267,8 @@ const systemMetrics = ref({
   cpu_threads: 0,
   primary_interface: '',
   root_disk_usage_gb: 0,
-  root_disk_total_gb: 0
+  root_disk_total_gb: 0,
+  disk_usage_percent: 0
 })
 
 // RX history as negative values for chart display (below zero line)
@@ -350,7 +351,8 @@ const loadSystemMetrics = async () => {
         cpu_threads: latest.cpu_threads || 0,
         primary_interface: latest.primary_interface || '',
         root_disk_usage_gb: latest.root_disk_usage_gb || 0,
-        root_disk_total_gb: latest.root_disk_total_gb || 0
+        root_disk_total_gb: latest.root_disk_total_gb || 0,
+        disk_usage_percent: latest.disk_usage_percent || 0
       }
     }
   } catch (error) {

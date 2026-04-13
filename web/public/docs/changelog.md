@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.87 (2026-04-13) -- Current Release
+## v0.8.1.89 (2026-04-13) -- Current Release
+
+### Security Fix: Network Access Control Default-Deny Enforcement
+- **Critical:** Changed PRIVYCS-ACCESS iptables chain from default-allow to default-deny. Previously, the chain ended with a `RETURN` rule, meaning any VPN client whose traffic did not match an explicit ACCEPT or DENY rule could reach any network unrestricted. Now, every VPN client with access rules receives a per-client catch-all `DROP` rule after their explicit ACCEPT entries. Traffic to destinations not explicitly granted in the access_control_matrix is blocked.
+- Gateway now includes unassigned VPN peers (peers without user_id on client-facing interfaces) in the network_access_sync payload. These peers receive only the VPN subnet ACCEPT and catch-all DROP, preventing unassigned devices from reaching any internal networks. Overlay provider peers (vpn_exit nodes on wgVPNProviders interfaces) and site-to-site router peers (wgRouter interfaces) are correctly excluded from this restriction.
+- New function `getUnassignedClientPeers()` in `network_access_sync.go` queries WireGuard peers without user assignment on non-provider, non-router interfaces and sends them as rules with empty AllowedNetworks.
+- Verified: access_control_matrix grants (including user group to network group mappings) resolve correctly across all three query sources (direct user grants, group_network_access, access_control_matrix with network groups). The Family group grants via network groups (VPN Networks, Home Networks, Cloud Networks) produce 23 network CIDRs per user.
+- Verified: per-agent enforcement works correctly when devices connect to different agents. Each agent receives its own set of rules with source IPs matching the peers registered on that agent's interfaces.
+
+### Fix: Disk Usage Percentage Discrepancy Between Dashboard and Sites View
+- Dashboard showed 71% disk usage while Sites view showed 68% for the same physical server. Root cause: two completely different data pipelines.
+- Dashboard reads `disk_usage_percent` from `server_metrics_timeseries` table -- the exact float64 value from gopsutil `diskInfo.UsedPercent`.
+- Sites view calculated percentage from `(root_disk_usage_gb / root_disk_total_gb) * 100` using values stored as `numeric(10,2)` in `system_metrics_timeseries` -- the 2-decimal-place rounding on GB values introduced up to 3.4 percentage points of error.
+- Added new column `system_disk_usage_percent DECIMAL(5,2)` to `system_metrics_timeseries` table. The agent already sends the exact percentage as `disk_usage` in its WebSocket heartbeat; the gateway now stores it directly.
+- Gateway metrics writer (`database_metrics_writer.go`) now writes `disk_usage` to the new column alongside the existing GB values.
+- Agent system history API (`/api/v1/agents/{agentId}/system/history`) now returns `disk_usage_percent` in the response.
+- Health ranking API (`/api/v1/sites/health/ranking/all`) now uses the stored exact percentage instead of recalculating from rounded GB values, with fallback to the old calculation for historical data.
+- Sites overview (`ServerOverviewTab.vue`) uses the exact percentage when available, falling back to the GB-based calculation for backward compatibility.
+- Column is automatically created at gateway startup via `ensureDiskUsagePercentColumn()` in the DatabaseMetricsWriter initialization.
+
+---
+
+## v0.8.1.87 (2026-04-13)
 
 ### Production Readiness: Full Context Propagation (Phase 2)
 - Refactored 160+ method signatures across 86 files to accept `ctx context.Context` as first parameter, enabling proper request context propagation from HTTP handlers through service layer to database calls.
