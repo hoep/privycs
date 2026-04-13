@@ -2,10 +2,56 @@
   <div class="p-4 overflow-y-auto max-h-[calc(100vh-7rem)]">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-sm font-semibold text-gray-600 dark:text-gray-300">Connections</h2>
-      <router-link to="/add" class="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1">
-        <PlusIcon class="w-4 h-4" />
-        Add
-      </router-link>
+      <div class="flex items-center gap-3">
+        <button
+          v-if="hasApiKey"
+          @click="showRemoteConfigs = !showRemoteConfigs"
+          class="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1"
+        >
+          <CloudArrowDownIcon class="w-4 h-4" />
+          Gateway
+        </button>
+        <router-link to="/add" class="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1">
+          <PlusIcon class="w-4 h-4" />
+          Add
+        </router-link>
+      </div>
+    </div>
+
+    <!-- Remote configs panel -->
+    <div v-if="showRemoteConfigs" class="card p-3 mb-4 border border-primary-500/30">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-semibold text-gray-500 dark:text-gray-400">Gateway Configs</span>
+        <button @click="loadRemoteConfigs" :disabled="loadingRemote" class="text-[10px] text-primary-400 hover:text-primary-300">
+          {{ loadingRemote ? 'Loading...' : 'Refresh' }}
+        </button>
+      </div>
+      <p v-if="remoteError" class="text-[10px] text-red-400 mb-2">{{ remoteError }}</p>
+      <div v-if="remoteConfigs.length === 0 && !loadingRemote" class="text-[10px] text-gray-500 text-center py-2">
+        No configs available. Click Refresh.
+      </div>
+      <div v-else class="space-y-1.5 max-h-48 overflow-y-auto">
+        <div
+          v-for="rc in remoteConfigs"
+          :key="rc.protocol + '-' + rc.id"
+          class="flex items-center justify-between py-1.5 px-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700/50"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <ProtocolIcon :protocol="rc.protocol" class="w-4 h-4 flex-shrink-0" />
+            <div class="min-w-0">
+              <span class="text-xs text-gray-700 dark:text-gray-300 truncate block">{{ rc.peer_name }}</span>
+              <span class="text-[9px] text-gray-400">{{ rc.interface_name }} / {{ rc.vpn_ip }}</span>
+            </div>
+          </div>
+          <button
+            @click.stop="downloadRemoteConfig(rc)"
+            :disabled="downloadingId === rc.protocol + '-' + rc.id"
+            class="text-[10px] px-2 py-1 rounded bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 flex-shrink-0"
+          >
+            {{ downloadingId === rc.protocol + '-' + rc.id ? '...' : 'Import' }}
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Loading state -->
@@ -125,13 +171,14 @@
 import { ref, nextTick, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useVpnStore } from '@/stores/vpn'
-import { ListConnections, ActivateConnection, DeleteConnection, RenameConnection } from '../../wailsjs/go/main/App'
+import { ListConnections, ActivateConnection, DeleteConnection, RenameConnection, FetchMyProfile, DownloadAndImportConfig } from '../../wailsjs/go/main/App'
 import ProtocolIcon from '@/components/ProtocolIcon.vue'
 import {
   PlusIcon,
   PencilIcon,
   DocumentTextIcon,
   TrashIcon,
+  CloudArrowDownIcon,
 } from '@heroicons/vue/24/outline'
 
 const router = useRouter()
@@ -142,6 +189,45 @@ const editName = ref('')
 const renameInput = ref<HTMLInputElement | null>(null)
 const loadingConnections = ref(false)
 const actionError = ref('')
+
+// Remote config state
+const hasApiKey = ref(!!localStorage.getItem('privycs-api-user'))
+const showRemoteConfigs = ref(false)
+const remoteConfigs = ref<any[]>([])
+const loadingRemote = ref(false)
+const remoteError = ref('')
+const downloadingId = ref('')
+
+async function loadRemoteConfigs() {
+  loadingRemote.value = true
+  remoteError.value = ''
+  try {
+    const profile = await FetchMyProfile()
+    remoteConfigs.value = profile.configs || []
+    localStorage.setItem('privycs-api-user', profile.user)
+    hasApiKey.value = true
+  } catch (e: any) {
+    remoteError.value = e?.toString()?.replace('Error: ', '') || 'Failed to connect'
+    remoteConfigs.value = []
+  } finally {
+    loadingRemote.value = false
+  }
+}
+
+async function downloadRemoteConfig(rc: any) {
+  const key = rc.protocol + '-' + rc.id
+  downloadingId.value = key
+  try {
+    await DownloadAndImportConfig(rc.protocol, rc.id, rc.peer_name)
+    await loadConnections()
+    // Remove from remote list after successful import
+    remoteConfigs.value = remoteConfigs.value.filter(c => (c.protocol + '-' + c.id) !== key)
+  } catch (e: any) {
+    actionError.value = 'Import failed: ' + (e?.toString()?.replace('Error: ', '') || 'Unknown error')
+  } finally {
+    downloadingId.value = ''
+  }
+}
 
 async function loadConnections() {
   loadingConnections.value = true

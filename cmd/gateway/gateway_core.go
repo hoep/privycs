@@ -245,6 +245,9 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	// Connect client enrollment API (token-based auto-provisioning for privycs-connect)
 	g.registerConnectEnrollmentRoutes(router, authMiddleware)
 
+	// User self-service config download API (JWT or API Key authentication)
+	g.registerMyConfigsRoutes(router, authMiddleware)
+
 	// NAT Traversal STUN/TURN relay API
 	g.registerNATTraversalRoutes(router, authMiddleware)
 

@@ -5,6 +5,7 @@
       <div class="flex items-center gap-2">
         <img src="@/assets/images/privycs-logo.png" alt="Privycs" class="w-7 h-7 rounded-lg" />
         <span class="text-sm font-semibold text-gray-700 dark:text-gray-200">Privycs VPN</span>
+        <span v-if="apiUser" class="text-[10px] text-gray-400 dark:text-gray-500 truncate max-w-[140px]">{{ apiUser }}</span>
       </div>
       <div class="flex items-center gap-1">
         <span v-if="vpn.status?.connected" class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
@@ -38,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, markRaw } from 'vue'
+import { ref, onMounted, onUnmounted, markRaw } from 'vue'
 import { useRoute } from 'vue-router'
 import { useVpnStore } from '@/stores/vpn'
 import {
@@ -50,6 +51,7 @@ import {
 
 const route = useRoute()
 const vpn = useVpnStore()
+const apiUser = ref(localStorage.getItem('privycs-api-user') || '')
 
 const navItems = [
   { path: '/connection', label: 'Connect', icon: markRaw(ShieldCheckIcon) },

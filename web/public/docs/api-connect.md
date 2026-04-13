@@ -1,6 +1,123 @@
-# Connect Enrollment API
+# Connect & Self-Service API
 
-Manage Privycs Connect client enrollment. Admin endpoints manage enrollment tokens. Client endpoints use token-based authentication for initial enrollment and JWT for subsequent requests.
+Manage Privycs Connect client enrollment and user self-service config downloads. Admin endpoints manage enrollment tokens. Client endpoints use token-based authentication for initial enrollment and JWT for subsequent requests. Self-service endpoints support API Key authentication for desktop/mobile clients.
+
+---
+
+## User Self-Service Config API
+
+These endpoints allow authenticated users to list and download their own VPN configurations. Authentication via JWT (browser) or API Key (desktop/mobile apps). Users can only access configurations assigned to their account.
+
+### List My Configs
+
+**`GET /api/v1/connect/my-configs`** -- User (JWT or API Key)
+
+Returns all VPN configurations assigned to the authenticated user across all protocols.
+
+```bash
+curl -s "YOUR_API_URL/api/v1/connect/my-configs" \
+  -H "Authorization: Bearer pvcs_YOUR_API_KEY"
+```
+
+```json
+{
+  "success": true,
+  "user": "alice@example.com",
+  "count": 12,
+  "configs": [
+    {
+      "id": 13836,
+      "peer_name": "Alice Laptop",
+      "protocol": "wireguard",
+      "interface_name": "wgMobile1",
+      "agent_id": "agent-main",
+      "vpn_ip": "10.100.110.5",
+      "status": "active",
+      "last_handshake": "2026-04-13 14:25:35+02"
+    },
+    {
+      "id": 456,
+      "peer_name": "Alice Laptop OpenVPN",
+      "protocol": "openvpn",
+      "interface_name": "ovnMobile1",
+      "agent_id": "agent-main",
+      "vpn_ip": "10.100.120.5",
+      "status": "active"
+    }
+  ]
+}
+```
+
+Only peers with stored private keys (WireGuard), non-revoked certificates (OpenVPN), and active connections (IPSec) are returned.
+
+### Download Specific Config
+
+**`GET /api/v1/connect/my-configs/{protocol}-{id}`** -- User (JWT or API Key)
+
+Downloads a complete VPN configuration with all secrets (private key, preshared key, certificates). The response is identical to the admin download button in the web UI.
+
+| Parameter | Format | Example |
+|-----------|--------|---------|
+| protocol-id | `wireguard-{id}` | `wireguard-13836` |
+| protocol-id | `openvpn-{id}` | `openvpn-456` |
+| protocol-id | `ipsec-{id}` | `ipsec-789` |
+
+**Query Parameters:**
+
+| Parameter | Values | Description |
+|-----------|--------|-------------|
+| format | `ios` (default), `android` | IPSec profile format (.mobileconfig or .sswan) |
+
+**WireGuard Example:**
+
+```bash
+curl -s "YOUR_API_URL/api/v1/connect/my-configs/wireguard-13836" \
+  -H "Authorization: Bearer pvcs_YOUR_API_KEY"
+```
+
+```json
+{
+  "success": true,
+  "config": {
+    "peer_name": "Alice Laptop",
+    "peer_address": "10.100.110.5/32, fd42:42:42::5/128",
+    "peer_private_key": "BASE64_PRIVATE_KEY",
+    "peer_public_key": "BASE64_PUBLIC_KEY",
+    "preshared_key": "BASE64_PSK",
+    "server_public_key": "BASE64_SERVER_KEY",
+    "server_endpoint": "vpn.example.com",
+    "server_port": 51820,
+    "allowed_ips": "10.10.10.0/24,10.20.10.0/24,...",
+    "dns": "10.100.10.150",
+    "mtu": 1420,
+    "persistent_keepalive": 25
+  }
+}
+```
+
+**OpenVPN Example:**
+
+```bash
+curl -s "YOUR_API_URL/api/v1/connect/my-configs/openvpn-456" \
+  -H "Authorization: Bearer pvcs_YOUR_API_KEY"
+```
+
+```json
+{
+  "success": true,
+  "protocol": "openvpn",
+  "name": "Alice Laptop OpenVPN",
+  "filename": "Alice Laptop OpenVPN.ovpn",
+  "config": "client\ndev tun\nproto udp\n..."
+}
+```
+
+**Security:**
+
+- Ownership is verified via the `user_id` column -- users cannot download configs belonging to other users (returns 403 "Access denied")
+- Private keys are decrypted from AES-256-GCM encrypted storage using the agent encryption key
+- All data is transmitted over TLS
+- API key usage is logged (request count, last used timestamp)
 
 ---
 

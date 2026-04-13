@@ -86,7 +86,7 @@
           :disabled="importing"
           class="btn-primary w-full py-2.5 text-sm disabled:opacity-50"
         >
-          {{ importing ? 'Importing...' : (addToExisting || targetConnection ? 'Add Protocol Config' : 'Import & Connect') }}
+          {{ importing ? 'Importing...' : (addToExisting || targetConnection ? 'Add Protocol Config' : 'Import Config') }}
         </button>
       </div>
 

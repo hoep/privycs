@@ -1,8 +1,77 @@
-# Authentication, MFA and OAuth API
+# Authentication, MFA, API Keys and OAuth API
 
 Base URL: `https://YOUR_API_URL/api/v1`
 
-Endpoints for user authentication, token management, multi-factor authentication and OAuth provider integration.
+Endpoints for user authentication, token management, API key management, multi-factor authentication and OAuth provider integration.
+
+---
+
+## Authentication Methods
+
+The Privycs API supports two authentication methods:
+
+1. **JWT Bearer Token** -- Obtained via login endpoint. Used by the web UI and browser-based clients. Includes session management and MFA support.
+2. **API Key** -- Persistent key starting with `pvcs_`. Used by desktop/mobile apps and automation. No session, no MFA challenge. Scoped permissions (read, write, admin).
+
+Both methods use the same `Authorization: Bearer` header:
+
+```bash
+# JWT Token
+curl -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."
+
+# API Key
+curl -H "Authorization: Bearer ***REMOVED***"
+```
+
+The API automatically detects the authentication method by the `pvcs_` prefix.
+
+---
+
+## API Key Management
+
+### Create API Key
+
+**`POST /api/v1/auth/api-keys`** -- Authenticated User
+
+Creates a new API key for the authenticated user. The full key is returned only once -- store it securely.
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/auth/api-keys" \
+  -H "Authorization: Bearer YOUR_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Desktop App", "scopes": ["read"]}'
+```
+
+```json
+{
+  "success": true,
+  "key": "***REMOVED***",
+  "id": "63e69371-...",
+  "name": "Desktop App",
+  "prefix": "pvcs_a70",
+  "scopes": ["read"]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| name | string | Human-readable key name (required) |
+| scopes | string[] | Permissions: `read`, `write`, `admin` (default: `["read"]`) |
+| expires_in_days | int | Days until expiration (optional, null = never) |
+
+Only admin users can create keys with `admin` scope.
+
+### List API Keys
+
+**`GET /api/v1/auth/api-keys`** -- Authenticated User
+
+Returns all API keys for the authenticated user. Admin users see all keys.
+
+### Revoke API Key
+
+**`DELETE /api/v1/auth/api-keys/{id}`** -- Authenticated User
+
+Soft-deletes an API key. The key becomes immediately invalid.
 
 ---
 

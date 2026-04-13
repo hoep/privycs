@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.93 (2026-04-13) -- Current Release
+## v0.8.1.94 (2026-04-13) -- Current Release
+
+### Feature: User Self-Service Config API (API Key Authentication)
+- New endpoint `GET /api/v1/connect/my-configs` returns all VPN configurations belonging to the authenticated user. Lists WireGuard peers (with stored private key), OpenVPN clients (non-revoked), and IPSec connections. Returns peer name, protocol, interface, agent, VPN IP, and status for each config.
+- New endpoint `GET /api/v1/connect/my-configs/{protocol}-{id}` downloads a specific configuration with all secrets (private key, preshared key, certificates) -- identical to the admin download button in the web UI. Supports `wireguard-{id}`, `openvpn-{id}`, and `ipsec-{id}` formats. IPSec supports `?format=android` for .sswan profiles (default: iOS .mobileconfig).
+- Both endpoints accept API Key authentication (`Authorization: Bearer pvcs_...`) in addition to JWT. The API Key is validated via the existing `api_keys` table and resolves to a `user_id`. Users can only access their own configurations -- ownership verified via `user_id` column in `wireguard_peers`, `openvpn_clients`, and `ipsec_connections` tables.
+- WireGuard configs include: decrypted private key (AES-256-GCM), preshared key, server public key, endpoint with FQDN resolution, AllowedIPs (split/full tunnel), DNS from agent config, MTU (1420 standard / 1340 shielded), persistent keepalive, NAT traversal info.
+- OpenVPN configs include: complete .ovpn file with embedded CA certificate, client certificate, and client private key.
+- IPSec configs include: signed .mobileconfig (iOS) with PKCS#12 bundle, or .sswan (Android) with certificate chain.
+
+### Feature: Desktop Client Gateway Sync
+- Desktop client Settings now includes a "Privycs Gateway" section with Gateway URL and API Key input fields. API Key is stored locally in `settings.json` with restricted file permissions.
+- "Verify & Sync" button validates the API Key against the gateway and displays the authenticated username and config count.
+- Connections view shows a "Gateway" button (visible when API key is configured) that opens an overlay panel listing all available configs from the gateway. Each config shows protocol icon, peer name, interface, and VPN IP.
+- Per-config "Import" button downloads the full configuration (with decrypted secrets) and imports it as a local connection. The Go backend builds a valid .conf file from the JSON API response including PrivateKey, PresharedKey, Address, DNS, MTU, Endpoint, AllowedIPs, and PersistentKeepalive.
+- Authenticated username displayed in the app header next to the Privycs logo.
+- Import button text changed from "Import & Connect" to "Import Config" (no auto-connect on import).
+
+---
+
+## v0.8.1.93 (2026-04-13)
 
 ### Production Readiness: Structured Logging Migration (Block 3)
 - Migrated all 3357 `log.Printf`/`log.Println`/`log.Fatalf` calls across 336 Gateway source files to the structured `pkg/logger` package. Zero `log.Printf` calls remain in non-test Gateway code.

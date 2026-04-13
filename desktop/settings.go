@@ -27,6 +27,8 @@ type AppSettings struct {
 	DNSOverride        string `json:"dns_override,omitempty"`
 	RoutingMode        string `json:"routing_mode"` // full, split
 	LogLevel           string `json:"log_level"`    // debug, info, warn, error
+	GatewayURL         string `json:"gateway_url,omitempty"`
+	APIKey             string `json:"api_key,omitempty"`
 }
 
 // LoadSettings reads settings from disk or returns defaults

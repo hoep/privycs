@@ -89,7 +89,7 @@ On older distributions (Ubuntu 20.04 or earlier), use `libwebkit2gtk-4.0-37` ins
    - `.conf` -- WireGuard
    - `.ovpn` -- OpenVPN
    - `.sswan` -- IPSec/IKEv2
-4. Enter a connection name (e.g. "Office VPN") and click **Import & Connect**
+4. Enter a connection name (e.g. "Office VPN") and click **Import Config**
 
 You can also add a configuration file to an existing connection to enable protocol switching. Select the connection from the dropdown before importing.
 
@@ -126,10 +126,33 @@ On Windows and Linux, the application runs in the system tray when minimized. Ri
 
 On macOS, the tray icon is not available (system limitation). Use the Dock icon instead.
 
+### Gateway Sync (API Key)
+
+Instead of manually importing configuration files, you can connect the Desktop Client directly to your Privycs gateway and download configs automatically.
+
+**Setup:**
+
+1. In the Privycs web UI, go to **Settings > API Keys** and create an API key with `read` scope for the user
+2. In the Desktop Client, go to **Settings > Privycs Gateway**
+3. Enter the Gateway URL (e.g. `https://app.privycs.com`) and the API Key (`pvcs_...`)
+4. Click **Verify & Sync** -- the app validates the key and shows your username and config count
+
+**Downloading Configs:**
+
+1. Go to the **Configs** tab and click the **Gateway** button
+2. A panel shows all your available VPN configurations from the gateway
+3. Each config shows: protocol icon, peer name, interface, and VPN IP
+4. Click **Import** next to a config to download it with full secrets (private key, PSK, certificates)
+5. The config is imported as a local connection, ready to connect
+
+The API key only grants access to configurations assigned to your user account. Private keys are decrypted server-side and transmitted over TLS. No admin privileges required.
+
 ### Settings
 
 | Setting | Description | Default |
 |---------|-------------|---------|
+| Gateway URL | Privycs gateway address for API-key based config sync | Empty |
+| API Key | API key (`pvcs_...`) for gateway authentication | Empty |
 | Kill Switch | Block all traffic when VPN disconnects. Uses iptables (Linux), pf (macOS), netsh (Windows). | Off |
 | Auto-connect on start | Connect automatically to the last active VPN when the app launches | Off |
 | Start at login | Launch the app automatically when you log into your OS | Off |

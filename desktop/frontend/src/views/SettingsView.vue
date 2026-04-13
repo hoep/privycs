@@ -75,6 +75,47 @@
         </div>
       </div>
 
+      <!-- Privycs Gateway -->
+      <div class="card p-4">
+        <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Privycs Gateway</h3>
+        <div class="space-y-3">
+          <div>
+            <label class="text-sm text-gray-700 dark:text-gray-300 block mb-1">Gateway URL</label>
+            <input
+              v-model="settings.gateway_url"
+              @blur="saveSettings"
+              type="url"
+              placeholder="https://app.privycs.com"
+              maxlength="255"
+              class="input"
+            />
+          </div>
+          <div>
+            <label class="text-sm text-gray-700 dark:text-gray-300 block mb-1">API Key</label>
+            <input
+              v-model="settings.api_key"
+              @blur="saveSettings"
+              type="password"
+              placeholder="pvcs_..."
+              maxlength="100"
+              class="input font-mono"
+            />
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              @click="verifyApiKey"
+              :disabled="verifying || !settings.gateway_url || !settings.api_key"
+              class="btn-primary px-4 py-1.5 text-xs disabled:opacity-50"
+            >
+              {{ verifying ? 'Verifying...' : 'Verify & Sync' }}
+            </button>
+            <span v-if="apiStatus" class="text-[10px]" :class="apiStatus.ok ? 'text-green-400' : 'text-red-400'">
+              {{ apiStatus.message }}
+            </span>
+          </div>
+        </div>
+      </div>
+
       <!-- Network -->
       <div class="card p-4">
         <h3 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Network</h3>
@@ -162,7 +203,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
-import { GetSettings, UpdateSettings, GetPlatformFeatures } from '../../wailsjs/go/main/App'
+import { GetSettings, UpdateSettings, GetPlatformFeatures, FetchMyProfile } from '../../wailsjs/go/main/App'
 import AppSelect from '@/components/AppSelect.vue'
 
 const vpn = useVpnStore()
@@ -195,6 +236,34 @@ function onSystemThemeChange(e: MediaQueryListEvent) {
   }
 }
 
+const verifying = ref(false)
+const apiStatus = ref<{ ok: boolean; message: string } | null>(null)
+
+async function verifyApiKey() {
+  verifying.value = true
+  apiStatus.value = null
+  try {
+    await saveSettingsImmediate()
+    const profile = await FetchMyProfile()
+    apiStatus.value = { ok: true, message: `${profile.user} (${profile.count} configs)` }
+    // Store username for display
+    localStorage.setItem('privycs-api-user', profile.user)
+  } catch (e: any) {
+    const msg = e?.toString() || 'Connection failed'
+    apiStatus.value = { ok: false, message: msg.replace('Error: ', '') }
+  } finally {
+    verifying.value = false
+  }
+}
+
+async function saveSettingsImmediate() {
+  try {
+    await UpdateSettings(settings.value)
+  } catch (e) {
+    console.error('Failed to save settings:', e)
+  }
+}
+
 const settings = ref<any>({
   kill_switch_enabled: false,
   auto_connect_on_start: false,
@@ -203,6 +272,8 @@ const settings = ref<any>({
   dns_override: '',
   routing_mode: 'full',
   theme: 'system',
+  gateway_url: '',
+  api_key: '',
 })
 
 // Platform features — controls which settings toggles are available
