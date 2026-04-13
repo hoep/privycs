@@ -30,6 +30,7 @@ import (
 // NetworkAccessSyncRule represents a per-client enforcement rule
 type NetworkAccessSyncRule struct {
 	SourceIP        string                   `json:"source_ip"`
+	SourceIPv6      string                   `json:"source_ipv6,omitempty"`
 	Protocol        string                   `json:"protocol"`
 	UserID          string                   `json:"user_id"`
 	UserName        string                   `json:"user_name"`
@@ -188,6 +189,7 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 		allowedNetworks := userAccessCache[cm.UserID]
 		rules = append(rules, NetworkAccessSyncRule{
 			SourceIP:        cm.VPNIP,
+			SourceIPv6:      cm.VPNIPv6,
 			Protocol:        cm.Protocol,
 			UserID:          cm.UserID,
 			UserName:        userNameCache[cm.UserID],
@@ -206,6 +208,7 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 		for _, up := range unassigned {
 			rules = append(rules, NetworkAccessSyncRule{
 				SourceIP:        up.VPNIP,
+				SourceIPv6:      up.VPNIPv6,
 				Protocol:        up.Protocol,
 				UserID:          "",
 				UserName:        "(unassigned)",
@@ -225,6 +228,7 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 type vpnClientMapping struct {
 	UserID   string
 	VPNIP    string
+	VPNIPv6  string
 	Protocol string // "wireguard", "openvpn", "ipsec"
 	PeerName string
 }
@@ -233,22 +237,38 @@ type vpnClientMapping struct {
 // Queries wireguard_peers, openvpn_clients, and ipsec_connections tables.
 // For WireGuard: extracts the first IPv4 /32 address from the comma-separated allowed_ips field.
 func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) ([]vpnClientMapping, error) {
+	// Extract both IPv4 (/32) and IPv6 (/128) addresses from allowed_ips.
+	// WireGuard allowed_ips format: "10.101.110.4/32,fd52:52:52::4/128"
+	// The helper function extract_ipv6 finds the /128 entry containing ":"
 	query := `
-		SELECT wp.user_id,
-		       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
-		       'wireguard' AS protocol,
-		       COALESCE(wp.peer_name, '') AS peer_name
-		FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wi.agent_id = $1
-		  AND wp.user_id IS NOT NULL AND wp.user_id != ''
-		  AND wp.allowed_ips IS NOT NULL AND wp.allowed_ips != ''
-		  AND wp.allowed_ips LIKE '%/32%'
+		WITH wg_peers AS (
+			SELECT wp.user_id,
+			       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
+			       wp.allowed_ips,
+			       'wireguard' AS protocol,
+			       COALESCE(wp.peer_name, '') AS peer_name
+			FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+			WHERE wi.agent_id = $1
+			  AND wp.user_id IS NOT NULL AND wp.user_id != ''
+			  AND wp.allowed_ips IS NOT NULL AND wp.allowed_ips != ''
+			  AND wp.allowed_ips LIKE '%/32%'
+		)
+		SELECT user_id, vpn_ip,
+		       COALESCE((
+		           SELECT split_part(trim(elem), '/', 1)
+		           FROM unnest(string_to_array(allowed_ips, ',')) AS elem
+		           WHERE trim(elem) LIKE '%:%'
+		           LIMIT 1
+		       ), '') AS vpn_ipv6,
+		       protocol, peer_name
+		FROM wg_peers
 
 		UNION ALL
 
 		SELECT oc.user_id,
 		       split_part(COALESCE(oc.static_ip::text, oc.assigned_ip::text, ''), '/', 1) AS vpn_ip,
+		       '' AS vpn_ipv6,
 		       'openvpn' AS protocol,
 		       COALESCE(oc.client_name, '') AS peer_name
 		FROM openvpn_clients oc
@@ -259,7 +279,9 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 
 		UNION ALL
 
-		SELECT ic.user_id, ic.virtual_ip, 'ipsec' AS protocol,
+		SELECT ic.user_id, ic.virtual_ip,
+		       '' AS vpn_ipv6,
+		       'ipsec' AS protocol,
 		       COALESCE(ic.connection_name, '') AS peer_name
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
@@ -281,7 +303,7 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 	var mappings []vpnClientMapping
 	for rows.Next() {
 		var m vpnClientMapping
-		if err := rows.Scan(&m.UserID, &m.VPNIP, &m.Protocol, &m.PeerName); err != nil {
+		if err := rows.Scan(&m.UserID, &m.VPNIP, &m.VPNIPv6, &m.Protocol, &m.PeerName); err != nil {
 			return nil, fmt.Errorf("failed to scan VPN client mapping: %w", err)
 		}
 		mappings = append(mappings, m)
@@ -299,19 +321,31 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 // Excludes overlay_providers and site-to-site (wgRouter*) interfaces.
 func getUnassignedClientPeers(ctx context.Context, db *sql.DB, agentID string) ([]vpnClientMapping, error) {
 	query := `
-		SELECT '' AS user_id,
-		       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
-		       'wireguard' AS protocol,
-		       COALESCE(wp.peer_name, '') AS peer_name
-		FROM wireguard_peers wp
-		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
-		WHERE wi.agent_id = $1
-		  AND (wp.user_id IS NULL OR wp.user_id = '')
-		  AND wp.allowed_ips IS NOT NULL AND wp.allowed_ips != ''
-		  AND wp.allowed_ips LIKE '%/32%'
-		  AND wi.interface_role != 'overlay_providers'
-		  AND wi.interface_name NOT LIKE 'wgRouter%'
-		  AND wi.interface_name NOT LIKE 'wgVPNProviders%'
+		WITH unassigned AS (
+			SELECT '' AS user_id,
+			       split_part(split_part(wp.allowed_ips, ',', 1), '/', 1) AS vpn_ip,
+			       wp.allowed_ips,
+			       'wireguard' AS protocol,
+			       COALESCE(wp.peer_name, '') AS peer_name
+			FROM wireguard_peers wp
+			JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
+			WHERE wi.agent_id = $1
+			  AND (wp.user_id IS NULL OR wp.user_id = '')
+			  AND wp.allowed_ips IS NOT NULL AND wp.allowed_ips != ''
+			  AND wp.allowed_ips LIKE '%/32%'
+			  AND wi.interface_role != 'overlay_providers'
+			  AND wi.interface_name NOT LIKE 'wgRouter%'
+			  AND wi.interface_name NOT LIKE 'wgVPNProviders%'
+		)
+		SELECT user_id, vpn_ip,
+		       COALESCE((
+		           SELECT split_part(trim(elem), '/', 1)
+		           FROM unnest(string_to_array(allowed_ips, ',')) AS elem
+		           WHERE trim(elem) LIKE '%:%'
+		           LIMIT 1
+		       ), '') AS vpn_ipv6,
+		       protocol, peer_name
+		FROM unassigned
 	`
 
 	rows, err := db.QueryContext(ctx, query, agentID)
@@ -327,7 +361,7 @@ func getUnassignedClientPeers(ctx context.Context, db *sql.DB, agentID string) (
 	var mappings []vpnClientMapping
 	for rows.Next() {
 		var m vpnClientMapping
-		if err := rows.Scan(&m.UserID, &m.VPNIP, &m.Protocol, &m.PeerName); err != nil {
+		if err := rows.Scan(&m.UserID, &m.VPNIP, &m.VPNIPv6, &m.Protocol, &m.PeerName); err != nil {
 			return nil, fmt.Errorf("failed to scan unassigned peer: %w", err)
 		}
 		mappings = append(mappings, m)

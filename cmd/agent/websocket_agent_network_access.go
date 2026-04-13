@@ -34,6 +34,7 @@ type NetworkAccessSyncPayload struct {
 // NetworkAccessRuleAgent represents a per-client enforcement rule
 type NetworkAccessRuleAgent struct {
 	SourceIP        string                    `json:"source_ip"`
+	SourceIPv6      string                    `json:"source_ipv6,omitempty"`
 	Protocol        string                    `json:"protocol"`
 	UserID          string                    `json:"user_id"`
 	UserName        string                    `json:"user_name"`
@@ -92,21 +93,59 @@ func (w *WebSocketAgent) handleNetworkAccessSync(msg GatewayMessage) {
 	w.sendNetworkAccessAck(true, "")
 }
 
-// applyNetworkAccessRules atomically rebuilds the PRIVYCS-ACCESS iptables chain
-// using iptables-restore for bulk loading (single subprocess call instead of one per rule).
+// applyNetworkAccessRules atomically rebuilds the PRIVYCS-ACCESS chain for
+// both IPv4 (iptables) and IPv6 (ip6tables), then persists to rules.v4/v6.
 func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent) error {
-	// Step 1: Ensure chain exists and is in FORWARD
+	// Step 1: Ensure chain exists and is in FORWARD (both IPv4 and IPv6)
 	w.ensureAccessChain()
 
-	// Step 2: Build all rules as iptables-restore format lines
+	vpnSubnets4 := w.detectVPNSubnets()
+	vpnSubnets6 := w.detectVPNSubnetsIPv6()
+	mgmtIPs := w.detectManagementIPs()
+	mgmtIPv6s := w.detectManagementIPv6s()
+
+	// Step 2: Build IPv4 rules
+	ruleLines4 := w.buildAccessRuleLines(rules, vpnSubnets4, mgmtIPs, false)
+	// Step 3: Build IPv6 rules (mirror with IPv6 source addresses)
+	ruleLines6 := w.buildAccessRuleLines(rules, vpnSubnets6, mgmtIPv6s, true)
+
+	// Step 4: Apply IPv4 atomically
+	if err := w.applyRestoreRules("iptables-restore", ruleLines4); err != nil {
+		logger.Error("IPv4 iptables-restore failed, falling back: %v", err)
+		if err := w.applyNetworkAccessRulesFallback(ruleLines4); err != nil {
+			return fmt.Errorf("IPv4 fallback failed: %w", err)
+		}
+	}
+
+	// Step 5: Apply IPv6 atomically
+	if len(ruleLines6) > 2 { // more than just ESTABLISHED + RETURN
+		if err := w.applyRestoreRules("ip6tables-restore", ruleLines6); err != nil {
+			logger.Error("IPv6 ip6tables-restore failed: %v", err)
+			// Non-fatal: IPv4 enforcement is primary
+		}
+	}
+
+	logger.Info("PRIVYCS-ACCESS chain rebuilt: IPv4=%d rules, IPv6=%d rules, %d client rules",
+		len(ruleLines4), len(ruleLines6), len(rules))
+
+	// Step 6: Persist rules to disk for reboot survival
+	go w.persistIPTablesRules()
+
+	// Flush conntrack entries for all clients with deny rules
+	go w.flushConntrackForDeniedClients(rules)
+
+	return nil
+}
+
+// buildAccessRuleLines generates iptables-restore format rule lines for the
+// PRIVYCS-ACCESS chain. When ipv6=true, uses SourceIPv6 and /128 suffix.
+func (w *WebSocketAgent) buildAccessRuleLines(rules []NetworkAccessRuleAgent, vpnSubnets, mgmtIPs []string, ipv6 bool) []string {
 	var ruleLines []string
 
 	// ESTABLISHED,RELATED accept (return traffic always works)
 	ruleLines = append(ruleLines, "-A "+privycsAccessChain+" -m state --state ESTABLISHED,RELATED -j ACCEPT")
 
 	// Allow DNS to management IPs from all VPN subnets
-	vpnSubnets := w.detectVPNSubnets()
-	mgmtIPs := w.detectManagementIPs()
 	for _, subnet := range vpnSubnets {
 		for _, mgmtIP := range mgmtIPs {
 			ruleLines = append(ruleLines,
@@ -117,21 +156,33 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 	}
 
 	// Per-client rules
+	hostSuffix := "/32"
+	if ipv6 {
+		hostSuffix = "/128"
+	}
+
 	for _, rule := range rules {
 		sourceIP := rule.SourceIP
+		if ipv6 {
+			sourceIP = rule.SourceIPv6
+		}
 		if sourceIP == "" {
 			continue
 		}
 
-		// Normalize source IP to /32 if not already CIDR
+		// Normalize source IP to host CIDR if not already
 		if !strings.Contains(sourceIP, "/") {
-			sourceIP = sourceIP + "/32"
+			sourceIP = sourceIP + hostSuffix
 		}
 
-		// Explicit DENY rules FIRST (highest priority -- must precede VPN subnet accepts)
+		// Explicit DENY rules FIRST (highest priority)
 		deniedCIDRs := make(map[string]bool)
 		for _, network := range rule.AllowedNetworks {
 			if network.NetworkCIDR == "" || network.AccessType != "deny" {
+				continue
+			}
+			// Only apply IPv4 CIDRs to IPv4 chain and IPv6 to IPv6 chain
+			if ipv6 != strings.Contains(network.NetworkCIDR, ":") {
 				continue
 			}
 			ruleLines = append(ruleLines,
@@ -139,8 +190,7 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 			deniedCIDRs[network.NetworkCIDR] = true
 		}
 
-		// Allow traffic to the VPN subnet itself (for inter-client and management)
-		// but skip subnets that are explicitly denied
+		// Allow traffic to VPN subnets (inter-client and management)
 		for _, subnet := range vpnSubnets {
 			if deniedCIDRs[subnet] {
 				continue
@@ -154,70 +204,79 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 			if network.NetworkCIDR == "" || network.AccessType == "deny" {
 				continue
 			}
-
-			switch network.AccessType {
-			case "full":
-				ruleLines = append(ruleLines,
-					fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
-
-			case "ssh_only":
-				ruleLines = append(ruleLines,
-					fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 22 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
-
-			case "web_only":
-				ruleLines = append(ruleLines,
-					fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 80 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR),
-					fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 443 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
-
-			case "rdp_only":
-				ruleLines = append(ruleLines,
-					fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 3389 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
-
-			case "custom":
-				if len(network.AllowedPorts) > 0 {
-					for _, port := range network.AllowedPorts {
-						if len(network.AllowedProtocols) > 0 {
-							for _, proto := range network.AllowedProtocols {
-								ruleLines = append(ruleLines,
-									fmt.Sprintf("-A %s -s %s -d %s -p %s --dport %d -j ACCEPT",
-										privycsAccessChain, sourceIP, network.NetworkCIDR, proto, port))
-							}
-						} else {
-							ruleLines = append(ruleLines,
-								fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport %d -j ACCEPT",
-									privycsAccessChain, sourceIP, network.NetworkCIDR, port))
-						}
-					}
-				} else if len(network.AllowedProtocols) > 0 {
-					for _, proto := range network.AllowedProtocols {
-						ruleLines = append(ruleLines,
-							fmt.Sprintf("-A %s -s %s -d %s -p %s -j ACCEPT",
-								privycsAccessChain, sourceIP, network.NetworkCIDR, proto))
-					}
-				} else {
-					ruleLines = append(ruleLines,
-						fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
-				}
-
-			default:
-				ruleLines = append(ruleLines,
-					fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
+			// Only apply matching address family
+			if ipv6 != strings.Contains(network.NetworkCIDR, ":") {
+				continue
 			}
+
+			w.appendNetworkRules(&ruleLines, sourceIP, network)
 		}
 
-		// Default DENY: drop all other traffic from this client.
-		// Users can ONLY reach explicitly granted networks + VPN subnets.
-		// This enforces "deny by default" -- the access_control_matrix is the
-		// sole source of allowed destinations.
+		// Default DENY: drop all other traffic from this client
 		ruleLines = append(ruleLines,
 			fmt.Sprintf("-A %s -s %s -j DROP", privycsAccessChain, sourceIP))
 	}
 
-	// Default RETURN (unassigned peers pass through unrestricted)
+	// Default RETURN (non-VPN traffic passes through)
 	ruleLines = append(ruleLines, fmt.Sprintf("-A %s -j RETURN", privycsAccessChain))
 
-	// Step 3: Apply all rules atomically via iptables-restore
-	// Format: flush chain first, then add all rules in one call
+	return ruleLines
+}
+
+// appendNetworkRules adds ACCEPT rules for a single network entry based on access type
+func (w *WebSocketAgent) appendNetworkRules(ruleLines *[]string, sourceIP string, network NetworkAccessEntryAgent) {
+	switch network.AccessType {
+	case "full":
+		*ruleLines = append(*ruleLines,
+			fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
+
+	case "ssh_only":
+		*ruleLines = append(*ruleLines,
+			fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 22 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
+
+	case "web_only":
+		*ruleLines = append(*ruleLines,
+			fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 80 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR),
+			fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 443 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
+
+	case "rdp_only":
+		*ruleLines = append(*ruleLines,
+			fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport 3389 -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
+
+	case "custom":
+		if len(network.AllowedPorts) > 0 {
+			for _, port := range network.AllowedPorts {
+				if len(network.AllowedProtocols) > 0 {
+					for _, proto := range network.AllowedProtocols {
+						*ruleLines = append(*ruleLines,
+							fmt.Sprintf("-A %s -s %s -d %s -p %s --dport %d -j ACCEPT",
+								privycsAccessChain, sourceIP, network.NetworkCIDR, proto, port))
+					}
+				} else {
+					*ruleLines = append(*ruleLines,
+						fmt.Sprintf("-A %s -s %s -d %s -p tcp --dport %d -j ACCEPT",
+							privycsAccessChain, sourceIP, network.NetworkCIDR, port))
+				}
+			}
+		} else if len(network.AllowedProtocols) > 0 {
+			for _, proto := range network.AllowedProtocols {
+				*ruleLines = append(*ruleLines,
+					fmt.Sprintf("-A %s -s %s -d %s -p %s -j ACCEPT",
+						privycsAccessChain, sourceIP, network.NetworkCIDR, proto))
+			}
+		} else {
+			*ruleLines = append(*ruleLines,
+				fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
+		}
+
+	default:
+		*ruleLines = append(*ruleLines,
+			fmt.Sprintf("-A %s -s %s -d %s -j ACCEPT", privycsAccessChain, sourceIP, network.NetworkCIDR))
+	}
+}
+
+// applyRestoreRules applies rules atomically via iptables-restore or ip6tables-restore
+func (w *WebSocketAgent) applyRestoreRules(restoreCmd string, ruleLines []string) error {
 	var restoreInput strings.Builder
 	restoreInput.WriteString("*filter\n")
 	restoreInput.WriteString(fmt.Sprintf(":%s - [0:0]\n", privycsAccessChain))
@@ -226,23 +285,96 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 	}
 	restoreInput.WriteString("COMMIT\n")
 
-	cmd := execCommand("iptables-restore", "--noflush")
+	cmd := execCommand(restoreCmd, "--noflush")
 	cmd.Stdin = strings.NewReader(restoreInput.String())
 	if out, err := cmd.CombinedOutput(); err != nil {
-		logger.Error("iptables-restore failed: %v (%s)", err, strings.TrimSpace(string(out)))
-		// Fallback: apply rules one by one
-		logger.Info("Falling back to per-rule iptables application")
-		return w.applyNetworkAccessRulesFallback(ruleLines)
+		return fmt.Errorf("%s failed: %w (%s)", restoreCmd, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// persistIPTablesRules saves current iptables and ip6tables to /etc/iptables/rules.v4 and rules.v6
+// for reboot persistence. Best-effort, non-blocking.
+func (w *WebSocketAgent) persistIPTablesRules() {
+	// IPv4
+	cmd4 := execCommand("sh", "-c", "iptables-save > /etc/iptables/rules.v4")
+	if out, err := cmd4.CombinedOutput(); err != nil {
+		logger.Error("Failed to persist iptables rules.v4: %v (%s)", err, strings.TrimSpace(string(out)))
+	} else {
+		logger.Debug("Persisted iptables rules to /etc/iptables/rules.v4")
 	}
 
-	logger.Info("PRIVYCS-ACCESS chain rebuilt via iptables-restore: %d rules, %d client rules, %d VPN subnets",
-		len(ruleLines), len(rules), len(vpnSubnets))
+	// IPv6
+	cmd6 := execCommand("sh", "-c", "ip6tables-save > /etc/iptables/rules.v6")
+	if out, err := cmd6.CombinedOutput(); err != nil {
+		logger.Error("Failed to persist ip6tables rules.v6: %v (%s)", err, strings.TrimSpace(string(out)))
+	} else {
+		logger.Debug("Persisted ip6tables rules to /etc/iptables/rules.v6")
+	}
+}
 
-	// Flush conntrack entries for all clients with deny rules so that
-	// ESTABLISHED connections don't bypass the new DROP rules.
-	go w.flushConntrackForDeniedClients(rules)
+// detectVPNSubnetsIPv6 returns IPv6 VPN subnets from local interfaces
+func (w *WebSocketAgent) detectVPNSubnetsIPv6() []string {
+	seen := make(map[string]bool)
+	var subnets []string
 
-	return nil
+	addrCmd := execCommand("ip", "-6", "-o", "addr", "show")
+	if output, err := addrCmd.Output(); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 4 {
+				continue
+			}
+			ifName := strings.TrimRight(fields[1], ":")
+			if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "tun") {
+				continue
+			}
+			cidr := fields[3]
+			// Skip link-local
+			if strings.HasPrefix(cidr, "fe80:") {
+				continue
+			}
+			parts := strings.Split(cidr, "/")
+			if len(parts) != 2 {
+				continue
+			}
+			// Build subnet CIDR from prefix length
+			subnet := cidr // Use the full CIDR as-is for matching
+			if !seen[subnet] {
+				subnets = append(subnets, subnet)
+				seen[subnet] = true
+			}
+		}
+	}
+
+	return subnets
+}
+
+// detectManagementIPv6s returns the agent's IPv6 management addresses
+func (w *WebSocketAgent) detectManagementIPv6s() []string {
+	var ips []string
+
+	cmd := execCommand("ip", "-6", "-o", "addr", "show", "scope", "global")
+	output, err := cmd.Output()
+	if err != nil {
+		return nil // No IPv6 management IPs = no IPv6 DNS rules needed
+	}
+
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		ifName := strings.TrimRight(fields[1], ":")
+		// Skip VPN interfaces -- only want management IPs
+		if strings.HasPrefix(ifName, "wg") || strings.HasPrefix(ifName, "tun") {
+			continue
+		}
+		addr := strings.Split(fields[3], "/")[0]
+		ips = append(ips, addr)
+	}
+
+	return ips
 }
 
 // flushConntrackForDeniedClients removes conntrack entries for VPN clients

@@ -4,7 +4,31 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.89 (2026-04-13) -- Current Release
+## v0.8.1.90 (2026-04-13) -- Current Release
+
+### Security Fix: Full Dual-Stack IPv6 Network Access Enforcement
+- **Critical:** Network access control enforcement was IPv4-only. The `PRIVYCS-ACCESS` ip6tables chain existed but contained zero rules, meaning all IPv6 VPN traffic (fd42::/fd43::/ fd52::/fd53:: subnets) passed through unrestricted regardless of access_control_matrix grants.
+- Gateway now extracts IPv6 addresses from WireGuard peer `allowed_ips` (e.g., `10.101.110.4/32,fd52:52:52::4/128` yields both IPv4 and IPv6) and sends `source_ipv6` alongside `source_ip` in the `network_access_sync` WebSocket payload.
+- Agent builds parallel IPv4 and IPv6 rule sets from the same access control data. IPv4 rules applied via `iptables-restore --noflush`, IPv6 rules via `ip6tables-restore --noflush`. Network CIDRs are filtered by address family -- IPv4 CIDRs only go to iptables, IPv6 CIDRs only to ip6tables.
+- IPv6 DNS rules correctly reference the server's global IPv6 management address (e.g., `2001:db8:a:1c61::150`) for DNS ACCEPT rules from VPN subnets.
+- IPv6 VPN subnet detection via `ip -6 -o addr show` on wg*/tun* interfaces, excluding fe80:: link-local addresses.
+- Per-client catch-all DROP rules enforced for both IPv4 (/32) and IPv6 (/128) source addresses.
+- Refactored rule generation into `buildAccessRuleLines()` shared by both IPv4 and IPv6 paths, and `appendNetworkRules()` for per-access-type rule generation. Eliminated code duplication.
+- Verified: 2336 IPv4 rules + 88 IPv6 rules applied on agent-privycs-dev with 26 client rules.
+
+### Fix: iptables/ip6tables Reboot Persistence
+- Agent now automatically persists firewall rules to `/etc/iptables/rules.v4` and `/etc/iptables/rules.v6` after every network access sync via `iptables-save` and `ip6tables-save`. Previously, `rules.v6` was empty (0 bytes, dated August 2025) and `rules.v4` was stale (dated March 2026). Both are now updated on every sync cycle.
+- Persistence runs as a background goroutine (`persistIPTablesRules()`) to avoid blocking the sync acknowledgment.
+- Combined with the existing `iptables-restore.service` (enabled at boot) and WebSocket re-sync on agent connect, this provides three layers of protection: boot-time restore from disk, immediate WebSocket sync with latest DB rules, and automatic disk persistence after every rule change.
+
+### Dual-Stack SQL Query for VPN Client Mappings
+- `getVPNClientUserMappings()` now uses a CTE with `unnest(string_to_array())` to extract IPv6 addresses from the comma-separated `allowed_ips` field. Returns both `vpn_ip` (IPv4) and `vpn_ipv6` columns.
+- `getUnassignedClientPeers()` uses the same CTE pattern for unassigned peer IPv6 extraction.
+- OpenVPN and IPSec client mappings return empty `vpn_ipv6` (IPv6 for these protocols will be added when their clients support dual-stack VPN addressing).
+
+---
+
+## v0.8.1.89 (2026-04-13)
 
 ### Security Fix: Network Access Control Default-Deny Enforcement
 - **Critical:** Changed PRIVYCS-ACCESS iptables chain from default-allow to default-deny. Previously, the chain ended with a `RETURN` rule, meaning any VPN client whose traffic did not match an explicit ACCEPT or DENY rule could reach any network unrestricted. Now, every VPN client with access rules receives a per-client catch-all `DROP` rule after their explicit ACCEPT entries. Traffic to destinations not explicitly granted in the access_control_matrix is blocked.
