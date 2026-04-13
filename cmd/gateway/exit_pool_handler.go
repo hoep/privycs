@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -80,7 +79,7 @@ func (h *ExitPoolHandler) respondError(w http.ResponseWriter, status int, messag
 
 // ListPools handles GET /api/v1/exit-pools
 func (h *ExitPoolHandler) ListPools(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 
 	// Parse query parameters for filtering
 	poolType := r.URL.Query().Get("type")
@@ -114,7 +113,7 @@ func (h *ExitPoolHandler) ListPools(w http.ResponseWriter, r *http.Request) {
 
 // CreatePool handles POST /api/v1/exit-pools
 func (h *ExitPoolHandler) CreatePool(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 
 	var req struct {
 		PoolName              string   `json:"pool_name"`
@@ -189,7 +188,7 @@ func (h *ExitPoolHandler) CreatePool(w http.ResponseWriter, r *http.Request) {
 
 // GetPool handles GET /api/v1/exit-pools/{id}
 func (h *ExitPoolHandler) GetPool(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	poolID, err := uuid.Parse(vars["id"])
@@ -212,7 +211,7 @@ func (h *ExitPoolHandler) GetPool(w http.ResponseWriter, r *http.Request) {
 
 // UpdatePool handles PUT /api/v1/exit-pools/{id}
 func (h *ExitPoolHandler) UpdatePool(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	poolID, err := uuid.Parse(vars["id"])
@@ -308,7 +307,7 @@ func (h *ExitPoolHandler) UpdatePool(w http.ResponseWriter, r *http.Request) {
 
 // DeletePool handles DELETE /api/v1/exit-pools/{id}
 func (h *ExitPoolHandler) DeletePool(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	poolID, err := uuid.Parse(vars["id"])
@@ -330,7 +329,7 @@ func (h *ExitPoolHandler) DeletePool(w http.ResponseWriter, r *http.Request) {
 
 // ListPoolMembers handles GET /api/v1/exit-pools/{id}/members
 func (h *ExitPoolHandler) ListPoolMembers(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	poolID, err := uuid.Parse(vars["id"])
@@ -370,7 +369,7 @@ func (h *ExitPoolHandler) ListPoolMembers(w http.ResponseWriter, r *http.Request
 
 // AddPoolMember handles POST /api/v1/exit-pools/{id}/members
 func (h *ExitPoolHandler) AddPoolMember(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	poolID, err := uuid.Parse(vars["id"])
@@ -432,7 +431,7 @@ func (h *ExitPoolHandler) AddPoolMember(w http.ResponseWriter, r *http.Request) 
 
 // UpdatePoolMember handles PUT /api/v1/exit-pools/{id}/members/{memberId}
 func (h *ExitPoolHandler) UpdatePoolMember(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	memberID, err := uuid.Parse(vars["memberId"])
@@ -493,7 +492,7 @@ func (h *ExitPoolHandler) UpdatePoolMember(w http.ResponseWriter, r *http.Reques
 
 // RemovePoolMember handles DELETE /api/v1/exit-pools/{id}/members/{memberId}
 func (h *ExitPoolHandler) RemovePoolMember(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	memberID, err := uuid.Parse(vars["memberId"])
@@ -515,7 +514,7 @@ func (h *ExitPoolHandler) RemovePoolMember(w http.ResponseWriter, r *http.Reques
 
 // EnableAllMembers handles POST /api/v1/exit-pools/{id}/members/enable-all
 func (h *ExitPoolHandler) EnableAllMembers(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	poolID, err := uuid.Parse(vars["id"])
@@ -537,7 +536,7 @@ func (h *ExitPoolHandler) EnableAllMembers(w http.ResponseWriter, r *http.Reques
 
 // DisableAllMembers handles POST /api/v1/exit-pools/{id}/members/disable-all
 func (h *ExitPoolHandler) DisableAllMembers(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	poolID, err := uuid.Parse(vars["id"])
@@ -559,7 +558,7 @@ func (h *ExitPoolHandler) DisableAllMembers(w http.ResponseWriter, r *http.Reque
 
 // ListAssignmentsByInterface handles GET /api/v1/exit-pools/assignments/interface/{interfaceId}/{vpnType}
 func (h *ExitPoolHandler) ListAssignmentsByInterface(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	interfaceID, err := strconv.Atoi(vars["interfaceId"])
@@ -584,7 +583,7 @@ func (h *ExitPoolHandler) ListAssignmentsByInterface(w http.ResponseWriter, r *h
 
 // CreateAssignment handles POST /api/v1/exit-pools/assignments
 func (h *ExitPoolHandler) CreateAssignment(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 
 	var req struct {
 		InterfaceID      int      `json:"interface_id"`
@@ -648,7 +647,7 @@ func (h *ExitPoolHandler) CreateAssignment(w http.ResponseWriter, r *http.Reques
 
 // UpdateAssignment handles PUT /api/v1/exit-pools/assignments/{id}
 func (h *ExitPoolHandler) UpdateAssignment(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	assignmentID, err := uuid.Parse(vars["id"])
@@ -730,7 +729,7 @@ func (h *ExitPoolHandler) UpdateAssignment(w http.ResponseWriter, r *http.Reques
 
 // RemoveAssignment handles DELETE /api/v1/exit-pools/assignments/{id}
 func (h *ExitPoolHandler) RemoveAssignment(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	assignmentID, err := uuid.Parse(vars["id"])
@@ -752,7 +751,7 @@ func (h *ExitPoolHandler) RemoveAssignment(w http.ResponseWriter, r *http.Reques
 
 // GetPoolStats handles GET /api/v1/exit-pools/{id}/stats
 func (h *ExitPoolHandler) GetPoolStats(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	poolID, err := uuid.Parse(vars["id"])
@@ -826,7 +825,7 @@ func (h *ExitPoolHandler) GetPoolStats(w http.ResponseWriter, r *http.Request) {
 // GetVisualizationData handles GET /api/v1/exit-pools/visualization/{interfaceId}/{vpnType}
 // This endpoint provides data formatted for the Sankey diagram visualization
 func (h *ExitPoolHandler) GetVisualizationData(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	vars := mux.Vars(r)
 
 	interfaceID, err := strconv.Atoi(vars["interfaceId"])

@@ -59,7 +59,7 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	}
 
 	// Validate token
-	claims, err := h.gateway.ValidateAuthToken(token)
+	claims, err := h.gateway.ValidateAuthToken(r.Context(), token)
 	if err != nil {
 		// Invalid token - redirect to main app login
 		redirectURL := fmt.Sprintf("https://%s%s", r.Host, r.RequestURI)

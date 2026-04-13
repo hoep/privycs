@@ -75,7 +75,7 @@ func (g *Gateway) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 
 	// Store in database
 	db := g.connectionPool.GetDB()
-	apiKey, err := createAPIKey(db, claims.UserID, req.Name, prefix, keyHash, req.Scopes, expiresAt)
+	apiKey, err := createAPIKey(r.Context(), db, claims.UserID, req.Name, prefix, keyHash, req.Scopes, expiresAt)
 	if err != nil {
 		log.Printf("[APIKeys] Failed to create API key for user %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create API key", nil)
@@ -112,9 +112,9 @@ func (g *Gateway) HandleListAPIKeys(w http.ResponseWriter, r *http.Request) {
 	var err error
 
 	if claims.Role == "admin" {
-		keys, err = listAllAPIKeys(db)
+		keys, err = listAllAPIKeys(r.Context(), db)
 	} else {
-		keys, err = listAPIKeysByUser(db, claims.UserID)
+		keys, err = listAPIKeysByUser(r.Context(), db, claims.UserID)
 	}
 
 	if err != nil {
@@ -151,7 +151,7 @@ func (g *Gateway) HandleRevokeAPIKey(w http.ResponseWriter, r *http.Request) {
 	db := g.connectionPool.GetDB()
 	isAdmin := claims.Role == "admin"
 
-	if err := revokeAPIKey(db, keyID, claims.UserID, isAdmin); err != nil {
+	if err := revokeAPIKey(r.Context(), db, keyID, claims.UserID, isAdmin); err != nil {
 		log.Printf("[APIKeys] Failed to revoke API key %s for user %s: %v", keyID, claims.UserID, err)
 		respondWithError(w, http.StatusNotFound, "API key not found or already revoked", nil)
 		return

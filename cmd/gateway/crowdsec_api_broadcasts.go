@@ -22,13 +22,13 @@ func (g *Gateway) ExpireDecisionsPeriodically() {
 		case <-ticker.C:
 			// Get decisions that will be expired (before expiring them)
 			repo := NewCrowdSecRepository(g.dbManager.GetDB)
-			expiredDecisions, err := repo.GetExpiredDecisions()
+			expiredDecisions, err := repo.GetExpiredDecisions(context.Background())
 			if err != nil {
 				log.Printf("ERROR: Failed to get expired decisions: %v", err)
 			}
 
 			// Expire the decisions
-			if err := repo.ExpireDecisions(); err != nil {
+			if err := repo.ExpireDecisions(context.Background()); err != nil {
 				log.Printf("ERROR: Failed to expire CrowdSec decisions: %v", err)
 			} else {
 				log.Printf("DEBUG: CrowdSec decisions expiration check completed")
@@ -210,7 +210,7 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 		}
 
 		// Count CrowdSec alerts from last hour
-		crowdsecAlerts, err := crowdsecRepo.GetAlerts(agentID, 0)
+		crowdsecAlerts, err := crowdsecRepo.GetAlerts(context.Background(), agentID, 0)
 		if err != nil {
 			log.Printf("[DEBUG] Failed to load CrowdSec alerts for %s: %v", agentID, err)
 		} else {

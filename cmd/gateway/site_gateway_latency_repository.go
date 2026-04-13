@@ -19,7 +19,7 @@ func NewSiteGatewayLatencyRepository(getDB func() *sql.DB) *SiteGatewayLatencyRe
 }
 
 // Insert inserts a single latency measurement
-func (r *SiteGatewayLatencyRepository) Insert(latency *SiteGatewayLatency) error {
+func (r *SiteGatewayLatencyRepository) Insert(ctx context.Context, latency *SiteGatewayLatency) error {
 	if err := latency.Validate(); err != nil {
 		return fmt.Errorf("validation failed: %w", err)
 	}
@@ -45,7 +45,7 @@ func (r *SiteGatewayLatencyRepository) Insert(latency *SiteGatewayLatency) error
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18
 		)`
 
-	_, err := r.getDB().ExecContext(context.Background(), query,
+	_, err := r.getDB().ExecContext(ctx, query,
 		latency.Timestamp, latency.AgentID, latency.GatewayID, latency.Hostname,
 		latency.LatencyMS, toNullFloat64(latency.MinLatencyMS), toNullFloat64(latency.MaxLatencyMS),
 		toNullFloat64(latency.AvgLatencyMS), latency.JitterMS,
@@ -63,7 +63,7 @@ func (r *SiteGatewayLatencyRepository) Insert(latency *SiteGatewayLatency) error
 }
 
 // InsertBatch inserts multiple latency measurements efficiently
-func (r *SiteGatewayLatencyRepository) InsertBatch(latencies []*SiteGatewayLatency) error {
+func (r *SiteGatewayLatencyRepository) InsertBatch(ctx context.Context, latencies []*SiteGatewayLatency) error {
 	if len(latencies) == 0 {
 		return nil
 	}
@@ -76,7 +76,7 @@ func (r *SiteGatewayLatencyRepository) InsertBatch(latencies []*SiteGatewayLaten
 	}
 
 	// Start transaction for batch insert
-	tx, err := r.getDB().BeginTx(context.Background(), nil)
+	tx, err := r.getDB().BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("failed to begin transaction: %w", err)
 	}
@@ -106,7 +106,7 @@ func (r *SiteGatewayLatencyRepository) InsertBatch(latencies []*SiteGatewayLaten
 			latency.Timestamp = time.Now()
 		}
 
-		_, err := stmt.ExecContext(context.Background(),
+		_, err := stmt.ExecContext(ctx,
 			latency.Timestamp, latency.AgentID, latency.GatewayID, latency.Hostname,
 			latency.LatencyMS, toNullFloat64(latency.MinLatencyMS), toNullFloat64(latency.MaxLatencyMS),
 			toNullFloat64(latency.AvgLatencyMS), latency.JitterMS,
@@ -129,7 +129,7 @@ func (r *SiteGatewayLatencyRepository) InsertBatch(latencies []*SiteGatewayLaten
 }
 
 // GetLatestByAgentAndServer retrieves the most recent latency measurement for an agent-server pair
-func (r *SiteGatewayLatencyRepository) GetLatestByAgentAndServer(agentID, gatewayID string) (*SiteGatewayLatency, error) {
+func (r *SiteGatewayLatencyRepository) GetLatestByAgentAndServer(ctx context.Context, agentID, gatewayID string) (*SiteGatewayLatency, error) {
 	query := `
 		SELECT
 			timestamp, agent_id, gateway_id, hostname,
@@ -144,7 +144,7 @@ func (r *SiteGatewayLatencyRepository) GetLatestByAgentAndServer(agentID, gatewa
 		LIMIT 1`
 
 	var latency SiteGatewayLatency
-	err := r.getDB().QueryRowContext(context.Background(), query, agentID, gatewayID).Scan(
+	err := r.getDB().QueryRowContext(ctx, query, agentID, gatewayID).Scan(
 		&latency.Timestamp, &latency.AgentID, &latency.GatewayID, &latency.Hostname,
 		&latency.LatencyMS, &latency.MinLatencyMS, &latency.MaxLatencyMS,
 		&latency.AvgLatencyMS, &latency.JitterMS,
@@ -164,7 +164,7 @@ func (r *SiteGatewayLatencyRepository) GetLatestByAgentAndServer(agentID, gatewa
 }
 
 // GetLatestByAgent retrieves latest latency measurements for all servers for a given agent
-func (r *SiteGatewayLatencyRepository) GetLatestByAgent(agentID string) ([]*SiteGatewayLatencySummary, error) {
+func (r *SiteGatewayLatencyRepository) GetLatestByAgent(ctx context.Context, agentID string) ([]*SiteGatewayLatencySummary, error) {
 	query := `
 		SELECT DISTINCT ON (gateway_id)
 			gateway_id,
@@ -181,7 +181,7 @@ func (r *SiteGatewayLatencyRepository) GetLatestByAgent(agentID string) ([]*Site
 			AND measurement_success = true
 		ORDER BY gateway_id, timestamp DESC`
 
-	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
+	rows, err := r.getDB().QueryContext(ctx, query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}
@@ -215,7 +215,7 @@ func (r *SiteGatewayLatencyRepository) GetLatestByAgent(agentID string) ([]*Site
 }
 
 // GetLatencyHistory retrieves historical latency data for visualization
-func (r *SiteGatewayLatencyRepository) GetLatencyHistory(agentID, gatewayID string, startTime, endTime time.Time) (*SiteGatewayLatencyHistory, error) {
+func (r *SiteGatewayLatencyRepository) GetLatencyHistory(ctx context.Context, agentID, gatewayID string, startTime, endTime time.Time) (*SiteGatewayLatencyHistory, error) {
 	query := `
 		SELECT
 			timestamp,
@@ -229,7 +229,7 @@ func (r *SiteGatewayLatencyRepository) GetLatencyHistory(agentID, gatewayID stri
 			AND measurement_success = true
 		ORDER BY timestamp ASC`
 
-	rows, err := r.getDB().QueryContext(context.Background(), query, agentID, gatewayID, startTime, endTime)
+	rows, err := r.getDB().QueryContext(ctx, query, agentID, gatewayID, startTime, endTime)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}
@@ -274,7 +274,7 @@ func (r *SiteGatewayLatencyRepository) GetLatencyHistory(agentID, gatewayID stri
 	// Get hostname from first result
 	if len(history.DataPoints) > 0 {
 		var hostname string
-		err = r.getDB().QueryRowContext(context.Background(), `
+		err = r.getDB().QueryRowContext(ctx, `
 			SELECT hostname FROM site_gateway_latency
 			WHERE agent_id = $1 AND gateway_id = $2
 			LIMIT 1`, agentID, gatewayID).Scan(&hostname)
@@ -287,7 +287,7 @@ func (r *SiteGatewayLatencyRepository) GetLatencyHistory(agentID, gatewayID stri
 }
 
 // GetServerHealthRanking retrieves ranked list of servers by health score for an agent
-func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(agentID string) ([]*ServerHealthScore, error) {
+func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(ctx context.Context, agentID string) ([]*ServerHealthScore, error) {
 	query := `
 		SELECT
 			agent_id,
@@ -305,7 +305,7 @@ func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(agentID string) ([
 		ORDER BY health_score ASC
 		LIMIT 50`
 
-	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
+	rows, err := r.getDB().QueryContext(ctx, query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}
@@ -342,7 +342,7 @@ func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(agentID string) ([
 // GetAllAgentsHealthRanking retrieves health ranking for ALL agents (not filtered by agent_id)
 // This shows a comparison of all VPN agents in the system
 // OPTIMIZED: Added time constraints to all CTEs to limit table scans
-func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHealthScore, error) {
+func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Context) ([]*ServerHealthScore, error) {
 	// OPTIMIZED QUERY: Added time filters to prevent full table scans
 	// Latest data within 1 hour for latency, 24 hours for system/vpn metrics
 	query := `
@@ -416,7 +416,7 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking() ([]*ServerHea
 		ORDER BY health_score ASC
 		LIMIT 100`
 
-	rows, err := r.getDB().QueryContext(context.Background(), query)
+	rows, err := r.getDB().QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}

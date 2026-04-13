@@ -99,8 +99,8 @@ func parseAgentLogRow(rows *sql.Rows) (AgentLogEntry, error) {
 }
 
 // queryAndParseAgentLogs executes the query and parses all log rows
-func queryAndParseAgentLogs(db *sql.DB, query string, args []interface{}) ([]AgentLogEntry, error) {
-	rows, err := db.QueryContext(context.Background(), query, args...)
+func queryAndParseAgentLogs(ctx context.Context, db *sql.DB, query string, args []interface{}) ([]AgentLogEntry, error) {
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}
@@ -167,7 +167,7 @@ func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
 	timeThreshold := time.Now().Add(-duration)
 	query, args := buildAgentLogsQuery(timeThreshold, agentID, level)
 
-	logs, err := queryAndParseAgentLogs(g.dbManager.GetDB(), query, args)
+	logs, err := queryAndParseAgentLogs(r.Context(), g.dbManager.GetDB(), query, args)
 	if err != nil {
 		log.Printf("[ERROR] Failed to retrieve logs: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve logs", nil)

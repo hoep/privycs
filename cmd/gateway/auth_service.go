@@ -146,11 +146,11 @@ func (as *AuthService) GenerateSecureToken(length int) (string, error) {
 }
 
 // Login authenticates a user and returns tokens
-func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*LoginResponse, error) {
+func (as *AuthService) Login(ctx context.Context, req LoginRequest, ipAddress, userAgent string) (*LoginResponse, error) {
 	// Get user from database
-	user, err := as.GetUserByEmail(req.Email)
+	user, err := as.GetUserByEmail(ctx, req.Email)
 	if err != nil {
-		as.LogAuthEvent("", req.Email, "failed_login", ipAddress, userAgent, false, "User not found")
+		as.LogAuthEvent(ctx, "", req.Email, "failed_login", ipAddress, userAgent, false, "User not found")
 		return &LoginResponse{
 			Success: false,
 			Message: "Invalid credentials",
@@ -159,7 +159,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 
 	// Check if account is locked
 	if user.LockedUntil != nil && time.Now().Before(*user.LockedUntil) {
-		as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Account locked")
+		as.LogAuthEvent(ctx, user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Account locked")
 		return &LoginResponse{
 			Success: false,
 			Message: "Account is temporarily locked",
@@ -168,7 +168,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 
 	// Check if account is active
 	if !user.IsActive {
-		as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Account inactive")
+		as.LogAuthEvent(ctx, user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Account inactive")
 		return &LoginResponse{
 			Success: false,
 			Message: "Account is disabled",
@@ -183,7 +183,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 		if err := as.ldapAuthFunc(req.Email, req.Password); err == nil {
 			// LDAP auth succeeded
 			authenticated = true
-			if err := as.ResetFailedAttempts(user.ID); err != nil {
+			if err := as.ResetFailedAttempts(ctx, user.ID); err != nil {
 				log.Printf("[WARNING] Failed to reset failed attempts after LDAP auth for user %s: %v", user.ID, err)
 			}
 		}
@@ -193,10 +193,10 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	if !authenticated {
 		// Standard password verification via bcrypt (also serves as fallback for LDAP users)
 		if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
-			if incErr := as.IncrementFailedAttempts(user.ID); incErr != nil {
+			if incErr := as.IncrementFailedAttempts(ctx, user.ID); incErr != nil {
 				log.Printf("[WARNING] Failed to increment failed attempts for user %s: %v", user.ID, incErr)
 			}
-			as.LogAuthEvent(user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid credentials")
+			as.LogAuthEvent(ctx, user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid credentials")
 			return &LoginResponse{
 				Success: false,
 				Message: "Invalid credentials",
@@ -204,7 +204,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 		}
 
 		// Reset failed attempts on successful password verification
-		if err := as.ResetFailedAttempts(user.ID); err != nil {
+		if err := as.ResetFailedAttempts(ctx, user.ID); err != nil {
 			log.Printf("[WARNING] Failed to reset failed attempts for user %s: %v", user.ID, err)
 		}
 	}
@@ -246,7 +246,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	}
 
 	// Generate full access tokens
-	token, refreshToken, _, err := as.GenerateTokens(user, ipAddress, userAgent, false, []string{}, false)
+	token, refreshToken, _, err := as.GenerateTokens(ctx, user, ipAddress, userAgent, false, []string{}, false)
 	if err != nil {
 		return &LoginResponse{
 			Success: false,
@@ -255,10 +255,10 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 	}
 
 	// Update last login time
-	if err := as.UpdateLastLogin(user.ID); err != nil {
+	if err := as.UpdateLastLogin(ctx, user.ID); err != nil {
 		log.Printf("Warning: Failed to update last login time: %v", err)
 	}
-	as.LogAuthEvent(user.ID, user.Email, "login", ipAddress, userAgent, true, "Successful login")
+	as.LogAuthEvent(ctx, user.ID, user.Email, "login", ipAddress, userAgent, true, "Successful login")
 
 	return &LoginResponse{
 		Success:      true,
@@ -270,7 +270,7 @@ func (as *AuthService) Login(req LoginRequest, ipAddress, userAgent string) (*Lo
 }
 
 // GenerateTokens creates JWT and refresh tokens for a user
-func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, mfaVerified bool, mfaMethods []string, passkeyUsed bool) (string, string, string, error) {
+func (as *AuthService) GenerateTokens(ctx context.Context, user *User, ipAddress, userAgent string, mfaVerified bool, mfaMethods []string, passkeyUsed bool) (string, string, string, error) {
 	sessionID, err := as.GenerateSecureToken(32)
 	if err != nil {
 		return "", "", "", err
@@ -291,7 +291,7 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 	// Get user's session timeout preference from user_settings
 	var sessionTimeout sql.NullInt32
 	var isCustom sql.NullBool
-	timeoutErr := as.getDB().QueryRowContext(context.Background(), `
+	timeoutErr := as.getDB().QueryRowContext(ctx, `
 		SELECT us.session_timeout, COALESCE(us.session_timeout_is_custom, false)
 		FROM user_settings us
 		WHERE us.user_id = $1
@@ -303,7 +303,7 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 		defaultTimeout := getSessionTimeoutForRole(user.Role)
 
 		// Create default settings for user
-		_, err := as.getDB().ExecContext(context.Background(), `
+		_, err := as.getDB().ExecContext(ctx, `
 			INSERT INTO user_settings (user_id, session_timeout, session_timeout_is_custom)
 			VALUES ($1, $2, false)
 			ON CONFLICT (user_id) DO UPDATE SET
@@ -366,14 +366,14 @@ func (as *AuthService) GenerateTokens(user *User, ipAddress, userAgent string, m
 	}
 
 	// Store session in database
-	err = as.CreateSession(user.ID, sessionID, tokenString, refreshToken, ipAddress, userAgent)
+	err = as.CreateSession(ctx, user.ID, sessionID, tokenString, refreshToken, ipAddress, userAgent)
 	if err != nil {
 		log.Printf("ERROR: Failed to create session in database: %v", err)
 		return "", "", "", err
 	}
 
 	// Update last login time and increment login count
-	err = as.UpdateLastLogin(user.ID)
+	err = as.UpdateLastLogin(ctx, user.ID)
 	if err != nil {
 		log.Printf("WARNING: Failed to update last login for user %s: %v", user.ID, err)
 	}
@@ -406,7 +406,7 @@ func (as *AuthService) GenerateIntermediateToken(user *User, ipAddress, userAgen
 }
 
 // ValidateToken validates and parses a JWT token
-func (as *AuthService) ValidateToken(tokenString string) (*JWTClaims, error) {
+func (as *AuthService) ValidateToken(ctx context.Context, tokenString string) (*JWTClaims, error) {
 	token, err := jwt.ParseWithClaims(tokenString, &JWTClaims{}, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
@@ -422,7 +422,7 @@ func (as *AuthService) ValidateToken(tokenString string) (*JWTClaims, error) {
 	if claims, ok := token.Claims.(*JWTClaims); ok && token.Valid {
 		// Validate session if SessionID is present
 		if claims.SessionID != "" {
-			if !as.IsSessionValid(claims.SessionID) {
+			if !as.IsSessionValid(ctx, claims.SessionID) {
 				return nil, fmt.Errorf("session is invalid or expired")
 			}
 		}
@@ -433,16 +433,16 @@ func (as *AuthService) ValidateToken(tokenString string) (*JWTClaims, error) {
 }
 
 // ChangePassword changes a user's password
-func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, ipAddress, userAgent string) error {
+func (as *AuthService) ChangePassword(ctx context.Context, userID string, req PasswordChangeRequest, ipAddress, userAgent string) error {
 	// Get current user
-	user, err := as.GetUserByID(userID)
+	user, err := as.GetUserByID(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("user not found")
 	}
 
 	// Verify current password
 	if err := as.VerifyPassword(user.PasswordHash, req.CurrentPassword); err != nil {
-		as.LogAuthEvent(userID, user.Email, "password_change", ipAddress, userAgent, false, "Invalid current password")
+		as.LogAuthEvent(ctx, userID, user.Email, "password_change", ipAddress, userAgent, false, "Invalid current password")
 		return fmt.Errorf("current password is incorrect")
 	}
 
@@ -464,21 +464,21 @@ func (as *AuthService) ChangePassword(userID string, req PasswordChangeRequest, 
 		WHERE id = $2
 	`
 
-	if _, err := as.getDB().ExecContext(context.Background(), query, hashedPassword, userID); err != nil {
+	if _, err := as.getDB().ExecContext(ctx, query, hashedPassword, userID); err != nil {
 		return fmt.Errorf("failed to update password: %w", err)
 	}
 
 	// Revoke all existing sessions for this user (force re-login)
-	if err := as.RevokeAllUserSessions(userID); err != nil {
+	if err := as.RevokeAllUserSessions(ctx, userID); err != nil {
 		log.Printf("[ERROR] Failed to revoke sessions after password change for user %s: %v", userID, err)
 	}
 
-	as.LogAuthEvent(userID, user.Email, "password_change", ipAddress, userAgent, true, "Password changed successfully")
+	as.LogAuthEvent(ctx, userID, user.Email, "password_change", ipAddress, userAgent, true, "Password changed successfully")
 	return nil
 }
 
 // Logout revokes a user's session
-func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent string) error {
+func (as *AuthService) Logout(ctx context.Context, sessionID, userID, email, ipAddress, userAgent string) error {
 	// Revoke the session
 	query := `
 		UPDATE user_sessions
@@ -486,11 +486,11 @@ func (as *AuthService) Logout(sessionID, userID, email, ipAddress, userAgent str
 		WHERE session_token = $1 OR id::text = $1
 	`
 
-	if _, err := as.getDB().ExecContext(context.Background(), query, sessionID); err != nil {
+	if _, err := as.getDB().ExecContext(ctx, query, sessionID); err != nil {
 		return fmt.Errorf("failed to revoke session: %w", err)
 	}
 
-	as.LogAuthEvent(userID, email, "logout", ipAddress, userAgent, true, "User logged out")
+	as.LogAuthEvent(ctx, userID, email, "logout", ipAddress, userAgent, true, "User logged out")
 	return nil
 }
 

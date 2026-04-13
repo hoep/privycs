@@ -23,7 +23,7 @@ func NewDatabaseMetricsReader(connectionPool *ConnectionPoolManager) *DatabaseMe
 }
 
 // GetLatestMetrics retrieves latest metrics from database
-func (dmr *DatabaseMetricsReader) GetLatestMetrics(agentID string, limit int) ([]map[string]interface{}, error) {
+func (dmr *DatabaseMetricsReader) GetLatestMetrics(ctx context.Context, agentID string, limit int) ([]map[string]interface{}, error) {
 	query := `
 		SELECT timestamp, server_id, cpu_usage, memory_usage, memory_total,
 		       disk_usage, disk_total, load_average, process_count, uptime_seconds
@@ -33,7 +33,7 @@ func (dmr *DatabaseMetricsReader) GetLatestMetrics(agentID string, limit int) ([
 		LIMIT $2
 	`
 
-	rows, err := dmr.connectionPool.GetDB().QueryContext(context.Background(), query, agentID, limit)
+	rows, err := dmr.connectionPool.GetDB().QueryContext(ctx, query, agentID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (dmr *DatabaseMetricsReader) GetLatestMetrics(agentID string, limit int) ([
 
 // GetAgentSummary returns aggregated count of active agents, VPN endpoints, connected clients
 // with WireGuard/OpenVPN breakdown using the 5-minute active window
-func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
+func (dmr *DatabaseMetricsReader) GetAgentSummary(ctx context.Context) (*AgentSummary, error) {
 	// Query for WireGuard metrics
 	wgQuery := `
 		WITH active_agents AS (
@@ -127,7 +127,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 	`
 
 	var summary AgentSummary
-	err := dmr.connectionPool.GetDB().QueryRowContext(context.Background(), wgQuery).Scan(
+	err := dmr.connectionPool.GetDB().QueryRowContext(ctx, wgQuery).Scan(
 		&summary.TotalAgents,
 		&summary.WireguardEndpoints,
 		&summary.ConnectedClients,
@@ -140,7 +140,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 
 	// Count OpenVPN interfaces using the existing repository count method
 	openvpnCountQuery := `SELECT COUNT(*) FROM openvpn_interfaces WHERE status = 'active'`
-	err = dmr.connectionPool.GetDB().QueryRowContext(context.Background(), openvpnCountQuery).Scan(&summary.OpenVPNEndpoints)
+	err = dmr.connectionPool.GetDB().QueryRowContext(ctx, openvpnCountQuery).Scan(&summary.OpenVPNEndpoints)
 	if err != nil {
 		return nil, fmt.Errorf("failed to count OpenVPN interfaces: %w", err)
 	}
@@ -159,7 +159,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		WHERE wi.interface_role = 'overlay_providers'
 		  AND wp.network_namespace IS NOT NULL
 	`
-	err = dmr.connectionPool.GetDB().QueryRowContext(context.Background(), vpnProviderQuery).Scan(
+	err = dmr.connectionPool.GetDB().QueryRowContext(ctx, vpnProviderQuery).Scan(
 		&summary.VPNProviderPeersTotal,
 		&summary.VPNProviderPeersConnected,
 		&summary.VPNProviderPeersHealthy,
@@ -179,7 +179,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		JOIN wireguard_interfaces wi ON wp.interface_id = wi.id
 		WHERE wi.interface_role != 'overlay_providers'
 	`
-	err = dmr.connectionPool.GetDB().QueryRowContext(context.Background(), userPeersQuery).Scan(
+	err = dmr.connectionPool.GetDB().QueryRowContext(ctx, userPeersQuery).Scan(
 		&summary.TotalUsers,
 		&summary.ConnectedUsers,
 	)
@@ -197,7 +197,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE i.interface_role NOT IN ('overlay_providers', 'overlay')
 	`
-	err = dmr.connectionPool.GetDB().QueryRowContext(context.Background(), openvpnClientsQuery).Scan(
+	err = dmr.connectionPool.GetDB().QueryRowContext(ctx, openvpnClientsQuery).Scan(
 		&summary.OpenVPNClientsTotal,
 		&summary.OpenVPNClientsConnected,
 	)
@@ -218,7 +218,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 			COALESCE(SUM(CASE WHEN health_status = 'healthy' THEN 1 ELSE 0 END), 0) as healthy
 		FROM openvpn_overlay_exits
 	`
-	err = dmr.connectionPool.GetDB().QueryRowContext(context.Background(), openvpnExitsQuery).Scan(
+	err = dmr.connectionPool.GetDB().QueryRowContext(ctx, openvpnExitsQuery).Scan(
 		&summary.OpenVPNExitsTotal,
 		&summary.OpenVPNExitsConnected,
 		&summary.OpenVPNExitsHealthy,
@@ -230,7 +230,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 
 	// Count IPSec interfaces (only active, consistent with WireGuard and OpenVPN)
 	ipsecCountQuery := `SELECT COUNT(*) FROM ipsec_interfaces WHERE status = 'active'`
-	err = dmr.connectionPool.GetDB().QueryRowContext(context.Background(), ipsecCountQuery).Scan(&summary.IPSecEndpoints)
+	err = dmr.connectionPool.GetDB().QueryRowContext(ctx, ipsecCountQuery).Scan(&summary.IPSecEndpoints)
 	if err != nil {
 		log.Printf("WARN: Failed to count IPSec interfaces: %v", err)
 	}
@@ -247,7 +247,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 		JOIN ipsec_interfaces i ON c.interface_id = i.id
 		WHERE i.interface_role NOT IN ('overlay_providers', 'overlay')
 	`
-	err = dmr.connectionPool.GetDB().QueryRowContext(context.Background(), ipsecConnectionsQuery).Scan(
+	err = dmr.connectionPool.GetDB().QueryRowContext(ctx, ipsecConnectionsQuery).Scan(
 		&summary.IPSecConnectionsTotal,
 		&summary.IPSecConnectionsConnected,
 	)
@@ -269,7 +269,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary() (*AgentSummary, error) {
 // GetVPNAggregatedMetrics returns aggregated VPN metrics across all active agents
 // including total bandwidth, traffic, and average latency for the last 2 minutes
 // Consolidated: WireGuard + OpenVPN data
-func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, error) {
+func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics(ctx context.Context) (*VPNAggregatedMetrics, error) {
 	query := `
 		WITH wg_active_agents AS (
 			-- Get WireGuard agents that have sent metrics in the last 2 minutes
@@ -383,7 +383,7 @@ func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetri
 	`
 
 	var metrics VPNAggregatedMetrics
-	err := dmr.connectionPool.GetDB().QueryRowContext(context.Background(), query).Scan(
+	err := dmr.connectionPool.GetDB().QueryRowContext(ctx, query).Scan(
 		&metrics.BandwidthMbps,
 		&metrics.TrafficBytes,
 		&metrics.AvgLatencyMs,
@@ -402,7 +402,7 @@ func (dmr *DatabaseMetricsReader) GetVPNAggregatedMetrics() (*VPNAggregatedMetri
 
 // GetAgentStatusBreakdown returns per-agent status with individual metrics
 // for all agents that have been active in the last 2 minutes
-func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) {
+func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown(ctx context.Context) ([]AgentStatusInfo, error) {
 	query := `
 		WITH active_agents AS (
 			-- Get agents that have sent system metrics recently (covers all protocols)
@@ -538,7 +538,7 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, 
 		ORDER BY aa.agent_id
 	`
 
-	rows, err := dmr.connectionPool.GetDB().QueryContext(context.Background(), query)
+	rows, err := dmr.connectionPool.GetDB().QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get agent status breakdown: %w", err)
 	}
@@ -575,14 +575,14 @@ func (dmr *DatabaseMetricsReader) GetAgentStatusBreakdown() ([]AgentStatusInfo, 
 }
 
 // GetLastVPNMetricTime returns the timestamp of the last VPN metric entry
-func (dmr *DatabaseMetricsReader) GetLastVPNMetricTime() (time.Time, error) {
+func (dmr *DatabaseMetricsReader) GetLastVPNMetricTime(ctx context.Context) (time.Time, error) {
 	query := `
 		SELECT MAX(time)
 		FROM wireguard_metrics_timeseries
 	`
 
 	var lastTime sql.NullTime
-	err := dmr.connectionPool.GetDB().QueryRowContext(context.Background(), query).Scan(&lastTime)
+	err := dmr.connectionPool.GetDB().QueryRowContext(ctx, query).Scan(&lastTime)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("failed to get last VPN metric time: %w", err)
 	}

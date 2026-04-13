@@ -158,7 +158,7 @@ func (w *OverlayHealthWorker) getProvidersForHealthCheck(
 			p.id,
 			COALESCE(p.peer_name, ''),
 			p.last_health_check,
-			COALESCE(rp.latency_check_interval_minutes, 15) as check_interval
+			COALESCE(rp.rotation_interval_minutes, 15) as check_interval
 		FROM wireguard_peers p
 		JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN overlay_routing_policies rp

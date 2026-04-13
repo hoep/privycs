@@ -1199,7 +1199,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		vpnSubnet = cidrToSubnet(*req.Address)
 	}
 	if vpnSubnet != "" {
-		go g.ensureVPNNetwork(context.Background(), "IPSec", req.InterfaceName, vpnSubnet, req.AgentID)
+		go g.ensureVPNNetwork(ctx, "IPSec", req.InterfaceName, vpnSubnet, req.AgentID)
 	}
 
 	return g.getIPSecInterfaceByID(ctx, id)
@@ -1262,7 +1262,7 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 	if vpnSubnet != "" {
 		iface, _ := g.getIPSecInterfaceByID(ctx, id)
 		if iface != nil {
-			go g.ensureVPNNetwork(context.Background(), "IPSec", iface.InterfaceName, vpnSubnet, iface.AgentID)
+			go g.ensureVPNNetwork(ctx, "IPSec", iface.InterfaceName, vpnSubnet, iface.AgentID)
 		}
 	}
 

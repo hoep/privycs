@@ -387,7 +387,7 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 	// so the agent picks up the new remote_ts values.
 	if req.PeerNetworks != nil || req.ServerNetworks != nil {
 		if updated.InterfaceID > 0 {
-			go g.regenerateIPSecInterfaceConfig(context.Background(), updated.InterfaceID)
+			go g.regenerateIPSecInterfaceConfig(r.Context(), updated.InterfaceID)
 			log.Printf("INFO: peer_networks/server_networks changed on connection %d, regenerating interface %d config", id, updated.InterfaceID)
 		}
 	}

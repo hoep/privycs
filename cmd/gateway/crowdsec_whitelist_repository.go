@@ -63,7 +63,7 @@ func NewWhitelistRepository(getDB func() *sql.DB) *WhitelistRepository {
 // ============================================================================
 
 // CreateEntry adds a new whitelist entry to the database
-func (r *WhitelistRepository) CreateEntry(entry *WhitelistEntry) error {
+func (r *WhitelistRepository) CreateEntry(ctx context.Context, entry *WhitelistEntry) error {
 	query := `
 		INSERT INTO crowdsec_whitelist (
 			agent_id, ip_address, cidr_notation, whitelist_type,
@@ -89,7 +89,7 @@ func (r *WhitelistRepository) CreateEntry(entry *WhitelistEntry) error {
 		entry.SyncStatus = &defaultStatus
 	}
 
-	err := r.getDB().QueryRowContext(context.Background(),
+	err := r.getDB().QueryRowContext(ctx,
 		query,
 		entry.AgentID,
 		entry.CIDRNotation, // Use CIDR string directly for INET field
@@ -111,7 +111,7 @@ func (r *WhitelistRepository) CreateEntry(entry *WhitelistEntry) error {
 }
 
 // GetActiveEntries retrieves all active whitelist entries for an agent
-func (r *WhitelistRepository) GetActiveEntries(agentID string) ([]WhitelistEntry, error) {
+func (r *WhitelistRepository) GetActiveEntries(ctx context.Context, agentID string) ([]WhitelistEntry, error) {
 	query := `
 		SELECT id, agent_id, ip_address, cidr_notation, whitelist_type,
 		       reason, created_by, created_at, updated_at, is_active,
@@ -120,7 +120,7 @@ func (r *WhitelistRepository) GetActiveEntries(agentID string) ([]WhitelistEntry
 		WHERE agent_id = $1 AND is_active = true
 		ORDER BY created_at DESC`
 
-	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
+	rows, err := r.getDB().QueryContext(ctx, query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query whitelist entries: %w", err)
 	}
@@ -134,7 +134,7 @@ func (r *WhitelistRepository) GetActiveEntries(agentID string) ([]WhitelistEntry
 }
 
 // GetAllEntries retrieves all active whitelist entries for display
-func (r *WhitelistRepository) GetAllEntries(agentID string) ([]WhitelistEntry, error) {
+func (r *WhitelistRepository) GetAllEntries(ctx context.Context, agentID string) ([]WhitelistEntry, error) {
 	query := `
 		SELECT id, agent_id, ip_address, cidr_notation, whitelist_type,
 		       reason, created_by, created_at, updated_at, is_active,
@@ -143,7 +143,7 @@ func (r *WhitelistRepository) GetAllEntries(agentID string) ([]WhitelistEntry, e
 		WHERE agent_id = $1 AND is_active = true
 		ORDER BY created_at DESC`
 
-	rows, err := r.getDB().QueryContext(context.Background(), query, agentID)
+	rows, err := r.getDB().QueryContext(ctx, query, agentID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query all entries: %w", err)
 	}
@@ -157,7 +157,7 @@ func (r *WhitelistRepository) GetAllEntries(agentID string) ([]WhitelistEntry, e
 }
 
 // GetEntryByID retrieves a specific whitelist entry by ID
-func (r *WhitelistRepository) GetEntryByID(id int64) (*WhitelistEntry, error) {
+func (r *WhitelistRepository) GetEntryByID(ctx context.Context, id int64) (*WhitelistEntry, error) {
 	query := `
 		SELECT id, agent_id, ip_address, cidr_notation, whitelist_type,
 		       reason, created_by, created_at, updated_at, is_active,
@@ -166,7 +166,7 @@ func (r *WhitelistRepository) GetEntryByID(id int64) (*WhitelistEntry, error) {
 		WHERE id = $1`
 
 	entry := &WhitelistEntry{}
-	err := r.getDB().QueryRowContext(context.Background(), query, id).Scan(
+	err := r.getDB().QueryRowContext(ctx, query, id).Scan(
 		&entry.ID,
 		&entry.AgentID,
 		&entry.IPAddress,
@@ -192,7 +192,7 @@ func (r *WhitelistRepository) GetEntryByID(id int64) (*WhitelistEntry, error) {
 }
 
 // UpdateEntry updates an existing whitelist entry
-func (r *WhitelistRepository) UpdateEntry(entry *WhitelistEntry) error {
+func (r *WhitelistRepository) UpdateEntry(ctx context.Context, entry *WhitelistEntry) error {
 	query := `
 		UPDATE crowdsec_whitelist
 		SET cidr_notation = $1,
@@ -202,7 +202,7 @@ func (r *WhitelistRepository) UpdateEntry(entry *WhitelistEntry) error {
 		WHERE id = $4 AND agent_id = $5
 		RETURNING updated_at`
 
-	err := r.getDB().QueryRowContext(context.Background(),
+	err := r.getDB().QueryRowContext(ctx,
 		query,
 		entry.CIDRNotation,
 		entry.WhitelistType,
@@ -223,7 +223,7 @@ func (r *WhitelistRepository) UpdateEntry(entry *WhitelistEntry) error {
 }
 
 // UpdateEntrySource updates the source field for an entry (for bidirectional sync)
-func (r *WhitelistRepository) UpdateEntrySource(id int64, source string) error {
+func (r *WhitelistRepository) UpdateEntrySource(ctx context.Context, id int64, source string) error {
 	query := `
 		UPDATE crowdsec_whitelist
 		SET source = $1,
@@ -232,7 +232,7 @@ func (r *WhitelistRepository) UpdateEntrySource(id int64, source string) error {
 		RETURNING updated_at`
 
 	var updatedAt *time.Time
-	err := r.getDB().QueryRowContext(context.Background(), query, source, id).Scan(&updatedAt)
+	err := r.getDB().QueryRowContext(ctx, query, source, id).Scan(&updatedAt)
 
 	if err == sql.ErrNoRows {
 		return fmt.Errorf("entry %d not found", id)
@@ -246,12 +246,12 @@ func (r *WhitelistRepository) UpdateEntrySource(id int64, source string) error {
 }
 
 // DeleteEntry performs physical delete on a whitelist entry
-func (r *WhitelistRepository) DeleteEntry(agentID string, ipAddress string) error {
+func (r *WhitelistRepository) DeleteEntry(ctx context.Context, agentID string, ipAddress string) error {
 	query := `
 		DELETE FROM crowdsec_whitelist
 		WHERE agent_id = $1 AND ip_address = $2`
 
-	result, err := r.getDB().ExecContext(context.Background(), query, agentID, ipAddress)
+	result, err := r.getDB().ExecContext(ctx, query, agentID, ipAddress)
 	if err != nil {
 		return fmt.Errorf("failed to delete entry: %w", err)
 	}
@@ -270,12 +270,12 @@ func (r *WhitelistRepository) DeleteEntry(agentID string, ipAddress string) erro
 }
 
 // DeleteEntryByID performs physical delete by entry ID
-func (r *WhitelistRepository) DeleteEntryByID(id int64, agentID string) error {
+func (r *WhitelistRepository) DeleteEntryByID(ctx context.Context, id int64, agentID string) error {
 	query := `
 		DELETE FROM crowdsec_whitelist
 		WHERE id = $1 AND agent_id = $2`
 
-	result, err := r.getDB().ExecContext(context.Background(), query, id, agentID)
+	result, err := r.getDB().ExecContext(ctx, query, id, agentID)
 	if err != nil {
 		return fmt.Errorf("failed to delete entry: %w", err)
 	}
@@ -298,7 +298,7 @@ func (r *WhitelistRepository) DeleteEntryByID(id int64, agentID string) error {
 // ============================================================================
 
 // GetSyncStatus retrieves synchronization status for an agent
-func (r *WhitelistRepository) GetSyncStatus(agentID string) (*WhitelistSyncStatus, error) {
+func (r *WhitelistRepository) GetSyncStatus(ctx context.Context, agentID string) (*WhitelistSyncStatus, error) {
 	query := `
 		SELECT id, agent_id, last_sync_at, sync_status, sync_error,
 		       entries_count, parser_verified, created_at, updated_at
@@ -306,7 +306,7 @@ func (r *WhitelistRepository) GetSyncStatus(agentID string) (*WhitelistSyncStatu
 		WHERE agent_id = $1`
 
 	status := &WhitelistSyncStatus{}
-	err := r.getDB().QueryRowContext(context.Background(), query, agentID).Scan(
+	err := r.getDB().QueryRowContext(ctx, query, agentID).Scan(
 		&status.ID,
 		&status.AgentID,
 		&status.LastSyncAt,
@@ -329,7 +329,7 @@ func (r *WhitelistRepository) GetSyncStatus(agentID string) (*WhitelistSyncStatu
 }
 
 // CreateOrUpdateSyncStatus creates or updates sync status
-func (r *WhitelistRepository) CreateOrUpdateSyncStatus(status *WhitelistSyncStatus) error {
+func (r *WhitelistRepository) CreateOrUpdateSyncStatus(ctx context.Context, status *WhitelistSyncStatus) error {
 	query := `
 		INSERT INTO crowdsec_whitelist_sync (
 			agent_id, last_sync_at, sync_status, sync_error,
@@ -345,7 +345,7 @@ func (r *WhitelistRepository) CreateOrUpdateSyncStatus(status *WhitelistSyncStat
 			updated_at = NOW()
 		RETURNING id, created_at, updated_at`
 
-	err := r.getDB().QueryRowContext(context.Background(),
+	err := r.getDB().QueryRowContext(ctx,
 		query,
 		status.AgentID,
 		status.LastSyncAt,
@@ -363,7 +363,7 @@ func (r *WhitelistRepository) CreateOrUpdateSyncStatus(status *WhitelistSyncStat
 }
 
 // UpdateSyncStatusField updates specific sync status field
-func (r *WhitelistRepository) UpdateSyncStatusField(agentID, field string, value interface{}) error {
+func (r *WhitelistRepository) UpdateSyncStatusField(ctx context.Context, agentID, field string, value interface{}) error {
 	allowedFields := map[string]bool{
 		"sync_status":     true,
 		"sync_error":      true,
@@ -379,7 +379,7 @@ func (r *WhitelistRepository) UpdateSyncStatusField(agentID, field string, value
 		SET %s = $1, updated_at = NOW()
 		WHERE agent_id = $2`, field)
 
-	_, err := r.getDB().ExecContext(context.Background(), query, value, agentID)
+	_, err := r.getDB().ExecContext(ctx, query, value, agentID)
 	if err != nil {
 		return fmt.Errorf("failed to update %s: %w", field, err)
 	}
@@ -425,11 +425,11 @@ func (r *WhitelistRepository) scanWhitelistEntries(rows *sql.Rows) ([]WhitelistE
 }
 
 // GetActiveEntriesCount returns count of active entries for agent
-func (r *WhitelistRepository) GetActiveEntriesCount(agentID string) (int, error) {
+func (r *WhitelistRepository) GetActiveEntriesCount(ctx context.Context, agentID string) (int, error) {
 	query := `SELECT COUNT(*) FROM crowdsec_whitelist WHERE agent_id = $1 AND is_active = true`
 
 	var count int
-	err := r.getDB().QueryRowContext(context.Background(), query, agentID).Scan(&count)
+	err := r.getDB().QueryRowContext(ctx, query, agentID).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("failed to count entries: %w", err)
 	}

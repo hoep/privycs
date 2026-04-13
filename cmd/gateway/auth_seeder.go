@@ -71,7 +71,7 @@ func (s *AuthSeeder) SeedDefaultUsers() error {
 // createOrUpdateUser creates or updates a user with the given details
 func (s *AuthSeeder) createOrUpdateUser(id, email, password, role, firstName, lastName string, isActive bool) error {
 	// Check if user already exists
-	existingUser, err := s.authService.GetUserByEmail(email)
+	existingUser, err := s.authService.GetUserByEmail(context.Background(), email)
 	if err == nil && existingUser != nil {
 		// User exists, update it
 		return s.updateExistingUser(existingUser.ID, password, role, firstName, lastName, isActive)
@@ -106,7 +106,7 @@ func (s *AuthSeeder) createNewUser(id, email, password, role, firstName, lastNam
 	}
 
 	// Log the user creation
-	s.authService.LogAuthEvent(id, email, "user_created", "127.0.0.1", "auth-seeder", true, "User created by system seeder")
+	s.authService.LogAuthEvent(context.Background(), id, email, "user_created", "127.0.0.1", "auth-seeder", true, "User created by system seeder")
 
 	return nil
 }
@@ -194,7 +194,7 @@ func (s *AuthSeeder) VerifyDefaultUsers() error {
 	}
 
 	for _, userCheck := range requiredUsers {
-		user, err := s.authService.GetUserByEmail(userCheck.email)
+		user, err := s.authService.GetUserByEmail(context.Background(), userCheck.email)
 		if err != nil {
 			return fmt.Errorf("required user %s not found: %w", userCheck.email, err)
 		}
@@ -214,7 +214,7 @@ func (s *AuthSeeder) VerifyDefaultUsers() error {
 			Password: s.getDefaultPassword(userCheck.email),
 		}
 
-		loginResponse, err := s.authService.Login(testLogin, "127.0.0.1", "auth-seeder-verification")
+		loginResponse, err := s.authService.Login(context.Background(), testLogin, "127.0.0.1", "auth-seeder-verification")
 		if err != nil {
 			return fmt.Errorf("failed to verify login for %s: %w", userCheck.email, err)
 		}
@@ -255,7 +255,7 @@ func (s *AuthSeeder) CreateTestSession() (*LoginResponse, error) {
 		Password: "admin123",
 	}
 
-	loginResponse, err := s.authService.Login(testLogin, "127.0.0.1", "auth-seeder-test")
+	loginResponse, err := s.authService.Login(context.Background(), testLogin, "127.0.0.1", "auth-seeder-test")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create test session: %w", err)
 	}
@@ -368,7 +368,7 @@ func (s *AuthSeeder) RunDailyMaintenance() error {
 	log.Println("Running daily authentication system maintenance")
 
 	// Cleanup expired sessions
-	if err := s.authService.CleanupExpiredSessions(); err != nil {
+	if err := s.authService.CleanupExpiredSessions(context.Background()); err != nil {
 		log.Printf("Warning: Failed to cleanup expired sessions: %v", err)
 	}
 

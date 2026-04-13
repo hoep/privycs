@@ -15,7 +15,7 @@ import (
 
 // HandleGetBackupMount returns the current remote mount configuration
 func (g *Gateway) HandleGetBackupMount(w http.ResponseWriter, r *http.Request) {
-	config := g.readMountConfig()
+	config := g.readMountConfig(r.Context())
 
 	// Check live mount status
 	mounted, freeSpace, _ := g.checkMountStatus(config.MountPoint)
@@ -124,7 +124,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 
 // HandleTestBackupMount tests the mount configuration without persisting
 func (g *Gateway) HandleTestBackupMount(w http.ResponseWriter, r *http.Request) {
-	config := g.readMountConfig()
+	config := g.readMountConfig(r.Context())
 
 	if config.Type == "" || config.Server == "" || config.Share == "" {
 		w.Header().Set("Content-Type", "application/json")
@@ -217,13 +217,13 @@ func (g *Gateway) HandleTestBackupMount(w http.ResponseWriter, r *http.Request) 
 
 // HandleMountBackup mounts the configured remote share
 func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
-	config := g.readMountConfig()
+	config := g.readMountConfig(r.Context())
 
 	// Check if already mounted
 	mounted, freeSpace, _ := g.checkMountStatus(config.MountPoint)
 	if mounted {
 		// Already mounted -- update status and return success
-		g.updateMountStatus("mounted", "")
+		g.updateMountStatus(r.Context(), "mounted", "")
 		db := g.connectionPool.GetDB()
 		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
 		w.Header().Set("Content-Type", "application/json")
@@ -249,7 +249,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 	if config.PasswordEncrypted != "" {
 		decrypted, err := g.agentKeyManager.decryptKey(config.PasswordEncrypted)
 		if err != nil {
-			g.updateMountStatus("error", "Failed to decrypt password")
+			g.updateMountStatus(r.Context(), "error", "Failed to decrypt password")
 			respondWithError(w, http.StatusInternalServerError, "Failed to decrypt credentials", nil)
 			return
 		}
@@ -258,7 +258,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 	if config.SSHKeyEncrypted != "" {
 		decrypted, err := g.agentKeyManager.decryptKey(config.SSHKeyEncrypted)
 		if err != nil {
-			g.updateMountStatus("error", "Failed to decrypt SSH key")
+			g.updateMountStatus(r.Context(), "error", "Failed to decrypt SSH key")
 			respondWithError(w, http.StatusInternalServerError, "Failed to decrypt credentials", nil)
 			return
 		}
@@ -267,7 +267,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 
 	// Mount
 	if err := g.mountRemoteStorage(config); err != nil {
-		g.updateMountStatus("error", err.Error())
+		g.updateMountStatus(r.Context(), "error", err.Error())
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
@@ -284,7 +284,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 	// Update backup_location to mounted path
 	db := g.connectionPool.GetDB()
 	db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
-	g.updateMountStatus("mounted", "")
+	g.updateMountStatus(r.Context(), "mounted", "")
 
 	// Get free space
 	_, freeSpace, _ = g.checkMountStatus(config.MountPoint)
@@ -299,10 +299,10 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 
 // HandleUnmountBackup unmounts the remote share
 func (g *Gateway) HandleUnmountBackup(w http.ResponseWriter, r *http.Request) {
-	config := g.readMountConfig()
+	config := g.readMountConfig(r.Context())
 
 	if err := g.unmountRemoteStorage(config.MountPoint); err != nil {
-		g.updateMountStatus("error", err.Error())
+		g.updateMountStatus(r.Context(), "error", err.Error())
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
@@ -319,7 +319,7 @@ func (g *Gateway) HandleUnmountBackup(w http.ResponseWriter, r *http.Request) {
 	// Reset backup_location to default
 	db := g.connectionPool.GetDB()
 	db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", defaultBackupPath)
-	g.updateMountStatus("unmounted", "")
+	g.updateMountStatus(r.Context(), "unmounted", "")
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -330,7 +330,7 @@ func (g *Gateway) HandleUnmountBackup(w http.ResponseWriter, r *http.Request) {
 
 // HandleGetMountStatus returns live mount status
 func (g *Gateway) HandleGetMountStatus(w http.ResponseWriter, r *http.Request) {
-	config := g.readMountConfig()
+	config := g.readMountConfig(r.Context())
 	mounted, freeSpace, _ := g.checkMountStatus(config.MountPoint)
 
 	status := "unmounted"
@@ -340,7 +340,7 @@ func (g *Gateway) HandleGetMountStatus(w http.ResponseWriter, r *http.Request) {
 
 	// Update DB status if it changed
 	if config.Status != status {
-		g.updateMountStatus(status, "")
+		g.updateMountStatus(r.Context(), status, "")
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -366,7 +366,7 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 	}
 	deleteSource := req.Mode == "move"
 
-	config := g.readMountConfig()
+	config := g.readMountConfig(r.Context())
 
 	mounted, _, _ := g.checkMountStatus(config.MountPoint)
 	if !mounted {
@@ -509,7 +509,7 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 
 // HandleListRemoteBackups lists all backup files on the remote mount
 func (g *Gateway) HandleListRemoteBackups(w http.ResponseWriter, r *http.Request) {
-	config := g.readMountConfig()
+	config := g.readMountConfig(r.Context())
 	mounted, _, _ := g.checkMountStatus(config.MountPoint)
 
 	files := map[string]bool{}

@@ -102,7 +102,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 		}
 
 		// Validate token with authentication service
-		claims, err := sam.gateway.ValidateAuthToken(token)
+		claims, err := sam.gateway.ValidateAuthToken(r.Context(), token)
 		if err != nil {
 			log.Printf("WARN: [Suricata Middleware] Token validation failed - Path: %s, Error: %v",
 				r.URL.Path, err)
@@ -123,7 +123,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 			go func() {
 				authService := sam.gateway.authManager.GetAuthService()
 				if authService != nil {
-					if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+					if err := authService.UpdateSessionActivity(context.Background(), claims.SessionID); err != nil {
 						// Log error but don't fail the request
 						log.Printf("WARN: [Suricata Middleware] Failed to update session activity: %v", err)
 					}

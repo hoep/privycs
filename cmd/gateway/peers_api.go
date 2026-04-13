@@ -524,7 +524,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	if updateData.ServerNetworks != nil && *updateData.ServerNetworks != "" {
 		peerIDCopy := peerID // capture for goroutine
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 			defer cancel()
 			log.Printf("INFO: Triggering Shield bypass network update for WireGuard peer %d", peerIDCopy)
 			g.TriggerShieldBypassNetworkUpdateForClient(ctx, peerIDCopy, "wireguard")

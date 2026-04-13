@@ -8,7 +8,7 @@ import (
 )
 
 // RecordMetrics inserts CrowdSec metrics into the time-series table
-func (r *CrowdSecRepository) RecordMetrics(metrics *CrowdSecMetrics) error {
+func (r *CrowdSecRepository) RecordMetrics(ctx context.Context, metrics *CrowdSecMetrics) error {
 	query := `
 		INSERT INTO crowdsec_metrics (
 			time, agent_id, total_decisions, active_bans, active_captchas, active_throttles,
@@ -29,7 +29,7 @@ func (r *CrowdSecRepository) RecordMetrics(metrics *CrowdSecMetrics) error {
 		scenariosListValue = nil
 	}
 
-	_, err := r.getDB().ExecContext(context.Background(),
+	_, err := r.getDB().ExecContext(ctx,
 		query,
 		metrics.Time,
 		metrics.AgentID,
@@ -64,7 +64,7 @@ func (r *CrowdSecRepository) RecordMetrics(metrics *CrowdSecMetrics) error {
 }
 
 // GetMetricsHistory retrieves metrics for an agent within a time range
-func (r *CrowdSecRepository) GetMetricsHistory(agentID string, from, to time.Time) ([]CrowdSecMetrics, error) {
+func (r *CrowdSecRepository) GetMetricsHistory(ctx context.Context, agentID string, from, to time.Time) ([]CrowdSecMetrics, error) {
 	query := `
 		SELECT
 			time, agent_id, total_decisions, active_bans, active_captchas, active_throttles,
@@ -76,7 +76,7 @@ func (r *CrowdSecRepository) GetMetricsHistory(agentID string, from, to time.Tim
 		WHERE agent_id = $1 AND time >= $2 AND time <= $3
 		ORDER BY time ASC`
 
-	rows, err := r.getDB().QueryContext(context.Background(), query, agentID, from, to)
+	rows, err := r.getDB().QueryContext(ctx, query, agentID, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query metrics history: %w", err)
 	}
@@ -119,7 +119,7 @@ func (r *CrowdSecRepository) GetMetricsHistory(agentID string, from, to time.Tim
 
 // GetAggregatedMetricsHistory retrieves aggregated metrics for an agent with automatic downsampling
 // Aggregation intervals: 1h = 1min buckets, 1d = 5min buckets, 1W = 1h buckets, 1M = 4h buckets, 1Y = 1d buckets
-func (r *CrowdSecRepository) GetAggregatedMetricsHistory(agentID string, from, to time.Time, interval string) ([]CrowdSecMetrics, error) {
+func (r *CrowdSecRepository) GetAggregatedMetricsHistory(ctx context.Context, agentID string, from, to time.Time, interval string) ([]CrowdSecMetrics, error) {
 	// Determine bucket size based on time range using date_trunc
 	var bucketTrunc string
 	switch interval {
@@ -181,7 +181,7 @@ func (r *CrowdSecRepository) GetAggregatedMetricsHistory(agentID string, from, t
 		GROUP BY bucket, agent_id
 		ORDER BY bucket ASC`, timeExpression)
 
-	rows, err := r.getDB().QueryContext(context.Background(), query, agentID, from, to)
+	rows, err := r.getDB().QueryContext(ctx, query, agentID, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query aggregated metrics history: %w", err)
 	}

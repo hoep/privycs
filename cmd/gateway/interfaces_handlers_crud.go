@@ -70,7 +70,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// Role+Mode validation is enforced on Create only.
 
 	// Build updated config with Role+Mode awareness
-	configContent, err := g.buildWireGuardConfigWithRoleMode(req)
+	configContent, err := g.buildWireGuardConfigWithRoleMode(r.Context(), req)
 	if err != nil {
 		log.Printf("ERROR: Failed to build WireGuard config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate interface configuration", err)
@@ -81,7 +81,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// The config generator only produces the [Interface] block.
 	// Without this, updating any interface setting (DNS, MTU, etc.)
 	// would destroy all peer configurations.
-	peerConfigs, peerErr := g.buildPeerConfigsForInterface(interfaceID)
+	peerConfigs, peerErr := g.buildPeerConfigsForInterface(r.Context(), interfaceID)
 	if peerErr != nil {
 		log.Printf("WARN: Failed to load peers for interface %s: %v (proceeding without peers)", interfaceID, peerErr)
 	} else if peerConfigs != "" {
@@ -205,8 +205,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 // buildPeerConfigsForInterface loads all peers from DB and generates WireGuard
 // [Peer] blocks. Private keys (PresharedKey) are decrypted using the agent key manager.
 // This is called during interface updates to preserve existing peer configurations.
-func (g *Gateway) buildPeerConfigsForInterface(interfaceID string) (string, error) {
-	ctx := context.Background()
+func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID string) (string, error) {
 	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
 		SELECT public_key, COALESCE(allowed_ips, ''), COALESCE(endpoint, ''),
 		       COALESCE(preshared_key_encrypted, ''), COALESCE(persistent_keepalive, 0)

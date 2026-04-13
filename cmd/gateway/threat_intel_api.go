@@ -20,7 +20,7 @@ func (g *Gateway) handleThreatIntelLookup(w http.ResponseWriter, r *http.Request
 	// Trim whitespace
 	ip = strings.TrimSpace(ip)
 
-	result, err := g.threatIntelService.Lookup(ip)
+	result, err := g.threatIntelService.Lookup(r.Context(), ip)
 	if err != nil {
 		// Check if it's a configuration error vs lookup error
 		if strings.Contains(err.Error(), "not configured") {
@@ -70,7 +70,7 @@ func (g *Gateway) handleThreatIntelBatchLookup(w http.ResponseWriter, r *http.Re
 	}
 
 	// Use the efficient BulkLookup function
-	bulkResult := g.threatIntelService.BulkLookup(req.IPs)
+	bulkResult := g.threatIntelService.BulkLookup(r.Context(), req.IPs)
 
 	// Convert results to frontend-compatible format
 	frontendResults := make(map[string]*FrontendThreatIntelResult)
@@ -119,7 +119,7 @@ func (g *Gateway) handleUpdateThreatIntelSettings(w http.ResponseWriter, r *http
 		return
 	}
 
-	if err := g.threatIntelService.UpdateSettings(&req); err != nil {
+	if err := g.threatIntelService.UpdateSettings(r.Context(), &req); err != nil {
 		logger.Error("[ThreatIntel] Failed to update settings: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
 		return
@@ -149,7 +149,7 @@ func (g *Gateway) handleThreatIntelStatus(w http.ResponseWriter, r *http.Request
 // handleClearThreatIntelCache clears the threat intel cache
 // DELETE /api/v1/admin/threat-intel/cache
 func (g *Gateway) handleClearThreatIntelCache(w http.ResponseWriter, r *http.Request) {
-	if err := g.threatIntelService.ClearCache(); err != nil {
+	if err := g.threatIntelService.ClearCache(r.Context()); err != nil {
 		logger.Error("[ThreatIntel] Failed to clear cache: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to clear cache", nil)
 		return
@@ -168,7 +168,7 @@ func (g *Gateway) handleTestThreatIntelConnection(w http.ResponseWriter, r *http
 	// Use a known test IP (Google DNS)
 	testIP := "8.8.8.8"
 
-	result, err := g.threatIntelService.Lookup(testIP)
+	result, err := g.threatIntelService.Lookup(r.Context(), testIP)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{

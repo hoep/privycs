@@ -10,7 +10,7 @@ import (
 )
 
 // GetUserByEmail retrieves a user by email address
-func (as *AuthService) GetUserByEmail(email string) (*User, error) {
+func (as *AuthService) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	user := &User{}
 
 	query := `
@@ -25,7 +25,7 @@ func (as *AuthService) GetUserByEmail(email string) (*User, error) {
 	var lastLogin, lockedUntil, passwordChangedAt sql.NullTime
 	var passwordHash, avatar sql.NullString
 
-	err := as.getDB().QueryRowContext(context.Background(), query, email).Scan(
+	err := as.getDB().QueryRowContext(ctx, query, email).Scan(
 		&user.ID, &user.Email, &passwordHash, &user.Role,
 		&user.FirstName, &user.LastName, &avatar, &user.IsActive,
 		&user.MFAEnabled, &user.TOTPEnabled, &user.PasskeyEnabled,
@@ -66,7 +66,7 @@ func (as *AuthService) GetUserByEmail(email string) (*User, error) {
 }
 
 // GetUserByID retrieves a user by ID
-func (as *AuthService) GetUserByID(userID string) (*User, error) {
+func (as *AuthService) GetUserByID(ctx context.Context, userID string) (*User, error) {
 	user := &User{}
 
 	query := `
@@ -81,7 +81,7 @@ func (as *AuthService) GetUserByID(userID string) (*User, error) {
 	var lastLogin, lockedUntil, passwordChangedAt sql.NullTime
 	var passwordHash, avatar sql.NullString
 
-	err := as.getDB().QueryRowContext(context.Background(), query, userID).Scan(
+	err := as.getDB().QueryRowContext(ctx, query, userID).Scan(
 		&user.ID, &user.Email, &passwordHash, &user.Role,
 		&user.FirstName, &user.LastName, &avatar, &user.IsActive,
 		&user.MFAEnabled, &user.TOTPEnabled, &user.PasskeyEnabled,
@@ -122,7 +122,7 @@ func (as *AuthService) GetUserByID(userID string) (*User, error) {
 }
 
 // CreateUser creates a new user in the database
-func (as *AuthService) CreateUser(email, password, role, firstName, lastName string) (*User, error) {
+func (as *AuthService) CreateUser(ctx context.Context, email, password, role, firstName, lastName string) (*User, error) {
 	// Hash password
 	hashedPassword, err := as.HashPassword(password)
 	if err != nil {
@@ -152,7 +152,7 @@ func (as *AuthService) CreateUser(email, password, role, firstName, lastName str
 		IsActive:     true,
 	}
 
-	err = as.getDB().QueryRowContext(context.Background(), query, userID, email, hashedPassword, role, firstName, lastName).Scan(
+	err = as.getDB().QueryRowContext(ctx, query, userID, email, hashedPassword, role, firstName, lastName).Scan(
 		&user.CreatedAt, &user.UpdatedAt,
 	)
 
@@ -164,7 +164,7 @@ func (as *AuthService) CreateUser(email, password, role, firstName, lastName str
 }
 
 // IncrementFailedAttempts increments the failed login attempts for a user
-func (as *AuthService) IncrementFailedAttempts(userID string) error {
+func (as *AuthService) IncrementFailedAttempts(ctx context.Context, userID string) error {
 	query := `
 		UPDATE users
 		SET failed_attempts = failed_attempts + 1,
@@ -179,7 +179,7 @@ func (as *AuthService) IncrementFailedAttempts(userID string) error {
 	lockoutMinutes := int(as.config.LockoutDuration.Minutes())
 	formattedQuery := fmt.Sprintf(query, lockoutMinutes)
 
-	_, err := as.getDB().ExecContext(context.Background(), formattedQuery, as.config.MaxFailedAttempts, userID)
+	_, err := as.getDB().ExecContext(ctx, formattedQuery, as.config.MaxFailedAttempts, userID)
 	if err != nil {
 		return fmt.Errorf("failed to increment failed attempts: %w", err)
 	}
@@ -188,14 +188,14 @@ func (as *AuthService) IncrementFailedAttempts(userID string) error {
 }
 
 // ResetFailedAttempts resets the failed login attempts for a user
-func (as *AuthService) ResetFailedAttempts(userID string) error {
+func (as *AuthService) ResetFailedAttempts(ctx context.Context, userID string) error {
 	query := `
 		UPDATE users
 		SET failed_attempts = 0, locked_until = NULL, updated_at = CURRENT_TIMESTAMP
 		WHERE id = $1
 	`
 
-	_, err := as.getDB().ExecContext(context.Background(), query, userID)
+	_, err := as.getDB().ExecContext(ctx, query, userID)
 	if err != nil {
 		return fmt.Errorf("failed to reset failed attempts: %w", err)
 	}
@@ -204,7 +204,7 @@ func (as *AuthService) ResetFailedAttempts(userID string) error {
 }
 
 // UpdateLastLogin updates the last login timestamp for a user
-func (as *AuthService) UpdateLastLogin(userID string) error {
+func (as *AuthService) UpdateLastLogin(ctx context.Context, userID string) error {
 	query := `
 		UPDATE users
 		SET last_login_at = CURRENT_TIMESTAMP,
@@ -213,7 +213,7 @@ func (as *AuthService) UpdateLastLogin(userID string) error {
 		WHERE id = $1
 	`
 
-	_, err := as.getDB().ExecContext(context.Background(), query, userID)
+	_, err := as.getDB().ExecContext(ctx, query, userID)
 	if err != nil {
 		return fmt.Errorf("failed to update last login: %w", err)
 	}
@@ -222,7 +222,7 @@ func (as *AuthService) UpdateLastLogin(userID string) error {
 }
 
 // CreateSession creates a new user session in the database
-func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshToken, ipAddress, userAgent string) error {
+func (as *AuthService) CreateSession(ctx context.Context, userID, sessionID, sessionToken, refreshToken, ipAddress, userAgent string) error {
 	query := `
 		INSERT INTO user_sessions (user_id, session_token, refresh_token, ip_address, user_agent,
 		                          expires_at, refresh_expires_at, created_at, last_activity)
@@ -231,7 +231,7 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 
 	// Get user's session timeout preference from user_settings (no hardcoded defaults)
 	var sessionTimeout sql.NullInt32
-	timeoutErr := as.getDB().QueryRowContext(context.Background(), `
+	timeoutErr := as.getDB().QueryRowContext(ctx, `
 		SELECT us.session_timeout
 		FROM user_settings us
 		WHERE us.user_id = $1
@@ -240,7 +240,7 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 	// If no settings exist, create them
 	if timeoutErr == sql.ErrNoRows || !sessionTimeout.Valid {
 		// Create default settings for user if they don't exist
-		_, err := as.getDB().ExecContext(context.Background(), `
+		_, err := as.getDB().ExecContext(ctx, `
 			INSERT INTO user_settings (user_id, session_timeout)
 			VALUES ($1, $2)
 			ON CONFLICT (user_id) DO UPDATE SET session_timeout = EXCLUDED.session_timeout
@@ -270,7 +270,7 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 		cleanIPAddress = ipAddress
 	}
 
-	_, err := as.getDB().ExecContext(context.Background(), query, userID, sessionToken, refreshToken, cleanIPAddress, userAgent, expiresAt, refreshExpiresAt)
+	_, err := as.getDB().ExecContext(ctx, query, userID, sessionToken, refreshToken, cleanIPAddress, userAgent, expiresAt, refreshExpiresAt)
 	if err != nil {
 		return fmt.Errorf("failed to create session: %w", err)
 	}
@@ -279,7 +279,7 @@ func (as *AuthService) CreateSession(userID, sessionID, sessionToken, refreshTok
 }
 
 // IsSessionValid checks if a session is valid and not expired
-func (as *AuthService) IsSessionValid(sessionID string) bool {
+func (as *AuthService) IsSessionValid(ctx context.Context, sessionID string) bool {
 	query := `
 		SELECT COUNT(*)
 		FROM user_sessions
@@ -289,7 +289,7 @@ func (as *AuthService) IsSessionValid(sessionID string) bool {
 	`
 
 	var count int
-	err := as.getDB().QueryRowContext(context.Background(), query, sessionID).Scan(&count)
+	err := as.getDB().QueryRowContext(ctx, query, sessionID).Scan(&count)
 	if err != nil {
 		return false
 	}
@@ -298,14 +298,14 @@ func (as *AuthService) IsSessionValid(sessionID string) bool {
 }
 
 // RevokeSession revokes a specific session
-func (as *AuthService) RevokeSession(sessionID string) error {
+func (as *AuthService) RevokeSession(ctx context.Context, sessionID string) error {
 	query := `
 		UPDATE user_sessions
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE id::text = $1 OR session_token = $1
 	`
 
-	_, err := as.getDB().ExecContext(context.Background(), query, sessionID)
+	_, err := as.getDB().ExecContext(ctx, query, sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to revoke session: %w", err)
 	}
@@ -314,14 +314,14 @@ func (as *AuthService) RevokeSession(sessionID string) error {
 }
 
 // RevokeAllUserSessions revokes all sessions for a user
-func (as *AuthService) RevokeAllUserSessions(userID string) error {
+func (as *AuthService) RevokeAllUserSessions(ctx context.Context, userID string) error {
 	query := `
 		UPDATE user_sessions
 		SET revoked = true, revoked_at = CURRENT_TIMESTAMP
 		WHERE user_id = $1 AND revoked = false
 	`
 
-	_, err := as.getDB().ExecContext(context.Background(), query, userID)
+	_, err := as.getDB().ExecContext(ctx, query, userID)
 	if err != nil {
 		return fmt.Errorf("failed to revoke all user sessions: %w", err)
 	}
@@ -330,7 +330,7 @@ func (as *AuthService) RevokeAllUserSessions(userID string) error {
 }
 
 // RefreshSession creates a new token using a refresh token
-func (as *AuthService) RefreshSession(refreshToken, ipAddress, userAgent string) (*LoginResponse, error) {
+func (as *AuthService) RefreshSession(ctx context.Context, refreshToken, ipAddress, userAgent string) (*LoginResponse, error) {
 	// Get session by refresh token
 	query := `
 		SELECT s.user_id, s.session_token, u.email, u.role, u.first_name, u.last_name,
@@ -346,7 +346,7 @@ func (as *AuthService) RefreshSession(refreshToken, ipAddress, userAgent string)
 	var userID, sessionToken, email, role, firstName, lastName string
 	var mfaEnabled, totpEnabled, passkeyEnabled bool
 
-	err := as.getDB().QueryRowContext(context.Background(), query, refreshToken).Scan(
+	err := as.getDB().QueryRowContext(ctx, query, refreshToken).Scan(
 		&userID, &sessionToken, &email, &role, &firstName, &lastName,
 		&mfaEnabled, &totpEnabled, &passkeyEnabled,
 	)
@@ -375,12 +375,12 @@ func (as *AuthService) RefreshSession(refreshToken, ipAddress, userAgent string)
 	}
 
 	// Revoke old session
-	if err := as.RevokeSession(sessionToken); err != nil {
+	if err := as.RevokeSession(ctx, sessionToken); err != nil {
 		log.Printf("Warning: Failed to revoke old session: %v", err)
 	}
 
 	// Generate new tokens
-	newToken, newRefreshToken, _, err := as.GenerateTokens(user, ipAddress, userAgent, mfaEnabled, []string{}, false)
+	newToken, newRefreshToken, _, err := as.GenerateTokens(ctx, user, ipAddress, userAgent, mfaEnabled, []string{}, false)
 	if err != nil {
 		return &LoginResponse{
 			Success: false,
@@ -389,7 +389,7 @@ func (as *AuthService) RefreshSession(refreshToken, ipAddress, userAgent string)
 	}
 
 	// Log refresh event
-	as.LogAuthEvent(userID, email, "token_refresh", ipAddress, userAgent, true, "Token refreshed successfully")
+	as.LogAuthEvent(ctx, userID, email, "token_refresh", ipAddress, userAgent, true, "Token refreshed successfully")
 
 	return &LoginResponse{
 		Success:      true,
@@ -401,7 +401,7 @@ func (as *AuthService) RefreshSession(refreshToken, ipAddress, userAgent string)
 }
 
 // LogAuthEvent logs an authentication event to the audit log
-func (as *AuthService) LogAuthEvent(userID, email, action, ipAddress, userAgent string, success bool, message string) {
+func (as *AuthService) LogAuthEvent(ctx context.Context, userID, email, action, ipAddress, userAgent string, success bool, message string) {
 	query := `
 		INSERT INTO auth_audit_log (user_id, email, action, ip_address, user_agent, success, error_message)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -420,7 +420,7 @@ func (as *AuthService) LogAuthEvent(userID, email, action, ipAddress, userAgent 
 		errorMessage = message
 	}
 
-	_, err := as.getDB().ExecContext(context.Background(), query, userID, email, action, cleanIPAddress, userAgent, success, errorMessage)
+	_, err := as.getDB().ExecContext(ctx, query, userID, email, action, cleanIPAddress, userAgent, success, errorMessage)
 	if err != nil {
 		// Log error but don't fail the operation
 		fmt.Printf("Failed to log auth event: %v\n", err)

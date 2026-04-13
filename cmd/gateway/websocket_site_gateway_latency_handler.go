@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"time"
@@ -65,7 +66,7 @@ func (g *Gateway) handleSiteGatewayLatency(agent *AgentConnection, msg GatewayMe
 
 	// Store in database
 	if g.latencyRepo != nil {
-		if err := g.latencyRepo.Insert(latency); err != nil {
+		if err := g.latencyRepo.Insert(context.Background(), latency); err != nil {
 			logger.Error("Failed to store latency measurement from agent %s: %v", agent.ID, err)
 			return
 		}

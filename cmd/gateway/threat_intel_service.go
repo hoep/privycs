@@ -148,7 +148,7 @@ func (s *ThreatIntelService) loadRateLimits() {
 }
 
 // Lookup performs threat intelligence lookup for an IP
-func (s *ThreatIntelService) Lookup(ipStr string) (*ThreatIntelResult, error) {
+func (s *ThreatIntelService) Lookup(ctx context.Context, ipStr string) (*ThreatIntelResult, error) {
 	// Validate IP
 	ip := net.ParseIP(ipStr)
 	if ip == nil {
@@ -180,7 +180,7 @@ func (s *ThreatIntelService) Lookup(ipStr string) (*ThreatIntelResult, error) {
 	}
 
 	// Perform lookups in parallel
-	result := s.lookupFromServices(ipStr)
+	result := s.lookupFromServices(ctx, ipStr)
 
 	// Calculate risk score
 	result.RiskScore, result.RiskLevel = s.calculateRiskScore(result)
@@ -198,7 +198,7 @@ func (s *ThreatIntelService) Lookup(ipStr string) (*ThreatIntelResult, error) {
 }
 
 // lookupFromServices queries all enabled services in parallel
-func (s *ThreatIntelService) lookupFromServices(ip string) *ThreatIntelResult {
+func (s *ThreatIntelService) lookupFromServices(ctx context.Context, ip string) *ThreatIntelResult {
 	result := &ThreatIntelResult{
 		IP:        ip,
 		CachedAt:  time.Now(),
@@ -217,7 +217,7 @@ func (s *ThreatIntelService) lookupFromServices(ip string) *ThreatIntelResult {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if data, err := s.queryAbuseIPDB(ip, settings.AbuseIPDBApiKey); err == nil {
+			if data, err := s.queryAbuseIPDB(ctx, ip, settings.AbuseIPDBApiKey); err == nil {
 				mu.Lock()
 				result.AbuseIPDB = data
 				result.AbuseIPDBQueried = true
@@ -234,7 +234,7 @@ func (s *ThreatIntelService) lookupFromServices(ip string) *ThreatIntelResult {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if data, err := s.queryGreyNoise(ip, settings.GreyNoiseApiKey); err == nil {
+			if data, err := s.queryGreyNoise(ctx, ip, settings.GreyNoiseApiKey); err == nil {
 				mu.Lock()
 				result.GreyNoise = data
 				result.GreyNoiseQueried = true
@@ -251,7 +251,7 @@ func (s *ThreatIntelService) lookupFromServices(ip string) *ThreatIntelResult {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if data, err := s.queryOTX(ip, settings.OTXApiKey); err == nil {
+			if data, err := s.queryOTX(ctx, ip, settings.OTXApiKey); err == nil {
 				mu.Lock()
 				result.OTX = data
 				result.OTXQueried = true
@@ -268,10 +268,10 @@ func (s *ThreatIntelService) lookupFromServices(ip string) *ThreatIntelResult {
 }
 
 // queryAbuseIPDB queries the AbuseIPDB API
-func (s *ThreatIntelService) queryAbuseIPDB(ip, apiKey string) (*AbuseIPDBData, error) {
+func (s *ThreatIntelService) queryAbuseIPDB(ctx context.Context, ip, apiKey string) (*AbuseIPDBData, error) {
 	url := fmt.Sprintf("https://api.abuseipdb.com/api/v2/check?ipAddress=%s&maxAgeInDays=90", ip)
 
-	req, err := http.NewRequestWithContext(context.Background(), "GET", url, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -303,10 +303,10 @@ func (s *ThreatIntelService) queryAbuseIPDB(ip, apiKey string) (*AbuseIPDBData, 
 }
 
 // queryGreyNoise queries the GreyNoise Community API
-func (s *ThreatIntelService) queryGreyNoise(ip, apiKey string) (*GreyNoiseResponse, error) {
+func (s *ThreatIntelService) queryGreyNoise(ctx context.Context, ip, apiKey string) (*GreyNoiseResponse, error) {
 	url := fmt.Sprintf("https://api.greynoise.io/v3/community/%s", ip)
 
-	req, err := http.NewRequestWithContext(context.Background(), "GET", url, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -338,10 +338,10 @@ func (s *ThreatIntelService) queryGreyNoise(ip, apiKey string) (*GreyNoiseRespon
 }
 
 // queryOTX queries the OTX AlienVault API
-func (s *ThreatIntelService) queryOTX(ip, apiKey string) (*OTXResponse, error) {
+func (s *ThreatIntelService) queryOTX(ctx context.Context, ip, apiKey string) (*OTXResponse, error) {
 	url := fmt.Sprintf("https://otx.alienvault.com/api/v1/indicators/IPv4/%s/general", ip)
 
-	req, err := http.NewRequestWithContext(context.Background(), "GET", url, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -608,7 +608,7 @@ func (s *ThreatIntelService) GetSettings() *ThreatIntelSettings {
 }
 
 // UpdateSettings updates threat intel settings
-func (s *ThreatIntelService) UpdateSettings(req *ThreatIntelSettingsRequest) error {
+func (s *ThreatIntelService) UpdateSettings(ctx context.Context, req *ThreatIntelSettingsRequest) error {
 	db := s.getDB()
 	if db == nil {
 		return fmt.Errorf("database not available")
@@ -661,7 +661,7 @@ func (s *ThreatIntelService) UpdateSettings(req *ThreatIntelSettingsRequest) err
 
 	// #nosec G201 -- SET clause column names are hardcoded string literals above, not user input
 	query := fmt.Sprintf("UPDATE threat_intel_settings SET %s WHERE id = 1", strings.Join(updates, ", "))
-	_, err := db.ExecContext(context.Background(), query, args...)
+	_, err := db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
@@ -755,7 +755,7 @@ func (s *ThreatIntelService) getServiceStatus(service string, settings *ThreatIn
 }
 
 // ClearCache clears the in-memory and database cache
-func (s *ThreatIntelService) ClearCache() error {
+func (s *ThreatIntelService) ClearCache(ctx context.Context) error {
 	// Clear in-memory cache
 	s.cacheMutex.Lock()
 	s.cache = make(map[string]*ThreatIntelResult)
@@ -764,7 +764,7 @@ func (s *ThreatIntelService) ClearCache() error {
 	// Clear database cache
 	db := s.getDB()
 	if db != nil {
-		_, err := db.ExecContext(context.Background(), "DELETE FROM threat_intel_cache")
+		_, err := db.ExecContext(ctx, "DELETE FROM threat_intel_cache")
 		if err != nil {
 			return err
 		}
@@ -784,7 +784,7 @@ func maskAPIKey(key string) string {
 
 // BulkLookup performs threat intelligence lookup for multiple IPs
 // Returns cached results immediately and fetches uncached IPs in parallel
-func (s *ThreatIntelService) BulkLookup(ips []string) *BulkLookupResult {
+func (s *ThreatIntelService) BulkLookup(ctx context.Context, ips []string) *BulkLookupResult {
 	result := &BulkLookupResult{
 		Results:     make(map[string]*ThreatIntelResult),
 		FromCache:   0,
@@ -879,7 +879,7 @@ func (s *ThreatIntelService) BulkLookup(ips []string) *BulkLookupResult {
 			go func(ipStr string) {
 				defer wg.Done()
 
-				lookupResult := s.lookupFromServices(ipStr)
+				lookupResult := s.lookupFromServices(ctx, ipStr)
 				lookupResult.RiskScore, lookupResult.RiskLevel = s.calculateRiskScore(lookupResult)
 				lookupResult.ThreatSummary = s.generateThreatSummary(lookupResult)
 

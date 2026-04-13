@@ -293,7 +293,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 	authSvc := g.authManager.GetAuthService()
 	if authSvc != nil {
 		authSvc.ldapAuthFunc = func(email, password string) error {
-			return authenticateViaLDAP(g, email, password)
+			return authenticateViaLDAP(context.Background(), g, email, password)
 		}
 		log.Println("LDAP authentication callback registered")
 	}
@@ -350,7 +350,7 @@ func (g *Gateway) CreateAdminSession() (*LoginResponse, error) {
 }
 
 // ValidateAuthToken validates a JWT token and returns claims with rotation support
-func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
+func (g *Gateway) ValidateAuthToken(ctx context.Context, tokenString string) (*JWTClaims, error) {
 	// Try AuthService first (login tokens), then JWTManager as fallback (OAuth tokens)
 	// Supports: JWT tokens (frontend), Session tokens (AuthService), Agent tokens
 
@@ -372,7 +372,7 @@ func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
 	if g.authManager != nil {
 		authService := g.authManager.GetAuthService()
 		if authService != nil {
-			claims, err := authService.ValidateToken(tokenString)
+			claims, err := authService.ValidateToken(ctx, tokenString)
 			if err == nil {
 				return claims, nil
 			}
@@ -399,7 +399,7 @@ func (g *Gateway) ValidateAuthToken(tokenString string) (*JWTClaims, error) {
 }
 
 // AuthLogin authenticates a user and returns tokens
-func (g *Gateway) AuthLogin(req LoginRequest, ipAddress, userAgent string) (*LoginResponse, error) {
+func (g *Gateway) AuthLogin(ctx context.Context, req LoginRequest, ipAddress, userAgent string) (*LoginResponse, error) {
 	if g.authManager == nil {
 		return nil, fmt.Errorf("authentication manager not initialized")
 	}
@@ -410,7 +410,7 @@ func (g *Gateway) AuthLogin(req LoginRequest, ipAddress, userAgent string) (*Log
 	}
 
 	// Perform login
-	loginResp, err := authService.Login(req, ipAddress, userAgent)
+	loginResp, err := authService.Login(ctx, req, ipAddress, userAgent)
 
 	// Parse IP address for logging
 	ip := parseIPAddress(ipAddress)
@@ -425,7 +425,7 @@ func (g *Gateway) AuthLogin(req LoginRequest, ipAddress, userAgent string) (*Log
 	// Successful login - extract session ID from token
 	sessionID := ""
 	if loginResp.Token != "" {
-		claims, err := authService.ValidateToken(loginResp.Token)
+		claims, err := authService.ValidateToken(ctx, loginResp.Token)
 		if err == nil {
 			sessionID = claims.SessionID
 		}
@@ -437,7 +437,7 @@ func (g *Gateway) AuthLogin(req LoginRequest, ipAddress, userAgent string) (*Log
 	} else {
 		// Fallback: try to extract user info from token
 		if loginResp.Token != "" {
-			claims, err := authService.ValidateToken(loginResp.Token)
+			claims, err := authService.ValidateToken(ctx, loginResp.Token)
 			if err == nil {
 				g.LogUserLogin(claims.UserID, claims.Email, ip, sessionID, true)
 			} else {
@@ -452,7 +452,7 @@ func (g *Gateway) AuthLogin(req LoginRequest, ipAddress, userAgent string) (*Log
 }
 
 // AuthLogout logs out a user session
-func (g *Gateway) AuthLogout(sessionID, userID, email, ipAddress, userAgent string) error {
+func (g *Gateway) AuthLogout(ctx context.Context, sessionID, userID, email, ipAddress, userAgent string) error {
 	if g.authManager == nil {
 		return fmt.Errorf("authentication manager not initialized")
 	}
@@ -463,7 +463,7 @@ func (g *Gateway) AuthLogout(sessionID, userID, email, ipAddress, userAgent stri
 	}
 
 	// Perform logout
-	err := authService.Logout(sessionID, userID, email, ipAddress, userAgent)
+	err := authService.Logout(ctx, sessionID, userID, email, ipAddress, userAgent)
 
 	// Log logout event
 	g.LogUserLogout(userID, email, sessionID)
@@ -487,7 +487,7 @@ func parseIPAddress(ipStr string) net.IP {
 }
 
 // AuthChangePassword changes a user's password
-func (g *Gateway) AuthChangePassword(userID string, req PasswordChangeRequest, ipAddress, userAgent string) error {
+func (g *Gateway) AuthChangePassword(ctx context.Context, userID string, req PasswordChangeRequest, ipAddress, userAgent string) error {
 	if g.authManager == nil {
 		return fmt.Errorf("authentication manager not initialized")
 	}
@@ -497,11 +497,11 @@ func (g *Gateway) AuthChangePassword(userID string, req PasswordChangeRequest, i
 		return fmt.Errorf("authentication service not available")
 	}
 
-	return authService.ChangePassword(userID, req, ipAddress, userAgent)
+	return authService.ChangePassword(ctx, userID, req, ipAddress, userAgent)
 }
 
 // AuthRefreshToken refreshes a user's token
-func (g *Gateway) AuthRefreshToken(refreshToken, ipAddress, userAgent string) (*LoginResponse, error) {
+func (g *Gateway) AuthRefreshToken(ctx context.Context, refreshToken, ipAddress, userAgent string) (*LoginResponse, error) {
 	if g.authManager == nil {
 		return nil, fmt.Errorf("authentication manager not initialized")
 	}
@@ -511,7 +511,7 @@ func (g *Gateway) AuthRefreshToken(refreshToken, ipAddress, userAgent string) (*
 		return nil, fmt.Errorf("authentication service not available")
 	}
 
-	return authService.RefreshSession(refreshToken, ipAddress, userAgent)
+	return authService.RefreshSession(ctx, refreshToken, ipAddress, userAgent)
 }
 
 // StartAuthMaintenanceScheduler starts a background scheduler for auth maintenance

@@ -30,7 +30,7 @@ import (
 
 // processOpenVPNAutoRouting handles automatic routing setup for newly connected OpenVPN clients
 func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, realAddress, virtualAddress string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 
 	db := g.dbManager.GetDB()
@@ -44,10 +44,10 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	// - tcp6:[IPv6]:port    -> "tcp6:[2001:db8::1]:443"
 	realAddressForDB := realAddress
 
-	// 1. Remove protocol prefix (udp:, udp6:, tcp:, tcp6:)
+	// 1. Remove protocol prefix (udp4:, tcp4:, udp6:, tcp6:, udp:, tcp:)
 	if idx := strings.Index(realAddressForDB, ":"); idx != -1 {
 		prefix := realAddressForDB[:idx]
-		if prefix == "udp" || prefix == "udp6" || prefix == "tcp" || prefix == "tcp6" {
+		if prefix == "udp" || prefix == "udp4" || prefix == "udp6" || prefix == "tcp" || prefix == "tcp4" || prefix == "tcp6" {
 			realAddressForDB = realAddressForDB[idx+1:]
 		}
 	}
@@ -209,7 +209,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 		"tunnel_ip":       cmd.TunnelIP,
 		"overlay_mtu":     cmd.OverlayMTU,
 		"request_id":      cmd.RequestID,
-	}, 30*time.Second)
+	}, 60*time.Second)
 
 	if err != nil {
 		logger.Error("Failed to apply routing for OpenVPN client %d: %v", clientID, err)

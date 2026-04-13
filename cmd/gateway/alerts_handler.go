@@ -72,7 +72,7 @@ func (h *AlertsHandler) CreateAlert(w http.ResponseWriter, r *http.Request) {
 
 	// Check cooldown if this is a recurring alert type
 	if alert.CooldownUntil == nil {
-		inCooldown, err := h.repository.CheckAlertCooldown(alert.AlertType)
+		inCooldown, err := h.repository.CheckAlertCooldown(r.Context(), alert.AlertType)
 		if err == nil && inCooldown {
 			w.WriteHeader(http.StatusTooManyRequests)
 			h.respondJSON(w, map[string]string{
@@ -96,7 +96,7 @@ func (h *AlertsHandler) CreateAlert(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Save to database
-	if err := h.repository.CreateAlert(&alert); err != nil {
+	if err := h.repository.CreateAlert(r.Context(), &alert); err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to create alert", err)
 		return
 	}
@@ -115,7 +115,7 @@ func (h *AlertsHandler) GetActiveAlerts(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	alerts, err := h.repository.GetActiveAlerts()
+	alerts, err := h.repository.GetActiveAlerts(r.Context())
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to get active alerts", err)
 		return
@@ -147,7 +147,7 @@ func (h *AlertsHandler) GetAlertHistory(w http.ResponseWriter, r *http.Request) 
 	category := r.URL.Query().Get("category")
 	severity := r.URL.Query().Get("severity")
 
-	alerts, err := h.repository.GetAlertHistory(hours, category, severity)
+	alerts, err := h.repository.GetAlertHistory(r.Context(), hours, category, severity)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to get alert history", err)
 		return
@@ -171,7 +171,7 @@ func (h *AlertsHandler) GetAlertStatistics(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	stats, err := h.repository.GetAlertStatistics()
+	stats, err := h.repository.GetAlertStatistics(r.Context())
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to get alert statistics", err)
 		return
@@ -211,7 +211,7 @@ func (h *AlertsHandler) AcknowledgeAlert(w http.ResponseWriter, r *http.Request)
 		req.AcknowledgedBy = "system"
 	}
 
-	if err := h.repository.AcknowledgeAlert(req.AlertID, req.AcknowledgedBy); err != nil {
+	if err := h.repository.AcknowledgeAlert(r.Context(), req.AlertID, req.AcknowledgedBy); err != nil {
 		if strings.Contains(err.Error(), "not found") {
 			respondWithError(w, http.StatusNotFound, err.Error(), err)
 		} else {
@@ -258,7 +258,7 @@ func (h *AlertsHandler) ResolveAlert(w http.ResponseWriter, r *http.Request) {
 		req.ResolvedBy = "system"
 	}
 
-	if err := h.repository.ResolveAlert(req.AlertID, req.Method, req.ResolvedBy); err != nil {
+	if err := h.repository.ResolveAlert(r.Context(), req.AlertID, req.Method, req.ResolvedBy); err != nil {
 		if strings.Contains(err.Error(), "not found") {
 			respondWithError(w, http.StatusNotFound, err.Error(), err)
 		} else {
@@ -283,7 +283,7 @@ func (h *AlertsHandler) AutoResolveOldAlerts(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	if err := h.repository.AutoResolveOldAlerts(); err != nil {
+	if err := h.repository.AutoResolveOldAlerts(r.Context()); err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to auto-resolve alerts", err)
 		return
 	}

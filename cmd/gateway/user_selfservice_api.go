@@ -19,7 +19,7 @@ func (g *Gateway) HandleSelfProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := g.authManager.GetAuthService().GetUserByID(claims.UserID)
+	user, err := g.authManager.GetAuthService().GetUserByID(r.Context(), claims.UserID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "User not found", nil)
 		return
@@ -102,7 +102,7 @@ func (g *Gateway) HandleSelfChangePassword(w http.ResponseWriter, r *http.Reques
 
 	// Verify current password
 	authService := g.authManager.GetAuthService()
-	user, err := authService.GetUserByID(claims.UserID)
+	user, err := authService.GetUserByID(r.Context(), claims.UserID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "User not found", nil)
 		return

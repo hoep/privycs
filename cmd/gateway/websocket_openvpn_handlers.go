@@ -67,13 +67,28 @@ func (g *Gateway) handleOpenVPNClientConnect(agent *AgentConnection, msg Gateway
 		clientName = connectEvent.CommonName
 	}
 
-	// Strip port from real_address if present (OpenVPN sends IP:port format)
+	// Strip protocol prefix and port from real_address
+	// OpenVPN sends formats like: "udp4:IP:PORT", "tcp4:IP:PORT", "udp6:[IPv6]:PORT", "IP:PORT"
 	realAddress := connectEvent.RealAddress
-	if idx := strings.LastIndex(realAddress, ":"); idx != -1 {
-		// Check if this looks like an IPv6 address or IP:port
-		if !strings.Contains(realAddress[:idx], ":") {
-			// It's IPv4:port format, strip the port
-			realAddress = realAddress[:idx]
+	// 1. Remove protocol prefix (udp4:, tcp4:, udp6:, tcp6:, udp:, tcp:)
+	if strings.HasPrefix(realAddress, "udp4:") || strings.HasPrefix(realAddress, "tcp4:") {
+		realAddress = realAddress[5:]
+	} else if strings.HasPrefix(realAddress, "udp6:") || strings.HasPrefix(realAddress, "tcp6:") {
+		realAddress = realAddress[5:]
+	} else if strings.HasPrefix(realAddress, "udp:") || strings.HasPrefix(realAddress, "tcp:") {
+		realAddress = realAddress[4:]
+	}
+	// 2. Handle IPv6 in brackets: [IPv6]:port -> IPv6
+	if strings.HasPrefix(realAddress, "[") {
+		if endBracket := strings.Index(realAddress, "]"); endBracket != -1 {
+			realAddress = realAddress[1:endBracket]
+		}
+	} else {
+		// 3. Handle IPv4:port format (no brackets)
+		if idx := strings.LastIndex(realAddress, ":"); idx > 0 {
+			if !strings.Contains(realAddress[:idx], ":") {
+				realAddress = realAddress[:idx]
+			}
 		}
 	}
 

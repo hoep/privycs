@@ -149,7 +149,7 @@ func (api *TOTPApi) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Generate TOTP secret
-	totpSecret, err := api.totpService.GenerateTOTPSecret(userID, req.Email)
+	totpSecret, err := api.totpService.GenerateTOTPSecret(r.Context(), userID, req.Email)
 	if err != nil {
 		log.Printf("ERROR: Failed to generate TOTP secret for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate TOTP secret", nil)
@@ -201,7 +201,7 @@ func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	valid, err := api.totpService.VerifyTOTPSetup(claims.UserID, req.Code)
+	valid, err := api.totpService.VerifyTOTPSetup(r.Context(), claims.UserID, req.Code)
 	if err != nil {
 		log.Printf("ERROR: Failed to verify TOTP setup for user %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to verify TOTP", nil)
@@ -230,7 +230,7 @@ func (api *TOTPApi) DisableTOTP(w http.ResponseWriter, r *http.Request) {
 	userID := claims.UserID
 
 	// Disable TOTP
-	err := api.totpService.DisableTOTP(userID)
+	err := api.totpService.DisableTOTP(r.Context(), userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to disable TOTP for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to disable TOTP", nil)
@@ -261,7 +261,7 @@ func (api *TOTPApi) GetTOTPStatus(w http.ResponseWriter, r *http.Request) {
 	userID := claims.UserID
 
 	// Get TOTP status
-	totpEnabled, mfaEnabled, err := api.totpService.GetTOTPStatus(userID)
+	totpEnabled, mfaEnabled, err := api.totpService.GetTOTPStatus(r.Context(), userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get TOTP status for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get TOTP status", nil)
@@ -269,7 +269,7 @@ func (api *TOTPApi) GetTOTPStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check if user has backup codes
-	backupCodes, err := api.totpService.getBackupCodes(userID)
+	backupCodes, err := api.totpService.getBackupCodes(r.Context(), userID)
 	hasBackupCodes := err == nil && len(backupCodes) > 0
 
 	response := TOTPStatusResponse{
@@ -296,7 +296,7 @@ func (api *TOTPApi) GetBackupCodes(w http.ResponseWriter, r *http.Request) {
 	userID := claims.UserID
 
 	// Get backup codes
-	backupCodes, err := api.totpService.getBackupCodes(userID)
+	backupCodes, err := api.totpService.getBackupCodes(r.Context(), userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get backup codes for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get backup codes", nil)

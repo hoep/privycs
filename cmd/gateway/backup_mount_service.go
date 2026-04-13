@@ -42,13 +42,13 @@ type BackupMountConfig struct {
 }
 
 // readMountConfig reads mount config from DB
-func (g *Gateway) readMountConfig() BackupMountConfig {
+func (g *Gateway) readMountConfig(ctx context.Context) BackupMountConfig {
 	config := BackupMountConfig{
 		MountPoint: "/mnt/privycs-backup",
 	}
 
 	db := g.connectionPool.GetDB()
-	row := db.QueryRowContext(context.Background(), `SELECT
+	row := db.QueryRowContext(ctx, `SELECT
 		COALESCE(backup_mount_enabled, false),
 		COALESCE(backup_mount_type, ''),
 		COALESCE(backup_mount_server, ''),
@@ -75,9 +75,9 @@ func (g *Gateway) readMountConfig() BackupMountConfig {
 }
 
 // updateMountStatus updates mount status and error in DB
-func (g *Gateway) updateMountStatus(status, lastError string) {
+func (g *Gateway) updateMountStatus(ctx context.Context, status, lastError string) {
 	db := g.connectionPool.GetDB()
-	db.ExecContext(context.Background(), "UPDATE server_settings SET backup_mount_status = $1, backup_mount_last_error = $2 WHERE id = 1",
+	db.ExecContext(ctx, "UPDATE server_settings SET backup_mount_status = $1, backup_mount_last_error = $2 WHERE id = 1",
 		status, lastError)
 }
 
@@ -380,7 +380,8 @@ func (g *Gateway) checkMountStatus(mountPoint string) (mounted bool, freeSpace s
 
 // ensureMountOnBoot restores the remote mount if configured
 func (g *Gateway) ensureMountOnBoot() {
-	config := g.readMountConfig()
+	ctx := context.Background()
+	config := g.readMountConfig(ctx)
 	if !config.Enabled || config.Type == "" || config.Server == "" {
 		return
 	}
@@ -388,10 +389,10 @@ func (g *Gateway) ensureMountOnBoot() {
 	// Check if already mounted
 	mounted, _, _ := g.checkMountStatus(config.MountPoint)
 	if mounted {
-		g.updateMountStatus("mounted", "")
+		g.updateMountStatus(ctx, "mounted", "")
 		// Ensure backup_location points to mount
 		db := g.connectionPool.GetDB()
-		db.ExecContext(context.Background(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
+		db.ExecContext(ctx, "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
 		log.Printf("[BackupMount] Already mounted at %s", config.MountPoint)
 		return
 	}
@@ -400,7 +401,7 @@ func (g *Gateway) ensureMountOnBoot() {
 	if config.PasswordEncrypted != "" {
 		decrypted, err := g.agentKeyManager.decryptKey(config.PasswordEncrypted)
 		if err != nil {
-			g.updateMountStatus("error", "Failed to decrypt password: "+err.Error())
+			g.updateMountStatus(ctx, "error", "Failed to decrypt password: "+err.Error())
 			log.Printf("[BackupMount] Failed to decrypt password: %v", err)
 			return
 		}
@@ -409,7 +410,7 @@ func (g *Gateway) ensureMountOnBoot() {
 	if config.SSHKeyEncrypted != "" {
 		decrypted, err := g.agentKeyManager.decryptKey(config.SSHKeyEncrypted)
 		if err != nil {
-			g.updateMountStatus("error", "Failed to decrypt SSH key: "+err.Error())
+			g.updateMountStatus(ctx, "error", "Failed to decrypt SSH key: "+err.Error())
 			log.Printf("[BackupMount] Failed to decrypt SSH key: %v", err)
 			return
 		}
@@ -428,16 +429,16 @@ func (g *Gateway) ensureMountOnBoot() {
 	select {
 	case err := <-done:
 		if err != nil {
-			g.updateMountStatus("error", err.Error())
+			g.updateMountStatus(ctx, "error", err.Error())
 			log.Printf("[BackupMount] Boot mount failed: %v", err)
 			return
 		}
-		g.updateMountStatus("mounted", "")
+		g.updateMountStatus(ctx, "mounted", "")
 		db := g.connectionPool.GetDB()
 		db.ExecContext(context.Background(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
 		log.Printf("[BackupMount] Mounted %s at %s on boot", config.Type, config.MountPoint)
 	case <-ctx.Done():
-		g.updateMountStatus("error", "Mount timed out after 30s")
+		g.updateMountStatus(ctx, "error", "Mount timed out after 30s")
 		log.Printf("[BackupMount] Boot mount timed out for %s", config.Server)
 	}
 }

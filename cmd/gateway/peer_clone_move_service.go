@@ -80,7 +80,7 @@ func (g *Gateway) executePeerCloneMove(ctx context.Context, req PeerCloneMoveReq
 	db := g.dbManager.GetDB()
 
 	// 1. Load target interface info
-	target, err := g.loadTargetInterface(db, req.TargetInterfaceID)
+	target, err := g.loadTargetInterface(ctx, db, req.TargetInterfaceID)
 	if err != nil {
 		return nil, fmt.Errorf("target interface %d: %w", req.TargetInterfaceID, err)
 	}
@@ -92,7 +92,7 @@ func (g *Gateway) executePeerCloneMove(ctx context.Context, req PeerCloneMoveReq
 	}
 
 	// 2. Collect used IPs on the target interface
-	usedIPs, usedIPv6s, err := g.collectUsedIPs(db, req.TargetInterfaceID)
+	usedIPs, usedIPv6s, err := g.collectUsedIPs(ctx, db, req.TargetInterfaceID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to collect used IPs: %w", err)
 	}
@@ -138,7 +138,7 @@ func (g *Gateway) processOnePeer(
 	mode string,
 ) PeerCloneMoveResult {
 	// 1. Load source peer data
-	src, err := g.loadSourcePeer(db, peerID)
+	src, err := g.loadSourcePeer(ctx, db, peerID)
 	if err != nil {
 		return PeerCloneMoveResult{SourcePeerID: peerID, Status: "error", Error: fmt.Sprintf("load peer: %v", err)}
 	}
@@ -269,10 +269,10 @@ func (g *Gateway) processOnePeer(
 }
 
 // loadTargetInterface loads target interface metadata for any protocol
-func (g *Gateway) loadTargetInterface(db *sql.DB, interfaceID int) (*targetInterfaceInfo, error) {
+func (g *Gateway) loadTargetInterface(ctx context.Context, db *sql.DB, interfaceID int) (*targetInterfaceInfo, error) {
 	t := &targetInterfaceInfo{}
 	// Try WireGuard first
-	err := db.QueryRowContext(context.Background(), `
+	err := db.QueryRowContext(ctx, `
 		SELECT id, interface_name, agent_id, COALESCE(address, ''), COALESCE(interface_role, 'server')
 		FROM wireguard_interfaces WHERE id = $1`, interfaceID,
 	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
@@ -281,7 +281,7 @@ func (g *Gateway) loadTargetInterface(db *sql.DB, interfaceID int) (*targetInter
 		return t, nil
 	}
 	// Try OpenVPN
-	err = db.QueryRowContext(context.Background(), `
+	err = db.QueryRowContext(ctx, `
 		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
 		FROM openvpn_interfaces WHERE id = $1`, interfaceID,
 	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
@@ -290,7 +290,7 @@ func (g *Gateway) loadTargetInterface(db *sql.DB, interfaceID int) (*targetInter
 		return t, nil
 	}
 	// Try IPSec
-	err = db.QueryRowContext(context.Background(), `
+	err = db.QueryRowContext(ctx, `
 		SELECT id, interface_name, agent_id, '', COALESCE(interface_role, 'server')
 		FROM ipsec_interfaces WHERE id = $1`, interfaceID,
 	).Scan(&t.ID, &t.InterfaceName, &t.AgentID, &t.Address, &t.InterfaceRole)
@@ -302,9 +302,9 @@ func (g *Gateway) loadTargetInterface(db *sql.DB, interfaceID int) (*targetInter
 }
 
 // loadSourcePeer loads complete peer data from database
-func (g *Gateway) loadSourcePeer(db *sql.DB, peerID int) (*peerSourceData, error) {
+func (g *Gateway) loadSourcePeer(ctx context.Context, db *sql.DB, peerID int) (*peerSourceData, error) {
 	src := &peerSourceData{}
-	err := db.QueryRowContext(context.Background(), `
+	err := db.QueryRowContext(ctx, `
 		SELECT p.id, COALESCE(p.peer_name, ''), p.public_key,
 			COALESCE(p.private_key_encrypted, ''), COALESCE(p.preshared_key_encrypted, ''),
 			COALESCE(p.encryption_method, ''), COALESCE(p.endpoint, ''),
@@ -332,11 +332,11 @@ func (g *Gateway) loadSourcePeer(db *sql.DB, peerID int) (*peerSourceData, error
 }
 
 // collectUsedIPs returns maps of used IPv4 and IPv6 addresses on an interface
-func (g *Gateway) collectUsedIPs(db *sql.DB, interfaceID int) (map[string]bool, map[string]bool, error) {
+func (g *Gateway) collectUsedIPs(ctx context.Context, db *sql.DB, interfaceID int) (map[string]bool, map[string]bool, error) {
 	usedIPs := make(map[string]bool)
 	usedIPv6s := make(map[string]bool)
 
-	rows, err := db.QueryContext(context.Background(), `
+	rows, err := db.QueryContext(ctx, `
 		SELECT allowed_ips FROM wireguard_peers
 		WHERE interface_id = $1 AND allowed_ips IS NOT NULL AND allowed_ips != ''`, interfaceID)
 	if err != nil {

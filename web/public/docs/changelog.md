@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.86 (2026-04-12) -- Current Release
+## v0.8.1.87 (2026-04-13) -- Current Release
+
+### Production Readiness: Full Context Propagation (Phase 2)
+- Refactored 160+ method signatures across 86 files to accept `ctx context.Context` as first parameter, enabling proper request context propagation from HTTP handlers through service layer to database calls.
+- Auth chain fully propagated: `auth_endpoints.go` passes `r.Context()` through `auth_service.go` and `auth_integration.go` to `auth_database.go` and `auth_database_sessions.go`. All 12 auth database methods, 5 auth service methods, 5 auth integration methods, and 3 session methods now accept ctx.
+- Passkey chain fully propagated: `passkey_api.go` through `passkey_registration.go`, `passkey_login.go`, `passkey_usernameless.go`, `passkey_credentials.go`, and `passkey_user.go`. All 14 passkey methods accept ctx.
+- TOTP chain: all 13 TOTP service methods propagate ctx from handlers through `totp_api.go` and `totp_api_challenges.go`.
+- VPN core: `buildPeerConfigsForInterface`, `cleanupOverlayInterface`, 6 overlay subnet allocator methods all accept ctx with proper caller updates.
+- Repository layer: alerts (8 methods), SMTP (7 methods), email (12 handlers), CrowdSec (11 methods), site latency (7 methods), database metrics reader, server metrics, API key service, user management (13 methods) all propagate ctx.
+- HTTP handlers: exit pool (17 handlers), dashboard, peer clone/move, interface config/control, site-to-site wizard all pass `r.Context()`.
+- Background workers correctly preserved `context.Background()`: ScheduledMaintenanceWorker, overlay executeMigration, CrowdSec WebSocket handlers, DNS sync workers, threat intel background services, autoban service, database operations.
+
+### Production Readiness: Error Swallowing Fix (Block 2)
+- Fixed 6 critical security-path instances in auth_service.go where DB errors were silently discarded. IncrementFailedAttempts, ResetFailedAttempts, RevokeAllUserSessions, UpdateJWTSecret errors now logged. Session cleanup uses proper error handling.
+
+### Bug Fixes: Database Schema and Query Errors
+- Fixed `column rp.latency_check_interval_minutes does not exist` in overlay health worker. Query referenced non-existent column; changed to `rp.rotation_interval_minutes`.
+- Fixed `invalid input syntax for type inet: "udp4:IP:PORT"` in OpenVPN client connect handlers. Three IP parsing paths only stripped `udp:`/`tcp:` prefixes but missed `udp4:`/`tcp4:` which OpenVPN actually sends. Added `udp4:` and `tcp4:` to all three stripping code paths.
+- Fixed `column "last_seen" of relation "wireguard_peers" does not exist` in peer disconnect handler. Removed non-existent `last_seen` column from UPDATE; `updated_at` already covers the timestamp.
+- Fixed `null value in column "agent_id" of relation "routing_events"` in disconnect event logging. Added `agentID` parameter to `logDisconnectEvent` and included `agent_id` in the INSERT.
+- Fixed `unsupported type []string` in OpenVPN interface upsert. `push_dns` and `push_routes` fields wrapped with `pq.Array()` for PostgreSQL text[] columns.
+- Fixed `column ssl_expiry_date does not exist` in SSL certificate health monitor. Query updated to use existing `is_active` and `updated_at` columns instead of non-existent `ssl_expiry_date`.
+
+### Bug Fixes: Shield Connection Status
+- Fixed `valid_connection_status` check constraint violation. Agent `determineConnectionStatus()` returned "inactive" and "stale" which are not valid constraint values. Mapped to "disconnected" and "degraded".
+
+### Bug Fixes: Fragmentation Aggregation
+- Fixed `expected 2 destination arguments in Scan, not 4`. `aggregate_fragmentation_to_1min()` returns 2 columns but `runAggregation()` expected 4. Added fallback 2-column Scan.
+
+### Bug Fixes: Agent Routing
+- Fixed bypass rule netmask format error. Agent passed netmask notation ("169.0.0.0 255.128.0.0") to `ip rule add` which requires CIDR. Added `netmaskToCIDR()` conversion.
+- CrowdSec WebSocket priority send channel buffer increased from 50 to 200 to prevent "channel full" errors during alert bursts.
+- OpenVPN routing command timeout increased from 30s to 90s context / 60s command to handle loaded systems with namespace creation.
+
+### Bug Fixes: DNS and Logging
+- CoreDNS sync errors for agents without CoreDNS installed now logged as INFO instead of ERROR. "CoreDNS not installed" is an expected state, not a failure.
+
+---
+
+## v0.8.1.86 (2026-04-12)
 
 ### Production Readiness: Context Propagation (Block 1)
 - Migrated 847 database calls across 151 files from `QueryRow`/`Exec`/`Query` to their `Context` variants (`QueryRowContext`/`ExecContext`/`QueryContext`). Zero non-context DB calls remain in the gateway codebase.

@@ -38,7 +38,7 @@ type TelegramConfig struct {
 
 // SendNotification sends a message to a user's Telegram chat
 func (s *TelegramService) SendNotification(ctx context.Context, userID string, title, message, severity string) error {
-	config, err := s.getUserConfig(userID)
+	config, err := s.getUserConfig(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("failed to get Telegram config: %w", err)
 	}
@@ -104,13 +104,13 @@ func (s *TelegramService) ValidateBotToken(token string) (string, error) {
 }
 
 // getUserConfig reads Telegram config for a user
-func (s *TelegramService) getUserConfig(userID string) (*TelegramConfig, error) {
+func (s *TelegramService) getUserConfig(ctx context.Context, userID string) (*TelegramConfig, error) {
 	db := s.getDB()
 	var enabled bool
 	var chatID, botTokenEnc sql.NullString
 	var notifJSON []byte
 
-	err := db.QueryRowContext(context.Background(), `
+	err := db.QueryRowContext(ctx, `
 		SELECT COALESCE(telegram_enabled, false), telegram_chat_id, telegram_bot_token_encrypted, telegram_notifications
 		FROM user_settings WHERE user_id = $1`, userID).Scan(&enabled, &chatID, &botTokenEnc, &notifJSON)
 	if err != nil {

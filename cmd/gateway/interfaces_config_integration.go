@@ -12,10 +12,10 @@ import (
 )
 
 // buildWireGuardConfigWithRoleMode generates WireGuard config with automatic PostUp/PostDown based on Role+Mode
-func (g *Gateway) buildWireGuardConfigWithRoleMode(req InterfaceCreateRequest) (string, error) {
+func (g *Gateway) buildWireGuardConfigWithRoleMode(ctx context.Context, req InterfaceCreateRequest) (string, error) {
 	// If Role+Mode provided, use ConfigGenerator for PostUp/PostDown
 	if req.InterfaceRole != "" && req.InterfaceMode != "" {
-		return g.generateConfigWithGenerator(req)
+		return g.generateConfigWithGenerator(ctx, req)
 	}
 
 	// Fallback to legacy config building (backward compatibility)
@@ -23,7 +23,7 @@ func (g *Gateway) buildWireGuardConfigWithRoleMode(req InterfaceCreateRequest) (
 }
 
 // generateConfigWithGenerator uses InterfaceConfigGenerator for Role+Mode aware config
-func (g *Gateway) generateConfigWithGenerator(req InterfaceCreateRequest) (string, error) {
+func (g *Gateway) generateConfigWithGenerator(ctx context.Context, req InterfaceCreateRequest) (string, error) {
 	// Parse NAT config if provided
 	var natConfig *entities.NATConfig
 	if req.NATConfig != nil {
@@ -119,7 +119,6 @@ func (g *Gateway) generateConfigWithGenerator(req InterfaceCreateRequest) (strin
 			enforcedAllowedIPs := peer.AllowedIPs
 			if ownerUserID != "" {
 				// Calculate enforced AllowedIPs based on user's permissions
-				ctx := context.Background() // TODO: Pass actual request context when available
 				result, err := calculator.CalculateAllowedIPsForPeer(
 					ctx,
 					ownerUserID,

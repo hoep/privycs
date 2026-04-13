@@ -9,14 +9,14 @@ import (
 )
 
 // CleanupExpiredSessions removes expired sessions from the database
-func (as *AuthService) CleanupExpiredSessions() error {
+func (as *AuthService) CleanupExpiredSessions(ctx context.Context) error {
 	query := `
 		DELETE FROM user_sessions
 		WHERE expires_at < CURRENT_TIMESTAMP
 		   OR refresh_expires_at < CURRENT_TIMESTAMP
 	`
 
-	result, err := as.getDB().ExecContext(context.Background(), query)
+	result, err := as.getDB().ExecContext(ctx, query)
 	if err != nil {
 		return fmt.Errorf("failed to cleanup expired sessions: %w", err)
 	}
@@ -32,7 +32,7 @@ func (as *AuthService) CleanupExpiredSessions() error {
 }
 
 // GetUserSessions retrieves active sessions for a user
-func (as *AuthService) GetUserSessions(userID string) ([]map[string]interface{}, error) {
+func (as *AuthService) GetUserSessions(ctx context.Context, userID string) ([]map[string]interface{}, error) {
 	query := `
 		SELECT id, ip_address, user_agent, created_at, last_activity, expires_at
 		FROM user_sessions
@@ -40,7 +40,7 @@ func (as *AuthService) GetUserSessions(userID string) ([]map[string]interface{},
 		ORDER BY last_activity DESC
 	`
 
-	rows, err := as.getDB().QueryContext(context.Background(), query, userID)
+	rows, err := as.getDB().QueryContext(ctx, query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user sessions: %w", err)
 	}
@@ -79,14 +79,14 @@ func (as *AuthService) GetUserSessions(userID string) ([]map[string]interface{},
 }
 
 // UpdateSessionActivity updates the last_activity timestamp for a session
-func (as *AuthService) UpdateSessionActivity(sessionID string) error {
+func (as *AuthService) UpdateSessionActivity(ctx context.Context, sessionID string) error {
 	query := `
 		UPDATE user_sessions
 		SET last_activity = CURRENT_TIMESTAMP
 		WHERE (id::text = $1 OR session_token = $1) AND expires_at > CURRENT_TIMESTAMP
 	`
 
-	result, err := as.getDB().ExecContext(context.Background(), query, sessionID)
+	result, err := as.getDB().ExecContext(ctx, query, sessionID)
 	if err != nil {
 		return fmt.Errorf("failed to update session activity: %w", err)
 	}

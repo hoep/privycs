@@ -115,10 +115,10 @@ func extractOpenVPNCleanIP(realAddress string) string {
 
 	cleaned := realAddress
 
-	// Remove protocol prefix (udp:, udp6:, tcp:, tcp6:)
+	// Remove protocol prefix (udp4:, tcp4:, udp6:, tcp6:, udp:, tcp:)
 	if idx := strings.Index(cleaned, ":"); idx != -1 {
 		prefix := cleaned[:idx]
-		if prefix == "udp" || prefix == "udp6" || prefix == "tcp" || prefix == "tcp6" {
+		if prefix == "udp" || prefix == "udp4" || prefix == "udp6" || prefix == "tcp" || prefix == "tcp4" || prefix == "tcp6" {
 			cleaned = cleaned[idx+1:]
 		}
 	}

@@ -34,11 +34,11 @@ type OverlayNetworkConfig struct {
 
 // getOverlayConfigForAgent loads overlay network configuration from agent_configurations
 // Falls back to defaults if not configured
-func (a *OverlaySubnetAllocator) getOverlayConfigForAgent(db *sql.DB, agentID string) OverlayNetworkConfig {
+func (a *OverlaySubnetAllocator) getOverlayConfigForAgent(ctx context.Context, db *sql.DB, agentID string) OverlayNetworkConfig {
 	var baseSubnet string
 	var prefixLength int
 
-	err := db.QueryRowContext(context.Background(), `
+	err := db.QueryRowContext(ctx, `
 		SELECT
 			COALESCE(overlay_veth_base_subnet::text, '10.200.0.0/16'),
 			COALESCE(overlay_veth_prefix_length, 28)
@@ -85,18 +85,18 @@ func (a *OverlaySubnetAllocator) getOverlayConfigForAgent(db *sql.DB, agentID st
 // Returns the subnet CIDR (e.g., "10.200.16.0/28") and the encoded index
 // If the peer already has a subnet allocated, returns that one
 // Uses the configured base subnet from agent_configurations (e.g., 10.200.0.0/16)
-func (a *OverlaySubnetAllocator) AllocateSubnetForAgent(peerID int, agentID string) (string, int, error) {
+func (a *OverlaySubnetAllocator) AllocateSubnetForAgent(ctx context.Context, peerID int, agentID string) (string, int, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	db := a.getDB()
 
 	// Load overlay config from agent configuration (base subnet + prefix length)
-	config := a.getOverlayConfigForAgent(db, agentID)
+	config := a.getOverlayConfigForAgent(ctx, db, agentID)
 
 	// Check if peer already has a subnet allocated
 	var existingSubnet sql.NullString
-	err := db.QueryRowContext(context.Background(), `
+	err := db.QueryRowContext(ctx, `
 		SELECT overlay_veth_subnet::text
 		FROM wireguard_peers
 		WHERE id = $1 AND overlay_veth_subnet IS NOT NULL
@@ -112,10 +112,10 @@ func (a *OverlaySubnetAllocator) AllocateSubnetForAgent(peerID int, agentID stri
 
 	// Calculate initial subnet based on hash
 	initialIndex := calculateHashIndex(peerID)
-	subnet, encodedIndex := findFreeSubnetWithConfig(db, initialIndex, config)
+	subnet, encodedIndex := findFreeSubnetWithConfig(ctx, db, initialIndex, config)
 
 	// Store the allocated subnet
-	_, err = db.ExecContext(context.Background(), `
+	_, err = db.ExecContext(ctx, `
 		UPDATE wireguard_peers
 		SET overlay_veth_subnet = $1::cidr
 		WHERE id = $2
@@ -143,7 +143,7 @@ func calculateHashIndex(peerID int) int {
 // findFreeSubnetWithConfig finds a free subnet starting from the given index
 // Uses the configured base subnet (e.g., 10.200.0.0/16) to allocate within that range
 // prefixLength determines subnet size: /28=16 IPs, /29=8 IPs, /30=4 IPs
-func findFreeSubnetWithConfig(db *sql.DB, startIndex int, config OverlayNetworkConfig) (string, int) {
+func findFreeSubnetWithConfig(ctx context.Context, db *sql.DB, startIndex int, config OverlayNetworkConfig) (string, int) {
 	// Calculate subnets per octet based on prefix length
 	// /28 = 16 IPs, so 256/16 = 16 subnets per fourth octet range
 	// /30 = 4 IPs, so 256/4 = 64 subnets per fourth octet range
@@ -172,7 +172,7 @@ func findFreeSubnetWithConfig(db *sql.DB, startIndex int, config OverlayNetworkC
 
 		// Check if subnet is already in use
 		var count int
-		err := db.QueryRowContext(context.Background(), `
+		err := db.QueryRowContext(ctx, `
 			SELECT COUNT(*) FROM wireguard_peers
 			WHERE overlay_veth_subnet = $1::cidr
 		`, subnet).Scan(&count)
@@ -214,11 +214,11 @@ func parseSubnetToIndex(subnet string) int {
 }
 
 // ReleaseSubnet releases a subnet allocation when a peer is deleted
-func (a *OverlaySubnetAllocator) ReleaseSubnet(peerID int) error {
+func (a *OverlaySubnetAllocator) ReleaseSubnet(ctx context.Context, peerID int) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	_, err := a.getDB().ExecContext(context.Background(), `
+	_, err := a.getDB().ExecContext(ctx, `
 		UPDATE wireguard_peers
 		SET overlay_veth_subnet = NULL
 		WHERE id = $1
@@ -233,9 +233,9 @@ func (a *OverlaySubnetAllocator) ReleaseSubnet(peerID int) error {
 }
 
 // GetAllocatedSubnet returns the currently allocated subnet for a peer
-func (a *OverlaySubnetAllocator) GetAllocatedSubnet(peerID int) (string, error) {
+func (a *OverlaySubnetAllocator) GetAllocatedSubnet(ctx context.Context, peerID int) (string, error) {
 	var subnet sql.NullString
-	err := a.getDB().QueryRowContext(context.Background(), `
+	err := a.getDB().QueryRowContext(ctx, `
 		SELECT overlay_veth_subnet::text
 		FROM wireguard_peers
 		WHERE id = $1

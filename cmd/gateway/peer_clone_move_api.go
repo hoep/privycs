@@ -36,7 +36,7 @@ func (g *Gateway) HandlePeerCloneMovePreview(w http.ResponseWriter, r *http.Requ
 	db := g.dbManager.GetDB()
 
 	// Load target interface
-	target, err := g.loadTargetInterface(db, req.TargetInterfaceID)
+	target, err := g.loadTargetInterface(r.Context(), db, req.TargetInterfaceID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, fmt.Sprintf("Target interface %d not found", req.TargetInterfaceID), nil)
 		return
@@ -44,12 +44,12 @@ func (g *Gateway) HandlePeerCloneMovePreview(w http.ResponseWriter, r *http.Requ
 
 	// For non-WireGuard, use simplified preview
 	if req.Protocol == "openvpn" || req.Protocol == "ipsec" {
-		g.handleNonWGPreview(w, db, req, target)
+		g.handleNonWGPreview(r.Context(), w, db, req, target)
 		return
 	}
 
 	// Collect used IPs (WireGuard only)
-	usedIPs, usedIPv6s, err := g.collectUsedIPs(db, req.TargetInterfaceID)
+	usedIPs, usedIPv6s, err := g.collectUsedIPs(r.Context(), db, req.TargetInterfaceID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to collect used IPs", nil)
 		return
@@ -70,7 +70,7 @@ func (g *Gateway) HandlePeerCloneMovePreview(w http.ResponseWriter, r *http.Requ
 	var items []previewItem
 
 	for _, peerID := range req.PeerIDs {
-		src, err := g.loadSourcePeer(db, peerID)
+		src, err := g.loadSourcePeer(r.Context(), db, peerID)
 		if err != nil {
 			items = append(items, previewItem{PeerID: peerID, Status: "error", Error: fmt.Sprintf("peer not found: %v", err)})
 			continue
@@ -189,7 +189,7 @@ func (g *Gateway) HandlePeerCloneMoveExecute(w http.ResponseWriter, r *http.Requ
 func (g *Gateway) executePeerCloneMoveWithReassign(ctx context.Context, req PeerCloneMoveAPIRequest) (*PeerCloneMoveResponse, error) {
 	db := g.dbManager.GetDB()
 
-	target, err := g.loadTargetInterface(db, req.TargetInterfaceID)
+	target, err := g.loadTargetInterface(ctx, db, req.TargetInterfaceID)
 	if err != nil {
 		return nil, fmt.Errorf("target interface %d: %w", req.TargetInterfaceID, err)
 	}
@@ -199,7 +199,7 @@ func (g *Gateway) executePeerCloneMoveWithReassign(ctx context.Context, req Peer
 		return nil, fmt.Errorf("target agent %s is not connected", target.AgentID)
 	}
 
-	usedIPs, usedIPv6s, err := g.collectUsedIPs(db, req.TargetInterfaceID)
+	usedIPs, usedIPv6s, err := g.collectUsedIPs(ctx, db, req.TargetInterfaceID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to collect used IPs: %w", err)
 	}
@@ -210,7 +210,7 @@ func (g *Gateway) executePeerCloneMoveWithReassign(ctx context.Context, req Peer
 
 	for _, peerID := range req.PeerIDs {
 		// Pre-check IP conflicts and handle reassignment if needed
-		src, err := g.loadSourcePeer(db, peerID)
+		src, err := g.loadSourcePeer(ctx, db, peerID)
 		if err != nil {
 			resp.Results = append(resp.Results, PeerCloneMoveResult{
 				SourcePeerID: peerID, Status: "error", Error: fmt.Sprintf("load peer: %v", err),
@@ -295,7 +295,7 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 	usedIPs, usedIPv6s map[string]bool,
 	mode string,
 ) PeerCloneMoveResult {
-	src, err := g.loadSourcePeer(db, peerID)
+	src, err := g.loadSourcePeer(ctx, db, peerID)
 	if err != nil {
 		return PeerCloneMoveResult{SourcePeerID: peerID, Status: "error", Error: fmt.Sprintf("load peer: %v", err)}
 	}
@@ -430,7 +430,7 @@ func validateCloneMoveRequest(req *PeerCloneMoveAPIRequest) error {
 func (g *Gateway) executePeerCloneMoveMultiProtocol(ctx context.Context, req PeerCloneMoveAPIRequest) (*PeerCloneMoveResponse, error) {
 	db := g.dbManager.GetDB()
 
-	target, err := g.loadTargetInterface(db, req.TargetInterfaceID)
+	target, err := g.loadTargetInterface(ctx, db, req.TargetInterfaceID)
 	if err != nil {
 		return nil, fmt.Errorf("target interface %d: %w", req.TargetInterfaceID, err)
 	}
@@ -466,7 +466,7 @@ func (g *Gateway) executePeerCloneMoveMultiProtocol(ctx context.Context, req Pee
 }
 
 // handleNonWGPreview generates preview for OpenVPN/IPSec clone/move (no IP remapping needed)
-func (g *Gateway) handleNonWGPreview(w http.ResponseWriter, db *sql.DB, req PeerCloneMoveAPIRequest, target *targetInterfaceInfo) {
+func (g *Gateway) handleNonWGPreview(ctx context.Context, w http.ResponseWriter, db *sql.DB, req PeerCloneMoveAPIRequest, target *targetInterfaceInfo) {
 	type previewItem struct {
 		PeerID      int    `json:"peer_id"`
 		PeerName    string `json:"peer_name"`
@@ -483,7 +483,7 @@ func (g *Gateway) handleNonWGPreview(w http.ResponseWriter, db *sql.DB, req Peer
 		item := previewItem{PeerID: peerID, TargetAgent: target.AgentID}
 
 		if req.Protocol == "openvpn" {
-			src, err := g.loadOpenVPNClient(db, peerID)
+			src, err := g.loadOpenVPNClient(ctx, db, peerID)
 			if err != nil {
 				item.Status = "error"
 				item.Error = fmt.Sprintf("client not found: %v", err)
@@ -493,7 +493,7 @@ func (g *Gateway) handleNonWGPreview(w http.ResponseWriter, db *sql.DB, req Peer
 				item.TargetIP = src.AssignedIP
 				item.SourceAgent = src.AgentID
 				var cnt int
-				db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
+				db.QueryRowContext(ctx, `SELECT COUNT(*) FROM openvpn_clients WHERE interface_id = $1 AND client_name = $2`,
 					target.ID, src.ClientName).Scan(&cnt)
 				if cnt > 0 {
 					item.Status = "error"
@@ -503,7 +503,7 @@ func (g *Gateway) handleNonWGPreview(w http.ResponseWriter, db *sql.DB, req Peer
 				}
 			}
 		} else if req.Protocol == "ipsec" {
-			src, err := g.loadIPSecConnection(db, peerID)
+			src, err := g.loadIPSecConnection(ctx, db, peerID)
 			if err != nil {
 				item.Status = "error"
 				item.Error = fmt.Sprintf("connection not found: %v", err)
@@ -513,7 +513,7 @@ func (g *Gateway) handleNonWGPreview(w http.ResponseWriter, db *sql.DB, req Peer
 				item.TargetIP = src.VirtualIP
 				item.SourceAgent = src.AgentID
 				var cnt int
-				db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
+				db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipsec_connections WHERE interface_id = $1 AND connection_name = $2`,
 					target.ID, src.ConnectionName).Scan(&cnt)
 				if cnt > 0 {
 					item.Status = "error"

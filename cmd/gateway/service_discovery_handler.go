@@ -44,7 +44,7 @@ type UpdateServiceRequest struct {
 
 // handleListServices lists all services with optional filters
 func (g *Gateway) handleListServices(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	networkID := r.URL.Query().Get("network_id")
@@ -101,7 +101,7 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 		req.HealthCheckType = "none"
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
@@ -157,7 +157,7 @@ func (g *Gateway) handleGetService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
@@ -186,7 +186,7 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
@@ -231,7 +231,7 @@ func (g *Gateway) handleDeleteService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
@@ -254,7 +254,7 @@ func (g *Gateway) handleDeleteService(w http.ResponseWriter, r *http.Request) {
 
 // handleServiceDashboard returns aggregated stats
 func (g *Gateway) handleServiceDashboard(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
@@ -278,7 +278,7 @@ func (g *Gateway) handleTriggerHealthCheck(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
@@ -313,7 +313,7 @@ func (g *Gateway) handleServiceHealthHistory(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
@@ -336,7 +336,7 @@ func (g *Gateway) handleNetworkServices(w http.ResponseWriter, r *http.Request) 
 	vars := mux.Vars(r)
 	networkID := vars["id"]
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())

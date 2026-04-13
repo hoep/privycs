@@ -269,7 +269,7 @@ func (m *OverlayNamespaceManager) ActivatePeerNamespace(
 	// - Loads prefix length from agent_configurations (e.g., /28 for 14 usable IPs)
 	// - Checks database for existing allocations to avoid collisions
 	// - Persists allocation in wireguard_peers.overlay_veth_subnet
-	subnet, subnetIndex, err := m.subnetAllocator.AllocateSubnetForAgent(peerID, agentID)
+	subnet, subnetIndex, err := m.subnetAllocator.AllocateSubnetForAgent(ctx, peerID, agentID)
 	if err != nil {
 		logger.Error("Failed to allocate subnet for peer %d: %v", peerID, err)
 		// Continue with fallback - agent will handle

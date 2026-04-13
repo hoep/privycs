@@ -106,7 +106,7 @@ func (rm *RollbackManager) Rollback(
 
 	if !exists {
 		var err error
-		snapshot, err = rm.GetSnapshot(snapshotID)
+		snapshot, err = rm.GetSnapshot(ctx, snapshotID)
 		if err != nil {
 			return fmt.Errorf("snapshot not found: %s", snapshotID)
 		}
@@ -164,7 +164,7 @@ func (rm *RollbackManager) MarkSnapshotApplied(
 
 	if !exists {
 		var err error
-		snapshot, err = rm.GetSnapshot(snapshotID)
+		snapshot, err = rm.GetSnapshot(ctx, snapshotID)
 		if err != nil {
 			return fmt.Errorf("snapshot not found: %s", snapshotID)
 		}
@@ -183,7 +183,7 @@ func (rm *RollbackManager) MarkSnapshotApplied(
 }
 
 // GetSnapshot retrieves a snapshot by ID
-func (rm *RollbackManager) GetSnapshot(snapshotID uuid.UUID) (*ConfigSnapshot, error) {
+func (rm *RollbackManager) GetSnapshot(ctx context.Context, snapshotID uuid.UUID) (*ConfigSnapshot, error) {
 	rm.mu.RLock()
 	snapshot, exists := rm.snapshots[snapshotID]
 	rm.mu.RUnlock()
@@ -193,10 +193,10 @@ func (rm *RollbackManager) GetSnapshot(snapshotID uuid.UUID) (*ConfigSnapshot, e
 	}
 
 	// Load from database
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	dbCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	return rm.loadSnapshotFromDB(ctx, snapshotID)
+	return rm.loadSnapshotFromDB(dbCtx, snapshotID)
 }
 
 // GetCommandSnapshots retrieves all snapshots for a command

@@ -53,9 +53,9 @@ type BackupInfo struct {
 }
 
 // getBackupLocation reads the backup location from server_settings or returns default
-func (h *BackupRestoreHandler) getBackupLocation() string {
+func (h *BackupRestoreHandler) getBackupLocation(ctx context.Context) string {
 	var location sql.NullString
-	err := h.db.QueryRowContext(context.Background(), "SELECT backup_location FROM server_settings WHERE id = 1").Scan(&location)
+	err := h.db.QueryRowContext(ctx, "SELECT backup_location FROM server_settings WHERE id = 1").Scan(&location)
 	if err != nil || !location.Valid || location.String == "" {
 		return "/var/backups/privycs"
 	}
@@ -63,8 +63,8 @@ func (h *BackupRestoreHandler) getBackupLocation() string {
 }
 
 // findBackupFile searches both active and local directories for a backup file
-func (h *BackupRestoreHandler) findBackupFile(name string) string {
-	activeDir := h.getBackupLocation()
+func (h *BackupRestoreHandler) findBackupFile(ctx context.Context, name string) string {
+	activeDir := h.getBackupLocation(ctx)
 	localDir := "/var/backups/privycs"
 
 	// Check active location first
@@ -146,7 +146,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 	}
 	operationsMutex.RUnlock()
 
-	backupDir := h.getBackupLocation()
+	backupDir := h.getBackupLocation(r.Context())
 
 	// Ensure backup directory exists
 	if err := os.MkdirAll(backupDir, 0750); err != nil {
@@ -170,7 +170,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 		}
 
 		// Create context with timeout (10 minutes for large databases)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
 		defer cancel()
 
 		// Build pg_dump command using sudo -u postgres for full superuser access
@@ -233,7 +233,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 
 // HandleListBackups returns a list of available backups
 func (h *BackupRestoreHandler) HandleListBackups(w http.ResponseWriter, r *http.Request) {
-	activeDir := h.getBackupLocation()
+	activeDir := h.getBackupLocation(r.Context())
 	localDir := "/var/backups/privycs"
 
 	// Scan both local and remote (if different) for a consolidated view
@@ -317,7 +317,7 @@ func (h *BackupRestoreHandler) HandleDownloadBackup(w http.ResponseWriter, r *ht
 		return
 	}
 
-	backupPath := h.findBackupFile(name)
+	backupPath := h.findBackupFile(r.Context(), name)
 	if backupPath == "" {
 		respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
 		return
@@ -401,7 +401,7 @@ func (h *BackupRestoreHandler) HandleRestoreBackup(w http.ResponseWriter, r *htt
 			return
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
 		defer cancel()
 
 		log.Printf("[Restore] Starting restore from %s", header.Filename)
@@ -451,7 +451,7 @@ func (h *BackupRestoreHandler) HandleDeleteBackup(w http.ResponseWriter, r *http
 		return
 	}
 
-	backupPath := h.findBackupFile(name)
+	backupPath := h.findBackupFile(r.Context(), name)
 	if backupPath == "" {
 		respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
 		return

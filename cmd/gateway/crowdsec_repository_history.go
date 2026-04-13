@@ -15,7 +15,7 @@ import (
 //   - from, to: Time range
 //   - interval: Time bucket size (1h, 1d, 1W, etc.)
 //   - origin: Filter by origin (crowdsec, suricata, or empty for all)
-func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, interval, origin, agentID string) ([]map[string]interface{}, error) {
+func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(ctx context.Context, from, to time.Time, interval, origin, agentID string) ([]map[string]interface{}, error) {
 	// Build the time interval string for PostgreSQL generate_series
 	pgInterval := convertIntervalToPostgreSQLInterval(interval)
 
@@ -141,7 +141,7 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(from, to time.Time, int
 
 	log.Printf("[DEBUG] Executing query with args: %v", args)
 
-	rows, err := r.getDB().QueryContext(context.Background(), query, args...)
+	rows, err := r.getDB().QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query decisions history: %w", err)
 	}

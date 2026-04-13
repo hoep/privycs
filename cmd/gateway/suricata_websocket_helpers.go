@@ -253,7 +253,7 @@ func (g *Gateway) createCrowdSecDecisionFromSuricata(agentID string, autoBan *Su
 
 	// Store decision
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.CreateDecision(decision); err != nil {
+	if err := repo.CreateDecision(context.Background(), decision); err != nil {
 		log.Printf("[ERROR] Failed to create CrowdSec decision from Suricata: %v", err)
 		return
 	}

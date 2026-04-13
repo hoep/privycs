@@ -347,7 +347,7 @@ func (g *Gateway) sendOverlayPeersToAgent(agent *AgentConnection) {
 		// Allocate subnet if not already assigned (collision-free allocation)
 		if !vethSubnet.Valid || vethSubnet.String == "" {
 			if g.subnetAllocator != nil {
-				allocatedSubnet, _, allocErr := g.subnetAllocator.AllocateSubnetForAgent(peerID, agent.ID)
+				allocatedSubnet, _, allocErr := g.subnetAllocator.AllocateSubnetForAgent(context.Background(), peerID, agent.ID)
 				if allocErr != nil {
 					logger.Error("Failed to allocate subnet for peer %d: %v", peerID, allocErr)
 				} else {

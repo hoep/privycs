@@ -62,7 +62,7 @@ func (h *KillSwitchHandler) HandleEnableKillSwitch(w http.ResponseWriter, r *htt
 
 	// Update user settings in DB if user_id provided
 	if req.UserID != "" {
-		h.updateKillSwitchSetting(req.UserID, true)
+		h.updateKillSwitchSetting(r.Context(), req.UserID, true)
 	}
 
 	log.Printf("[KillSwitch] Enabled for agent %s (user: %s)", req.AgentID, req.UserID)
@@ -97,7 +97,7 @@ func (h *KillSwitchHandler) HandleDisableKillSwitch(w http.ResponseWriter, r *ht
 
 	// Update user settings in DB if user_id provided
 	if req.UserID != "" {
-		h.updateKillSwitchSetting(req.UserID, false)
+		h.updateKillSwitchSetting(r.Context(), req.UserID, false)
 	}
 
 	log.Printf("[KillSwitch] Disabled for agent %s (user: %s)", req.AgentID, req.UserID)
@@ -141,14 +141,14 @@ func (h *KillSwitchHandler) HandleGetKillSwitchStatus(w http.ResponseWriter, r *
 }
 
 // updateKillSwitchSetting updates the kill_switch boolean in user_settings
-func (h *KillSwitchHandler) updateKillSwitchSetting(userID string, enabled bool) {
+func (h *KillSwitchHandler) updateKillSwitchSetting(ctx context.Context, userID string, enabled bool) {
 	db := h.gateway.connectionPool.GetDB()
 	if db == nil {
 		log.Printf("[KillSwitch] Cannot update DB setting: database not available")
 		return
 	}
 
-	_, err := db.ExecContext(context.Background(),
+	_, err := db.ExecContext(ctx,
 		"UPDATE user_settings SET kill_switch = $1, updated_at = NOW() WHERE user_id = $2",
 		enabled, userID,
 	)
@@ -232,7 +232,7 @@ func (h *KillSwitchHandler) HandleToggleKillSwitch(w http.ResponseWriter, r *htt
 		return
 	}
 
-	h.updateKillSwitchSetting(req.UserID, req.Enabled)
+	h.updateKillSwitchSetting(r.Context(), req.UserID, req.Enabled)
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

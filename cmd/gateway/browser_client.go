@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"sync"
@@ -126,7 +127,7 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 		if token != "" {
 			// Validate JWT token using AuthManager
 			if c.gateway.authManager != nil && c.gateway.authManager.authService != nil {
-				claims, err := c.gateway.authManager.authService.ValidateToken(token)
+				claims, err := c.gateway.authManager.authService.ValidateToken(context.Background(), token)
 				if err == nil && claims != nil {
 					c.authenticated = true
 					c.clientID = claims.Email // Use email as client ID
@@ -179,7 +180,7 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 
 // sendStatus sends current status to browser
 func (c *BrowserClient) sendStatus() {
-	status := c.gateway.GetDashboardStats()
+	status := c.gateway.GetDashboardStats(context.Background())
 	c.sendMessage("status", status)
 }
 

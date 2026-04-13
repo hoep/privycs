@@ -77,7 +77,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 		// Check if token is an API key (starts with "pvcs_")
 		if strings.HasPrefix(token, "pvcs_") {
 			db := am.gateway.connectionPool.GetDB()
-			userID, email, role, scopes, err := validateAPIKey(db, token)
+			userID, email, role, scopes, err := validateAPIKey(r.Context(), db, token)
 			if err != nil {
 				am.sendUnauthorized(w, "Invalid or expired API key")
 				return
@@ -99,7 +99,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 		}
 
 		// Validate token with authentication service (JWT path)
-		claims, err := am.gateway.ValidateAuthToken(token)
+		claims, err := am.gateway.ValidateAuthToken(r.Context(), token)
 		if err != nil {
 			am.sendUnauthorized(w, "Invalid or expired token")
 			return
@@ -110,7 +110,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 			go func() {
 				authService := am.gateway.authManager.GetAuthService()
 				if authService != nil {
-					if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+					if err := authService.UpdateSessionActivity(context.Background(), claims.SessionID); err != nil {
 						// Log error but don't fail the request
 						log.Printf("Failed to update session activity: %v", err)
 					}
@@ -210,14 +210,14 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 			token := strings.TrimPrefix(authHeader, "Bearer ")
 			if token != "" {
 				// Validate token if provided
-				claims, err := am.gateway.ValidateAuthToken(token)
+				claims, err := am.gateway.ValidateAuthToken(r.Context(), token)
 				if err == nil {
 					// Update session activity to reset timeout on user interaction
 					if claims.SessionID != "" && am.gateway.authManager != nil {
 						go func() {
 							authService := am.gateway.authManager.GetAuthService()
 							if authService != nil {
-								if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+								if err := authService.UpdateSessionActivity(context.Background(), claims.SessionID); err != nil {
 									// Log error but don't fail the request
 									log.Printf("Failed to update session activity: %v", err)
 								}
@@ -237,14 +237,14 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 			cookie, err := r.Cookie("auth-token")
 			if err == nil && cookie.Value != "" {
 				// Validate cookie token
-				claims, err := am.gateway.ValidateAuthToken(cookie.Value)
+				claims, err := am.gateway.ValidateAuthToken(r.Context(), cookie.Value)
 				if err == nil {
 					// Update session activity to reset timeout on user interaction
 					if claims.SessionID != "" && am.gateway.authManager != nil {
 						go func() {
 							authService := am.gateway.authManager.GetAuthService()
 							if authService != nil {
-								if err := authService.UpdateSessionActivity(claims.SessionID); err != nil {
+								if err := authService.UpdateSessionActivity(context.Background(), claims.SessionID); err != nil {
 									// Log error but don't fail the request
 									log.Printf("Failed to update session activity: %v", err)
 								}

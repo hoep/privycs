@@ -7,6 +7,8 @@ import (
 	"log"
 	"strings"
 	"time"
+
+	"github.com/lib/pq"
 )
 
 // OpenVPNInterfaceSyncPayload represents OpenVPN interface config sync data from agent
@@ -152,7 +154,7 @@ func (g *Gateway) storeOpenVPNInterface(agentID string, payload *OpenVPNInterfac
 		payload.Status, payload.Port, payload.Protocol, payload.Device,
 		payload.ServerNetwork, payload.ManagementPort, payload.MaxClients,
 		payload.Cipher, payload.Auth, keepaliveInterval, keepaliveTimeout,
-		payload.DNSServers, payload.Routes, payload.ClientToClient, payload.DuplicateCN,
+		pq.Array(payload.DNSServers), pq.Array(payload.Routes), payload.ClientToClient, payload.DuplicateCN,
 		payload.PersistKey, payload.PersistTun, compress, time.Now(), time.Now(),
 	)
 

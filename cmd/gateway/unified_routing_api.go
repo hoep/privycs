@@ -108,7 +108,7 @@ func (g *Gateway) HandleUnifiedRoutingSelect(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Get agent ID for this peer
-	agentID, err := g.getAgentIDForPeer(req.ClientPeerID)
+	agentID, err := g.getAgentIDForPeer(r.Context(), req.ClientPeerID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to get agent for peer", err)
 		return
@@ -444,7 +444,7 @@ func (g *Gateway) HandleApplyUnifiedRouting(w http.ResponseWriter, r *http.Reque
 	defer cancel()
 
 	// Get agent ID for this peer
-	agentID, err := g.getAgentIDForPeer(peerID)
+	agentID, err := g.getAgentIDForPeer(r.Context(), peerID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to get agent for peer", err)
 		return
@@ -535,8 +535,8 @@ func (g *Gateway) HandleApplyUnifiedRouting(w http.ResponseWriter, r *http.Reque
 }
 
 // getAgentIDForPeer returns the agent ID for a given peer
-func (g *Gateway) getAgentIDForPeer(peerID int) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+func (g *Gateway) getAgentIDForPeer(ctx context.Context, peerID int) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
 	db := g.dbManager.GetDB()
@@ -650,7 +650,7 @@ func (g *Gateway) HandleCrossProtocolSelectExit(w http.ResponseWriter, r *http.R
 	}
 
 	// Get agent ID for the client
-	agentID, err := g.getAgentIDForClient(clientID, ClientProtocol(protocol))
+	agentID, err := g.getAgentIDForClient(r.Context(), clientID, ClientProtocol(protocol))
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Failed to find client", err)
 		return
@@ -860,7 +860,7 @@ func (g *Gateway) HandleCrossProtocolApplyRouting(w http.ResponseWriter, r *http
 	ctx := r.Context()
 
 	// Get client details
-	agentID, clientNetwork, err := g.getClientDetailsForRouting(clientID, ClientProtocol(protocol))
+	agentID, clientNetwork, err := g.getClientDetailsForRouting(ctx, clientID, ClientProtocol(protocol))
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Failed to find client", err)
 		return
@@ -991,8 +991,8 @@ func (g *Gateway) HandleCrossProtocolHealthCheck(w http.ResponseWriter, r *http.
 }
 
 // getAgentIDForClient returns the agent ID for a client of any protocol
-func (g *Gateway) getAgentIDForClient(clientID int, protocol ClientProtocol) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+func (g *Gateway) getAgentIDForClient(ctx context.Context, clientID int, protocol ClientProtocol) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
 	db := g.dbManager.GetDB()
@@ -1018,8 +1018,8 @@ func (g *Gateway) getAgentIDForClient(clientID int, protocol ClientProtocol) (st
 }
 
 // getClientDetailsForRouting returns the agent ID and client network for a client
-func (g *Gateway) getClientDetailsForRouting(clientID int, protocol ClientProtocol) (string, string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+func (g *Gateway) getClientDetailsForRouting(ctx context.Context, clientID int, protocol ClientProtocol) (string, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
 	db := g.dbManager.GetDB()

@@ -10,7 +10,7 @@ import (
 )
 
 // GetUsers retrieves users with pagination and filtering
-func (s *UserManagementService) GetUsers(params UserQueryParams) (*UserListResponse, error) {
+func (s *UserManagementService) GetUsers(ctx context.Context, params UserQueryParams) (*UserListResponse, error) {
 	// Map frontend column names to database column names
 	columnMapping := map[string]string{
 		"name":          "first_name",
@@ -110,7 +110,7 @@ func (s *UserManagementService) GetUsers(params UserQueryParams) (*UserListRespo
 	query += fmt.Sprintf(` LIMIT %d OFFSET %d`, params.PageSize, offset)
 
 	// Execute query
-	rows, err := s.db.QueryContext(context.Background(), query, args...)
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query users: %w", err)
 	}
@@ -151,7 +151,7 @@ func (s *UserManagementService) GetUsers(params UserQueryParams) (*UserListRespo
 
 	// Load OAuth provider information for each user
 	for i := range users {
-		oauthProviders, err := s.loadOAuthProvidersForUser(users[i].ID)
+		oauthProviders, err := s.loadOAuthProvidersForUser(ctx, users[i].ID)
 		if err != nil {
 			log.Printf("ERROR: Failed to load OAuth providers for user %s: %v", users[i].ID, err)
 			users[i].OAuthProviders = []OAuthProviderInfo{}
@@ -161,7 +161,7 @@ func (s *UserManagementService) GetUsers(params UserQueryParams) (*UserListRespo
 	}
 
 	// Get total count
-	totalCount, err := s.getUsersCount(params.SearchTerm, params.RoleFilter)
+	totalCount, err := s.getUsersCount(ctx, params.SearchTerm, params.RoleFilter)
 	if err != nil {
 		log.Printf("ERROR: Failed to get user count: %v", err)
 		totalCount = len(users)
@@ -176,7 +176,7 @@ func (s *UserManagementService) GetUsers(params UserQueryParams) (*UserListRespo
 }
 
 // GetUser retrieves a single user by ID
-func (s *UserManagementService) GetUser(userID string) (*UserDetails, error) {
+func (s *UserManagementService) GetUser(ctx context.Context, userID string) (*UserDetails, error) {
 	query := `
 		SELECT
 			u.id, u.email, u.first_name, u.last_name, u.role,
@@ -192,7 +192,7 @@ func (s *UserManagementService) GetUser(userID string) (*UserDetails, error) {
 	var user UserDetails
 	var firstName, lastName, avatar, mimeType sql.NullString
 
-	err := s.db.QueryRowContext(context.Background(), query, userID).Scan(
+	err := s.db.QueryRowContext(ctx, query, userID).Scan(
 		&user.ID, &user.Email, &firstName, &lastName, &user.Role,
 		&user.IsActive, &user.IsVerified, &user.MFAEnabled,
 		&user.CreatedAt, &user.UpdatedAt, &user.LastLoginAt, &user.LoginCount,
@@ -215,25 +215,25 @@ func (s *UserManagementService) GetUser(userID string) (*UserDetails, error) {
 }
 
 // GetUserStats returns user statistics
-func (s *UserManagementService) GetUserStats() (*UserStatsResponse, error) {
+func (s *UserManagementService) GetUserStats(ctx context.Context) (*UserStatsResponse, error) {
 	stats := &UserStatsResponse{
 		UsersByRole: make(map[string]int),
 	}
 
 	// Total users
-	err := s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users`).Scan(&stats.TotalUsers)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&stats.TotalUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get total users: %v", err)
 	}
 
 	// Active users
-	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users WHERE is_active = true`).Scan(&stats.ActiveUsers)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE is_active = true`).Scan(&stats.ActiveUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get active users: %v", err)
 	}
 
 	// Online users (have active sessions OR recent login activity within 72 hours)
-	err = s.db.QueryRowContext(context.Background(), `
+	err = s.db.QueryRowContext(ctx, `
 		SELECT COUNT(DISTINCT user_id) FROM (
 			SELECT user_id FROM user_sessions WHERE expires_at > NOW()
 			UNION
@@ -248,7 +248,7 @@ func (s *UserManagementService) GetUserStats() (*UserStatsResponse, error) {
 	}
 
 	// Users by role
-	rows, err := s.db.QueryContext(context.Background(), `SELECT role, COUNT(*) FROM users GROUP BY role`)
+	rows, err := s.db.QueryContext(ctx, `SELECT role, COUNT(*) FROM users GROUP BY role`)
 	if err == nil {
 		defer func() {
 			if err := rows.Close(); err != nil {
@@ -265,25 +265,25 @@ func (s *UserManagementService) GetUserStats() (*UserStatsResponse, error) {
 	}
 
 	// MFA enabled users
-	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users WHERE mfa_enabled = true`).Scan(&stats.MFAEnabledUsers)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE mfa_enabled = true`).Scan(&stats.MFAEnabledUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get MFA users: %v", err)
 	}
 
 	// Users with passkeys
-	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(DISTINCT user_id) FROM user_passkeys`).Scan(&stats.PasskeyUsers)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT user_id) FROM user_passkeys`).Scan(&stats.PasskeyUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get passkey users: %v", err)
 	}
 
 	// Recent signups (last 7 days)
-	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users WHERE created_at > NOW() - INTERVAL '7 days'`).Scan(&stats.RecentSignups)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE created_at > NOW() - INTERVAL '7 days'`).Scan(&stats.RecentSignups)
 	if err != nil {
 		log.Printf("ERROR: Failed to get recent signups: %v", err)
 	}
 
 	// Unverified users
-	err = s.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM users WHERE is_verified = false`).Scan(&stats.UnverifiedUsers)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE is_verified = false`).Scan(&stats.UnverifiedUsers)
 	if err != nil {
 		log.Printf("ERROR: Failed to get unverified users: %v", err)
 	}
@@ -293,7 +293,7 @@ func (s *UserManagementService) GetUserStats() (*UserStatsResponse, error) {
 
 // Private helper methods
 
-func (s *UserManagementService) getUsersCount(searchTerm, roleFilter string) (int, error) {
+func (s *UserManagementService) getUsersCount(ctx context.Context, searchTerm, roleFilter string) (int, error) {
 	countQuery := `SELECT COUNT(*) FROM users u WHERE 1=1`
 	var countArgs []interface{}
 
@@ -316,11 +316,11 @@ func (s *UserManagementService) getUsersCount(searchTerm, roleFilter string) (in
 	}
 
 	var totalCount int
-	err := s.db.QueryRowContext(context.Background(), countQuery, countArgs...).Scan(&totalCount)
+	err := s.db.QueryRowContext(ctx, countQuery, countArgs...).Scan(&totalCount)
 	return totalCount, err
 }
 
-func (s *UserManagementService) loadOAuthProvidersForUser(userID string) ([]OAuthProviderInfo, error) {
+func (s *UserManagementService) loadOAuthProvidersForUser(ctx context.Context, userID string) ([]OAuthProviderInfo, error) {
 	query := `
 		SELECT p.name, p.provider_type, p.icon_url, uoa.linked_at
 		FROM user_oauth_accounts uoa
@@ -329,7 +329,7 @@ func (s *UserManagementService) loadOAuthProvidersForUser(userID string) ([]OAut
 		ORDER BY uoa.linked_at DESC
 	`
 
-	rows, err := s.db.QueryContext(context.Background(), query, userID)
+	rows, err := s.db.QueryContext(ctx, query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query OAuth providers: %w", err)
 	}

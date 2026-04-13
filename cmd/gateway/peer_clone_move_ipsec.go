@@ -42,7 +42,7 @@ func (g *Gateway) processOneIPSecConnection(
 	connID int, target *targetInterfaceInfo,
 	mode string,
 ) PeerCloneMoveResult {
-	src, err := g.loadIPSecConnection(db, connID)
+	src, err := g.loadIPSecConnection(ctx, db, connID)
 	if err != nil {
 		return PeerCloneMoveResult{SourcePeerID: connID, Status: "error", Error: fmt.Sprintf("load connection: %v", err)}
 	}
@@ -145,9 +145,9 @@ func (g *Gateway) processOneIPSecConnection(
 	return result
 }
 
-func (g *Gateway) loadIPSecConnection(db *sql.DB, connID int) (*ipsecConnectionSource, error) {
+func (g *Gateway) loadIPSecConnection(ctx context.Context, db *sql.DB, connID int) (*ipsecConnectionSource, error) {
 	src := &ipsecConnectionSource{}
-	err := db.QueryRowContext(context.Background(), `
+	err := db.QueryRowContext(ctx, `
 		SELECT c.id, c.connection_name, c.interface_id, i.interface_name, i.agent_id,
 			COALESCE(c.remote_id, ''), COALESCE(c.remote_id_type, 'keyid'),
 			COALESCE(c.remote_address, ''), COALESCE(c.remote_port, 500),

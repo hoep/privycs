@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -10,15 +11,15 @@ import (
 )
 
 // BeginRegistration starts the passkey registration process
-func (ps *PasskeyService) BeginRegistration(userID string) (*protocol.CredentialCreation, string, error) {
+func (ps *PasskeyService) BeginRegistration(ctx context.Context, userID string) (*protocol.CredentialCreation, string, error) {
 	// Get user from database
-	user, err := ps.gateway.authManager.GetAuthService().GetUserByID(userID)
+	user, err := ps.gateway.authManager.GetAuthService().GetUserByID(ctx, userID)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to get user: %w", err)
 	}
 
 	// Create WebAuthn user
-	webauthnUser, err := ps.CreateWebAuthnUser(user)
+	webauthnUser, err := ps.CreateWebAuthnUser(ctx, user)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to create WebAuthn user: %w", err)
 	}
@@ -49,15 +50,15 @@ func (ps *PasskeyService) BeginRegistration(userID string) (*protocol.Credential
 }
 
 // FinishRegistration completes the passkey registration process
-func (ps *PasskeyService) FinishRegistration(userID, sessionID, name string, r *http.Request) error {
+func (ps *PasskeyService) FinishRegistration(ctx context.Context, userID, sessionID, name string, r *http.Request) error {
 	// Get user from database
-	user, err := ps.gateway.authManager.GetAuthService().GetUserByID(userID)
+	user, err := ps.gateway.authManager.GetAuthService().GetUserByID(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("failed to get user: %w", err)
 	}
 
 	// Create WebAuthn user
-	webauthnUser, err := ps.CreateWebAuthnUser(user)
+	webauthnUser, err := ps.CreateWebAuthnUser(ctx, user)
 	if err != nil {
 		return fmt.Errorf("failed to create WebAuthn user: %w", err)
 	}
@@ -75,13 +76,13 @@ func (ps *PasskeyService) FinishRegistration(userID, sessionID, name string, r *
 	}
 
 	// Store credential in database
-	err = ps.storeCredential(userID, credential, name)
+	err = ps.storeCredential(ctx, userID, credential, name)
 	if err != nil {
 		return fmt.Errorf("failed to store credential: %w", err)
 	}
 
 	// Update user passkey_enabled flag
-	err = ps.updateUserPasskeyEnabled(userID, true)
+	err = ps.updateUserPasskeyEnabled(ctx, userID, true)
 	if err != nil {
 		log.Printf("WARNING: Failed to update user passkey_enabled flag: %v", err)
 	}
@@ -90,7 +91,7 @@ func (ps *PasskeyService) FinishRegistration(userID, sessionID, name string, r *
 	ps.deleteRegistrationSession(sessionID)
 
 	// Log the passkey registration
-	ps.gateway.authManager.GetAuthService().LogAuthEvent(
+	ps.gateway.authManager.GetAuthService().LogAuthEvent(ctx,
 		userID, user.Email, "passkey_registered", "", "", true,
 		fmt.Sprintf("Passkey registered: %s", name),
 	)

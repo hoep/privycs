@@ -419,7 +419,7 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate JWT token manually
-	claims, err := g.ValidateAuthToken(tokenString)
+	claims, err := g.ValidateAuthToken(r.Context(), tokenString)
 	if err != nil {
 		log.Printf("ERROR: [Suricata API] Invalid JWT token for WebSocket - SessionID: %s, Error: %v",
 			sessionID, err)

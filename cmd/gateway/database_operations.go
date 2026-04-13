@@ -89,7 +89,7 @@ func NewDatabaseManager(connectionPool *ConnectionPoolManager) (*DatabaseManager
 	})
 
 	// Ensure server metrics table exists
-	if err := serverMetricsRepo.EnsureTableExists(); err != nil {
+	if err := serverMetricsRepo.EnsureTableExists(context.Background()); err != nil {
 		log.Printf("WARNING: Failed to create server metrics table: %v", err)
 	} else {
 		log.Printf("SUCCESS: Server metrics table ready")
@@ -129,7 +129,7 @@ func (dm *DatabaseManager) WriteHealthStatus(agentID string, metrics []GatewayMe
 
 // GetLatestMetrics retrieves latest metrics from database
 func (dm *DatabaseManager) GetLatestMetrics(agentID string, limit int) ([]map[string]interface{}, error) {
-	return dm.metricsReader.GetLatestMetrics(agentID, limit)
+	return dm.metricsReader.GetLatestMetrics(context.Background(), agentID, limit)
 }
 
 // StoreAgentLog stores agent log messages
@@ -194,10 +194,10 @@ func (dm *DatabaseManager) WriteServerMetrics(metrics []*ServerMetric) error {
 	}
 
 	if len(metrics) == 1 {
-		return dm.serverMetricsRepository.Insert(metrics[0])
+		return dm.serverMetricsRepository.Insert(context.Background(), metrics[0])
 	}
 
-	return dm.serverMetricsRepository.InsertBatch(metrics)
+	return dm.serverMetricsRepository.InsertBatch(context.Background(), metrics)
 }
 
 // GetServerMetricsHistory retrieves historical server metrics for dashboard
@@ -206,7 +206,7 @@ func (dm *DatabaseManager) GetServerMetricsHistory(serverID string, duration tim
 		return nil, nil, fmt.Errorf("server metrics repository not initialized")
 	}
 
-	return dm.serverMetricsRepository.GetCPUMemoryHistory(serverID, duration, "5s")
+	return dm.serverMetricsRepository.GetCPUMemoryHistory(context.Background(), serverID, duration, "5s")
 }
 
 // GetLatestServerMetric retrieves the latest server metric
@@ -215,7 +215,7 @@ func (dm *DatabaseManager) GetLatestServerMetric(serverID string) (*ServerMetric
 		return nil, fmt.Errorf("server metrics repository not initialized")
 	}
 
-	return dm.serverMetricsRepository.GetLatest(serverID)
+	return dm.serverMetricsRepository.GetLatest(context.Background(), serverID)
 }
 
 // GetServerMetricTimeSeries retrieves time-series data for a specific metric
@@ -224,13 +224,13 @@ func (dm *DatabaseManager) GetServerMetricTimeSeries(serverID string, metricName
 		return nil, fmt.Errorf("server metrics repository not initialized")
 	}
 
-	return dm.serverMetricsRepository.GetTimeSeries(serverID, metricName, startTime, endTime)
+	return dm.serverMetricsRepository.GetTimeSeries(context.Background(), serverID, metricName, startTime, endTime)
 }
 
 // GetAgentSummary returns aggregated count of active agents, VPN endpoints, connected clients
 // with WireGuard/OpenVPN breakdown using the 2-minute active window
 func (dm *DatabaseManager) GetAgentSummary() (*AgentSummary, error) {
-	summary, err := dm.metricsReader.GetAgentSummary()
+	summary, err := dm.metricsReader.GetAgentSummary(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -292,18 +292,18 @@ func (dm *DatabaseManager) GetVPNProviderPeerStats() (*VPNProviderPeerStats, err
 // GetVPNAggregatedMetrics returns aggregated VPN metrics across all active agents
 // including total bandwidth, traffic, and average latency for the last 2 minutes
 func (dm *DatabaseManager) GetVPNAggregatedMetrics() (*VPNAggregatedMetrics, error) {
-	return dm.metricsReader.GetVPNAggregatedMetrics()
+	return dm.metricsReader.GetVPNAggregatedMetrics(context.Background())
 }
 
 // GetAgentStatusBreakdown returns per-agent status with individual metrics
 // for all agents that have been active in the last 2 minutes
 func (dm *DatabaseManager) GetAgentStatusBreakdown() ([]AgentStatusInfo, error) {
-	return dm.metricsReader.GetAgentStatusBreakdown()
+	return dm.metricsReader.GetAgentStatusBreakdown(context.Background())
 }
 
 // GetLastVPNMetricTime returns the timestamp of the last VPN metric entry
 func (dm *DatabaseManager) GetLastVPNMetricTime() (time.Time, error) {
-	return dm.metricsReader.GetLastVPNMetricTime()
+	return dm.metricsReader.GetLastVPNMetricTime(context.Background())
 }
 
 // HealthCheck performs a database health check

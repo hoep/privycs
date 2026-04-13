@@ -64,12 +64,12 @@ func (g *Gateway) SendInterfaceControlCommand(agentID string, interfaceID int, i
 }
 
 // logInterfaceControlEvent logs interface control events to database
-func (g *Gateway) logInterfaceControlEvent(interfaceID int, interfaceName, agentID, eventType, userEmail string, success bool, errorMsg string, commandSent map[string]interface{}) {
+func (g *Gateway) logInterfaceControlEvent(ctx context.Context, interfaceID int, interfaceName, agentID, eventType, userEmail string, success bool, errorMsg string, commandSent map[string]interface{}) {
 	eventID := fmt.Sprintf("ifc-%s-%d", eventType, time.Now().UnixNano())
 
 	commandJSON, _ := json.Marshal(commandSent)
 
-	_, err := g.dbManager.GetDB().ExecContext(context.Background(), `
+	_, err := g.dbManager.GetDB().ExecContext(ctx, `
 		INSERT INTO interface_control_events (
 			event_id, interface_id, interface_name, agent_id, event_type,
 			user_email, success, error_message, command_sent
@@ -139,7 +139,7 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Log event to database
-	g.logInterfaceControlEvent(dbInterfaceID, interfaceName, agentID, "start", userEmail.(string), success, errMsg, command)
+	g.logInterfaceControlEvent(r.Context(), dbInterfaceID, interfaceName, agentID, "start", userEmail.(string), success, errMsg, command)
 
 	if !success {
 		respondWithError(w, http.StatusServiceUnavailable, "Failed to send command to agent", err)
@@ -266,7 +266,7 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 	_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = $1 WHERE id = $2`, newStatus, interfaceID)
 
 	// Log event
-	g.logInterfaceControlEvent(interfaceID, interfaceName, agentID, "start_overlay", userEmail, failed == 0,
+	g.logInterfaceControlEvent(ctx, interfaceID, interfaceName, agentID, "start_overlay", userEmail, failed == 0,
 		fmt.Sprintf("activated: %d, failed: %d", activated, failed), nil)
 
 	// Log system activity
@@ -342,7 +342,7 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Log event to database
-	g.logInterfaceControlEvent(dbInterfaceID, interfaceName, agentID, "stop", userEmail.(string), success, errMsg, command)
+	g.logInterfaceControlEvent(r.Context(), dbInterfaceID, interfaceName, agentID, "stop", userEmail.(string), success, errMsg, command)
 
 	if !success {
 		respondWithError(w, http.StatusServiceUnavailable, "Failed to send command to agent", err)
@@ -465,7 +465,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 	_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'inactive' WHERE id = $1`, interfaceID)
 
 	// Log event
-	g.logInterfaceControlEvent(interfaceID, interfaceName, agentID, "stop_overlay", userEmail, failed == 0,
+	g.logInterfaceControlEvent(ctx, interfaceID, interfaceName, agentID, "stop_overlay", userEmail, failed == 0,
 		fmt.Sprintf("deactivated: %d, failed: %d", deactivated, failed), nil)
 
 	// Log system activity
@@ -540,7 +540,7 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Log event to database
-	g.logInterfaceControlEvent(dbInterfaceID, interfaceName, agentID, "restart", userEmail.(string), success, errMsg, command)
+	g.logInterfaceControlEvent(r.Context(), dbInterfaceID, interfaceName, agentID, "restart", userEmail.(string), success, errMsg, command)
 
 	if !success {
 		respondWithError(w, http.StatusServiceUnavailable, "Failed to send command to agent", err)
@@ -677,7 +677,7 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 	_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = $1 WHERE id = $2`, newStatus, interfaceID)
 
 	// Log event
-	g.logInterfaceControlEvent(interfaceID, interfaceName, agentID, "restart_overlay", userEmail, failed == 0,
+	g.logInterfaceControlEvent(ctx, interfaceID, interfaceName, agentID, "restart_overlay", userEmail, failed == 0,
 		fmt.Sprintf("restarted: %d, failed: %d", restarted, failed), nil)
 
 	// Log system activity

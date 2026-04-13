@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"sync"
 	"time"
 
@@ -198,7 +199,12 @@ func (g *Gateway) handleDNSConfigAck(agent *AgentConnection, msg GatewayMessage)
 		if err := dnsRepo.MarkSyncFailed(ctx, agent.ID, errorMsg); err != nil {
 			logger.Error("Failed to mark DNS sync failed for agent %s: %v", agent.ID, err)
 		}
-		logger.Error("DNS config sync failed for agent %s: %s", agent.ID, errorMsg)
+		// CoreDNS not installed is expected for some agents — log as info, not error
+		if strings.Contains(errorMsg, "CoreDNS not installed") {
+			logger.Info("DNS config sync skipped for agent %s: CoreDNS not installed", agent.ID)
+		} else {
+			logger.Error("DNS config sync failed for agent %s: %s", agent.ID, errorMsg)
+		}
 
 		// Record audit
 		configID := getConfigIDForAgent(ctx, dnsRepo, agent.ID)

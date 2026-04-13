@@ -16,7 +16,7 @@ func (g *Gateway) HandleMigrationPreview(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	preview, err := g.migrationService.Preview(req)
+	preview, err := g.migrationService.Preview(r.Context(), req)
 	if err != nil {
 		log.Printf("[MigrationAPI] Preview failed: %v", err)
 		w.Header().Set("Content-Type", "application/json")
@@ -50,7 +50,7 @@ func (g *Gateway) HandleMigrationExecute(w http.ResponseWriter, r *http.Request)
 		userID = claims.UserID
 	}
 
-	job, err := g.migrationService.Execute(req, userID)
+	job, err := g.migrationService.Execute(r.Context(), req, userID)
 	if err != nil {
 		log.Printf("[MigrationAPI] Execute failed: %v", err)
 		w.Header().Set("Content-Type", "application/json")
@@ -74,7 +74,7 @@ func (g *Gateway) HandleMigrationExecute(w http.ResponseWriter, r *http.Request)
 
 // HandleMigrationJobs returns all migration jobs
 func (g *Gateway) HandleMigrationJobs(w http.ResponseWriter, r *http.Request) {
-	jobs, err := g.migrationService.ListJobs()
+	jobs, err := g.migrationService.ListJobs(r.Context())
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to list jobs", nil)
 		return
@@ -92,7 +92,7 @@ func (g *Gateway) HandleMigrationJobStatus(w http.ResponseWriter, r *http.Reques
 	vars := mux.Vars(r)
 	jobID := vars["id"]
 
-	job, err := g.migrationService.GetJob(jobID)
+	job, err := g.migrationService.GetJob(r.Context(), jobID)
 	if err != nil {
 		respondWithError(w, http.StatusNotFound, "Job not found", nil)
 		return
@@ -110,7 +110,7 @@ func (g *Gateway) HandleMigrationRollback(w http.ResponseWriter, r *http.Request
 	vars := mux.Vars(r)
 	jobID := vars["id"]
 
-	if err := g.migrationService.Rollback(jobID); err != nil {
+	if err := g.migrationService.Rollback(r.Context(), jobID); err != nil {
 		log.Printf("[MigrationAPI] Rollback failed for job %s: %v", jobID, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
@@ -150,9 +150,9 @@ func (g *Gateway) HandleMigrationRedeploy(w http.ResponseWriter, r *http.Request
 	var deployErr error
 	switch protocol {
 	case "wireguard":
-		deployErr = g.migrationService.DeployWireguardToAgent(db, sourceAgentID, targetAgentID, targetInterfaceID)
+		deployErr = g.migrationService.DeployWireguardToAgent(r.Context(), db, sourceAgentID, targetAgentID, targetInterfaceID)
 	case "openvpn":
-		deployErr = g.migrationService.DeployOpenVPNToAgent(db, targetAgentID, targetInterfaceID)
+		deployErr = g.migrationService.DeployOpenVPNToAgent(r.Context(), db, targetAgentID, targetInterfaceID)
 	default:
 		respondWithError(w, http.StatusBadRequest, "unsupported protocol: "+protocol, nil)
 		return

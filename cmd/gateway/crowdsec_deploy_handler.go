@@ -168,7 +168,7 @@ func (g *Gateway) handleCrowdSecInstallStream(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	if _, err := g.ValidateAuthToken(token); err != nil {
+	if _, err := g.ValidateAuthToken(r.Context(), token); err != nil {
 		respondWithError(w, http.StatusUnauthorized, "invalid token", nil)
 		return
 	}

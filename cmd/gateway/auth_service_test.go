@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"database/sql/driver"
 	"testing"
@@ -319,7 +320,7 @@ func TestLogin_Success(t *testing.T) {
 		Password: password,
 	}
 
-	response, err := authService.Login(req, "127.0.0.1", "TestAgent")
+	response, err := authService.Login(context.Background(), req, "127.0.0.1", "TestAgent")
 
 	assert.NoError(t, err)
 	assert.NotNil(t, response)
@@ -372,7 +373,7 @@ func TestLogin_MFARequired(t *testing.T) {
 		Password: password,
 	}
 
-	response, err := authService.Login(req, "127.0.0.1", "TestAgent")
+	response, err := authService.Login(context.Background(), req, "127.0.0.1", "TestAgent")
 
 	assert.NoError(t, err)
 	assert.NotNil(t, response)
@@ -507,7 +508,7 @@ func TestLogin_FailedCases(t *testing.T) {
 				Password: tt.password,
 			}
 
-			response, err := authService.Login(req, "127.0.0.1", "TestAgent")
+			response, err := authService.Login(context.Background(), req, "127.0.0.1", "TestAgent")
 
 			assert.NoError(t, err) // Login doesn't return error on auth failure
 			assert.NotNil(t, response)
@@ -549,7 +550,7 @@ func TestGenerateTokens(t *testing.T) {
 		WithArgs(user.ID).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	token, refreshToken, sessionID, err := authService.GenerateTokens(
+	token, refreshToken, sessionID, err := authService.GenerateTokens(context.Background(),
 		user, "127.0.0.1", "TestAgent", false, []string{}, false,
 	)
 
@@ -565,7 +566,7 @@ func TestGenerateTokens(t *testing.T) {
 		WillReturnRows(countRows)
 
 	// Verify token can be parsed
-	claims, err := authService.ValidateToken(token)
+	claims, err := authService.ValidateToken(context.Background(), token)
 	assert.NoError(t, err)
 	assert.Equal(t, user.ID, claims.UserID)
 	assert.Equal(t, user.Email, claims.Email)
@@ -635,7 +636,7 @@ func TestGenerateTokens_WithMFA(t *testing.T) {
 			mock.ExpectExec("UPDATE users SET login_count").
 				WillReturnResult(sqlmock.NewResult(1, 1))
 
-			token, _, _, err := authService.GenerateTokens(
+			token, _, _, err := authService.GenerateTokens(context.Background(),
 				user, "127.0.0.1", "TestAgent", tt.mfaVerified, tt.mfaMethods, tt.passkeyUsed,
 			)
 
@@ -673,7 +674,7 @@ func TestGenerateIntermediateToken(t *testing.T) {
 	assert.NotEmpty(t, token)
 
 	// Verify token properties
-	claims, err := authService.ValidateToken(token)
+	claims, err := authService.ValidateToken(context.Background(), token)
 	assert.NoError(t, err)
 	assert.Equal(t, user.ID, claims.UserID)
 	assert.Equal(t, user.Email, claims.Email)
@@ -772,7 +773,7 @@ func TestValidateToken(t *testing.T) {
 			token := tt.setupToken()
 			tt.setupMock(mock)
 
-			claims, err := authService.ValidateToken(token)
+			claims, err := authService.ValidateToken(context.Background(), token)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -906,7 +907,7 @@ func TestChangePassword(t *testing.T) {
 				NewPassword:     tt.newPw,
 			}
 
-			err := authService.ChangePassword(user.ID, req, "127.0.0.1", "TestAgent")
+			err := authService.ChangePassword(context.Background(), user.ID, req, "127.0.0.1", "TestAgent")
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -945,7 +946,7 @@ func TestLogout(t *testing.T) {
 			sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	err := authService.Logout(sessionID, userID, email, "127.0.0.1", "TestAgent")
+	err := authService.Logout(context.Background(), sessionID, userID, email, "127.0.0.1", "TestAgent")
 
 	assert.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())

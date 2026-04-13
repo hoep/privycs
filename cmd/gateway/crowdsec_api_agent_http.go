@@ -39,7 +39,7 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 
 	// Store metrics in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.RecordMetrics(req); err != nil {
+	if err := repo.RecordMetrics(r.Context(), req); err != nil {
 		log.Printf("ERROR: Failed to record CrowdSec metrics for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to record metrics", nil)
 		return
@@ -108,7 +108,7 @@ func (g *Gateway) handleReportCrowdSecAlert(w http.ResponseWriter, r *http.Reque
 
 	// Store alert in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.CreateAlert(alert); err != nil {
+	if err := repo.CreateAlert(r.Context(), alert); err != nil {
 		log.Printf("ERROR: Failed to create CrowdSec alert for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create alert", nil)
 		return
@@ -244,7 +244,7 @@ func (g *Gateway) handleReportCrowdSecDecision(w http.ResponseWriter, r *http.Re
 
 	// Store decision in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.CreateDecision(&req); err != nil {
+	if err := repo.CreateDecision(r.Context(), &req); err != nil {
 		log.Printf("ERROR: Failed to create CrowdSec decision for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create decision", nil)
 		return

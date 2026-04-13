@@ -93,7 +93,7 @@ func (api *PasskeyAPI) BeginPasskeyRegistration(w http.ResponseWriter, r *http.R
 	userID := claims.UserID
 
 	// Begin registration
-	creation, sessionID, err := api.passkeyService.BeginRegistration(userID)
+	creation, sessionID, err := api.passkeyService.BeginRegistration(r.Context(), userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to begin passkey registration for user %s: %v", userID, err)
 		api.sendJSONError(w, "Failed to begin passkey registration", http.StatusInternalServerError)
@@ -166,7 +166,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 	r.ContentLength = int64(len(bodyBytes))
 
 	// Finish registration (pass the HTTP request to the service)
-	err := api.passkeyService.FinishRegistration(userID, sessionID, name, r)
+	err := api.passkeyService.FinishRegistration(r.Context(), userID, sessionID, name, r)
 	if err != nil {
 		log.Printf("ERROR: Failed to finish passkey registration for user %s: %v", userID, err)
 		api.sendJSONError(w, "Failed to complete passkey registration", http.StatusInternalServerError)
@@ -246,7 +246,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 	if req.UserID != "" {
 		userID = req.UserID
 	} else if req.Email != "" {
-		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(req.Email)
+		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(r.Context(), req.Email)
 		if err != nil {
 			log.Printf("ERROR: User not found for passkey login: %s", req.Email)
 			api.sendJSONError(w, "User not found", http.StatusNotFound)
@@ -260,7 +260,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 	}
 
 	// Begin login
-	assertion, sessionID, err := api.passkeyService.BeginLogin(userID)
+	assertion, sessionID, err := api.passkeyService.BeginLogin(r.Context(), userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to begin passkey login for user %s: %v", userID, err)
 		api.sendJSONError(w, "Failed to begin passkey login", http.StatusInternalServerError)
@@ -333,7 +333,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		log.Printf("INFO: Looking up user for credential ID %s", credentialID)
 
 		// Find user by credential ID
-		user, err := api.passkeyService.GetUserByCredentialID(credentialID)
+		user, err := api.passkeyService.GetUserByCredentialID(r.Context(), credentialID)
 		if err != nil {
 			log.Printf("ERROR: Failed to find user for credential ID %s: %v", credentialID, err)
 			api.sendJSONError(w, "User not found for this passkey", http.StatusUnauthorized)
@@ -350,7 +350,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 
 		// Generate JWT token for the authenticated user
 		authService := api.gateway.authManager.GetAuthService()
-		token, refreshToken, sessionID, err := authService.GenerateTokens(user, "", "", true, []string{"passkey"}, true)
+		token, refreshToken, sessionID, err := authService.GenerateTokens(r.Context(), user, "", "", true, []string{"passkey"}, true)
 		if err != nil {
 			log.Printf("ERROR: Failed to generate tokens for usernameless login: %v", err)
 			api.sendJSONError(w, "Failed to generate authentication tokens", http.StatusInternalServerError)
@@ -399,7 +399,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 
 	// Get user by email if user_id not provided
 	if userID == "" && email != "" {
-		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(email)
+		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(r.Context(), email)
 		if err != nil {
 			log.Printf("ERROR: User not found for passkey login: %s", email)
 			api.sendJSONError(w, "User not found", http.StatusNotFound)
@@ -433,7 +433,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	r.ContentLength = int64(len(bodyBytes))
 
 	// Finish login (pass the HTTP request to the service)
-	err := api.passkeyService.FinishLogin(userID, sessionID, r)
+	err := api.passkeyService.FinishLogin(r.Context(), userID, sessionID, r)
 	if err != nil {
 		log.Printf("ERROR: Failed to finish passkey login for user %s: %v", userID, err)
 		api.sendJSONError(w, "Passkey authentication failed", http.StatusUnauthorized)
@@ -441,7 +441,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	}
 
 	// Get user for token generation
-	user, err := api.gateway.authManager.GetAuthService().GetUserByID(userID)
+	user, err := api.gateway.authManager.GetAuthService().GetUserByID(r.Context(), userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to get user after passkey login: %v", err)
 		api.sendJSONError(w, "Failed to complete login", http.StatusInternalServerError)
@@ -453,7 +453,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	userAgent := r.UserAgent()
 
 	// Generate tokens with passkey authentication (highest security level)
-	accessToken, refreshToken, sessionID, err := api.gateway.authManager.GetAuthService().GenerateTokens(
+	accessToken, refreshToken, sessionID, err := api.gateway.authManager.GetAuthService().GenerateTokens(r.Context(),
 		user, clientIPStr, userAgent, true, []string{"passkey"}, true, // MFA verified, passkey used
 	)
 	if err != nil {
@@ -509,7 +509,7 @@ func (api *PasskeyAPI) ListUserPasskeys(w http.ResponseWriter, r *http.Request) 
 	userID := claims.UserID
 
 	// Get user's passkeys
-	passkeys, err := api.passkeyService.ListUserPasskeys(userID)
+	passkeys, err := api.passkeyService.ListUserPasskeys(r.Context(), userID)
 	if err != nil {
 		log.Printf("ERROR: Failed to list passkeys for user %s: %v", userID, err)
 		api.sendJSONError(w, "Failed to retrieve passkeys", http.StatusInternalServerError)
@@ -551,7 +551,7 @@ func (api *PasskeyAPI) DeletePasskey(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Delete passkey
-	err := api.passkeyService.DeletePasskey(userID, passkeyID)
+	err := api.passkeyService.DeletePasskey(r.Context(), userID, passkeyID)
 	if err != nil {
 		if err.Error() == "passkey not found" {
 			log.Printf("ERROR: Passkey not found for deletion: %s", passkeyID)

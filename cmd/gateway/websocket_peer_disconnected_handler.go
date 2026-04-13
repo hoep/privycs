@@ -74,11 +74,10 @@ func (g *Gateway) processDisconnect(agentID, interfaceName, peerPublicKey, lastE
 
 	logger.Debug("Peer %d (%s) disconnected from interface %s", peerID, peerName, interfaceName)
 
-	// 2. Update peer last_seen timestamp and clear latency in database
+	// 2. Clear latency and update timestamp in database
 	_, err = db.ExecContext(ctx, `
 		UPDATE wireguard_peers
-		SET last_seen = NOW(),
-		    latency_ms = NULL,
+		SET latency_ms = NULL,
 		    updated_at = NOW()
 		WHERE id = $1
 	`, peerID)
@@ -90,7 +89,7 @@ func (g *Gateway) processDisconnect(agentID, interfaceName, peerPublicKey, lastE
 	}
 
 	// 3. Log disconnect event to activity dashboard
-	g.logDisconnectEvent(ctx, peerID, lastEndpointIP)
+	g.logDisconnectEvent(ctx, agentID, peerID, lastEndpointIP)
 
 	// Note: We intentionally do NOT remove routing rules on disconnect
 	// This allows quick reconnects to use the same routing configuration
@@ -98,16 +97,17 @@ func (g *Gateway) processDisconnect(agentID, interfaceName, peerPublicKey, lastE
 }
 
 // logDisconnectEvent logs peer disconnection to database for activity tracking
-func (g *Gateway) logDisconnectEvent(ctx context.Context, peerID int, clientIP string) {
+func (g *Gateway) logDisconnectEvent(ctx context.Context, agentID string, peerID int, clientIP string) {
 	_, err := g.dbManager.GetDB().ExecContext(ctx, `
 		INSERT INTO routing_events (
+			agent_id,
 			peer_id,
 			trigger_type,
 			client_ip,
 			success,
 			created_at
-		) VALUES ($1, $2, $3, $4, NOW())
-	`, peerID, "peer_disconnected", clientIP, true)
+		) VALUES ($1, $2, $3, $4, $5, NOW())
+	`, agentID, peerID, "peer_disconnected", clientIP, true)
 
 	if err != nil {
 		logger.Error("Failed to log disconnect event: %v", err)

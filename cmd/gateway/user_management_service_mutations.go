@@ -12,7 +12,7 @@ import (
 )
 
 // UpdateUser updates user details
-func (s *UserManagementService) UpdateUser(userID string, req UserUpdateRequest) error {
+func (s *UserManagementService) UpdateUser(ctx context.Context, userID string, req UserUpdateRequest) error {
 	// Build update query dynamically
 	updates := []string{"updated_at = NOW()"}
 	args := []interface{}{}
@@ -57,7 +57,7 @@ func (s *UserManagementService) UpdateUser(userID string, req UserUpdateRequest)
 	// all actual values are passed as parameterized queries ($1, $2, etc)
 	query := fmt.Sprintf(`UPDATE users SET %s WHERE id = $%d`, strings.Join(updates, ", "), argCount) // #nosec G201 -- field names are programmatically generated, values are parameterized
 
-	_, err := s.db.ExecContext(context.Background(), query, args...)
+	_, err := s.db.ExecContext(ctx, query, args...)
 	if err != nil {
 		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
 			return fmt.Errorf("email already exists")
@@ -69,7 +69,7 @@ func (s *UserManagementService) UpdateUser(userID string, req UserUpdateRequest)
 }
 
 // UpdateUserRole updates a user's role with validation
-func (s *UserManagementService) UpdateUserRole(userID, role, currentUserID string) error {
+func (s *UserManagementService) UpdateUserRole(ctx context.Context, userID, role, currentUserID string) error {
 	if !s.isValidRole(role) {
 		return fmt.Errorf("invalid role: %s", role)
 	}
@@ -79,7 +79,7 @@ func (s *UserManagementService) UpdateUserRole(userID, role, currentUserID strin
 	}
 
 	query := `UPDATE users SET role = $1, role_override = true, updated_at = NOW() WHERE id = $2`
-	result, err := s.db.ExecContext(context.Background(), query, role, userID)
+	result, err := s.db.ExecContext(ctx, query, role, userID)
 	if err != nil {
 		return fmt.Errorf("failed to update user role: %w", err)
 	}
@@ -91,7 +91,7 @@ func (s *UserManagementService) UpdateUserRole(userID, role, currentUserID strin
 
 	// Update session timeout to role default if user has not customized it
 	// This ensures that role changes automatically adjust security posture
-	err = s.updateSessionTimeoutForRoleChange(userID, role)
+	err = s.updateSessionTimeoutForRoleChange(ctx, userID, role)
 	if err != nil {
 		// Log warning but don't fail the role update
 		log.Printf("Warning: Failed to update session timeout after role change for user %s: %v", userID, err)
@@ -102,7 +102,7 @@ func (s *UserManagementService) UpdateUserRole(userID, role, currentUserID strin
 
 // updateSessionTimeoutForRoleChange updates the session timeout for a user when their role changes
 // Only updates if the user has not customized their session timeout (session_timeout_is_custom = false)
-func (s *UserManagementService) updateSessionTimeoutForRoleChange(userID, newRole string) error {
+func (s *UserManagementService) updateSessionTimeoutForRoleChange(ctx context.Context, userID, newRole string) error {
 	// Get role-based default timeout
 	var defaultTimeout int32
 	switch newRole {
@@ -123,7 +123,7 @@ func (s *UserManagementService) updateSessionTimeoutForRoleChange(userID, newRol
 		WHERE user_id = $2
 		AND (session_timeout_is_custom = false OR session_timeout_is_custom IS NULL)
 	`
-	_, err := s.db.ExecContext(context.Background(), query, defaultTimeout, userID)
+	_, err := s.db.ExecContext(ctx, query, defaultTimeout, userID)
 	if err != nil {
 		return fmt.Errorf("failed to update session timeout: %w", err)
 	}
@@ -133,7 +133,7 @@ func (s *UserManagementService) updateSessionTimeoutForRoleChange(userID, newRol
 }
 
 // ToggleUserActive toggles a user's active status
-func (s *UserManagementService) ToggleUserActive(userID, currentUserID string) (bool, error) {
+func (s *UserManagementService) ToggleUserActive(ctx context.Context, userID, currentUserID string) (bool, error) {
 	if currentUserID == userID {
 		return false, fmt.Errorf("cannot deactivate your own account")
 	}
@@ -141,7 +141,7 @@ func (s *UserManagementService) ToggleUserActive(userID, currentUserID string) (
 	query := `UPDATE users SET is_active = NOT is_active, updated_at = NOW() WHERE id = $1 RETURNING is_active`
 
 	var newStatus bool
-	err := s.db.QueryRowContext(context.Background(), query, userID).Scan(&newStatus)
+	err := s.db.QueryRowContext(ctx, query, userID).Scan(&newStatus)
 	if err != nil {
 		return false, err
 	}
@@ -155,7 +155,7 @@ func (s *UserManagementService) ToggleUserActive(userID, currentUserID string) (
 }
 
 // DeleteUser deletes a user account
-func (s *UserManagementService) DeleteUser(userID, currentUserID string) error {
+func (s *UserManagementService) DeleteUser(ctx context.Context, userID, currentUserID string) error {
 	if currentUserID == userID {
 		return fmt.Errorf("cannot delete your own account")
 	}
@@ -176,7 +176,7 @@ func (s *UserManagementService) DeleteUser(userID, currentUserID string) error {
 
 	// Delete user (cascades to related tables)
 	query := `DELETE FROM users WHERE id = $1`
-	result, err := tx.ExecContext(context.Background(), query, userID)
+	result, err := tx.ExecContext(ctx, query, userID)
 	if err != nil {
 		return fmt.Errorf("failed to delete user: %w", err)
 	}
@@ -195,7 +195,7 @@ func (s *UserManagementService) DeleteUser(userID, currentUserID string) error {
 }
 
 // CreateUser creates a new user account
-func (s *UserManagementService) CreateUser(req UserCreateRequest) (*UserDetails, error) {
+func (s *UserManagementService) CreateUser(ctx context.Context, req UserCreateRequest) (*UserDetails, error) {
 	// Validate required fields
 	if req.Email == "" || req.Password == "" || req.FirstName == "" || req.LastName == "" {
 		return nil, fmt.Errorf("missing required fields: email, password, first_name, last_name")
@@ -213,7 +213,7 @@ func (s *UserManagementService) CreateUser(req UserCreateRequest) (*UserDetails,
 
 	// Check if email already exists
 	var existingCount int
-	err := s.db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM users WHERE email = $1", req.Email).Scan(&existingCount)
+	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE email = $1", req.Email).Scan(&existingCount)
 	if err != nil {
 		return nil, fmt.Errorf("database error: %w", err)
 	}
@@ -228,7 +228,7 @@ func (s *UserManagementService) CreateUser(req UserCreateRequest) (*UserDetails,
 	}
 
 	// Generate user ID
-	userID := s.generateUserID(req.FirstName, req.LastName)
+	userID := s.generateUserID(ctx, req.FirstName, req.LastName)
 
 	// Insert new user (admin-created users are automatically active)
 	query := `
@@ -242,7 +242,7 @@ func (s *UserManagementService) CreateUser(req UserCreateRequest) (*UserDetails,
 		)
 	`
 
-	_, err = s.db.ExecContext(context.Background(), query, userID, req.Email, hashedPassword, req.Role, req.FirstName, req.LastName)
+	_, err = s.db.ExecContext(ctx, query, userID, req.Email, hashedPassword, req.Role, req.FirstName, req.LastName)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create user: %w", err)
 	}
@@ -253,7 +253,7 @@ func (s *UserManagementService) CreateUser(req UserCreateRequest) (*UserDetails,
 		VALUES ($1, $2)
 		ON CONFLICT (user_id) DO NOTHING
 	`
-	_, err = s.db.ExecContext(context.Background(), settingsQuery, userID, 5)
+	_, err = s.db.ExecContext(ctx, settingsQuery, userID, 5)
 	if err != nil {
 		log.Printf("Warning: Failed to create default settings for new user %s: %v", userID, err)
 	}
@@ -271,12 +271,12 @@ func (s *UserManagementService) CreateUser(req UserCreateRequest) (*UserDetails,
 }
 
 // LogAuditEvent logs an audit event
-func (s *UserManagementService) LogAuditEvent(userID, eventType, details string) {
+func (s *UserManagementService) LogAuditEvent(ctx context.Context, userID, eventType, details string) {
 	query := `
 		INSERT INTO auth_audit_log (user_id, event_type, details, ip_address, user_agent, created_at)
 		VALUES ($1, $2, $3, $4, $5, NOW())
 	`
-	_, err := s.db.ExecContext(context.Background(), query, userID, eventType, details, "", "System")
+	_, err := s.db.ExecContext(ctx, query, userID, eventType, details, "", "System")
 	if err != nil {
 		log.Printf("WARNING: Failed to log audit event: %v", err)
 	}
@@ -284,14 +284,14 @@ func (s *UserManagementService) LogAuditEvent(userID, eventType, details string)
 
 // Private helper methods
 
-func (s *UserManagementService) generateUserID(firstName, lastName string) string {
+func (s *UserManagementService) generateUserID(ctx context.Context, firstName, lastName string) string {
 	userID := strings.ToLower(strings.ReplaceAll(firstName+"_"+lastName, " ", "_"))
 	originalID := userID
 	counter := 1
 
 	for {
 		var count int
-		err := s.db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
+		err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
 		if err != nil {
 			log.Printf("ERROR: Failed to check existing user ID: %v", err)
 			break

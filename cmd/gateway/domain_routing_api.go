@@ -75,7 +75,7 @@ type DomainServiceTemplateDomainRequest struct {
 
 // HandleListAllDomainRoutingGroups lists all groups across all agents
 func (g *Gateway) HandleListAllDomainRoutingGroups(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -105,7 +105,7 @@ func (g *Gateway) HandleListDomainRoutingGroups(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -168,7 +168,7 @@ func (g *Gateway) HandleCreateDomainRoutingGroup(w http.ResponseWriter, r *http.
 		enabled = *req.Enabled
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	// Layer option defaults: dns_intercept and auto_resolve default to true, conntrack defaults to false
@@ -228,7 +228,7 @@ func (g *Gateway) HandleGetDomainRoutingGroup(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -261,7 +261,7 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -339,7 +339,7 @@ func (g *Gateway) HandleDeleteDomainRoutingGroup(w http.ResponseWriter, r *http.
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -402,7 +402,7 @@ func (g *Gateway) HandleAddDomainRoutingRule(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -446,7 +446,7 @@ func (g *Gateway) HandleRemoveDomainRoutingRule(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -495,7 +495,7 @@ func (g *Gateway) HandleForceSyncDomainRouting(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -519,7 +519,7 @@ func (g *Gateway) HandleForceSyncDomainRouting(w http.ResponseWriter, r *http.Re
 
 // HandleListDomainRoutingPresets returns available presets (DB-backed templates first, fallback to hardcoded)
 func (g *Gateway) HandleListDomainRoutingPresets(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -583,7 +583,7 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -637,7 +637,7 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -739,7 +739,7 @@ func (g *Gateway) handleDomainRoutingTestResponse(agent *AgentConnection, msg Ga
 
 // HandleListDomainServiceTemplates lists all service templates
 func (g *Gateway) HandleListDomainServiceTemplates(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -769,7 +769,7 @@ func (g *Gateway) HandleGetDomainServiceTemplate(w http.ResponseWriter, r *http.
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -809,7 +809,7 @@ func (g *Gateway) HandleCreateDomainServiceTemplate(w http.ResponseWriter, r *ht
 		req.Category = "custom"
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -854,7 +854,7 @@ func (g *Gateway) HandleUpdateDomainServiceTemplate(w http.ResponseWriter, r *ht
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -906,7 +906,7 @@ func (g *Gateway) HandleDeleteDomainServiceTemplate(w http.ResponseWriter, r *ht
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -954,7 +954,7 @@ func (g *Gateway) HandleAddDomainServiceTemplateDomain(w http.ResponseWriter, r 
 
 	req.DomainPattern = strings.TrimSpace(strings.ToLower(req.DomainPattern))
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
@@ -995,7 +995,7 @@ func (g *Gateway) HandleRemoveDomainServiceTemplateDomain(w http.ResponseWriter,
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())

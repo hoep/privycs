@@ -25,7 +25,7 @@ func safeInt64ToUint32(val int64) (uint32, error) {
 }
 
 // GetUserCredentials retrieves all passkey credentials for a user
-func (ps *PasskeyService) GetUserCredentials(userID string) ([]webauthn.Credential, error) {
+func (ps *PasskeyService) GetUserCredentials(ctx context.Context, userID string) ([]webauthn.Credential, error) {
 	query := `
 		SELECT credential_id, public_key, aaguid, sign_count
 		FROM user_passkeys
@@ -33,7 +33,7 @@ func (ps *PasskeyService) GetUserCredentials(userID string) ([]webauthn.Credenti
 		ORDER BY created_at ASC
 	`
 
-	rows, err := ps.gateway.connectionPool.GetDB().QueryContext(context.Background(), query, userID)
+	rows, err := ps.gateway.connectionPool.GetDB().QueryContext(ctx, query, userID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query user passkeys: %w", err)
 	}
@@ -95,7 +95,7 @@ func (ps *PasskeyService) GetUserCredentials(userID string) ([]webauthn.Credenti
 }
 
 // storeCredential stores a WebAuthn credential in the database
-func (ps *PasskeyService) storeCredential(userID string, credential *webauthn.Credential, name string) error {
+func (ps *PasskeyService) storeCredential(ctx context.Context, userID string, credential *webauthn.Credential, name string) error {
 	credentialID := base64.URLEncoding.EncodeToString(credential.ID)
 
 	var aaguidStr *string
@@ -110,7 +110,7 @@ func (ps *PasskeyService) storeCredential(userID string, credential *webauthn.Cr
 		VALUES ($1, $2, $3, $4, $5, $6)
 	`
 
-	_, err := ps.gateway.connectionPool.GetDB().ExecContext(context.Background(),
+	_, err := ps.gateway.connectionPool.GetDB().ExecContext(ctx,
 		query, userID, credentialID, credential.PublicKey, name,
 		aaguidStr, credential.Authenticator.SignCount,
 	)
@@ -122,10 +122,10 @@ func (ps *PasskeyService) storeCredential(userID string, credential *webauthn.Cr
 }
 
 // updateCredentialSignCount updates the sign count for a credential
-func (ps *PasskeyService) updateCredentialSignCount(credentialID string, signCount uint32) error {
+func (ps *PasskeyService) updateCredentialSignCount(ctx context.Context, credentialID string, signCount uint32) error {
 	query := `UPDATE user_passkeys SET sign_count = $1 WHERE credential_id = $2`
 
-	_, err := ps.gateway.connectionPool.GetDB().ExecContext(context.Background(), query, signCount, credentialID)
+	_, err := ps.gateway.connectionPool.GetDB().ExecContext(ctx, query, signCount, credentialID)
 	if err != nil {
 		return fmt.Errorf("failed to update credential sign count: %w", err)
 	}
@@ -134,10 +134,10 @@ func (ps *PasskeyService) updateCredentialSignCount(credentialID string, signCou
 }
 
 // updateCredentialLastUsed updates the last used timestamp for a credential
-func (ps *PasskeyService) updateCredentialLastUsed(credentialID string) error {
+func (ps *PasskeyService) updateCredentialLastUsed(ctx context.Context, credentialID string) error {
 	query := `UPDATE user_passkeys SET last_used = CURRENT_TIMESTAMP WHERE credential_id = $1`
 
-	_, err := ps.gateway.connectionPool.GetDB().ExecContext(context.Background(), query, credentialID)
+	_, err := ps.gateway.connectionPool.GetDB().ExecContext(ctx, query, credentialID)
 	if err != nil {
 		return fmt.Errorf("failed to update credential last used: %w", err)
 	}
@@ -146,13 +146,13 @@ func (ps *PasskeyService) updateCredentialLastUsed(credentialID string) error {
 }
 
 // GetUserByCredentialID finds a user by their passkey credential ID (public method)
-func (ps *PasskeyService) GetUserByCredentialID(credentialID string) (*User, error) {
-	user, _, err := ps.getUserByCredentialID(credentialID)
+func (ps *PasskeyService) GetUserByCredentialID(ctx context.Context, credentialID string) (*User, error) {
+	user, _, err := ps.getUserByCredentialID(ctx, credentialID)
 	return user, err
 }
 
 // getUserByCredentialID finds a user by their passkey credential ID
-func (ps *PasskeyService) getUserByCredentialID(credentialID string) (*User, *webauthn.Credential, error) {
+func (ps *PasskeyService) getUserByCredentialID(ctx context.Context, credentialID string) (*User, *webauthn.Credential, error) {
 	// Try both with and without padding for Base64 URL compatibility
 	credentialIDWithPadding := credentialID
 	// Add padding if missing
@@ -174,7 +174,7 @@ func (ps *PasskeyService) getUserByCredentialID(credentialID string) (*User, *we
 	var pc PasskeyCredential
 	var user User
 
-	err := ps.gateway.connectionPool.GetDB().QueryRowContext(context.Background(), query, credentialID, credentialIDWithPadding).Scan(
+	err := ps.gateway.connectionPool.GetDB().QueryRowContext(ctx, query, credentialID, credentialIDWithPadding).Scan(
 		&pc.UserID, &pc.CredentialID, &pc.PublicKey, &pc.AAGUID, &pc.SignCount, &pc.Name,
 		&user.ID, &user.Email, &user.FirstName, &user.LastName, &user.Role, &user.CreatedAt, &user.UpdatedAt,
 	)

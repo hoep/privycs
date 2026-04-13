@@ -37,7 +37,7 @@ func (h *UserManagementHandlers) GetUsers(w http.ResponseWriter, r *http.Request
 	params := h.parseUserQueryParams(r)
 
 	// Get users from service
-	response, err := h.service.GetUsers(params)
+	response, err := h.service.GetUsers(r.Context(), params)
 	if err != nil {
 		log.Printf("ERROR: Failed to get users: %v", err)
 		h.sendJSONError(w, "Failed to retrieve users", http.StatusInternalServerError)
@@ -54,7 +54,7 @@ func (h *UserManagementHandlers) GetUser(w http.ResponseWriter, r *http.Request)
 	vars := mux.Vars(r)
 	userID := vars["id"]
 
-	user, err := h.service.GetUser(userID)
+	user, err := h.service.GetUser(r.Context(), userID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
@@ -80,7 +80,7 @@ func (h *UserManagementHandlers) UpdateUser(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	err := h.service.UpdateUser(userID, updateReq)
+	err := h.service.UpdateUser(r.Context(), userID, updateReq)
 	if err != nil {
 		if err.Error() == "email already exists" {
 			h.sendJSONError(w, "Email already exists", http.StatusConflict)
@@ -110,7 +110,7 @@ func (h *UserManagementHandlers) UpdateUserRole(w http.ResponseWriter, r *http.R
 	// Get current user from context
 	claims, _ := GetUserClaims(r)
 
-	err := h.service.UpdateUserRole(userID, req.Role, claims.UserID)
+	err := h.service.UpdateUserRole(r.Context(), userID, req.Role, claims.UserID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
@@ -126,7 +126,7 @@ func (h *UserManagementHandlers) UpdateUserRole(w http.ResponseWriter, r *http.R
 	}
 
 	// Log the role change in audit log
-	h.service.LogAuditEvent(claims.UserID, "USER_ROLE_CHANGED", fmt.Sprintf("Changed role for user %s to %s", userID, req.Role))
+	h.service.LogAuditEvent(r.Context(), claims.UserID, "USER_ROLE_CHANGED", fmt.Sprintf("Changed role for user %s to %s", userID, req.Role))
 
 	h.sendJSONSuccess(w, fmt.Sprintf("User role updated to %s", req.Role))
 }
@@ -139,7 +139,7 @@ func (h *UserManagementHandlers) ToggleUserActive(w http.ResponseWriter, r *http
 	// Get current user from context
 	claims, _ := GetUserClaims(r)
 
-	newStatus, err := h.service.ToggleUserActive(userID, claims.UserID)
+	newStatus, err := h.service.ToggleUserActive(r.Context(), userID, claims.UserID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
@@ -157,7 +157,7 @@ func (h *UserManagementHandlers) ToggleUserActive(w http.ResponseWriter, r *http
 		statusText = "deactivated"
 	}
 
-	h.service.LogAuditEvent(claims.UserID, "USER_STATUS_CHANGED", fmt.Sprintf("User %s %s", userID, statusText))
+	h.service.LogAuditEvent(r.Context(), claims.UserID, "USER_STATUS_CHANGED", fmt.Sprintf("User %s %s", userID, statusText))
 	h.sendJSONSuccess(w, fmt.Sprintf("User %s successfully", statusText))
 }
 
@@ -169,7 +169,7 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 	// Get current user from context
 	claims, _ := GetUserClaims(r)
 
-	err := h.service.DeleteUser(userID, claims.UserID)
+	err := h.service.DeleteUser(r.Context(), userID, claims.UserID)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
@@ -182,7 +182,7 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	h.service.LogAuditEvent(claims.UserID, "USER_DELETED", fmt.Sprintf("Deleted user %s", userID))
+	h.service.LogAuditEvent(r.Context(), claims.UserID, "USER_DELETED", fmt.Sprintf("Deleted user %s", userID))
 
 	// Rebuild NGINX access control (deleted user loses all VPN IP access)
 	if h.gateway != nil {
@@ -194,7 +194,7 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 
 // GetUserStats handles GET /api/v1/users/stats
 func (h *UserManagementHandlers) GetUserStats(w http.ResponseWriter, r *http.Request) {
-	stats, err := h.service.GetUserStats()
+	stats, err := h.service.GetUserStats(r.Context())
 	if err != nil {
 		log.Printf("ERROR: Failed to get user stats: %v", err)
 		h.sendJSONError(w, "Failed to retrieve user statistics", http.StatusInternalServerError)
@@ -214,7 +214,7 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	newUser, err := h.service.CreateUser(req)
+	newUser, err := h.service.CreateUser(r.Context(), req)
 	if err != nil {
 		if err.Error() == "missing required fields: email, password, first_name, last_name" {
 			h.sendJSONError(w, "Missing required fields: email, password, first_name, last_name", http.StatusBadRequest)

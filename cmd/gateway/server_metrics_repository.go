@@ -21,7 +21,7 @@ func NewServerMetricsRepository(getDB func() *sql.DB) *ServerMetricsRepository {
 }
 
 // EnsureTableExists creates server metrics table if not exists
-func (r *ServerMetricsRepository) EnsureTableExists() error {
+func (r *ServerMetricsRepository) EnsureTableExists(ctx context.Context) error {
 	query := `
 		CREATE TABLE IF NOT EXISTS server_metrics_timeseries (
 			timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -77,12 +77,12 @@ func (r *ServerMetricsRepository) EnsureTableExists() error {
 		CREATE INDEX IF NOT EXISTS idx_server_metrics_time_range
 			ON server_metrics_timeseries (timestamp DESC, server_id);`
 
-	_, err := r.getDB().ExecContext(context.Background(), query)
+	_, err := r.getDB().ExecContext(ctx, query)
 	return err
 }
 
 // Insert inserts a single server metric
-func (r *ServerMetricsRepository) Insert(metric *ServerMetric) error {
+func (r *ServerMetricsRepository) Insert(ctx context.Context, metric *ServerMetric) error {
 	if err := metric.Validate(); err != nil {
 		return fmt.Errorf("validation failed: %w", err)
 	}
@@ -129,7 +129,7 @@ func (r *ServerMetricsRepository) Insert(metric *ServerMetric) error {
 			$31, $32, $33, $34, $35, $36
 		)`
 
-	_, err := r.getDB().ExecContext(context.Background(), query,
+	_, err := r.getDB().ExecContext(ctx, query,
 		metric.Timestamp, metric.ServerID, metric.Hostname, metric.AgentID,
 		metric.CPUUsagePercent, metric.CPUCores, metric.CPULoadAvg1m, metric.CPULoadAvg5m, metric.CPULoadAvg15m,
 		metric.MemoryUsagePercent, metric.MemoryTotalMB, metric.MemoryUsedMB, metric.MemoryAvailableMB,
@@ -147,7 +147,7 @@ func (r *ServerMetricsRepository) Insert(metric *ServerMetric) error {
 }
 
 // InsertBatch inserts multiple server metrics efficiently
-func (r *ServerMetricsRepository) InsertBatch(metrics []*ServerMetric) error {
+func (r *ServerMetricsRepository) InsertBatch(ctx context.Context, metrics []*ServerMetric) error {
 	if len(metrics) == 0 {
 		return nil
 	}
@@ -218,7 +218,7 @@ func (r *ServerMetricsRepository) InsertBatch(metrics []*ServerMetric) error {
 			metric.DataQualityScore = 1.0
 		}
 
-		_, err := stmt.ExecContext(context.Background(),
+		_, err := stmt.ExecContext(ctx,
 			metric.Timestamp, metric.ServerID, metric.Hostname, metric.AgentID,
 			metric.CPUUsagePercent, metric.CPUCores, metric.CPULoadAvg1m, metric.CPULoadAvg5m, metric.CPULoadAvg15m,
 			metric.MemoryUsagePercent, metric.MemoryTotalMB, metric.MemoryUsedMB, metric.MemoryAvailableMB,
@@ -240,7 +240,7 @@ func (r *ServerMetricsRepository) InsertBatch(metrics []*ServerMetric) error {
 }
 
 // GetLatest retrieves the latest metric for a specific server
-func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, error) {
+func (r *ServerMetricsRepository) GetLatest(ctx context.Context, serverID string) (*ServerMetric, error) {
 	query := `
 		SELECT timestamp, server_id, hostname, agent_id,
 			   cpu_usage_percent, cpu_cores, cpu_load_avg_1m, cpu_load_avg_5m, cpu_load_avg_15m,
@@ -258,7 +258,7 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
 		ORDER BY timestamp DESC
 		LIMIT 1`
 
-	row := r.getDB().QueryRowContext(context.Background(), query, serverID)
+	row := r.getDB().QueryRowContext(ctx, query, serverID)
 
 	metric := &ServerMetric{}
 	err := row.Scan(
@@ -283,7 +283,7 @@ func (r *ServerMetricsRepository) GetLatest(serverID string) (*ServerMetric, err
 }
 
 // GetCPUMemoryHistory retrieves CPU and Memory history for dashboard charts
-func (r *ServerMetricsRepository) GetCPUMemoryHistory(serverID string, duration time.Duration, interval string) ([]*ServerMetricPoint, []*ServerMetricPoint, error) {
+func (r *ServerMetricsRepository) GetCPUMemoryHistory(ctx context.Context, serverID string, duration time.Duration, interval string) ([]*ServerMetricPoint, []*ServerMetricPoint, error) {
 	query := `
 		SELECT timestamp, cpu_usage_percent, memory_usage_percent
 		FROM server_metrics_timeseries
@@ -291,7 +291,7 @@ func (r *ServerMetricsRepository) GetCPUMemoryHistory(serverID string, duration 
 		ORDER BY timestamp ASC`
 
 	startTime := time.Now().Add(-duration)
-	rows, err := r.getDB().QueryContext(context.Background(), query, serverID, startTime)
+	rows, err := r.getDB().QueryContext(ctx, query, serverID, startTime)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to query CPU/Memory history: %w", err)
 	}
@@ -332,7 +332,7 @@ func (r *ServerMetricsRepository) GetCPUMemoryHistory(serverID string, duration 
 }
 
 // GetTimeSeries retrieves time-series data for a specific metric
-func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName string, startTime, endTime time.Time) (*ServerMetricSeries, error) {
+func (r *ServerMetricsRepository) GetTimeSeries(ctx context.Context, serverID string, metricName string, startTime, endTime time.Time) (*ServerMetricSeries, error) {
 	// Map metric name to database column
 	columnMap := map[string]string{
 		MetricCPUUsage:      "cpu_usage_percent",
@@ -355,7 +355,7 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
 		WHERE server_id = $1 AND timestamp BETWEEN $2 AND $3
 		ORDER BY timestamp ASC`, column)
 
-	rows, err := r.getDB().QueryContext(context.Background(), query, serverID, startTime, endTime)
+	rows, err := r.getDB().QueryContext(ctx, query, serverID, startTime, endTime)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query time series: %w", err)
 	}
@@ -408,12 +408,12 @@ func (r *ServerMetricsRepository) GetTimeSeries(serverID string, metricName stri
 }
 
 // CleanupOldMetrics removes old metrics data based on retention policy
-func (r *ServerMetricsRepository) CleanupOldMetrics(retentionDays int) (int, error) {
+func (r *ServerMetricsRepository) CleanupOldMetrics(ctx context.Context, retentionDays int) (int, error) {
 	query := `
 		DELETE FROM server_metrics_timeseries
 		WHERE timestamp < NOW() - INTERVAL '%d days'`
 
-	result, err := r.getDB().ExecContext(context.Background(), fmt.Sprintf(query, retentionDays))
+	result, err := r.getDB().ExecContext(ctx, fmt.Sprintf(query, retentionDays))
 	if err != nil {
 		return 0, fmt.Errorf("failed to cleanup old metrics: %w", err)
 	}

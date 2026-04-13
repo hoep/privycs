@@ -171,7 +171,7 @@ func (g *Gateway) HandleConnectEnrollV2(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Auto-create overlay routing
-	bgCtx := context.Background()
+	bgCtx := r.Context()
 	go g.autoCreateWireGuardRoutingRule(bgCtx, agentID, peerID, peerName, token.InterfaceID, "")
 
 	// 9. Create JWT credentials

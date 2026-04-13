@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"fmt"
 	"log"
@@ -12,15 +13,15 @@ import (
 )
 
 // BeginLogin starts the passkey authentication process
-func (ps *PasskeyService) BeginLogin(userID string) (*protocol.CredentialAssertion, string, error) {
+func (ps *PasskeyService) BeginLogin(ctx context.Context, userID string) (*protocol.CredentialAssertion, string, error) {
 	// Get user from database
-	user, err := ps.gateway.authManager.GetAuthService().GetUserByID(userID)
+	user, err := ps.gateway.authManager.GetAuthService().GetUserByID(ctx, userID)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to get user: %w", err)
 	}
 
 	// Create WebAuthn user
-	webauthnUser, err := ps.CreateWebAuthnUser(user)
+	webauthnUser, err := ps.CreateWebAuthnUser(ctx, user)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to create WebAuthn user: %w", err)
 	}
@@ -44,15 +45,15 @@ func (ps *PasskeyService) BeginLogin(userID string) (*protocol.CredentialAsserti
 }
 
 // FinishLogin completes the passkey authentication process
-func (ps *PasskeyService) FinishLogin(userID, sessionID string, r *http.Request) error {
+func (ps *PasskeyService) FinishLogin(ctx context.Context, userID, sessionID string, r *http.Request) error {
 	// Get user from database
-	user, err := ps.gateway.authManager.GetAuthService().GetUserByID(userID)
+	user, err := ps.gateway.authManager.GetAuthService().GetUserByID(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("failed to get user: %w", err)
 	}
 
 	// Create WebAuthn user
-	webauthnUser, err := ps.CreateWebAuthnUser(user)
+	webauthnUser, err := ps.CreateWebAuthnUser(ctx, user)
 	if err != nil {
 		return fmt.Errorf("failed to create WebAuthn user: %w", err)
 	}
@@ -80,7 +81,7 @@ func (ps *PasskeyService) FinishLogin(userID, sessionID string, r *http.Request)
 			ps.deleteLoginSession(sessionID)
 
 			// Log the successful passkey login despite the validation warning
-			ps.gateway.authManager.GetAuthService().LogAuthEvent(
+			ps.gateway.authManager.GetAuthService().LogAuthEvent(ctx,
 				userID, user.Email, "passkey_login", "", "", true,
 				"Passkey authentication (backup flag warning ignored)",
 			)
@@ -92,13 +93,13 @@ func (ps *PasskeyService) FinishLogin(userID, sessionID string, r *http.Request)
 	}
 
 	// Update credential sign count in database
-	err = ps.updateCredentialSignCount(base64.URLEncoding.EncodeToString(credential.ID), credential.Authenticator.SignCount)
+	err = ps.updateCredentialSignCount(ctx, base64.URLEncoding.EncodeToString(credential.ID), credential.Authenticator.SignCount)
 	if err != nil {
 		log.Printf("WARNING: Failed to update credential sign count: %v", err)
 	}
 
 	// Update last used timestamp
-	err = ps.updateCredentialLastUsed(base64.URLEncoding.EncodeToString(credential.ID))
+	err = ps.updateCredentialLastUsed(ctx, base64.URLEncoding.EncodeToString(credential.ID))
 	if err != nil {
 		log.Printf("WARNING: Failed to update credential last used: %v", err)
 	}
@@ -107,7 +108,7 @@ func (ps *PasskeyService) FinishLogin(userID, sessionID string, r *http.Request)
 	ps.deleteLoginSession(sessionID)
 
 	// Log the passkey authentication
-	ps.gateway.authManager.GetAuthService().LogAuthEvent(
+	ps.gateway.authManager.GetAuthService().LogAuthEvent(ctx,
 		userID, user.Email, "passkey_login", "", "", true,
 		"Passkey authentication successful",
 	)

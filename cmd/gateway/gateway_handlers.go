@@ -149,19 +149,19 @@ func (h *APIHandlers) HandleHealth(w http.ResponseWriter, r *http.Request) {
 
 // HandleDashboardStats returns dashboard statistics
 func (h *APIHandlers) HandleDashboardStats(w http.ResponseWriter, r *http.Request) {
-	stats := h.gateway.GetDashboardStats()
+	stats := h.gateway.GetDashboardStats(r.Context())
 	h.sendJSON(w, stats)
 }
 
 // HandleServers returns server information
 func (h *APIHandlers) HandleServers(w http.ResponseWriter, r *http.Request) {
-	servers := h.gateway.GetServerList()
+	servers := h.gateway.GetServerList(r.Context())
 	h.sendJSON(w, servers)
 }
 
 // HandleInterfaces returns network interfaces
 func (h *APIHandlers) HandleInterfaces(w http.ResponseWriter, r *http.Request) {
-	interfaces := h.gateway.GetNetworkInterfaces()
+	interfaces := h.gateway.GetNetworkInterfaces(r.Context())
 	h.sendJSON(w, interfaces)
 }
 

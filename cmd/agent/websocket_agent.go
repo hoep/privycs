@@ -17,7 +17,7 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 		stopCh:         make(chan bool),
 		metricsCh:      make(chan interface{}, 100),
 		statusCh:       make(chan interface{}, 10),
-		prioritySendCh: make(chan []byte, 50),  // Small critical messages (system metrics, latency, commands)
+		prioritySendCh: make(chan []byte, 200), // Small critical messages (system metrics, latency, commands, alerts)
 		bulkSendCh:     make(chan []byte, 200), // Large payloads (VPN metrics, CrowdSec sync, shield)
 		runtimeConfig: &AgentRuntimeConfig{
 			// Initial values from config file, runtime values sent by Gateway via WebSocket

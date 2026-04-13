@@ -74,7 +74,7 @@ func (g *Gateway) HandleGetOpenVPNInterfaces(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Batch resolve public endpoints for all agents
-	agentEndpoints := resolveAgentPublicEndpoints(g.dbManager.GetDB(), agentIDs)
+	agentEndpoints := resolveAgentPublicEndpoints(r.Context(), g.dbManager.GetDB(), agentIDs)
 
 	response := make([]OpenVPNInterfaceResponse, 0, len(interfaces))
 	for _, iface := range interfaces {
@@ -123,7 +123,7 @@ func (g *Gateway) HandleGetOpenVPNInterface(w http.ResponseWriter, r *http.Reque
 	response := convertOpenVPNInterfaceToResponse(*iface)
 
 	// Resolve and add public endpoint from agent configuration
-	response.PublicEndpoint = resolveAgentPublicEndpoint(g.dbManager.GetDB(), iface.AgentID)
+	response.PublicEndpoint = resolveAgentPublicEndpoint(r.Context(), g.dbManager.GetDB(), iface.AgentID)
 
 	if clients != nil {
 		response.Clients = make([]OpenVPNClientResponse, 0, len(clients))
@@ -451,7 +451,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 
 	// Ensure VPN network entry exists in networks table for this interface's server_network
 	if req.ServerNetwork != "" {
-		go g.ensureVPNNetwork(context.Background(), "OpenVPN", req.InterfaceName, req.ServerNetwork, req.AgentID)
+		go g.ensureVPNNetwork(r.Context(), "OpenVPN", req.InterfaceName, req.ServerNetwork, req.AgentID)
 	}
 
 	// Auto-create Shield-Provider Link for overlay_clients with provider selection
@@ -473,7 +473,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 				RoutingPolicy:       routingPolicy,
 			}
 
-			if err := g.AutoCreateShieldProviderLink(context.Background(), linkConfig); err != nil {
+			if err := g.AutoCreateShieldProviderLink(r.Context(), linkConfig); err != nil {
 				log.Printf("WARN: Failed to auto-create Shield-Provider Link for OpenVPN %s: %v", interfaceName, err)
 			} else {
 				log.Printf("INFO: Auto-created Shield-Provider Link for OpenVPN overlay_clients %s -> provider %d", interfaceName, providerID)
@@ -676,7 +676,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 	// Ensure VPN network entry exists for the (possibly updated) server_network
 	effectiveNetwork := coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork))
 	if effectiveNetwork != "" {
-		go g.ensureVPNNetwork(context.Background(), "OpenVPN", existing.InterfaceName, effectiveNetwork, existing.AgentID)
+		go g.ensureVPNNetwork(r.Context(), "OpenVPN", existing.InterfaceName, effectiveNetwork, existing.AgentID)
 	}
 
 	g.logOpenVPNControlEvent(existing.AgentID, existing.InterfaceName, "update", r, true, "")
@@ -747,7 +747,7 @@ func (g *Gateway) HandleDeleteOpenVPNInterface(w http.ResponseWriter, r *http.Re
 
 // resolveAgentPublicEndpoint resolves the public endpoint for an agent from agent_configurations
 // Returns the endpoint in order of preference: FQDN > IPv4 > IPv6, or empty string if not found
-func resolveAgentPublicEndpoint(db *sql.DB, agentID string) string {
+func resolveAgentPublicEndpoint(ctx context.Context, db *sql.DB, agentID string) string {
 	var publicIPv4, publicIPv6, publicFQDN, endpointPreference sql.NullString
 
 	query := `
@@ -755,7 +755,7 @@ func resolveAgentPublicEndpoint(db *sql.DB, agentID string) string {
 		FROM agent_configurations
 		WHERE agent_id = $1`
 
-	err := db.QueryRowContext(context.Background(), query, agentID).Scan(&publicIPv4, &publicIPv6, &publicFQDN, &endpointPreference)
+	err := db.QueryRowContext(ctx, query, agentID).Scan(&publicIPv4, &publicIPv6, &publicFQDN, &endpointPreference)
 	if err != nil {
 		return ""
 	}
@@ -796,7 +796,7 @@ func resolveAgentPublicEndpoint(db *sql.DB, agentID string) string {
 
 // resolveAgentPublicEndpoints batch resolves public endpoints for multiple agents
 // Returns a map of agentID -> public endpoint
-func resolveAgentPublicEndpoints(db *sql.DB, agentIDs []string) map[string]string {
+func resolveAgentPublicEndpoints(ctx context.Context, db *sql.DB, agentIDs []string) map[string]string {
 	result := make(map[string]string)
 	if len(agentIDs) == 0 {
 		return result
@@ -815,7 +815,7 @@ func resolveAgentPublicEndpoints(db *sql.DB, agentIDs []string) map[string]strin
 		FROM agent_configurations
 		WHERE agent_id IN (%s)`, strings.Join(placeholders, ","))
 
-	rows, err := db.QueryContext(context.Background(), query, args...)
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		log.Printf("WARN: Failed to batch resolve agent endpoints: %v", err)
 		return result

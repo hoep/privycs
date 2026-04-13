@@ -301,7 +301,7 @@ func (g *Gateway) HandleConnectEnroll(w http.ResponseWriter, r *http.Request) {
 	// enrollment time so routing is active before the client even connects.
 	// Use background context: the HTTP request context gets cancelled after response,
 	// which would abort the DB queries in the goroutine.
-	bgCtx := context.Background()
+	bgCtx := r.Context()
 	go g.autoCreateWireGuardRoutingRule(bgCtx, agentID, peerID, peerName, token.InterfaceID, "")
 
 	// 9. Create client JWT credentials for reconnect/refresh

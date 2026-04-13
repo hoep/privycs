@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -14,7 +15,7 @@ import (
 )
 
 // BeginUsernamelessLogin starts usernameless passkey authentication
-func (ps *PasskeyService) BeginUsernamelessLogin() (*protocol.CredentialAssertion, string, error) {
+func (ps *PasskeyService) BeginUsernamelessLogin(ctx context.Context) (*protocol.CredentialAssertion, string, error) {
 	log.Printf("INFO: Starting usernameless passkey authentication")
 
 	// Create a dummy user for usernameless authentication
@@ -24,7 +25,7 @@ func (ps *PasskeyService) BeginUsernamelessLogin() (*protocol.CredentialAssertio
 	}
 
 	// Create WebAuthn user
-	webauthnUser, err := ps.CreateWebAuthnUser(dummyUser)
+	webauthnUser, err := ps.CreateWebAuthnUser(ctx, dummyUser)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to create dummy WebAuthn user: %w", err)
 	}
@@ -49,7 +50,7 @@ func (ps *PasskeyService) BeginUsernamelessLogin() (*protocol.CredentialAssertio
 }
 
 // FinishUsernamelessLogin completes usernameless passkey authentication
-func (ps *PasskeyService) FinishUsernamelessLogin(sessionID string, r *http.Request) (*User, error) {
+func (ps *PasskeyService) FinishUsernamelessLogin(ctx context.Context, sessionID string, r *http.Request) (*User, error) {
 	log.Printf("INFO: Finishing usernameless passkey authentication for session %s", sessionID)
 
 	// Read body for debugging and to extract credential ID for user lookup
@@ -66,7 +67,7 @@ func (ps *PasskeyService) FinishUsernamelessLogin(sessionID string, r *http.Requ
 
 	// Look up the user by credential ID
 	credentialID := base64.StdEncoding.EncodeToString(parsedResponse.RawID)
-	user, _, err := ps.getUserByCredentialID(credentialID)
+	user, _, err := ps.getUserByCredentialID(ctx, credentialID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to find user by credential ID: %w", err)
 	}
@@ -74,7 +75,7 @@ func (ps *PasskeyService) FinishUsernamelessLogin(sessionID string, r *http.Requ
 	log.Printf("INFO: Found user %s for credential ID %s", user.ID, credentialID)
 
 	// Create WebAuthn user for verification
-	webauthnUser, err := ps.CreateWebAuthnUser(user)
+	webauthnUser, err := ps.CreateWebAuthnUser(ctx, user)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create WebAuthn user: %w", err)
 	}
@@ -108,7 +109,7 @@ func (ps *PasskeyService) FinishUsernamelessLogin(sessionID string, r *http.Requ
 
 	// Update credential sign count and last used
 	if credential != nil {
-		err = ps.updateCredentialSignCount(credentialID, credential.Authenticator.SignCount)
+		err = ps.updateCredentialSignCount(ctx, credentialID, credential.Authenticator.SignCount)
 		if err != nil {
 			log.Printf("WARNING: Failed to update credential usage: %v", err)
 		}
@@ -122,7 +123,7 @@ func (ps *PasskeyService) FinishUsernamelessLogin(sessionID string, r *http.Requ
 }
 
 // FinishUsernamelessLoginWithCredential completes usernameless passkey authentication using credential object
-func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(sessionID string, credential interface{}) (*User, error) {
+func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(ctx context.Context, sessionID string, credential interface{}) (*User, error) {
 	log.Printf("INFO: Finishing usernameless passkey authentication for session %s", sessionID)
 
 	// Retrieve usernameless session data
@@ -145,7 +146,7 @@ func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(sessionID string
 
 	// Look up the user by credential ID
 	credentialID := base64.StdEncoding.EncodeToString(parsedResponse.RawID)
-	user, _, err := ps.getUserByCredentialID(credentialID)
+	user, _, err := ps.getUserByCredentialID(ctx, credentialID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to find user by credential ID: %w", err)
 	}
@@ -165,11 +166,11 @@ func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(sessionID string
 	credential_obj, err := ps.webAuthn.FinishDiscoverableLogin(func(rawID, userHandle []byte) (webauthn.User, error) {
 		// Look up user by credential ID
 		credID := base64.StdEncoding.EncodeToString(rawID)
-		foundUser, _, err := ps.getUserByCredentialID(credID)
+		foundUser, _, err := ps.getUserByCredentialID(ctx, credID)
 		if err != nil {
 			return nil, err
 		}
-		return ps.CreateWebAuthnUser(foundUser)
+		return ps.CreateWebAuthnUser(ctx, foundUser)
 	}, *sessionData, req)
 
 	if err != nil {
@@ -186,7 +187,7 @@ func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(sessionID string
 
 	// Update credential sign count and last used
 	if credential_obj != nil {
-		err = ps.updateCredentialSignCount(credentialID, credential_obj.Authenticator.SignCount)
+		err = ps.updateCredentialSignCount(ctx, credentialID, credential_obj.Authenticator.SignCount)
 		if err != nil {
 			log.Printf("WARNING: Failed to update credential usage: %v", err)
 		}

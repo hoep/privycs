@@ -200,7 +200,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		Description:   fmt.Sprintf("Site-to-Site: %s", req.LinkName),
 	}
 
-	ifaceIDA, err := h.deployInterface(agentA, configA)
+	ifaceIDA, err := h.deployInterface(ctx, agentA, configA)
 	if err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to deploy interface on Site A: %v", err))
 		return
@@ -222,7 +222,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 		Description:   fmt.Sprintf("Site-to-Site: %s", req.LinkName),
 	}
 
-	ifaceIDB, err := h.deployInterface(agentB, configB)
+	ifaceIDB, err := h.deployInterface(ctx, agentB, configB)
 	if err != nil {
 		updateStatus("error", fmt.Sprintf("Failed to deploy interface on Site B: %v", err))
 		return
@@ -342,9 +342,9 @@ func (h *SiteToSiteWizardHandler) generateKeysOnAgent(agent *AgentConnection) (s
 	return privKey, pubKey, nil
 }
 
-func (h *SiteToSiteWizardHandler) deployInterface(agent *AgentConnection, req InterfaceCreateRequest) (int, error) {
+func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *AgentConnection, req InterfaceCreateRequest) (int, error) {
 	// Build WireGuard config with role/mode awareness
-	configContent, err := h.gateway.buildWireGuardConfigWithRoleMode(req)
+	configContent, err := h.gateway.buildWireGuardConfigWithRoleMode(ctx, req)
 	if err != nil {
 		return 0, fmt.Errorf("config generation failed: %w", err)
 	}

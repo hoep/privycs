@@ -71,7 +71,7 @@ func (g *Gateway) handleGetLatestSiteGatewayLatency(w http.ResponseWriter, r *ht
 		return
 	}
 
-	summaries, err := g.latencyRepo.GetLatestByAgent(agentID)
+	summaries, err := g.latencyRepo.GetLatestByAgent(r.Context(), agentID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get latest latency for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve site gateway latency", nil)
@@ -216,7 +216,7 @@ func (g *Gateway) handleGetServerHealthRanking(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	rankings, err := g.latencyRepo.GetServerHealthRanking(agentID)
+	rankings, err := g.latencyRepo.GetServerHealthRanking(r.Context(), agentID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get server health ranking for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve server health ranking", nil)
@@ -262,7 +262,7 @@ func (g *Gateway) handleGetAllAgentsHealthRanking(w http.ResponseWriter, r *http
 		return
 	}
 
-	rankings, err := g.latencyRepo.GetAllAgentsHealthRanking()
+	rankings, err := g.latencyRepo.GetAllAgentsHealthRanking(r.Context())
 	if err != nil {
 		log.Printf("[ERROR] Failed to get all agents health ranking: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve all agents health ranking", nil)

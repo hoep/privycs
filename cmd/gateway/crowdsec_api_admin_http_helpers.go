@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -119,9 +120,9 @@ func generateDecisionID(ipAddress net.IP, decisionType string) string {
 }
 
 // storeDecision stores decision in database
-func storeDecision(g *Gateway, agentID string, decision *CrowdSecDecision) error {
+func storeDecision(ctx context.Context, g *Gateway, agentID string, decision *CrowdSecDecision) error {
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
-	if err := repo.CreateDecision(decision); err != nil {
+	if err := repo.CreateDecision(ctx, decision); err != nil {
 		log.Printf("ERROR: Failed to create manual block for agent %s: %v", agentID, err)
 		return err
 	}
@@ -139,7 +140,7 @@ func broadcastDecisionUpdates(g *Gateway, decision *CrowdSecDecision) {
 
 // syncManualBanToAllAgents replicates a manual ban to all other connected agents
 // Returns the list of agent IDs where the ban was synced
-func (g *Gateway) syncManualBanToAllAgents(sourceAgentID string, ipAddress net.IP, req CrowdSecDecisionRequest, username string, banConfig *banDurationConfig) []string {
+func (g *Gateway) syncManualBanToAllAgents(ctx context.Context, sourceAgentID string, ipAddress net.IP, req CrowdSecDecisionRequest, username string, banConfig *banDurationConfig) []string {
 	g.agentsMutex.RLock()
 	agentIDs := make([]string, 0, len(g.agents))
 	for id := range g.agents {
@@ -158,7 +159,7 @@ func (g *Gateway) syncManualBanToAllAgents(sourceAgentID string, ipAddress net.I
 
 	for _, targetAgentID := range agentIDs {
 		// Check if already banned on this agent
-		existing, err := repo.GetDecisionByIP(targetAgentID, ipAddress)
+		existing, err := repo.GetDecisionByIP(ctx, targetAgentID, ipAddress)
 		if err != nil {
 			log.Printf("[BAN-SYNC] Failed to check existing ban on %s: %v", targetAgentID, err)
 			continue
@@ -171,7 +172,7 @@ func (g *Gateway) syncManualBanToAllAgents(sourceAgentID string, ipAddress net.I
 
 		// Create decision for this agent
 		decision := createDecision(targetAgentID, ipAddress, req, username, banConfig)
-		if err := storeDecision(g, targetAgentID, decision); err != nil {
+		if err := storeDecision(ctx, g, targetAgentID, decision); err != nil {
 			log.Printf("[BAN-SYNC] Failed to store ban on %s: %v", targetAgentID, err)
 			continue
 		}
@@ -190,7 +191,7 @@ func (g *Gateway) syncManualBanToAllAgents(sourceAgentID string, ipAddress net.I
 }
 
 // syncManualUnbanToAllAgents removes a manual ban from all other agents
-func (g *Gateway) syncManualUnbanToAllAgents(sourceAgentID string, ipAddress net.IP, ipStr string) {
+func (g *Gateway) syncManualUnbanToAllAgents(ctx context.Context, sourceAgentID string, ipAddress net.IP, ipStr string) {
 	g.agentsMutex.RLock()
 	agentIDs := make([]string, 0, len(g.agents))
 	for id := range g.agents {
@@ -202,7 +203,7 @@ func (g *Gateway) syncManualUnbanToAllAgents(sourceAgentID string, ipAddress net
 
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	for _, targetAgentID := range agentIDs {
-		if err := repo.DeleteDecision(targetAgentID, ipAddress); err != nil {
+		if err := repo.DeleteDecision(ctx, targetAgentID, ipAddress); err != nil {
 			log.Printf("[BAN-SYNC] Failed to delete ban on %s: %v", targetAgentID, err)
 			continue
 		}

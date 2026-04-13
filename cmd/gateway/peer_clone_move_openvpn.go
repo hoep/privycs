@@ -34,7 +34,7 @@ func (g *Gateway) processOneOpenVPNClient(
 	mode string,
 ) PeerCloneMoveResult {
 	// 1. Load source client
-	src, err := g.loadOpenVPNClient(db, clientID)
+	src, err := g.loadOpenVPNClient(ctx, db, clientID)
 	if err != nil {
 		return PeerCloneMoveResult{SourcePeerID: clientID, Status: "error", Error: fmt.Sprintf("load client: %v", err)}
 	}
@@ -157,9 +157,9 @@ func (g *Gateway) processOneOpenVPNClient(
 	return result
 }
 
-func (g *Gateway) loadOpenVPNClient(db *sql.DB, clientID int) (*openvpnClientSource, error) {
+func (g *Gateway) loadOpenVPNClient(ctx context.Context, db *sql.DB, clientID int) (*openvpnClientSource, error) {
 	src := &openvpnClientSource{}
-	err := db.QueryRowContext(context.Background(), `
+	err := db.QueryRowContext(ctx, `
 		SELECT c.id, c.client_name, c.interface_id, i.interface_name, i.agent_id,
 			COALESCE(c.certificate_cn, ''), COALESCE(c.certificate_pem, ''),
 			COALESCE(c.private_key_encrypted, ''),

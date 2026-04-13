@@ -272,7 +272,7 @@ func (g *Gateway) HandleSelectExit(w http.ResponseWriter, r *http.Request) {
 				vip6 = connVIPv6.String
 			}
 			logger.Info("IPSec connection %d is already connected (vip=%s), triggering routing setup now", req.ClientPeerID, vip)
-			go g.processIPSecAutoRouting(context.Background(), connAgentID, req.ClientPeerID, vip, vip6, connInterfaceName)
+			go g.processIPSecAutoRouting(r.Context(), connAgentID, req.ClientPeerID, vip, vip6, connInterfaceName)
 		}
 
 	} else if clientProtocol == "openvpn" {

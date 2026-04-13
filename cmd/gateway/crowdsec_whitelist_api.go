@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -30,7 +31,7 @@ func (g *Gateway) handleGetWhitelistEntries(w http.ResponseWriter, r *http.Reque
 	agentID := vars["agent_id"]
 
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
-	entries, err := repo.GetAllEntries(agentID)
+	entries, err := repo.GetAllEntries(r.Context(), agentID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get whitelist entries for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
@@ -93,7 +94,7 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 
 	// Store in database
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
-	if err := repo.CreateEntry(entry); err != nil {
+	if err := repo.CreateEntry(r.Context(), entry); err != nil {
 		log.Printf("[ERROR] Failed to create whitelist entry for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create whitelist entry", nil)
 		return
@@ -105,7 +106,7 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 	g.broadcastWhitelistUpdate(agentID, "created", entry)
 
 	// DIRECT SendCommandToAgent call - EXACT manual ban pattern
-	sendWhitelistSyncCommand(g, agentID)
+	sendWhitelistSyncCommand(r.Context(), g, agentID)
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")
@@ -162,7 +163,7 @@ func (g *Gateway) handleUpdateWhitelistEntry(w http.ResponseWriter, r *http.Requ
 		IsActive:      true,
 	}
 
-	if err := repo.UpdateEntry(entry); err != nil {
+	if err := repo.UpdateEntry(r.Context(), entry); err != nil {
 		log.Printf("[ERROR] Failed to update whitelist entry %d for agent %s: %v", entryID, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update whitelist entry", nil)
 		return
@@ -174,7 +175,7 @@ func (g *Gateway) handleUpdateWhitelistEntry(w http.ResponseWriter, r *http.Requ
 	g.broadcastWhitelistUpdate(agentID, "updated", entry)
 
 	// DIRECT SendCommandToAgent call - EXACT manual ban pattern
-	sendWhitelistSyncCommand(g, agentID)
+	sendWhitelistSyncCommand(r.Context(), g, agentID)
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")
@@ -199,7 +200,7 @@ func (g *Gateway) handleDeleteWhitelistEntry(w http.ResponseWriter, r *http.Requ
 
 	// Delete from database
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
-	if err := repo.DeleteEntryByID(entryID, agentID); err != nil {
+	if err := repo.DeleteEntryByID(r.Context(), entryID, agentID); err != nil {
 		log.Printf("[ERROR] Failed to delete whitelist entry %d for agent %s: %v", entryID, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete whitelist entry", nil)
 		return
@@ -211,7 +212,7 @@ func (g *Gateway) handleDeleteWhitelistEntry(w http.ResponseWriter, r *http.Requ
 	g.broadcastWhitelistUpdate(agentID, "deleted", nil)
 
 	// DIRECT SendCommandToAgent call - EXACT manual ban pattern
-	sendWhitelistSyncCommand(g, agentID)
+	sendWhitelistSyncCommand(r.Context(), g, agentID)
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")
@@ -227,7 +228,7 @@ func (g *Gateway) handleTriggerWhitelistSync(w http.ResponseWriter, r *http.Requ
 	agentID := vars["agent_id"]
 
 	// DIRECT SendCommandToAgent call - EXACT manual ban pattern
-	sendWhitelistSyncCommand(g, agentID)
+	sendWhitelistSyncCommand(r.Context(), g, agentID)
 
 	// Broadcast sync event to frontend
 	g.broadcastWhitelistUpdate(agentID, "synced", nil)
@@ -246,7 +247,7 @@ func (g *Gateway) handleTriggerWhitelistSync(w http.ResponseWriter, r *http.Requ
 // sendWhitelistSyncCommand sends whitelist sync command to agent
 // Uses EXACT same pattern as sendBlockCommandToAgent in manual ban
 // NEW: Supports System Agent Detection - local file operations for system agents
-func sendWhitelistSyncCommand(g *Gateway, agentID string) {
+func sendWhitelistSyncCommand(ctx context.Context, g *Gateway, agentID string) {
 	// NEW: System Agent Detection - handle local vs remote agents differently
 	if g.systemAgentManager != nil && g.systemAgentManager.IsLocalAgent(agentID) {
 		// LOCAL SYSTEM AGENT: Direct file operation (no WebSocket)
@@ -266,7 +267,7 @@ func sendWhitelistSyncCommand(g *Gateway, agentID string) {
 
 	// Get all active entries for this agent
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
-	entries, err := repo.GetAllEntries(agentID)
+	entries, err := repo.GetAllEntries(ctx, agentID)
 	if err != nil {
 		log.Printf("[ERROR] Failed to get whitelist entries for sync: %v", err)
 		return

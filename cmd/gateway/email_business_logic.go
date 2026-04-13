@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"time"
 )
@@ -20,54 +21,54 @@ func NewEmailBusinessLogic(emailService *EmailService) *EmailBusinessLogic {
 }
 
 // GetSMTPConfigurations retrieves all SMTP configurations
-func (ebl *EmailBusinessLogic) GetSMTPConfigurations() ([]*SMTPConfiguration, error) {
-	return ebl.emailService.GetSMTPConfigurations()
+func (ebl *EmailBusinessLogic) GetSMTPConfigurations(ctx context.Context) ([]*SMTPConfiguration, error) {
+	return ebl.emailService.GetSMTPConfigurations(ctx)
 }
 
 // GetSMTPConfiguration retrieves specific SMTP configuration
-func (ebl *EmailBusinessLogic) GetSMTPConfiguration(configID string) (*SMTPConfiguration, error) {
-	return ebl.emailService.GetSMTPConfiguration(configID)
+func (ebl *EmailBusinessLogic) GetSMTPConfiguration(ctx context.Context, configID string) (*SMTPConfiguration, error) {
+	return ebl.emailService.GetSMTPConfiguration(ctx, configID)
 }
 
 // CreateSMTPConfiguration creates new SMTP configuration
-func (ebl *EmailBusinessLogic) CreateSMTPConfiguration(config *SMTPConfiguration, userID string) error {
+func (ebl *EmailBusinessLogic) CreateSMTPConfiguration(ctx context.Context, config *SMTPConfiguration, userID string) error {
 	// Validate configuration
 	if err := validateSMTPConfiguration(config, false); err != nil {
 		return err
 	}
 
-	return ebl.emailService.CreateSMTPConfiguration(config, userID)
+	return ebl.emailService.CreateSMTPConfiguration(ctx, config, userID)
 }
 
 // UpdateSMTPConfiguration updates existing SMTP configuration
-func (ebl *EmailBusinessLogic) UpdateSMTPConfiguration(configID string, updates *SMTPConfiguration, userID string) error {
+func (ebl *EmailBusinessLogic) UpdateSMTPConfiguration(ctx context.Context, configID string, updates *SMTPConfiguration, userID string) error {
 	// Validate updates
 	if err := validateSMTPConfiguration(updates, true); err != nil {
 		return err
 	}
 
-	return ebl.emailService.UpdateSMTPConfiguration(configID, updates, userID)
+	return ebl.emailService.UpdateSMTPConfiguration(ctx, configID, updates, userID)
 }
 
 // DeleteSMTPConfiguration deletes SMTP configuration
-func (ebl *EmailBusinessLogic) DeleteSMTPConfiguration(configID string) error {
-	return ebl.emailService.DeleteSMTPConfiguration(configID)
+func (ebl *EmailBusinessLogic) DeleteSMTPConfiguration(ctx context.Context, configID string) error {
+	return ebl.emailService.DeleteSMTPConfiguration(ctx, configID)
 }
 
 // TestSMTPConfiguration tests SMTP configuration
-func (ebl *EmailBusinessLogic) TestSMTPConfiguration(configID string) error {
-	return ebl.emailService.TestSMTPConfiguration(configID)
+func (ebl *EmailBusinessLogic) TestSMTPConfiguration(ctx context.Context, configID string) error {
+	return ebl.emailService.TestSMTPConfiguration(ctx, configID)
 }
 
 // SendTestEmail sends test email using specific configuration
-func (ebl *EmailBusinessLogic) SendTestEmail(configID string, req *TestEmailRequest) error {
+func (ebl *EmailBusinessLogic) SendTestEmail(ctx context.Context, configID string, req *TestEmailRequest) error {
 	// Validate request
 	if err := validateTestEmailRequest(req); err != nil {
 		return err
 	}
 
 	// Get SMTP configuration
-	smtpConfig, err := ebl.emailService.GetSMTPConfiguration(configID)
+	smtpConfig, err := ebl.emailService.GetSMTPConfiguration(ctx, configID)
 	if err != nil {
 		return err
 	}
@@ -90,19 +91,19 @@ func (ebl *EmailBusinessLogic) SendTestEmail(configID string, req *TestEmailRequ
 }
 
 // GetEmailTemplates retrieves email templates
-func (ebl *EmailBusinessLogic) GetEmailTemplates(category string) ([]*EmailTemplate, error) {
-	return ebl.emailService.GetEmailTemplates(category)
+func (ebl *EmailBusinessLogic) GetEmailTemplates(ctx context.Context, category string) ([]*EmailTemplate, error) {
+	return ebl.emailService.GetEmailTemplates(ctx, category)
 }
 
 // SendEmailFromTemplate sends email using template
-func (ebl *EmailBusinessLogic) SendEmailFromTemplate(req *TemplateEmailRequest, userID string) (*EmailQueueItem, error) {
+func (ebl *EmailBusinessLogic) SendEmailFromTemplate(ctx context.Context, req *TemplateEmailRequest, userID string) (*EmailQueueItem, error) {
 	// Validate request
 	if err := validateTemplateEmailRequest(req); err != nil {
 		return nil, err
 	}
 
 	// Render email from template
-	email, err := ebl.emailService.RenderEmailTemplate(req.TemplateKey, req.Variables)
+	email, err := ebl.emailService.RenderEmailTemplate(ctx, req.TemplateKey, req.Variables)
 	if err != nil {
 		return nil, err
 	}
@@ -122,10 +123,10 @@ func (ebl *EmailBusinessLogic) SendEmailFromTemplate(req *TemplateEmailRequest, 
 }
 
 // SendEmailImmediately sends email immediately with SMTP config resolution
-func (ebl *EmailBusinessLogic) SendEmailImmediately(email *EmailQueueItem) error {
+func (ebl *EmailBusinessLogic) SendEmailImmediately(ctx context.Context, email *EmailQueueItem) error {
 	// Get SMTP configuration if not specified
 	if email.SMTPConfigID == "" {
-		configs, err := ebl.emailService.GetSMTPConfigurations()
+		configs, err := ebl.emailService.GetSMTPConfigurations(ctx)
 		if err != nil {
 			return fmt.Errorf("failed to get SMTP configurations: %w", err)
 		}
@@ -157,7 +158,7 @@ func (ebl *EmailBusinessLogic) SendEmailImmediately(email *EmailQueueItem) error
 	}
 
 	// Get SMTP configuration with credentials
-	smtpConfig, err := ebl.emailService.GetSMTPConfiguration(email.SMTPConfigID)
+	smtpConfig, err := ebl.emailService.GetSMTPConfiguration(ctx, email.SMTPConfigID)
 	if err != nil {
 		return fmt.Errorf("failed to get SMTP configuration: %w", err)
 	}
@@ -167,8 +168,8 @@ func (ebl *EmailBusinessLogic) SendEmailImmediately(email *EmailQueueItem) error
 }
 
 // GetActiveEmailConfig gets active email configuration for frontend
-func (ebl *EmailBusinessLogic) GetActiveEmailConfig() (*SMTPConfiguration, error) {
-	configs, err := ebl.emailService.GetSMTPConfigurations()
+func (ebl *EmailBusinessLogic) GetActiveEmailConfig(ctx context.Context) (*SMTPConfiguration, error) {
+	configs, err := ebl.emailService.GetSMTPConfigurations(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -195,7 +196,7 @@ func (ebl *EmailBusinessLogic) GetActiveEmailConfig() (*SMTPConfiguration, error
 }
 
 // SaveFrontendEmailConfig saves email configuration from frontend
-func (ebl *EmailBusinessLogic) SaveFrontendEmailConfig(config *FrontendEmailConfig, userID string) error {
+func (ebl *EmailBusinessLogic) SaveFrontendEmailConfig(ctx context.Context, config *FrontendEmailConfig, userID string) error {
 	// Validate configuration
 	if err := validateFrontendEmailConfig(config); err != nil {
 		return err
@@ -205,7 +206,7 @@ func (ebl *EmailBusinessLogic) SaveFrontendEmailConfig(config *FrontendEmailConf
 	securityType := convertEncryptionType(config.Encryption)
 
 	// Get existing configurations
-	configs, err := ebl.emailService.GetSMTPConfigurations()
+	configs, err := ebl.emailService.GetSMTPConfigurations(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get SMTP configurations: %w", err)
 	}
@@ -238,7 +239,7 @@ func (ebl *EmailBusinessLogic) SaveFrontendEmailConfig(config *FrontendEmailConf
 			updates.Password = config.Password
 		}
 
-		return ebl.emailService.UpdateSMTPConfiguration(targetConfig.ID, &updates, userID)
+		return ebl.emailService.UpdateSMTPConfiguration(ctx, targetConfig.ID, &updates, userID)
 	} else {
 		// Create new configuration
 		newConfig := SMTPConfiguration{
@@ -261,7 +262,7 @@ func (ebl *EmailBusinessLogic) SaveFrontendEmailConfig(config *FrontendEmailConf
 			TestMode:          false,
 		}
 
-		return ebl.emailService.CreateSMTPConfiguration(&newConfig, userID)
+		return ebl.emailService.CreateSMTPConfiguration(ctx, &newConfig, userID)
 	}
 }
 

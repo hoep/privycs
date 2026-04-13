@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"net/http"
@@ -25,7 +24,7 @@ type AggregationConfig struct {
 
 // GetAggregationConfig returns the active aggregation configuration
 func (gw *Gateway) GetAggregationConfig(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	db := gw.dbManager.GetDB()
 
 	query := `
@@ -107,7 +106,7 @@ func (gw *Gateway) UpdateAggregationConfig(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	ctx := context.Background()
+	ctx := r.Context()
 	db := gw.dbManager.GetDB()
 
 	// Start transaction
@@ -180,7 +179,7 @@ func (gw *Gateway) UpdateAggregationConfig(w http.ResponseWriter, r *http.Reques
 
 // GetAggregationConfigHistory returns the configuration change history
 func (gw *Gateway) GetAggregationConfigHistory(w http.ResponseWriter, r *http.Request) {
-	ctx := context.Background()
+	ctx := r.Context()
 	db := gw.dbManager.GetDB()
 
 	query := `

@@ -13,7 +13,7 @@ import (
 )
 
 // GetSMTPConfigurations retrieves all SMTP configurations
-func (s *EmailService) GetSMTPConfigurations() ([]*SMTPConfiguration, error) {
+func (s *EmailService) GetSMTPConfigurations(ctx context.Context) ([]*SMTPConfiguration, error) {
 	db := s.connectionPool.GetDB()
 
 	query := `
@@ -27,7 +27,7 @@ func (s *EmailService) GetSMTPConfigurations() ([]*SMTPConfiguration, error) {
 		ORDER BY is_default DESC, name
 	`
 
-	rows, err := db.QueryContext(context.Background(), query)
+	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query SMTP configurations: %w", err)
 	}
@@ -81,7 +81,7 @@ func (s *EmailService) GetSMTPConfigurations() ([]*SMTPConfiguration, error) {
 }
 
 // GetSMTPConfiguration retrieves a specific SMTP configuration
-func (s *EmailService) GetSMTPConfiguration(configID string) (*SMTPConfiguration, error) {
+func (s *EmailService) GetSMTPConfiguration(ctx context.Context, configID string) (*SMTPConfiguration, error) {
 	db := s.connectionPool.GetDB()
 
 	query := `
@@ -101,7 +101,7 @@ func (s *EmailService) GetSMTPConfiguration(configID string) (*SMTPConfiguration
 	var lastTestedAt sql.NullTime
 	var testStatus sql.NullString
 
-	err := db.QueryRowContext(context.Background(), query, configID).Scan(
+	err := db.QueryRowContext(ctx, query, configID).Scan(
 		&config.ID, &config.Name, &config.SMTPHost, &config.SMTPPort,
 		&config.SecurityType, &config.Username, &passwordEncrypted,
 		&encryptionKeyID, &config.FromEmail, &config.FromName,
@@ -144,7 +144,7 @@ func (s *EmailService) GetSMTPConfiguration(configID string) (*SMTPConfiguration
 }
 
 // CreateSMTPConfiguration creates a new SMTP configuration
-func (s *EmailService) CreateSMTPConfiguration(config *SMTPConfiguration, createdByUserID string) error {
+func (s *EmailService) CreateSMTPConfiguration(ctx context.Context, config *SMTPConfiguration, createdByUserID string) error {
 	if config.Name == "" || config.SMTPHost == "" || config.FromEmail == "" {
 		return fmt.Errorf("name, smtp_host, and from_email are required")
 	}
@@ -202,7 +202,7 @@ func (s *EmailService) CreateSMTPConfiguration(config *SMTPConfiguration, create
 		)
 	`
 
-	_, err := db.ExecContext(context.Background(), query,
+	_, err := db.ExecContext(ctx, query,
 		config.ID, config.Name, config.SMTPHost, config.SMTPPort,
 		config.SecurityType, config.Username, encryptedPassword, keyID,
 		config.FromEmail, config.FromName, config.ReplyToEmail,
@@ -221,7 +221,7 @@ func (s *EmailService) CreateSMTPConfiguration(config *SMTPConfiguration, create
 }
 
 // UpdateSMTPConfiguration updates an existing SMTP configuration
-func (s *EmailService) UpdateSMTPConfiguration(configID string, updates *SMTPConfiguration, updatedByUserID string) error {
+func (s *EmailService) UpdateSMTPConfiguration(ctx context.Context, configID string, updates *SMTPConfiguration, updatedByUserID string) error {
 	// For now, store password as plain text (TODO: implement proper encryption)
 	var encryptedPassword, keyID string
 	if updates.Password != "" {
@@ -278,7 +278,7 @@ func (s *EmailService) UpdateSMTPConfiguration(configID string, updates *SMTPCon
 		}
 	}
 
-	result, err := db.ExecContext(context.Background(), query, args...)
+	result, err := db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to update SMTP configuration: %w", err)
 	}
@@ -297,12 +297,12 @@ func (s *EmailService) UpdateSMTPConfiguration(configID string, updates *SMTPCon
 }
 
 // DeleteSMTPConfiguration deletes an SMTP configuration
-func (s *EmailService) DeleteSMTPConfiguration(configID string) error {
+func (s *EmailService) DeleteSMTPConfiguration(ctx context.Context, configID string) error {
 	db := s.connectionPool.GetDB()
 
 	// Check if configuration is in use
 	var queueCount int
-	err := db.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM email_queue WHERE smtp_config_id = $1 AND status IN ('pending', 'sending')", configID).Scan(&queueCount)
+	err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM email_queue WHERE smtp_config_id = $1 AND status IN ('pending', 'sending')", configID).Scan(&queueCount)
 	if err != nil {
 		return fmt.Errorf("failed to check SMTP configuration usage: %w", err)
 	}
@@ -312,7 +312,7 @@ func (s *EmailService) DeleteSMTPConfiguration(configID string) error {
 	}
 
 	// Delete configuration
-	result, err := db.ExecContext(context.Background(), "DELETE FROM smtp_configurations WHERE id = $1", configID)
+	result, err := db.ExecContext(ctx, "DELETE FROM smtp_configurations WHERE id = $1", configID)
 	if err != nil {
 		return fmt.Errorf("failed to delete SMTP configuration: %w", err)
 	}
@@ -331,8 +331,8 @@ func (s *EmailService) DeleteSMTPConfiguration(configID string) error {
 }
 
 // TestSMTPConfiguration tests SMTP configuration
-func (s *EmailService) TestSMTPConfiguration(configID string) error {
-	config, err := s.GetSMTPConfiguration(configID)
+func (s *EmailService) TestSMTPConfiguration(ctx context.Context, configID string) error {
+	config, err := s.GetSMTPConfiguration(ctx, configID)
 	if err != nil {
 		return fmt.Errorf("failed to get SMTP configuration: %w", err)
 	}
@@ -352,7 +352,7 @@ func (s *EmailService) TestSMTPConfiguration(configID string) error {
 		testErrorMessage = ""
 	}
 
-	_, updateErr := db.ExecContext(context.Background(),
+	_, updateErr := db.ExecContext(ctx,
 		"UPDATE smtp_configurations SET last_tested_at = $1, test_status = $2, test_error_message = $3 WHERE id = $4",
 		time.Now(), testStatus, testErrorMessage, configID,
 	)

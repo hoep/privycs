@@ -122,7 +122,7 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 
 	go func() {
 		// Use active backup location (local or remote mount)
-		backupDir := h.getActiveBackupDir()
+		backupDir := h.getActiveBackupDir(r.Context())
 
 		// Ensure backup directory exists
 		if err := os.MkdirAll(backupDir, 0750); err != nil {
@@ -231,10 +231,10 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 }
 
 // getActiveBackupDir returns the current backup location from DB or default
-func (h *GatewayBackupHandler) getActiveBackupDir() string {
+func (h *GatewayBackupHandler) getActiveBackupDir(ctx context.Context) string {
 	db := h.gateway.connectionPool.GetDB()
 	var loc string
-	err := db.QueryRowContext(context.Background(), "SELECT COALESCE(backup_location, '/var/backups/privycs') FROM server_settings WHERE id = 1").Scan(&loc)
+	err := db.QueryRowContext(ctx, "SELECT COALESCE(backup_location, '/var/backups/privycs') FROM server_settings WHERE id = 1").Scan(&loc)
 	if err != nil || loc == "" {
 		return gatewayBackupDir
 	}
@@ -242,8 +242,8 @@ func (h *GatewayBackupHandler) getActiveBackupDir() string {
 }
 
 // findGatewayBackupFile searches both active and local dirs for a gateway backup
-func (h *GatewayBackupHandler) findGatewayBackupFile(name string) string {
-	activeDir := h.getActiveBackupDir()
+func (h *GatewayBackupHandler) findGatewayBackupFile(ctx context.Context, name string) string {
+	activeDir := h.getActiveBackupDir(ctx)
 	path := filepath.Join(activeDir, name)
 	if _, err := os.Stat(path); err == nil {
 		return path
@@ -259,7 +259,7 @@ func (h *GatewayBackupHandler) findGatewayBackupFile(name string) string {
 
 // HandleListGatewayBackups returns a list of available gateway backups.
 func (h *GatewayBackupHandler) HandleListGatewayBackups(w http.ResponseWriter, r *http.Request) {
-	activeDir := h.getActiveBackupDir()
+	activeDir := h.getActiveBackupDir(r.Context())
 
 	// Scan both local and remote (if different)
 	dirs := []struct {
@@ -337,7 +337,7 @@ func (h *GatewayBackupHandler) HandleDownloadGatewayBackup(w http.ResponseWriter
 		return
 	}
 
-	backupPath := h.findGatewayBackupFile(name)
+	backupPath := h.findGatewayBackupFile(r.Context(), name)
 	if backupPath == "" {
 		respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
 		return
@@ -366,7 +366,7 @@ func (h *GatewayBackupHandler) HandleDeleteGatewayBackup(w http.ResponseWriter, 
 		return
 	}
 
-	backupPath := h.findGatewayBackupFile(name)
+	backupPath := h.findGatewayBackupFile(r.Context(), name)
 	if backupPath == "" {
 		respondWithError(w, http.StatusNotFound, "Backup file not found", nil)
 		return

@@ -38,7 +38,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("[DEBUG] Activity API: range=%s, timeFilter=%s, limit=%d", timeRange, timeFilter, limit)
 
-	events, err := g.queryActivityEvents(timeFilter, limit)
+	events, err := g.queryActivityEvents(r.Context(), timeFilter, limit)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to query activity events", nil)
 		return
@@ -78,9 +78,9 @@ func calculateActivityTimeFilter(timeRange string) string {
 }
 
 // queryActivityEvents queries and scans activity events from database
-func (g *Gateway) queryActivityEvents(timeFilter string, limit int) ([]ActivityEvent, error) {
+func (g *Gateway) queryActivityEvents(ctx context.Context, timeFilter string, limit int) ([]ActivityEvent, error) {
 	query := buildActivityQuery(timeFilter)
-	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query, limit)
+	rows, err := g.dbManager.GetDB().QueryContext(ctx, query, limit)
 	if err != nil {
 		return nil, err
 	}

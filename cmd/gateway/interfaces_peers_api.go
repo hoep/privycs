@@ -197,7 +197,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 		// Activate namespace in background to not block the response
 		go func() {
-			activateCtx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+			activateCtx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
 			defer cancel()
 
 			nsManager := NewOverlayNamespaceManager(capturedGateway.dbManager.GetDB, capturedGateway)

@@ -326,19 +326,18 @@ func (g *Gateway) cleanupNamespacesViaAgent(ctx context.Context, db interface{},
 		}
 
 		// Also delete any ghost overlay interface entries from database (cleanup for old entries)
-		g.cleanupOverlayInterface(info.PeerName)
+		g.cleanupOverlayInterface(ctx, info.PeerName)
 	}
 }
 
 // cleanupOverlayInterface removes overlay interface entries from the database
 // These are created when VPN exit points are activated and should be deleted when the peer is deleted
-func (g *Gateway) cleanupOverlayInterface(peerName string) {
+func (g *Gateway) cleanupOverlayInterface(ctx context.Context, peerName string) {
 	db := g.dbManager.GetDB()
 	if db == nil {
 		return
 	}
 
-	ctx := context.Background()
 	result, err := db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE interface_name = $1 AND interface_role = 'overlay'`, peerName)
 	if err != nil {
 		log.Printf("[BULK] Failed to delete overlay interface %s: %v", peerName, err)

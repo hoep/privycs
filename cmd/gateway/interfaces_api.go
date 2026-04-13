@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -435,7 +434,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Build WireGuard config content with Role+Mode awareness
-	configContent, err := g.buildWireGuardConfigWithRoleMode(req)
+	configContent, err := g.buildWireGuardConfigWithRoleMode(r.Context(), req)
 	if err != nil {
 		log.Printf("ERROR: Failed to build WireGuard config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate interface configuration", err)
@@ -574,7 +573,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 						RoutingPolicy:       routingPolicy,
 					}
 
-					if err := g.AutoCreateShieldProviderLink(context.Background(), linkConfig); err != nil {
+					if err := g.AutoCreateShieldProviderLink(r.Context(), linkConfig); err != nil {
 						log.Printf("WARN: Failed to auto-create Shield-Provider Link for WireGuard %s: %v", interfaceName, err)
 					} else {
 						log.Printf("INFO: Auto-created Shield-Provider Link for WireGuard overlay_clients %s -> provider %d", interfaceName, *providerID)

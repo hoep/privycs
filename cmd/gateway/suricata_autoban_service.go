@@ -371,7 +371,7 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 	}
 
 	// Step 8: Insert decision into database
-	if err := s.crowdsecRepo.CreateDecision(decision); err != nil {
+	if err := s.crowdsecRepo.CreateDecision(ctx, decision); err != nil {
 		return 0, fmt.Errorf("failed to create crowdsec decision: %w", err)
 	}
 

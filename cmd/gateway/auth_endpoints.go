@@ -46,7 +46,7 @@ func (ae *AuthEndpoints) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	userAgent := r.UserAgent()
 
 	// Attempt login
-	loginResp, err := ae.gateway.AuthLogin(loginReq, clientIP, userAgent)
+	loginResp, err := ae.gateway.AuthLogin(r.Context(), loginReq, clientIP, userAgent)
 	if err != nil {
 		log.Printf("Login error for %s: %v", loginReq.Email, err)
 		ae.sendUnauthorized(w, "Authentication failed")
@@ -118,7 +118,7 @@ func (ae *AuthEndpoints) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	userAgent := r.UserAgent()
 
 	// Perform logout
-	err := ae.gateway.AuthLogout(sessionID, claims.UserID, claims.Email, clientIP, userAgent)
+	err := ae.gateway.AuthLogout(r.Context(), sessionID, claims.UserID, claims.Email, clientIP, userAgent)
 	if err != nil {
 		log.Printf("Logout error for user %s: %v", claims.Email, err)
 		ae.sendInternalError(w, "Logout failed")
@@ -175,7 +175,7 @@ func (ae *AuthEndpoints) HandleRefreshToken(w http.ResponseWriter, r *http.Reque
 	userAgent := r.UserAgent()
 
 	// Refresh token
-	loginResp, err := ae.gateway.AuthRefreshToken(refreshReq.RefreshToken, clientIP, userAgent)
+	loginResp, err := ae.gateway.AuthRefreshToken(r.Context(), refreshReq.RefreshToken, clientIP, userAgent)
 	if err != nil {
 		log.Printf("Token refresh error: %v", err)
 		ae.sendUnauthorized(w, "Invalid refresh token")
@@ -223,7 +223,7 @@ func (ae *AuthEndpoints) HandleChangePassword(w http.ResponseWriter, r *http.Req
 	userAgent := r.UserAgent()
 
 	// Change password
-	err := ae.gateway.AuthChangePassword(claims.UserID, changeReq, clientIP, userAgent)
+	err := ae.gateway.AuthChangePassword(r.Context(), claims.UserID, changeReq, clientIP, userAgent)
 	if err != nil {
 		log.Printf("Password change error for user %s: %v", claims.Email, err)
 		ae.sendBadRequest(w, "Password change failed: "+err.Error())
@@ -262,7 +262,7 @@ func (ae *AuthEndpoints) HandleUserProfile(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	user, err := authService.GetUserByID(claims.UserID)
+	user, err := authService.GetUserByID(r.Context(), claims.UserID)
 	if err != nil {
 		ae.sendInternalError(w, "Failed to retrieve user profile")
 		return
@@ -370,7 +370,7 @@ func (ae *AuthEndpoints) HandleMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := authService.GetUserByID(claims.UserID)
+	user, err := authService.GetUserByID(r.Context(), claims.UserID)
 	if err != nil {
 		log.Printf("Failed to get user %s for /me endpoint: %v", claims.UserID, err)
 		ae.sendInternalError(w, "Failed to retrieve user information")

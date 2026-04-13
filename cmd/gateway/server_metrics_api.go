@@ -211,7 +211,7 @@ func (h *ServerMetricsAPIHandler) HandleServerMetricsCleanup(w http.ResponseWrit
 		return
 	}
 
-	deletedCount, err := h.gateway.dbManager.serverMetricsRepository.CleanupOldMetrics(retentionDays)
+	deletedCount, err := h.gateway.dbManager.serverMetricsRepository.CleanupOldMetrics(r.Context(), retentionDays)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Failed to cleanup metrics", err)
 		return

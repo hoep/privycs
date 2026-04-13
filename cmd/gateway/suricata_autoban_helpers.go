@@ -40,7 +40,7 @@ import (
 //   - isWhitelisted: true if IP is whitelisted
 //   - error: If database query fails
 func (s *SuricataAutoBanService) CheckWhitelist(ctx context.Context, agentID, ipAddress string) (bool, error) {
-	entries, err := s.whitelistRepo.GetActiveEntries(agentID)
+	entries, err := s.whitelistRepo.GetActiveEntries(ctx, agentID)
 	if err != nil {
 		return false, fmt.Errorf("failed to get whitelist entries: %w", err)
 	}
@@ -94,7 +94,7 @@ func (s *SuricataAutoBanService) CheckExistingBan(ctx context.Context, agentID, 
 	}
 
 	// Query CrowdSec repository for active decision
-	decision, err := s.crowdsecRepo.GetDecisionByIP(agentID, ip)
+	decision, err := s.crowdsecRepo.GetDecisionByIP(context.Background(), agentID, ip)
 	if err != nil {
 		return false, fmt.Errorf("failed to query existing decisions: %w", err)
 	}

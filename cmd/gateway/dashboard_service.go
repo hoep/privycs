@@ -9,7 +9,7 @@ import (
 )
 
 // GetDashboardStats returns dashboard statistics
-func (g *Gateway) GetDashboardStats() map[string]interface{} {
+func (g *Gateway) GetDashboardStats(ctx context.Context) map[string]interface{} {
 	g.agentsMutex.RLock()
 	activeAgents := len(g.agents)
 	g.agentsMutex.RUnlock()
@@ -30,9 +30,9 @@ func (g *Gateway) GetDashboardStats() map[string]interface{} {
 }
 
 // GetServerList returns list of production servers from DB (includes offline agents)
-func (g *Gateway) GetServerList() []map[string]interface{} {
+func (g *Gateway) GetServerList(ctx context.Context) []map[string]interface{} {
 	// Get all configured agents from database
-	configuredAgents := g.getConfiguredAgentsFromDB()
+	configuredAgents := g.getConfiguredAgentsFromDB(ctx)
 
 	// Enrich with real-time connection status and health data
 	productionAgents := make([]map[string]interface{}, 0)
@@ -43,7 +43,7 @@ func (g *Gateway) GetServerList() []map[string]interface{} {
 
 			// Add health status from database
 			if agentID, ok := agent["id"].(string); ok {
-				healthStatus := g.getAgentHealthStatus(agentID)
+				healthStatus := g.getAgentHealthStatus(ctx, agentID)
 				if healthStatus != nil {
 					agent["health"] = healthStatus
 				}
@@ -56,7 +56,7 @@ func (g *Gateway) GetServerList() []map[string]interface{} {
 }
 
 // getConfiguredAgentsFromDB retrieves all configured agents from database
-func (g *Gateway) getConfiguredAgentsFromDB() []map[string]interface{} {
+func (g *Gateway) getConfiguredAgentsFromDB(ctx context.Context) []map[string]interface{} {
 	if g.dbManager == nil {
 		log.Printf("[WARNING] Database not available, falling back to connected agents only")
 		return g.GetConnectedAgents()
@@ -72,7 +72,7 @@ func (g *Gateway) getConfiguredAgentsFromDB() []map[string]interface{} {
 		ORDER BY agent_id
 	`
 
-	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query)
+	rows, err := g.dbManager.GetDB().QueryContext(ctx, query)
 	if err != nil {
 		log.Printf("[ERROR] Failed to query configured agents: %v", err)
 		return g.GetConnectedAgents()
@@ -166,7 +166,7 @@ func (g *Gateway) enrichWithConnectionStatus(agent map[string]interface{}) {
 }
 
 // getAgentHealthStatus retrieves latest health status for an agent from database
-func (g *Gateway) getAgentHealthStatus(agentID string) map[string]interface{} {
+func (g *Gateway) getAgentHealthStatus(ctx context.Context, agentID string) map[string]interface{} {
 	if g.dbManager == nil {
 		return nil
 	}
@@ -186,7 +186,7 @@ func (g *Gateway) getAgentHealthStatus(agentID string) map[string]interface{} {
 	var unhealthyServices pq.StringArray
 	var timestamp interface{}
 
-	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query, agentID).Scan(
+	err := g.dbManager.GetDB().QueryRowContext(ctx, query, agentID).Scan(
 		&healthyServices,
 		&totalServices,
 		&healthPercentage,
@@ -211,7 +211,7 @@ func (g *Gateway) getAgentHealthStatus(agentID string) map[string]interface{} {
 }
 
 // GetNetworkInterfaces returns network interfaces with peers
-func (g *Gateway) GetNetworkInterfaces() []map[string]interface{} {
+func (g *Gateway) GetNetworkInterfaces(ctx context.Context) []map[string]interface{} {
 	if g.dbManager == nil {
 		log.Printf("Database not available for interfaces query")
 		return []map[string]interface{}{}
@@ -262,7 +262,7 @@ func (g *Gateway) GetNetworkInterfaces() []map[string]interface{} {
 		ORDER BY wi.id
 	`
 
-	rows, err := db.QueryContext(context.Background(), query)
+	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
 		log.Printf("Failed to query interfaces: %v", err)
 		return []map[string]interface{}{}

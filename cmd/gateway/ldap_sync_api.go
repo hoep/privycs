@@ -168,7 +168,7 @@ func (g *Gateway) HandleUpdateLDAPConfig(w http.ResponseWriter, r *http.Request)
 
 // HandleTestLDAPConnection tests the LDAP connection with current settings
 func (g *Gateway) HandleTestLDAPConnection(w http.ResponseWriter, r *http.Request) {
-	userCount, err := testLDAPConnection(g)
+	userCount, err := testLDAPConnection(r.Context(), g)
 	if err != nil {
 		respondWithJSON(w, http.StatusOK, map[string]interface{}{
 			"success":    false,
@@ -203,7 +203,7 @@ func (g *Gateway) HandleTriggerLDAPSync(w http.ResponseWriter, r *http.Request) 
 	db.ExecContext(r.Context(), `UPDATE ldap_configurations SET sync_running = true, updated_at = NOW() WHERE id = 1`)
 
 	go func() {
-		result, err := syncUsers(g)
+		result, err := syncUsers(r.Context(), g)
 		if err != nil {
 			log.Printf("[LDAP] Manual sync failed: %v", err)
 		} else {

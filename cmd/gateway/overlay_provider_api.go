@@ -292,7 +292,7 @@ func (h *OverlayProviderAPIHandler) HandleActivateProvider(w http.ResponseWriter
 	}
 
 	// Send WebSocket command to agent to switch overlay endpoint
-	if err := h.sendOverlaySwitchCommand(result); err != nil {
+	if err := h.sendOverlaySwitchCommand(r.Context(), result); err != nil {
 		logger.Warning("Failed to send overlay switch command to agent: %v", err)
 		// Don't fail the request - provider is activated in DB
 	}
@@ -356,10 +356,11 @@ func (h *OverlayProviderAPIHandler) HandleDeleteProvider(w http.ResponseWriter, 
 
 // sendOverlaySwitchCommand sends WebSocket command to agent
 func (h *OverlayProviderAPIHandler) sendOverlaySwitchCommand(
+	ctx context.Context,
 	config *use_cases.ActivateResponse,
 ) error {
 	// Get agent for interface
-	agent := h.getAgentForInterface(config.InterfaceID)
+	agent := h.getAgentForInterface(ctx, config.InterfaceID)
 	if agent == nil {
 		logger.Error("agent not found for interface %d", config.InterfaceID)
 		return fmt.Errorf("agent not found for interface %d", config.InterfaceID)
@@ -389,10 +390,10 @@ func (h *OverlayProviderAPIHandler) sendOverlaySwitchCommand(
 }
 
 // getAgentForInterface retrieves agent connection for interface
-func (h *OverlayProviderAPIHandler) getAgentForInterface(interfaceID int) *AgentConnection {
+func (h *OverlayProviderAPIHandler) getAgentForInterface(ctx context.Context, interfaceID int) *AgentConnection {
 	// Query interface to get agent_id
 	var agentID string
-	err := h.getDB().QueryRowContext(context.Background(),
+	err := h.getDB().QueryRowContext(ctx,
 		"SELECT agent_id FROM wireguard_interfaces WHERE id = $1",
 		interfaceID,
 	).Scan(&agentID)
@@ -556,7 +557,7 @@ func (h *OverlayProviderAPIHandler) HandleSelectBestEndpoint(w http.ResponseWrit
 		PersistentKeepalive: 25,
 	}
 
-	if err := h.sendOverlaySwitchCommand(activateResp); err != nil {
+	if err := h.sendOverlaySwitchCommand(r.Context(), activateResp); err != nil {
 		logger.Warning("Failed to send overlay switch command to agent: %v", err)
 	}
 

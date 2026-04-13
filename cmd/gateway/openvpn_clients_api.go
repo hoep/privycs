@@ -431,7 +431,7 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		ccdData["interface_role"] = iface.InterfaceRole
 		// Fetch excluded networks for client-side local routing (net_gateway)
 		routingMgr := NewOverlayClientRoutingManager(g)
-		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(context.Background(), createdClientID, "excluded")
+		excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(r.Context(), createdClientID, "excluded")
 		if exclErr == nil && len(excludedNets) > 0 {
 			var cidrs []string
 			for _, n := range excludedNets {
@@ -608,7 +608,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			// Always send iroutes (even if empty) so agent can clear them
 			ccdData["iroutes"] = strings.Join(dbReq.IRoute, ",")
 			// Send interface DNS servers
-			resolvedCCDUpdateDNS := g.resolveOpenVPNPushDNS(context.Background(), iface.PushDNS, iface.AgentID)
+			resolvedCCDUpdateDNS := g.resolveOpenVPNPushDNS(r.Context(), iface.PushDNS, iface.AgentID)
 			if len(resolvedCCDUpdateDNS) > 0 {
 				ccdData["push_dns"] = strings.Join(resolvedCCDUpdateDNS, ",")
 			}
@@ -626,7 +626,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			ccdData["interface_role"] = iface.InterfaceRole
 			// Fetch excluded networks for client-side local routing (net_gateway)
 			routingMgr := NewOverlayClientRoutingManager(g)
-			excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(context.Background(), existingClientID, "excluded")
+			excludedNets, exclErr := routingMgr.GetPeerBypassNetworks(r.Context(), existingClientID, "excluded")
 			if exclErr == nil && len(excludedNets) > 0 {
 				var cidrs []string
 				for _, n := range excludedNets {
@@ -655,7 +655,7 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if len(dbReq.PushRoutes) > 0 {
 		clientID := id // capture for goroutine
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 			defer cancel()
 			log.Printf("INFO: Triggering Shield bypass network update for OpenVPN client %d", clientID)
 			g.TriggerShieldBypassNetworkUpdateForClient(ctx, clientID, "openvpn")

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -102,7 +103,7 @@ func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessa
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
 
 	// Get existing DB entries for this agent
-	dbEntries, err := repo.GetAllEntries(fileUpdate.AgentID)
+	dbEntries, err := repo.GetAllEntries(context.Background(), fileUpdate.AgentID)
 	if err != nil {
 		return fmt.Errorf("failed to get DB entries: %w", err)
 	}
@@ -123,7 +124,7 @@ func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessa
 			// Entry exists in DB - update source to 'manual' if needed
 			if dbEntry.Source == nil || *dbEntry.Source != "manual" {
 				source := "manual"
-				if err := repo.UpdateEntrySource(dbEntry.ID, source); err != nil {
+				if err := repo.UpdateEntrySource(context.Background(), dbEntry.ID, source); err != nil {
 					logger.Warning("Failed to update entry source: %v", err)
 				}
 			}
@@ -141,7 +142,7 @@ func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessa
 		// Policy: Keep DB entries but mark as source='gateway' (they were added via UI)
 		// They won't be written to file unless explicitly synced again
 		source := "gateway"
-		if err := repo.UpdateEntrySource(dbEntry.ID, source); err != nil {
+		if err := repo.UpdateEntrySource(context.Background(), dbEntry.ID, source); err != nil {
 			logger.Warning("Failed to update entry source for removed file entry: %v", err)
 		}
 	}
@@ -162,7 +163,7 @@ func (g *Gateway) mergeWhitelistFileEntries(fileUpdate *WhitelistFileUpdateMessa
 			SyncStatus:    stringPtr("synced"),
 		}
 
-		if err := repo.CreateEntry(entry); err != nil {
+		if err := repo.CreateEntry(context.Background(), entry); err != nil {
 			logger.Warning("Failed to create entry from file: %v", err)
 			continue
 		}
