@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'self-service-config-download',
+    title: 'Zero-Touch VPN Setup: How the Desktop Client Downloads Its Own Configs',
+    date: '2026-04-13',
+    category: 'Product',
+    readTime: '12 min',
+    excerpt: 'No more emailing config files with private keys inside. The Privycs desktop client authenticates with an API key, lists available VPN configs from the gateway, and downloads them with full secrets over TLS. One key, all protocols, all devices.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'desktop-vpn-client',
     title: 'One App, Three Protocols: The Privycs Desktop VPN Client for Windows, macOS, and Linux',
     date: '2026-04-11',
