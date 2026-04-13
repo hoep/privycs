@@ -58,6 +58,24 @@ func (g *Gateway) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 		req.Scopes = []string{"read"}
 	}
 
+	// Determine target user: admin can create keys for other users
+	targetUserID := claims.UserID
+	if req.UserID != "" && req.UserID != claims.UserID {
+		if claims.Role != "admin" {
+			respondWithError(w, http.StatusForbidden, "Only admin users can create API keys for other users", nil)
+			return
+		}
+		// Verify target user exists
+		db := g.connectionPool.GetDB()
+		var exists bool
+		err := db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1 AND is_active = true)`, req.UserID).Scan(&exists)
+		if err != nil || !exists {
+			respondWithError(w, http.StatusBadRequest, "Target user not found or inactive", nil)
+			return
+		}
+		targetUserID = req.UserID
+	}
+
 	// Calculate expiry
 	var expiresAt *time.Time
 	if req.ExpiresInDays != nil && *req.ExpiresInDays > 0 {
@@ -75,14 +93,14 @@ func (g *Gateway) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 
 	// Store in database
 	db := g.connectionPool.GetDB()
-	apiKey, err := createAPIKey(r.Context(), db, claims.UserID, req.Name, prefix, keyHash, req.Scopes, expiresAt)
+	apiKey, err := createAPIKey(r.Context(), db, targetUserID, req.Name, prefix, keyHash, req.Scopes, expiresAt)
 	if err != nil {
-		logger.Info("[APIKeys] Failed to create API key for user %s: %v", claims.UserID, err)
+		logger.Info("[APIKeys] Failed to create API key for user %s: %v", targetUserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create API key", nil)
 		return
 	}
 
-	logger.Info("[APIKeys] API key created: id=%s prefix=%s user=%s name=%s", apiKey.ID, prefix, claims.UserID, req.Name)
+	logger.Info("[APIKeys] API key created: id=%s prefix=%s user=%s name=%s (by %s)", apiKey.ID, prefix, targetUserID, req.Name, claims.Email)
 
 	// Return response with full key (only time the full key is shown)
 	response := APIKeyCreateResponse{

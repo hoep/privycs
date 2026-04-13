@@ -58,8 +58,9 @@ curl -s -X POST "YOUR_API_URL/api/v1/auth/api-keys" \
 | name | string | Human-readable key name (required) |
 | scopes | string[] | Permissions: `read`, `write`, `admin` (default: `["read"]`) |
 | expires_in_days | int | Days until expiration (optional, null = never) |
+| user_id | string | Admin only: create key for another user (UUID) |
 
-Only admin users can create keys with `admin` scope.
+Only admin users can create keys with `admin` scope. Admin users can create keys for other users by passing `user_id`. The target user must exist and be active.
 
 ### List API Keys
 

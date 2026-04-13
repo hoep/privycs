@@ -4,7 +4,25 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.94 (2026-04-13) -- Current Release
+## v0.8.1.99 (2026-04-13) -- Current Release
+
+### Feature: API Keys Management Tab (Access Control)
+- New "API Keys" tab under `/access-control/api-keys` with full CRUD for managing API keys across all users. Implemented as standalone `ApiKeysTab.vue` component following the existing AccessControlView tab architecture.
+- Four stat cards: Total API Keys, Active Keys (non-revoked/non-expired), Total Requests (aggregated usage), Users With Keys (distinct users with active keys). Cards follow the existing stat card pattern with color-coded bottom bars and icon backgrounds.
+- Keys list shows: key name, prefix (`pvcs_xxx...`), scope badges (read=green, write=yellow, admin=red), revoked badge, user email, request count, last used, expiry, creation date. All timestamps displayed as relative time.
+- Create Key modal with HeadlessUI components: User dropdown (Listbox with all active users sorted alphabetically), key name input, scope checkboxes (read/write/admin), expiration dropdown (Never, 30d, 90d, 180d, 1y, 2y).
+- Newly created key displayed in success banner with copy-to-clipboard button. Key shown only once after creation.
+- Revoke button with confirmation dialog. Soft-delete (revoked_at timestamp).
+- Admin can create API keys for any user via `user_id` parameter in `POST /api/v1/auth/api-keys`. Non-admin users can only create keys for themselves. Target user existence verified before creation.
+- Backend `listAllAPIKeys()` now JOINs with users table to include `user_email` in the response for the admin key list.
+- JSON field `key_prefix` (renamed from `prefix`) for consistent naming with frontend expectations.
+
+### Feature: Desktop Client Import Button Fix
+- Renamed "Import & Connect" button to "Import Config" in AddConnectionView. No auto-connect behavior on import.
+
+---
+
+## v0.8.1.94 (2026-04-13)
 
 ### Feature: User Self-Service Config API (API Key Authentication)
 - New endpoint `GET /api/v1/connect/my-configs` returns all VPN configurations belonging to the authenticated user. Lists WireGuard peers (with stored private key), OpenVPN clients (non-revoked), and IPSec connections. Returns peer name, protocol, interface, agent, VPN IP, and status for each config.

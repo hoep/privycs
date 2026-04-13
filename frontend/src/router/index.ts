@@ -613,7 +613,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/access-control/network-access'
   },
   {
-    path: '/access-control/:tab(network-access|firewall-rules|access-topology|device-posture|traffic-flows)',
+    path: '/access-control/:tab(network-access|firewall-rules|access-topology|device-posture|traffic-flows|api-keys)',
     name: 'AccessControl',
     component: () => import('@/views/AccessControlView.vue'),
     meta: {

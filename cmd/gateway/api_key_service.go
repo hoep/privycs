@@ -17,8 +17,9 @@ import (
 type APIKey struct {
 	ID           string     `json:"id"`
 	UserID       string     `json:"user_id,omitempty"`
+	UserEmail    string     `json:"user_email,omitempty"`
 	Name         string     `json:"name"`
-	KeyPrefix    string     `json:"prefix"`
+	KeyPrefix    string     `json:"key_prefix"`
 	Scopes       []string   `json:"scopes"`
 	LastUsedAt   *time.Time `json:"last_used_at"`
 	RequestCount int        `json:"request_count"`
@@ -33,6 +34,7 @@ type APIKeyCreateRequest struct {
 	Name          string   `json:"name"`
 	Scopes        []string `json:"scopes"`
 	ExpiresInDays *int     `json:"expires_in_days"`
+	UserID        string   `json:"user_id,omitempty"` // Admin only: create key for another user
 }
 
 // APIKeyCreateResponse includes the full key (only returned on creation)
@@ -168,12 +170,14 @@ func listAPIKeysByUser(ctx context.Context, db *sql.DB, userID string) ([]*APIKe
 	return keys, nil
 }
 
-// listAllAPIKeys returns all API keys for admin view (never returns hash)
+// listAllAPIKeys returns all API keys for admin view with user email (never returns hash)
 func listAllAPIKeys(ctx context.Context, db *sql.DB) ([]*APIKey, error) {
 	query := `
-		SELECT id, user_id, name, key_prefix, scopes, last_used_at, request_count, expires_at, revoked_at, created_at, updated_at
-		FROM api_keys
-		ORDER BY created_at DESC
+		SELECT ak.id, ak.user_id, COALESCE(u.email, ''), ak.name, ak.key_prefix, ak.scopes,
+		       ak.last_used_at, ak.request_count, ak.expires_at, ak.revoked_at, ak.created_at, ak.updated_at
+		FROM api_keys ak
+		LEFT JOIN users u ON ak.user_id = u.id
+		ORDER BY ak.created_at DESC
 	`
 
 	rows, err := db.QueryContext(ctx, query)
@@ -186,7 +190,7 @@ func listAllAPIKeys(ctx context.Context, db *sql.DB) ([]*APIKey, error) {
 	for rows.Next() {
 		k := &APIKey{}
 		if err := rows.Scan(
-			&k.ID, &k.UserID, &k.Name, &k.KeyPrefix, pq.Array(&k.Scopes),
+			&k.ID, &k.UserID, &k.UserEmail, &k.Name, &k.KeyPrefix, pq.Array(&k.Scopes),
 			&k.LastUsedAt, &k.RequestCount, &k.ExpiresAt, &k.RevokedAt, &k.CreatedAt, &k.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan API key row: %w", err)

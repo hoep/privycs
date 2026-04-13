@@ -85,6 +85,11 @@
         <div v-show="activeTab === 'traffic-flows'">
           <TrafficFlowsTab />
         </div>
+
+        <!-- API Keys Tab -->
+        <div v-show="activeTab === 'api-keys'">
+          <ApiKeysTab />
+        </div>
       </template>
     </div>
   </div>
@@ -101,18 +106,20 @@ import {
   FireIcon,
   MapIcon,
   DevicePhoneMobileIcon,
-  ArrowsRightLeftIcon
+  ArrowsRightLeftIcon,
+  KeyIcon
 } from '@heroicons/vue/24/outline'
 import NetworkAccessMatrix from '@/components/access/NetworkAccessMatrix.vue'
 import FirewallRulesView from '@/components/access/FirewallRulesView.vue'
 import AccessTopologyView from '@/components/access/AccessTopologyView.vue'
 import DevicePostureTab from '@/components/access/DevicePostureTab.vue'
 import TrafficFlowsTab from '@/components/access/TrafficFlowsTab.vue'
+import ApiKeysTab from '@/components/access/ApiKeysTab.vue'
 
 // Active tab (URL-synced via child route path)
 const route = useRoute()
 const router = useRouter()
-const aclTabs = ['network-access', 'firewall-rules', 'access-topology', 'device-posture', 'traffic-flows']
+const aclTabs = ['network-access', 'firewall-rules', 'access-topology', 'device-posture', 'traffic-flows', 'api-keys']
 const getTabFromPath = () => {
   const segment = route.path.split('/').filter(Boolean).pop() || ''
   return aclTabs.includes(segment) ? segment : 'network-access'
@@ -135,7 +142,8 @@ const accessTabs = computed(() => [
   { id: 'firewall-rules', name: 'Firewall Rules', icon: FireIcon },
   { id: 'access-topology', name: 'Access Topology', icon: MapIcon },
   { id: 'device-posture', name: 'Device Posture', icon: DevicePhoneMobileIcon },
-  { id: 'traffic-flows', name: 'Traffic Flows', icon: ArrowsRightLeftIcon }
+  { id: 'traffic-flows', name: 'Traffic Flows', icon: ArrowsRightLeftIcon },
+  { id: 'api-keys', name: 'API Keys', icon: KeyIcon }
 ])
 
 // Refresh all data
