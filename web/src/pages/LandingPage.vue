@@ -489,7 +489,7 @@ const stats = [
         <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div class="flex items-center gap-2">
             <img src="/privycs.png" alt="Privycs" class="w-6 h-6 rounded" />
-            <span class="text-sm text-text-secondary">Privycs -- Secure. Private. Simple.</span>
+            <span class="text-sm text-text-secondary">Privycs eU -- Secure. Private. Simple.</span>
           </div>
           <div class="flex items-center gap-6 text-sm text-text-tertiary">
             <router-link to="/docs/overview" class="hover:text-primary-600 transition-colors">Admin Guide</router-link>
@@ -497,6 +497,11 @@ const stats = [
             <router-link to="/docs/api-authentication" class="hover:text-primary-600 transition-colors">API Reference</router-link>
             <router-link to="/docs/competitive-analysis" class="hover:text-primary-600 transition-colors">Compare</router-link>
           </div>
+        </div>
+        <div class="flex items-center justify-center gap-6 mt-4 pt-4 border-t border-border text-xs text-text-tertiary">
+          <router-link to="/docs/impressum" class="hover:text-primary-600 transition-colors">Impressum</router-link>
+          <router-link to="/docs/datenschutz" class="hover:text-primary-600 transition-colors">Datenschutz</router-link>
+          <span>&copy; {{ new Date().getFullYear() }} Privycs eU</span>
         </div>
       </div>
     </footer>

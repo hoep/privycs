@@ -75,6 +75,13 @@ export const adminNav = [
             { slug: 'competitive-analysis', title: 'Competitive Analysis', file: 'competitive-analysis.md' },
         ]
     },
+    {
+        title: 'Legal',
+        items: [
+            { slug: 'impressum', title: 'Impressum', file: 'impressum.md' },
+            { slug: 'datenschutz', title: 'Datenschutz', file: 'datenschutz.md' },
+        ]
+    },
 ]
 
 export const techNav = [

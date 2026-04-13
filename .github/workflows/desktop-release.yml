@@ -336,25 +336,38 @@ jobs:
             sleep 10
           done
 
-          # Download each desktop artifact from previous release and upload to new
+          # Download all desktop artifacts from previous release at once
           mkdir -p /tmp/desktop-artifacts
-          for asset in privycs-vpn-linux-amd64 privycs-vpn-linux-amd64.sha256 \
-                       privycs-vpn-darwin-amd64.zip privycs-vpn-darwin-amd64.zip.sha256 \
-                       privycs-vpn-darwin-arm64.zip privycs-vpn-darwin-arm64.zip.sha256 \
-                       privycs-vpn-windows-amd64.exe privycs-vpn-windows-amd64.exe.sha256 \
-                       privycs-vpn-windows-amd64-setup.exe privycs-vpn-windows-amd64-setup.exe.sha256 \
-                       privycs-vpn-linux-amd64.deb privycs-vpn-linux-amd64.deb.sha256 \
-                       privycs-vpn-darwin-amd64.dmg privycs-vpn-darwin-amd64.dmg.sha256 \
-                       privycs-vpn-darwin-arm64.dmg privycs-vpn-darwin-arm64.dmg.sha256; do
-            echo "Copying $asset..."
-            gh release download "$PREV_TAG" --pattern "$asset" --dir /tmp/desktop-artifacts --clobber 2>/dev/null || true
-            if [ -f "/tmp/desktop-artifacts/$asset" ]; then
-              gh release upload "$RELEASE_TAG" "/tmp/desktop-artifacts/$asset" --clobber
-              echo "  Uploaded $asset"
+          echo "Downloading all desktop artifacts from $PREV_TAG..."
+          gh release download "$PREV_TAG" --dir /tmp/desktop-artifacts --clobber \
+            --pattern "privycs-vpn-*" 2>/dev/null || true
+
+          DOWNLOADED=$(ls /tmp/desktop-artifacts/privycs-vpn-* 2>/dev/null | wc -l)
+          echo "Downloaded $DOWNLOADED artifacts from $PREV_TAG"
+          ls -la /tmp/desktop-artifacts/ 2>/dev/null || true
+
+          # Upload all downloaded artifacts to the new release
+          UPLOADED=0
+          FAILED=0
+          for file in /tmp/desktop-artifacts/privycs-vpn-*; do
+            [ -f "$file" ] || continue
+            asset=$(basename "$file")
+            echo "Uploading $asset..."
+            if gh release upload "$RELEASE_TAG" "$file" --clobber 2>&1; then
+              echo "  OK"
+              UPLOADED=$((UPLOADED + 1))
             else
-              echo "  Skipped $asset (not found in $PREV_TAG)"
+              echo "  Failed (non-fatal)"
+              FAILED=$((FAILED + 1))
             fi
           done
+
+          echo "Copy complete: $UPLOADED uploaded, $FAILED failed out of $DOWNLOADED downloaded"
+          # Only fail if we downloaded artifacts but could not upload any
+          if [ "$UPLOADED" -eq 0 ] && [ "$DOWNLOADED" -gt 0 ]; then
+            echo "ERROR: Downloaded $DOWNLOADED artifacts but uploaded none"
+            exit 1
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

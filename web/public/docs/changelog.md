@@ -4,7 +4,28 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.91 (2026-04-13) -- Current Release
+## v0.8.1.92 (2026-04-13) -- Current Release
+
+### Legal Compliance: Impressum, Datenschutzerklaerung, DSGVO
+- Added Impressum page (`/docs/impressum`) compliant with Austrian ECG SS 5 and MedienG SS 25. Contains business name (Privycs eU), address, contact, business purpose, liability disclaimer, and EU online dispute resolution link. UID and Firmenbuchnummer placeholders marked for manual completion.
+- Added Datenschutzerklaerung (`/docs/datenschutz`) compliant with DSGVO Art. 13/14. Documents: server logfiles (30-day retention), localStorage usage (theme preference only, no cookies), no tracking/analytics, no third-party services, Privycs platform data processing, data subject rights (Art. 15-21), complaint right with Austrian DSB, and security measures (TLS 1.3, Hetzner ISO 27001).
+- Added Legal section to documentation sidebar navigation in `docs.js`.
+- Added footer links to Impressum and Datenschutz on the landing page with copyright notice.
+
+### DSGVO Fix: Google Fonts Self-Hosting
+- Removed external Google Fonts loading from `index.html`. Previously, every page visit sent the user's IP address to Google servers (fonts.googleapis.com, fonts.gstatic.com) without consent -- a DSGVO violation per EuGH ruling on Google Fonts (LG Muenchen I, Az. 3 O 17493/20).
+- Downloaded Inter (weights 300-700) and Fira Code (weights 400-500) font files and now serve them locally from `/fonts/`. Zero external requests to third-party servers.
+- Updated Datenschutzerklaerung to reflect that no external services are used.
+
+### Fix: Desktop App Release Workflow (copy-previous job)
+- Fixed `copy-previous` job in `desktop-release.yml` that failed with "release not found" when copying desktop artifacts from a previous release. The per-asset download-and-upload loop had no error tolerance on the upload step -- a single GitHub API timeout or missing `.sha256` file aborted the entire job.
+- Replaced individual `gh release download --pattern "name"` calls with a single bulk download `gh release download --pattern "privycs-vpn-*"` that fetches all available artifacts at once.
+- Upload loop now counts successes and failures instead of aborting on first error. Job only fails if zero artifacts could be uploaded despite downloads being available.
+- Added download count logging and artifact listing for better CI debugging.
+
+---
+
+## v0.8.1.91 (2026-04-13)
 
 ### Fix: Shielded/Overlay Clients Internet Access Blocked by Default-Deny
 - The per-client catch-all DROP rule introduced in v0.8.1.89 blocked ALL traffic not matching an explicit ACCEPT, including internet-bound traffic routed through overlay exit namespaces. Shielded clients (wgShield1/wgShield2) lost all internet connectivity because their traffic to external destinations (e.g., 8.8.8.8) did not match any internal network CIDR in the access_control_matrix and was dropped before reaching the overlay tunnel.
