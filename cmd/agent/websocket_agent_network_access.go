@@ -155,6 +155,15 @@ func (w *WebSocketAgent) buildAccessRuleLines(rules []NetworkAccessRuleAgent, vp
 		}
 	}
 
+	// Allow overlay exit traffic: packets forwarded to veth pairs (v0-*) going into
+	// overlay namespaces must pass through. Access control governs internal network
+	// access, not internet exit routing through overlay providers.
+	// Uses iptables "+" wildcard to match all v0-* interfaces in a single rule.
+	if w.hasOverlayVethInterfaces() {
+		ruleLines = append(ruleLines,
+			fmt.Sprintf("-A %s -o v0-+ -j ACCEPT", privycsAccessChain))
+	}
+
 	// Per-client rules
 	hostSuffix := "/32"
 	if ipv6 {
@@ -375,6 +384,26 @@ func (w *WebSocketAgent) detectManagementIPv6s() []string {
 	}
 
 	return ips
+}
+
+// hasOverlayVethInterfaces returns true if any v0-* veth interfaces exist,
+// indicating overlay namespace routing is active on this agent.
+func (w *WebSocketAgent) hasOverlayVethInterfaces() bool {
+	cmd := execCommand("ip", "-o", "link", "show", "type", "veth")
+	output, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 {
+			ifName := strings.TrimRight(fields[1], ":")
+			if strings.HasPrefix(ifName, "v0-") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // flushConntrackForDeniedClients removes conntrack entries for VPN clients

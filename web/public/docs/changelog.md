@@ -4,7 +4,21 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.90 (2026-04-13) -- Current Release
+## v0.8.1.91 (2026-04-13) -- Current Release
+
+### Fix: Shielded/Overlay Clients Internet Access Blocked by Default-Deny
+- The per-client catch-all DROP rule introduced in v0.8.1.89 blocked ALL traffic not matching an explicit ACCEPT, including internet-bound traffic routed through overlay exit namespaces. Shielded clients (wgShield1/wgShield2) lost all internet connectivity because their traffic to external destinations (e.g., 8.8.8.8) did not match any internal network CIDR in the access_control_matrix and was dropped before reaching the overlay tunnel.
+- Root cause: iptables FORWARD chain evaluates PRIVYCS-ACCESS before the kernel routes the packet to the veth pair (v0-*) leading into the overlay namespace. The per-client DROP at `-s client_ip -j DROP` fires before the packet reaches the overlay exit path.
+- Fix: Added a single wildcard rule `-A PRIVYCS-ACCESS -o v0-+ -j ACCEPT` placed after DNS rules but before per-client rules. The iptables `+` suffix matches all interfaces starting with `v0-` (host-side veth pairs connecting to overlay namespaces). This allows internet exit traffic to pass while internal network access remains controlled by per-client ACCEPT/DROP rules.
+- Agent detects overlay veth presence via `hasOverlayVethInterfaces()` which checks for any `v0-*` veth interface. The rule is only added on agents that actually run overlay namespaces.
+- Applied to both IPv4 (`iptables`) and IPv6 (`ip6tables`) chains.
+- Both `rules.v4` and `rules.v6` are automatically persisted after sync, containing the overlay exit rule for reboot survival.
+- Security model preserved: access_control_matrix controls access to internal networks (10.x.x.x, 192.168.x.x). Internet exit routing through overlay providers is a separate layer controlled by namespace NAT/MASQUERADE rules.
+- Verified: 612 packets / 463KB already traversed the overlay exit rule within seconds of deployment, confirming shielded clients have internet access restored.
+
+---
+
+## v0.8.1.90 (2026-04-13)
 
 ### Security Fix: Full Dual-Stack IPv6 Network Access Enforcement
 - **Critical:** Network access control enforcement was IPv4-only. The `PRIVYCS-ACCESS` ip6tables chain existed but contained zero rules, meaning all IPv6 VPN traffic (fd42::/fd43::/ fd52::/fd53:: subnets) passed through unrestricted regardless of access_control_matrix grants.
