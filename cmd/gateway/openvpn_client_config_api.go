@@ -3,8 +3,8 @@ package main
 import (
 	"database/sql"
 	"encoding/base64"
+	"github.com/hoep/privycs/pkg/logger"
 	"image/png"
-	"log"
 	"net/http"
 	"strconv"
 
@@ -42,7 +42,7 @@ func (g *Gateway) HandleDownloadOpenVPNClientConfig(w http.ResponseWriter, r *ht
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get client %d: %v", id, err)
+		logger.Error("Failed to get client %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
@@ -55,7 +55,7 @@ func (g *Gateway) HandleDownloadOpenVPNClientConfig(w http.ResponseWriter, r *ht
 	// Generate complete configuration
 	config, err := configGen.GenerateClientConfig(r.Context(), id)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate config for client %d: %v", id, err)
+		logger.Error("Failed to generate config for client %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", err)
 		return
 	}
@@ -95,7 +95,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get client %d: %v", id, err)
+		logger.Error("Failed to get client %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
@@ -109,7 +109,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	configGen := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
 	config, err := configGen.GenerateClientConfig(r.Context(), id)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate config for QR code: %v", err)
+		logger.Error("Failed to generate config for QR code: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", nil)
 		return
 	}
@@ -132,7 +132,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	// Generate QR code using Binary encoding for arbitrary data
 	qrCode, err := qr.Encode(config, qr.L, qr.Unicode)
 	if err != nil {
-		log.Printf("ERROR: Failed to encode QR code: %v", err)
+		logger.Error("Failed to encode QR code: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate QR code", nil)
 		return
 	}
@@ -140,7 +140,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 	// Scale QR code to requested size
 	qrCode, err = barcode.Scale(qrCode, size, size)
 	if err != nil {
-		log.Printf("ERROR: Failed to scale QR code: %v", err)
+		logger.Error("Failed to scale QR code: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to scale QR code", nil)
 		return
 	}
@@ -150,7 +150,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Content-Disposition", "inline; filename=\""+client.ClientName+"_qr.png\"")
 		if err := png.Encode(w, qrCode); err != nil {
-			log.Printf("ERROR: Failed to encode PNG: %v", err)
+			logger.Error("Failed to encode PNG: %v", err)
 			return
 		}
 	} else {
@@ -158,7 +158,7 @@ func (g *Gateway) HandleGetOpenVPNClientQRCode(w http.ResponseWriter, r *http.Re
 		// First encode to PNG in memory
 		var buf = new(bytesBuffer)
 		if err := png.Encode(buf, qrCode); err != nil {
-			log.Printf("ERROR: Failed to encode PNG to buffer: %v", err)
+			logger.Error("Failed to encode PNG to buffer: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to generate QR code", nil)
 			return
 		}
@@ -203,7 +203,7 @@ func (g *Gateway) HandleGetUserOpenVPNConfig(w http.ResponseWriter, r *http.Requ
 	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	clients, err := repo.GetByUserID(r.Context(), userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get clients for user %s: %v", userID, err)
+		logger.Error("Failed to get clients for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client configurations", nil)
 		return
 	}
@@ -225,7 +225,7 @@ func (g *Gateway) HandleGetUserOpenVPNConfig(w http.ResponseWriter, r *http.Requ
 	for _, client := range clients {
 		iface, err := interfaceRepo.GetByID(r.Context(), client.InterfaceID)
 		if err != nil {
-			log.Printf("WARN: Failed to get interface %d for client %d: %v", client.InterfaceID, client.ID, err)
+			logger.Warning("Failed to get interface %d for client %d: %v", client.InterfaceID, client.ID, err)
 			continue
 		}
 
@@ -267,7 +267,7 @@ func (g *Gateway) HandleGetOpenVPNClientConfigMetadata(w http.ResponseWriter, r 
 	configGen := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
 	metadata, err := configGen.GetConfigMetadata(r.Context(), id)
 	if err != nil {
-		log.Printf("ERROR: Failed to get config metadata for client %d: %v", id, err)
+		logger.Error("Failed to get config metadata for client %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve configuration metadata", err)
 		return
 	}
@@ -292,7 +292,7 @@ func (g *Gateway) HandleRegenerateOpenVPNInterfaceConfigs(w http.ResponseWriter,
 	configGen := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
 	err = configGen.RegenerateAllClientConfigs(r.Context(), id)
 	if err != nil {
-		log.Printf("ERROR: Failed to regenerate configs for interface %d: %v", id, err)
+		logger.Error("Failed to regenerate configs for interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to regenerate configurations", err)
 		return
 	}
@@ -326,7 +326,7 @@ func (g *Gateway) HandlePreviewOpenVPNClientConfig(w http.ResponseWriter, r *htt
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get client %d: %v", id, err)
+		logger.Error("Failed to get client %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
@@ -339,7 +339,7 @@ func (g *Gateway) HandlePreviewOpenVPNClientConfig(w http.ResponseWriter, r *htt
 	configGen := NewOpenVPNConfigGenerator(g.dbManager.GetDB(), g.agentKeyManager)
 	config, err := configGen.GenerateClientConfig(r.Context(), id)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate config for client %d: %v", id, err)
+		logger.Error("Failed to generate config for client %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate configuration", err)
 		return
 	}

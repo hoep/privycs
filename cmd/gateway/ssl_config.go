@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -195,19 +195,19 @@ func loadPrivycsConfig() (*PrivycsConfig, error) {
 	// Try to load from file
 	// Validate path to prevent directory traversal
 	if err := security.ValidatePath(configPath); err != nil {
-		log.Printf("Config path validation failed for '%s', using defaults: %v", configPath, err)
+		logger.Info("Config path validation failed for '%s', using defaults: %v", configPath, err)
 		return defaultConfig, nil
 	}
 
 	data, err := os.ReadFile(configPath) // #nosec G304 -- path validated by security.ValidatePath above
 	if err != nil {
-		log.Printf("Config file not found at %s, using defaults with environment variables", configPath)
+		logger.Info("Config file not found at %s, using defaults with environment variables", configPath)
 		return defaultConfig, nil
 	}
 
 	var config PrivycsConfig
 	if err := json.Unmarshal(data, &config); err != nil {
-		log.Printf("Failed to parse config file, using defaults: %v", err)
+		logger.Info("Failed to parse config file, using defaults: %v", err)
 		return defaultConfig, nil
 	}
 
@@ -283,7 +283,7 @@ func (h *SSLAPIHandler) GetConfiguration(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err != nil {
-		log.Printf("Error fetching SSL configuration: %v", err)
+		logger.Info("Error fetching SSL configuration: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -349,7 +349,7 @@ func (h *SSLAPIHandler) GetDefaultConfiguration(w http.ResponseWriter, r *http.R
 			KeySize:         2048,
 		}
 	} else if err != nil {
-		log.Printf("Error fetching SSL configuration: %v", err)
+		logger.Info("Error fetching SSL configuration: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -376,7 +376,7 @@ func (h *SSLAPIHandler) discoverCertificateDomains() []string {
 	cmd := exec.Command("sudo", "ls", "-1", liveDir) // #nosec G204 -- liveDir from config
 	output, err := cmd.Output()
 	if err != nil {
-		log.Printf("WARN: Cannot list certificate directory %s: %v", liveDir, err)
+		logger.Warning("Cannot list certificate directory %s: %v", liveDir, err)
 		return []string{}
 	}
 
@@ -446,7 +446,7 @@ func (h *SSLAPIHandler) SaveConfiguration(w http.ResponseWriter, r *http.Request
 	).Scan(&id)
 
 	if err != nil {
-		log.Printf("Error saving SSL configuration: %v", err)
+		logger.Info("Error saving SSL configuration: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to save configuration", nil)
 		return
 	}

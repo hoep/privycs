@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/google/uuid"
@@ -33,13 +33,13 @@ func (g *Gateway) handleCommandAcknowledgment(agent *AgentConnection, msg Gatewa
 
 	commandIDStr, ok := data["command_id"].(string)
 	if !ok {
-		log.Printf("[ERROR] Missing command_id in command_ack from agent %s", agent.ID)
+		logger.Error("Missing command_id in command_ack from agent %s", agent.ID)
 		return
 	}
 
 	commandID, err := uuid.Parse(commandIDStr)
 	if err != nil {
-		log.Printf("[ERROR] Invalid command_id format in command_ack: %v", err)
+		logger.Error("Invalid command_id format in command_ack: %v", err)
 		return
 	}
 
@@ -48,11 +48,11 @@ func (g *Gateway) handleCommandAcknowledgment(agent *AgentConnection, msg Gatewa
 	defer cancel()
 
 	if err := g.commandTracker.AcknowledgeCommand(ctx, commandID); err != nil {
-		log.Printf("[ERROR] Failed to acknowledge command %s: %v", commandID, err)
+		logger.Error("Failed to acknowledge command %s: %v", commandID, err)
 		return
 	}
 
-	log.Printf("[Gateway] Command acknowledged: id=%s agent=%s", commandID, agent.ID)
+	logger.Info("[Gateway] Command acknowledged: id=%s agent=%s", commandID, agent.ID)
 }
 
 // handleCommandStart processes command execution start from agent
@@ -61,13 +61,13 @@ func (g *Gateway) handleCommandStart(agent *AgentConnection, msg GatewayMessage)
 
 	commandIDStr, ok := data["command_id"].(string)
 	if !ok {
-		log.Printf("[ERROR] Missing command_id in command_start from agent %s", agent.ID)
+		logger.Error("Missing command_id in command_start from agent %s", agent.ID)
 		return
 	}
 
 	commandID, err := uuid.Parse(commandIDStr)
 	if err != nil {
-		log.Printf("[ERROR] Invalid command_id format in command_start: %v", err)
+		logger.Error("Invalid command_id format in command_start: %v", err)
 		return
 	}
 
@@ -76,11 +76,11 @@ func (g *Gateway) handleCommandStart(agent *AgentConnection, msg GatewayMessage)
 	defer cancel()
 
 	if err := g.commandTracker.StartExecution(ctx, commandID); err != nil {
-		log.Printf("[ERROR] Failed to start command execution %s: %v", commandID, err)
+		logger.Error("Failed to start command execution %s: %v", commandID, err)
 		return
 	}
 
-	log.Printf("[Gateway] Command execution started: id=%s agent=%s", commandID, agent.ID)
+	logger.Info("[Gateway] Command execution started: id=%s agent=%s", commandID, agent.ID)
 }
 
 // handleCommandComplete processes command completion from agent
@@ -89,13 +89,13 @@ func (g *Gateway) handleCommandComplete(agent *AgentConnection, msg GatewayMessa
 
 	commandIDStr, ok := data["command_id"].(string)
 	if !ok {
-		log.Printf("[ERROR] Missing command_id in command_complete from agent %s", agent.ID)
+		logger.Error("Missing command_id in command_complete from agent %s", agent.ID)
 		return
 	}
 
 	commandID, err := uuid.Parse(commandIDStr)
 	if err != nil {
-		log.Printf("[ERROR] Invalid command_id format in command_complete: %v", err)
+		logger.Error("Invalid command_id format in command_complete: %v", err)
 		return
 	}
 
@@ -116,11 +116,11 @@ func (g *Gateway) handleCommandComplete(agent *AgentConnection, msg GatewayMessa
 	defer cancel()
 
 	if err := g.commandTracker.CompleteCommand(ctx, commandID, success, errorMsg, resultData); err != nil {
-		log.Printf("[ERROR] Failed to complete command %s: %v", commandID, err)
+		logger.Error("Failed to complete command %s: %v", commandID, err)
 		return
 	}
 
-	log.Printf("[Gateway] Command completed: id=%s agent=%s success=%v", commandID, agent.ID, success)
+	logger.Info("[Gateway] Command completed: id=%s agent=%s success=%v", commandID, agent.ID, success)
 
 	// Broadcast completion event to WebSocket subscribers
 	g.broadcastCommandCompletion(commandID, success, errorMsg, resultData)
@@ -144,13 +144,13 @@ func (g *Gateway) broadcastCommandCompletion(
 
 	eventJSON, err := json.Marshal(event)
 	if err != nil {
-		log.Printf("[ERROR] Failed to marshal command completion event: %v", err)
+		logger.Error("Failed to marshal command completion event: %v", err)
 		return
 	}
 
 	// Broadcast to all frontend subscribers
 	// Note: This requires WebSocket broadcast infrastructure for frontend
-	log.Printf("[Gateway] Broadcasting command completion: %s", string(eventJSON))
+	logger.Info("[Gateway] Broadcasting command completion: %s", string(eventJSON))
 }
 
 // broadcastToAgent sends message to specific agent via WebSocket
@@ -160,14 +160,14 @@ func (g *Gateway) broadcastToAgent(agentID string, message []byte) {
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		log.Printf("[ERROR] Agent %s not connected, cannot send message", agentID)
+		logger.Error("Agent %s not connected, cannot send message", agentID)
 		return
 	}
 
 	// Create Gateway message
 	var msgData map[string]interface{}
 	if err := json.Unmarshal(message, &msgData); err != nil {
-		log.Printf("[ERROR] Failed to unmarshal message for agent %s: %v", agentID, err)
+		logger.Error("Failed to unmarshal message for agent %s: %v", agentID, err)
 		return
 	}
 
@@ -180,8 +180,8 @@ func (g *Gateway) broadcastToAgent(agentID string, message []byte) {
 	// Send via command channel (non-blocking)
 	select {
 	case agent.commandChannel <- gatewayMsg:
-		log.Printf("[Gateway] Sent command to agent %s", agentID)
+		logger.Info("[Gateway] Sent command to agent %s", agentID)
 	default:
-		log.Printf("[ERROR] Agent %s command channel full, dropping message", agentID)
+		logger.Error("Agent %s command channel full, dropping message", agentID)
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
 )
@@ -247,11 +247,11 @@ func (as *AuthService) CreateSession(ctx context.Context, userID, sessionID, ses
 			WHERE user_settings.session_timeout IS NULL
 		`, userID, 30)
 		if err != nil {
-			log.Printf("Warning: Failed to create default settings for user %s: %v", userID, err)
+			logger.Warning("Failed to create default settings for user %s: %v", userID, err)
 		}
 		sessionTimeout = sql.NullInt32{Int32: 30, Valid: true}
 	} else if timeoutErr != nil {
-		log.Printf("Error: Failed to get session timeout for user %s: %v", userID, timeoutErr)
+		logger.Info("Error: Failed to get session timeout for user %s: %v", userID, timeoutErr)
 		// Use a minimal timeout for safety if database error
 		sessionTimeout = sql.NullInt32{Int32: 5, Valid: true}
 	}
@@ -376,7 +376,7 @@ func (as *AuthService) RefreshSession(ctx context.Context, refreshToken, ipAddre
 
 	// Revoke old session
 	if err := as.RevokeSession(ctx, sessionToken); err != nil {
-		log.Printf("Warning: Failed to revoke old session: %v", err)
+		logger.Warning("Failed to revoke old session: %v", err)
 	}
 
 	// Generate new tokens

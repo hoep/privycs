@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strconv"
@@ -31,7 +31,7 @@ func (g *Gateway) handleGetCrowdSecStatus(w http.ResponseWriter, r *http.Request
 	from := to.Add(-5 * time.Minute)
 	metrics, err := repo.GetMetricsHistory(r.Context(), agentID, from, to)
 	if err != nil {
-		log.Printf("ERROR: Failed to get CrowdSec metrics for agent %s: %v", agentID, err)
+		logger.Error("Failed to get CrowdSec metrics for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get metrics", nil)
 		return
 	}
@@ -39,7 +39,7 @@ func (g *Gateway) handleGetCrowdSecStatus(w http.ResponseWriter, r *http.Request
 	// Get statistics
 	stats, err := repo.GetStatistics(r.Context(), agentID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get CrowdSec statistics for agent %s: %v", agentID, err)
+		logger.Error("Failed to get CrowdSec statistics for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get statistics", nil)
 		return
 	}
@@ -116,7 +116,7 @@ func (g *Gateway) handleGetCrowdSecDecisionsPaginated(w http.ResponseWriter, r *
 	dbDuration := time.Since(dbStart)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
+		logger.Error("Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
@@ -139,7 +139,7 @@ func (g *Gateway) handleGetCrowdSecDecisionsPaginated(w http.ResponseWriter, r *
 	serializationDuration := time.Since(serializationStart)
 	totalDuration := time.Since(startTime)
 
-	log.Printf("[PERF] Decisions Paginated for %s: Rows=%d, Total=%d, DB=%v, Serialize=%v, Total=%v",
+	logger.Info("[PERF] Decisions Paginated for %s: Rows=%d, Total=%d, DB=%v, Serialize=%v, Total=%v",
 		agentID, len(decisions), totalCount, dbDuration, serializationDuration, totalDuration)
 }
 
@@ -192,7 +192,7 @@ func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Requ
 		decisions, totalCount, err := repo.GetActiveDecisionsPaginated(r.Context(), agentID, limit, offset, timeRangeHours)
 		dbDuration := time.Since(dbStart)
 		if err != nil {
-			log.Printf("ERROR: Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
+			logger.Error("Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to get decisions", nil)
 			return
 		}
@@ -205,7 +205,7 @@ func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Requ
 			"limit":       limit,
 			"offset":      offset,
 		})
-		log.Printf("[PERF] Decisions Paginated for %s: Rows=%d, Total=%d, DB=%v",
+		logger.Info("[PERF] Decisions Paginated for %s: Rows=%d, Total=%d, DB=%v",
 			agentID, len(decisions), totalCount, dbDuration)
 		return
 	}
@@ -215,7 +215,7 @@ func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Requ
 	dbDuration := time.Since(dbStart)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
+		logger.Error("Failed to get CrowdSec decisions for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get decisions", nil)
 		return
 	}
@@ -225,7 +225,7 @@ func (g *Gateway) handleGetCrowdSecDecisions(w http.ResponseWriter, r *http.Requ
 		"success":   true,
 		"decisions": decisions,
 	})
-	log.Printf("[PERF] Decisions for %s: Rows=%d, DB=%v, Total=%v",
+	logger.Info("[PERF] Decisions for %s: Rows=%d, DB=%v, Total=%v",
 		agentID, len(decisions), dbDuration, time.Since(startTime))
 }
 
@@ -246,7 +246,7 @@ func (g *Gateway) handleGetCrowdSecAlerts(w http.ResponseWriter, r *http.Request
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	alerts, err := repo.GetAlerts(r.Context(), agentID, limit)
 	if err != nil {
-		log.Printf("ERROR: Failed to get CrowdSec alerts for agent %s: %v", agentID, err)
+		logger.Error("Failed to get CrowdSec alerts for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
@@ -285,7 +285,7 @@ func (g *Gateway) handleGetCrowdSecMetricsHistory(w http.ResponseWriter, r *http
 	}
 
 	if err != nil {
-		log.Printf("ERROR: Failed to get CrowdSec metrics history for agent %s: %v", agentID, err)
+		logger.Error("Failed to get CrowdSec metrics history for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get metrics history", nil)
 		return
 	}
@@ -318,7 +318,7 @@ func (g *Gateway) handleGetDecisionsHistory(w http.ResponseWriter, r *http.Reque
 	// Get time-series counts from crowdsec_decisions table
 	history, err := repo.GetDecisionsHistoryByOrigin(r.Context(), timeRange.from, timeRange.to, timeRange.interval, origin, agentID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get decisions history: %v", err)
+		logger.Error("Failed to get decisions history: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get decisions history", nil)
 		return
 	}
@@ -375,12 +375,12 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	existingDecision, err := repo.GetDecisionByIP(r.Context(), agentID, ipAddress)
 	if err != nil {
-		log.Printf("ERROR: Failed to check existing decision for agent %s, IP %s: %v", agentID, ipAddress, err)
+		logger.Error("Failed to check existing decision for agent %s, IP %s: %v", agentID, ipAddress, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to check existing bans", nil)
 		return
 	}
 	if existingDecision != nil {
-		log.Printf("INFO: IP %s is already banned for agent %s (decision_id: %d)", ipAddress, agentID, existingDecision.ID)
+		logger.Info("IP %s is already banned for agent %s (decision_id: %d)", ipAddress, agentID, existingDecision.ID)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success":        false,
@@ -394,7 +394,7 @@ func (g *Gateway) handleBlockIP(w http.ResponseWriter, r *http.Request) {
 	// Create and store decision
 	decision := createDecision(agentID, ipAddress, req, username, banConfig)
 	if err := storeDecision(r.Context(), g, agentID, decision); err != nil {
-		log.Printf("ERROR: Failed to store decision for agent %s, IP %s: %v", agentID, ipAddress, err)
+		logger.Error("Failed to store decision for agent %s, IP %s: %v", agentID, ipAddress, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create block", err)
 		return
 	}
@@ -440,12 +440,12 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 	// Delete decision from database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.DeleteDecision(r.Context(), agentID, ipAddress); err != nil {
-		log.Printf("ERROR: Failed to delete decision for agent %s: %v", agentID, err)
+		logger.Error("Failed to delete decision for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to unblock IP", err)
 		return
 	}
 
-	log.Printf("[SUCCESS] Manual unblock completed for agent %s (IP: %s)", agentID, req.IPAddress)
+	logger.Info("[SUCCESS] Manual unblock completed for agent %s (IP: %s)", agentID, req.IPAddress)
 
 	// Broadcast updates to frontend
 	g.broadcastActiveBansCount()
@@ -456,7 +456,7 @@ func (g *Gateway) handleUnblockIP(w http.ResponseWriter, r *http.Request) {
 		"command":    "crowdsec_unblock_ip",
 		"ip_address": req.IPAddress,
 	}); err != nil {
-		log.Printf("Warning: Failed to send unblock command to agent: %v", err)
+		logger.Warning("Failed to send unblock command to agent: %v", err)
 	}
 
 	// Sync unblock to ALL other agents (remove manual ban everywhere)
@@ -477,7 +477,7 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	stats, err := repo.GetStatistics(r.Context(), agentID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get CrowdSec statistics for agent %s: %v", agentID, err)
+		logger.Error("Failed to get CrowdSec statistics for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
@@ -493,12 +493,12 @@ func (g *Gateway) handleGetCrowdSecStatistics(w http.ResponseWriter, r *http.Req
 	          AND (expires_at IS NULL OR expires_at > NOW())`
 	var activeBansCount int
 	if err := g.dbManager.GetDB().QueryRowContext(r.Context(), query, agentID).Scan(&activeBansCount); err != nil {
-		log.Printf("[ERROR] Failed to count non-expired active bans for agent %s: %v", agentID, err)
+		logger.Error("Failed to count non-expired active bans for agent %s: %v", agentID, err)
 		// Continue with original stats.ActiveBans if query fails
 	} else {
 		// Override active_bans with real-time filtered count
 		stats.ActiveBans = activeBansCount
-		log.Printf("[DEBUG] Recalculated active_bans for agent %s: %d (non-expired only)", agentID, activeBansCount)
+		logger.Debug("Recalculated active_bans for agent %s: %d (non-expired only)", agentID, activeBansCount)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -518,7 +518,7 @@ func (g *Gateway) handleGetCrowdSecAlertStatistics(w http.ResponseWriter, r *htt
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	stats, err := repo.GetAlertStatistics(r.Context(), agentID, timeRange)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get CrowdSec alert statistics for agent %s: %v", agentID, err)
+		logger.Error("Failed to get CrowdSec alert statistics for agent %s: %v", agentID, err)
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   "Failed to retrieve alert statistics",
@@ -543,7 +543,7 @@ func (g *Gateway) handleGetCrowdSecDecisionStatistics(w http.ResponseWriter, r *
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	stats, err := repo.GetDecisionStatistics(r.Context(), agentID, timeRange)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get CrowdSec decision statistics for agent %s: %v", agentID, err)
+		logger.Error("Failed to get CrowdSec decision statistics for agent %s: %v", agentID, err)
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   "Failed to retrieve decision statistics",

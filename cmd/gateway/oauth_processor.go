@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
@@ -75,7 +75,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		}
 
 		// User created but inactive - admin must activate
-		log.Printf("New OAuth user %s created (inactive - requires admin activation)", userInfo.Email)
+		logger.Info("New OAuth user %s created (inactive - requires admin activation)", userInfo.Email)
 
 		// Return error to prevent login until activated
 		return "", nil, fmt.Errorf("user account is pending approval")
@@ -113,7 +113,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 		_, err = db.ExecContext(context.Background(), `UPDATE users SET first_name = $2, last_name = $3, last_login_at = NOW() WHERE id = $1`,
 			user.ID, firstName, lastName)
 		if err != nil {
-			log.Printf("Warning: Failed to update user info for user %s: %v", user.ID, err)
+			logger.Warning("Failed to update user info for user %s: %v", user.ID, err)
 		}
 
 		// Update the user struct with new data
@@ -131,7 +131,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 	`, userID, provider.ID, userInfo.ID).Scan(&accountExists)
 
 	if err != nil {
-		log.Printf("Warning: Failed to check existing OAuth account: %v", err)
+		logger.Warning("Failed to check existing OAuth account: %v", err)
 	}
 
 	// Link OAuth account if not already linked
@@ -156,7 +156,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 			accessToken, refreshToken, expiresAt)
 
 		if err != nil {
-			log.Printf("Warning: Failed to link OAuth account: %v", err)
+			logger.Warning("Failed to link OAuth account: %v", err)
 		}
 	} else {
 		// Update existing OAuth account with new tokens
@@ -179,7 +179,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 			userID, provider.ID, userInfo.ID)
 
 		if err != nil {
-			log.Printf("Warning: Failed to update OAuth account: %v", err)
+			logger.Warning("Failed to update OAuth account: %v", err)
 		}
 	}
 
@@ -201,11 +201,11 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 			WHERE user_settings.session_timeout IS NULL
 		`, userID, 5)
 		if err != nil {
-			log.Printf("Warning: Failed to create default settings for OAuth user %s: %v", userID, err)
+			logger.Warning("Failed to create default settings for OAuth user %s: %v", userID, err)
 		}
 		sessionTimeout = sql.NullInt32{Int32: 5, Valid: true}
 	} else if err != nil {
-		log.Printf("Error: Failed to get session timeout for user %s: %v", userID, err)
+		logger.Info("Error: Failed to get session timeout for user %s: %v", userID, err)
 		// Use a minimal timeout for safety if database error
 		sessionTimeout = sql.NullInt32{Int32: 5, Valid: true}
 	}
@@ -234,7 +234,7 @@ func (g *Gateway) processOAuthAuthentication(provider *OAuthProvider, userInfo *
 	g.LogUserLogin(user.ID, user.Email, clientIP, sessionID, true)
 
 	// Log successful OAuth authentication
-	log.Printf("OAuth authentication successful for user %s via provider %s", user.Email, provider.Name)
+	logger.Info("OAuth authentication successful for user %s via provider %s", user.Email, provider.Name)
 
 	return token, &user, nil
 }
@@ -289,7 +289,7 @@ func (g *Gateway) getUserOAuthAccounts(userID string) ([]map[string]interface{},
 			&account.UserName, &account.LinkedAt, &account.LastUsedAt,
 		)
 		if err != nil {
-			log.Printf("Warning: Failed to scan OAuth account: %v", err)
+			logger.Warning("Failed to scan OAuth account: %v", err)
 			continue
 		}
 
@@ -370,7 +370,7 @@ func (g *Gateway) unlinkOAuthAccount(userID, accountID string) error {
 		return fmt.Errorf("OAuth account not found")
 	}
 
-	log.Printf("OAuth account %s unlinked from user %s", accountID, userID)
+	logger.Info("OAuth account %s unlinked from user %s", accountID, userID)
 	return nil
 }
 

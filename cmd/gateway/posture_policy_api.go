@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -48,14 +48,14 @@ func (h *PosturePolicyAPIHandler) RegisterPosturePolicyRoutes(router *mux.Router
 	// Posture interval configuration
 	router.Handle("/api/v1/posture/config/interval", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSetPostureInterval))).Methods("PUT")
 
-	log.Println("Posture policy API endpoints registered")
+	logger.Info("Posture policy API endpoints registered")
 }
 
 func (h *PosturePolicyAPIHandler) sendJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("[PostureAPI] Failed to encode JSON: %v", err)
+		logger.Info("[PostureAPI] Failed to encode JSON: %v", err)
 	}
 }
 
@@ -538,7 +538,7 @@ func (h *PosturePolicyAPIHandler) handleTriggerPostureCheck(w http.ResponseWrite
 		return
 	}
 
-	log.Printf("[PostureAPI] Triggered manual posture check for agent %s", agentID)
+	logger.Info("[PostureAPI] Triggered manual posture check for agent %s", agentID)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "Posture check triggered for agent " + agentID,
@@ -584,7 +584,7 @@ func (h *PosturePolicyAPIHandler) handleSetPostureInterval(w http.ResponseWriter
 		}
 	}
 
-	log.Printf("[PostureAPI] Posture interval set to %ds, sent to %d agents", req.IntervalSeconds, sent)
+	logger.Info("[PostureAPI] Posture interval set to %ds, sent to %d agents", req.IntervalSeconds, sent)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success":     true,
 		"interval":    req.IntervalSeconds,

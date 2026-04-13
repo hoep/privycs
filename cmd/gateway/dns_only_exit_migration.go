@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ensureDNSOnlyExitSchema adds the dns_only column to wireguard_peers and openvpn_overlay_exits.
@@ -105,9 +105,9 @@ LEFT JOIN ipsec_interfaces ii_fallback ON ip.agent_id = ii_fallback.agent_id AND
 
 	for _, m := range migrations {
 		if _, err := db.ExecContext(context.Background(), m.sql); err != nil {
-			log.Printf("[dns_only_exit_migration] WARNING: %s failed: %v", m.name, err)
+			logger.Info("[dns_only_exit_migration] WARNING: %s failed: %v", m.name, err)
 		}
 	}
 
-	log.Println("[dns_only_exit_migration] DNS-only exit schema migration completed")
+	logger.Info("[dns_only_exit_migration] DNS-only exit schema migration completed")
 }

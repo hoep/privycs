@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/lib/pq"
@@ -189,7 +189,7 @@ func (r *VPNPeersRepository) ListUserPeers(ctx context.Context, userID string) (
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -243,7 +243,7 @@ func (r *VPNPeersRepository) ListInterfacePeers(ctx context.Context, interfaceID
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

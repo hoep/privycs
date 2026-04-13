@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -130,7 +130,7 @@ func (h *WebAccessProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 
 	// Custom error handler for branded error page when target is unreachable
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		log.Printf("[WebAccess] Proxy error for %s -> %s: %v", host, targetURL.String(), err)
+		logger.Info("[WebAccess] Proxy error for %s -> %s: %v", host, targetURL.String(), err)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusBadGateway)
 		fmt.Fprintf(w, `<!DOCTYPE html>

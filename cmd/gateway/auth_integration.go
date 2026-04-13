@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"os"
 	"strings"
@@ -52,44 +52,44 @@ func (am *AuthManager) Initialize() error {
 		return nil
 	}
 
-	log.Println("Initializing authentication system")
+	logger.Info("Initializing authentication system")
 
 	// Step 1: Run database migrations
-	log.Println("Running authentication database migrations")
+	logger.Info("Running authentication database migrations")
 	if err := am.migration.RunMigration(); err != nil {
 		return fmt.Errorf("failed to run auth migrations: %w", err)
 	}
 
 	// Step 2: Verify migration status
-	log.Println("Verifying migration status")
+	logger.Info("Verifying migration status")
 	if err := am.migration.CheckMigrationStatus(); err != nil {
 		return fmt.Errorf("migration verification failed: %w", err)
 	}
 
 	// Step 3: Seed default users
-	log.Println("Seeding default users")
+	logger.Info("Seeding default users")
 	if err := am.authSeeder.SeedDefaultUsers(); err != nil {
-		log.Printf("Warning: Failed to seed default users: %v", err)
+		logger.Warning("Failed to seed default users: %v", err)
 		// Don't fail startup for seeding issues
 	}
 
 	// Step 4: Verify default users (temporarily disabled for startup stability)
-	// log.Println("Verifying default users")
+	// logger.Info("Verifying default users")
 	// if err := am.authSeeder.VerifyDefaultUsers()
-	//	log.Printf("Warning: Default user verification failed: %v", err)
+	//	logger.Warning("Default user verification failed: %v", err)
 	// }
 
 	// Step 5: Run daily maintenance
 	if err := am.authSeeder.RunDailyMaintenance(); err != nil {
-		log.Printf("Warning: Daily maintenance had issues: %v", err)
+		logger.Warning("Daily maintenance had issues: %v", err)
 	}
 
 	am.initialized = true
-	log.Println("Authentication system initialized successfully")
+	logger.Info("Authentication system initialized successfully")
 
 	// Log system statistics
 	if stats, err := am.authSeeder.GetUserStats(); err == nil {
-		log.Printf("Authentication system stats: %+v", stats)
+		logger.Info("Authentication system stats: %+v", stats)
 	}
 
 	return nil
@@ -123,11 +123,11 @@ func (am *AuthManager) UpdateJWTSecret(secret string) error {
 	// Invalidate all existing sessions in the database
 	err := am.invalidateAllSessions("jwt_secret_rotation")
 	if err != nil {
-		log.Printf("WARNING: Failed to invalidate sessions after JWT secret rotation: %v", err)
+		logger.Warning("Failed to invalidate sessions after JWT secret rotation: %v", err)
 		// Don't return error - secret was updated, sessions just couldn't be invalidated
 	}
 
-	log.Println("JWT secret updated and all sessions invalidated")
+	logger.Info("JWT secret updated and all sessions invalidated")
 	return nil
 }
 
@@ -150,9 +150,9 @@ func (am *AuthManager) invalidateAllSessions(reason string) error {
 
 	rowsAffected, raErr := result.RowsAffected()
 	if raErr != nil {
-		log.Printf("[WARNING] Failed to get rows affected for session invalidation: %v", raErr)
+		logger.Warning("Failed to get rows affected for session invalidation: %v", raErr)
 	}
-	log.Printf("[INFO] Invalidated %d active sessions due to: %s", rowsAffected, reason)
+	logger.Info("Invalidated %d active sessions due to: %s", rowsAffected, reason)
 
 	return nil
 }
@@ -222,7 +222,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 		return nil // Already initialized
 	}
 
-	log.Println("Starting gateway authentication initialization")
+	logger.Info("Starting gateway authentication initialization")
 
 	// Create auth manager
 	g.authManager = NewAuthManager(func() *sql.DB { return g.connectionPool.GetDB() })
@@ -230,7 +230,7 @@ func (g *Gateway) InitializeGatewayAuth() error {
 	// Update JWT secret from gateway config if available
 	if g.config != nil && g.config.JWTSecret != "" {
 		if err := g.authManager.UpdateJWTSecret(g.config.JWTSecret); err != nil {
-			log.Printf("[WARNING] Failed to update JWT secret: %v", err)
+			logger.Warning("Failed to update JWT secret: %v", err)
 		}
 	} else {
 		return fmt.Errorf("JWT secret not configured in privycs.json security section")
@@ -249,11 +249,11 @@ func (g *Gateway) InitializeGatewayAuth() error {
 		// Read domain configuration from privycs.json
 		configData, err := os.ReadFile("config/privycs.json")
 		if err != nil {
-			log.Printf("WARNING: Could not read config/privycs.json for WebAuthn: %v", err)
+			logger.Warning("Could not read config/privycs.json for WebAuthn: %v", err)
 		} else {
 			var config map[string]interface{}
 			if err := json.Unmarshal(configData, &config); err != nil {
-				log.Printf("WARNING: Could not parse config/privycs.json for WebAuthn: %v", err)
+				logger.Warning("Could not parse config/privycs.json for WebAuthn: %v", err)
 			} else if systemConfig, exists := config["system_config"].(map[string]interface{}); exists {
 				if domain, ok := systemConfig["domain"].(string); ok {
 					rpID = domain
@@ -282,11 +282,11 @@ func (g *Gateway) InitializeGatewayAuth() error {
 
 	passkeyService, err := NewPasskeyService(g, rpID, rpOrigin)
 	if err != nil {
-		log.Printf("WARNING: Failed to initialize passkey service: %v", err)
-		log.Println("Continuing without passkey support")
+		logger.Warning("Failed to initialize passkey service: %v", err)
+		logger.Info("Continuing without passkey support")
 	} else {
 		g.passkeyService = passkeyService
-		log.Printf("Passkey service initialized successfully for RPID: %s, RPOrigin: %s", rpID, rpOrigin)
+		logger.Info("Passkey service initialized successfully for RPID: %s, RPOrigin: %s", rpID, rpOrigin)
 	}
 
 	// Wire up LDAP authentication callback so LDAP users authenticate via LDAP bind
@@ -295,10 +295,10 @@ func (g *Gateway) InitializeGatewayAuth() error {
 		authSvc.ldapAuthFunc = func(email, password string) error {
 			return authenticateViaLDAP(context.Background(), g, email, password)
 		}
-		log.Println("LDAP authentication callback registered")
+		logger.Info("LDAP authentication callback registered")
 	}
 
-	log.Println("Gateway authentication initialization completed")
+	logger.Info("Gateway authentication initialization completed")
 	return nil
 }
 
@@ -528,14 +528,14 @@ func (g *Gateway) StartAuthMaintenanceScheduler() {
 			select {
 			case <-ticker.C:
 				if err := g.authManager.authSeeder.RunDailyMaintenance(); err != nil {
-					log.Printf("Auth maintenance error: %v", err)
+					logger.Info("Auth maintenance error: %v", err)
 				}
 			case <-g.shutdownCh:
-				log.Println("Auth maintenance scheduler shutting down")
+				logger.Info("Auth maintenance scheduler shutting down")
 				return
 			}
 		}
 	}()
 
-	log.Println("Auth maintenance scheduler started")
+	logger.Info("Auth maintenance scheduler started")
 }

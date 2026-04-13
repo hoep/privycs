@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -31,7 +31,7 @@ func NewWebAccessHealthChecker(repo *WebAccessRepository, db *sql.DB) *WebAccess
 // Start begins the periodic health check loop.
 // Ticks every 5 seconds but only checks resources whose interval has elapsed.
 func (hc *WebAccessHealthChecker) Start() {
-	log.Printf("[WebAccess] Health checker started (per-resource intervals)")
+	logger.Info("[WebAccess] Health checker started (per-resource intervals)")
 
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
@@ -41,7 +41,7 @@ func (hc *WebAccessHealthChecker) Start() {
 		case <-ticker.C:
 			hc.checkDue()
 		case <-hc.stopCh:
-			log.Printf("[WebAccess] Health checker stopped")
+			logger.Info("[WebAccess] Health checker stopped")
 			return
 		}
 	}
@@ -77,7 +77,7 @@ func (hc *WebAccessHealthChecker) checkDue() {
 
 		status, responseMs, errMsg := checkResourceHealthDetailed(res)
 		if err := hc.repo.UpdateHealthStatus(ctx, res.ID, status); err != nil {
-			log.Printf("[WebAccess] Failed to update health for %s: %v", res.Name, err)
+			logger.Info("[WebAccess] Failed to update health for %s: %v", res.Name, err)
 		}
 		hc.recordHealthHistory(ctx, res.ID, status, responseMs, errMsg)
 		hc.lastCheck[res.ID] = now
@@ -99,7 +99,7 @@ func (hc *WebAccessHealthChecker) recordHealthHistory(ctx context.Context, resou
 		VALUES ($1, $2, $3, $4)
 	`, resourceID, status, responseMs, errMsg)
 	if err != nil {
-		log.Printf("[WebAccess] Failed to record health history: %v", err)
+		logger.Info("[WebAccess] Failed to record health history: %v", err)
 	}
 }
 

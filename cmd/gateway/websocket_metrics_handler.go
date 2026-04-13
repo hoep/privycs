@@ -1,13 +1,13 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // handleAgentMetrics processes VPN metrics from agents (NOT system metrics)
 func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage) {
 	if !agent.Authenticated {
-		log.Printf("Unauthenticated metrics from %s", agent.RemoteAddr)
+		logger.Info("Unauthenticated metrics from %s", agent.RemoteAddr)
 		return
 	}
 
@@ -33,7 +33,7 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 
 	// Legacy support for old message types
 	if metricType != "network" && metricType != "vpn" && metricType != "vpn_summary" && metricType != "health_status" && metricType != "" {
-		log.Printf("WARNING: Agent %s sent invalid metric type '%s' - only agent_metrics/VPN/network/vpn_summary/health_status metrics allowed from agents", agent.ID, metricType)
+		logger.Warning("Agent %s sent invalid metric type '%s' - only agent_metrics/VPN/network/vpn_summary/health_status metrics allowed from agents", agent.ID, metricType)
 		return
 	}
 
@@ -73,7 +73,7 @@ func (g *Gateway) handleAgentMetrics(agent *AgentConnection, msg GatewayMessage)
 
 // handleConsolidatedAgentMetrics processes the new consolidated metrics structure from agents
 func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg GatewayMessage) {
-	log.Printf("[DEBUG] handleConsolidatedAgentMetrics called for agent %s at %v", agent.ID, msg.Timestamp)
+	logger.Debug("handleConsolidatedAgentMetrics called for agent %s at %v", agent.ID, msg.Timestamp)
 
 	// Mark message as from agent
 	msg.AgentID = agent.ID
@@ -86,7 +86,7 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 	hasVPN := msg.Data["vpn"] != nil
 	hasSystem := msg.Data["system"] != nil
 	hasNetwork := msg.Data["network"] != nil
-	log.Printf("[DEBUG] Message contains - VPN: %v, System: %v, Network: %v", hasVPN, hasSystem, hasNetwork)
+	logger.Debug("Message contains - VPN: %v, System: %v, Network: %v", hasVPN, hasSystem, hasNetwork)
 
 	// Create frontend message (works for VPN-only, System-only, or combined messages)
 	frontendMessage := map[string]interface{}{
@@ -143,9 +143,9 @@ func (g *Gateway) handleConsolidatedAgentMetrics(agent *AgentConnection, msg Gat
 	// The reader can immediately process the next message while the DB write runs in background.
 	metrics := agent.GetAndClearMetrics()
 	agentID := agent.ID
-	log.Printf("[DEBUG] Writing %d metrics to database for agent %s (async)", len(metrics), agentID)
+	logger.Debug("Writing %d metrics to database for agent %s (async)", len(metrics), agentID)
 	go func() {
 		g.flushMetrics(agentID, metrics)
-		log.Printf("[DEBUG] Database write completed for agent %s", agentID)
+		logger.Debug("Database write completed for agent %s", agentID)
 	}()
 }

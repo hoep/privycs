@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 )
 
@@ -38,7 +38,7 @@ func GetPeerBypassNetworksCSV(ctx context.Context, db *sql.DB, peerID int) (stri
 	for rows.Next() {
 		var network string
 		if err := rows.Scan(&network); err != nil {
-			log.Printf("[ERROR] Failed to scan bypass network for peer %d: %v", peerID, err)
+			logger.Error("Failed to scan bypass network for peer %d: %v", peerID, err)
 			continue
 		}
 		networks = append(networks, network)
@@ -58,7 +58,7 @@ func GetPeerBypassNetworksCSVWithFallback(ctx context.Context, db *sql.DB, peerI
 	// Try to read from table first
 	networksFromTable, err := GetPeerBypassNetworksCSV(ctx, db, peerID)
 	if err != nil {
-		log.Printf("[WARN] Failed to read bypass networks from table for peer %d: %v - using CSV fallback", peerID, err)
+		logger.Warning("Failed to read bypass networks from table for peer %d: %v - using CSV fallback", peerID, err)
 		return csvFallback
 	}
 
@@ -69,7 +69,7 @@ func GetPeerBypassNetworksCSVWithFallback(ctx context.Context, db *sql.DB, peerI
 
 	// Fallback to CSV field if table is empty (during migration period)
 	if csvFallback != "" {
-		log.Printf("[WARN] Peer %d still using deprecated server_networks CSV field - migration pending", peerID)
+		logger.Warning("Peer %d still using deprecated server_networks CSV field - migration pending", peerID)
 		return csvFallback
 	}
 

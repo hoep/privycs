@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"log"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -79,7 +78,7 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	services, err := repo.GetAllActiveServicesForDNS(ctx)
 	if err != nil {
-		log.Printf("ERROR: Failed to get services for DNS sync: %v", err)
+		logger.Error("Failed to get services for DNS sync: %v", err)
 		return
 	}
 
@@ -140,7 +139,7 @@ func (g *Gateway) syncServiceDNSToAgent(agentID string) {
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("ERROR: Failed to send service DNS sync to agent %s: %v", agentID, err)
+		logger.Error("Failed to send service DNS sync to agent %s: %v", agentID, err)
 		return
 	}
 
@@ -165,7 +164,7 @@ func (g *Gateway) triggerHealthChecksForAgent(agentID string) {
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	services, err := repo.GetServicesForHealthCheck(ctx)
 	if err != nil {
-		log.Printf("ERROR: Failed to get services for health check: %v", err)
+		logger.Error("Failed to get services for health check: %v", err)
 		return
 	}
 
@@ -204,7 +203,7 @@ func (g *Gateway) triggerHealthChecksForAgent(agentID string) {
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("ERROR: Failed to send health check request to agent %s: %v", agentID, err)
+		logger.Error("Failed to send health check request to agent %s: %v", agentID, err)
 		return
 	}
 
@@ -241,7 +240,7 @@ func (g *Gateway) triggerHealthCheckForService(svc *Service) {
 		}
 
 		if err := agent.SendMessage(msg); err != nil {
-			log.Printf("ERROR: Failed to send health check to agent %s: %v", agent.ID, err)
+			logger.Error("Failed to send health check to agent %s: %v", agent.ID, err)
 		}
 	}
 }

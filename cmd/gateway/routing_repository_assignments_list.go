@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 )
@@ -32,7 +32,7 @@ func (r *RoutingRepository) ListRouteAssignments(ctx context.Context, enabledOnl
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -55,7 +55,7 @@ func (r *RoutingRepository) ListRouteAssignments(ctx context.Context, enabledOnl
 
 		if len(metadataJSON) > 0 {
 			if err := json.Unmarshal(metadataJSON, &assignment.Metadata); err != nil {
-				log.Printf("[RoutingRepository] WARNING: Failed to unmarshal metadata for assignment %s: %v", assignment.ID, err)
+				logger.Info("[RoutingRepository] WARNING: Failed to unmarshal metadata for assignment %s: %v", assignment.ID, err)
 			}
 		}
 
@@ -94,7 +94,7 @@ func (r *RoutingRepository) ListRouteAssignmentsForAgent(ctx context.Context, ag
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -117,7 +117,7 @@ func (r *RoutingRepository) ListRouteAssignmentsForAgent(ctx context.Context, ag
 
 		if len(metadataJSON) > 0 {
 			if err := json.Unmarshal(metadataJSON, &assignment.Metadata); err != nil {
-				log.Printf("[RoutingRepository] WARNING: Failed to unmarshal metadata for assignment %s: %v", assignment.ID, err)
+				logger.Info("[RoutingRepository] WARNING: Failed to unmarshal metadata for assignment %s: %v", assignment.ID, err)
 			}
 		}
 
@@ -156,7 +156,7 @@ func (r *RoutingRepository) ListRouteAssignmentsForGroup(ctx context.Context, gr
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -179,7 +179,7 @@ func (r *RoutingRepository) ListRouteAssignmentsForGroup(ctx context.Context, gr
 
 		if len(metadataJSON) > 0 {
 			if err := json.Unmarshal(metadataJSON, &assignment.Metadata); err != nil {
-				log.Printf("[RoutingRepository] WARNING: Failed to unmarshal metadata for assignment %s: %v", assignment.ID, err)
+				logger.Info("[RoutingRepository] WARNING: Failed to unmarshal metadata for assignment %s: %v", assignment.ID, err)
 			}
 		}
 
@@ -217,7 +217,7 @@ func (r *RoutingRepository) ListRouteAssignmentsForTemplate(ctx context.Context,
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -240,7 +240,7 @@ func (r *RoutingRepository) ListRouteAssignmentsForTemplate(ctx context.Context,
 
 		if len(metadataJSON) > 0 {
 			if err := json.Unmarshal(metadataJSON, &assignment.Metadata); err != nil {
-				log.Printf("[RoutingRepository] WARNING: Failed to unmarshal metadata for assignment %s: %v", assignment.ID, err)
+				logger.Info("[RoutingRepository] WARNING: Failed to unmarshal metadata for assignment %s: %v", assignment.ID, err)
 			}
 		}
 

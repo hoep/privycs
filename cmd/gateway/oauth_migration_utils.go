@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // MigrateBrandCompliantProviders updates existing providers with brand-compliant icons and colors
@@ -47,7 +47,7 @@ func (s *OAuthProviderService) MigrateBrandCompliantProviders() error {
 	for rows.Next() {
 		var id, providerType, iconURL, buttonColor string
 		if err := rows.Scan(&id, &providerType, &iconURL, &buttonColor); err != nil {
-			log.Printf("Failed to scan provider row: %v", err)
+			logger.Info("Failed to scan provider row: %v", err)
 			continue
 		}
 		updates = append(updates, struct {
@@ -76,18 +76,18 @@ func (s *OAuthProviderService) MigrateBrandCompliantProviders() error {
 			updateQuery := `UPDATE oauth_providers SET icon_url = $1, button_color = $2 WHERE id = $3`
 			_, err := db.ExecContext(context.Background(), updateQuery, brandData["icon_url"], brandData["button_color"], provider.id)
 			if err != nil {
-				log.Printf("Failed to update provider %s (%s): %v", provider.id, provider.providerType, err)
+				logger.Info("Failed to update provider %s (%s): %v", provider.id, provider.providerType, err)
 				continue
 			}
 			updateCount++
-			log.Printf("Updated %s provider %s with brand-compliant icons and colors", provider.providerType, provider.id)
+			logger.Info("Updated %s provider %s with brand-compliant icons and colors", provider.providerType, provider.id)
 		}
 	}
 
 	if updateCount > 0 {
-		log.Printf("Successfully migrated %d OAuth providers to brand-compliant styling", updateCount)
+		logger.Info("Successfully migrated %d OAuth providers to brand-compliant styling", updateCount)
 	} else {
-		log.Printf("No OAuth providers needed brand-compliance migration")
+		logger.Info("No OAuth providers needed brand-compliance migration")
 	}
 
 	return nil

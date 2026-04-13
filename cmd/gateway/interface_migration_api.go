@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -18,7 +18,7 @@ func (g *Gateway) HandleMigrationPreview(w http.ResponseWriter, r *http.Request)
 
 	preview, err := g.migrationService.Preview(r.Context(), req)
 	if err != nil {
-		log.Printf("[MigrationAPI] Preview failed: %v", err)
+		logger.Info("[MigrationAPI] Preview failed: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -52,7 +52,7 @@ func (g *Gateway) HandleMigrationExecute(w http.ResponseWriter, r *http.Request)
 
 	job, err := g.migrationService.Execute(r.Context(), req, userID)
 	if err != nil {
-		log.Printf("[MigrationAPI] Execute failed: %v", err)
+		logger.Info("[MigrationAPI] Execute failed: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -62,7 +62,7 @@ func (g *Gateway) HandleMigrationExecute(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	log.Printf("[MigrationAPI] Migration started: job=%s, %s %s from %s to %s",
+	logger.Info("[MigrationAPI] Migration started: job=%s, %s %s from %s to %s",
 		job.ID, req.Mode, req.Protocol, req.SourceAgentID, req.TargetAgentID)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -111,7 +111,7 @@ func (g *Gateway) HandleMigrationRollback(w http.ResponseWriter, r *http.Request
 	jobID := vars["id"]
 
 	if err := g.migrationService.Rollback(r.Context(), jobID); err != nil {
-		log.Printf("[MigrationAPI] Rollback failed for job %s: %v", jobID, err)
+		logger.Info("[MigrationAPI] Rollback failed for job %s: %v", jobID, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -159,7 +159,7 @@ func (g *Gateway) HandleMigrationRedeploy(w http.ResponseWriter, r *http.Request
 	}
 
 	if deployErr != nil {
-		log.Printf("[MigrationAPI] Redeploy failed for job %s: %v", jobID, deployErr)
+		logger.Info("[MigrationAPI] Redeploy failed for job %s: %v", jobID, deployErr)
 		respondWithError(w, http.StatusInternalServerError, "redeploy failed: "+deployErr.Error(), nil)
 		return
 	}

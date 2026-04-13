@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -93,7 +93,7 @@ type AgentStatusDetail struct {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *AgentMetricsAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 

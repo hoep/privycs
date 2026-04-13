@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -106,7 +106,7 @@ func (r *WhitelistRepository) CreateEntry(ctx context.Context, entry *WhitelistE
 		return fmt.Errorf("failed to create whitelist entry: %w", err)
 	}
 
-	log.Printf("[WHITELIST] Created entry %d for agent %s: %s", entry.ID, entry.AgentID, entry.CIDRNotation)
+	logger.Info("[WHITELIST] Created entry %d for agent %s: %s", entry.ID, entry.AgentID, entry.CIDRNotation)
 	return nil
 }
 
@@ -218,7 +218,7 @@ func (r *WhitelistRepository) UpdateEntry(ctx context.Context, entry *WhitelistE
 		return fmt.Errorf("failed to update entry: %w", err)
 	}
 
-	log.Printf("[WHITELIST] Updated entry %d for agent %s", entry.ID, entry.AgentID)
+	logger.Info("[WHITELIST] Updated entry %d for agent %s", entry.ID, entry.AgentID)
 	return nil
 }
 
@@ -241,7 +241,7 @@ func (r *WhitelistRepository) UpdateEntrySource(ctx context.Context, id int64, s
 		return fmt.Errorf("failed to update entry source: %w", err)
 	}
 
-	log.Printf("[WHITELIST] Updated entry %d source to '%s'", id, source)
+	logger.Info("[WHITELIST] Updated entry %d source to '%s'", id, source)
 	return nil
 }
 
@@ -265,7 +265,7 @@ func (r *WhitelistRepository) DeleteEntry(ctx context.Context, agentID string, i
 		return fmt.Errorf("no entry found for %s", ipAddress)
 	}
 
-	log.Printf("[WHITELIST] Physically deleted entry for agent %s: %s", agentID, ipAddress)
+	logger.Info("[WHITELIST] Physically deleted entry for agent %s: %s", agentID, ipAddress)
 	return nil
 }
 
@@ -289,7 +289,7 @@ func (r *WhitelistRepository) DeleteEntryByID(ctx context.Context, id int64, age
 		return fmt.Errorf("entry %d not found", id)
 	}
 
-	log.Printf("[WHITELIST] Physically deleted entry %d for agent %s", id, agentID)
+	logger.Info("[WHITELIST] Physically deleted entry %d for agent %s", id, agentID)
 	return nil
 }
 

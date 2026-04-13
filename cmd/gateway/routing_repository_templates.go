@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/google/uuid"
@@ -66,7 +66,7 @@ func (r *RoutingRepository) CreateRouteTemplate(ctx context.Context, template *R
 		return fmt.Errorf("failed to create route template: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Created route template: %s (%s)", template.TemplateName, template.ID)
+	logger.Info("[RoutingRepository] Created route template: %s (%s)", template.TemplateName, template.ID)
 	return nil
 }
 
@@ -201,7 +201,7 @@ func (r *RoutingRepository) ListRouteTemplates(ctx context.Context, activeOnly b
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -228,7 +228,7 @@ func (r *RoutingRepository) ListRouteTemplates(ctx context.Context, activeOnly b
 		template.Tags = []string(templateTags)
 		if len(metadataJSON) > 0 {
 			if err := json.Unmarshal(metadataJSON, &template.Metadata); err != nil {
-				log.Printf("[RoutingRepository] WARNING: Failed to unmarshal metadata for template %s: %v", template.ID, err)
+				logger.Info("[RoutingRepository] WARNING: Failed to unmarshal metadata for template %s: %v", template.ID, err)
 			}
 		}
 
@@ -298,7 +298,7 @@ func (r *RoutingRepository) UpdateRouteTemplate(ctx context.Context, template *R
 		return fmt.Errorf("failed to update route template: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Updated route template: %s (%s)", template.TemplateName, template.ID)
+	logger.Info("[RoutingRepository] Updated route template: %s (%s)", template.TemplateName, template.ID)
 	return nil
 }
 
@@ -330,7 +330,7 @@ func (r *RoutingRepository) DeleteRouteTemplate(ctx context.Context, id uuid.UUI
 		return fmt.Errorf("route template not found")
 	}
 
-	log.Printf("[RoutingRepository] Soft-deleted route template: %s", id)
+	logger.Info("[RoutingRepository] Soft-deleted route template: %s", id)
 	return nil
 }
 
@@ -380,7 +380,7 @@ func (r *RoutingRepository) CreateAgentGroup(ctx context.Context, group *AgentGr
 		return fmt.Errorf("failed to create agent group: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Created agent group: %s (%s)", group.GroupName, group.ID)
+	logger.Info("[RoutingRepository] Created agent group: %s (%s)", group.GroupName, group.ID)
 	return nil
 }
 
@@ -496,7 +496,7 @@ func (r *RoutingRepository) ListAgentGroups(ctx context.Context, activeOnly bool
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -518,7 +518,7 @@ func (r *RoutingRepository) ListAgentGroups(ctx context.Context, activeOnly bool
 		group.Tags = []string(groupTags)
 		if len(metadataJSON) > 0 {
 			if err := json.Unmarshal(metadataJSON, &group.Metadata); err != nil {
-				log.Printf("[RoutingRepository] WARNING: Failed to unmarshal metadata for group %s: %v", group.ID, err)
+				logger.Info("[RoutingRepository] WARNING: Failed to unmarshal metadata for group %s: %v", group.ID, err)
 			}
 		}
 
@@ -572,7 +572,7 @@ func (r *RoutingRepository) UpdateAgentGroup(ctx context.Context, group *AgentGr
 		return fmt.Errorf("failed to update agent group: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Updated agent group: %s (%s)", group.GroupName, group.ID)
+	logger.Info("[RoutingRepository] Updated agent group: %s (%s)", group.GroupName, group.ID)
 	return nil
 }
 
@@ -604,7 +604,7 @@ func (r *RoutingRepository) DeleteAgentGroup(ctx context.Context, id uuid.UUID) 
 		return fmt.Errorf("agent group not found")
 	}
 
-	log.Printf("[RoutingRepository] Soft-deleted agent group: %s", id)
+	logger.Info("[RoutingRepository] Soft-deleted agent group: %s", id)
 	return nil
 }
 
@@ -642,14 +642,14 @@ func (r *RoutingRepository) AddAgentToGroup(ctx context.Context, groupID uuid.UU
 	).Scan(&member.ID)
 
 	if err == sql.ErrNoRows {
-		log.Printf("[RoutingRepository] Agent %s already in group %s", agentID, groupID)
+		logger.Info("[RoutingRepository] Agent %s already in group %s", agentID, groupID)
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("failed to add agent to group: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Added agent %s to group %s", agentID, groupID)
+	logger.Info("[RoutingRepository] Added agent %s to group %s", agentID, groupID)
 	return nil
 }
 
@@ -679,7 +679,7 @@ func (r *RoutingRepository) RemoveAgentFromGroup(ctx context.Context, groupID uu
 		return fmt.Errorf("agent not found in group")
 	}
 
-	log.Printf("[RoutingRepository] Removed agent %s from group %s", agentID, groupID)
+	logger.Info("[RoutingRepository] Removed agent %s from group %s", agentID, groupID)
 	return nil
 }
 
@@ -703,7 +703,7 @@ func (r *RoutingRepository) GetGroupMembers(ctx context.Context, groupID uuid.UU
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -722,7 +722,7 @@ func (r *RoutingRepository) GetGroupMembers(ctx context.Context, groupID uuid.UU
 
 		if len(metadataJSON) > 0 {
 			if err := json.Unmarshal(metadataJSON, &member.Metadata); err != nil {
-				log.Printf("[RoutingRepository] WARNING: Failed to unmarshal metadata for member %s: %v", member.ID, err)
+				logger.Info("[RoutingRepository] WARNING: Failed to unmarshal metadata for member %s: %v", member.ID, err)
 			}
 		}
 
@@ -760,7 +760,7 @@ func (r *RoutingRepository) GetAgentGroups(ctx context.Context, agentID string) 
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -782,7 +782,7 @@ func (r *RoutingRepository) GetAgentGroups(ctx context.Context, agentID string) 
 		group.Tags = []string(groupTags)
 		if len(metadataJSON) > 0 {
 			if err := json.Unmarshal(metadataJSON, &group.Metadata); err != nil {
-				log.Printf("[RoutingRepository] WARNING: Failed to unmarshal metadata for group %s: %v", group.ID, err)
+				logger.Info("[RoutingRepository] WARNING: Failed to unmarshal metadata for group %s: %v", group.ID, err)
 			}
 		}
 

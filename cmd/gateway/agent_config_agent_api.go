@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -44,7 +44,7 @@ func (g *Gateway) handleGetDesiredState(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query desired state: %v", err)
+		logger.Error("Failed to query desired state: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query desired state", nil)
 		return
 	}
@@ -84,7 +84,7 @@ func (g *Gateway) handleReportActualState(w http.ResponseWriter, r *http.Request
 	)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to update actual state: %v", err)
+		logger.Error("Failed to update actual state: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update actual state", nil)
 		return
 	}
@@ -131,7 +131,7 @@ func (g *Gateway) handleReportDrift(w http.ResponseWriter, r *http.Request) {
 		)
 
 		if err != nil {
-			log.Printf("ERROR: Failed to insert drift item: %v", err)
+			logger.Error("Failed to insert drift item: %v", err)
 		}
 	}
 
@@ -204,7 +204,7 @@ func (g *Gateway) handleGetActiveFirewallRules(w http.ResponseWriter, r *http.Re
 
 	responseChan, requestID, err := g.sendAgentCommand(agent, "get_active_firewall_rules", map[string]interface{}{})
 	if err != nil {
-		log.Printf("ERROR: Failed to send get_active_firewall_rules request to agent %s: %v", agentID, err)
+		logger.Error("Failed to send get_active_firewall_rules request to agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", nil)
 		return
 	}
@@ -247,7 +247,7 @@ func (g *Gateway) handleRemoveActiveFirewallRule(w http.ResponseWriter, r *http.
 		"rule":    req.Rule,
 	})
 	if err != nil {
-		log.Printf("ERROR: Failed to send remove_firewall_rule request to agent %s: %v", agentID, err)
+		logger.Error("Failed to send remove_firewall_rule request to agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", nil)
 		return
 	}

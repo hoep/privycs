@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"sync"
 	"time"
@@ -50,7 +50,7 @@ func (g *Gateway) HandleBrowserWebSocket(w http.ResponseWriter, r *http.Request)
 func (c *BrowserClient) handleConnection() {
 	// Configure WebSocket keepalive
 	if err := c.conn.SetReadDeadline(time.Now().Add(60 * time.Second)); err != nil {
-		log.Printf("Warning: Failed to set initial read deadline for browser client: %v", err)
+		logger.Warning("Failed to set initial read deadline for browser client: %v", err)
 	}
 	c.conn.SetPongHandler(func(string) error {
 		return c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
@@ -76,7 +76,7 @@ func (c *BrowserClient) handleConnection() {
 			err := c.conn.ReadJSON(&msg)
 			if err != nil {
 				if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-					// log.Printf("Browser WebSocket error: %v", err)
+					// logger.Info("Browser WebSocket error: %v", err)
 				}
 				done <- true
 				return
@@ -84,7 +84,7 @@ func (c *BrowserClient) handleConnection() {
 
 			// Reset read deadline on any message
 			if err := c.conn.SetReadDeadline(time.Now().Add(60 * time.Second)); err != nil {
-				log.Printf("Warning: Failed to reset read deadline for browser client: %v", err)
+				logger.Warning("Failed to reset read deadline for browser client: %v", err)
 			}
 
 			// Handle browser requests
@@ -102,7 +102,7 @@ func (c *BrowserClient) handleConnection() {
 			c.writeMutex.Lock()
 			if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
 				c.writeMutex.Unlock()
-				log.Printf("Warning: Failed to set write deadline for browser client: %v", err)
+				logger.Warning("Failed to set write deadline for browser client: %v", err)
 				continue
 			}
 			err := c.conn.WriteMessage(websocket.PingMessage, nil)
@@ -136,14 +136,14 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 						"user":          claims.Email,
 						"timestamp":     time.Now(),
 					})
-					log.Printf("Browser client %s authenticated via WebSocket", claims.Email)
+					logger.Info("Browser client %s authenticated via WebSocket", claims.Email)
 				} else {
 					c.sendMessage("auth_failed", map[string]interface{}{
 						"authenticated": false,
 						"error":         "Invalid or expired token",
 						"timestamp":     time.Now(),
 					})
-					log.Printf("Browser client authentication failed: %v", err)
+					logger.Info("Browser client authentication failed: %v", err)
 				}
 			} else {
 				c.sendMessage("auth_failed", map[string]interface{}{
@@ -151,7 +151,7 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 					"error":         "Authentication service not available",
 					"timestamp":     time.Now(),
 				})
-				log.Printf("Browser client authentication failed: authManager not initialized")
+				logger.Info("Browser client authentication failed: authManager not initialized")
 			}
 		} else {
 			c.sendMessage("auth_failed", map[string]interface{}{
@@ -174,7 +174,7 @@ func (c *BrowserClient) handleBrowserMessage(msg map[string]interface{}) {
 	case "get_agents":
 		c.sendAgentList()
 	default:
-		// log.Printf("Unknown browser message type: %s", msgType)
+		// logger.Info("Unknown browser message type: %s", msgType)
 	}
 }
 
@@ -230,7 +230,7 @@ func (c *BrowserClient) sendMetricsUpdate() {
 // subscribeToMetrics subscribes browser to agent metrics
 func (c *BrowserClient) subscribeToMetrics(agentID string) {
 	// TODO: Implement real-time metrics subscription
-	// log.Printf("Browser subscribed to metrics for agent: %s", agentID)
+	// logger.Info("Browser subscribed to metrics for agent: %s", agentID)
 }
 
 // sendGatewaySystemMetrics sends Gateway's own system metrics
@@ -296,7 +296,7 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
 
 	// Set write deadline to prevent hanging
 	if err := c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
-		log.Printf("Warning: Failed to set write deadline for browser client: %v", err)
+		logger.Warning("Failed to set write deadline for browser client: %v", err)
 	}
 
 	if err := c.conn.WriteJSON(msg); err != nil {
@@ -305,6 +305,6 @@ func (c *BrowserClient) sendMessage(msgType string, data interface{}) {
 			return
 		}
 		// Log unexpected write errors
-		// log.Printf("Failed to send %s message to browser client %s: %v", msgType, c.clientID, err)
+		// logger.Info("Failed to send %s message to browser client %s: %v", msgType, c.clientID, err)
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -45,11 +45,11 @@ func (g *Gateway) sendErrorResponse(w http.ResponseWriter, requestID string,
 	w.WriteHeader(statusCode)
 
 	if err := json.NewEncoder(w).Encode(errorResp); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to encode error response: %v", err)
+		logger.Error("[Suricata API] Failed to encode error response: %v", err)
 	}
 
 	// Audit log: Error response
-	log.Printf("ERROR: [Suricata API] %s - %s: %s (Details: %s, RequestID: %s)",
+	logger.Error("[Suricata API] %s - %s: %s (Details: %s, RequestID: %s)",
 		errorCode, message, details, requestID, requestID)
 }
 

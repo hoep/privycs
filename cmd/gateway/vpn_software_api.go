@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -98,7 +98,7 @@ func (g *Gateway) HandleGetVPNSoftwareStatus(w http.ResponseWriter, r *http.Requ
 
 	resp, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to get VPN software status from agent %s: %v", agentID, err)
+		logger.Error("Failed to get VPN software status from agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get software status", err)
 		return
 	}
@@ -174,12 +174,12 @@ func (g *Gateway) HandleInstallVPNSoftware(w http.ResponseWriter, r *http.Reques
 		},
 	}
 
-	log.Printf("INFO: Sending VPN software install command for %s to agent %s", req.Software, agentID)
+	logger.Info("Sending VPN software install command for %s to agent %s", req.Software, agentID)
 
 	// Use longer timeout for package installation (5 minutes)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 5*time.Minute)
 	if err != nil {
-		log.Printf("ERROR: Failed to install %s on agent %s: %v", req.Software, agentID, err)
+		logger.Error("Failed to install %s on agent %s: %v", req.Software, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to install software", err)
 		return
 	}
@@ -236,7 +236,7 @@ func (g *Gateway) HandleEnableVPNSoftware(w http.ResponseWriter, r *http.Request
 
 	resp, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to enable %s on agent %s: %v", req.Software, agentID, err)
+		logger.Error("Failed to enable %s on agent %s: %v", req.Software, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to enable service", err)
 		return
 	}
@@ -293,7 +293,7 @@ func (g *Gateway) HandleDisableVPNSoftware(w http.ResponseWriter, r *http.Reques
 
 	resp, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to disable %s on agent %s: %v", req.Software, agentID, err)
+		logger.Error("Failed to disable %s on agent %s: %v", req.Software, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to disable service", err)
 		return
 	}

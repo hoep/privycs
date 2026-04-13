@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -25,12 +24,12 @@ func NewCleanupWorker(gateway *Gateway) *CleanupWorker {
 
 // Start begins the periodic cleanup process reading config from data_retention_config
 func (w *CleanupWorker) Start() {
-	log.Println("[CleanupWorker] Starting (configuration-controlled)")
+	logger.Info("[CleanupWorker] Starting (configuration-controlled)")
 
 	// Load initial config
 	enabled, intervalHours := w.loadConfigFromDatabase()
 	if !enabled {
-		log.Println("[CleanupWorker] DISABLED in configuration - worker will monitor for config changes")
+		logger.Info("[CleanupWorker] DISABLED in configuration - worker will monitor for config changes")
 	}
 
 	// Check if cleanup is overdue based on last job execution
@@ -43,7 +42,7 @@ func (w *CleanupWorker) Start() {
 			now := time.Now()
 
 			if now.After(nextRunDue) {
-				log.Printf("[CleanupWorker] Cleanup is overdue (last run: %s, next due: %s) - running immediately",
+				logger.Info("[CleanupWorker] Cleanup is overdue (last run: %s, next due: %s) - running immediately",
 					lastJobTime.Format("2006-01-02 15:04:05"), nextRunDue.Format("2006-01-02 15:04:05"))
 				w.runCleanup()
 				// After immediate cleanup, set ticker to full interval from now
@@ -52,13 +51,13 @@ func (w *CleanupWorker) Start() {
 				// Set ticker to fire at the exact next scheduled time
 				timeUntilNext := nextRunDue.Sub(now)
 				initialTickerDuration = timeUntilNext
-				log.Printf("[CleanupWorker] Next cleanup scheduled for %s (in %v)",
+				logger.Info("[CleanupWorker] Next cleanup scheduled for %s (in %v)",
 					nextRunDue.Format("2006-01-02 15:04:05"), timeUntilNext.Round(time.Minute))
 			}
 		} else {
 			// No previous run found, use full interval
 			initialTickerDuration = time.Duration(intervalHours) * time.Hour
-			log.Printf("[CleanupWorker] No previous cleanup job found - first run in %v", initialTickerDuration)
+			logger.Info("[CleanupWorker] No previous cleanup job found - first run in %v", initialTickerDuration)
 		}
 	} else {
 		// Cleanup disabled, use default interval for monitoring
@@ -85,29 +84,29 @@ func (w *CleanupWorker) Start() {
 
 		case <-configCheckTicker.C:
 			newEnabled, newIntervalHours := w.loadConfigFromDatabase()
-			log.Printf("[CleanupWorker] Config check: enabled=%v, interval=%dh", newEnabled, newIntervalHours)
+			logger.Info("[CleanupWorker] Config check: enabled=%v, interval=%dh", newEnabled, newIntervalHours)
 			if newEnabled != enabled {
 				enabled = newEnabled
 				if enabled {
-					log.Println("[CleanupWorker] ENABLED via configuration change - running immediate cleanup")
+					logger.Info("[CleanupWorker] ENABLED via configuration change - running immediate cleanup")
 					// Run cleanup immediately when enabled
 					w.runCleanup()
 					// Reset ticker to start fresh interval from now
 					ticker.Reset(time.Duration(newIntervalHours) * time.Hour)
 				} else {
-					log.Println("[CleanupWorker] DISABLED via configuration change")
+					logger.Info("[CleanupWorker] DISABLED via configuration change")
 				}
 			}
 			// Check if interval changed
 			if newIntervalHours != intervalHours {
-				log.Printf("[CleanupWorker] Interval changed from %dh to %dh\n",
+				logger.Info("[CleanupWorker] Interval changed from %dh to %dh\n",
 					intervalHours, newIntervalHours)
 				intervalHours = newIntervalHours
 				ticker.Reset(time.Duration(intervalHours) * time.Hour)
 			}
 
 		case <-w.stopChan:
-			log.Println("[CleanupWorker] Stopped")
+			logger.Info("[CleanupWorker] Stopped")
 			return
 		}
 	}
@@ -205,7 +204,7 @@ func (w *CleanupWorker) runCleanup() {
 		mode = "DRY RUN"
 	}
 
-	log.Printf("[CleanupWorker] Starting cleanup cycle (%s mode)\n", mode)
+	logger.Info("[CleanupWorker] Starting cleanup cycle (%s mode)\n", mode)
 	startTime := time.Now()
 
 	ctx := context.Background()
@@ -332,10 +331,10 @@ func (w *CleanupWorker) runCleanup() {
 	}
 
 	if isDryRun {
-		log.Printf("[CleanupWorker] DRY RUN completed: %d rows WOULD BE deleted in %v (no data actually deleted)\n",
+		logger.Info("[CleanupWorker] DRY RUN completed: %d rows WOULD BE deleted in %v (no data actually deleted)\n",
 			totalRowsDeleted, duration)
 	} else {
-		log.Printf("[CleanupWorker] Cleanup cycle completed: %d rows deleted in %v\n",
+		logger.Info("[CleanupWorker] Cleanup cycle completed: %d rows deleted in %v\n",
 			totalRowsDeleted, duration)
 	}
 }
@@ -403,7 +402,7 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, fun
 		}
 
 		if rowsDeleted > 0 {
-			log.Printf("[CleanupWorker] %s: deleted %d rows (took %s)\n",
+			logger.Info("[CleanupWorker] %s: deleted %d rows (took %s)\n",
 				functionName, rowsDeleted, timeTaken)
 		}
 	} else {
@@ -415,7 +414,7 @@ func (w *CleanupWorker) callCleanupFunction(ctx context.Context, db *sql.DB, fun
 		}
 
 		if rowsDeleted > 0 {
-			log.Printf("[CleanupWorker] %s: deleted %d rows\n",
+			logger.Info("[CleanupWorker] %s: deleted %d rows\n",
 				functionName, rowsDeleted)
 		}
 	}

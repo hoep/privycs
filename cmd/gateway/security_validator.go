@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"math"
 	"net"
 	"net/http"
@@ -121,7 +121,7 @@ func (sv *SecurityValidator) ValidateDatabasePasswordRotation(r *http.Request, u
 
 	// Validate source IP
 	if !sv.isIPWhitelisted(clientIP) {
-		log.Printf("SECURITY: Database password rotation attempted from non-whitelisted IP: %s", clientIP)
+		logger.Info("SECURITY: Database password rotation attempted from non-whitelisted IP: %s", clientIP)
 		result.Score -= 20
 	}
 
@@ -146,11 +146,11 @@ func (sv *SecurityValidator) ValidateDatabasePasswordRotation(r *http.Request, u
 	// Check for suspicious patterns
 	if sv.detectSuspiciousActivity(clientIP, userAgent, "database_password") {
 		result.Score -= 25
-		log.Printf("SECURITY: Suspicious activity detected for database password rotation from %s", clientIP)
+		logger.Info("SECURITY: Suspicious activity detected for database password rotation from %s", clientIP)
 	}
 
 	// Log validation result
-	log.Printf("SECURITY: Database password validation - IP: %s, Username: %s, Valid: %t, Score: %d",
+	logger.Info("SECURITY: Database password validation - IP: %s, Username: %s, Valid: %t, Score: %d",
 		clientIP, username, result.Valid, result.Score)
 
 	return result, nil
@@ -181,7 +181,7 @@ func (sv *SecurityValidator) ValidateJWTSecretRotation(r *http.Request, newSecre
 
 	// Validate source IP
 	if !sv.isIPWhitelisted(clientIP) {
-		log.Printf("SECURITY: JWT secret rotation attempted from non-whitelisted IP: %s", clientIP)
+		logger.Info("SECURITY: JWT secret rotation attempted from non-whitelisted IP: %s", clientIP)
 		result.Score -= 20
 	}
 
@@ -196,11 +196,11 @@ func (sv *SecurityValidator) ValidateJWTSecretRotation(r *http.Request, newSecre
 	// Check for suspicious patterns
 	if sv.detectSuspiciousActivity(clientIP, userAgent, "jwt_secret") {
 		result.Score -= 25
-		log.Printf("SECURITY: Suspicious activity detected for JWT secret rotation from %s", clientIP)
+		logger.Info("SECURITY: Suspicious activity detected for JWT secret rotation from %s", clientIP)
 	}
 
 	// Log validation result
-	log.Printf("SECURITY: JWT secret validation - IP: %s, Valid: %t, Score: %d",
+	logger.Info("SECURITY: JWT secret validation - IP: %s, Valid: %t, Score: %d",
 		clientIP, result.Valid, result.Score)
 
 	return result, nil
@@ -491,7 +491,7 @@ func (sv *SecurityValidator) isRateLimited(clientIP, operation string) bool {
 	// Check if max attempts reached
 	if tracker.Count >= sv.maxAttempts {
 		tracker.LockedUntil = time.Now().Add(sv.lockoutDuration)
-		log.Printf("SECURITY: Rate limit exceeded for %s operation from IP %s. Locked until %v",
+		logger.Info("SECURITY: Rate limit exceeded for %s operation from IP %s. Locked until %v",
 			operation, clientIP, tracker.LockedUntil)
 		return true
 	}
@@ -509,7 +509,7 @@ func (sv *SecurityValidator) detectSuspiciousActivity(clientIP, userAgent, opera
 	for _, agent := range suspiciousAgents {
 		if strings.Contains(userAgentLower, agent) {
 			suspicious = true
-			log.Printf("SECURITY: Suspicious user agent detected: %s from IP %s", userAgent, clientIP)
+			logger.Info("SECURITY: Suspicious user agent detected: %s from IP %s", userAgent, clientIP)
 			break
 		}
 	}
@@ -519,7 +519,7 @@ func (sv *SecurityValidator) detectSuspiciousActivity(clientIP, userAgent, opera
 	if tracker, exists := sv.attemptTracking[key]; exists {
 		if time.Since(tracker.LastAttempt) < 5*time.Second {
 			suspicious = true
-			log.Printf("SECURITY: Rapid requests detected from IP %s for operation %s", clientIP, operation)
+			logger.Info("SECURITY: Rapid requests detected from IP %s for operation %s", clientIP, operation)
 		}
 	}
 

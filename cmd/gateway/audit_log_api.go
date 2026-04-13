@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -102,7 +102,7 @@ func (g *Gateway) HandleListAuditLog(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := db.QueryContext(r.Context(), query, args...)
 	if err != nil {
-		log.Printf("[AuditLog] Query failed: %v", err)
+		logger.Info("[AuditLog] Query failed: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query audit log", nil)
 		return
 	}

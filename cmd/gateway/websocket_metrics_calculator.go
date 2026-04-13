@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"math"
 	"time"
 )
@@ -14,15 +14,15 @@ func getMetricValue(vpnData map[string]interface{}, key string, fallback interfa
 	if value, exists := vpnData[key]; exists && value != nil {
 		// Skip null/nil values
 		if strVal, ok := value.(string); ok && strVal != "" && strVal != "<nil>" {
-			log.Printf("Found '%s' at root level: %s", key, strVal)
+			logger.Info("Found '%s' at root level: %s", key, strVal)
 			return value
 		}
 	}
 
 	// Check nested under "data" key
 	if dataMap, ok := vpnData["data"].(map[string]interface{}); ok {
-		log.Printf("Checking data level for '%s'", key)
-		log.Printf("Available keys in dataMap: %v", func() []string {
+		logger.Info("Checking data level for '%s'", key)
+		logger.Info("Available keys in dataMap: %v", func() []string {
 			keys := []string{}
 			for k := range dataMap {
 				keys = append(keys, k)
@@ -32,25 +32,25 @@ func getMetricValue(vpnData map[string]interface{}, key string, fallback interfa
 		if value, exists := dataMap[key]; exists && value != nil {
 			// Skip null/nil values
 			if strVal, ok := value.(string); ok && strVal != "" && strVal != "<nil>" {
-				log.Printf("Found '%s' at data level: %s", key, strVal)
+				logger.Info("Found '%s' at data level: %s", key, strVal)
 				return value
 			}
 		}
 
 		// Check double-nested under "data.data" key (Agent wraps in extra data layer)
 		if innerDataMap, ok := dataMap["data"].(map[string]interface{}); ok {
-			log.Printf("Checking data.data level for '%s'", key)
+			logger.Info("Checking data.data level for '%s'", key)
 			if value, exists := innerDataMap[key]; exists && value != nil {
 				// Skip null/nil values
 				if strVal, ok := value.(string); ok && strVal != "" && strVal != "<nil>" {
-					log.Printf("Found '%s' at data.data level: %s", key, strVal)
+					logger.Info("Found '%s' at data.data level: %s", key, strVal)
 					return value
 				}
 			}
 		}
 	}
 
-	log.Printf("Could not find valid '%s', using fallback: %v", key, fallback)
+	logger.Info("Could not find valid '%s', using fallback: %v", key, fallback)
 	// Return fallback calculated value
 	return fallback
 }
@@ -68,7 +68,7 @@ func (g *Gateway) calculateFrontendMetrics(performance, traffic map[string]inter
 	agentHasPacketLoss := getMetricValue(vpnData, "packet_loss", nil) != nil
 	agentHasThroughput := getMetricValue(vpnData, "throughput", nil) != nil
 
-	log.Printf("Agent formatted values check: latency=%v, packet_loss=%v, throughput=%v", agentHasLatency, agentHasPacketLoss, agentHasThroughput)
+	logger.Info("Agent formatted values check: latency=%v, packet_loss=%v, throughput=%v", agentHasLatency, agentHasPacketLoss, agentHasThroughput)
 
 	// Extract traffic data for throughput calculation
 	if traffic != nil {
@@ -114,9 +114,9 @@ func (g *Gateway) calculateFrontendMetrics(performance, traffic map[string]inter
 				if !agentHasThroughput {
 					throughputRate := g.calculateThroughputRate(totalRxBytes, totalTxBytes)
 					metrics["throughput"] = throughputRate
-					log.Printf("Gateway calculated throughput: %s", throughputRate)
+					logger.Info("Gateway calculated throughput: %s", throughputRate)
 				} else {
-					log.Printf("Skipping throughput calculation - Agent has formatted value")
+					logger.Info("Skipping throughput calculation - Agent has formatted value")
 				}
 			}
 		}
@@ -154,9 +154,9 @@ func (g *Gateway) calculateFrontendMetrics(performance, traffic map[string]inter
 				if interfaceCount > 0 && !agentHasPacketLoss {
 					avgLoss := totalLoss / float64(interfaceCount)
 					metrics["packet_loss"] = fmt.Sprintf("%.1f%%", avgLoss)
-					log.Printf("Gateway calculated packet_loss: %.1f%%", avgLoss)
+					logger.Info("Gateway calculated packet_loss: %.1f%%", avgLoss)
 				} else if agentHasPacketLoss {
-					log.Printf("Skipping packet_loss calculation - Agent has formatted value")
+					logger.Info("Skipping packet_loss calculation - Agent has formatted value")
 				}
 			}
 		}
@@ -198,9 +198,9 @@ func (g *Gateway) calculateFrontendMetrics(performance, traffic map[string]inter
 				if peerCount > 0 && !agentHasLatency {
 					avgLatency := totalLatency / float64(peerCount)
 					metrics["latency"] = fmt.Sprintf("%.1f ms", avgLatency)
-					log.Printf("Gateway calculated latency: %.1f ms", avgLatency)
+					logger.Info("Gateway calculated latency: %.1f ms", avgLatency)
 				} else if agentHasLatency {
-					log.Printf("Skipping latency calculation - Agent has formatted value")
+					logger.Info("Skipping latency calculation - Agent has formatted value")
 				}
 			}
 		}

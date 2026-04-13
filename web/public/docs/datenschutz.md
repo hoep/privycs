@@ -7,9 +7,9 @@ Informationen gemaess Art. 13 und 14 der Datenschutz-Grundverordnung (DSGVO).
 ## 1. Verantwortlicher
 
 **Privycs eU**
-Privycs Maintainer
-Homesite 18, 8054 Seiersberg-Pirka, Oesterreich
 E-Mail: office@privycs.com
+
+Diese Webseite ist eine reine Test- und Demonstrationsseite fuer ein Software-Entwicklungsprojekt. Es werden keine kommerziellen Dienstleistungen angeboten.
 
 ---
 

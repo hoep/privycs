@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"sync"
@@ -27,7 +27,7 @@ func NewAuthMiddleware(gateway *Gateway) *AuthMiddleware {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (am *AuthMiddleware) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -112,7 +112,7 @@ func (am *AuthMiddleware) RequireAuthentication(next http.HandlerFunc) http.Hand
 				if authService != nil {
 					if err := authService.UpdateSessionActivity(context.Background(), claims.SessionID); err != nil {
 						// Log error but don't fail the request
-						log.Printf("Failed to update session activity: %v", err)
+						logger.Info("Failed to update session activity: %v", err)
 					}
 				}
 			}()
@@ -219,7 +219,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 							if authService != nil {
 								if err := authService.UpdateSessionActivity(context.Background(), claims.SessionID); err != nil {
 									// Log error but don't fail the request
-									log.Printf("Failed to update session activity: %v", err)
+									logger.Info("Failed to update session activity: %v", err)
 								}
 							}
 						}()
@@ -246,7 +246,7 @@ func (am *AuthMiddleware) OptionalAuthentication(next http.HandlerFunc) http.Han
 							if authService != nil {
 								if err := authService.UpdateSessionActivity(context.Background(), claims.SessionID); err != nil {
 									// Log error but don't fail the request
-									log.Printf("Failed to update session activity: %v", err)
+									logger.Info("Failed to update session activity: %v", err)
 								}
 							}
 						}()
@@ -341,7 +341,7 @@ func (am *AuthMiddleware) LoggingMiddleware(next http.HandlerFunc) http.HandlerF
 		}
 
 		// Log request for audit trail
-		log.Printf("API Request: %s %s | User: %s (%s) | IP: %s | UserAgent: %s",
+		logger.Info("API Request: %s %s | User: %s (%s) | IP: %s | UserAgent: %s",
 			r.Method, r.URL.Path, userID, userEmail, r.RemoteAddr, r.UserAgent())
 
 		next.ServeHTTP(w, r)

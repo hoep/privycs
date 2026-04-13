@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -152,7 +152,7 @@ func (g *Gateway) handleAgentVersionCheck(w http.ResponseWriter, r *http.Request
 
 	checksum, fileSize, err := g.getAgentBinaryChecksum()
 	if err != nil {
-		log.Printf("WARNING: Failed to compute agent binary checksum for version-check (agent %s): %v", agentID, err)
+		logger.Warning("Failed to compute agent binary checksum for version-check (agent %s): %v", agentID, err)
 		// Still return version info, just without checksum
 		checksum = ""
 		fileSize = 0
@@ -220,7 +220,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 
 	checksum, fileSize, err := g.getAgentBinaryChecksum()
 	if err != nil {
-		log.Printf("ERROR: Failed to compute agent binary checksum: %v", err)
+		logger.Error("Failed to compute agent binary checksum: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to prepare update: agent binary not available", nil)
 		return
 	}
@@ -242,7 +242,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 	}
 
 	if err := agent.SendCommand(updateMsg); err != nil {
-		log.Printf("ERROR: Failed to send binary update command to agent %s: %v", agentID, err)
+		logger.Error("Failed to send binary update command to agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to send update command to agent", nil)
 		return
 	}
@@ -258,7 +258,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 	}
 	binaryUpdateStatesMu.Unlock()
 
-	log.Printf("INFO: Binary update triggered for agent %s (command %s), current=%s/%s target=%s/%s",
+	logger.Info("Binary update triggered for agent %s (command %s), current=%s/%s target=%s/%s",
 		agentID, commandID, agent.Version, agent.BuildNumber, localVersion, localBuild)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -276,7 +276,7 @@ func (g *Gateway) handleTriggerAgentBinaryUpdate(w http.ResponseWriter, r *http.
 func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *http.Request) {
 	checksum, fileSize, err := g.getAgentBinaryChecksum()
 	if err != nil {
-		log.Printf("ERROR: Failed to compute agent binary checksum for bulk update: %v", err)
+		logger.Error("Failed to compute agent binary checksum for bulk update: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to prepare update: agent binary not available", nil)
 		return
 	}
@@ -336,7 +336,7 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 		}
 
 		if err := agent.SendCommand(updateMsg); err != nil {
-			log.Printf("WARNING: Failed to send binary update to agent %s: %v", agent.ID, err)
+			logger.Warning("Failed to send binary update to agent %s: %v", agent.ID, err)
 			results = append(results, map[string]interface{}{
 				"agent_id": agent.ID,
 				"status":   "error",
@@ -363,7 +363,7 @@ func (g *Gateway) handleTriggerBulkAgentBinaryUpdate(w http.ResponseWriter, r *h
 		triggered++
 	}
 
-	log.Printf("INFO: Bulk binary update triggered for %d agents (%d skipped)", triggered, skipped)
+	logger.Info("Bulk binary update triggered for %d agents (%d skipped)", triggered, skipped)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -439,7 +439,7 @@ func (g *Gateway) handleAgentBinaryUpdateStatusMessage(agent *AgentConnection, m
 	progress, _ := msg.Data["progress"].(float64)
 	errMsg, _ := msg.Data["error"].(string)
 
-	log.Printf("INFO: Agent %s binary update status: state=%s progress=%.0f%% error=%s",
+	logger.Info("Agent %s binary update status: state=%s progress=%.0f%% error=%s",
 		agent.ID, state, progress, errMsg)
 
 	binaryUpdateStatesMu.Lock()
@@ -491,7 +491,7 @@ func (g *Gateway) checkAndCompleteBinaryUpdate(agent *AgentConnection) {
 		state.UpdatedAt = time.Now()
 		binaryUpdateStatesMu.Unlock()
 
-		log.Printf("INFO: Agent %s reconnected with correct version %s - awaiting health check (timeout: %v)",
+		logger.Info("Agent %s reconnected with correct version %s - awaiting health check (timeout: %v)",
 			agent.ID, agent.Version, healthCheckTimeout)
 		g.broadcastBinaryUpdateStatus(agent.ID, "awaiting_health", 95, "")
 
@@ -505,7 +505,7 @@ func (g *Gateway) checkAndCompleteBinaryUpdate(agent *AgentConnection) {
 		state.UpdatedAt = time.Now()
 		binaryUpdateStatesMu.Unlock()
 
-		log.Printf("WARNING: Agent %s reconnected after update but version mismatch: got %s, expected %s",
+		logger.Warning("Agent %s reconnected after update but version mismatch: got %s, expected %s",
 			agent.ID, agent.Version, localVersion)
 		g.broadcastBinaryUpdateStatus(agent.ID, "failed", 0, state.Error)
 	}
@@ -533,7 +533,7 @@ func (g *Gateway) healthCheckTimeoutWatcher(agentID string, awaitStarted time.Ti
 	state.UpdatedAt = time.Now()
 	binaryUpdateStatesMu.Unlock()
 
-	log.Printf("INFO: Agent %s binary update completed (version verified on reconnect, health check timeout is non-critical)",
+	logger.Info("Agent %s binary update completed (version verified on reconnect, health check timeout is non-critical)",
 		agentID)
 	g.broadcastBinaryUpdateStatus(agentID, "complete", 100, "")
 }
@@ -554,7 +554,7 @@ func (g *Gateway) CompleteUpdateOnMetrics(agentID string) {
 	state.UpdatedAt = time.Now()
 	binaryUpdateStatesMu.Unlock()
 
-	log.Printf("INFO: Agent %s binary update completed (health confirmed via metrics)",
+	logger.Info("Agent %s binary update completed (health confirmed via metrics)",
 		agentID)
 	g.broadcastBinaryUpdateStatus(agentID, "complete", 100, "")
 }
@@ -578,7 +578,7 @@ func (g *Gateway) handleAgentBinaryUpdateHealthMessage(agent *AgentConnection, m
 		}
 	}
 
-	log.Printf("INFO: Agent %s post-update health report: state=%s version=%s/%s checks=%d",
+	logger.Info("Agent %s post-update health report: state=%s version=%s/%s checks=%d",
 		agent.ID, healthState, agentVersion, agentBuild, len(healthChecks))
 
 	// Log individual check results
@@ -586,7 +586,7 @@ func (g *Gateway) handleAgentBinaryUpdateHealthMessage(agent *AgentConnection, m
 		name, _ := check["name"].(string)
 		healthy, _ := check["healthy"].(bool)
 		detail, _ := check["detail"].(string)
-		log.Printf("INFO: Agent %s health check: %s healthy=%v detail=%s", agent.ID, name, healthy, detail)
+		logger.Info("Agent %s health check: %s healthy=%v detail=%s", agent.ID, name, healthy, detail)
 	}
 
 	now := time.Now()
@@ -614,7 +614,7 @@ func (g *Gateway) handleAgentBinaryUpdateHealthMessage(agent *AgentConnection, m
 		state.UpdatedAt = now
 		binaryUpdateStatesMu.Unlock()
 
-		log.Printf("WARNING: Agent %s reported rollback after binary update: %s", agent.ID, errMsg)
+		logger.Warning("Agent %s reported rollback after binary update: %s", agent.ID, errMsg)
 		g.broadcastBinaryUpdateStatus(agent.ID, "rollback", 0, errMsg)
 		return
 	}
@@ -634,7 +634,7 @@ func (g *Gateway) handleAgentBinaryUpdateHealthMessage(agent *AgentConnection, m
 	state.UpdatedAt = now
 	binaryUpdateStatesMu.Unlock()
 
-	log.Printf("INFO: Agent %s binary update fully complete with health=%s", agent.ID, healthState)
+	logger.Info("Agent %s binary update fully complete with health=%s", agent.ID, healthState)
 	g.broadcastBinaryUpdateStatus(agent.ID, finalState, 100, "")
 }
 
@@ -659,7 +659,7 @@ func (g *Gateway) broadcastBinaryUpdateStatus(agentID, state string, progress in
 			err := client.conn.WriteJSON(update)
 			client.writeMutex.Unlock()
 			if err != nil {
-				log.Printf("WARNING: Failed to broadcast binary update status to browser client: %v", err)
+				logger.Warning("Failed to broadcast binary update status to browser client: %v", err)
 			}
 		}
 	}

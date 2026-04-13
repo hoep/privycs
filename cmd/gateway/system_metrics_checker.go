@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"math"
 	"os"
 	"runtime"
@@ -117,7 +117,7 @@ func NewSystemMetricsChecker(gateway *Gateway) *SystemMetricsChecker {
 
 // Start begins collecting system metrics every 5 seconds
 func (smc *SystemMetricsChecker) Start() error {
-	// log.Println("Starting SystemMetricsChecker for Privycs server metrics...")
+	// logger.Info("Starting SystemMetricsChecker for Privycs server metrics...")
 
 	smc.ticker = time.NewTicker(5 * time.Second)
 
@@ -129,13 +129,13 @@ func (smc *SystemMetricsChecker) Start() error {
 			case <-smc.ticker.C:
 				smc.collectAndSendMetrics()
 			case <-smc.stopCh:
-				// log.Println("SystemMetricsChecker stopped")
+				// logger.Info("SystemMetricsChecker stopped")
 				return
 			}
 		}
 	}()
 
-	// log.Println("SystemMetricsChecker started successfully")
+	// logger.Info("SystemMetricsChecker started successfully")
 	return nil
 }
 
@@ -335,14 +335,14 @@ func (smc *SystemMetricsChecker) collectAndSendMetrics() {
 		}
 
 		// DEBUG: Log message structure before broadcasting
-		log.Printf("[BROADCAST] Sending system metrics: cpu=%.2f%%, memory=%.2f%%, disk=%.2f%%",
+		logger.Info("[BROADCAST] Sending system metrics: cpu=%.2f%%, memory=%.2f%%, disk=%.2f%%",
 			systemData.CPUUsage, systemData.MemoryUsage, systemData.DiskUsage)
 
 		// CRITICAL DEBUG: Marshal message to JSON to see EXACTLY what's being sent
 		if jsonBytes, err := json.Marshal(message); err == nil {
-			log.Printf("[BROADCAST-JSON] Full message: %s", string(jsonBytes))
+			logger.Info("[BROADCAST-JSON] Full message: %s", string(jsonBytes))
 		} else {
-			log.Printf("[BROADCAST-JSON] ERROR marshaling: %v", err)
+			logger.Info("[BROADCAST-JSON] ERROR marshaling: %v", err)
 		}
 
 		smc.gateway.BroadcastToFrontendClients(message)

@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -21,7 +21,7 @@ func (h *ServerSettingsAPIHandler) SaveSystemSettings(w http.ResponseWriter, r *
 
 	// Ensure table exists
 	if err := h.ensureServerSettingsTable(); err != nil {
-		log.Printf("Error ensuring server settings table: %v", err)
+		logger.Info("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
 	}
@@ -38,7 +38,7 @@ func (h *ServerSettingsAPIHandler) SaveSystemSettings(w http.ResponseWriter, r *
 
 	_, err := h.db.ExecContext(r.Context(), query, systemReq.System.Hostname, systemReq.System.Timezone, systemReq.System.LogLevel, time.Now())
 	if err != nil {
-		log.Printf("Error saving system settings: %v", err)
+		logger.Info("Error saving system settings: %v", err)
 		h.sendError(w, "Failed to save system settings", http.StatusInternalServerError)
 		return
 	}
@@ -62,7 +62,7 @@ func (h *ServerSettingsAPIHandler) SaveNetworkSettings(w http.ResponseWriter, r 
 	}
 
 	if err := h.ensureServerSettingsTable(); err != nil {
-		log.Printf("Error ensuring server settings table: %v", err)
+		logger.Info("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
 	}
@@ -79,7 +79,7 @@ func (h *ServerSettingsAPIHandler) SaveNetworkSettings(w http.ResponseWriter, r 
 
 	_, err := h.db.ExecContext(r.Context(), query, networkReq.Network.PrimaryDNS, networkReq.Network.SecondaryDNS, networkReq.Network.DefaultGateway, time.Now())
 	if err != nil {
-		log.Printf("Error saving network settings: %v", err)
+		logger.Info("Error saving network settings: %v", err)
 		h.sendError(w, "Failed to save network settings", http.StatusInternalServerError)
 		return
 	}
@@ -103,7 +103,7 @@ func (h *ServerSettingsAPIHandler) SaveSecuritySettings(w http.ResponseWriter, r
 	}
 
 	if err := h.ensureServerSettingsTable(); err != nil {
-		log.Printf("Error ensuring server settings table: %v", err)
+		logger.Info("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
 	}
@@ -121,7 +121,7 @@ func (h *ServerSettingsAPIHandler) SaveSecuritySettings(w http.ResponseWriter, r
 	_, err := h.db.ExecContext(r.Context(), query, securityReq.Security.FirewallEnabled, securityReq.Security.AutoSecurityUpdates,
 		securityReq.Security.SSHKeyAuthentication, time.Now())
 	if err != nil {
-		log.Printf("Error saving security settings: %v", err)
+		logger.Info("Error saving security settings: %v", err)
 		h.sendError(w, "Failed to save security settings", http.StatusInternalServerError)
 		return
 	}
@@ -145,7 +145,7 @@ func (h *ServerSettingsAPIHandler) SaveBackupSettings(w http.ResponseWriter, r *
 	}
 
 	if err := h.ensureServerSettingsTable(); err != nil {
-		log.Printf("Error ensuring server settings table: %v", err)
+		logger.Info("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
 	}
@@ -162,7 +162,7 @@ func (h *ServerSettingsAPIHandler) SaveBackupSettings(w http.ResponseWriter, r *
 
 	_, err := h.db.ExecContext(r.Context(), query, backupReq.Backup.AutomaticBackups, backupReq.Backup.BackupRetention, backupReq.Backup.BackupLocation, time.Now())
 	if err != nil {
-		log.Printf("Error saving backup settings: %v", err)
+		logger.Info("Error saving backup settings: %v", err)
 		h.sendError(w, "Failed to save backup settings", http.StatusInternalServerError)
 		return
 	}
@@ -183,7 +183,7 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 	}
 
 	if err := h.ensureServerSettingsTable(); err != nil {
-		log.Printf("Error ensuring server settings table: %v", err)
+		logger.Info("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
 	}
@@ -195,7 +195,7 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil && err != sql.ErrTxDone {
-			log.Printf("Warning: failed to rollback transaction: %v", err)
+			logger.Warning("failed to rollback transaction: %v", err)
 		}
 	}()
 
@@ -232,7 +232,7 @@ func (h *ServerSettingsAPIHandler) SaveAllSettings(w http.ResponseWriter, r *htt
 	)
 
 	if err != nil {
-		log.Printf("Error saving settings: %v", err)
+		logger.Info("Error saving settings: %v", err)
 		h.sendError(w, "Failed to save server settings", http.StatusInternalServerError)
 		return
 	}

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 
@@ -149,7 +149,7 @@ func (r *AccessControlRepository) ListNetworkGroups(ctx context.Context) ([]Netw
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -296,7 +296,7 @@ func (r *AccessControlRepository) GetNetworkGroupMembers(ctx context.Context, ne
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -490,7 +490,7 @@ func (r *AccessControlRepository) ListAllAccessGrants(ctx context.Context) ([]Ac
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -570,7 +570,7 @@ func (r *AccessControlRepository) ResolveUserAccess(ctx context.Context, userID 
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -639,7 +639,7 @@ func (r *AccessControlRepository) ListNetworks(ctx context.Context) ([]map[strin
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -766,7 +766,7 @@ func (r *AccessControlRepository) GetUserDeniedNetworksForFirewall(ctx context.C
 		var network NetworkDenied
 		err := rows.Scan(&network.ID, &network.NetworkCIDR, &network.NetworkName)
 		if err != nil {
-			log.Printf("WARNING: Failed to scan denied network: %v", err)
+			logger.Warning("Failed to scan denied network: %v", err)
 			continue
 		}
 		deniedNetworks = append(deniedNetworks, network)
@@ -853,7 +853,7 @@ func (r *AccessControlRepository) GetUserAccessRestrictions(ctx context.Context,
 			&restriction.DeniedPorts,
 		)
 		if err != nil {
-			log.Printf("WARNING: Failed to scan access restriction: %v", err)
+			logger.Warning("Failed to scan access restriction: %v", err)
 			continue
 		}
 		restrictions = append(restrictions, restriction)

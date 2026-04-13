@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -65,7 +65,7 @@ func (g *Gateway) HandleGetGatewayLogRotation(w http.ResponseWriter, r *http.Req
 	db := g.dbManager.GetDB()
 	config, err := loadGatewayLogRotationConfig(ctx, db)
 	if err != nil {
-		log.Printf("ERROR: Failed to load gateway log rotation config: %v", err)
+		logger.Error("Failed to load gateway log rotation config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to load configuration", nil)
 		return
 	}
@@ -100,14 +100,14 @@ func (g *Gateway) HandleUpdateGatewayLogRotation(w http.ResponseWriter, r *http.
 
 	// Save to DB
 	if err := saveGatewayLogRotationConfig(ctx, db, &config); err != nil {
-		log.Printf("ERROR: Failed to save gateway log rotation config: %v", err)
+		logger.Error("Failed to save gateway log rotation config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to save configuration", nil)
 		return
 	}
 
 	// Regenerate logrotate file
 	if err := generateLogrotateFile(&config); err != nil {
-		log.Printf("ERROR: Failed to generate logrotate file: %v", err)
+		logger.Error("Failed to generate logrotate file: %v", err)
 		// Still return success — config saved, logrotate will be retried
 		g.respondJSON(w, map[string]interface{}{
 			"success": true,
@@ -117,7 +117,7 @@ func (g *Gateway) HandleUpdateGatewayLogRotation(w http.ResponseWriter, r *http.
 		return
 	}
 
-	log.Printf("INFO: Gateway log rotation config updated: frequency=%s, retention=%d, maxsize=%dMB, compress=%v",
+	logger.Info("Gateway log rotation config updated: frequency=%s, retention=%d, maxsize=%dMB, compress=%v",
 		config.Frequency, config.RetentionDays, config.MaxSizeMB, config.Compress)
 
 	config.CurrentSizes = getLogFileSizes()
@@ -291,15 +291,15 @@ func (g *Gateway) EnsureLogRotationOnStartup() {
 	db := g.dbManager.GetDB()
 	config, err := loadGatewayLogRotationConfig(ctx, db)
 	if err != nil {
-		log.Printf("WARNING: Failed to load gateway log rotation config on startup: %v", err)
+		logger.Warning("Failed to load gateway log rotation config on startup: %v", err)
 		// Apply defaults
 		config = DefaultGatewayLogRotationConfig()
 	}
 
 	if err := generateLogrotateFile(config); err != nil {
-		log.Printf("WARNING: Failed to generate logrotate file on startup: %v", err)
+		logger.Warning("Failed to generate logrotate file on startup: %v", err)
 	} else {
-		log.Printf("INFO: Gateway log rotation configured: %s, %d days retention, %dMB max",
+		logger.Info("Gateway log rotation configured: %s, %d days retention, %dMB max",
 			config.Frequency, config.RetentionDays, config.MaxSizeMB)
 	}
 }

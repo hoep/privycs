@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"log"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -257,7 +256,7 @@ func (g *Gateway) StartLogRotationConfigSyncWorker() {
 	ticker := time.NewTicker(60 * time.Second)
 	defer ticker.Stop()
 
-	log.Println("[LOG_ROTATION] Log rotation config sync worker started (60s interval)")
+	logger.Info("[LOG_ROTATION] Log rotation config sync worker started (60s interval)")
 
 	for range ticker.C {
 		g.syncPendingLogRotationConfigs()

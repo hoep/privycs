@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -20,11 +20,11 @@ func (api *SecurityRotationAPI) auditLogSecurityChange(operation, userID string,
 
 	auditJSON, err := json.Marshal(auditEntry)
 	if err != nil {
-		log.Printf("ERROR: Failed to marshal audit log entry: %v", err)
+		logger.Error("Failed to marshal audit log entry: %v", err)
 		return
 	}
 
-	log.Printf("AUDIT: %s", string(auditJSON))
+	logger.Info("AUDIT: %s", string(auditJSON))
 
 	// Store audit log in database
 	api.storeAuditLog(auditEntry)
@@ -51,6 +51,6 @@ func (api *SecurityRotationAPI) storeAuditLog(auditEntry map[string]interface{})
 	)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to store audit log: %v", err)
+		logger.Error("Failed to store audit log: %v", err)
 	}
 }

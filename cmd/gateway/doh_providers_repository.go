@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -49,7 +49,7 @@ func (r *DohProvidersRepository) ListDohProviders(ctx context.Context) ([]DohPro
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -88,7 +88,7 @@ func (r *DohProvidersRepository) ListEnabledDohProviders(ctx context.Context) ([
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -211,7 +211,7 @@ func (r *DohProvidersRepository) ResetDohProviders(ctx context.Context) error {
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil && err != sql.ErrTxDone {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 

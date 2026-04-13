@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/lib/pq"
@@ -174,7 +174,7 @@ func (r *NetworkAccessRepository) ListUserNetworkAccess(ctx context.Context, use
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -281,7 +281,7 @@ func (r *NetworkAccessRepository) ListNetworkUsers(ctx context.Context, networkI
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -341,7 +341,7 @@ func (r *NetworkAccessRepository) FindExpiredAccessGrants(ctx context.Context) (
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -392,7 +392,7 @@ func (r *NetworkAccessRepository) BulkGrantAccess(ctx context.Context, userIDs [
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 
@@ -416,7 +416,7 @@ func (r *NetworkAccessRepository) BulkGrantAccess(ctx context.Context, userIDs [
 	}
 	defer func() {
 		if err := stmt.Close(); err != nil {
-			log.Printf("Warning: Failed to close statement: %v", err)
+			logger.Warning("Failed to close statement: %v", err)
 		}
 	}()
 
@@ -484,7 +484,7 @@ func (r *NetworkAccessRepository) ListAllNetworkAccess(ctx context.Context) ([]U
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -537,7 +537,7 @@ func (r *NetworkAccessRepository) ListNetworks(ctx context.Context) ([]map[strin
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 	var networks []map[string]interface{}

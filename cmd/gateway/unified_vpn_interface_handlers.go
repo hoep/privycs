@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -95,14 +95,14 @@ func (g *Gateway) HandleListUnifiedInterfaces(w http.ResponseWriter, r *http.Req
 	// Query repository
 	result, err := g.unifiedVPNRepo.ListInterfaces(ctx, filter)
 	if err != nil {
-		log.Printf("[ERROR] HandleListUnifiedInterfaces: %v", err)
+		logger.Error("HandleListUnifiedInterfaces: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to list interfaces", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(result); err != nil {
-		log.Printf("[ERROR] HandleListUnifiedInterfaces encode: %v", err)
+		logger.Error("HandleListUnifiedInterfaces encode: %v", err)
 	}
 }
 
@@ -112,14 +112,14 @@ func (g *Gateway) HandleGetUnifiedInterfaceStats(w http.ResponseWriter, r *http.
 
 	stats, err := g.unifiedVPNRepo.GetInterfaceStats(ctx)
 	if err != nil {
-		log.Printf("[ERROR] HandleGetUnifiedInterfaceStats: %v", err)
+		logger.Error("HandleGetUnifiedInterfaceStats: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to get stats", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(stats); err != nil {
-		log.Printf("[ERROR] HandleGetUnifiedInterfaceStats encode: %v", err)
+		logger.Error("HandleGetUnifiedInterfaceStats encode: %v", err)
 	}
 }
 
@@ -143,7 +143,7 @@ func (g *Gateway) HandleGetUnifiedInterface(w http.ResponseWriter, r *http.Reque
 
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil {
-		log.Printf("[ERROR] HandleGetUnifiedInterface: %v", err)
+		logger.Error("HandleGetUnifiedInterface: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
@@ -155,7 +155,7 @@ func (g *Gateway) HandleGetUnifiedInterface(w http.ResponseWriter, r *http.Reque
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(iface); err != nil {
-		log.Printf("[ERROR] HandleGetUnifiedInterface encode: %v", err)
+		logger.Error("HandleGetUnifiedInterface encode: %v", err)
 	}
 }
 
@@ -221,7 +221,7 @@ func (g *Gateway) createWireGuardInterfaceUnified(w http.ResponseWriter, r *http
 	}
 
 	if err := g.sendUnifiedVPNCommand(req.AgentID, "update_wireguard_config", cmdData); err != nil {
-		log.Printf("[ERROR] createWireGuardInterfaceUnified sendCommand: %v", err)
+		logger.Error("createWireGuardInterfaceUnified sendCommand: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 		return
 	}
@@ -231,7 +231,7 @@ func (g *Gateway) createWireGuardInterfaceUnified(w http.ResponseWriter, r *http
 		"status":  "creating",
 		"message": "Interface creation command sent to agent",
 	}); err != nil {
-		log.Printf("[ERROR] createWireGuardInterfaceUnified encode: %v", err)
+		logger.Error("createWireGuardInterfaceUnified encode: %v", err)
 	}
 }
 
@@ -257,7 +257,7 @@ func (g *Gateway) createOpenVPNInterfaceUnified(w http.ResponseWriter, r *http.R
 	}
 
 	if err := g.sendUnifiedVPNCommand(req.AgentID, "openvpn_create_interface", cmdData); err != nil {
-		log.Printf("[ERROR] createOpenVPNInterfaceUnified sendCommand: %v", err)
+		logger.Error("createOpenVPNInterfaceUnified sendCommand: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 		return
 	}
@@ -267,7 +267,7 @@ func (g *Gateway) createOpenVPNInterfaceUnified(w http.ResponseWriter, r *http.R
 		"status":  "creating",
 		"message": "Interface creation command sent to agent",
 	}); err != nil {
-		log.Printf("[ERROR] createOpenVPNInterfaceUnified encode: %v", err)
+		logger.Error("createOpenVPNInterfaceUnified encode: %v", err)
 	}
 }
 
@@ -286,7 +286,7 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 	// Get interface to find agent_id
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil {
-		log.Printf("[ERROR] HandleUpdateUnifiedInterface get: %v", err)
+		logger.Error("HandleUpdateUnifiedInterface get: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
@@ -319,7 +319,7 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 			}
 		}
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "update_wireguard_config", cmdData); err != nil {
-			log.Printf("[ERROR] HandleUpdateUnifiedInterface sendCommand: %v", err)
+			logger.Error("HandleUpdateUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -341,7 +341,7 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 			}
 		}
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_update_interface", cmdData); err != nil {
-			log.Printf("[ERROR] HandleUpdateUnifiedInterface sendCommand: %v", err)
+			logger.Error("HandleUpdateUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -353,7 +353,7 @@ func (g *Gateway) HandleUpdateUnifiedInterface(w http.ResponseWriter, r *http.Re
 
 	w.WriteHeader(http.StatusAccepted)
 	if err := json.NewEncoder(w).Encode(map[string]string{"status": "updating"}); err != nil {
-		log.Printf("[ERROR] HandleUpdateUnifiedInterface encode: %v", err)
+		logger.Error("HandleUpdateUnifiedInterface encode: %v", err)
 	}
 }
 
@@ -372,7 +372,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 	// Get interface to find agent_id and interface_name
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, id)
 	if err != nil {
-		log.Printf("[ERROR] HandleDeleteUnifiedInterface get: %v", err)
+		logger.Error("HandleDeleteUnifiedInterface get: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
@@ -387,7 +387,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "delete_wireguard_interface", map[string]interface{}{
 			"interface": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[WARN] HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
+			logger.Warning("HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
 			// Continue to delete from DB even if agent command fails
 		}
 
@@ -396,7 +396,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 			"interface_id":   id,
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[WARN] HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
+			logger.Warning("HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
 			// Continue to delete from DB even if agent command fails
 		}
 
@@ -405,7 +405,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 			"interface_name": iface.InterfaceName,
 			"interface_id":   id,
 		}); err != nil {
-			log.Printf("[WARN] HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
+			logger.Warning("HandleDeleteUnifiedInterface sendCommand (continuing with DB delete): %v", err)
 			// Continue to delete from DB even if agent command fails
 		}
 
@@ -423,7 +423,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 		// Delete peers first (foreign key constraint)
 		_, dbErr = db.ExecContext(ctx, "DELETE FROM wireguard_peers WHERE interface_id = $1", id)
 		if dbErr != nil {
-			log.Printf("[WARN] HandleDeleteUnifiedInterface delete peers: %v", dbErr)
+			logger.Warning("HandleDeleteUnifiedInterface delete peers: %v", dbErr)
 		}
 		// Delete interface
 		_, dbErr = db.ExecContext(ctx, "DELETE FROM wireguard_interfaces WHERE id = $1", id)
@@ -432,7 +432,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 		// Delete clients first (foreign key constraint)
 		_, dbErr = db.ExecContext(ctx, "DELETE FROM openvpn_clients WHERE interface_id = $1", id)
 		if dbErr != nil {
-			log.Printf("[WARN] HandleDeleteUnifiedInterface delete clients: %v", dbErr)
+			logger.Warning("HandleDeleteUnifiedInterface delete clients: %v", dbErr)
 		}
 		// Delete interface
 		_, dbErr = db.ExecContext(ctx, "DELETE FROM openvpn_interfaces WHERE id = $1", id)
@@ -441,19 +441,19 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 		// Delete connections first (foreign key constraint)
 		_, dbErr = db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE interface_id = $1", id)
 		if dbErr != nil {
-			log.Printf("[WARN] HandleDeleteUnifiedInterface delete connections: %v", dbErr)
+			logger.Warning("HandleDeleteUnifiedInterface delete connections: %v", dbErr)
 		}
 		// Delete interface
 		_, dbErr = db.ExecContext(ctx, "DELETE FROM ipsec_interfaces WHERE id = $1", id)
 	}
 
 	if dbErr != nil {
-		log.Printf("[ERROR] HandleDeleteUnifiedInterface DB delete: %v", dbErr)
+		logger.Error("HandleDeleteUnifiedInterface DB delete: %v", dbErr)
 		respondWithError(w, http.StatusInternalServerError, "failed to delete interface from database", nil)
 		return
 	}
 
-	log.Printf("[INFO] HandleDeleteUnifiedInterface: Successfully deleted %s interface %s (id=%d)", protocol, iface.InterfaceName, id)
+	logger.Info("HandleDeleteUnifiedInterface: Successfully deleted %s interface %s (id=%d)", protocol, iface.InterfaceName, id)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
@@ -461,7 +461,7 @@ func (g *Gateway) HandleDeleteUnifiedInterface(w http.ResponseWriter, r *http.Re
 		"status":  "deleted",
 		"message": fmt.Sprintf("Interface %s deleted successfully", iface.InterfaceName),
 	}); err != nil {
-		log.Printf("[ERROR] HandleDeleteUnifiedInterface encode: %v", err)
+		logger.Error("HandleDeleteUnifiedInterface encode: %v", err)
 	}
 }
 
@@ -489,7 +489,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "start_wireguard_interface", map[string]interface{}{
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[ERROR] HandleStartUnifiedInterface sendCommand: %v", err)
+			logger.Error("HandleStartUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -498,7 +498,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_start", map[string]interface{}{
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[ERROR] HandleStartUnifiedInterface sendCommand: %v", err)
+			logger.Error("HandleStartUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -507,7 +507,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		// Fetch full IPSec configuration for the agent to create swanctl config
 		ipsecIface, err := g.getIPSecInterfaceByID(ctx, id)
 		if err != nil {
-			log.Printf("[ERROR] HandleStartUnifiedInterface getIPSecInterfaceByID: %v", err)
+			logger.Error("HandleStartUnifiedInterface getIPSecInterfaceByID: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to get IPSec configuration", nil)
 			return
 		}
@@ -574,18 +574,18 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 		go func() {
 			resp, err := g.sendCommandWithTimeout(agent, startMsg, 120*time.Second)
 			if err != nil {
-				log.Printf("[ERROR] IPSec async start failed for %s: %v", iface.InterfaceName, err)
+				logger.Error("IPSec async start failed for %s: %v", iface.InterfaceName, err)
 				return
 			}
 			if resp != nil && resp.Data != nil {
 				if success, _ := resp.Data["success"].(bool); success {
-					log.Printf("[INFO] IPSec interface %s started successfully", iface.InterfaceName)
+					logger.Info("IPSec interface %s started successfully", iface.InterfaceName)
 					if err := g.updateIPSecInterfaceStatus(context.Background(), ifaceID, "active"); err != nil {
-						log.Printf("[WARN] Failed to update IPSec status: %v", err)
+						logger.Warning("Failed to update IPSec status: %v", err)
 					}
 				} else {
 					errStr, _ := resp.Data["error"].(string)
-					log.Printf("[ERROR] IPSec start agent error for %s: %s", iface.InterfaceName, errStr)
+					logger.Error("IPSec start agent error for %s: %s", iface.InterfaceName, errStr)
 				}
 			}
 		}()
@@ -597,7 +597,7 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 
 	w.WriteHeader(http.StatusAccepted)
 	if err := json.NewEncoder(w).Encode(map[string]string{"status": "starting"}); err != nil {
-		log.Printf("[ERROR] HandleStartUnifiedInterface encode: %v", err)
+		logger.Error("HandleStartUnifiedInterface encode: %v", err)
 	}
 }
 
@@ -624,7 +624,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "stop_wireguard_interface", map[string]interface{}{
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[ERROR] HandleStopUnifiedInterface sendCommand: %v", err)
+			logger.Error("HandleStopUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -633,7 +633,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_stop", map[string]interface{}{
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[ERROR] HandleStopUnifiedInterface sendCommand: %v", err)
+			logger.Error("HandleStopUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -643,14 +643,14 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 			"interface_name": iface.InterfaceName,
 			"interface_id":   id,
 		}); err != nil {
-			log.Printf("[ERROR] HandleStopUnifiedInterface sendCommand: %v", err)
+			logger.Error("HandleStopUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
 
 		// Update IPSec interface status to inactive
 		if err := g.updateIPSecInterfaceStatus(ctx, id, "inactive"); err != nil {
-			log.Printf("[WARN] HandleStopUnifiedInterface: Failed to update IPSec status: %v", err)
+			logger.Warning("HandleStopUnifiedInterface: Failed to update IPSec status: %v", err)
 		}
 
 	default:
@@ -660,7 +660,7 @@ func (g *Gateway) HandleStopUnifiedInterface(w http.ResponseWriter, r *http.Requ
 
 	w.WriteHeader(http.StatusAccepted)
 	if err := json.NewEncoder(w).Encode(map[string]string{"status": "stopping"}); err != nil {
-		log.Printf("[ERROR] HandleStopUnifiedInterface encode: %v", err)
+		logger.Error("HandleStopUnifiedInterface encode: %v", err)
 	}
 }
 
@@ -687,7 +687,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "restart_wireguard_interface", map[string]interface{}{
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[ERROR] HandleRestartUnifiedInterface sendCommand: %v", err)
+			logger.Error("HandleRestartUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -696,7 +696,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 		if err := g.sendUnifiedVPNCommand(iface.AgentID, "openvpn_restart", map[string]interface{}{
 			"interface_name": iface.InterfaceName,
 		}); err != nil {
-			log.Printf("[ERROR] HandleRestartUnifiedInterface sendCommand: %v", err)
+			logger.Error("HandleRestartUnifiedInterface sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -725,15 +725,15 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 		go func() {
 			resp, err := g.sendCommandWithTimeout(agent, restartMsg, 120*time.Second)
 			if err != nil {
-				log.Printf("[ERROR] IPSec async restart failed for %s: %v", iface.InterfaceName, err)
+				logger.Error("IPSec async restart failed for %s: %v", iface.InterfaceName, err)
 				return
 			}
 			if resp != nil && resp.Data != nil {
 				if success, _ := resp.Data["success"].(bool); success {
-					log.Printf("[INFO] IPSec interface %s restarted successfully", iface.InterfaceName)
+					logger.Info("IPSec interface %s restarted successfully", iface.InterfaceName)
 				} else {
 					errStr, _ := resp.Data["error"].(string)
-					log.Printf("[ERROR] IPSec restart agent error for %s: %s", iface.InterfaceName, errStr)
+					logger.Error("IPSec restart agent error for %s: %s", iface.InterfaceName, errStr)
 				}
 			}
 		}()
@@ -745,7 +745,7 @@ func (g *Gateway) HandleRestartUnifiedInterface(w http.ResponseWriter, r *http.R
 
 	w.WriteHeader(http.StatusAccepted)
 	if err := json.NewEncoder(w).Encode(map[string]string{"status": "restarting"}); err != nil {
-		log.Printf("[ERROR] HandleRestartUnifiedInterface encode: %v", err)
+		logger.Error("HandleRestartUnifiedInterface encode: %v", err)
 	}
 }
 
@@ -775,7 +775,7 @@ func (g *Gateway) HandleGetUnifiedInterfaceStatus(w http.ResponseWriter, r *http
 		"connected_count":  iface.ConnectedCount,
 		"autostart":        iface.Autostart,
 	}); err != nil {
-		log.Printf("[ERROR] HandleGetUnifiedInterfaceStatus encode: %v", err)
+		logger.Error("HandleGetUnifiedInterfaceStatus encode: %v", err)
 	}
 }
 
@@ -812,7 +812,7 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 			"interface_name": iface.InterfaceName,
 			"autostart":      req.Autostart,
 		}); err != nil {
-			log.Printf("[ERROR] HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
+			logger.Error("HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -822,7 +822,7 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 			"interface_name": iface.InterfaceName,
 			"autostart":      req.Autostart,
 		}); err != nil {
-			log.Printf("[ERROR] HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
+			logger.Error("HandleSetUnifiedInterfaceAutostart sendCommand: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
 			return
 		}
@@ -830,7 +830,7 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 	case "ipsec":
 		// Use existing IPSec autostart update function
 		if err := g.updateIPSecInterfaceAutostart(ctx, id, req.Autostart); err != nil {
-			log.Printf("[ERROR] HandleSetUnifiedInterfaceAutostart ipsec update: %v", err)
+			logger.Error("HandleSetUnifiedInterfaceAutostart ipsec update: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to update autostart", nil)
 			return
 		}
@@ -845,6 +845,6 @@ func (g *Gateway) HandleSetUnifiedInterfaceAutostart(w http.ResponseWriter, r *h
 		"autostart": req.Autostart,
 		"status":    "updated",
 	}); err != nil {
-		log.Printf("[ERROR] HandleSetUnifiedInterfaceAutostart encode: %v", err)
+		logger.Error("HandleSetUnifiedInterfaceAutostart encode: %v", err)
 	}
 }

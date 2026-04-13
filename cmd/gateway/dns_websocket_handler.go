@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"strings"
 	"sync"
 	"time"
@@ -293,7 +292,7 @@ func (g *Gateway) StartDNSConfigSyncWorker() {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 
-	log.Println("[DNS] DNS config sync worker started (30s interval)")
+	logger.Info("[DNS] DNS config sync worker started (30s interval)")
 
 	for range ticker.C {
 		g.PushDNSConfigToAllAgents()

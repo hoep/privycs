@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -299,7 +298,7 @@ func (g *Gateway) watchGatewayRouteChanges() {
 				logger.Debug("Gateway routing sync check: %v", err)
 			}
 		case <-g.shutdownCh:
-			log.Printf("Gateway route watch stopped")
+			logger.Info("Gateway route watch stopped")
 			return
 		}
 	}

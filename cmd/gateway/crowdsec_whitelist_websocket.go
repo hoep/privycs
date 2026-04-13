@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -30,7 +29,7 @@ func (g *Gateway) broadcastWhitelistUpdate(agentID string, updateType string, en
 	// Broadcast to all connected frontends
 	g.BroadcastToFrontendClients(message)
 
-	log.Printf("[WHITELIST_WS] Broadcast update: agent=%s, type=%s", agentID, updateType)
+	logger.Info("[WHITELIST_WS] Broadcast update: agent=%s, type=%s", agentID, updateType)
 }
 
 // ============================================================================

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -57,7 +57,7 @@ func (g *Gateway) upsertDriftItem(db *sql.DB, agentID, moduleName, detectedAt st
 	)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to update drift item: %v", err)
+		logger.Error("Failed to update drift item: %v", err)
 		return
 	}
 
@@ -72,7 +72,7 @@ func (g *Gateway) upsertDriftItem(db *sql.DB, agentID, moduleName, detectedAt st
 			expectedJSON, actualJSON, detectedAt,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to insert drift item: %v", err)
+			logger.Error("Failed to insert drift item: %v", err)
 		}
 	}
 }
@@ -84,11 +84,11 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 	driftItemsRaw, _ := msg.Data["drift_items"].([]interface{})
 
 	if moduleName == "" {
-		log.Printf("ERROR: drift_detected message missing module_name from agent %s", agent.ID)
+		logger.Error("drift_detected message missing module_name from agent %s", agent.ID)
 		return
 	}
 
-	log.Printf("[INFO] Received drift detection report from agent %s for module %s with %d item(s)", agent.ID, moduleName, len(driftItemsRaw))
+	logger.Info("Received drift detection report from agent %s for module %s with %d item(s)", agent.ID, moduleName, len(driftItemsRaw))
 
 	driftItems := parseDriftItems(driftItemsRaw)
 	db := g.dbManager.GetDB()
@@ -96,7 +96,7 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 	_, err := db.ExecContext(context.Background(), `UPDATE agent_config_drift SET status = 'checking'
 		WHERE agent_id = $1 AND module_name = $2 AND resolved_at IS NULL`, agent.ID, moduleName)
 	if err != nil {
-		log.Printf("WARNING: Failed to mark drifts for checking: %v", err)
+		logger.Warning("Failed to mark drifts for checking: %v", err)
 	}
 
 	for _, item := range driftItems {
@@ -107,15 +107,15 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 		resolution = 'auto_resolved', status = 'resolved'
 		WHERE agent_id = $1 AND module_name = $2 AND status = 'checking'`, agent.ID, moduleName)
 	if err != nil {
-		log.Printf("WARNING: Failed to resolve drifts: %v", err)
+		logger.Warning("Failed to resolve drifts: %v", err)
 	} else if rowsAffected, _ := result.RowsAffected(); rowsAffected > 0 {
-		log.Printf("[INFO] Auto-resolved %d drift(s) for agent %s", rowsAffected, agent.ID)
+		logger.Info("Auto-resolved %d drift(s) for agent %s", rowsAffected, agent.ID)
 	}
 
 	if len(driftItems) > 0 {
 		_, _ = db.ExecContext(context.Background(), `UPDATE agent_config_modules SET status = 'drift_detected',
 			last_drift_check = NOW() WHERE agent_id = $1 AND module_name = $2`, agent.ID, moduleName)
-		log.Printf("[SUCCESS] Recorded %d firewall drift item(s) for agent %s", len(driftItems), agent.ID)
+		logger.Info("[SUCCESS] Recorded %d firewall drift item(s) for agent %s", len(driftItems), agent.ID)
 	}
 }
 
@@ -123,7 +123,7 @@ func (g *Gateway) handleDriftDetected(agent *AgentConnection, msg GatewayMessage
 func (g *Gateway) handleActiveFirewallRulesResponse(agent *AgentConnection, msg GatewayMessage) {
 	requestID, _ := msg.Data["request_id"].(string)
 	if requestID == "" {
-		log.Printf("ERROR: active_firewall_rules_response missing request_id from agent %s", agent.ID)
+		logger.Error("active_firewall_rules_response missing request_id from agent %s", agent.ID)
 		return
 	}
 
@@ -133,16 +133,16 @@ func (g *Gateway) handleActiveFirewallRulesResponse(agent *AgentConnection, msg 
 	g.pendingCommandsMutex.RUnlock()
 
 	if !exists {
-		log.Printf("WARNING: Received active_firewall_rules_response for unknown request_id %s", requestID)
+		logger.Warning("Received active_firewall_rules_response for unknown request_id %s", requestID)
 		return
 	}
 
 	// Send response to waiting HTTP handler (non-blocking)
 	select {
 	case responseChan <- &msg:
-		log.Printf("SUCCESS: Sent active firewall rules response for request %s", requestID)
+		logger.Info("Sent active firewall rules response for request %s", requestID)
 	default:
-		log.Printf("WARNING: Response channel full or closed for request %s", requestID)
+		logger.Warning("Response channel full or closed for request %s", requestID)
 	}
 }
 
@@ -150,7 +150,7 @@ func (g *Gateway) handleActiveFirewallRulesResponse(agent *AgentConnection, msg 
 func (g *Gateway) handleRemoveFirewallRuleResponse(agent *AgentConnection, msg GatewayMessage) {
 	requestID, _ := msg.Data["request_id"].(string)
 	if requestID == "" {
-		log.Printf("ERROR: remove_firewall_rule_response missing request_id from agent %s", agent.ID)
+		logger.Error("remove_firewall_rule_response missing request_id from agent %s", agent.ID)
 		return
 	}
 
@@ -160,16 +160,16 @@ func (g *Gateway) handleRemoveFirewallRuleResponse(agent *AgentConnection, msg G
 	g.pendingCommandsMutex.RUnlock()
 
 	if !exists {
-		log.Printf("WARNING: Received remove_firewall_rule_response for unknown request_id %s", requestID)
+		logger.Warning("Received remove_firewall_rule_response for unknown request_id %s", requestID)
 		return
 	}
 
 	// Send response to waiting HTTP handler (non-blocking)
 	select {
 	case responseChan <- &msg:
-		log.Printf("SUCCESS: Sent remove firewall rule response for request %s", requestID)
+		logger.Info("Sent remove firewall rule response for request %s", requestID)
 	default:
-		log.Printf("WARNING: Response channel full or closed for request %s", requestID)
+		logger.Warning("Response channel full or closed for request %s", requestID)
 	}
 }
 
@@ -179,7 +179,7 @@ func parseActualState(msgData map[string]interface{}) json.RawMessage {
 		if actualStateBytes, err := json.Marshal(actualState); err == nil {
 			return actualStateBytes
 		} else {
-			log.Printf("ERROR: Failed to marshal actual_state: %v", err)
+			logger.Error("Failed to marshal actual_state: %v", err)
 		}
 	}
 	return nil
@@ -193,7 +193,7 @@ func (g *Gateway) handleTwoPhaseCommit(pendingID string, applyStatus, errorMessa
 	g.pendingConfigUpdatesMutex.RUnlock()
 
 	if !exists {
-		log.Printf("WARNING: Received config_applied for unknown pending_id %s (might be expired)", pendingID)
+		logger.Warning("Received config_applied for unknown pending_id %s (might be expired)", pendingID)
 		return false
 	}
 
@@ -208,9 +208,9 @@ func (g *Gateway) handleTwoPhaseCommit(pendingID string, applyStatus, errorMessa
 
 	select {
 	case ctx.ResponseChan <- response:
-		log.Printf("SUCCESS: Sent config_applied response to waiting HTTP request for pending update %s", pendingID)
+		logger.Info("Sent config_applied response to waiting HTTP request for pending update %s", pendingID)
 	default:
-		log.Printf("WARNING: Response channel full or closed for pending update %s", pendingID)
+		logger.Warning("Response channel full or closed for pending update %s", pendingID)
 	}
 	return true
 }
@@ -237,7 +237,7 @@ func (g *Gateway) writeConfigAppliedToDB(data configAppliedData) {
 		data.actualStateJSON, data.applyStatus, data.errorMessage, now, now, data.agentID, data.moduleName)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to update actual state for agent %s module %s: %v", data.agentID, data.moduleName, err)
+		logger.Error("Failed to update actual state for agent %s module %s: %v", data.agentID, data.moduleName, err)
 		return
 	}
 
@@ -247,7 +247,7 @@ func (g *Gateway) writeConfigAppliedToDB(data configAppliedData) {
 		data.agentID, data.moduleName, "1.0.0", "apply", data.applyStatus,
 		data.changesMadeStr, int(data.applyDurationMS), "config_notification", now, now)
 
-	log.Printf("[SUCCESS] Updated actual state for agent %s module %s: status=%s, duration=%dms",
+	logger.Info("[SUCCESS] Updated actual state for agent %s module %s: status=%s, duration=%dms",
 		data.agentID, data.moduleName, data.applyStatus, int(data.applyDurationMS))
 }
 
@@ -255,7 +255,7 @@ func (g *Gateway) writeConfigAppliedToDB(data configAppliedData) {
 func (g *Gateway) handleConfigApplied(agent *AgentConnection, msg GatewayMessage) {
 	moduleName, ok := msg.Data["module_name"].(string)
 	if !ok {
-		log.Printf("ERROR: config_applied message missing module_name from agent %s", agent.ID)
+		logger.Error("config_applied message missing module_name from agent %s", agent.ID)
 		return
 	}
 
@@ -268,20 +268,20 @@ func (g *Gateway) handleConfigApplied(agent *AgentConnection, msg GatewayMessage
 	var changesApplied map[string]interface{}
 	if changesMadeStr != "" {
 		if err := json.Unmarshal([]byte(changesMadeStr), &changesApplied); err != nil {
-			log.Printf("Warning: Failed to unmarshal changes_made: %v", err)
+			logger.Warning("Failed to unmarshal changes_made: %v", err)
 		}
 	}
 
 	actualStateJSON := parseActualState(msg.Data)
 
 	if pendingID != "" {
-		log.Printf("INFO: Received config_applied for pending update %s (agent %s, module %s)", pendingID, agent.ID, moduleName)
+		logger.Info("Received config_applied for pending update %s (agent %s, module %s)", pendingID, agent.ID, moduleName)
 		if g.handleTwoPhaseCommit(pendingID, applyStatus, errorMessage, actualStateJSON, changesApplied, applyDurationMS) {
 			return
 		}
 	}
 
-	log.Printf("INFO: Processing config_applied without Two-Phase Commit for agent %s module %s", agent.ID, moduleName)
+	logger.Info("Processing config_applied without Two-Phase Commit for agent %s module %s", agent.ID, moduleName)
 	g.writeConfigAppliedToDB(configAppliedData{
 		agentID:         agent.ID,
 		moduleName:      moduleName,

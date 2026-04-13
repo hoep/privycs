@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -28,13 +28,13 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 		ORDER BY ac.agent_hostname`)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query agents: %v", err)
+		logger.Error("Failed to query agents: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query agents", nil)
 		return
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("ERROR: Failed to close rows: %v", err)
+			logger.Error("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -50,7 +50,7 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 			&ac.GlobalVersion, &ac.DriftPolicy, &lastSeen, &ac.Status,
 			&ac.CreatedAt, &ac.UpdatedAt,
 		); err != nil {
-			log.Printf("ERROR: Failed to scan agent row: %v", err)
+			logger.Error("Failed to scan agent row: %v", err)
 			continue
 		}
 
@@ -92,7 +92,7 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 				var lastApplied, lastDrift sql.NullTime
 
 				if err := moduleRows.Scan(&modName, &modVersion, &status, &lastApplied, &lastDrift); err != nil {
-					log.Printf("ERROR: Failed to scan module row: %v", err)
+					logger.Error("Failed to scan module row: %v", err)
 					continue
 				}
 
@@ -113,7 +113,7 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 					WHERE agent_id = $1 AND module_name = $2 AND resolved_at IS NULL`,
 					ac.AgentID, modName,
 				).Scan(&driftCount); err != nil {
-					log.Printf("ERROR: Failed to scan drift count: %v", err)
+					logger.Error("Failed to scan drift count: %v", err)
 				}
 
 				modMap["drift_detected"] = driftCount > 0
@@ -122,7 +122,7 @@ func (g *Gateway) handleListAgents(w http.ResponseWriter, r *http.Request) {
 				modules = append(modules, modMap)
 			}
 			if err := moduleRows.Close(); err != nil {
-				log.Printf("ERROR: Failed to close module rows: %v", err)
+				logger.Error("Failed to close module rows: %v", err)
 			}
 
 			agentMap := map[string]interface{}{
@@ -186,7 +186,7 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query agent: %v", err)
+		logger.Error("Failed to query agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query agent", nil)
 		return
 	}
@@ -237,13 +237,13 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query modules: %v", err)
+		logger.Error("Failed to query modules: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query modules", nil)
 		return
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("ERROR: Failed to close rows: %v", err)
+			logger.Error("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -259,7 +259,7 @@ func (g *Gateway) handleGetAgentConfig(w http.ResponseWriter, r *http.Request) {
 			&lastApplied, &lastDrift, &m.DriftPolicy, &m.AutoApply,
 			&m.CreatedAt, &m.UpdatedAt,
 		); err != nil {
-			log.Printf("ERROR: Failed to scan module row: %v", err)
+			logger.Error("Failed to scan module row: %v", err)
 			continue
 		}
 
@@ -321,13 +321,13 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 	rows, err := db.QueryContext(r.Context(), query, agentID)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query drift: %v", err)
+		logger.Error("Failed to query drift: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query drift", nil)
 		return
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("ERROR: Failed to close rows: %v", err)
+			logger.Error("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -339,7 +339,7 @@ func (g *Gateway) handleGetAgentDrift(w http.ResponseWriter, r *http.Request) {
 			&d.ResourcePath, &d.ExpectedValue, &d.ActualValue, &d.DetectedAt,
 			&d.ResolvedAt, &d.Resolution, &d.Status,
 		); err != nil {
-			log.Printf("ERROR: Failed to scan drift row: %v", err)
+			logger.Error("Failed to scan drift row: %v", err)
 			continue
 		}
 		driftItems = append(driftItems, d)

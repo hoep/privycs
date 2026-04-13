@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 )
@@ -55,14 +55,14 @@ func NewMetricsBatcher(gateway *Gateway, batchSize int, flushInterval time.Durat
 func (b *MetricsBatcher) Start() {
 	b.wg.Add(1)
 	go b.processBatches()
-	log.Printf("[INFO] MetricsBatcher started (batch_size=%d, flush_interval=%v)", b.batchSize, b.flushInterval)
+	logger.Info("MetricsBatcher started (batch_size=%d, flush_interval=%v)", b.batchSize, b.flushInterval)
 }
 
 // Stop stops the batch processor and flushes remaining metrics
 func (b *MetricsBatcher) Stop() {
 	close(b.shutdownCh)
 	b.wg.Wait()
-	log.Printf("[INFO] MetricsBatcher stopped")
+	logger.Info("MetricsBatcher stopped")
 }
 
 // AddMetrics adds metrics to the batch queue
@@ -112,7 +112,7 @@ func (b *MetricsBatcher) AddMetrics(agentID string, metrics []GatewayMessage) {
 		// Batch enqueued successfully
 	default:
 		// Queue full - log warning
-		log.Printf("[WARN] MetricsBatcher queue full (buffer: 10000), dropping %d metrics for agent %s",
+		logger.Warning("MetricsBatcher queue full (buffer: 10000), dropping %d metrics for agent %s",
 			len(metrics), agentID)
 	}
 }
@@ -139,7 +139,7 @@ func (b *MetricsBatcher) AddPeerTraffic(trafficData *PeerTrafficData) {
 		// Batch enqueued successfully
 	default:
 		// Queue full - log warning
-		log.Printf("[WARN] MetricsBatcher queue full (buffer: 10000), dropping peer traffic for agent %s, peer %s",
+		logger.Warning("MetricsBatcher queue full (buffer: 10000), dropping peer traffic for agent %s, peer %s",
 			trafficData.AgentID, trafficData.PeerPublicKey)
 	}
 }
@@ -270,7 +270,7 @@ func (b *MetricsBatcher) flushAccumulatedBatches(
 	// Write network metrics for all agents
 	for agentID, metrics := range networkBatches {
 		if err := b.gateway.dbManager.WriteNetworkMetrics(agentID, metrics); err != nil {
-			log.Printf("[ERROR] MetricsBatcher: Failed to write network metrics for %s: %v", agentID, err)
+			logger.Error("MetricsBatcher: Failed to write network metrics for %s: %v", agentID, err)
 			errorCount++
 		} else {
 			totalMetrics += len(metrics)
@@ -280,7 +280,7 @@ func (b *MetricsBatcher) flushAccumulatedBatches(
 	// Write system metrics for all agents
 	for agentID, metrics := range systemBatches {
 		if err := b.gateway.dbManager.WriteSystemMetrics(agentID, metrics); err != nil {
-			log.Printf("[ERROR] MetricsBatcher: Failed to write system metrics for %s: %v", agentID, err)
+			logger.Error("MetricsBatcher: Failed to write system metrics for %s: %v", agentID, err)
 			errorCount++
 		} else {
 			totalMetrics += len(metrics)
@@ -290,7 +290,7 @@ func (b *MetricsBatcher) flushAccumulatedBatches(
 	// Write VPN metrics for all agents
 	for agentID, metrics := range vpnBatches {
 		if err := b.gateway.dbManager.WriteVPNMetrics(agentID, metrics); err != nil {
-			log.Printf("[ERROR] MetricsBatcher: Failed to write VPN metrics for %s: %v", agentID, err)
+			logger.Error("MetricsBatcher: Failed to write VPN metrics for %s: %v", agentID, err)
 			errorCount++
 		} else {
 			totalMetrics += len(metrics)
@@ -300,7 +300,7 @@ func (b *MetricsBatcher) flushAccumulatedBatches(
 	// Write health metrics for all agents
 	for agentID, metrics := range healthBatches {
 		if err := b.gateway.dbManager.WriteHealthStatus(agentID, metrics); err != nil {
-			log.Printf("[ERROR] MetricsBatcher: Failed to write health status for %s: %v", agentID, err)
+			logger.Error("MetricsBatcher: Failed to write health status for %s: %v", agentID, err)
 			errorCount++
 		} else {
 			totalMetrics += len(metrics)
@@ -321,7 +321,7 @@ func (b *MetricsBatcher) flushAccumulatedBatches(
 				traffic.IsConnected,
 				traffic.Timestamp,
 			); err != nil {
-				log.Printf("[ERROR] MetricsBatcher: Failed to write peer traffic for %s: %v", agentID, err)
+				logger.Error("MetricsBatcher: Failed to write peer traffic for %s: %v", agentID, err)
 				errorCount++
 			} else {
 				totalMetrics++
@@ -333,7 +333,7 @@ func (b *MetricsBatcher) flushAccumulatedBatches(
 	agentCount := len(networkBatches) + len(systemBatches) + len(vpnBatches) + len(healthBatches) + len(peerTrafficBatches)
 
 	if totalMetrics > 0 {
-		log.Printf("[INFO] MetricsBatcher: Flushed %d metrics from %d agents in %v (%.0f metrics/sec, %d errors)",
+		logger.Info("MetricsBatcher: Flushed %d metrics from %d agents in %v (%.0f metrics/sec, %d errors)",
 			totalMetrics, agentCount, duration, float64(totalMetrics)/duration.Seconds(), errorCount)
 	}
 }

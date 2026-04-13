@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -47,13 +47,13 @@ func parseProviderRow(rows *sql.Rows) (*OAuthProvider, error) {
 	}
 
 	if err := json.Unmarshal([]byte(scopesJSON), &provider.Scopes); err != nil {
-		log.Printf("Warning: failed to parse scopes for provider %s: %v", provider.ID, err)
+		logger.Warning("failed to parse scopes for provider %s: %v", provider.ID, err)
 		provider.Scopes = []string{}
 	}
 
 	if additionalParamsJSON.Valid && additionalParamsJSON.String != "" {
 		if err := json.Unmarshal([]byte(additionalParamsJSON.String), &provider.AdditionalParams); err != nil {
-			log.Printf("Warning: failed to parse additional params for provider %s: %v", provider.ID, err)
+			logger.Warning("failed to parse additional params for provider %s: %v", provider.ID, err)
 		}
 	}
 
@@ -173,13 +173,13 @@ func (s *OAuthProviderService) GetProvider(providerID string) (*OAuthProvider, e
 
 	// Parse JSON fields
 	if err := json.Unmarshal([]byte(scopesJSON), &provider.Scopes); err != nil {
-		log.Printf("Warning: failed to parse scopes for provider %s: %v", provider.ID, err)
+		logger.Warning("failed to parse scopes for provider %s: %v", provider.ID, err)
 		provider.Scopes = []string{}
 	}
 
 	if additionalParamsJSON != "" {
 		if err := json.Unmarshal([]byte(additionalParamsJSON), &provider.AdditionalParams); err != nil {
-			log.Printf("Warning: failed to parse additional params for provider %s: %v", provider.ID, err)
+			logger.Warning("failed to parse additional params for provider %s: %v", provider.ID, err)
 		}
 	}
 
@@ -202,10 +202,10 @@ func (s *OAuthProviderService) GetProvider(providerID string) (*OAuthProvider, e
 func validateAndSetProviderID(provider *OAuthProvider) {
 	if provider.ID != "" {
 		if _, err := uuid.Parse(provider.ID); err != nil {
-			log.Printf("Warning: Invalid UUID provided by frontend (%s), generating new one", provider.ID)
+			logger.Warning("Invalid UUID provided by frontend (%s), generating new one", provider.ID)
 			provider.ID = uuid.New().String()
 		} else {
-			log.Printf("Using frontend-provided UUID for OAuth provider: %s", provider.ID)
+			logger.Info("Using frontend-provided UUID for OAuth provider: %s", provider.ID)
 		}
 	} else {
 		provider.ID = uuid.New().String()
@@ -293,7 +293,7 @@ func (s *OAuthProviderService) CreateProvider(provider *OAuthProvider, createdBy
 		return fmt.Errorf("failed to create OAuth provider: %w", err)
 	}
 
-	log.Printf("Created OAuth provider: %s (%s)", provider.Name, provider.ID)
+	logger.Info("Created OAuth provider: %s (%s)", provider.Name, provider.ID)
 	return nil
 }
 
@@ -387,7 +387,7 @@ func (s *OAuthProviderService) UpdateProvider(providerID string, updates *OAuthP
 		return fmt.Errorf("OAuth provider not found")
 	}
 
-	log.Printf("Updated OAuth provider: %s (%s)", updates.Name, providerID)
+	logger.Info("Updated OAuth provider: %s (%s)", updates.Name, providerID)
 	return nil
 }
 
@@ -421,7 +421,7 @@ func (s *OAuthProviderService) DeleteProvider(providerID string) error {
 		return fmt.Errorf("OAuth provider not found")
 	}
 
-	log.Printf("Deleted OAuth provider: %s", providerID)
+	logger.Info("Deleted OAuth provider: %s", providerID)
 	return nil
 }
 

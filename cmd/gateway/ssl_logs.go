@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -51,7 +51,7 @@ func (h *SSLAPIHandler) GetDeploymentLogs(w http.ResponseWriter, r *http.Request
 
 	rows, err := h.getDB().QueryContext(r.Context(), query, args...)
 	if err != nil {
-		log.Printf("Error fetching deployment logs: %v", err)
+		logger.Info("Error fetching deployment logs: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -120,7 +120,7 @@ func (h *SSLAPIHandler) ClearDeploymentLogs(w http.ResponseWriter, r *http.Reque
 
 	result, err := h.getDB().ExecContext(r.Context(), query, args...)
 	if err != nil {
-		log.Printf("Error clearing deployment logs: %v", err)
+		logger.Info("Error clearing deployment logs: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to clear logs", nil)
 		return
 	}

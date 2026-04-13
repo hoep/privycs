@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -53,7 +53,7 @@ func (g *Gateway) HandleGenerateKeyPair(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	log.Printf("[INFO] Generated WireGuard key pair")
+	logger.Info("Generated WireGuard key pair")
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(KeyPairResponse{
@@ -71,7 +71,7 @@ func (g *Gateway) HandleGeneratePresharedKey(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	log.Printf("[INFO] Generated WireGuard preshared key")
+	logger.Info("Generated WireGuard preshared key")
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(PresharedKeyResponse{
@@ -144,5 +144,5 @@ func (g *Gateway) RegisterWireGuardKeyGenRoutes(router *mux.Router, authMiddlewa
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleGeneratePresharedKey))))).Methods("POST", "OPTIONS")
 
-	log.Printf("[INFO] Registered WireGuard key generation API routes")
+	logger.Info("Registered WireGuard key generation API routes")
 }

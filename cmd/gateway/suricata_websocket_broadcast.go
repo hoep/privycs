@@ -2,7 +2,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -57,7 +57,7 @@ func (g *Gateway) broadcastSuricataStatusUpdate(agentID string, status *Suricata
 		},
 	}
 
-	log.Printf("[DEBUG] Broadcasting Suricata status update for agent %s: running=%v, version=%s, rules=%d/%d",
+	logger.Debug("Broadcasting Suricata status update for agent %s: running=%v, version=%s, rules=%d/%d",
 		agentID, status.ServiceRunning, status.Version, status.RulesLoaded, status.RulesEnabled)
 
 	g.BroadcastToFrontendClients(message)

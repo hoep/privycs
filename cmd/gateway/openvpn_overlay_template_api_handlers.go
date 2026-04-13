@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -68,7 +68,7 @@ func (g *Gateway) HandleListOpenVPNOverlayExitTemplates(w http.ResponseWriter, r
 	}
 
 	if err != nil {
-		log.Printf("ERROR: Failed to list OpenVPN overlay exit templates: %v", err)
+		logger.Error("Failed to list OpenVPN overlay exit templates: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list templates", nil)
 		return
 	}
@@ -103,7 +103,7 @@ func (g *Gateway) HandleGetOpenVPNOverlayExitTemplate(w http.ResponseWriter, r *
 			respondWithError(w, http.StatusNotFound, "Template not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to get OpenVPN overlay exit template: %v", err)
+		logger.Error("Failed to get OpenVPN overlay exit template: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get template", nil)
 		return
 	}
@@ -128,7 +128,7 @@ func (g *Gateway) HandleListOpenVPNOverlayExitTemplatesByProvider(w http.Respons
 	repo := persistence.NewPostgresOpenVPNOverlayExitTemplateRepository(g.dbManager.GetDB())
 	templates, err := repo.GetByProviderID(ctx, providerID)
 	if err != nil {
-		log.Printf("ERROR: Failed to list OpenVPN overlay exit templates: %v", err)
+		logger.Error("Failed to list OpenVPN overlay exit templates: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list templates", nil)
 		return
 	}
@@ -286,12 +286,12 @@ func (g *Gateway) HandleCreateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	// Create template
 	repo := persistence.NewPostgresOpenVPNOverlayExitTemplateRepository(g.dbManager.GetDB())
 	if err := repo.Create(ctx, template); err != nil {
-		log.Printf("ERROR: Failed to create OpenVPN overlay exit template: %v", err)
+		logger.Error("Failed to create OpenVPN overlay exit template: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create template", err)
 		return
 	}
 
-	log.Printf("INFO: Created OpenVPN overlay exit template '%s' for provider %d", req.TemplateName, req.ProviderID)
+	logger.Info("Created OpenVPN overlay exit template '%s' for provider %d", req.TemplateName, req.ProviderID)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
@@ -435,12 +435,12 @@ func (g *Gateway) HandleUpdateOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 	}
 
 	if err := repo.Update(ctx, template); err != nil {
-		log.Printf("ERROR: Failed to update OpenVPN overlay exit template: %v", err)
+		logger.Error("Failed to update OpenVPN overlay exit template: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update template", nil)
 		return
 	}
 
-	log.Printf("INFO: Updated OpenVPN overlay exit template %d", templateID)
+	logger.Info("Updated OpenVPN overlay exit template %d", templateID)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
@@ -462,12 +462,12 @@ func (g *Gateway) HandleDeleteOpenVPNOverlayExitTemplate(w http.ResponseWriter, 
 
 	repo := persistence.NewPostgresOpenVPNOverlayExitTemplateRepository(g.dbManager.GetDB())
 	if err := repo.Delete(ctx, templateID); err != nil {
-		log.Printf("ERROR: Failed to delete OpenVPN overlay exit template: %v", err)
+		logger.Error("Failed to delete OpenVPN overlay exit template: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete template", err)
 		return
 	}
 
-	log.Printf("INFO: Deleted OpenVPN overlay exit template %d", templateID)
+	logger.Info("Deleted OpenVPN overlay exit template %d", templateID)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,

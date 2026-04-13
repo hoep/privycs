@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -94,7 +94,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("[ERROR] Failed to fetch peer details for rename: %v", err)
+		logger.Error("Failed to fetch peer details for rename: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -118,12 +118,12 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 		respondWithError(w, http.StatusConflict, "A peer with this name already exists", nil)
 		return
 	} else if err != sql.ErrNoRows {
-		log.Printf("[ERROR] Failed to check for existing peer name: %v", err)
+		logger.Error("Failed to check for existing peer name: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
 
-	log.Printf("[INFO] Starting rename for peer %d from '%s' to '%s'", peerID, oldPeerName, req.NewPeerName)
+	logger.Info("Starting rename for peer %d from '%s' to '%s'", peerID, oldPeerName, req.NewPeerName)
 
 	// PHASE 1: Mark peer for rename
 	_, err = db.ExecContext(r.Context(), `
@@ -132,12 +132,12 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 		WHERE id = $1
 	`, peerID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to mark peer %d for rename: %v", peerID, err)
+		logger.Error("Failed to mark peer %d for rename: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to initiate rename", nil)
 		return
 	}
 
-	log.Printf("[INFO] PHASE 1: Peer %d marked pending_rename=true", peerID)
+	logger.Info("PHASE 1: Peer %d marked pending_rename=true", peerID)
 
 	// PHASE 2: Send rename command to agent
 	g.agentsMutex.RLock()
@@ -146,7 +146,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 
 	if !exists {
 		// Agent offline - revert pending_rename
-		log.Printf("[ERROR] Agent %s not connected - reverting pending_rename for peer %d", agentID, peerID)
+		logger.Error("Agent %s not connected - reverting pending_rename for peer %d", agentID, peerID)
 		_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_rename = false, is_active = true WHERE id = $1`, peerID)
 		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot rename peer", nil)
 		return
@@ -196,7 +196,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 
 	if err := agent.SendMessage(message); err != nil {
 		// Revert pending_rename flag
-		log.Printf("[ERROR] Failed to send rename_overlay_namespace to agent %s: %v - reverting", agentID, err)
+		logger.Error("Failed to send rename_overlay_namespace to agent %s: %v - reverting", agentID, err)
 		_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_rename = false, is_active = true WHERE id = $1`, peerID)
 
 		// Remove from tracking
@@ -208,7 +208,7 @@ func (g *Gateway) HandleRenamePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("[INFO] Sent rename_overlay_namespace command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
+	logger.Info("Sent rename_overlay_namespace command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{

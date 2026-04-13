@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/lib/pq"
@@ -55,7 +55,7 @@ func (g *Gateway) syncNetworkAccessToAgent(agentID string) {
 
 	rules, err := g.resolveAccessRulesForAgent(ctx, agentID)
 	if err != nil {
-		log.Printf("ERROR: Failed to resolve network access rules for agent %s: %v", agentID, err)
+		logger.Error("Failed to resolve network access rules for agent %s: %v", agentID, err)
 		return
 	}
 
@@ -65,7 +65,7 @@ func (g *Gateway) syncNetworkAccessToAgent(agentID string) {
 	g.agentsMutex.RUnlock()
 
 	if !connected {
-		log.Printf("WARNING: Agent %s not connected, network access sync deferred", agentID)
+		logger.Warning("Agent %s not connected, network access sync deferred", agentID)
 		return
 	}
 
@@ -79,14 +79,14 @@ func (g *Gateway) syncNetworkAccessToAgent(agentID string) {
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("ERROR: Failed to send network access sync to agent %s: %v", agentID, err)
+		logger.Error("Failed to send network access sync to agent %s: %v", agentID, err)
 		return
 	}
 
 	// Cache resolved rules in firewall_rules_cache for the Firewall Rules UI tab
 	go g.cacheAccessRulesForAgent(agentID, rules)
 
-	log.Printf("INFO: Sent network access sync to agent %s (%d client rules)", agentID, len(rules))
+	logger.Info("Sent network access sync to agent %s (%d client rules)", agentID, len(rules))
 }
 
 // cacheAccessRulesForAgent persists the resolved rules in firewall_rules_cache
@@ -122,12 +122,12 @@ func (g *Gateway) cacheAccessRulesForAgent(agentID string, rules []NetworkAccess
 				true, now, now, rule.PeerName, rule.Protocol,
 			)
 			if err != nil {
-				log.Printf("WARNING: Failed to cache firewall rule for user %s: %v", rule.UserID, err)
+				logger.Warning("Failed to cache firewall rule for user %s: %v", rule.UserID, err)
 			}
 		}
 	}
 
-	log.Printf("INFO: Cached %d firewall rules for agent %s", len(rules), agentID)
+	logger.Info("Cached %d firewall rules for agent %s", len(rules), agentID)
 }
 
 // syncNetworkAccessToAllAgents pushes access rules to all connected agents
@@ -143,7 +143,7 @@ func (g *Gateway) syncNetworkAccessToAllAgents() {
 		g.syncNetworkAccessToAgent(agentID)
 	}
 
-	log.Printf("INFO: Network access sync triggered for %d agents", len(agentIDs))
+	logger.Info("Network access sync triggered for %d agents", len(agentIDs))
 }
 
 // resolveAccessRulesForAgent builds the per-client enforcement rules for an agent.
@@ -175,7 +175,7 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 
 		entries, userName, err := resolveUserNetworkAccess(ctx, db, cm.UserID)
 		if err != nil {
-			log.Printf("WARNING: Failed to resolve access for user %s: %v", cm.UserID, err)
+			logger.Warning("Failed to resolve access for user %s: %v", cm.UserID, err)
 			userAccessCache[cm.UserID] = []NetworkAccessSyncEntry{}
 			continue
 		}
@@ -203,7 +203,7 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 	// only the per-client DROP rule (default-deny for unassigned devices).
 	unassigned, err := getUnassignedClientPeers(ctx, db, agentID)
 	if err != nil {
-		log.Printf("WARNING: Failed to get unassigned peers for agent %s: %v", agentID, err)
+		logger.Warning("Failed to get unassigned peers for agent %s: %v", agentID, err)
 	} else {
 		for _, up := range unassigned {
 			rules = append(rules, NetworkAccessSyncRule{
@@ -217,7 +217,7 @@ func (g *Gateway) resolveAccessRulesForAgent(ctx context.Context, agentID string
 			})
 		}
 		if len(unassigned) > 0 {
-			log.Printf("INFO: Including %d unassigned client peers for agent %s (default-deny)", len(unassigned), agentID)
+			logger.Info("Including %d unassigned client peers for agent %s (default-deny)", len(unassigned), agentID)
 		}
 	}
 
@@ -296,7 +296,7 @@ func getVPNClientUserMappings(ctx context.Context, db *sql.DB, agentID string) (
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -354,7 +354,7 @@ func getUnassignedClientPeers(ctx context.Context, db *sql.DB, agentID string) (
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -484,7 +484,7 @@ func scanNetworkAccessEntries(ctx context.Context, db *sql.DB, query, userID str
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

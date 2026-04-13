@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -39,7 +39,7 @@ func (g *Gateway) HandleIPSecClientsGeoGraph(w http.ResponseWriter, r *http.Requ
 
 	response, err := g.buildIPSecClientsGeoGraph(ctx)
 	if err != nil {
-		log.Printf("[ERROR] Failed to build IPSec clients geo graph: %v", err)
+		logger.Error("Failed to build IPSec clients geo graph: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to build geo graph", nil)
 		return
 	}
@@ -62,7 +62,7 @@ func (g *Gateway) buildIPSecClientsGeoGraph(ctx context.Context) (*GeoGraphRespo
 	ipQuery := `SELECT agent_id, public_ipv4, public_fqdn FROM agent_configurations`
 	ipRows, err := db.QueryContext(ctx, ipQuery)
 	if err != nil {
-		log.Printf("[WARN] Failed to query agent IPs for IPSec: %v", err)
+		logger.Warning("Failed to query agent IPs for IPSec: %v", err)
 	} else {
 		defer ipRows.Close()
 		for ipRows.Next() {
@@ -145,7 +145,7 @@ func (g *Gateway) buildIPSecClientsGeoGraph(ctx context.Context) (*GeoGraphRespo
 			&connectedSince,
 		)
 		if err != nil {
-			log.Printf("[ERROR] Failed to scan IPSec row: %v", err)
+			logger.Error("Failed to scan IPSec row: %v", err)
 			continue
 		}
 

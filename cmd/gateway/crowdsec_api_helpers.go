@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -89,7 +89,7 @@ type banDurationConfig struct {
 func calculateBanDuration(durationStr string) (*banDurationConfig, error) {
 	// Check if permanent ban (duration = "0")
 	if durationStr == "0" {
-		log.Printf("INFO: Permanent ban requested")
+		logger.Info("Permanent ban requested")
 		return &banDurationConfig{
 			duration:  nil,
 			expiresAt: nil,
@@ -103,7 +103,7 @@ func calculateBanDuration(durationStr string) (*banDurationConfig, error) {
 	}
 
 	exp := time.Now().Add(d)
-	log.Printf("INFO: Temporary ban with duration %s (expires at %s)", d.String(), exp.Format(time.RFC3339))
+	logger.Info("Temporary ban with duration %s (expires at %s)", d.String(), exp.Format(time.RFC3339))
 
 	return &banDurationConfig{
 		duration:  &d,

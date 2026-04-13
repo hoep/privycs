@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/lib/pq"
@@ -318,7 +318,7 @@ func (r *OpenVPNCARepository) scanCA(row *sql.Row) (*OpenVPNCA, error) {
 func (r *OpenVPNCARepository) scanCAs(rows *sql.Rows) ([]OpenVPNCA, error) {
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

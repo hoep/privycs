@@ -5,8 +5,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"io"
-	"log"
 	"net/http"
 	"strings"
 
@@ -16,7 +16,7 @@ import (
 
 // BeginUsernamelessLogin starts usernameless passkey authentication
 func (ps *PasskeyService) BeginUsernamelessLogin(ctx context.Context) (*protocol.CredentialAssertion, string, error) {
-	log.Printf("INFO: Starting usernameless passkey authentication")
+	logger.Info("Starting usernameless passkey authentication")
 
 	// Create a dummy user for usernameless authentication
 	dummyUser := &User{
@@ -45,13 +45,13 @@ func (ps *PasskeyService) BeginUsernamelessLogin(ctx context.Context) (*protocol
 		return nil, "", fmt.Errorf("failed to store session: %w", err)
 	}
 
-	log.Printf("SUCCESS: Usernameless passkey authentication started with session %s", sessionID)
+	logger.Info("Usernameless passkey authentication started with session %s", sessionID)
 	return assertion, sessionID, nil
 }
 
 // FinishUsernamelessLogin completes usernameless passkey authentication
 func (ps *PasskeyService) FinishUsernamelessLogin(ctx context.Context, sessionID string, r *http.Request) (*User, error) {
-	log.Printf("INFO: Finishing usernameless passkey authentication for session %s", sessionID)
+	logger.Info("Finishing usernameless passkey authentication for session %s", sessionID)
 
 	// Read body for debugging and to extract credential ID for user lookup
 	bodyBytes, err := io.ReadAll(r.Body)
@@ -72,7 +72,7 @@ func (ps *PasskeyService) FinishUsernamelessLogin(ctx context.Context, sessionID
 		return nil, fmt.Errorf("failed to find user by credential ID: %w", err)
 	}
 
-	log.Printf("INFO: Found user %s for credential ID %s", user.ID, credentialID)
+	logger.Info("Found user %s for credential ID %s", user.ID, credentialID)
 
 	// Create WebAuthn user for verification
 	webauthnUser, err := ps.CreateWebAuthnUser(ctx, user)
@@ -101,7 +101,7 @@ func (ps *PasskeyService) FinishUsernamelessLogin(ctx context.Context, sessionID
 		if strings.Contains(errStr, "Backup Eligible flag inconsistency") ||
 			strings.Contains(errStr, "backup eligible") ||
 			strings.Contains(errStr, "backup state") {
-			log.Printf("WARNING: Backup flag inconsistency detected in usernameless login, but allowing: %v", err)
+			logger.Warning("Backup flag inconsistency detected in usernameless login, but allowing: %v", err)
 		} else {
 			return nil, fmt.Errorf("failed to validate passkey credential: %w", err)
 		}
@@ -111,20 +111,20 @@ func (ps *PasskeyService) FinishUsernamelessLogin(ctx context.Context, sessionID
 	if credential != nil {
 		err = ps.updateCredentialSignCount(ctx, credentialID, credential.Authenticator.SignCount)
 		if err != nil {
-			log.Printf("WARNING: Failed to update credential usage: %v", err)
+			logger.Warning("Failed to update credential usage: %v", err)
 		}
 	}
 
 	// Clean up session using the SAME method as normal passkey auth
 	ps.deleteLoginSession(sessionID)
 
-	log.Printf("SUCCESS: Usernameless passkey authentication completed for user %s", user.ID)
+	logger.Info("Usernameless passkey authentication completed for user %s", user.ID)
 	return user, nil
 }
 
 // FinishUsernamelessLoginWithCredential completes usernameless passkey authentication using credential object
 func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(ctx context.Context, sessionID string, credential interface{}) (*User, error) {
-	log.Printf("INFO: Finishing usernameless passkey authentication for session %s", sessionID)
+	logger.Info("Finishing usernameless passkey authentication for session %s", sessionID)
 
 	// Retrieve usernameless session data
 	sessionData, err := ps.getUsernamelessSessionData(sessionID)
@@ -151,7 +151,7 @@ func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(ctx context.Cont
 		return nil, fmt.Errorf("failed to find user by credential ID: %w", err)
 	}
 
-	log.Printf("INFO: Found user %s for credential ID %s", user.ID, credentialID)
+	logger.Info("Found user %s for credential ID %s", user.ID, credentialID)
 
 	// Create HTTP request from the credential data for FinishDiscoverableLogin
 	reqBody := io.NopCloser(strings.NewReader(string(credentialBytes)))
@@ -179,7 +179,7 @@ func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(ctx context.Cont
 		if strings.Contains(errStr, "Backup Eligible flag inconsistency") ||
 			strings.Contains(errStr, "backup eligible") ||
 			strings.Contains(errStr, "backup state") {
-			log.Printf("WARNING: Backup flag inconsistency detected in usernameless login, but allowing: %v", err)
+			logger.Warning("Backup flag inconsistency detected in usernameless login, but allowing: %v", err)
 		} else {
 			return nil, fmt.Errorf("failed to validate passkey credential: %w", err)
 		}
@@ -189,14 +189,14 @@ func (ps *PasskeyService) FinishUsernamelessLoginWithCredential(ctx context.Cont
 	if credential_obj != nil {
 		err = ps.updateCredentialSignCount(ctx, credentialID, credential_obj.Authenticator.SignCount)
 		if err != nil {
-			log.Printf("WARNING: Failed to update credential usage: %v", err)
+			logger.Warning("Failed to update credential usage: %v", err)
 		}
 	}
 
 	// Clean up session
 	delete(loginSessions, sessionID)
 
-	log.Printf("SUCCESS: Usernameless passkey authentication completed for user %s", user.ID)
+	logger.Info("Usernameless passkey authentication completed for user %s", user.ID)
 	return user, nil
 }
 

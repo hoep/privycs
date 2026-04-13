@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
 )
@@ -60,7 +60,7 @@ func (g *Gateway) LogSystemEvent(event *SystemActivityEvent) error {
 	if event.Metadata != nil && len(event.Metadata) > 0 {
 		metadataJSON, err = json.Marshal(event.Metadata)
 		if err != nil {
-			log.Printf("[ERROR] Failed to marshal metadata: %v", err)
+			logger.Error("Failed to marshal metadata: %v", err)
 			metadataJSON = []byte("{}")
 		}
 	} else {
@@ -94,7 +94,7 @@ func (g *Gateway) LogSystemEvent(event *SystemActivityEvent) error {
 		return fmt.Errorf("failed to store system activity event: %w", err)
 	}
 
-	log.Printf("[INFO] System Event: %s | category=%s, actor=%s, target=%s, severity=%s",
+	logger.Info("System Event: %s | category=%s, actor=%s, target=%s, severity=%s",
 		event.EventType, event.EventCategory, event.ActorID, event.TargetID, event.Severity)
 
 	// Broadcast to frontend clients
@@ -134,7 +134,7 @@ func (g *Gateway) broadcastSystemActivityEvent(event *SystemActivityEvent) {
 	}
 
 	g.BroadcastToFrontendClients(updateMessage)
-	log.Printf("[DEBUG] gateway: Broadcast system_%s event to frontend clients", event.EventType)
+	logger.Debug("gateway: Broadcast system_%s event to frontend clients", event.EventType)
 }
 
 // Service Lifecycle Events
@@ -147,7 +147,7 @@ func (g *Gateway) LogGatewayStarted() {
 		Severity:      "info",
 		Success:       true,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log gateway_started event: %v", err)
+		logger.Error("Failed to log gateway_started event: %v", err)
 	}
 }
 
@@ -160,7 +160,7 @@ func (g *Gateway) LogGatewayStopped() {
 		Severity:      "info",
 		Success:       true,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log gateway_stopped event: %v", err)
+		logger.Error("Failed to log gateway_stopped event: %v", err)
 	}
 }
 
@@ -179,7 +179,7 @@ func (g *Gateway) LogAgentConnected(agentID, agentName string) {
 			"agent_name": agentName,
 		},
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log agent_connected event: %v", err)
+		logger.Error("Failed to log agent_connected event: %v", err)
 	}
 }
 
@@ -200,7 +200,7 @@ func (g *Gateway) LogAgentDisconnected(agentID, agentName, reason string) {
 			"reason":     reason,
 		},
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log agent_disconnected event: %v", err)
+		logger.Error("Failed to log agent_disconnected event: %v", err)
 	}
 }
 
@@ -224,7 +224,7 @@ func (g *Gateway) LogUserLogin(userID, username string, ipAddr net.IP, sessionID
 		Severity:       severity,
 		Success:        success,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log user login event: %v", err)
+		logger.Error("Failed to log user login event: %v", err)
 	}
 }
 
@@ -239,7 +239,7 @@ func (g *Gateway) LogUserLogout(userID, username string, sessionID string) {
 		Severity:      "info",
 		Success:       true,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log user logout event: %v", err)
+		logger.Error("Failed to log user logout event: %v", err)
 	}
 }
 
@@ -260,7 +260,7 @@ func (g *Gateway) LogUserCreated(actorID, actorUsername string, targetUserID, ta
 			"role": role,
 		},
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log user_created event: %v", err)
+		logger.Error("Failed to log user_created event: %v", err)
 	}
 }
 
@@ -277,7 +277,7 @@ func (g *Gateway) LogUserDeleted(actorID, actorUsername string, targetUserID, ta
 		Severity:      "warning",
 		Success:       true,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log user_deleted event: %v", err)
+		logger.Error("Failed to log user_deleted event: %v", err)
 	}
 }
 
@@ -298,7 +298,7 @@ func (g *Gateway) LogUserRoleChanged(actorID, actorUsername string, targetUserID
 			"new_role": newRole,
 		},
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log user_role_changed event: %v", err)
+		logger.Error("Failed to log user_role_changed event: %v", err)
 	}
 }
 
@@ -315,7 +315,7 @@ func (g *Gateway) LogUserDisabled(actorID, actorUsername string, targetUserID, t
 		Severity:      "warning",
 		Success:       true,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log user_disabled event: %v", err)
+		logger.Error("Failed to log user_disabled event: %v", err)
 	}
 }
 
@@ -332,7 +332,7 @@ func (g *Gateway) LogUserEnabled(actorID, actorUsername string, targetUserID, ta
 		Severity:      "info",
 		Success:       true,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log user_enabled event: %v", err)
+		logger.Error("Failed to log user_enabled event: %v", err)
 	}
 }
 
@@ -357,7 +357,7 @@ func (g *Gateway) LogInterfaceCreated(actorID, actorUsername string, interfaceID
 		Success:       true,
 		Metadata:      metadata,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log interface_created event: %v", err)
+		logger.Error("Failed to log interface_created event: %v", err)
 	}
 }
 
@@ -377,7 +377,7 @@ func (g *Gateway) LogInterfaceDeleted(actorID, actorUsername string, interfaceID
 			"agent_id": agentID,
 		},
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log interface_deleted event: %v", err)
+		logger.Error("Failed to log interface_deleted event: %v", err)
 	}
 }
 
@@ -395,7 +395,7 @@ func (g *Gateway) LogInterfaceUpdated(actorID, actorUsername string, interfaceID
 		Success:       true,
 		Metadata:      changes,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log interface_updated event: %v", err)
+		logger.Error("Failed to log interface_updated event: %v", err)
 	}
 }
 
@@ -422,7 +422,7 @@ func (g *Gateway) LogInterfaceControlAction(actorID, actorUsername string, inter
 			"action":   action,
 		},
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log interface control action event: %v", err)
+		logger.Error("Failed to log interface control action event: %v", err)
 	}
 }
 
@@ -446,7 +446,7 @@ func (g *Gateway) LogPeerCreated(actorID, actorUsername string, peerID, peerName
 		Success:       true,
 		Metadata:      metadata,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log peer_created event: %v", err)
+		logger.Error("Failed to log peer_created event: %v", err)
 	}
 }
 
@@ -466,7 +466,7 @@ func (g *Gateway) LogPeerDeleted(actorID, actorUsername string, peerID, peerName
 			"interface_name": interfaceName,
 		},
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log peer_deleted event: %v", err)
+		logger.Error("Failed to log peer_deleted event: %v", err)
 	}
 }
 
@@ -489,7 +489,7 @@ func (g *Gateway) LogPeerUpdated(actorID, actorUsername string, peerID, peerName
 		Success:       true,
 		Metadata:      changes,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log peer_updated event: %v", err)
+		logger.Error("Failed to log peer_updated event: %v", err)
 	}
 }
 
@@ -509,7 +509,7 @@ func (g *Gateway) LogPeerConfigDownloaded(actorID, actorUsername string, peerID,
 			"download_format": format,
 		},
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log peer_config_downloaded event: %v", err)
+		logger.Error("Failed to log peer_config_downloaded event: %v", err)
 	}
 }
 
@@ -530,7 +530,7 @@ func (g *Gateway) LogOpenvpnExitDeleted(actorID, actorUsername string, exitID in
 			"provider_name": providerName,
 		},
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log openvpn_exit_deleted event: %v", err)
+		logger.Error("Failed to log openvpn_exit_deleted event: %v", err)
 	}
 }
 
@@ -547,7 +547,7 @@ func (g *Gateway) LogUnauthorizedAccessAttempt(ipAddr net.IP, endpoint, reason s
 		Success:        false,
 		ErrorMessage:   reason,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log unauthorized_access_attempt event: %v", err)
+		logger.Error("Failed to log unauthorized_access_attempt event: %v", err)
 	}
 }
 
@@ -564,6 +564,6 @@ func (g *Gateway) LogRateLimitExceeded(userID, username string, ipAddr net.IP, e
 		Severity:       "warning",
 		Success:        false,
 	}); err != nil {
-		log.Printf("[ERROR] Failed to log rate_limit_exceeded event: %v", err)
+		logger.Error("Failed to log rate_limit_exceeded event: %v", err)
 	}
 }

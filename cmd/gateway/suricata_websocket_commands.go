@@ -4,7 +4,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -62,7 +62,7 @@ func (g *Gateway) handleSuricataInstallCommand(agent *AgentConnection, requestID
 		return
 	}
 
-	log.Printf("[INFO] Processing Suricata installation for agent %s: interface=%s, home_net=%s, mode=%s",
+	logger.Info("Processing Suricata installation for agent %s: interface=%s, home_net=%s, mode=%s",
 		agentID, interfaceName, homeNet, mode)
 
 	// Pre-deployment compliance validation
@@ -74,7 +74,7 @@ func (g *Gateway) handleSuricataInstallCommand(agent *AgentConnection, requestID
 	}
 
 	if err := g.ValidateSuricataDeployment(agentID, config); err != nil {
-		log.Printf("[ERROR] Suricata deployment validation failed for agent %s: %v", agentID, err)
+		logger.Error("Suricata deployment validation failed for agent %s: %v", agentID, err)
 		g.sendWebSocketErrorResponse(agent, requestID, fmt.Sprintf("deployment validation failed: %v", err))
 		return
 	}
@@ -83,7 +83,7 @@ func (g *Gateway) handleSuricataInstallCommand(agent *AgentConnection, requestID
 	response := g.sendCommandToAgent(agent, CmdSuricataInstall, arguments, 5*time.Minute)
 
 	if response == nil {
-		log.Printf("[ERROR] No response from agent %s for installation command", agentID)
+		logger.Error("No response from agent %s for installation command", agentID)
 		g.sendWebSocketErrorResponse(agent, requestID, "agent did not respond to installation command")
 		return
 	}
@@ -92,10 +92,10 @@ func (g *Gateway) handleSuricataInstallCommand(agent *AgentConnection, requestID
 	repo := g.getSuricataRepository()
 	ctx := context.Background()
 	if err := repo.UpsertConfig(ctx, config); err != nil {
-		log.Printf("[ERROR] Failed to store Suricata config for agent %s: %v", agentID, err)
+		logger.Error("Failed to store Suricata config for agent %s: %v", agentID, err)
 	}
 
-	log.Printf("[SUCCESS] Suricata installation initiated for agent %s", agentID)
+	logger.Info("[SUCCESS] Suricata installation initiated for agent %s", agentID)
 }
 
 // ============================================================================
@@ -106,19 +106,19 @@ func (g *Gateway) handleSuricataInstallCommand(agent *AgentConnection, requestID
 func (g *Gateway) handleSuricataServiceCommand(agent *AgentConnection, requestID string, action string, arguments map[string]interface{}) {
 	agentID := agent.ID
 
-	log.Printf("[INFO] Processing Suricata service command for agent %s: action=%s", agentID, action)
+	logger.Info("Processing Suricata service command for agent %s: action=%s", agentID, action)
 
 	// Send service command to agent
 	command := fmt.Sprintf("suricata_%s", action)
 	response := g.sendCommandToAgent(agent, command, arguments, 30*time.Second)
 
 	if response == nil {
-		log.Printf("[ERROR] No response from agent %s for service %s command", agentID, action)
+		logger.Error("No response from agent %s for service %s command", agentID, action)
 		g.sendWebSocketErrorResponse(agent, requestID, fmt.Sprintf("agent did not respond to %s command", action))
 		return
 	}
 
-	log.Printf("[SUCCESS] Suricata service %s completed for agent %s", action, agentID)
+	logger.Info("[SUCCESS] Suricata service %s completed for agent %s", action, agentID)
 }
 
 // ============================================================================
@@ -129,18 +129,18 @@ func (g *Gateway) handleSuricataServiceCommand(agent *AgentConnection, requestID
 func (g *Gateway) handleSuricataGetStatusCommand(agent *AgentConnection, requestID string, arguments map[string]interface{}) {
 	agentID := agent.ID
 
-	log.Printf("[INFO] Processing Suricata status query for agent %s", agentID)
+	logger.Info("Processing Suricata status query for agent %s", agentID)
 
 	// Send status query to agent
 	response := g.sendCommandToAgent(agent, CmdSuricataGetStatus, arguments, 10*time.Second)
 
 	if response == nil {
-		log.Printf("[ERROR] No response from agent %s for status query", agentID)
+		logger.Error("No response from agent %s for status query", agentID)
 		g.sendWebSocketErrorResponse(agent, requestID, "agent did not respond to status query")
 		return
 	}
 
-	log.Printf("[SUCCESS] Suricata status retrieved for agent %s", agentID)
+	logger.Info("[SUCCESS] Suricata status retrieved for agent %s", agentID)
 }
 
 // handleSuricataGetAlertsCommand handles alert history query command
@@ -155,7 +155,7 @@ func (g *Gateway) handleSuricataGetAlertsCommand(agent *AgentConnection, request
 
 	offset, _ := arguments["offset"].(float64)
 
-	log.Printf("[INFO] Processing Suricata alerts query for agent %s: limit=%d, offset=%d", agentID, int(limit), int(offset))
+	logger.Info("Processing Suricata alerts query for agent %s: limit=%d, offset=%d", agentID, int(limit), int(offset))
 
 	// Query alerts from database
 	repo := g.getSuricataRepository()
@@ -166,7 +166,7 @@ func (g *Gateway) handleSuricataGetAlertsCommand(agent *AgentConnection, request
 
 	alerts, err := repo.GetAlerts(context.Background(), agentID, filters)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query Suricata alerts for agent %s: %v", agentID, err)
+		logger.Error("Failed to query Suricata alerts for agent %s: %v", agentID, err)
 		g.sendWebSocketErrorResponse(agent, requestID, fmt.Sprintf("failed to query alerts: %v", err))
 		return
 	}
@@ -177,25 +177,25 @@ func (g *Gateway) handleSuricataGetAlertsCommand(agent *AgentConnection, request
 		"count":  len(alerts),
 	})
 
-	log.Printf("[SUCCESS] Retrieved %d Suricata alerts for agent %s", len(alerts), agentID)
+	logger.Info("[SUCCESS] Retrieved %d Suricata alerts for agent %s", len(alerts), agentID)
 }
 
 // handleSuricataReloadRulesCommand handles rule reload command
 func (g *Gateway) handleSuricataReloadRulesCommand(agent *AgentConnection, requestID string, arguments map[string]interface{}) {
 	agentID := agent.ID
 
-	log.Printf("[INFO] Processing Suricata rule reload for agent %s", agentID)
+	logger.Info("Processing Suricata rule reload for agent %s", agentID)
 
 	// Send reload command to agent
 	response := g.sendCommandToAgent(agent, CmdSuricataReloadRules, arguments, 30*time.Second)
 
 	if response == nil {
-		log.Printf("[ERROR] No response from agent %s for rule reload command", agentID)
+		logger.Error("No response from agent %s for rule reload command", agentID)
 		g.sendWebSocketErrorResponse(agent, requestID, "agent did not respond to rule reload command")
 		return
 	}
 
-	log.Printf("[SUCCESS] Suricata rules reloaded for agent %s", agentID)
+	logger.Info("[SUCCESS] Suricata rules reloaded for agent %s", agentID)
 }
 
 // ============================================================================
@@ -217,7 +217,7 @@ func (g *Gateway) sendCommandToAgent(agent *AgentConnection, command string, arg
 
 	// Send message to agent using SendMessage for thread-safe write
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("Warning: Failed to send WebSocket message: %v", err)
+		logger.Warning("Failed to send WebSocket message: %v", err)
 	}
 
 	// TODO: Implement response waiting with timeout
@@ -238,7 +238,7 @@ func (g *Gateway) sendWebSocketErrorResponse(agent *AgentConnection, requestID s
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("Warning: Failed to send WebSocket message: %v", err)
+		logger.Warning("Failed to send WebSocket message: %v", err)
 	}
 }
 
@@ -253,6 +253,6 @@ func (g *Gateway) sendSuccessResponse(agent *AgentConnection, requestID string, 
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("Warning: Failed to send WebSocket message: %v", err)
+		logger.Warning("Failed to send WebSocket message: %v", err)
 	}
 }

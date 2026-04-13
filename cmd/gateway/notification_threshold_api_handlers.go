@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -77,7 +77,7 @@ func (api *NotificationThresholdAPI) GetThresholds(w http.ResponseWriter, r *htt
 
 	thresholds, err := api.thresholdService.GetThresholds(r.Context(), claims.UserID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get thresholds for user %s: %v", claims.UserID, err)
+		logger.Error("Failed to get thresholds for user %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get thresholds", nil)
 		return
 	}
@@ -110,7 +110,7 @@ func (api *NotificationThresholdAPI) UpdateThresholds(w http.ResponseWriter, r *
 	thresholds.PresetName = "custom"
 
 	if err := api.thresholdService.UpdateThresholds(r.Context(), claims.UserID, &thresholds); err != nil {
-		log.Printf("[ERROR] Failed to update thresholds for user %s: %v", claims.UserID, err)
+		logger.Error("Failed to update thresholds for user %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update thresholds", nil)
 		return
 	}
@@ -188,7 +188,7 @@ func (api *NotificationThresholdAPI) ApplyPreset(w http.ResponseWriter, r *http.
 
 	thresholds, err := api.thresholdService.ApplyPreset(r.Context(), claims.UserID, preset)
 	if err != nil {
-		log.Printf("[ERROR] Failed to apply preset %s for user %s: %v", preset, claims.UserID, err)
+		logger.Error("Failed to apply preset %s for user %s: %v", preset, claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to apply preset", nil)
 		return
 	}
@@ -217,7 +217,7 @@ func (api *NotificationThresholdAPI) ResetToDefaults(w http.ResponseWriter, r *h
 
 	thresholds, err := api.thresholdService.ApplyPreset(r.Context(), claims.UserID, PresetBalanced)
 	if err != nil {
-		log.Printf("[ERROR] Failed to reset thresholds for user %s: %v", claims.UserID, err)
+		logger.Error("Failed to reset thresholds for user %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to reset thresholds", nil)
 		return
 	}

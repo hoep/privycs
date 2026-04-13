@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ensureDiskCleanupSchema adds disk cleanup columns to server_settings
@@ -23,9 +23,9 @@ func ensureDiskCleanupSchema(db *sql.DB) {
 
 	for _, col := range columns {
 		if _, err := db.ExecContext(context.Background(), col); err != nil {
-			log.Printf("[DiskCleanup] Migration warning: %v", err)
+			logger.Info("[DiskCleanup] Migration warning: %v", err)
 		}
 	}
 
-	log.Println("[DiskCleanup] Schema migration completed")
+	logger.Info("[DiskCleanup] Schema migration completed")
 }

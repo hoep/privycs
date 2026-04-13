@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -58,7 +58,7 @@ func (g *Gateway) HandleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := agent.SendMessage(wsMessage); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to send check update command - AgentID: %s", agentID)
+		logger.Error("[Suricata API] Failed to send check update command - AgentID: %s", agentID)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send command to agent", err.Error())
 		return
@@ -66,7 +66,7 @@ func (g *Gateway) HandleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 
 	// Log performance metric
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Check update command sent - AgentID: %s, Duration: %dms",
+	logger.Info("[Suricata API] Check update command sent - AgentID: %s, Duration: %dms",
 		agentID, elapsed.Milliseconds())
 
 	// Send immediate response - result will be broadcast via WebSocket
@@ -81,7 +81,7 @@ func (g *Gateway) HandleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
-		log.Printf("Warning: Failed to encode JSON response: %v", err)
+		logger.Warning("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -133,14 +133,14 @@ func (g *Gateway) HandlePerformUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := agent.SendMessage(wsMessage); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to send update command - AgentID: %s", req.AgentID)
+		logger.Error("[Suricata API] Failed to send update command - AgentID: %s", req.AgentID)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send command to agent", err.Error())
 		return
 	}
 
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Update command sent - AgentID: %s, Duration: %dms",
+	logger.Info("[Suricata API] Update command sent - AgentID: %s, Duration: %dms",
 		req.AgentID, elapsed.Milliseconds())
 
 	wrappedResponse := map[string]interface{}{
@@ -154,7 +154,7 @@ func (g *Gateway) HandlePerformUpdate(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
-		log.Printf("Warning: Failed to encode JSON response: %v", err)
+		logger.Warning("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -209,14 +209,14 @@ func (g *Gateway) HandleUpdateRules(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := agent.SendMessage(wsMessage); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to send update rules command - AgentID: %s", req.AgentID)
+		logger.Error("[Suricata API] Failed to send update rules command - AgentID: %s", req.AgentID)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send command to agent", err.Error())
 		return
 	}
 
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Update rules command sent - AgentID: %s, Duration: %dms",
+	logger.Info("[Suricata API] Update rules command sent - AgentID: %s, Duration: %dms",
 		req.AgentID, elapsed.Milliseconds())
 
 	wrappedResponse := map[string]interface{}{
@@ -230,7 +230,7 @@ func (g *Gateway) HandleUpdateRules(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
-		log.Printf("Warning: Failed to encode JSON response: %v", err)
+		logger.Warning("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -272,14 +272,14 @@ func (g *Gateway) HandleCheckRulesetUpdate(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := agent.SendMessage(wsMessage); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to send check ruleset update command - AgentID: %s", agentID)
+		logger.Error("[Suricata API] Failed to send check ruleset update command - AgentID: %s", agentID)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send command to agent", err.Error())
 		return
 	}
 
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Check ruleset update command sent - AgentID: %s, Duration: %dms",
+	logger.Info("[Suricata API] Check ruleset update command sent - AgentID: %s, Duration: %dms",
 		agentID, elapsed.Milliseconds())
 
 	// Send immediate response - result will be broadcast via WebSocket
@@ -294,6 +294,6 @@ func (g *Gateway) HandleCheckRulesetUpdate(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
-		log.Printf("Warning: Failed to encode JSON response: %v", err)
+		logger.Warning("Failed to encode JSON response: %v", err)
 	}
 }

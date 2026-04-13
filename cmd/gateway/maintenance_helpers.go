@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"regexp"
 	"strings"
 	"sync"
@@ -368,7 +368,7 @@ func getActualPoints(ctx context.Context, db *sql.DB, tableName string, startTim
 		WHERE %s >= $1
 	`, timeColumn, tableName, timeColumn), startTime).Scan(&count)
 	if err != nil {
-		log.Printf("[Maintenance] Error counting data points for %s: %v", tableName, err)
+		logger.Info("[Maintenance] Error counting data points for %s: %v", tableName, err)
 	}
 	return count
 }
@@ -482,7 +482,7 @@ func (g *Gateway) detectGaps(ctx context.Context, db *sql.DB, tableName string, 
 	rows, err := db.QueryContext(ctx, query, startTime)
 
 	if err != nil {
-		log.Printf("[Maintenance] Error detecting gaps in %s: %v", tableName, err)
+		logger.Info("[Maintenance] Error detecting gaps in %s: %v", tableName, err)
 		return []DataGap{}
 	}
 	defer rows.Close()
@@ -606,7 +606,7 @@ func (g *Gateway) countSourceDataInGap(ctx context.Context, db *sql.DB, sourceTa
 
 		err = db.QueryRowContext(ctx, query, startTime, endTime).Scan(&count)
 		if err != nil {
-			log.Printf("[Maintenance] Error counting source data in %s: %v", sourceTable, err)
+			logger.Info("[Maintenance] Error counting source data in %s: %v", sourceTable, err)
 			return 0
 		}
 	}

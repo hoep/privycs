@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ensureBackupMountSchema adds remote mount columns to server_settings
@@ -28,9 +28,9 @@ func ensureBackupMountSchema(db *sql.DB) {
 	for _, col := range columns {
 		_, err := db.ExecContext(context.Background(), "ALTER TABLE server_settings ADD COLUMN IF NOT EXISTS "+col.name+" "+col.def)
 		if err != nil {
-			log.Printf("[BackupMount] Failed to add column %s: %v", col.name, err)
+			logger.Info("[BackupMount] Failed to add column %s: %v", col.name, err)
 		}
 	}
 
-	log.Println("[BackupMount] Schema migration complete")
+	logger.Info("[BackupMount] Schema migration complete")
 }

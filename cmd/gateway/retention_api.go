@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -101,7 +101,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetRetentionPolicies(w http.ResponseWr
 
 	rows, err := db.QueryContext(r.Context(), query)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query retention policies: %v", err)
+		logger.Error("Failed to query retention policies: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve retention policies", nil)
 		return
 	}
@@ -122,7 +122,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetRetentionPolicies(w http.ResponseWr
 			&policy.UpdatedAt,
 		)
 		if err != nil {
-			log.Printf("[WARNING] Failed to scan retention policy row: %v", err)
+			logger.Warning("Failed to scan retention policy row: %v", err)
 			continue
 		}
 		policies = append(policies, policy)
@@ -130,7 +130,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetRetentionPolicies(w http.ResponseWr
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(policies); err != nil {
-		log.Printf("[ERROR] Failed to encode retention policies: %v", err)
+		logger.Error("Failed to encode retention policies: %v", err)
 	}
 }
 
@@ -175,17 +175,17 @@ func (h *RetentionPolicyAPIHandler) HandleUpdateRetentionPolicy(w http.ResponseW
 	).Scan(&policy.ID, &policy.CreatedAt, &policy.UpdatedAt)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to update retention policy for %s: %v", policy.TableName, err)
+		logger.Error("Failed to update retention policy for %s: %v", policy.TableName, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update retention policy", nil)
 		return
 	}
 
-	log.Printf("[INFO] Updated retention policy for %s: %d days (enabled: %v)", policy.TableName, policy.RetentionDays, policy.Enabled)
+	logger.Info("Updated retention policy for %s: %d days (enabled: %v)", policy.TableName, policy.RetentionDays, policy.Enabled)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(policy); err != nil {
-		log.Printf("[ERROR] Failed to encode updated policy: %v", err)
+		logger.Error("Failed to encode updated policy: %v", err)
 	}
 }
 
@@ -211,7 +211,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageUsage(w http.ResponseWriter,
 
 	rows, err := db.QueryContext(r.Context(), query)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query storage usage: %v", err)
+		logger.Error("Failed to query storage usage: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve storage usage", nil)
 		return
 	}
@@ -231,7 +231,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageUsage(w http.ResponseWriter,
 			&u.IndexesBytes,
 		)
 		if err != nil {
-			log.Printf("[WARNING] Failed to scan storage usage row: %v", err)
+			logger.Warning("Failed to scan storage usage row: %v", err)
 			continue
 		}
 		usage = append(usage, u)
@@ -239,7 +239,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageUsage(w http.ResponseWriter,
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(usage); err != nil {
-		log.Printf("[ERROR] Failed to encode storage usage: %v", err)
+		logger.Error("Failed to encode storage usage: %v", err)
 	}
 }
 
@@ -254,7 +254,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 	var totalBytes int64
 	err := db.QueryRowContext(r.Context(), `SELECT pg_size_pretty(pg_database_size(current_database())), pg_database_size(current_database())`).Scan(&totalSize, &totalBytes)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get database size: %v", err)
+		logger.Error("Failed to get database size: %v", err)
 	} else {
 		overview.TotalDatabaseSize = totalSize
 		overview.TotalDatabaseBytes = totalBytes
@@ -269,7 +269,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 		WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
 	`).Scan(&overview.TotalTables, &overview.TimeSeriesTables)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get table counts: %v", err)
+		logger.Error("Failed to get table counts: %v", err)
 	}
 
 	// Get top 10 tables by size
@@ -289,7 +289,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 		LIMIT 10
 	`)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query top tables: %v", err)
+		logger.Error("Failed to query top tables: %v", err)
 	} else {
 		defer rows.Close()
 		for rows.Next() {
@@ -300,7 +300,7 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 	}
 
 	// Get retention compliance
-	log.Printf("[DEBUG] Querying v_retention_policy_compliance view...")
+	logger.Debug("Querying v_retention_policy_compliance view...")
 	complianceRows, err := db.QueryContext(r.Context(), `
 		SELECT
 			table_name,
@@ -317,9 +317,9 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 		ORDER BY rows_to_cleanup DESC
 	`)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query retention compliance: %v", err)
+		logger.Error("Failed to query retention compliance: %v", err)
 	} else {
-		log.Printf("[DEBUG] Retention compliance query successful, processing rows...")
+		logger.Debug("Retention compliance query successful, processing rows...")
 		rowCount := 0
 		defer complianceRows.Close()
 		for complianceRows.Next() {
@@ -337,15 +337,15 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 				&c.Enabled,
 			)
 			if err != nil {
-				log.Printf("[ERROR] Failed to scan retention compliance row: %v", err)
+				logger.Error("Failed to scan retention compliance row: %v", err)
 				continue
 			}
 			rowCount++
-			log.Printf("[DEBUG] Scanned row %d: %s (%s, %d rows)", rowCount, c.TableName, c.AggregationTier, c.TotalRows)
+			logger.Debug("Scanned row %d: %s (%s, %d rows)", rowCount, c.TableName, c.AggregationTier, c.TotalRows)
 			overview.RetentionCompliance = append(overview.RetentionCompliance, c)
 			overview.CleanupOpportunityRows += c.RowsToCleanup
 		}
-		log.Printf("[DEBUG] Total retention compliance rows processed: %d", rowCount)
+		logger.Debug("Total retention compliance rows processed: %d", rowCount)
 	}
 
 	// Estimate cleanup size (rough calculation based on average row size)
@@ -365,6 +365,6 @@ func (h *RetentionPolicyAPIHandler) HandleGetStorageOverview(w http.ResponseWrit
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(overview); err != nil {
-		log.Printf("[ERROR] Failed to encode storage overview: %v", err)
+		logger.Error("Failed to encode storage overview: %v", err)
 	}
 }

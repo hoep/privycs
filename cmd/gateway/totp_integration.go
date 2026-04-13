@@ -2,7 +2,7 @@ package main
 
 import (
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -31,7 +31,7 @@ func NewTOTPIntegration(gateway *Gateway) *TOTPIntegration {
 
 // RegisterTOTPRoutes registers TOTP API routes with the main gateway router
 func (ti *TOTPIntegration) RegisterTOTPRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
-	log.Println("Registering TOTP MFA API endpoints...")
+	logger.Info("Registering TOTP MFA API endpoints...")
 
 	// TOTP Setup Routes (require authentication)
 	router.HandleFunc("/api/v1/user/mfa/totp/setup",
@@ -75,5 +75,5 @@ func (ti *TOTPIntegration) RegisterTOTPRoutes(router *mux.Router, authMiddleware
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(ti.totpApi.BackupCodeChallenge)))).Methods("POST", "OPTIONS")
 
-	log.Println("TOTP MFA API endpoints registered successfully")
+	logger.Info("TOTP MFA API endpoints registered successfully")
 }

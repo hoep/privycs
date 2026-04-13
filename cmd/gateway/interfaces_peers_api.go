@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -95,7 +95,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	var req AddPeerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("[ERROR] Failed to decode peer request: %v", err)
+		logger.Error("Failed to decode peer request: %v", err)
 		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"error":"invalid request body: %v"}`, err), nil)
 		return
 	}
@@ -105,7 +105,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	if len(pubKeyPreview) > 12 {
 		pubKeyPreview = pubKeyPreview[:12]
 	}
-	log.Printf("[DEBUG] Add peer request: interface_id=%d, peer_name=%s, public_key=%s, ipv4=%s, ipv6=%s, user_id=%v",
+	logger.Debug("Add peer request: interface_id=%d, peer_name=%s, public_key=%s, ipv4=%s, ipv6=%s, user_id=%v",
 		interfaceID, req.PeerName, pubKeyPreview, req.WgInterfaceIP, req.WgInterfaceIPv6, req.UserID)
 
 	// Check interface role for provider-specific validation
@@ -114,27 +114,27 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	isVPNProvider := interfaceRoleForValidation.Valid && interfaceRoleForValidation.String == "overlay_providers"
 
 	if err := g.validateAddPeerRequest(&req, isVPNProvider); err != nil {
-		log.Printf("[ERROR] Validation failed: %v", err)
+		logger.Error("Validation failed: %v", err)
 		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"error":"%v"}`, err), nil)
 		return
 	}
 
 	agentID, interfaceName, err := g.getInterfaceAgentInfo(ctx, interfaceID)
 	if err != nil {
-		log.Printf("[ERROR] Interface not found: %v", err)
+		logger.Error("Interface not found: %v", err)
 		respondWithError(w, http.StatusNotFound, fmt.Sprintf(`{"error":"%v"}`, err), nil)
 		return
 	}
 
 	allowedIPs := g.buildAllowedIPs(&req)
-	log.Printf("[DEBUG] Built AllowedIPs: %v", allowedIPs)
+	logger.Debug("Built AllowedIPs: %v", allowedIPs)
 
 	// Encrypt keys before storing in database
 	var privateKeyEncrypted, presharedKeyEncrypted string
 	if req.PrivateKey != "" {
 		privateKeyEncrypted, err = encryptWithAgentKey(g.agentKeyManager, agentID, req.PrivateKey)
 		if err != nil {
-			log.Printf("[ERROR] Failed to encrypt private key: %v", err)
+			logger.Error("Failed to encrypt private key: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to encrypt private key", nil)
 			return
 		}
@@ -142,7 +142,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	if req.PresharedKey != "" {
 		presharedKeyEncrypted, err = encryptWithAgentKey(g.agentKeyManager, agentID, req.PresharedKey)
 		if err != nil {
-			log.Printf("[ERROR] Failed to encrypt preshared key: %v", err)
+			logger.Error("Failed to encrypt preshared key: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "failed to encrypt preshared key", nil)
 			return
 		}
@@ -150,7 +150,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 	peerID, err := g.insertPeerToDB(ctx, interfaceID, &req, allowedIPs, privateKeyEncrypted, presharedKeyEncrypted)
 	if err != nil {
-		log.Printf("[ERROR] Database insert failed: %v", err)
+		logger.Error("Database insert failed: %v", err)
 		// Check for duplicate key constraint violation
 		if strings.Contains(err.Error(), "duplicate key") || strings.Contains(err.Error(), "unique constraint") {
 			respondWithError(w, http.StatusConflict, "a peer with this public key already exists on this interface", nil)
@@ -164,7 +164,7 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	if err := g.sendAddPeerCommand(ctx, agentID, wsPayload); err != nil {
 		// Check if error is due to context timeout
 		if errors.Is(err, context.DeadlineExceeded) {
-			log.Printf("[ERROR] Command timeout for peer %d - agent may be hung or unreachable", peerID)
+			logger.Error("Command timeout for peer %d - agent may be hung or unreachable", peerID)
 			g.rollbackPeerCreation(ctx, peerID)
 			respondWithError(w, http.StatusGatewayTimeout, "agent command timeout - peer creation failed", nil)
 			return
@@ -179,16 +179,16 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 	// If agent command fails, response handler in websocket_special_handlers.go will revert this flag
 	_, err = g.dbManager.GetDB().ExecContext(ctx, `UPDATE wireguard_peers SET in_config_file = true WHERE id = $1`, peerID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to set in_config_file=true for peer %d: %v - will be corrected by WireGuard sync", peerID, err)
+		logger.Error("Failed to set in_config_file=true for peer %d: %v - will be corrected by WireGuard sync", peerID, err)
 	}
 
-	log.Printf("[INFO] Created peer %d on interface %s (agent: %s) by user %s", peerID, interfaceName, agentID, claims.UserID)
+	logger.Info("Created peer %d on interface %s (agent: %s) by user %s", peerID, interfaceName, agentID, claims.UserID)
 
 	// Check if interface is overlay_providers - if so, automatically activate namespace
 	var interfaceRole sql.NullString
 	err = g.dbManager.GetDB().QueryRowContext(ctx, `SELECT interface_role FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&interfaceRole)
 	if err == nil && interfaceRole.Valid && interfaceRole.String == "overlay_providers" {
-		log.Printf("[INFO] Interface %s has overlay_providers role - activating namespace for peer %d automatically", interfaceName, peerID)
+		logger.Info("Interface %s has overlay_providers role - activating namespace for peer %d automatically", interfaceName, peerID)
 
 		// Capture variables for goroutine
 		capturedPeerID := peerID
@@ -202,9 +202,9 @@ func (g *Gateway) HandleAddPeerToInterface(w http.ResponseWriter, r *http.Reques
 
 			nsManager := NewOverlayNamespaceManager(capturedGateway.dbManager.GetDB, capturedGateway)
 			if err := nsManager.ActivatePeerNamespace(activateCtx, capturedPeerID, capturedInterfaceID); err != nil {
-				log.Printf("[ERROR] Failed to automatically activate namespace for peer %d: %v", capturedPeerID, err)
+				logger.Error("Failed to automatically activate namespace for peer %d: %v", capturedPeerID, err)
 			} else {
-				log.Printf("[INFO] Namespace activated automatically for overlay provider peer %d", capturedPeerID)
+				logger.Info("Namespace activated automatically for overlay provider peer %d", capturedPeerID)
 			}
 		}()
 	}
@@ -532,7 +532,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 				 ON CONFLICT (peer_id, network) DO NOTHING`,
 				peerID, network)
 			if err != nil {
-				log.Printf("[ERROR] Failed to insert bypass network %s for peer %d: %v", network, peerID, err)
+				logger.Error("Failed to insert bypass network %s for peer %d: %v", network, peerID, err)
 			}
 		}
 	}
@@ -554,7 +554,7 @@ func (g *Gateway) insertPeerToDB(ctx context.Context, interfaceID int, req *AddP
 			 DO UPDATE SET routing_policy = EXCLUDED.routing_policy, round_robin_region = EXCLUDED.round_robin_region, round_robin_interval_seconds = EXCLUDED.round_robin_interval_seconds`,
 			interfaceID, peerID, req.RoutingPolicy, roundRobinRegion, roundRobinInterval)
 		if err != nil {
-			log.Printf("[ERROR] Failed to insert peer routing rule for peer %d: %v", peerID, err)
+			logger.Error("Failed to insert peer routing rule for peer %d: %v", peerID, err)
 		}
 	}
 
@@ -623,7 +623,7 @@ func (g *Gateway) sendAddPeerCommand(ctx context.Context, agentID string, payloa
 		return fmt.Errorf("failed to send WebSocket message: %w", err)
 	}
 
-	log.Printf("[INFO] Sent peer.add command to agent %s (request_id: %s, interface: %s, public_key: %s)",
+	logger.Info("Sent peer.add command to agent %s (request_id: %s, interface: %s, public_key: %s)",
 		agentID, requestID[:8], payload.InterfaceName, payload.PublicKey[:12])
 
 	return nil
@@ -662,9 +662,9 @@ func (g *Gateway) rollbackPeerCreation(ctx context.Context, peerID int) {
 	query := `DELETE FROM wireguard_peers WHERE id = $1`
 	_, err := g.dbManager.GetDB().ExecContext(ctx, query, peerID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to rollback peer creation (peer_id=%d): %v", peerID, err)
+		logger.Error("Failed to rollback peer creation (peer_id=%d): %v", peerID, err)
 	} else {
-		log.Printf("[INFO] Rolled back peer creation (peer_id=%d) due to agent command failure", peerID)
+		logger.Info("Rolled back peer creation (peer_id=%d) due to agent command failure", peerID)
 	}
 }
 
@@ -694,7 +694,7 @@ func (g *Gateway) RegisterPeerCreationRoutes(router *mux.Router, authMiddleware 
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleGetNextFreeIP))))).Methods("GET", "OPTIONS")
 
-	log.Printf("[INFO] Registered peer creation API routes")
+	logger.Info("Registered peer creation API routes")
 }
 
 // HandleGetNextFreeIP returns the next available IPv4 and IPv6 addresses for an interface

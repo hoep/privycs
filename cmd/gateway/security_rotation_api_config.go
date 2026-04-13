@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"time"
 
@@ -19,7 +19,7 @@ func (api *SecurityRotationAPI) updateJWTSecret(newSecret string) error {
 		if err != nil {
 			return fmt.Errorf("failed to update auth service JWT secret: %w", err)
 		}
-		log.Printf("INFO: Auth service JWT secret updated and sessions invalidated")
+		logger.Info("Auth service JWT secret updated and sessions invalidated")
 	}
 
 	// Update the configuration file (privycs.json)
@@ -28,7 +28,7 @@ func (api *SecurityRotationAPI) updateJWTSecret(newSecret string) error {
 		return fmt.Errorf("failed to update configuration file: %w", err)
 	}
 
-	log.Printf("INFO: JWT secret updated successfully in configuration")
+	logger.Info("JWT secret updated successfully in configuration")
 	return nil
 }
 
@@ -70,7 +70,7 @@ func (api *SecurityRotationAPI) updateConfigurationFile(newSecret string) error 
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 
-	log.Printf("INFO: Configuration file updated with new JWT secret")
+	logger.Info("Configuration file updated with new JWT secret")
 	return nil
 }
 
@@ -85,7 +85,7 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 	for _, path := range configPaths {
 		// Validate path to prevent directory traversal
 		if err := security.ValidatePath(path); err != nil {
-			log.Printf("Skipping invalid config path '%s': %v", path, err)
+			logger.Info("Skipping invalid config path '%s': %v", path, err)
 			continue
 		}
 
@@ -111,7 +111,7 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 		// Verify that the username matches before updating
 		if currentUser, exists := database["username"].(string); exists && currentUser == username {
 			database["password"] = newPassword
-			log.Printf("INFO: Updated database password for user %s in configuration", username)
+			logger.Info("Updated database password for user %s in configuration", username)
 		} else if !exists {
 			return fmt.Errorf("database username not found in configuration")
 		} else {
@@ -131,9 +131,9 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 	backupPath := configPath + ".backup." + time.Now().Format("20060102-150405")
 	// Configuration backup with credentials - owner only for security
 	if err := os.WriteFile(backupPath, configData, 0600); err != nil {
-		log.Printf("WARNING: Failed to create config backup: %v", err)
+		logger.Warning("Failed to create config backup: %v", err)
 	} else {
-		log.Printf("INFO: Configuration backup created: %s", backupPath)
+		logger.Info("Configuration backup created: %s", backupPath)
 	}
 
 	// Write to file
@@ -142,6 +142,6 @@ func (api *SecurityRotationAPI) updateDatabasePasswordInConfig(username, newPass
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 
-	log.Printf("INFO: Configuration file %s updated with new database password", configPath)
+	logger.Info("Configuration file %s updated with new database password", configPath)
 	return nil
 }

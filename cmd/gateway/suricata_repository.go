@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 )
@@ -199,7 +199,7 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 		return nil, fmt.Errorf("agent_id is required")
 	}
 
-	log.Printf("[DEBUG] GetAlerts called: agentID=%s, filters=%+v", agentID, filters)
+	logger.Debug("GetAlerts called: agentID=%s, filters=%+v", agentID, filters)
 
 	// Build dynamic query with filters
 	queryBuilder := strings.Builder{}
@@ -223,18 +223,18 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 	// Apply filters
 	if filters != nil && filters.TimeRange != "" {
 		queryBuilder.WriteString(fmt.Sprintf(" AND timestamp >= NOW() - INTERVAL '%s'", filters.TimeRange))
-		log.Printf("[DEBUG] Applied TimeRange filter: %s", filters.TimeRange)
+		logger.Debug("Applied TimeRange filter: %s", filters.TimeRange)
 	}
 	if filters != nil && filters.Severity != "" {
 		queryBuilder.WriteString(fmt.Sprintf(" AND severity = $%d", paramIndex))
 		params = append(params, filters.Severity)
-		log.Printf("[DEBUG] Applied Severity filter: %s", filters.Severity)
+		logger.Debug("Applied Severity filter: %s", filters.Severity)
 		paramIndex++
 	}
 	if filters != nil && filters.Category != "" {
 		queryBuilder.WriteString(fmt.Sprintf(" AND category = $%d", paramIndex))
 		params = append(params, filters.Category)
-		log.Printf("[DEBUG] Applied Category filter: %s", filters.Category)
+		logger.Debug("Applied Category filter: %s", filters.Category)
 		paramIndex++
 	}
 
@@ -285,10 +285,10 @@ func (r *SuricataRepository) GetAlerts(ctx context.Context, agentID string, filt
 		return nil, fmt.Errorf("error iterating alert rows for agent %s: %w", agentID, err)
 	}
 
-	log.Printf("[DEBUG] GetAlerts returning %d alerts for agent %s", len(alerts), agentID)
+	logger.Debug("GetAlerts returning %d alerts for agent %s", len(alerts), agentID)
 	if len(alerts) > 0 {
-		log.Printf("[DEBUG] First alert: timestamp=%v, signature=%s", alerts[0].Timestamp, alerts[0].Signature)
-		log.Printf("[DEBUG] Last alert: timestamp=%v, signature=%s", alerts[len(alerts)-1].Timestamp, alerts[len(alerts)-1].Signature)
+		logger.Debug("First alert: timestamp=%v, signature=%s", alerts[0].Timestamp, alerts[0].Signature)
+		logger.Debug("Last alert: timestamp=%v, signature=%s", alerts[len(alerts)-1].Timestamp, alerts[len(alerts)-1].Signature)
 	}
 
 	return alerts, nil
@@ -338,7 +338,7 @@ func (r *SuricataRepository) GetAlertStatistics(ctx context.Context, agentID str
 		return nil, fmt.Errorf("failed to query alert statistics for agent %s: %w", agentID, err)
 	}
 
-	log.Printf("[DEBUG] GetAlertStatistics for agent %s: Total=%d, Critical=%d, High=%d, Medium=%d, Low=%d",
+	logger.Debug("GetAlertStatistics for agent %s: Total=%d, Critical=%d, High=%d, Medium=%d, Low=%d",
 		agentID, stats.TotalCount, stats.CriticalCount, stats.HighCount, stats.MediumCount, stats.LowCount)
 
 	return &stats, nil

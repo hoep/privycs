@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
 	"os/user"
@@ -68,7 +68,7 @@ func (g *Gateway) readMountConfig(ctx context.Context) BackupMountConfig {
 		&config.Options, &config.MountPoint, &config.Status, &config.LastError,
 	)
 	if err != nil && err != sql.ErrNoRows {
-		log.Printf("[BackupMount] Failed to read config: %v", err)
+		logger.Info("[BackupMount] Failed to read config: %v", err)
 	}
 
 	return config
@@ -156,7 +156,7 @@ func (g *Gateway) mountRemoteStorage(config BackupMountConfig) error {
 		return fmt.Errorf("mount failed: %v: %s", err, strings.TrimSpace(string(output)))
 	}
 
-	log.Printf("[BackupMount] Successfully mounted %s at %s", config.Type, config.MountPoint)
+	logger.Info("[BackupMount] Successfully mounted %s at %s", config.Type, config.MountPoint)
 	return nil
 }
 
@@ -175,7 +175,7 @@ func (g *Gateway) unmountRemoteStorage(mountPoint string) error {
 	exec.Command("sudo", "rm", "-f", cifsCredentialsPath).Run()
 	exec.Command("sudo", "rm", "-f", sftpKeyPath).Run()
 
-	log.Printf("[BackupMount] Unmounted %s", mountPoint)
+	logger.Info("[BackupMount] Unmounted %s", mountPoint)
 	return nil
 }
 
@@ -393,7 +393,7 @@ func (g *Gateway) ensureMountOnBoot() {
 		// Ensure backup_location points to mount
 		db := g.connectionPool.GetDB()
 		db.ExecContext(ctx, "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
-		log.Printf("[BackupMount] Already mounted at %s", config.MountPoint)
+		logger.Info("[BackupMount] Already mounted at %s", config.MountPoint)
 		return
 	}
 
@@ -402,7 +402,7 @@ func (g *Gateway) ensureMountOnBoot() {
 		decrypted, err := g.agentKeyManager.decryptKey(config.PasswordEncrypted)
 		if err != nil {
 			g.updateMountStatus(ctx, "error", "Failed to decrypt password: "+err.Error())
-			log.Printf("[BackupMount] Failed to decrypt password: %v", err)
+			logger.Info("[BackupMount] Failed to decrypt password: %v", err)
 			return
 		}
 		config.Password = decrypted
@@ -411,7 +411,7 @@ func (g *Gateway) ensureMountOnBoot() {
 		decrypted, err := g.agentKeyManager.decryptKey(config.SSHKeyEncrypted)
 		if err != nil {
 			g.updateMountStatus(ctx, "error", "Failed to decrypt SSH key: "+err.Error())
-			log.Printf("[BackupMount] Failed to decrypt SSH key: %v", err)
+			logger.Info("[BackupMount] Failed to decrypt SSH key: %v", err)
 			return
 		}
 		config.SSHKey = decrypted
@@ -430,15 +430,15 @@ func (g *Gateway) ensureMountOnBoot() {
 	case err := <-done:
 		if err != nil {
 			g.updateMountStatus(ctx, "error", err.Error())
-			log.Printf("[BackupMount] Boot mount failed: %v", err)
+			logger.Info("[BackupMount] Boot mount failed: %v", err)
 			return
 		}
 		g.updateMountStatus(ctx, "mounted", "")
 		db := g.connectionPool.GetDB()
 		db.ExecContext(context.Background(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", config.MountPoint)
-		log.Printf("[BackupMount] Mounted %s at %s on boot", config.Type, config.MountPoint)
+		logger.Info("[BackupMount] Mounted %s at %s on boot", config.Type, config.MountPoint)
 	case <-ctx.Done():
 		g.updateMountStatus(ctx, "error", "Mount timed out after 30s")
-		log.Printf("[BackupMount] Boot mount timed out for %s", config.Server)
+		logger.Info("[BackupMount] Boot mount timed out for %s", config.Server)
 	}
 }

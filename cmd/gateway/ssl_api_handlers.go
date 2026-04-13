@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -27,7 +27,7 @@ func NewSSLAPIHandler(gateway *Gateway) *SSLAPIHandler {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *SSLAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 

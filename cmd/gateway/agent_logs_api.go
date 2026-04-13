@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -110,7 +110,7 @@ func queryAndParseAgentLogs(ctx context.Context, db *sql.DB, query string, args 
 	for rows.Next() {
 		entry, err := parseAgentLogRow(rows)
 		if err != nil {
-			log.Printf("[ERROR] Failed to scan agent log entry: %v", err)
+			logger.Error("Failed to scan agent log entry: %v", err)
 			continue
 		}
 		logs = append(logs, entry)
@@ -137,7 +137,7 @@ func sendLogsResponse(w http.ResponseWriter, logs []AgentLogEntry, timeRange, ag
 		return fmt.Errorf("failed to encode response: %w", err)
 	}
 
-	log.Printf("[DEBUG] Retrieved %d agent logs (time_range=%s, agent_id=%s)",
+	logger.Debug("Retrieved %d agent logs (time_range=%s, agent_id=%s)",
 		len(logs), timeRange, agentID)
 	return nil
 }
@@ -159,7 +159,7 @@ func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if g.dbManager == nil || g.dbManager.GetDB() == nil {
-		log.Printf("[ERROR] Database not available for agent logs query")
+		logger.Error("Database not available for agent logs query")
 		respondWithError(w, http.StatusServiceUnavailable, "Database not available", nil)
 		return
 	}
@@ -169,13 +169,13 @@ func (g *Gateway) HandleGetAgentLogs(w http.ResponseWriter, r *http.Request) {
 
 	logs, err := queryAndParseAgentLogs(r.Context(), g.dbManager.GetDB(), query, args)
 	if err != nil {
-		log.Printf("[ERROR] Failed to retrieve logs: %v", err)
+		logger.Error("Failed to retrieve logs: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve logs", nil)
 		return
 	}
 
 	if err := sendLogsResponse(w, logs, timeRange, agentID); err != nil {
-		log.Printf("[ERROR] Failed to send response: %v", err)
+		logger.Error("Failed to send response: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to encode response", nil)
 	}
 }

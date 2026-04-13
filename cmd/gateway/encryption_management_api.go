@@ -6,7 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"strings"
@@ -86,7 +86,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 	oldKey := g.agentKeyManager.masterKey
 	newKey := req.NewKey
 
-	log.Printf("[Encryption] Starting master key rotation (old=%d chars, new=%d chars)", len(oldKey), len(newKey))
+	logger.Info("[Encryption] Starting master key rotation (old=%d chars, new=%d chars)", len(oldKey), len(newKey))
 
 	db := g.connectionPool.GetDB()
 	tx, err := db.Begin()
@@ -140,7 +140,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 		agentRows.Close()
 	}
 
-	log.Printf("[Encryption] Read %d private keys, %d PSKs, %d agent keys for re-encryption",
+	logger.Info("[Encryption] Read %d private keys, %d PSKs, %d agent keys for re-encryption",
 		len(privKeys), len(pskKeys), len(agentKeys))
 
 	// Phase 2: Decrypt with old key, re-encrypt with new key, update in transaction
@@ -211,10 +211,10 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 
 	// Save to secrets.env
 	if err := saveMasterKeyToSecretsEnv(newKey); err != nil {
-		log.Printf("[Encryption] WARNING: Key rotated in memory but failed to save to secrets.env: %v", err)
+		logger.Info("[Encryption] WARNING: Key rotated in memory but failed to save to secrets.env: %v", err)
 	}
 
-	log.Printf("[Encryption] Master key rotated: %d fields re-encrypted, %d errors", reencrypted, len(errors))
+	logger.Info("[Encryption] Master key rotated: %d fields re-encrypted, %d errors", reencrypted, len(errors))
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -227,7 +227,7 @@ func (g *Gateway) HandleChangeMasterKey(w http.ResponseWriter, r *http.Request) 
 
 // HandleReReadKeysFromAgents reads keys from WireGuard on agents and re-encrypts
 func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Request) {
-	log.Printf("[Encryption] Starting re-read of all WireGuard keys from agents")
+	logger.Info("[Encryption] Starting re-read of all WireGuard keys from agents")
 
 	db := g.connectionPool.GetDB()
 
@@ -307,7 +307,7 @@ func (g *Gateway) HandleReReadKeysFromAgents(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	log.Printf("[Encryption] Re-read complete: %d PSKs updated, %d errors", updated, len(errors))
+	logger.Info("[Encryption] Re-read complete: %d PSKs updated, %d errors", updated, len(errors))
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{

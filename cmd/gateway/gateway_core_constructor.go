@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"log"
 	"os"
 	"strings"
 	"sync"
@@ -43,9 +42,9 @@ func deriveMasterKeyFromMachineID() string {
 			hostname = "privycs-unknown"
 		}
 		machineID = hostname
-		log.Println("WARNING: /etc/machine-id not found. Using hostname for master key derivation. Agent keys will not survive hostname changes.")
+		logger.Info("WARNING: /etc/machine-id not found. Using hostname for master key derivation. Agent keys will not survive hostname changes.")
 	} else {
-		log.Println("INFO: Master encryption key derived from machine-id (stable across reboots)")
+		logger.Info("INFO: Master encryption key derived from machine-id (stable across reboots)")
 	}
 
 	hash := sha256.Sum256([]byte(machineID + salt))
@@ -81,9 +80,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	if len(allowedWSOrigins) == 0 {
 		// Fallback: allow common origins
 		allowedWSOrigins = []string{"https://app.privycs.com", "https://gateway.privycs.com"}
-		log.Println("WARNING: No CORS origins configured, using defaults for WebSocket origin check")
+		logger.Info("WARNING: No CORS origins configured, using defaults for WebSocket origin check")
 	}
-	log.Printf("WebSocket allowed origins: %v", allowedWSOrigins)
+	logger.Info("WebSocket allowed origins: %v", allowedWSOrigins)
 
 	// Initialize connection pool manager first for centralized database access
 	dbConfig, err := extractDatabaseConfigFromURL(config.DatabaseURL)
@@ -95,7 +94,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize connection pool manager: %w", err)
 	}
-	log.Printf("SUCCESS: Connection pool manager initialized with user: %s", dbConfig.Username)
+	logger.Info("Connection pool manager initialized with user: %s", dbConfig.Username)
 
 	// Initialize database manager using connection pool
 	dbManager, err := NewDatabaseManager(connectionPool)
@@ -161,15 +160,15 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Initialize PeerStatusManager for bulletproof health check system
 	// This centralizes all peer status updates and eliminates flapping
 	peerStatusManager := NewPeerStatusManager(db)
-	log.Printf("[INFO] PeerStatusManager initialized - centralized status handling enabled")
+	logger.Info("PeerStatusManager initialized - centralized status handling enabled")
 
 	// Initialize DirectHealthChecker - REAL namespace ping tests (replaces broken scoring)
 	directHealthChecker := NewDirectHealthChecker(db, 30*time.Second)
-	log.Printf("[INFO] DirectHealthChecker initialized - REAL namespace ping tests every 30s")
+	logger.Info("DirectHealthChecker initialized - REAL namespace ping tests every 30s")
 
 	// Initialize ExitRecoveryWorker - auto-recovery for failed exits
 	exitRecoveryWorker := NewExitRecoveryWorker(db)
-	log.Printf("[INFO] ExitRecoveryWorker initialized - auto-recovery for failed WG/OVPN exits")
+	logger.Info("ExitRecoveryWorker initialized - auto-recovery for failed WG/OVPN exits")
 
 	// Connect health checker to recovery worker
 	directHealthChecker.SetRecoveryCallback(exitRecoveryWorker.TriggerRecovery)
@@ -225,11 +224,11 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 
 	// Initialize Enterprise Command & Control tracker (Task 6.1)
 	gateway.commandTracker = NewCommandTracker(db)
-	log.Printf("[INFO] Command tracker initialized for Enterprise C&C")
+	logger.Info("Command tracker initialized for Enterprise C&C")
 
 	// Initialize Server Latency Repository (Task 5.1)
 	gateway.latencyRepo = NewSiteGatewayLatencyRepository(func() *sql.DB { return db })
-	log.Printf("[INFO] Server latency repository initialized for intelligent server selection")
+	logger.Info("Server latency repository initialized for intelligent server selection")
 
 	// Initialize frontend WebSocket connections map
 	gateway.frontendConnections = make(map[*websocket.Conn]bool)
@@ -242,7 +241,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 
 	// Initialize Round-Robin Rotation Worker for automatic exit rotation
 	gateway.roundRobinWorker = NewRoundRobinRotationWorker(gateway)
-	log.Printf("[INFO] Round-Robin rotation worker initialized")
+	logger.Info("Round-Robin rotation worker initialized")
 
 	gateway.apiHandlers = NewAPIHandlers(gateway)
 
@@ -259,7 +258,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	gateway.threatIntelService = NewThreatIntelService(func() *sql.DB { return connectionPool.GetDB() })
 	// Pre-load cached threat intel data from database for instant lookups
 	cachedCount := gateway.threatIntelService.LoadCacheFromDatabase()
-	log.Printf("[INFO] Threat Intelligence service initialized (AbuseIPDB, GreyNoise, OTX) - %d cached entries loaded", cachedCount)
+	logger.Info("Threat Intelligence service initialized (AbuseIPDB, GreyNoise, OTX) - %d cached entries loaded", cachedCount)
 
 	// Initialize Notification Dispatcher for unified alert notifications
 	pushoverService := NewPushoverService(func() *sql.DB { return connectionPool.GetDB() }, agentKeyManager)
@@ -274,12 +273,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		agentKeyManager,
 	)
 	gateway.notificationDispatcher.Start()
-	log.Printf("[INFO] Notification dispatcher initialized (Pushover, Email, Telegram, Webhook)")
+	logger.Info("Notification dispatcher initialized (Pushover, Email, Telegram, Webhook)")
 
 	// Initialize Backup Scheduler for automatic backups
 	gateway.backupScheduler = NewBackupScheduler(gateway)
 	gateway.backupScheduler.Start()
-	log.Printf("[INFO] Backup scheduler initialized")
+	logger.Info("Backup scheduler initialized")
 
 	// Run backup mount schema migration and restore mount on boot
 	ensureBackupMountSchema(connectionPool.GetDB())
@@ -307,12 +306,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 		DefaultHealthMonitorConfig(),
 	)
 	gateway.healthMonitor.Start()
-	log.Printf("[INFO] Health monitor initialized (Agent connectivity, VPN metrics, Certificates)")
+	logger.Info("Health monitor initialized (Agent connectivity, VPN metrics, Certificates)")
 
 	// Initialize Notification Threshold Service for configurable alert thresholds
 	gateway.thresholdService = NewNotificationThresholdService(func() *sql.DB { return connectionPool.GetDB() })
 	gateway.flappingDetector = NewFlappingDetector(func() *sql.DB { return connectionPool.GetDB() }, gateway.thresholdService)
-	log.Printf("[INFO] Notification threshold service initialized (Presets, Flap Detection)")
+	logger.Info("Notification threshold service initialized (Presets, Flap Detection)")
 
 	// Wire up threshold service to health monitor for user-configurable thresholds
 	if gateway.healthMonitor != nil {
@@ -321,7 +320,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 
 	// Initialize authentication system
 	if err := gateway.InitializeGatewayAuth(); err != nil {
-		log.Printf("Warning: Failed to initialize authentication system: %v", err)
+		logger.Warning("Failed to initialize authentication system: %v", err)
 		// Don't fail gateway startup if auth initialization fails
 	}
 
@@ -334,7 +333,7 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Connect PeerStatusManager to DatabaseManager for centralized status handling
 	if gateway.peerStatusManager != nil && gateway.dbManager != nil {
 		gateway.dbManager.SetPeerStatusManager(gateway.peerStatusManager)
-		log.Printf("[INFO] PeerStatusManager connected to DatabaseManager - bulletproof health check active")
+		logger.Info("PeerStatusManager connected to DatabaseManager - bulletproof health check active")
 	}
 
 	return gateway, nil
@@ -353,11 +352,11 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 		// This ensures clients are rerouted IMMEDIATELY, not waiting for the next check cycle
 		if event.NewStatus == "unhealthy" || event.NewStatus == "offline" {
 			if g.exitHealthRerouter != nil {
-				log.Printf("[EXIT-HEALTH] CRITICAL: Exit %s became %s - triggering IMMEDIATE reroute!",
+				logger.Info("[EXIT-HEALTH] CRITICAL: Exit %s became %s - triggering IMMEDIATE reroute!",
 					event.PeerName, event.NewStatus)
 				g.exitHealthRerouter.TriggerImmediateReroute(event.PeerName)
 			} else {
-				log.Printf("[EXIT-HEALTH] WARNING: Exit %s became %s but rerouter not yet initialized",
+				logger.Info("[EXIT-HEALTH] WARNING: Exit %s became %s but rerouter not yet initialized",
 					event.PeerName, event.NewStatus)
 			}
 		}
@@ -369,7 +368,7 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 	// Register on DatabaseManager (legacy path - for backward compatibility)
 	if g.dbManager != nil {
 		g.dbManager.SetExitHealthChangeCallback(healthChangeHandler)
-		log.Printf("[INFO] Exit health callback registered on DatabaseManager")
+		logger.Info("Exit health callback registered on DatabaseManager")
 
 		// Register fragmentation stats callback (feeds MTU warning system + timeseries DB)
 		g.dbManager.SetFragStatsCallback(func(agentID string, stats *AgentFragStats) {
@@ -377,7 +376,7 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 			// Write to timeseries for historical tracking
 			go g.writeFragmentationTimeseries(agentID, stats)
 		})
-		log.Printf("[INFO] Fragmentation stats callback registered on DatabaseManager")
+		logger.Info("Fragmentation stats callback registered on DatabaseManager")
 	}
 
 	// NOTE: PeerStatusManager callback REMOVED - it handles regular peers, NOT VPN exits!
@@ -386,9 +385,9 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 
 	// DirectHealthChecker callback DISABLED - agents now report health via peer_health_report
 	// Health change broadcasting is handled by handlePeerHealthReport -> checkAndBroadcastHealthChange
-	log.Printf("[INFO] Exit health managed by agent-side PeerHealthReporter (replaces DirectHealthChecker)")
+	logger.Info("Exit health managed by agent-side PeerHealthReporter (replaces DirectHealthChecker)")
 
-	log.Printf("[INFO] Exit health change callbacks registered for live activity broadcasts and immediate rerouting")
+	logger.Info("Exit health change callbacks registered for live activity broadcasts and immediate rerouting")
 }
 
 // SetExitHealthRerouter sets the exit health rerouter reference for immediate client rerouting
@@ -396,7 +395,7 @@ func (g *Gateway) registerExitHealthChangeCallback() {
 func (g *Gateway) SetExitHealthRerouter(rerouter interface{}) {
 	if r, ok := rerouter.(*workers.OverlayExitHealthRerouter); ok {
 		g.exitHealthRerouter = r
-		log.Printf("[INFO] Exit health rerouter connected - immediate client rerouting enabled")
+		logger.Info("Exit health rerouter connected - immediate client rerouting enabled")
 	}
 }
 
@@ -421,7 +420,7 @@ func (g *Gateway) broadcastExitHealthChange(event ExitHealthChangeEvent) {
 	// Use existing broadcast mechanism
 	g.BroadcastToFrontendClients(updateMessage)
 
-	log.Printf("[BROADCAST] Exit health change: %s %s -> %s (latency: %.1fms)",
+	logger.Info("[BROADCAST] Exit health change: %s %s -> %s (latency: %.1fms)",
 		event.PeerName, event.OldStatus, event.NewStatus, event.LatencyMs)
 
 	// Log health change event to database for audit trail
@@ -464,7 +463,7 @@ func (g *Gateway) logExitHealthChangeEvent(event ExitHealthChangeEvent) {
 	}
 
 	if err != nil && err != sql.ErrNoRows {
-		log.Printf("[WARN] Failed to look up exit peer details for %s: %v", event.PeerName, err)
+		logger.Warning("Failed to look up exit peer details for %s: %v", event.PeerName, err)
 	}
 
 	// If still no country, try to extract from peer name (e.g., "NL-PR-OVN-472" -> "NL")
@@ -498,8 +497,8 @@ func (g *Gateway) logExitHealthChangeEvent(event ExitHealthChangeEvent) {
 	)
 
 	if err != nil {
-		log.Printf("[WARN] Failed to log exit health change event: %v", err)
+		logger.Warning("Failed to log exit health change event: %v", err)
 	} else {
-		log.Printf("[DB] Logged health_change event: %s %s -> %s", event.PeerName, event.OldStatus, event.NewStatus)
+		logger.Info("[DB] Logged health_change event: %s %s -> %s", event.PeerName, event.OldStatus, event.NewStatus)
 	}
 }

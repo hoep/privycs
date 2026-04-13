@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"log"
 	"sync"
 	"time"
 
@@ -57,7 +56,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 					agentID, version,
 				)
 				if err != nil {
-					log.Printf("[ERROR] Failed to update last_seen for agent %s: %v", agentID, err)
+					logger.Error("Failed to update last_seen for agent %s: %v", agentID, err)
 				}
 			}(agent.ID, agent.Version)
 		}
@@ -65,7 +64,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 
 	// Debug log for overlay_shield_metrics routing
 	if msg.Type == "overlay_shield_metrics" {
-		log.Printf("[ROUTE-ENTRY] Entered processAgentMessage with type: '%s' from agent %s", msg.Type, agent.ID)
+		logger.Info("[ROUTE-ENTRY] Entered processAgentMessage with type: '%s' from agent %s", msg.Type, agent.ID)
 		logger.Debug("[ROUTE] Processing message type: '%s' from agent %s", msg.Type, agent.ID)
 	}
 	switch msg.Type {
@@ -83,7 +82,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		logger.Debug("Processing heartbeat message from agent %s", agent.ID)
 		g.handleAgentHeartbeat(agent, msg)
 	case MessageTypeResponse:
-		log.Printf("[DEBUG] Received RESPONSE message from agent %s, RequestID=%s, success=%v", agent.ID, msg.RequestID, msg.Data["success"])
+		logger.Debug("Received RESPONSE message from agent %s, RequestID=%s, success=%v", agent.ID, msg.RequestID, msg.Data["success"])
 		g.handleAgentCommandResponse(agent, msg)
 	case MessageTypeStatus:
 		g.handleAgentStatus(agent, msg)
@@ -222,7 +221,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 		g.handleSystemActivityEvent(agent, msg)
 	case "overlay_shield_metrics":
 		// Agent sends overlay client connection metrics for Active Shields visualization
-		log.Printf("[CASE-MATCH] Matched overlay_shield_metrics case for agent %s", agent.ID)
+		logger.Info("[CASE-MATCH] Matched overlay_shield_metrics case for agent %s", agent.ID)
 		logger.Debug("Received overlay_shield_metrics from agent %s", agent.ID)
 		g.handleOverlayShieldMetrics(agent, msg)
 	case MessageTypeDNSConfigAck:
@@ -316,7 +315,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 			logger.Debug("Domain routing sync acknowledged by agent %s", agent.ID)
 		} else {
 			errMsg, _ := msg.Data["error"].(string)
-			log.Printf("WARNING: Domain routing sync failed on agent %s: %s", agent.ID, errMsg)
+			logger.Warning("Domain routing sync failed on agent %s: %s", agent.ID, errMsg)
 		}
 
 	case "network_access_ack":
@@ -325,7 +324,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 			logger.Debug("Network access sync acknowledged by agent %s", agent.ID)
 		} else {
 			errMsg, _ := msg.Data["error"].(string)
-			log.Printf("WARNING: Network access sync failed on agent %s: %s", agent.ID, errMsg)
+			logger.Warning("Network access sync failed on agent %s: %s", agent.ID, errMsg)
 		}
 
 	// Service Discovery Messages
@@ -338,7 +337,7 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 			logger.Debug("Service DNS sync acknowledged by agent %s", agent.ID)
 		} else {
 			errMsg, _ := msg.Data["error"].(string)
-			log.Printf("WARNING: Service DNS sync failed on agent %s: %s", agent.ID, errMsg)
+			logger.Warning("Service DNS sync failed on agent %s: %s", agent.ID, errMsg)
 		}
 
 	// Agent Binary Self-Update Status
@@ -387,8 +386,8 @@ func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage
 
 	default:
 		if msg.Type == "overlay_shield_metrics" {
-			log.Printf("[DEFAULT] FELL TO DEFAULT! Message type: '%s' from agent %s", msg.Type, agent.ID)
+			logger.Info("[DEFAULT] FELL TO DEFAULT! Message type: '%s' from agent %s", msg.Type, agent.ID)
 		}
-		log.Printf("Unknown message type from agent %s: %s", agent.ID, msg.Type)
+		logger.Info("Unknown message type from agent %s: %s", agent.ID, msg.Type)
 	}
 }

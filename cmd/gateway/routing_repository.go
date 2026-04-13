@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/google/uuid"
@@ -176,7 +176,7 @@ func NewRoutingRepository(connectionPool *ConnectionPoolManager) (*RoutingReposi
 		return nil, fmt.Errorf("failed to ping database via connection pool: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Initialized successfully")
+	logger.Info("[RoutingRepository] Initialized successfully")
 
 	return &RoutingRepository{
 		connectionPool: connectionPool,
@@ -216,7 +216,7 @@ func (r *RoutingRepository) GetRoutesForAgent(ctx context.Context, agentID strin
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -254,7 +254,7 @@ func (r *RoutingRepository) GetRoutesForAgent(ctx context.Context, agentID strin
 		return nil, fmt.Errorf("error iterating routes: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Retrieved %d routes for agent %s", len(routes), agentID)
+	logger.Info("[RoutingRepository] Retrieved %d routes for agent %s", len(routes), agentID)
 	return routes, nil
 }
 
@@ -323,7 +323,7 @@ func (r *RoutingRepository) GetAssignedRoutesForAgent(ctx context.Context, agent
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -363,7 +363,7 @@ func (r *RoutingRepository) GetAssignedRoutesForAgent(ctx context.Context, agent
 		return nil, fmt.Errorf("error iterating assigned routes: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Retrieved %d assigned routes for agent %s", len(routes), agentID)
+	logger.Info("[RoutingRepository] Retrieved %d assigned routes for agent %s", len(routes), agentID)
 	return routes, nil
 }
 
@@ -407,7 +407,7 @@ func (r *RoutingRepository) GetExpandedRoutesForAssignment(ctx context.Context, 
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -497,7 +497,7 @@ func (r *RoutingRepository) CreateNetwork(ctx context.Context, network *Network)
 		return fmt.Errorf("failed to create network: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Created network: %s (%s)", network.NetworkName, network.ID)
+	logger.Info("[RoutingRepository] Created network: %s (%s)", network.NetworkName, network.ID)
 	return nil
 }
 
@@ -617,7 +617,7 @@ func (r *RoutingRepository) ListNetworks(ctx context.Context, activeOnly bool, n
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -640,7 +640,7 @@ func (r *RoutingRepository) ListNetworks(ctx context.Context, activeOnly bool, n
 		network.Tags = []string(networkTags)
 		if len(metadataJSON) > 0 {
 			if err := json.Unmarshal(metadataJSON, &network.Metadata); err != nil {
-				log.Printf("[RoutingRepository] WARNING: Failed to unmarshal metadata for network %s: %v", network.ID, err)
+				logger.Info("[RoutingRepository] WARNING: Failed to unmarshal metadata for network %s: %v", network.ID, err)
 			}
 		}
 
@@ -698,7 +698,7 @@ func (r *RoutingRepository) UpdateNetwork(ctx context.Context, network *Network)
 		return fmt.Errorf("failed to update network: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Updated network: %s (%s)", network.NetworkName, network.ID)
+	logger.Info("[RoutingRepository] Updated network: %s (%s)", network.NetworkName, network.ID)
 	return nil
 }
 
@@ -730,7 +730,7 @@ func (r *RoutingRepository) DeleteNetwork(ctx context.Context, id uuid.UUID) err
 		return fmt.Errorf("network not found")
 	}
 
-	log.Printf("[RoutingRepository] Soft-deleted network: %s", id)
+	logger.Info("[RoutingRepository] Soft-deleted network: %s", id)
 	return nil
 }
 

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 )
@@ -115,7 +115,7 @@ func NewPeerStatusManager(db *sql.DB) *PeerStatusManager {
 	psm.wg.Add(1)
 	go psm.batchWriterLoop()
 
-	log.Printf("[PeerStatusManager] Initialized with debounce: connection=%v, health=%v, batch=%v",
+	logger.Info("[PeerStatusManager] Initialized with debounce: connection=%v, health=%v, batch=%v",
 		psm.connectionDebounceTime, psm.healthDebounceTime, psm.batchInterval)
 
 	return psm
@@ -134,7 +134,7 @@ func (psm *PeerStatusManager) Stop() {
 	// Flush any remaining updates
 	psm.flushUpdateQueue()
 
-	log.Printf("[PeerStatusManager] Shutdown complete")
+	logger.Info("[PeerStatusManager] Shutdown complete")
 }
 
 // UpdatePeerStatus is the single entry point for ALL peer status updates
@@ -185,7 +185,7 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 		state.PeerID = psm.lookupPeerID(publicKey, peerName, isOverlay)
 
 		psm.peerStates[peerKey] = state
-		log.Printf("[PeerStatusManager] New peer registered: %s (overlay=%v, connected=%v)", peerKey, isOverlay, isConnected)
+		logger.Info("[PeerStatusManager] New peer registered: %s (overlay=%v, connected=%v)", peerKey, isOverlay, isConnected)
 
 		// CONSERVATIVE: Only queue DB write for CONNECTED peers
 		// This prevents writing is_connected=false from stale initial data
@@ -211,12 +211,12 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 
 			// Queue the initial write for connected peers only
 			psm.queueUpdate(initialUpdate)
-			log.Printf("[PeerStatusManager] Queued initial DB write for connected peer %s", peerKey)
+			logger.Info("[PeerStatusManager] Queued initial DB write for connected peer %s", peerKey)
 			return // Initial state written, no need for further processing this cycle
 		}
 
 		psm.peerStatesMu.Unlock()
-		log.Printf("[PeerStatusManager] Skipped initial DB write for disconnected peer %s (will update when connected)", peerKey)
+		logger.Info("[PeerStatusManager] Skipped initial DB write for disconnected peer %s (will update when connected)", peerKey)
 		return
 	}
 	psm.peerStatesMu.Unlock()
@@ -228,7 +228,7 @@ func (psm *PeerStatusManager) UpdatePeerStatus(
 
 	// Ignore incomplete cycle data for health decisions
 	if !cycleComplete && source == SourceMetricsWriter {
-		log.Printf("[PeerStatusManager] Ignoring incomplete cycle data for %s from %s", peerKey, source)
+		logger.Info("[PeerStatusManager] Ignoring incomplete cycle data for %s from %s", peerKey, source)
 		return
 	}
 
@@ -285,7 +285,7 @@ func (psm *PeerStatusManager) handleStatusChange(
 		if newConnected == pending.OldConnected && newHealth == pending.OldHealth {
 			// Flap detected - suppress notification
 			delete(psm.pendingChanges, peerKey)
-			log.Printf("[PeerStatusManager] Flap suppressed for %s: reverted to original state", peerKey)
+			logger.Info("[PeerStatusManager] Flap suppressed for %s: reverted to original state", peerKey)
 			return
 		}
 
@@ -331,11 +331,11 @@ func (psm *PeerStatusManager) handleStatusChange(
 	if connectionChanged && !newConnected {
 		if lastHandshake != nil && time.Since(*lastHandshake) > 3*time.Minute {
 			debounceTime = 5 * time.Second // Short debounce for confirmed disconnects
-			log.Printf("[PeerStatusManager] Fast disconnect path for %s (handshake timeout)", peerKey)
+			logger.Info("[PeerStatusManager] Fast disconnect path for %s (handshake timeout)", peerKey)
 		}
 	}
 
-	log.Printf("[PeerStatusManager] Status change pending for %s: connected=%v->%v, health=%s->%s (debounce=%v)",
+	logger.Info("[PeerStatusManager] Status change pending for %s: connected=%v->%v, health=%s->%s (debounce=%v)",
 		peerKey, currentState.IsConnected, newConnected, currentState.HealthStatus, newHealth, debounceTime)
 
 	// Start stabilization timer
@@ -399,7 +399,7 @@ func (psm *PeerStatusManager) commitStatusChange(peerKey string, lastHandshake *
 
 	psm.peerStatesMu.Unlock()
 
-	log.Printf("[PeerStatusManager] Status STABILIZED for %s: connected=%v, health=%s (latency=%.1fms)",
+	logger.Info("[PeerStatusManager] Status STABILIZED for %s: connected=%v, health=%s (latency=%.1fms)",
 		peerKey, newConnected, newHealth, latencyMs)
 
 	// Queue for batch database write
@@ -572,11 +572,11 @@ func (psm *PeerStatusManager) syncAllPeersToDatabase() {
 	psm.peerStatesMu.RUnlock()
 
 	if len(updates) == 0 {
-		log.Printf("[PeerStatusManager] Periodic sync: no recent updates (skipped %d stale peers)", skippedCount)
+		logger.Info("[PeerStatusManager] Periodic sync: no recent updates (skipped %d stale peers)", skippedCount)
 		return
 	}
 
-	log.Printf("[PeerStatusManager] Periodic sync: writing %d peer states to database (skipped %d stale)", len(updates), skippedCount)
+	logger.Info("[PeerStatusManager] Periodic sync: writing %d peer states to database (skipped %d stale)", len(updates), skippedCount)
 
 	// Write all updates to database
 	for _, update := range updates {
@@ -587,7 +587,7 @@ func (psm *PeerStatusManager) syncAllPeersToDatabase() {
 		}
 	}
 
-	log.Printf("[PeerStatusManager] Periodic sync complete: %d peers synced", len(updates))
+	logger.Info("[PeerStatusManager] Periodic sync complete: %d peers synced", len(updates))
 }
 
 // flushUpdateQueue writes all pending updates to the database
@@ -603,7 +603,7 @@ func (psm *PeerStatusManager) flushUpdateQueue() {
 	psm.updateQueue = make([]*PeerStatusUpdate, 0)
 	psm.updateQueueMu.Unlock()
 
-	log.Printf("[PeerStatusManager] Flushing %d status updates to database", len(updates))
+	logger.Info("[PeerStatusManager] Flushing %d status updates to database", len(updates))
 
 	// Write each update to database
 	for _, update := range updates {
@@ -650,12 +650,12 @@ func (psm *PeerStatusManager) writeRegularPeerStatus(update *PeerStatusUpdate) {
 		query += ` WHERE public_key = $` + string(rune('0'+argIdx))
 		query += ` AND interface_id NOT IN (SELECT id FROM wireguard_interfaces WHERE interface_role = 'overlay_providers')`
 		args = append(args, update.PublicKey)
-		log.Printf("[PeerStatusManager] WARN: Using public_key fallback for %s - may cause collision", update.PublicKey[:8])
+		logger.Info("[PeerStatusManager] WARN: Using public_key fallback for %s - may cause collision", update.PublicKey[:8])
 	}
 
 	_, err := psm.db.ExecContext(context.Background(), query, args...)
 	if err != nil {
-		log.Printf("[PeerStatusManager] Failed to update peer %s: %v", update.PublicKey[:8], err)
+		logger.Info("[PeerStatusManager] Failed to update peer %s: %v", update.PublicKey[:8], err)
 	}
 }
 
@@ -684,7 +684,7 @@ func (psm *PeerStatusManager) logOverlayHealthChange(update *PeerStatusUpdate) {
 	`, update.PeerID, update.PeerName, update.HealthStatus, update.LatencyMs, exitCountry)
 
 	if err != nil {
-		log.Printf("[PeerStatusManager] Failed to log overlay history for %s: %v", update.PeerName, err)
+		logger.Info("[PeerStatusManager] Failed to log overlay history for %s: %v", update.PeerName, err)
 	}
 }
 

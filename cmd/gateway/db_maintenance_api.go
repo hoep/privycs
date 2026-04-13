@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
 	"runtime"
@@ -230,7 +230,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 	err := db.QueryRowContext(r.Context(), `SELECT current_database(), pg_database_size(current_database())`).Scan(
 		&overview.DatabaseName, &overview.DatabaseSizeBytes)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get database info: %v", err)
+		logger.Error("Failed to get database info: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get database info", nil)
 		return
 	}
@@ -273,7 +273,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 		ORDER BY pg_total_relation_size(quote_ident(schemaname) || '.' || quote_ident(relname)) DESC
 	`)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get table stats: %v", err)
+		logger.Error("Failed to get table stats: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get table statistics", nil)
 		return
 	}
@@ -304,7 +304,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetDBHealth(w http.ResponseWriter, r *ht
 			&table.AutoVacuumCount,
 		)
 		if err != nil {
-			log.Printf("[ERROR] Failed to scan table row: %v", err)
+			logger.Error("Failed to scan table row: %v", err)
 			continue
 		}
 
@@ -399,7 +399,7 @@ func (h *DBMaintenanceAPIHandler) HandleGetAutovacuumConfig(w http.ResponseWrite
 		)
 	`)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get autovacuum config: %v", err)
+		logger.Error("Failed to get autovacuum config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get autovacuum configuration", nil)
 		return
 	}
@@ -522,7 +522,7 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateAutovacuumConfig(w http.ResponseWr
 	}
 
 	if len(errors) > 0 {
-		log.Printf("[ERROR] Failed to update some autovacuum settings: %v", errors)
+		logger.Error("Failed to update some autovacuum settings: %v", errors)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusPartialContent)
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -533,7 +533,7 @@ func (h *DBMaintenanceAPIHandler) HandleUpdateAutovacuumConfig(w http.ResponseWr
 		return
 	}
 
-	log.Printf("[INFO] Autovacuum configuration updated successfully")
+	logger.Info("Autovacuum configuration updated successfully")
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
@@ -610,7 +610,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http
 
 	// Execute VACUUM ASYNCHRONOUSLY
 	go func() {
-		log.Printf("[INFO] Starting async %s: %s", opName, cmdStr)
+		logger.Info("Starting async %s: %s", opName, cmdStr)
 		startTime := time.Now()
 
 		_, err := db.ExecContext(r.Context(), cmdStr)
@@ -618,11 +618,11 @@ func (h *DBMaintenanceAPIHandler) HandleRunVacuum(w http.ResponseWriter, r *http
 
 		if err != nil {
 			errMsg := fmt.Sprintf("%s failed: %v", opName, err)
-			log.Printf("[ERROR] %s", errMsg)
+			logger.Error("%s", errMsg)
 			setOperationCompleted(opKey, false, "", errMsg)
 		} else {
 			msg := fmt.Sprintf("%s completed successfully in %s", opName, duration.Round(time.Millisecond))
-			log.Printf("[INFO] %s", msg)
+			logger.Info("%s", msg)
 			setOperationCompleted(opKey, true, msg, "")
 		}
 	}()
@@ -696,7 +696,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 
 	// Execute pg_repack ASYNCHRONOUSLY in a goroutine
 	go func() {
-		log.Printf("[INFO] Starting async pg_repack: sudo -u postgres pg_repack %s", strings.Join(args, " "))
+		logger.Info("Starting async pg_repack: sudo -u postgres pg_repack %s", strings.Join(args, " "))
 
 		startTime := time.Now()
 
@@ -709,11 +709,11 @@ func (h *DBMaintenanceAPIHandler) HandleRunRepack(w http.ResponseWriter, r *http
 
 		if err != nil {
 			errMsg := fmt.Sprintf("pg_repack failed: %v - %s", err, string(output))
-			log.Printf("[ERROR] %s", errMsg)
+			logger.Error("%s", errMsg)
 			setOperationCompleted("repack", false, "", errMsg)
 		} else {
 			msg := fmt.Sprintf("pg_repack completed successfully in %s", duration.Round(time.Second))
-			log.Printf("[INFO] %s", msg)
+			logger.Info("%s", msg)
 			setOperationCompleted("repack", true, msg, "")
 		}
 	}()
@@ -782,7 +782,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 	// Execute REINDEX ASYNCHRONOUSLY via sudo -u postgres psql
 	// This is required because REINDEX DATABASE needs database owner privileges
 	go func() {
-		log.Printf("[INFO] Starting async REINDEX via psql: %s", sqlCmd)
+		logger.Info("Starting async REINDEX via psql: %s", sqlCmd)
 		startTime := time.Now()
 
 		// Execute via sudo -u postgres psql (required for owner privileges)
@@ -793,11 +793,11 @@ func (h *DBMaintenanceAPIHandler) HandleRunReindex(w http.ResponseWriter, r *htt
 
 		if err != nil {
 			errMsg := fmt.Sprintf("REINDEX failed: %v - %s", err, string(output))
-			log.Printf("[ERROR] %s", errMsg)
+			logger.Error("%s", errMsg)
 			setOperationCompleted("reindex", false, "", errMsg)
 		} else {
 			msg := fmt.Sprintf("REINDEX completed successfully in %s", duration.Round(time.Millisecond))
-			log.Printf("[INFO] %s - Output: %s", msg, string(output))
+			logger.Info("%s - Output: %s", msg, string(output))
 			setOperationCompleted("reindex", true, msg, "")
 		}
 	}()
@@ -925,11 +925,11 @@ func (h *DBMaintenanceAPIHandler) HandleInstallPgRepack(w http.ResponseWriter, r
 		result.Success = false
 		result.Error = err.Error()
 		result.Message = fmt.Sprintf("Failed to create pg_repack extension: %v", err)
-		log.Printf("[ERROR] Failed to create pg_repack extension: %v", err)
+		logger.Error("Failed to create pg_repack extension: %v", err)
 	} else {
 		result.Success = true
 		result.Message = "pg_repack extension created successfully"
-		log.Printf("[INFO] pg_repack extension created successfully")
+		logger.Info("pg_repack extension created successfully")
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -974,7 +974,7 @@ func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *htt
 
 	// Execute ANALYZE ASYNCHRONOUSLY
 	go func() {
-		log.Printf("[INFO] Starting async ANALYZE: %s", cmd)
+		logger.Info("Starting async ANALYZE: %s", cmd)
 		startTime := time.Now()
 
 		_, err := db.ExecContext(r.Context(), cmd)
@@ -982,11 +982,11 @@ func (h *DBMaintenanceAPIHandler) HandleRunAnalyze(w http.ResponseWriter, r *htt
 
 		if err != nil {
 			errMsg := fmt.Sprintf("ANALYZE failed: %v", err)
-			log.Printf("[ERROR] %s", errMsg)
+			logger.Error("%s", errMsg)
 			setOperationCompleted("analyze", false, "", errMsg)
 		} else {
 			msg := fmt.Sprintf("ANALYZE completed successfully in %s", duration.Round(time.Millisecond))
-			log.Printf("[INFO] %s", msg)
+			logger.Info("%s", msg)
 			setOperationCompleted("analyze", true, msg, "")
 		}
 	}()
@@ -1136,7 +1136,7 @@ func (w *ScheduledMaintenanceWorker) loadConfig() {
 			)
 		`)
 		if err != nil {
-			log.Printf("[ERROR] Failed to create scheduled_maintenance_config table: %v", err)
+			logger.Error("Failed to create scheduled_maintenance_config table: %v", err)
 			return
 		}
 
@@ -1147,7 +1147,7 @@ func (w *ScheduledMaintenanceWorker) loadConfig() {
 			ON CONFLICT (id) DO NOTHING
 		`)
 		if err != nil {
-			log.Printf("[ERROR] Failed to insert default config: %v", err)
+			logger.Error("Failed to insert default config: %v", err)
 		}
 		return
 	}
@@ -1216,7 +1216,7 @@ func (w *ScheduledMaintenanceWorker) saveRunResult(status, message string, durat
 		WHERE id = 1
 	`, w.config.LastRun, w.config.NextRun, status, message, duration)
 	if err != nil {
-		log.Printf("[ERROR] Failed to save maintenance run result: %v", err)
+		logger.Error("Failed to save maintenance run result: %v", err)
 	}
 }
 
@@ -1232,7 +1232,7 @@ func (w *ScheduledMaintenanceWorker) Start() {
 	w.mutex.Unlock()
 
 	go w.runScheduler()
-	log.Printf("[INFO] Scheduled maintenance worker started")
+	logger.Info("Scheduled maintenance worker started")
 }
 
 // Stop stops the scheduled maintenance worker
@@ -1245,7 +1245,7 @@ func (w *ScheduledMaintenanceWorker) Stop() {
 	w.running = false
 	close(w.stopChan)
 	w.mutex.Unlock()
-	log.Printf("[INFO] Scheduled maintenance worker stopped")
+	logger.Info("Scheduled maintenance worker stopped")
 }
 
 // runScheduler is the main scheduler loop
@@ -1287,11 +1287,11 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 	var messages []string
 	var hadError bool
 
-	log.Printf("[INFO] Starting scheduled maintenance run")
+	logger.Info("Starting scheduled maintenance run")
 
 	// Run VACUUM if enabled
 	if vacuum {
-		log.Printf("[INFO] Scheduled maintenance: Running VACUUM ANALYZE")
+		logger.Info("Scheduled maintenance: Running VACUUM ANALYZE")
 		_, err := w.db.ExecContext(context.Background(), "VACUUM ANALYZE")
 		if err != nil {
 			messages = append(messages, fmt.Sprintf("VACUUM ANALYZE failed: %v", err))
@@ -1303,7 +1303,7 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 
 	// Run ANALYZE if enabled (separate from vacuum)
 	if analyze && !vacuum { // Only run separately if vacuum didn't include analyze
-		log.Printf("[INFO] Scheduled maintenance: Running ANALYZE")
+		logger.Info("Scheduled maintenance: Running ANALYZE")
 		_, err := w.db.ExecContext(context.Background(), "ANALYZE")
 		if err != nil {
 			messages = append(messages, fmt.Sprintf("ANALYZE failed: %v", err))
@@ -1315,7 +1315,7 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 
 	// Run REINDEX if enabled (via sudo -u postgres psql for permissions)
 	if reindex {
-		log.Printf("[INFO] Scheduled maintenance: Running REINDEX CONCURRENTLY")
+		logger.Info("Scheduled maintenance: Running REINDEX CONCURRENTLY")
 		var dbName string
 		w.db.QueryRowContext(context.Background(), `SELECT current_database()`).Scan(&dbName)
 
@@ -1341,7 +1341,7 @@ func (w *ScheduledMaintenanceWorker) runMaintenance() {
 	}
 
 	message := strings.Join(messages, "; ")
-	log.Printf("[INFO] Scheduled maintenance completed: %s - %s (%dms)", status, message, duration)
+	logger.Info("Scheduled maintenance completed: %s - %s (%dms)", status, message, duration)
 	w.saveRunResult(status, message, duration)
 }
 

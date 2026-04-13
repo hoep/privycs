@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -70,7 +70,7 @@ func (g *Gateway) processOneOpenVPNClient(
 	}
 
 	// 4. AGENT-FIRST: Generate certificate on target agent
-	log.Printf("[PeerCloneMove] Generating OpenVPN client cert for '%s' on agent %s", src.ClientName, target.AgentID)
+	logger.Info("[PeerCloneMove] Generating OpenVPN client cert for '%s' on agent %s", src.ClientName, target.AgentID)
 
 	certResp, err := g.SendCommandAndWait(target.AgentID, "openvpn_create_client", map[string]interface{}{
 		"interface_name": target.InterfaceName,
@@ -99,7 +99,7 @@ func (g *Gateway) processOneOpenVPNClient(
 		return result
 	}
 
-	log.Printf("[PeerCloneMove] Agent confirmed OpenVPN client cert generated, saving to DB")
+	logger.Info("[PeerCloneMove] Agent confirmed OpenVPN client cert generated, saving to DB")
 
 	// 5. Encrypt private key for target agent
 	encryptedKey := ""
@@ -123,7 +123,7 @@ func (g *Gateway) processOneOpenVPNClient(
 		src.PushRoutes, src.IRoute, src.CCDConfig,
 	).Scan(&newClientID)
 	if err != nil {
-		log.Printf("[PeerCloneMove] CRITICAL: OpenVPN cert generated on agent but DB insert failed: %v", err)
+		logger.Info("[PeerCloneMove] CRITICAL: OpenVPN cert generated on agent but DB insert failed: %v", err)
 		result.Status = "error"
 		result.Error = fmt.Sprintf("DB insert failed (cert generated on agent): %v", err)
 		return result
@@ -153,7 +153,7 @@ func (g *Gateway) processOneOpenVPNClient(
 	}
 
 	result.Status = "ok"
-	log.Printf("[PeerCloneMove] OpenVPN client %d (%s) %sd → new client %d on %s", clientID, src.ClientName, mode, newClientID, target.InterfaceName)
+	logger.Info("[PeerCloneMove] OpenVPN client %d (%s) %sd → new client %d on %s", clientID, src.ClientName, mode, newClientID, target.InterfaceName)
 	return result
 }
 
@@ -198,7 +198,7 @@ func (g *Gateway) copyOpenVPNClientRoutingRule(ctx context.Context, db *sql.DB, 
 			ON CONFLICT DO NOTHING`,
 			targetInterfaceID, newClientID, routingPolicy, roundRobinRegion,
 			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
-		log.Printf("[PeerCloneMove] Copied OpenVPN routing rule (policy=%s) for client %d → %d", routingPolicy, srcClientID, newClientID)
+		logger.Info("[PeerCloneMove] Copied OpenVPN routing rule (policy=%s) for client %d → %d", routingPolicy, srcClientID, newClientID)
 	}
 }
 
@@ -211,5 +211,5 @@ func (g *Gateway) removeOpenVPNClientFromSource(ctx context.Context, db *sql.DB,
 
 	db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE openvpn_client_id = $1`, clientID)
 	db.ExecContext(ctx, `DELETE FROM openvpn_clients WHERE id = $1`, clientID)
-	log.Printf("[PeerCloneMove] Removed source OpenVPN client %d from %s", clientID, src.InterfaceName)
+	logger.Info("[PeerCloneMove] Removed source OpenVPN client %d from %s", clientID, src.InterfaceName)
 }

@@ -3,7 +3,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ValidateSuricataDeployment validates Suricata configuration before deployment.
@@ -29,7 +29,7 @@ func (g *Gateway) ValidateSuricataDeployment(agentID string, config *SuricataCon
 
 	// Enforce compliance
 	if err := enforcer.EnforceCompliance(agentID, agentCode); err != nil {
-		log.Printf("[COMPLIANCE] Agent %s FAILED compliance: %v", agentID, err)
+		logger.Info("[COMPLIANCE] Agent %s FAILED compliance: %v", agentID, err)
 		return fmt.Errorf("deployment blocked: %w", err)
 	}
 
@@ -38,7 +38,7 @@ func (g *Gateway) ValidateSuricataDeployment(agentID string, config *SuricataCon
 		return fmt.Errorf("invalid configuration: %w", err)
 	}
 
-	log.Printf("[COMPLIANCE] Agent %s ready for Suricata deployment", agentID)
+	logger.Info("[COMPLIANCE] Agent %s ready for Suricata deployment", agentID)
 	return nil
 }
 
@@ -94,7 +94,7 @@ func (g *Gateway) fetchAgentCode(agentID, filename string) (string, error) {
 	// 3. Wait for response with timeout
 	// 4. Return code content
 
-	log.Printf("[COMPLIANCE] Fetching code from agent %s: %s", agentID, filename)
+	logger.Info("[COMPLIANCE] Fetching code from agent %s: %s", agentID, filename)
 
 	// TODO: Implement WebSocket communication
 	// conn, exists := g.agents[agentID]

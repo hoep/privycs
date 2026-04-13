@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -12,7 +12,7 @@ func (g *Gateway) registerAuthRoutes(router *mux.Router, authMiddleware *AuthMid
 	if g.authManager != nil {
 		authEndpoints := NewAuthEndpoints(g)
 		authEndpoints.RegisterAuthRoutes(router)
-		log.Println("Authentication endpoints registered")
+		logger.Info("Authentication endpoints registered")
 	}
 
 	// Protected API endpoints (authentication required)

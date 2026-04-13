@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -201,7 +201,7 @@ func (r *OpenVPNCARepository) GetCAsWithExpiredCRL(ctx context.Context) ([]OpenV
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

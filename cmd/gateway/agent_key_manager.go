@@ -10,7 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -105,7 +105,7 @@ func (km *AgentKeyManager) generateNewKeyForAgent(agentID string) (string, error
 	// Deactivate old keys
 	err = km.deactivateOldKeys(agentID)
 	if err != nil {
-		log.Printf("Warning: Failed to deactivate old keys for agent %s: %v", agentID, err)
+		logger.Warning("Failed to deactivate old keys for agent %s: %v", agentID, err)
 	}
 
 	// Store in database
@@ -127,7 +127,7 @@ func (km *AgentKeyManager) generateNewKeyForAgent(agentID string) (string, error
 		"key_length":   len(agentKey),
 	})
 
-	log.Printf("Generated new encryption key for agent %s", agentID)
+	logger.Info("Generated new encryption key for agent %s", agentID)
 	return agentKey, nil
 }
 
@@ -375,7 +375,7 @@ func (km *AgentKeyManager) updateKeyLastUsed(agentID string) error {
 
 	_, err := km.getDB().ExecContext(context.Background(), query, agentID)
 	if err != nil {
-		log.Printf("Warning: Failed to update last_used for agent %s: %v", agentID, err)
+		logger.Warning("Failed to update last_used for agent %s: %v", agentID, err)
 	}
 
 	return err
@@ -416,13 +416,13 @@ func (km *AgentKeyManager) logKeyAction(agentID, action string, keyVersion int, 
 
 	_, err := km.getDB().ExecContext(context.Background(), query, agentID, action, keyVersion, detailsJSON)
 	if err != nil {
-		log.Printf("Warning: Failed to log key action for agent %s: %v", agentID, err)
+		logger.Warning("Failed to log key action for agent %s: %v", agentID, err)
 	}
 }
 
 // RotateAgentKey rotates the encryption key for an agent
 func (km *AgentKeyManager) RotateAgentKey(agentID string) (string, error) {
-	log.Printf("Rotating encryption key for agent %s", agentID)
+	logger.Info("Rotating encryption key for agent %s", agentID)
 
 	// Generate new key (this automatically deactivates old ones)
 	newKey, err := km.generateNewKeyForAgent(agentID)

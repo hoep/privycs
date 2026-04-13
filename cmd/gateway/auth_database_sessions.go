@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -23,9 +23,9 @@ func (as *AuthService) CleanupExpiredSessions(ctx context.Context) error {
 
 	rowsAffected, raErr := result.RowsAffected()
 	if raErr != nil {
-		log.Printf("[WARNING] Failed to get rows affected for session cleanup: %v", raErr)
+		logger.Warning("Failed to get rows affected for session cleanup: %v", raErr)
 	} else if rowsAffected > 0 {
-		log.Printf("[INFO] Cleaned up %d expired sessions", rowsAffected)
+		logger.Info("Cleaned up %d expired sessions", rowsAffected)
 	}
 
 	return nil

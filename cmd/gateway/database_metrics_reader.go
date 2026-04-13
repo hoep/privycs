@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -166,7 +166,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary(ctx context.Context) (*AgentSu
 	)
 	if err != nil {
 		// Non-fatal: just log and continue with zero values
-		log.Printf("WARN: Failed to get VPN provider peer stats: %v", err)
+		logger.Warning("Failed to get VPN provider peer stats: %v", err)
 	}
 
 	// Query for User/Client peer statistics (ALL peers EXCEPT overlay_providers)
@@ -185,7 +185,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary(ctx context.Context) (*AgentSu
 	)
 	if err != nil {
 		// Non-fatal: just log and continue with zero values
-		log.Printf("WARN: Failed to get user peer stats: %v", err)
+		logger.Warning("Failed to get user peer stats: %v", err)
 	}
 
 	// Query for OpenVPN Client statistics (non-overlay interfaces)
@@ -203,7 +203,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary(ctx context.Context) (*AgentSu
 	)
 	if err != nil {
 		// Non-fatal: just log and continue with zero values
-		log.Printf("WARN: Failed to get OpenVPN client stats: %v", err)
+		logger.Warning("Failed to get OpenVPN client stats: %v", err)
 	}
 
 	// Query for OpenVPN Overlay Exit Point statistics (from openvpn_overlay_exits table)
@@ -225,14 +225,14 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary(ctx context.Context) (*AgentSu
 	)
 	if err != nil {
 		// Non-fatal: just log and continue with zero values
-		log.Printf("WARN: Failed to get OpenVPN overlay exit stats: %v", err)
+		logger.Warning("Failed to get OpenVPN overlay exit stats: %v", err)
 	}
 
 	// Count IPSec interfaces (only active, consistent with WireGuard and OpenVPN)
 	ipsecCountQuery := `SELECT COUNT(*) FROM ipsec_interfaces WHERE status = 'active'`
 	err = dmr.connectionPool.GetDB().QueryRowContext(ctx, ipsecCountQuery).Scan(&summary.IPSecEndpoints)
 	if err != nil {
-		log.Printf("WARN: Failed to count IPSec interfaces: %v", err)
+		logger.Warning("Failed to count IPSec interfaces: %v", err)
 	}
 
 	// Calculate total VPN endpoints (WireGuard + OpenVPN + IPSec)
@@ -253,7 +253,7 @@ func (dmr *DatabaseMetricsReader) GetAgentSummary(ctx context.Context) (*AgentSu
 	)
 	if err != nil {
 		// Non-fatal: just log and continue with zero values
-		log.Printf("WARN: Failed to get IPSec connection stats: %v", err)
+		logger.Warning("Failed to get IPSec connection stats: %v", err)
 	}
 
 	// Query for IPSec Overlay Exit Point statistics

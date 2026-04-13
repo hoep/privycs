@@ -3,7 +3,7 @@ package main
 import (
 	"crypto/tls"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -47,7 +47,7 @@ func checkOrigin(r *http.Request) bool {
 			return true
 		}
 	}
-	log.Printf("WARNING: WebSocket connection rejected - origin %s not in allowed list", origin)
+	logger.Warning("WebSocket connection rejected - origin %s not in allowed list", origin)
 	return false
 }
 
@@ -144,7 +144,7 @@ func extractDatabaseConfigFromURL(databaseURL string) (*DatabaseConfig, error) {
 		ConnMaxLifetime: time.Hour,
 	}
 
-	log.Printf("INFO: Extracted database config - Host: %s, Port: %d, User: %s, DB: %s, SSL: %s",
+	logger.Info("Extracted database config - Host: %s, Port: %d, User: %s, DB: %s, SSL: %s",
 		config.Host, config.Port, config.Username, config.Name, config.SSLMode)
 
 	return config, nil

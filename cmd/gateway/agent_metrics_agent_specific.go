@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -69,7 +69,7 @@ func (h *AgentMetricsAPIHandler) handleAgentSystemHistory(w http.ResponseWriter,
 	limit := 150
 	if limitParam := r.URL.Query().Get("limit"); limitParam != "" {
 		if _, err := fmt.Sscanf(limitParam, "%d", &limit); err != nil {
-			log.Printf("Warning: Failed to parse parameter: %v", err)
+			logger.Warning("Failed to parse parameter: %v", err)
 		}
 	}
 
@@ -200,7 +200,7 @@ func (h *AgentMetricsAPIHandler) handleAgentNetworkHistory(w http.ResponseWriter
 	limit := 50
 	if limitParam := r.URL.Query().Get("limit"); limitParam != "" {
 		if _, err := fmt.Sscanf(limitParam, "%d", &limit); err != nil {
-			log.Printf("Warning: Failed to parse parameter: %v", err)
+			logger.Warning("Failed to parse parameter: %v", err)
 		}
 	}
 
@@ -341,7 +341,7 @@ func (h *AgentMetricsAPIHandler) handleAgentClientBreakdown(w http.ResponseWrite
 	var wgClients, ovpnClients, ipsecClients int
 	err := db.QueryRowContext(r.Context(), query, agentID).Scan(&wgClients, &ovpnClients, &ipsecClients)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query client breakdown for agent %s: %v", agentID, err)
+		logger.Error("Failed to query client breakdown for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query client breakdown", nil)
 		return
 	}
@@ -453,7 +453,7 @@ func (h *AgentMetricsAPIHandler) handleAgentClientHistory(w http.ResponseWriter,
 
 	rows, err := db.QueryContext(r.Context(), wgQuery, agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query WG client history for agent %s: %v", agentID, err)
+		logger.Error("Failed to query WG client history for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query client history", nil)
 		return
 	}

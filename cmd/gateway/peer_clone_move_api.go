@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
@@ -171,7 +171,7 @@ func (g *Gateway) HandlePeerCloneMoveExecute(w http.ResponseWriter, r *http.Requ
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
 
-	log.Printf("[PeerCloneMove] Starting %s for %d peers → interface %d (allow_reassign=%v)",
+	logger.Info("[PeerCloneMove] Starting %s for %d peers → interface %d (allow_reassign=%v)",
 		req.Mode, len(req.PeerIDs), req.TargetInterfaceID, req.AllowReassign)
 
 	// Dispatch to protocol-specific handler
@@ -344,7 +344,7 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 		peerAddPayload["preshared_key"] = presharedKeyPlain
 	}
 
-	log.Printf("[PeerCloneMove] Deploying peer %d (%s) with reassigned IPs to agent %s", peerID, src.PeerName, target.AgentID)
+	logger.Info("[PeerCloneMove] Deploying peer %d (%s) with reassigned IPs to agent %s", peerID, src.PeerName, target.AgentID)
 
 	_, err = g.SendCommandAndWait(target.AgentID, "peer.add", peerAddPayload, 30*time.Second)
 	if err != nil {
@@ -385,7 +385,7 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 		src.NetworkNamespace, src.OverlayAutostart,
 	).Scan(&newPeerID)
 	if err != nil {
-		log.Printf("[PeerCloneMove] CRITICAL: Peer %d deployed to agent but DB insert failed: %v", peerID, err)
+		logger.Info("[PeerCloneMove] CRITICAL: Peer %d deployed to agent but DB insert failed: %v", peerID, err)
 		result.Status = "error"
 		result.Error = fmt.Sprintf("DB insert failed (peer deployed on agent): %v", err)
 		return result
@@ -399,7 +399,7 @@ func (g *Gateway) processOnePeerWithOverrideIPs(
 	}
 
 	result.Status = "ok"
-	log.Printf("[PeerCloneMove] Peer %d (%s) %sd with reassigned IP → new peer %d", peerID, src.PeerName, mode, newPeerID)
+	logger.Info("[PeerCloneMove] Peer %d (%s) %sd with reassigned IP → new peer %d", peerID, src.PeerName, mode, newPeerID)
 	return result
 }
 

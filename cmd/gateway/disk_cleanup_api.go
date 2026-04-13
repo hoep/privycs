@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
@@ -53,7 +53,7 @@ func (g *Gateway) HandleGetDiskCleanup(w http.ResponseWriter, r *http.Request) {
 		&lastResult,
 	)
 	if err != nil {
-		log.Printf("[DiskCleanup] Failed to read config: %v", err)
+		logger.Info("[DiskCleanup] Failed to read config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to read disk cleanup config", err)
 		return
 	}
@@ -145,7 +145,7 @@ func (g *Gateway) HandleUpdateDiskCleanup(w http.ResponseWriter, r *http.Request
 		db.ExecContext(r.Context(), "UPDATE server_settings SET cleanup_auto_hour = $1 WHERE id = 1", *req.AutoHour)
 	}
 
-	log.Printf("[DiskCleanup] Settings updated")
+	logger.Info("[DiskCleanup] Settings updated")
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
@@ -296,5 +296,5 @@ func (g *Gateway) runScheduledDiskCleanup() {
 		})
 	}
 
-	log.Printf("[DiskCleanup] Scheduled cleanup completed (errors=%d)", len(result.Errors))
+	logger.Info("[DiskCleanup] Scheduled cleanup completed (errors=%d)", len(result.Errors))
 }

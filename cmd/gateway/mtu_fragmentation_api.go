@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -117,7 +117,7 @@ func (h *MTUFragmentationHandler) HandleGetMTUWarnings(w http.ResponseWriter, r 
 		ORDER BY interface_name, id
 	`)
 	if err != nil {
-		log.Printf("[MTUWarning] Query failed: %v", err)
+		logger.Info("[MTUWarning] Query failed: %v", err)
 		respondError(w, http.StatusInternalServerError, "Failed to query connections")
 		return
 	}
@@ -131,7 +131,7 @@ func (h *MTUFragmentationHandler) HandleGetMTUWarnings(w http.ResponseWriter, r 
 
 		if err := rows.Scan(&peerID, &peerName, &isConnected,
 			&interfaceID, &interfaceName, &interfaceRole, &interfaceMTU, &agentID, &protocol); err != nil {
-			log.Printf("[MTUWarning] Scan failed: %v", err)
+			logger.Info("[MTUWarning] Scan failed: %v", err)
 			continue
 		}
 
@@ -515,7 +515,7 @@ func (g *Gateway) handleGetFragmentationAnalytics(w http.ResponseWriter, r *http
 
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
-		log.Printf("[FragAnalytics] Query failed: %v", err)
+		logger.Info("[FragAnalytics] Query failed: %v", err)
 		respondError(w, http.StatusInternalServerError, "Failed to query fragmentation data")
 		return
 	}
@@ -591,7 +591,7 @@ func (g *Gateway) writeFragmentationTimeseries(agentID string, stats *AgentFragS
 			`, now, agentID, stats.IPFragFails, stats.IPFragCreates, stats.IPReasmFails,
 				ifName, ifStat.TxErrors, ifStat.TxDropped, ifStat.RxErrors, ifStat.MTU)
 			if err != nil {
-				log.Printf("[FragMetrics] Failed to write timeseries for %s/%s: %v", agentID, ifName, err)
+				logger.Info("[FragMetrics] Failed to write timeseries for %s/%s: %v", agentID, ifName, err)
 			}
 		}
 	} else {
@@ -605,7 +605,7 @@ func (g *Gateway) writeFragmentationTimeseries(agentID string, stats *AgentFragS
 			  ip_frag_creates = EXCLUDED.ip_frag_creates
 		`, now, agentID, stats.IPFragFails, stats.IPFragCreates, stats.IPReasmFails)
 		if err != nil {
-			log.Printf("[FragMetrics] Failed to write global timeseries for %s: %v", agentID, err)
+			logger.Info("[FragMetrics] Failed to write global timeseries for %s: %v", agentID, err)
 		}
 	}
 }
@@ -639,7 +639,7 @@ func (g *Gateway) buildTunDeviceNameMap(ctx context.Context, db *sql.DB, agentID
 	}
 
 	if len(result) > 0 {
-		log.Printf("[FragMetrics] Built tun device map for %s: %v", agentID, result)
+		logger.Info("[FragMetrics] Built tun device map for %s: %v", agentID, result)
 	}
 	return result
 }

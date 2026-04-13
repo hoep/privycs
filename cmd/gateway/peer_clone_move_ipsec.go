@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -64,7 +64,7 @@ func (g *Gateway) processOneIPSecConnection(
 	}
 
 	// AGENT-FIRST: Add connection to target agent
-	log.Printf("[PeerCloneMove] Adding IPSec connection '%s' on agent %s", src.ConnectionName, target.AgentID)
+	logger.Info("[PeerCloneMove] Adding IPSec connection '%s' on agent %s", src.ConnectionName, target.AgentID)
 
 	_, err = g.SendCommandAndWait(target.AgentID, "ipsec_add_connection", map[string]interface{}{
 		"interface_name":  target.InterfaceName,
@@ -82,7 +82,7 @@ func (g *Gateway) processOneIPSecConnection(
 		return result
 	}
 
-	log.Printf("[PeerCloneMove] Agent confirmed IPSec connection deployed, saving to DB")
+	logger.Info("[PeerCloneMove] Agent confirmed IPSec connection deployed, saving to DB")
 
 	// Re-encrypt PSK and EAP password for target agent if cross-agent
 	isCrossAgent := src.AgentID != target.AgentID
@@ -117,7 +117,7 @@ func (g *Gateway) processOneIPSecConnection(
 		src.VirtualIP, src.VirtualIPv6, src.UserID, src.PeerNetworks,
 	).Scan(&newConnID)
 	if err != nil {
-		log.Printf("[PeerCloneMove] CRITICAL: IPSec connection deployed on agent but DB insert failed: %v", err)
+		logger.Info("[PeerCloneMove] CRITICAL: IPSec connection deployed on agent but DB insert failed: %v", err)
 		result.Status = "error"
 		result.Error = fmt.Sprintf("DB insert failed (deployed on agent): %v", err)
 		return result
@@ -141,7 +141,7 @@ func (g *Gateway) processOneIPSecConnection(
 	}
 
 	result.Status = "ok"
-	log.Printf("[PeerCloneMove] IPSec connection %d (%s) %sd → new connection %d on %s", connID, src.ConnectionName, mode, newConnID, target.InterfaceName)
+	logger.Info("[PeerCloneMove] IPSec connection %d (%s) %sd → new connection %d on %s", connID, src.ConnectionName, mode, newConnID, target.InterfaceName)
 	return result
 }
 
@@ -193,7 +193,7 @@ func (g *Gateway) copyIPSecRoutingRule(ctx context.Context, db *sql.DB, srcConnI
 			ON CONFLICT DO NOTHING`,
 			targetInterfaceID, newConnID, routingPolicy, roundRobinRegion,
 			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
-		log.Printf("[PeerCloneMove] Copied IPSec routing rule (policy=%s) for connection %d → %d", routingPolicy, srcConnID, newConnID)
+		logger.Info("[PeerCloneMove] Copied IPSec routing rule (policy=%s) for connection %d → %d", routingPolicy, srcConnID, newConnID)
 	}
 }
 
@@ -208,5 +208,5 @@ func (g *Gateway) removeIPSecConnectionFromSource(ctx context.Context, db *sql.D
 	db.ExecContext(ctx, `DELETE FROM ipsec_bypass_networks WHERE connection_id = $1`, connID)
 	db.ExecContext(ctx, `DELETE FROM peer_routing_rules WHERE ipsec_connection_id = $1`, connID)
 	db.ExecContext(ctx, `DELETE FROM ipsec_connections WHERE id = $1`, connID)
-	log.Printf("[PeerCloneMove] Removed source IPSec connection %d from %s", connID, src.InterfaceName)
+	logger.Info("[PeerCloneMove] Removed source IPSec connection %d from %s", connID, src.InterfaceName)
 }

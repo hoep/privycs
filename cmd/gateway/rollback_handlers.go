@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -49,7 +49,7 @@ func (rm *RollbackManager) handleInterfaceRollback(
 	ctx context.Context,
 	snapshot *ConfigSnapshot,
 ) error {
-	log.Printf("[RollbackHandler] Rolling back WireGuard interface: resource=%s agent=%s",
+	logger.Info("[RollbackHandler] Rolling back WireGuard interface: resource=%s agent=%s",
 		snapshot.ResourceID, snapshot.AgentID)
 
 	// Extract interface configuration from snapshot
@@ -73,7 +73,7 @@ func (rm *RollbackManager) handleInterfaceRollback(
 		return fmt.Errorf("failed to send rollback command: %w", err)
 	}
 
-	log.Printf("[RollbackHandler] Interface rollback command sent: interface=%s action=%s",
+	logger.Info("[RollbackHandler] Interface rollback command sent: interface=%s action=%s",
 		snapshot.ResourceID, action)
 
 	return nil
@@ -126,7 +126,7 @@ func (rm *RollbackManager) handlePeerRollback(
 	ctx context.Context,
 	snapshot *ConfigSnapshot,
 ) error {
-	log.Printf("[RollbackHandler] Rolling back WireGuard peer: resource=%s agent=%s",
+	logger.Info("[RollbackHandler] Rolling back WireGuard peer: resource=%s agent=%s",
 		snapshot.ResourceID, snapshot.AgentID)
 
 	configBefore := snapshot.ConfigBefore
@@ -149,7 +149,7 @@ func (rm *RollbackManager) handlePeerRollback(
 		return fmt.Errorf("failed to send rollback command: %w", err)
 	}
 
-	log.Printf("[RollbackHandler] Peer rollback command sent: peer=%s action=%s",
+	logger.Info("[RollbackHandler] Peer rollback command sent: peer=%s action=%s",
 		snapshot.ResourceID, action)
 
 	return nil
@@ -195,7 +195,7 @@ func (rm *RollbackManager) handleFirewallRollback(
 	ctx context.Context,
 	snapshot *ConfigSnapshot,
 ) error {
-	log.Printf("[RollbackHandler] Rolling back firewall rule: resource=%s agent=%s",
+	logger.Info("[RollbackHandler] Rolling back firewall rule: resource=%s agent=%s",
 		snapshot.ResourceID, snapshot.AgentID)
 
 	configBefore := snapshot.ConfigBefore
@@ -218,7 +218,7 @@ func (rm *RollbackManager) handleFirewallRollback(
 		return fmt.Errorf("failed to send rollback command: %w", err)
 	}
 
-	log.Printf("[RollbackHandler] Firewall rollback command sent: rule=%s action=%s",
+	logger.Info("[RollbackHandler] Firewall rollback command sent: rule=%s action=%s",
 		snapshot.ResourceID, action)
 
 	return nil
@@ -264,7 +264,7 @@ func (rm *RollbackManager) handleSystemRollback(
 	ctx context.Context,
 	snapshot *ConfigSnapshot,
 ) error {
-	log.Printf("[RollbackHandler] Rolling back system config: resource=%s agent=%s",
+	logger.Info("[RollbackHandler] Rolling back system config: resource=%s agent=%s",
 		snapshot.ResourceID, snapshot.AgentID)
 
 	configBefore := snapshot.ConfigBefore
@@ -280,7 +280,7 @@ func (rm *RollbackManager) handleSystemRollback(
 		return fmt.Errorf("failed to send rollback command: %w", err)
 	}
 
-	log.Printf("[RollbackHandler] System rollback command sent: resource=%s",
+	logger.Info("[RollbackHandler] System rollback command sent: resource=%s",
 		snapshot.ResourceID)
 
 	return nil
@@ -312,7 +312,7 @@ func (rm *RollbackManager) sendRollbackCommand(
 ) error {
 	// TODO: Integration with CommandTracker to send rollback command
 	// For now, log the command that would be sent
-	log.Printf("[RollbackHandler] Rollback command would be sent: %+v", command)
+	logger.Info("[RollbackHandler] Rollback command would be sent: %+v", command)
 
 	// In production, this would:
 	// 1. Create a Command via CommandTracker
@@ -337,7 +337,7 @@ func (rm *RollbackManager) ValidateRollbackSuccess(
 	// This would query the agent to verify the configuration
 	// matches the config_before state
 
-	log.Printf("[RollbackHandler] Rollback validation would be performed for snapshot %s",
+	logger.Info("[RollbackHandler] Rollback validation would be performed for snapshot %s",
 		snapshot.ID)
 
 	return nil

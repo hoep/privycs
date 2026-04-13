@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"path/filepath"
 	"time"
@@ -43,7 +43,7 @@ func (cfw *ConfigFileWatcher) Start() error {
 		return err
 	}
 
-	log.Printf("INFO: Config file watcher started for %s", cfw.configPath)
+	logger.Info("Config file watcher started for %s", cfw.configPath)
 
 	go cfw.watchLoop()
 	return nil
@@ -53,7 +53,7 @@ func (cfw *ConfigFileWatcher) Start() error {
 func (cfw *ConfigFileWatcher) Stop() {
 	close(cfw.stopChan)
 	_ = cfw.watcher.Close()
-	log.Printf("INFO: Config file watcher stopped")
+	logger.Info("Config file watcher stopped")
 }
 
 // watchLoop handles file system events
@@ -69,7 +69,7 @@ func (cfw *ConfigFileWatcher) watchLoop() {
 
 			// Only respond to writes to our specific config file
 			if filepath.Base(event.Name) == configFileName && event.Op&fsnotify.Write == fsnotify.Write {
-				log.Printf("INFO: Config file change detected: %s", event.Name)
+				logger.Info("Config file change detected: %s", event.Name)
 
 				// Small delay to ensure file write is complete
 				time.Sleep(500 * time.Millisecond)
@@ -82,7 +82,7 @@ func (cfw *ConfigFileWatcher) watchLoop() {
 			if !ok {
 				return
 			}
-			log.Printf("ERROR: Config file watcher error: %v", err)
+			logger.Error("Config file watcher error: %v", err)
 
 		case <-cfw.stopChan:
 			return
@@ -92,34 +92,34 @@ func (cfw *ConfigFileWatcher) watchLoop() {
 
 // handleConfigChange processes config file changes
 func (cfw *ConfigFileWatcher) handleConfigChange() {
-	log.Printf("INFO: Processing config file change")
+	logger.Info("Processing config file change")
 
 	// Load new configuration
 	configManager := NewConfigManager(cfw.configPath)
 	newConfig, err := configManager.LoadDatabaseConfig()
 	if err != nil {
-		log.Printf("ERROR: Failed to load new config: %v", err)
+		logger.Error("Failed to load new config: %v", err)
 		cfw.logActivityEvent("CONFIG_LOAD_FAILED", "critical", err.Error())
 		return
 	}
 
 	// Try to test current connection with new password
 	if err := cfw.testCurrentConnection(); err != nil {
-		log.Printf("WARNING: Current database connection failed: %v", err)
-		log.Printf("INFO: Attempting automatic password rotation")
+		logger.Warning("Current database connection failed: %v", err)
+		logger.Info("Attempting automatic password rotation")
 
 		cfw.logActivityEvent("DB_AUTH_FAILURE_DETECTED", "warning", fmt.Sprintf("Connection test failed: %v", err))
 
 		// Trigger hot-swap with new password
 		if err := cfw.poolManager.RotatePassword(newConfig.Password); err != nil {
-			log.Printf("ERROR: Automatic password rotation failed: %v", err)
+			logger.Error("Automatic password rotation failed: %v", err)
 			cfw.logActivityEvent("DB_PASSWORD_ROTATION_FAILED", "critical", err.Error())
 		} else {
-			log.Printf("SUCCESS: Automatic password rotation completed")
+			logger.Info("Automatic password rotation completed")
 			cfw.logActivityEvent("DB_PASSWORD_ROTATION_SUCCESS", "info", "Zero-downtime password rotation completed")
 		}
 	} else {
-		log.Printf("DEBUG: Current database connection still healthy, no rotation needed")
+		logger.Debug("Current database connection still healthy, no rotation needed")
 		cfw.logActivityEvent("CONFIG_CHANGE_NO_ACTION", "info", "Configuration changed but database connection still healthy")
 	}
 }
@@ -136,7 +136,7 @@ func (cfw *ConfigFileWatcher) testCurrentConnection() error {
 func (cfw *ConfigFileWatcher) logActivityEvent(eventType, severity, message string) {
 	db := cfw.poolManager.GetDB()
 	if db == nil {
-		log.Printf("WARNING: Cannot log activity event - no database connection")
+		logger.Warning("Cannot log activity event - no database connection")
 		return
 	}
 
@@ -165,8 +165,8 @@ func (cfw *ConfigFileWatcher) logActivityEvent(eventType, severity, message stri
 	)
 
 	if err != nil {
-		log.Printf("WARNING: Failed to log activity event: %v", err)
+		logger.Warning("Failed to log activity event: %v", err)
 	} else {
-		log.Printf("DEBUG: Logged activity event: %s (%s)", eventType, severity)
+		logger.Debug("Logged activity event: %s (%s)", eventType, severity)
 	}
 }

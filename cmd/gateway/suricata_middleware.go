@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
@@ -79,7 +79,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 		// Extract Bearer token from Authorization header
 		authHeader := r.Header.Get("Authorization")
 		if authHeader == "" {
-			log.Printf("WARN: [Suricata Middleware] Missing Authorization header - Path: %s, IP: %s",
+			logger.Warning("[Suricata Middleware] Missing Authorization header - Path: %s, IP: %s",
 				r.URL.Path, r.RemoteAddr)
 			sam.sendUnauthorized(w, "Missing Authorization header")
 			return
@@ -87,7 +87,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 
 		// Validate Bearer token format
 		if !strings.HasPrefix(authHeader, "Bearer ") {
-			log.Printf("WARN: [Suricata Middleware] Invalid Authorization header format - Path: %s",
+			logger.Warning("[Suricata Middleware] Invalid Authorization header format - Path: %s",
 				r.URL.Path)
 			sam.sendUnauthorized(w, "Invalid Authorization header format. Use: Bearer <token>")
 			return
@@ -96,7 +96,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 		// Extract token
 		token := strings.TrimPrefix(authHeader, "Bearer ")
 		if token == "" {
-			log.Printf("WARN: [Suricata Middleware] Empty Bearer token - Path: %s", r.URL.Path)
+			logger.Warning("[Suricata Middleware] Empty Bearer token - Path: %s", r.URL.Path)
 			sam.sendUnauthorized(w, "Empty Bearer token")
 			return
 		}
@@ -104,7 +104,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 		// Validate token with authentication service
 		claims, err := sam.gateway.ValidateAuthToken(r.Context(), token)
 		if err != nil {
-			log.Printf("WARN: [Suricata Middleware] Token validation failed - Path: %s, Error: %v",
+			logger.Warning("[Suricata Middleware] Token validation failed - Path: %s, Error: %v",
 				r.URL.Path, err)
 			sam.sendUnauthorized(w, "Invalid or expired token")
 			return
@@ -112,7 +112,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 
 		// Verify admin role
 		if claims.Role != "admin" {
-			log.Printf("WARN: [Suricata Middleware] Insufficient permissions - User: %s (%s), Role: %s, Path: %s",
+			logger.Warning("[Suricata Middleware] Insufficient permissions - User: %s (%s), Role: %s, Path: %s",
 				claims.UserID, claims.Email, claims.Role, r.URL.Path)
 			sam.sendForbidden(w, "Insufficient permissions: admin role required")
 			return
@@ -125,7 +125,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 				if authService != nil {
 					if err := authService.UpdateSessionActivity(context.Background(), claims.SessionID); err != nil {
 						// Log error but don't fail the request
-						log.Printf("WARN: [Suricata Middleware] Failed to update session activity: %v", err)
+						logger.Warning("[Suricata Middleware] Failed to update session activity: %v", err)
 					}
 				}
 			}()
@@ -133,7 +133,7 @@ func (sam *SuricataAuthMiddleware) AuthenticateAdmin(next http.Handler) http.Han
 
 		// Audit log: Successful authentication
 		elapsed := time.Since(startTime)
-		log.Printf("AUDIT: [Suricata Middleware] Admin authenticated - User: %s (%s), Path: %s, Duration: %dms",
+		logger.Info("AUDIT: [Suricata Middleware] Admin authenticated - User: %s (%s), Path: %s, Duration: %dms",
 			claims.UserID, claims.Email, r.URL.Path, elapsed.Milliseconds())
 
 		// Add user claims to request context for downstream handlers
@@ -155,7 +155,7 @@ func (sam *SuricataAuthMiddleware) sendUnauthorized(w http.ResponseWriter, messa
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnauthorized)
 	if err := json.NewEncoder(w).Encode(errorResp); err != nil {
-		log.Printf("ERROR: [Suricata Middleware] Failed to encode unauthorized response: %v", err)
+		logger.Error("[Suricata Middleware] Failed to encode unauthorized response: %v", err)
 	}
 }
 
@@ -170,7 +170,7 @@ func (sam *SuricataAuthMiddleware) sendForbidden(w http.ResponseWriter, message 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusForbidden)
 	if err := json.NewEncoder(w).Encode(errorResp); err != nil {
-		log.Printf("ERROR: [Suricata Middleware] Failed to encode forbidden response: %v", err)
+		logger.Error("[Suricata Middleware] Failed to encode forbidden response: %v", err)
 	}
 }
 
@@ -195,7 +195,7 @@ func ValidateRequest(next http.Handler) http.Handler {
 		if r.Method == "POST" || r.Method == "PUT" {
 			contentType := r.Header.Get("Content-Type")
 			if contentType != "" && !strings.Contains(contentType, "application/json") {
-				log.Printf("WARN: [Suricata Middleware] Invalid Content-Type - Expected: application/json, Got: %s, Path: %s",
+				logger.Warning("[Suricata Middleware] Invalid Content-Type - Expected: application/json, Got: %s, Path: %s",
 					contentType, r.URL.Path)
 				sendValidationError(w, "Invalid Content-Type: must be application/json")
 				return
@@ -209,7 +209,7 @@ func ValidateRequest(next http.Handler) http.Handler {
 		sanitizeQueryParams(r)
 
 		// Log validation success
-		log.Printf("DEBUG: [Suricata Middleware] Request validation passed - Method: %s, Path: %s",
+		logger.Debug("[Suricata Middleware] Request validation passed - Method: %s, Path: %s",
 			r.Method, r.URL.Path)
 
 		// Proceed to next handler
@@ -228,7 +228,7 @@ func sendValidationError(w http.ResponseWriter, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)
 	if err := json.NewEncoder(w).Encode(errorResp); err != nil {
-		log.Printf("ERROR: [Suricata Middleware] Failed to encode validation error: %v", err)
+		logger.Error("[Suricata Middleware] Failed to encode validation error: %v", err)
 	}
 }
 
@@ -291,14 +291,14 @@ func (rl *RateLimiter) RateLimitMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("X-RateLimit-Reset", fmt.Sprintf("%d", resetSeconds))
 
 		if !allowed {
-			log.Printf("WARN: [Suricata Middleware] Rate limit exceeded - User: %s (%s), Path: %s",
+			logger.Warning("[Suricata Middleware] Rate limit exceeded - User: %s (%s), Path: %s",
 				claims.UserID, claims.Email, r.URL.Path)
 			rl.sendRateLimitError(w, resetSeconds)
 			return
 		}
 
 		// Log rate limit check
-		log.Printf("DEBUG: [Suricata Middleware] Rate limit check passed - User: %s, Remaining: %d",
+		logger.Debug("[Suricata Middleware] Rate limit check passed - User: %s, Remaining: %d",
 			claims.UserID, remaining)
 
 		// Proceed to next handler
@@ -385,7 +385,7 @@ func (rl *RateLimiter) sendRateLimitError(w http.ResponseWriter, retryAfter int)
 	w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfter))
 	w.WriteHeader(http.StatusTooManyRequests)
 	if err := json.NewEncoder(w).Encode(errorResp); err != nil {
-		log.Printf("ERROR: [Suricata Middleware] Failed to encode rate limit error: %v", err)
+		logger.Error("[Suricata Middleware] Failed to encode rate limit error: %v", err)
 	}
 }
 
@@ -434,7 +434,7 @@ func CORSMiddleware(next http.Handler) http.Handler {
 
 		// Handle preflight OPTIONS request
 		if r.Method == "OPTIONS" {
-			log.Printf("DEBUG: [Suricata Middleware] CORS preflight request - Origin: %s, Path: %s",
+			logger.Debug("[Suricata Middleware] CORS preflight request - Origin: %s, Path: %s",
 				origin, r.URL.Path)
 			w.WriteHeader(http.StatusNoContent)
 			return

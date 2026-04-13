@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"sync"
@@ -42,7 +42,7 @@ func ensureAgentLogsPartition(db *sql.DB, t time.Time) {
 	)
 
 	if _, err := db.ExecContext(context.Background(), query); err != nil {
-		log.Printf("[ERROR] Failed to create agent_logs partition %s: %v", tableName, err)
+		logger.Error("Failed to create agent_logs partition %s: %v", tableName, err)
 		return
 	}
 
@@ -50,7 +50,7 @@ func ensureAgentLogsPartition(db *sql.DB, t time.Time) {
 	partitionCache[key] = true
 	partitionCacheMu.Unlock()
 
-	log.Printf("[INFO] Created agent_logs partition: %s", tableName)
+	logger.Info("Created agent_logs partition: %s", tableName)
 }
 
 // isPartitionError checks if an error is a missing partition error
@@ -64,13 +64,13 @@ func (g *Gateway) handleAgentLog(agent *AgentConnection, msg GatewayMessage) {
 	// Parse log data from message
 	logData, ok := msg.Data["log"].(map[string]interface{})
 	if !ok {
-		log.Printf("[ERROR] Invalid agent_log format from %s", agent.ID)
+		logger.Error("Invalid agent_log format from %s", agent.ID)
 		return
 	}
 
 	// Store in database
 	if err := g.storeAgentLog(agent.ID, logData); err != nil {
-		log.Printf("[ERROR] Failed to store agent log from %s: %v", agent.ID, err)
+		logger.Error("Failed to store agent log from %s: %v", agent.ID, err)
 		return
 	}
 
@@ -83,7 +83,7 @@ func (g *Gateway) handleAgentLog(agent *AgentConnection, msg GatewayMessage) {
 func (g *Gateway) handleAgentLogBatch(agent *AgentConnection, msg GatewayMessage) {
 	logs, ok := msg.Data["logs"].([]interface{})
 	if !ok {
-		log.Printf("[ERROR] Invalid agent_log_batch format from %s", agent.ID)
+		logger.Error("Invalid agent_log_batch format from %s", agent.ID)
 		return
 	}
 
@@ -94,11 +94,11 @@ func (g *Gateway) handleAgentLogBatch(agent *AgentConnection, msg GatewayMessage
 
 	// Batch insert for performance
 	if err := g.storeAgentLogBatch(agent.ID, logs); err != nil {
-		log.Printf("[ERROR] Failed to store agent log batch from %s: %v", agent.ID, err)
+		logger.Error("Failed to store agent log batch from %s: %v", agent.ID, err)
 		return
 	}
 
-	log.Printf("[DEBUG] Stored %d logs from agent %s", len(logs), agent.ID)
+	logger.Debug("Stored %d logs from agent %s", len(logs), agent.ID)
 
 	// Broadcast batch to frontend
 	g.broadcastAgentLogBatch(agent.ID, logs)
@@ -194,7 +194,7 @@ func (g *Gateway) storeAgentLogBatch(agentID string, logs []interface{}) error {
 		timestampStr, _ := logData["timestamp"].(string)
 		timestamp, err := time.Parse(time.RFC3339, timestampStr)
 		if err != nil {
-			log.Printf("[WARN] Invalid timestamp in log batch: %v", err)
+			logger.Warning("Invalid timestamp in log batch: %v", err)
 			continue
 		}
 
@@ -232,8 +232,8 @@ func (g *Gateway) storeAgentLogBatch(agentID string, logs []interface{}) error {
 
 		if err != nil {
 			// Transaction failed - rollback will happen via defer
-			log.Printf("[ERROR] Failed to insert log entry, rolling back transaction: %v", err)
-			log.Printf("[DEBUG] Failed log data: agent=%s, level=%s, component=%s, source=%s, ctx_valid=%v",
+			logger.Error("Failed to insert log entry, rolling back transaction: %v", err)
+			logger.Debug("Failed log data: agent=%s, level=%s, component=%s, source=%s, ctx_valid=%v",
 				agentID, level, component, source, contextJSON.Valid)
 			return fmt.Errorf("failed to insert log entry: %w", err)
 		}
@@ -246,7 +246,7 @@ func (g *Gateway) storeAgentLogBatch(agentID string, logs []interface{}) error {
 		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
-	log.Printf("[INFO] Stored %d/%d logs from agent %s", successCount, len(logs), agentID)
+	logger.Info("Stored %d/%d logs from agent %s", successCount, len(logs), agentID)
 	return nil
 }
 
@@ -435,9 +435,9 @@ func (g *Gateway) pushLogConfigToAgent(agent *AgentConnection) {
 
 	select {
 	case agent.commandChannel <- msg:
-		log.Printf("[INFO] Pushed persisted log config to agent %s: level=%s, remote=%v", agent.ID, level, remoteLogging)
+		logger.Info("Pushed persisted log config to agent %s: level=%s, remote=%v", agent.ID, level, remoteLogging)
 	default:
-		log.Printf("[WARN] Failed to push log config to agent %s: command channel full", agent.ID)
+		logger.Warning("Failed to push log config to agent %s: command channel full", agent.ID)
 	}
 }
 

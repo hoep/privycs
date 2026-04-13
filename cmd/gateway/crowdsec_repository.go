@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
 )
@@ -468,10 +468,10 @@ func (r *CrowdSecRepository) CreateAlert(ctx context.Context, alert *CrowdSecAle
 			classificationConfidence = sql.NullFloat64{Float64: mapping.Confidence, Valid: true}
 			classifiedAt = sql.NullTime{Time: time.Now(), Valid: true}
 
-			log.Printf("[TAXONOMY] Classified CrowdSec alert: scenario=%s → %s/%s/%s (confidence=%.2f)",
+			logger.Info("[TAXONOMY] Classified CrowdSec alert: scenario=%s → %s/%s/%s (confidence=%.2f)",
 				alert.Scenario, mapping.ThreatDomain, mapping.CategoryName, mapping.SubcategoryName, mapping.Confidence)
 		} else if err != nil {
-			log.Printf("[TAXONOMY] Warning: Failed to classify CrowdSec alert scenario '%s': %v", alert.Scenario, err)
+			logger.Info("[TAXONOMY] Warning: Failed to classify CrowdSec alert scenario '%s': %v", alert.Scenario, err)
 		}
 	}
 

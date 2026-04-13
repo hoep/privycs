@@ -5,7 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"strconv"
@@ -29,7 +29,7 @@ func NewAPIHandlers(gateway *Gateway) *APIHandlers {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *APIHandlers) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -169,7 +169,7 @@ func (h *APIHandlers) HandleInterfaces(w http.ResponseWriter, r *http.Request) {
 func (h *APIHandlers) sendJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 

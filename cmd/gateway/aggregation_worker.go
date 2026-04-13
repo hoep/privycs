@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -26,14 +26,14 @@ func NewAggregationWorker(gateway *Gateway) *AggregationWorker {
 
 // Start begins the periodic aggregation process with dynamic configuration and time-aligned tickers.
 func (w *AggregationWorker) Start() {
-	log.Println("[AggregationWorker] Starting (configuration-controlled with time-aligned tickers)")
+	logger.Info("[AggregationWorker] Starting (configuration-controlled with time-aligned tickers)")
 
 	// Check if enabled in database
 	enabled, intervals := w.loadConfigFromDatabase()
 	if !enabled {
-		log.Println("[AggregationWorker] DISABLED in configuration - worker will monitor for config changes")
+		logger.Info("[AggregationWorker] DISABLED in configuration - worker will monitor for config changes")
 	} else {
-		log.Printf("[AggregationWorker] ENABLED - Intervals: timeseries→1min=%dm, 1min→5min=%dm, 5min→hourly=%dm",
+		logger.Info("[AggregationWorker] ENABLED - Intervals: timeseries→1min=%dm, 1min→5min=%dm, 5min→hourly=%dm",
 			intervals[0], intervals[1], intervals[2])
 	}
 
@@ -48,7 +48,7 @@ func (w *AggregationWorker) Start() {
 	delayHourly := calculateNextAlignedTick(intervals[2])
 	delayDaily := calculateNextMidnight()
 
-	log.Printf("[AggregationWorker] Initial delays - 1min: %v, 5min: %v, hourly: %v, daily: %v",
+	logger.Info("[AggregationWorker] Initial delays - 1min: %v, 5min: %v, hourly: %v, daily: %v",
 		delay1min.Round(time.Second), delay5min.Round(time.Second),
 		delayHourly.Round(time.Second), delayDaily.Round(time.Second))
 
@@ -102,14 +102,14 @@ func (w *AggregationWorker) Start() {
 			if newEnabled != enabled {
 				enabled = newEnabled
 				if enabled {
-					log.Println("[AggregationWorker] ENABLED via configuration change")
+					logger.Info("[AggregationWorker] ENABLED via configuration change")
 				} else {
-					log.Println("[AggregationWorker] DISABLED via configuration change")
+					logger.Info("[AggregationWorker] DISABLED via configuration change")
 				}
 			}
 			// Update intervals if changed
 			if intervals != newIntervals {
-				log.Printf("[AggregationWorker] Intervals updated: 1min=%dm→%dm, 5min=%dm→%dm, hourly=%dm→%dm",
+				logger.Info("[AggregationWorker] Intervals updated: 1min=%dm→%dm, 5min=%dm→%dm, hourly=%dm→%dm",
 					intervals[0], newIntervals[0], intervals[1], newIntervals[1], intervals[2], newIntervals[2])
 				intervals = newIntervals
 				// Recalculate aligned tickers
@@ -119,7 +119,7 @@ func (w *AggregationWorker) Start() {
 			}
 
 		case <-w.stopChan:
-			log.Println("[AggregationWorker] Stopped")
+			logger.Info("[AggregationWorker] Stopped")
 			return
 		}
 	}
@@ -129,18 +129,18 @@ func (w *AggregationWorker) Start() {
 func (w *AggregationWorker) runWithPanicRecovery(tierName string, fn func()) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Printf("[AggregationWorker] PANIC RECOVERED in %s aggregation: %v", tierName, r)
-			log.Printf("[AggregationWorker] Stack trace:\n%s", debug.Stack())
+			logger.Info("[AggregationWorker] PANIC RECOVERED in %s aggregation: %v", tierName, r)
+			logger.Info("[AggregationWorker] Stack trace:\n%s", debug.Stack())
 		}
 	}()
 
 	startTime := time.Now()
-	log.Printf("[AggregationWorker] Starting %s aggregation at %s", tierName, startTime.Format("15:04:05"))
+	logger.Info("[AggregationWorker] Starting %s aggregation at %s", tierName, startTime.Format("15:04:05"))
 
 	fn()
 
 	duration := time.Since(startTime)
-	log.Printf("[AggregationWorker] Completed %s aggregation in %v", tierName, duration.Round(time.Millisecond))
+	logger.Info("[AggregationWorker] Completed %s aggregation in %v", tierName, duration.Round(time.Millisecond))
 }
 
 // calculateNextAlignedTick calculates delay until next time-aligned tick.
@@ -182,7 +182,7 @@ func calculateNextMidnight() time.Duration {
 // This prevents data gaps when the gateway was down for any period of time.
 // The aggregation functions are idempotent - they only aggregate data that hasn't been aggregated yet.
 func (w *AggregationWorker) runStartupCatchUp() {
-	log.Println("[AggregationWorker] STARTUP CATCH-UP: Running all aggregation levels to fill any gaps...")
+	logger.Info("[AggregationWorker] STARTUP CATCH-UP: Running all aggregation levels to fill any gaps...")
 
 	startTime := time.Now()
 
@@ -190,23 +190,23 @@ func (w *AggregationWorker) runStartupCatchUp() {
 	// Each level depends on the previous level having data, so run in sequence
 
 	// Level 1: timeseries → 1min (catches up any raw metrics not yet aggregated)
-	log.Println("[AggregationWorker] CATCH-UP [1/4]: timeseries → 1min")
+	logger.Info("[AggregationWorker] CATCH-UP [1/4]: timeseries → 1min")
 	w.runWithPanicRecovery("timeseries→1min (catch-up)", w.runTimeseries1MinAggregations)
 
 	// Level 2: 1min → 5min
-	log.Println("[AggregationWorker] CATCH-UP [2/4]: 1min → 5min")
+	logger.Info("[AggregationWorker] CATCH-UP [2/4]: 1min → 5min")
 	w.runWithPanicRecovery("1min→5min (catch-up)", w.run1Min5MinAggregations)
 
 	// Level 3: 5min → hourly
-	log.Println("[AggregationWorker] CATCH-UP [3/4]: 5min → hourly")
+	logger.Info("[AggregationWorker] CATCH-UP [3/4]: 5min → hourly")
 	w.runWithPanicRecovery("5min→hourly (catch-up)", w.run5MinHourlyAggregations)
 
 	// Level 4: hourly → daily (the most important one - only runs at midnight normally)
-	log.Println("[AggregationWorker] CATCH-UP [4/4]: hourly → daily")
+	logger.Info("[AggregationWorker] CATCH-UP [4/4]: hourly → daily")
 	w.runWithPanicRecovery("hourly→daily (catch-up)", w.runHourlyDailyAggregations)
 
 	duration := time.Since(startTime)
-	log.Printf("[AggregationWorker] STARTUP CATCH-UP: Completed all aggregation levels in %v", duration.Round(time.Millisecond))
+	logger.Info("[AggregationWorker] STARTUP CATCH-UP: Completed all aggregation levels in %v", duration.Round(time.Millisecond))
 }
 
 // loadConfigFromDatabase loads the aggregation worker configuration from database.
@@ -244,7 +244,7 @@ func (w *AggregationWorker) runTimeseries1MinAggregations() {
 	ctx := context.Background()
 	db := w.gateway.dbManager.GetDB()
 
-	log.Println("[AggregationWorker] Running timeseries → 1min aggregations...")
+	logger.Info("[AggregationWorker] Running timeseries → 1min aggregations...")
 
 	var totalRows int64
 	totalRows += w.runAggregation(ctx, db, "WireGuard", "aggregate_wireguard_to_1min()")
@@ -266,7 +266,7 @@ func (w *AggregationWorker) runTimeseries1MinAggregations() {
 	// Traffic Flows
 	totalRows += w.runAggregation(ctx, db, "Traffic Flows", "aggregate_traffic_flows_to_1min()")
 
-	log.Printf("[AggregationWorker] Timeseries→1min completed: %d total rows aggregated", totalRows)
+	logger.Info("[AggregationWorker] Timeseries→1min completed: %d total rows aggregated", totalRows)
 }
 
 // run1Min5MinAggregations runs all 1min → 5min aggregation functions.
@@ -274,7 +274,7 @@ func (w *AggregationWorker) run1Min5MinAggregations() {
 	ctx := context.Background()
 	db := w.gateway.dbManager.GetDB()
 
-	log.Println("[AggregationWorker] Running 1min → 5min aggregations...")
+	logger.Info("[AggregationWorker] Running 1min → 5min aggregations...")
 
 	var totalRows int64
 	totalRows += w.runAggregation(ctx, db, "WireGuard 1min→5min", "aggregate_wireguard_1min_to_5min()")
@@ -295,7 +295,7 @@ func (w *AggregationWorker) run1Min5MinAggregations() {
 	// Traffic Flows
 	totalRows += w.runAggregation(ctx, db, "Traffic Flows 1min→5min", "aggregate_traffic_flows_1min_to_5min()")
 
-	log.Printf("[AggregationWorker] 1min→5min completed: %d total rows aggregated", totalRows)
+	logger.Info("[AggregationWorker] 1min→5min completed: %d total rows aggregated", totalRows)
 }
 
 // run5MinHourlyAggregations runs all 5min → hourly aggregation functions.
@@ -303,7 +303,7 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 	ctx := context.Background()
 	db := w.gateway.dbManager.GetDB()
 
-	log.Println("[AggregationWorker] Running 5min → hourly aggregations...")
+	logger.Info("[AggregationWorker] Running 5min → hourly aggregations...")
 
 	var totalRows int64
 	totalRows += w.runAggregation(ctx, db, "WireGuard 5min→hourly", "aggregate_wireguard_5min_to_hourly()")
@@ -328,7 +328,7 @@ func (w *AggregationWorker) run5MinHourlyAggregations() {
 	// Traffic Flows
 	totalRows += w.runAggregation(ctx, db, "Traffic Flows 5min→hourly", "aggregate_traffic_flows_5min_to_hourly()")
 
-	log.Printf("[AggregationWorker] 5min→hourly completed: %d total rows aggregated", totalRows)
+	logger.Info("[AggregationWorker] 5min→hourly completed: %d total rows aggregated", totalRows)
 }
 
 // runHourlyDailyAggregations runs all hourly → daily aggregation functions.
@@ -336,11 +336,11 @@ func (w *AggregationWorker) runHourlyDailyAggregations() {
 	ctx := context.Background()
 	db := w.gateway.dbManager.GetDB()
 
-	log.Println("[AggregationWorker] Running hourly → daily aggregations...")
+	logger.Info("[AggregationWorker] Running hourly → daily aggregations...")
 
 	_, err := db.ExecContext(ctx, "SELECT aggregate_all_metrics_to_daily()")
 	if err != nil {
-		log.Printf("[AggregationWorker] ERROR: Daily aggregation failed: %v", err)
+		logger.Info("[AggregationWorker] ERROR: Daily aggregation failed: %v", err)
 		return
 	}
 
@@ -359,7 +359,7 @@ func (w *AggregationWorker) runHourlyDailyAggregations() {
 	// IPSec Traffic: hourly → daily
 	w.runAggregation(ctx, db, "IPSec Traffic→daily", "aggregate_ipsec_traffic_hourly_to_daily()")
 
-	log.Println("[AggregationWorker] Daily aggregation completed successfully")
+	logger.Info("[AggregationWorker] Daily aggregation completed successfully")
 }
 
 // runAggregation executes a single aggregation function with detailed logging.
@@ -379,7 +379,7 @@ func (w *AggregationWorker) runAggregation(ctx context.Context, db *sql.DB, name
 		err2 := db.QueryRowContext(ctx, "SELECT * FROM "+sqlFunc).Scan(&rows, &timeTaken)
 		if err2 != nil {
 			duration := time.Since(startTime)
-			log.Printf("[AggregationWorker] ERROR: %s failed after %v: %v", name, duration.Round(time.Millisecond), err)
+			logger.Info("[AggregationWorker] ERROR: %s failed after %v: %v", name, duration.Round(time.Millisecond), err)
 			return 0
 		}
 		start = time.Now()
@@ -387,7 +387,7 @@ func (w *AggregationWorker) runAggregation(ctx context.Context, db *sql.DB, name
 	}
 	duration := time.Since(startTime)
 
-	log.Printf("[AggregationWorker] SUCCESS: %s - %d rows, window: %s → %s, db_time: %.2fms, total: %v",
+	logger.Info("[AggregationWorker] SUCCESS: %s - %d rows, window: %s → %s, db_time: %.2fms, total: %v",
 		name, rows, start.Format("15:04"), end.Format("15:04"), execTime, duration.Round(time.Millisecond))
 
 	return rows
@@ -402,7 +402,7 @@ func (w *AggregationWorker) runSiteLatencyAggregation(ctx context.Context, db *s
 	duration := time.Since(startTime)
 
 	if err != nil {
-		log.Printf("[AggregationWorker] ERROR: %s failed after %v: %v", name, duration.Round(time.Millisecond), err)
+		logger.Info("[AggregationWorker] ERROR: %s failed after %v: %v", name, duration.Round(time.Millisecond), err)
 		return 0
 	}
 
@@ -423,7 +423,7 @@ func (w *AggregationWorker) runSiteLatencyAggregation(ctx context.Context, db *s
 		_ = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM site_gateway_latency"+tableSuffix).Scan(&rows)
 	}
 
-	log.Printf("[AggregationWorker] SUCCESS: %s - completed, total rows: %d, exec_time: %v",
+	logger.Info("[AggregationWorker] SUCCESS: %s - completed, total rows: %d, exec_time: %v",
 		name, rows, duration.Round(time.Millisecond))
 
 	return rows

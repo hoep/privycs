@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -20,5 +20,5 @@ func (h *MTUFragmentationHandler) RegisterMTUFragmentationRoutes(router *mux.Rou
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.RequireAdmin(h.HandleGetPeerMTUStatus)))).Methods("GET", "OPTIONS")
 
-	log.Println("MTU fragmentation warning endpoints registered")
+	logger.Info("MTU fragmentation warning endpoints registered")
 }

@@ -6,8 +6,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -67,20 +67,20 @@ func (m *CloudflareDNSManager) SetupWildcardDNS(ctx context.Context, baseDomain 
 	// Also create records for the base domain itself (needed for cert validation)
 	if ipv4 != "" {
 		if err := m.upsertDNSRecord(ctx, zoneID, "A", baseDomain, ipv4); err != nil {
-			log.Printf("[CloudflareDNS] Warning: failed to create base A record: %v", err)
+			logger.Info("[CloudflareDNS] Warning: failed to create base A record: %v", err)
 		} else {
 			created = append(created, fmt.Sprintf("A %s -> %s", baseDomain, ipv4))
 		}
 	}
 	if ipv6 != "" {
 		if err := m.upsertDNSRecord(ctx, zoneID, "AAAA", baseDomain, ipv6); err != nil {
-			log.Printf("[CloudflareDNS] Warning: failed to create base AAAA record: %v", err)
+			logger.Info("[CloudflareDNS] Warning: failed to create base AAAA record: %v", err)
 		} else {
 			created = append(created, fmt.Sprintf("AAAA %s -> %s", baseDomain, ipv6))
 		}
 	}
 
-	log.Printf("[CloudflareDNS] Created %d DNS records for %s", len(created), baseDomain)
+	logger.Info("[CloudflareDNS] Created %d DNS records for %s", len(created), baseDomain)
 	return created, nil
 }
 
@@ -109,7 +109,7 @@ func (m *CloudflareDNSManager) RemoveWildcardDNS(ctx context.Context, baseDomain
 		}
 	}
 
-	log.Printf("[CloudflareDNS] Removed %d DNS records for %s", removed, baseDomain)
+	logger.Info("[CloudflareDNS] Removed %d DNS records for %s", removed, baseDomain)
 	return removed, nil
 }
 

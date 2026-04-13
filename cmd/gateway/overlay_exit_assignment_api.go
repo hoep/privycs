@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -133,7 +133,7 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 	`, interfaceID, interfaceVPNType, onlyEnabled, onlyHealthy)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to get exit assignments: %v", err)
+		logger.Error("Failed to get exit assignments: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit assignments", nil)
 		return
 	}
@@ -151,7 +151,7 @@ func (g *Gateway) HandleGetExitAssignments(w http.ResponseWriter, r *http.Reques
 			&interfaceName, &agentID, &exitName, &countryCode, &endpoint, &healthStatus, &latencyMs,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan assignment row: %v", err)
+			logger.Error("Failed to scan assignment row: %v", err)
 			continue
 		}
 
@@ -292,7 +292,7 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 		req.Priority, req.Weight, enabled, req.Notes, createdBy).Scan(&assignmentID)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to create exit assignment: %v", err)
+		logger.Error("Failed to create exit assignment: %v", err)
 		if isExitAssignmentUniqueViolation(err) {
 			respondWithError(w, http.StatusConflict, "This exit is already assigned to this interface", nil)
 			return
@@ -301,7 +301,7 @@ func (g *Gateway) HandleCreateExitAssignment(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	log.Printf("INFO: Created exit assignment ID=%d: interface %d (%s) -> exit %s (%s)",
+	logger.Info("Created exit assignment ID=%d: interface %d (%s) -> exit %s (%s)",
 		assignmentID, req.InterfaceID, req.InterfaceVPNType, req.ExitID, req.ExitVPNType)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -370,12 +370,12 @@ func (g *Gateway) HandleUpdateExitAssignment(w http.ResponseWriter, r *http.Requ
 	`, exitAssignmentNullIfZero(req.Priority), exitAssignmentNullIfZero(req.Weight), req.Enabled, exitAssignmentNullIfEmpty(req.Notes), id)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to update exit assignment: %v", err)
+		logger.Error("Failed to update exit assignment: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update exit assignment", nil)
 		return
 	}
 
-	log.Printf("INFO: Updated exit assignment ID=%d", id)
+	logger.Info("Updated exit assignment ID=%d", id)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -398,7 +398,7 @@ func (g *Gateway) HandleDeleteExitAssignment(w http.ResponseWriter, r *http.Requ
 		DELETE FROM overlay_provider_interface_exits WHERE id = $1
 	`, id)
 	if err != nil {
-		log.Printf("ERROR: Failed to delete exit assignment: %v", err)
+		logger.Error("Failed to delete exit assignment: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete exit assignment", nil)
 		return
 	}
@@ -409,7 +409,7 @@ func (g *Gateway) HandleDeleteExitAssignment(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	log.Printf("INFO: Deleted exit assignment ID=%d", id)
+	logger.Info("Deleted exit assignment ID=%d", id)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -453,7 +453,7 @@ func (g *Gateway) HandleGetInterfacesForExit(w http.ResponseWriter, r *http.Requ
 	`, exitID, exitVPNType)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to get interfaces for exit: %v", err)
+		logger.Error("Failed to get interfaces for exit: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
 		return
 	}
@@ -478,7 +478,7 @@ func (g *Gateway) HandleGetInterfacesForExit(w http.ResponseWriter, r *http.Requ
 		err := rows.Scan(&i.AssignmentID, &i.InterfaceID, &i.InterfaceVPNType,
 			&i.Priority, &i.Weight, &i.Enabled, &interfaceName, &agentID)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan interface row: %v", err)
+			logger.Error("Failed to scan interface row: %v", err)
 			continue
 		}
 
@@ -542,7 +542,7 @@ func (g *Gateway) HandleGetAvailableExits(w http.ResponseWriter, r *http.Request
 		wgQuery += " ORDER BY p.peer_name"
 		rows, err := g.dbManager.GetDB().QueryContext(r.Context(), wgQuery, wgArgs...)
 		if err != nil {
-			log.Printf("ERROR: Failed to query WireGuard exits: %v", err)
+			logger.Error("Failed to query WireGuard exits: %v", err)
 		} else {
 			defer rows.Close()
 			for rows.Next() {

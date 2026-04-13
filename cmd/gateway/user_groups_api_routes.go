@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 
@@ -38,18 +38,18 @@ type CreateUserGroupRequest struct {
 
 // CreateUserGroup creates a new user group
 func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http.Request) {
-	log.Println("[DEBUG] CreateUserGroup called")
+	logger.Info("[DEBUG] CreateUserGroup called")
 	var req CreateUserGroupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("[ERROR] CreateUserGroup: Failed to decode request body: %v", err)
+		logger.Error("CreateUserGroup: Failed to decode request body: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
-	log.Printf("[DEBUG] CreateUserGroup: Request data: group_name=%s, description=%s", req.GroupName, req.Description)
+	logger.Debug("CreateUserGroup: Request data: group_name=%s, description=%s", req.GroupName, req.Description)
 
 	if req.GroupName == "" {
-		log.Println("[ERROR] CreateUserGroup: group_name is empty")
+		logger.Info("[ERROR] CreateUserGroup: group_name is empty")
 		respondWithError(w, http.StatusBadRequest, "group_name is required", nil)
 		return
 	}
@@ -59,13 +59,13 @@ func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http
 	if authenticatedUserID != nil {
 		userIDStr := authenticatedUserID.(string)
 		createdBy = &userIDStr
-		log.Printf("[DEBUG] CreateUserGroup: Created by user: %s", userIDStr)
+		logger.Debug("CreateUserGroup: Created by user: %s", userIDStr)
 	}
 
-	log.Printf("[DEBUG] CreateUserGroup: Calling repository CreateUserGroup")
+	logger.Debug("CreateUserGroup: Calling repository CreateUserGroup")
 	group, err := h.groupsRepo.CreateUserGroup(r.Context(), req.GroupName, req.Description, createdBy)
 	if err != nil {
-		log.Printf("[ERROR] CreateUserGroup: Repository error: %v", err)
+		logger.Error("CreateUserGroup: Repository error: %v", err)
 		if strings.Contains(err.Error(), "already exists") {
 			respondWithError(w, http.StatusConflict, "A user group with this name already exists", err)
 			return
@@ -74,7 +74,7 @@ func (h *NetworkAccessAPIHandler) CreateUserGroup(w http.ResponseWriter, r *http
 		return
 	}
 
-	log.Printf("[DEBUG] CreateUserGroup: Success - created group ID: %s", group.ID)
+	logger.Debug("CreateUserGroup: Success - created group ID: %s", group.ID)
 
 	respondWithJSON(w, http.StatusCreated, map[string]interface{}{
 		"success": true,

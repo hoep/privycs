@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 
@@ -15,7 +15,7 @@ func (g *Gateway) buildWireGuardConfig(req InterfaceCreateRequest) string {
 	// Convert API request to domain entity using bridge adapter
 	vpnInterface, peers, err := convertToVPNInterface(req)
 	if err != nil {
-		log.Printf("ERROR: Failed to convert API request to domain entity: %v", err)
+		logger.Error("Failed to convert API request to domain entity: %v", err)
 		// Fall back to legacy config generation on error
 		return g.buildLegacyWireGuardConfig(req)
 	}
@@ -26,7 +26,7 @@ func (g *Gateway) buildWireGuardConfig(req InterfaceCreateRequest) string {
 	// Generate Role+Mode aware configuration
 	wgConfig, err := generator.GenerateInterfaceConfig(vpnInterface)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate WireGuard config: %v", err)
+		logger.Error("Failed to generate WireGuard config: %v", err)
 		// Fall back to legacy config generation on error
 		return g.buildLegacyWireGuardConfig(req)
 	}
@@ -50,7 +50,7 @@ func (g *Gateway) buildWireGuardConfig(req InterfaceCreateRequest) string {
 	// Generate final config string
 	configContent := generator.GenerateWireGuardConfig(wgConfig)
 
-	log.Printf("SUCCESS: Generated Role+Mode aware WireGuard config for interface %s (Role: %s, Mode: %s)",
+	logger.Info("Generated Role+Mode aware WireGuard config for interface %s (Role: %s, Mode: %s)",
 		req.InterfaceName, req.InterfaceRole, req.InterfaceMode)
 
 	return configContent
@@ -108,7 +108,7 @@ func (g *Gateway) buildLegacyWireGuardConfig(req InterfaceCreateRequest) string 
 		}
 	}
 
-	log.Printf("WARNING: Using legacy config generation as fallback for interface %s", req.InterfaceName)
+	logger.Warning("Using legacy config generation as fallback for interface %s", req.InterfaceName)
 	return config.String()
 }
 
@@ -116,7 +116,7 @@ func (g *Gateway) buildLegacyWireGuardConfig(req InterfaceCreateRequest) string 
 func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMessage, timeout time.Duration) (*GatewayMessage, error) {
 	// Extract command name for logging
 	cmdName, _ := msg.Data["command"].(string)
-	log.Printf("[DEBUG] sendCommandWithTimeout: Starting for agent %s, command=%s, requestID=%s", agent.ID, cmdName, msg.RequestID)
+	logger.Debug("sendCommandWithTimeout: Starting for agent %s, command=%s, requestID=%s", agent.ID, cmdName, msg.RequestID)
 
 	// Create response channel
 	responseChan := make(chan *GatewayMessage, 1)
@@ -128,7 +128,7 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 	}
 	g.pendingCommands[msg.RequestID] = responseChan
 	g.pendingCommandsMutex.Unlock()
-	log.Printf("[DEBUG] sendCommandWithTimeout: Registered response channel for requestID=%s", msg.RequestID)
+	logger.Debug("sendCommandWithTimeout: Registered response channel for requestID=%s", msg.RequestID)
 
 	// Cleanup on exit
 	defer func() {
@@ -136,24 +136,24 @@ func (g *Gateway) sendCommandWithTimeout(agent *AgentConnection, msg GatewayMess
 		delete(g.pendingCommands, msg.RequestID)
 		g.pendingCommandsMutex.Unlock()
 		close(responseChan)
-		log.Printf("[DEBUG] sendCommandWithTimeout: Cleaned up response channel for requestID=%s", msg.RequestID)
+		logger.Debug("sendCommandWithTimeout: Cleaned up response channel for requestID=%s", msg.RequestID)
 	}()
 
 	// Send command using SendMessage for thread-safe write (uses writeMutex)
-	log.Printf("[DEBUG] sendCommandWithTimeout: Calling agent.SendMessage for agent %s, msgType=%s", agent.ID, msg.Type)
+	logger.Debug("sendCommandWithTimeout: Calling agent.SendMessage for agent %s, msgType=%s", agent.ID, msg.Type)
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("[ERROR] sendCommandWithTimeout: SendMessage failed for agent %s: %v", agent.ID, err)
+		logger.Error("sendCommandWithTimeout: SendMessage failed for agent %s: %v", agent.ID, err)
 		return nil, fmt.Errorf("failed to send command: %w", err)
 	}
-	log.Printf("[DEBUG] sendCommandWithTimeout: SendMessage succeeded for agent %s, waiting for response...", agent.ID)
+	logger.Debug("sendCommandWithTimeout: SendMessage succeeded for agent %s, waiting for response...", agent.ID)
 
 	// Wait for response with timeout
 	select {
 	case response := <-responseChan:
-		log.Printf("[DEBUG] sendCommandWithTimeout: Received response for requestID=%s, success=%v", msg.RequestID, response.Data["success"])
+		logger.Debug("sendCommandWithTimeout: Received response for requestID=%s, success=%v", msg.RequestID, response.Data["success"])
 		return response, nil
 	case <-time.After(timeout):
-		log.Printf("[ERROR] sendCommandWithTimeout: Timeout after %v for agent %s, command=%s, requestID=%s", timeout, agent.ID, cmdName, msg.RequestID)
+		logger.Error("sendCommandWithTimeout: Timeout after %v for agent %s, command=%s, requestID=%s", timeout, agent.ID, cmdName, msg.RequestID)
 		return nil, fmt.Errorf("command timeout after %v", timeout)
 	}
 }

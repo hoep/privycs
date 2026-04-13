@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
 	"strings"
@@ -56,7 +56,7 @@ func NewExitRecoveryWorker(db *sql.DB) *ExitRecoveryWorker {
 func (erw *ExitRecoveryWorker) Start() {
 	erw.wg.Add(1)
 	go erw.recoveryLoop()
-	log.Printf("[ExitRecoveryWorker] Started - auto-recovery for failed exits (max %d retries, %v cooldown)",
+	logger.Info("[ExitRecoveryWorker] Started - auto-recovery for failed exits (max %d retries, %v cooldown)",
 		erw.maxRetries, erw.cooldownPeriod)
 }
 
@@ -64,7 +64,7 @@ func (erw *ExitRecoveryWorker) Start() {
 func (erw *ExitRecoveryWorker) Stop() {
 	close(erw.stopChan)
 	erw.wg.Wait()
-	log.Printf("[ExitRecoveryWorker] Stopped")
+	logger.Info("[ExitRecoveryWorker] Stopped")
 }
 
 // recoveryLoop periodically checks for exits needing recovery
@@ -110,13 +110,13 @@ func (erw *ExitRecoveryWorker) TriggerRecovery(exitType, peerName, namespace str
 	if attempt.InCooldown && time.Since(attempt.LastAttempt) >= erw.cooldownPeriod {
 		attempt.InCooldown = false
 		attempt.Attempts = 0
-		log.Printf("[ExitRecoveryWorker] %s %s: cooldown expired, resetting attempts", exitType, peerName)
+		logger.Info("[ExitRecoveryWorker] %s %s: cooldown expired, resetting attempts", exitType, peerName)
 	}
 
 	// Check max retries
 	if attempt.Attempts >= erw.maxRetries {
 		attempt.InCooldown = true
-		log.Printf("[ExitRecoveryWorker] %s %s: max retries (%d) reached, entering cooldown for %v",
+		logger.Info("[ExitRecoveryWorker] %s %s: max retries (%d) reached, entering cooldown for %v",
 			exitType, peerName, erw.maxRetries, erw.cooldownPeriod)
 		return
 	}
@@ -138,13 +138,13 @@ func (erw *ExitRecoveryWorker) checkAndRecoverExits() {
 	// Get offline WireGuard exits
 	wgExits, err := erw.getOfflineWireGuardExits(ctx)
 	if err != nil {
-		log.Printf("[ExitRecoveryWorker] Failed to get offline WG exits: %v", err)
+		logger.Info("[ExitRecoveryWorker] Failed to get offline WG exits: %v", err)
 	}
 
 	// Get offline OpenVPN exits
 	ovpnExits, err := erw.getOfflineOpenVPNExits(ctx)
 	if err != nil {
-		log.Printf("[ExitRecoveryWorker] Failed to get offline OVPN exits: %v", err)
+		logger.Info("[ExitRecoveryWorker] Failed to get offline OVPN exits: %v", err)
 	}
 
 	recoveryCount := 0
@@ -154,7 +154,7 @@ func (erw *ExitRecoveryWorker) checkAndRecoverExits() {
 	}
 
 	if recoveryCount > 0 {
-		log.Printf("[ExitRecoveryWorker] Triggered recovery for %d offline exits", recoveryCount)
+		logger.Info("[ExitRecoveryWorker] Triggered recovery for %d offline exits", recoveryCount)
 	}
 }
 
@@ -165,7 +165,7 @@ func (erw *ExitRecoveryWorker) recoverExit(attempt *RecoveryAttempt) {
 	attempt.LastAttempt = time.Now()
 	erw.attemptsMu.Unlock()
 
-	log.Printf("[ExitRecoveryWorker] Attempting recovery for %s %s (attempt %d/%d)",
+	logger.Info("[ExitRecoveryWorker] Attempting recovery for %s %s (attempt %d/%d)",
 		attempt.ExitType, attempt.PeerName, attempt.Attempts, erw.maxRetries)
 
 	var success bool
@@ -181,9 +181,9 @@ func (erw *ExitRecoveryWorker) recoverExit(attempt *RecoveryAttempt) {
 		attempt.Attempts = 0
 		attempt.InCooldown = false
 		erw.attemptsMu.Unlock()
-		log.Printf("[ExitRecoveryWorker] Successfully recovered %s %s", attempt.ExitType, attempt.PeerName)
+		logger.Info("[ExitRecoveryWorker] Successfully recovered %s %s", attempt.ExitType, attempt.PeerName)
 	} else {
-		log.Printf("[ExitRecoveryWorker] Failed to recover %s %s (attempt %d/%d)",
+		logger.Info("[ExitRecoveryWorker] Failed to recover %s %s (attempt %d/%d)",
 			attempt.ExitType, attempt.PeerName, attempt.Attempts, erw.maxRetries)
 	}
 }
@@ -201,7 +201,7 @@ func (erw *ExitRecoveryWorker) recoverWireGuardExit(peerName, namespace string) 
 	// Verify config file exists
 	checkCmd := exec.Command("sudo", "test", "-f", configPath)
 	if checkCmd.Run() != nil {
-		log.Printf("[ExitRecoveryWorker] WireGuard config not found at %s for %s", configPath, peerName)
+		logger.Info("[ExitRecoveryWorker] WireGuard config not found at %s for %s", configPath, peerName)
 		return false
 	}
 
@@ -220,17 +220,17 @@ func (erw *ExitRecoveryWorker) recoverWireGuardExit(peerName, namespace string) 
 	upCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "wg-quick", "up", peerName)
 	output, err := upCmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[ExitRecoveryWorker] wg-quick up failed for %s: %v - %s", peerName, err, string(output))
+		logger.Info("[ExitRecoveryWorker] wg-quick up failed for %s: %v - %s", peerName, err, string(output))
 		return false
 	}
 
-	log.Printf("[ExitRecoveryWorker] Successfully brought up WireGuard interface for %s", peerName)
+	logger.Info("[ExitRecoveryWorker] Successfully brought up WireGuard interface for %s", peerName)
 
 	// Verify connectivity
 	time.Sleep(2 * time.Second)
 	pingCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8")
 	if err := pingCmd.Run(); err != nil {
-		log.Printf("[ExitRecoveryWorker] %s still not connected after restart", peerName)
+		logger.Info("[ExitRecoveryWorker] %s still not connected after restart", peerName)
 		return false
 	}
 
@@ -252,9 +252,9 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 		if pid != "" {
 			killCmd := exec.Command("sudo", "kill", "-9", pid)
 			if err := killCmd.Run(); err != nil {
-				log.Printf("[ExitRecoveryWorker] Failed to kill OpenVPN PID %s for %s: %v", pid, exitName, err)
+				logger.Info("[ExitRecoveryWorker] Failed to kill OpenVPN PID %s for %s: %v", pid, exitName, err)
 			} else {
-				log.Printf("[ExitRecoveryWorker] Killed OpenVPN PID %s for %s", pid, exitName)
+				logger.Info("[ExitRecoveryWorker] Killed OpenVPN PID %s for %s", pid, exitName)
 			}
 		}
 	} else {
@@ -262,7 +262,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 		// This matches only OpenVPN processes using this specific exit's config file
 		killCmd := exec.Command("sudo", "pkill", "-9", "-f", fmt.Sprintf("openvpn.*%s\\.(conf|ovpn)", exitName))
 		_ = killCmd.Run()
-		log.Printf("[ExitRecoveryWorker] No PID file found, used pattern-based kill for %s", exitName)
+		logger.Info("[ExitRecoveryWorker] No PID file found, used pattern-based kill for %s", exitName)
 	}
 
 	time.Sleep(3 * time.Second)
@@ -284,7 +284,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	`, exitName).Scan(&configPath, &serverHostname, &port, &protocol)
 
 	if err != nil {
-		log.Printf("[ExitRecoveryWorker] Failed to get OpenVPN config for %s: %v", exitName, err)
+		logger.Info("[ExitRecoveryWorker] Failed to get OpenVPN config for %s: %v", exitName, err)
 		return false
 	}
 
@@ -315,7 +315,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 
 		if err := startCmd.Run(); err != nil {
 			cancel()
-			log.Printf("[ExitRecoveryWorker] Failed to start OpenVPN for %s with config %s: %v",
+			logger.Info("[ExitRecoveryWorker] Failed to start OpenVPN for %s with config %s: %v",
 				exitName, configPath, err)
 			continue
 		}
@@ -325,7 +325,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	}
 
 	if !startedSuccessfully {
-		log.Printf("[ExitRecoveryWorker] Could not find valid OpenVPN config for %s", exitName)
+		logger.Info("[ExitRecoveryWorker] Could not find valid OpenVPN config for %s", exitName)
 		return false
 	}
 
@@ -336,7 +336,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 	for attempt := 1; attempt <= 3; attempt++ {
 		pingCmd := exec.Command("sudo", "ip", "netns", "exec", namespace, "ping", "-c", "1", "-W", "3", "8.8.8.8")
 		if err := pingCmd.Run(); err == nil {
-			log.Printf("[ExitRecoveryWorker] %s connectivity verified after OpenVPN restart (attempt %d)", exitName, attempt)
+			logger.Info("[ExitRecoveryWorker] %s connectivity verified after OpenVPN restart (attempt %d)", exitName, attempt)
 			return true
 		}
 		if attempt < 3 {
@@ -344,7 +344,7 @@ func (erw *ExitRecoveryWorker) recoverOpenVPNExit(exitName, namespace string) bo
 		}
 	}
 
-	log.Printf("[ExitRecoveryWorker] %s still not connected after OpenVPN restart (3 attempts)", exitName)
+	logger.Info("[ExitRecoveryWorker] %s still not connected after OpenVPN restart (3 attempts)", exitName)
 	return false
 }
 

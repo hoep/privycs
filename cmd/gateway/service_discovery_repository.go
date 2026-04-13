@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"regexp"
 	"strings"
 	"time"
@@ -104,7 +104,7 @@ func (r *ServiceDiscoveryRepository) CreateService(ctx context.Context, svc *Ser
 		return 0, fmt.Errorf("failed to create service: %w", err)
 	}
 
-	log.Printf("INFO: Service created: id=%d name=%q dns=%s network=%s", id, svc.ServiceName, svc.DNSName, svc.NetworkID)
+	logger.Info("Service created: id=%d name=%q dns=%s network=%s", id, svc.ServiceName, svc.DNSName, svc.NetworkID)
 	return id, nil
 }
 
@@ -228,7 +228,7 @@ func (r *ServiceDiscoveryRepository) ListServices(ctx context.Context, networkID
 			&networkName, &networkCIDR,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan service row: %v", err)
+			logger.Error("Failed to scan service row: %v", err)
 			continue
 		}
 
@@ -415,7 +415,7 @@ func (r *ServiceDiscoveryRepository) GetHealthHistory(ctx context.Context, servi
 
 		err := rows.Scan(&e.ID, &e.ServiceID, &e.AgentID, &e.Status, &responseMs, &errMsg, &e.CheckedAt)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan health history row: %v", err)
+			logger.Error("Failed to scan health history row: %v", err)
 			continue
 		}
 

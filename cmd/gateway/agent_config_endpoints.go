@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -31,12 +31,12 @@ func (g *Gateway) handleUpdatePublicEndpoints(w http.ResponseWriter, r *http.Req
 
 	var req UpdateEndpointsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("[ERROR] Failed to decode endpoint update request for agent %s: %v", agentID, err)
+		logger.Error("Failed to decode endpoint update request for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
-	log.Printf("[INFO] Admin updating endpoints for agent %s - IPv4: %s, IPv6: %s, FQDN: %s, Preference: %s, DNS: %s/%s (IPv4), %s/%s (IPv6)",
+	logger.Info("Admin updating endpoints for agent %s - IPv4: %s, IPv6: %s, FQDN: %s, Preference: %s, DNS: %s/%s (IPv4), %s/%s (IPv6)",
 		agentID, req.PublicIPv4, req.PublicIPv6, req.PublicFQDN, req.EndpointPreference,
 		req.DNSIPv4Primary, req.DNSIPv4Secondary, req.DNSIPv6Primary, req.DNSIPv6Secondary)
 
@@ -72,14 +72,14 @@ func (g *Gateway) handleAgentReportPublicEndpoints(w http.ResponseWriter, r *htt
 		var existingConfig map[string]interface{}
 		if json.Unmarshal([]byte(desiredState), &existingConfig) == nil {
 			if managed, ok := existingConfig["managed_by_gateway"].(bool); ok && managed {
-				log.Printf("[WARNING] Agent %s tried to auto-report endpoints, but configuration is managed by gateway - REJECTING", agentID)
+				logger.Warning("Agent %s tried to auto-report endpoints, but configuration is managed by gateway - REJECTING", agentID)
 				respondWithError(w, http.StatusForbidden, "Endpoint configuration is managed by gateway - auto-detection not allowed", nil)
 				return
 			}
 		}
 	}
 
-	log.Printf("[INFO] Agent %s reporting auto-detected public endpoints - IPv4: %s, IPv6: %s, FQDN: %s",
+	logger.Info("Agent %s reporting auto-detected public endpoints - IPv4: %s, IPv6: %s, FQDN: %s",
 		agentID, req.PublicIPv4, req.PublicIPv6, req.PublicFQDN)
 
 	g.updateEndpoints(w, agentID, &req)
@@ -108,7 +108,7 @@ func (g *Gateway) handleGetEndpointConfig(w http.ResponseWriter, r *http.Request
 	}
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to query endpoint config: %v", err)
+		logger.Error("Failed to query endpoint config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query endpoint config", nil)
 		return
 	}
@@ -116,7 +116,7 @@ func (g *Gateway) handleGetEndpointConfig(w http.ResponseWriter, r *http.Request
 	// Return the desired state (which includes managed_by_gateway flag)
 	w.Header().Set("Content-Type", "application/json")
 	if _, err := w.Write([]byte(desiredState)); err != nil {
-		log.Printf("Warning: Failed to write response: %v", err)
+		logger.Warning("Failed to write response: %v", err)
 	}
 }
 
@@ -150,7 +150,7 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 	)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to update public endpoints: %v", err)
+		logger.Error("Failed to update public endpoints: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update public endpoints", nil)
 		return
 	}
@@ -168,7 +168,7 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 		"managed_by_gateway":  true,
 	})
 	if err != nil {
-		log.Printf("[ERROR] Failed to marshal endpoint config: %v", err)
+		logger.Error("Failed to marshal endpoint config: %v", err)
 	}
 
 	_, err = db.ExecContext(context.Background(), `
@@ -182,12 +182,12 @@ func (g *Gateway) updateEndpoints(w http.ResponseWriter, agentID string, req *Up
 		agentID, string(desiredStateJSON),
 	)
 	if err != nil {
-		log.Printf("[ERROR] Failed to insert/update agent_config_modules: %v", err)
+		logger.Error("Failed to insert/update agent_config_modules: %v", err)
 	} else {
-		log.Printf("[INFO] Successfully saved endpoint config to agent_config_modules for agent %s", agentID)
+		logger.Info("Successfully saved endpoint config to agent_config_modules for agent %s", agentID)
 	}
 
-	log.Printf("[INFO] Endpoint configuration updated for agent %s - pushing to agent via WebSocket", agentID)
+	logger.Info("Endpoint configuration updated for agent %s - pushing to agent via WebSocket", agentID)
 
 	// Log system activity event for endpoint configuration change
 	g.logEndpointConfigurationChange(agentID, req)
@@ -252,9 +252,9 @@ func (g *Gateway) logEndpointConfigurationChange(agentID string, req *UpdateEndp
 	)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to log endpoint configuration change: %v", err)
+		logger.Error("Failed to log endpoint configuration change: %v", err)
 	} else {
-		log.Printf("[INFO] Logged endpoint configuration change for agent %s", agentID)
+		logger.Info("Logged endpoint configuration change for agent %s", agentID)
 	}
 }
 
@@ -265,7 +265,7 @@ func (g *Gateway) pushEndpointConfigToAgent(agentID string, req *UpdateEndpoints
 	g.agentsMutex.RUnlock()
 
 	if !exists || agent == nil {
-		log.Printf("[WARNING] Agent %s not connected - config will be applied on next connect", agentID)
+		logger.Warning("Agent %s not connected - config will be applied on next connect", agentID)
 		return
 	}
 
@@ -289,9 +289,9 @@ func (g *Gateway) pushEndpointConfigToAgent(agentID string, req *UpdateEndpoints
 	}
 
 	if err := agent.SendCommand(configUpdate); err != nil {
-		log.Printf("[ERROR] Failed to send config update to agent %s: %v", agentID, err)
+		logger.Error("Failed to send config update to agent %s: %v", agentID, err)
 	} else {
-		log.Printf("[INFO] Config update successfully pushed to agent %s via WebSocket", agentID)
+		logger.Info("Config update successfully pushed to agent %s via WebSocket", agentID)
 	}
 }
 
@@ -300,7 +300,7 @@ func (g *Gateway) handleTriggerIPDetection(w http.ResponseWriter, r *http.Reques
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	log.Printf("[INFO] Triggering IP detection for agent %s", agentID)
+	logger.Info("Triggering IP detection for agent %s", agentID)
 
 	// Send WebSocket command to agent to trigger IP detection
 	err := g.SendCommandToAgent(agentID, map[string]interface{}{
@@ -309,7 +309,7 @@ func (g *Gateway) handleTriggerIPDetection(w http.ResponseWriter, r *http.Reques
 	})
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to trigger IP detection for agent %s: %v", agentID, err)
+		logger.Error("Failed to trigger IP detection for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": false,
@@ -318,7 +318,7 @@ func (g *Gateway) handleTriggerIPDetection(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	log.Printf("[SUCCESS] IP detection triggered for agent %s", agentID)
+	logger.Info("[SUCCESS] IP detection triggered for agent %s", agentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{

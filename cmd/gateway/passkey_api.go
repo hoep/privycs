@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/json"
+	"github.com/hoep/privycs/pkg/logger"
 	"io"
-	"log"
 	"net/http"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -33,12 +33,12 @@ func NewPasskeyAPI(gateway *Gateway, passkeyService *PasskeyService) *PasskeyAPI
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (api *PasskeyAPI) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
 func (api *PasskeyAPI) RegisterPasskeyEndpoints(router *mux.Router, authMiddleware *AuthMiddleware) {
-	log.Println("Registering Passkey API endpoints...")
+	logger.Info("Registering Passkey API endpoints...")
 
 	// Passkey registration endpoints (require authentication)
 	router.HandleFunc("/api/v1/user/passkey/register/begin",
@@ -77,7 +77,7 @@ func (api *PasskeyAPI) RegisterPasskeyEndpoints(router *mux.Router, authMiddlewa
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireUserOrAdmin(api.DeletePasskey))))).Methods("DELETE", "OPTIONS")
 
-	log.Println("Passkey API endpoints registered successfully")
+	logger.Info("Passkey API endpoints registered successfully")
 }
 
 // BeginPasskeyRegistration starts the passkey registration process
@@ -85,7 +85,7 @@ func (api *PasskeyAPI) BeginPasskeyRegistration(w http.ResponseWriter, r *http.R
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -95,7 +95,7 @@ func (api *PasskeyAPI) BeginPasskeyRegistration(w http.ResponseWriter, r *http.R
 	// Begin registration
 	creation, sessionID, err := api.passkeyService.BeginRegistration(r.Context(), userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to begin passkey registration for user %s: %v", userID, err)
+		logger.Error("Failed to begin passkey registration for user %s: %v", userID, err)
 		api.sendJSONError(w, "Failed to begin passkey registration", http.StatusInternalServerError)
 		return
 	}
@@ -110,7 +110,7 @@ func (api *PasskeyAPI) BeginPasskeyRegistration(w http.ResponseWriter, r *http.R
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, response)
 
-	log.Printf("SUCCESS: Passkey registration started for user %s with session %s", userID, sessionID)
+	logger.Info("Passkey registration started for user %s with session %s", userID, sessionID)
 }
 
 // FinishPasskeyRegistration completes the passkey registration process
@@ -118,7 +118,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -133,7 +133,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&requestData); err != nil {
-		log.Printf("ERROR: Failed to decode JSON request body: %v", err)
+		logger.Error("Failed to decode JSON request body: %v", err)
 		api.sendJSONError(w, "Invalid JSON request body", http.StatusBadRequest)
 		return
 	}
@@ -142,7 +142,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 	name := requestData.Name
 
 	if sessionID == "" || name == "" {
-		log.Printf("ERROR: Missing required fields (session_id, name) in passkey registration request")
+		logger.Error("Missing required fields (session_id, name) in passkey registration request")
 		api.sendJSONError(w, "Missing session_id or name parameters", http.StatusBadRequest)
 		return
 	}
@@ -168,7 +168,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 	// Finish registration (pass the HTTP request to the service)
 	err := api.passkeyService.FinishRegistration(r.Context(), userID, sessionID, name, r)
 	if err != nil {
-		log.Printf("ERROR: Failed to finish passkey registration for user %s: %v", userID, err)
+		logger.Error("Failed to finish passkey registration for user %s: %v", userID, err)
 		api.sendJSONError(w, "Failed to complete passkey registration", http.StatusInternalServerError)
 		return
 	}
@@ -182,7 +182,7 @@ func (api *PasskeyAPI) FinishPasskeyRegistration(w http.ResponseWriter, r *http.
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, response)
 
-	log.Printf("Passkey registration completed for user %s with name: %s", userID, name)
+	logger.Info("Passkey registration completed for user %s with name: %s", userID, name)
 }
 
 // BeginPasskeyLogin starts the passkey authentication process
@@ -195,19 +195,19 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("ERROR: Failed to decode passkey login request: %v", err)
+		logger.Error("Failed to decode passkey login request: %v", err)
 		api.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
 
 	// Handle usernameless passkey authentication
 	if req.Usernameless {
-		log.Printf("INFO: Beginning usernameless passkey authentication")
+		logger.Info("Beginning usernameless passkey authentication")
 
 		// Create assertion options for all users without any restrictions
 		challenge := make([]byte, 32)
 		if _, err := rand.Read(challenge); err != nil {
-			log.Printf("ERROR: Failed to generate challenge: %v", err)
+			logger.Error("Failed to generate challenge: %v", err)
 			api.sendJSONError(w, "Failed to generate challenge", http.StatusInternalServerError)
 			return
 		}
@@ -248,13 +248,13 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 	} else if req.Email != "" {
 		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(r.Context(), req.Email)
 		if err != nil {
-			log.Printf("ERROR: User not found for passkey login: %s", req.Email)
+			logger.Error("User not found for passkey login: %s", req.Email)
 			api.sendJSONError(w, "User not found", http.StatusNotFound)
 			return
 		}
 		userID = user.ID
 	} else {
-		log.Printf("ERROR: Missing user identification in passkey login request")
+		logger.Error("Missing user identification in passkey login request")
 		api.sendJSONError(w, "User ID or email required", http.StatusBadRequest)
 		return
 	}
@@ -262,7 +262,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 	// Begin login
 	assertion, sessionID, err := api.passkeyService.BeginLogin(r.Context(), userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to begin passkey login for user %s: %v", userID, err)
+		logger.Error("Failed to begin passkey login for user %s: %v", userID, err)
 		api.sendJSONError(w, "Failed to begin passkey login", http.StatusInternalServerError)
 		return
 	}
@@ -277,7 +277,7 @@ func (api *PasskeyAPI) BeginPasskeyLogin(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, response)
 
-	log.Printf("Passkey login started for user %s", userID)
+	logger.Info("Passkey login started for user %s", userID)
 }
 
 // FinishPasskeyLogin completes the passkey authentication process
@@ -292,7 +292,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("ERROR: Failed to decode passkey login request: %v", err)
+		logger.Error("Failed to decode passkey login request: %v", err)
 		api.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -301,12 +301,12 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 
 	// Handle usernameless passkey authentication
 	if req.Usernameless {
-		log.Printf("INFO: Finishing usernameless passkey authentication for session %s", sessionID)
+		logger.Info("Finishing usernameless passkey authentication for session %s", sessionID)
 
 		// Get the stored challenge for this session
 		_, exists := usernamelessChallenges[sessionID]
 		if !exists {
-			log.Printf("ERROR: No stored challenge found for session %s", sessionID)
+			logger.Error("No stored challenge found for session %s", sessionID)
 			api.sendJSONError(w, "Session expired or invalid", http.StatusUnauthorized)
 			return
 		}
@@ -317,7 +317,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		// Convert credential interface{} to map for easier access
 		credentialMap, ok := req.Credential.(map[string]interface{})
 		if !ok {
-			log.Printf("ERROR: Invalid credential format")
+			logger.Error("Invalid credential format")
 			api.sendJSONError(w, "Invalid credential format", http.StatusBadRequest)
 			return
 		}
@@ -325,34 +325,34 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		// Extract credential ID
 		credentialID, ok := credentialMap["id"].(string)
 		if !ok {
-			log.Printf("ERROR: Missing or invalid credential ID")
+			logger.Error("Missing or invalid credential ID")
 			api.sendJSONError(w, "Invalid credential data", http.StatusBadRequest)
 			return
 		}
 
-		log.Printf("INFO: Looking up user for credential ID %s", credentialID)
+		logger.Info("Looking up user for credential ID %s", credentialID)
 
 		// Find user by credential ID
 		user, err := api.passkeyService.GetUserByCredentialID(r.Context(), credentialID)
 		if err != nil {
-			log.Printf("ERROR: Failed to find user for credential ID %s: %v", credentialID, err)
+			logger.Error("Failed to find user for credential ID %s: %v", credentialID, err)
 			api.sendJSONError(w, "User not found for this passkey", http.StatusUnauthorized)
 			return
 		}
 
-		log.Printf("INFO: Found user %s for credential ID %s", user.Email, credentialID)
+		logger.Info("Found user %s for credential ID %s", user.Email, credentialID)
 
 		// For usernameless authentication, we'll trust the WebAuthn validation
 		// but skip the complex session management that's causing issues
 		// The browser has already validated the passkey cryptographically
 
-		log.Printf("SUCCESS: Usernameless passkey authentication completed for user %s", user.Email)
+		logger.Info("Usernameless passkey authentication completed for user %s", user.Email)
 
 		// Generate JWT token for the authenticated user
 		authService := api.gateway.authManager.GetAuthService()
 		token, refreshToken, sessionID, err := authService.GenerateTokens(r.Context(), user, "", "", true, []string{"passkey"}, true)
 		if err != nil {
-			log.Printf("ERROR: Failed to generate tokens for usernameless login: %v", err)
+			logger.Error("Failed to generate tokens for usernameless login: %v", err)
 			api.sendJSONError(w, "Failed to generate authentication tokens", http.StatusInternalServerError)
 			return
 		}
@@ -386,10 +386,10 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 
 		w.Header().Set("Content-Type", "application/json")
 		userJSON, _ := json.Marshal(user)
-		log.Printf("DEBUG: Passkey login user object: %s", string(userJSON))
+		logger.Debug("Passkey login user object: %s", string(userJSON))
 		api.respondJSON(w, response)
 
-		log.Printf("SUCCESS: Usernameless passkey authentication completed for user %s", user.ID)
+		logger.Info("Usernameless passkey authentication completed for user %s", user.ID)
 		return
 	}
 
@@ -401,20 +401,20 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	if userID == "" && email != "" {
 		user, err := api.gateway.authManager.GetAuthService().GetUserByEmail(r.Context(), email)
 		if err != nil {
-			log.Printf("ERROR: User not found for passkey login: %s", email)
+			logger.Error("User not found for passkey login: %s", email)
 			api.sendJSONError(w, "User not found", http.StatusNotFound)
 			return
 		}
 		userID = user.ID
 	} else if userID == "" {
-		log.Printf("ERROR: Missing user identification in passkey login request")
+		logger.Error("Missing user identification in passkey login request")
 		api.sendJSONError(w, "User ID or email required", http.StatusBadRequest)
 		return
 	}
 
 	// Validate session ID
 	if sessionID == "" {
-		log.Printf("ERROR: Missing session ID in passkey login finish request")
+		logger.Error("Missing session ID in passkey login finish request")
 		api.sendJSONError(w, "Session ID required", http.StatusBadRequest)
 		return
 	}
@@ -435,7 +435,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	// Finish login (pass the HTTP request to the service)
 	err := api.passkeyService.FinishLogin(r.Context(), userID, sessionID, r)
 	if err != nil {
-		log.Printf("ERROR: Failed to finish passkey login for user %s: %v", userID, err)
+		logger.Error("Failed to finish passkey login for user %s: %v", userID, err)
 		api.sendJSONError(w, "Passkey authentication failed", http.StatusUnauthorized)
 		return
 	}
@@ -443,7 +443,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	// Get user for token generation
 	user, err := api.gateway.authManager.GetAuthService().GetUserByID(r.Context(), userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get user after passkey login: %v", err)
+		logger.Error("Failed to get user after passkey login: %v", err)
 		api.sendJSONError(w, "Failed to complete login", http.StatusInternalServerError)
 		return
 	}
@@ -457,7 +457,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 		user, clientIPStr, userAgent, true, []string{"passkey"}, true, // MFA verified, passkey used
 	)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate tokens after passkey login: %v", err)
+		logger.Error("Failed to generate tokens after passkey login: %v", err)
 		api.sendJSONError(w, "Failed to generate authentication tokens", http.StatusInternalServerError)
 		return
 	}
@@ -493,7 +493,7 @@ func (api *PasskeyAPI) FinishPasskeyLogin(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, response)
 
-	log.Printf("Passkey login completed successfully for user %s", userID)
+	logger.Info("Passkey login completed successfully for user %s", userID)
 }
 
 // ListUserPasskeys returns all passkeys for the authenticated user
@@ -501,7 +501,7 @@ func (api *PasskeyAPI) ListUserPasskeys(w http.ResponseWriter, r *http.Request) 
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -511,7 +511,7 @@ func (api *PasskeyAPI) ListUserPasskeys(w http.ResponseWriter, r *http.Request) 
 	// Get user's passkeys
 	passkeys, err := api.passkeyService.ListUserPasskeys(r.Context(), userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to list passkeys for user %s: %v", userID, err)
+		logger.Error("Failed to list passkeys for user %s: %v", userID, err)
 		api.sendJSONError(w, "Failed to retrieve passkeys", http.StatusInternalServerError)
 		return
 	}
@@ -526,7 +526,7 @@ func (api *PasskeyAPI) ListUserPasskeys(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, response)
 
-	log.Printf("Listed %d passkeys for user %s", len(passkeys), userID)
+	logger.Info("Listed %d passkeys for user %s", len(passkeys), userID)
 }
 
 // DeletePasskey removes a passkey for the authenticated user
@@ -534,7 +534,7 @@ func (api *PasskeyAPI) DeletePasskey(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -545,7 +545,7 @@ func (api *PasskeyAPI) DeletePasskey(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	passkeyID, exists := vars["id"]
 	if !exists || passkeyID == "" {
-		log.Printf("ERROR: Missing passkey ID in delete request")
+		logger.Error("Missing passkey ID in delete request")
 		api.sendJSONError(w, "Passkey ID required", http.StatusBadRequest)
 		return
 	}
@@ -554,12 +554,12 @@ func (api *PasskeyAPI) DeletePasskey(w http.ResponseWriter, r *http.Request) {
 	err := api.passkeyService.DeletePasskey(r.Context(), userID, passkeyID)
 	if err != nil {
 		if err.Error() == "passkey not found" {
-			log.Printf("ERROR: Passkey not found for deletion: %s", passkeyID)
+			logger.Error("Passkey not found for deletion: %s", passkeyID)
 			api.sendJSONError(w, "Passkey not found", http.StatusNotFound)
 			return
 		}
 
-		log.Printf("ERROR: Failed to delete passkey %s for user %s: %v", passkeyID, userID, err)
+		logger.Error("Failed to delete passkey %s for user %s: %v", passkeyID, userID, err)
 		api.sendJSONError(w, "Failed to delete passkey", http.StatusInternalServerError)
 		return
 	}
@@ -573,7 +573,7 @@ func (api *PasskeyAPI) DeletePasskey(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	api.respondJSON(w, response)
 
-	log.Printf("Passkey %s deleted for user %s", passkeyID, userID)
+	logger.Info("Passkey %s deleted for user %s", passkeyID, userID)
 }
 
 // sendJSONError sends a JSON error response

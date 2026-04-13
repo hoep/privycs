@@ -7,7 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 
@@ -339,7 +339,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 				continue
 			}
 			result.Created++
-			log.Printf("[LDAP] Created user: %s (role=%s, dn=%s)", email, role, lu.DN)
+			logger.Info("[LDAP] Created user: %s (role=%s, dn=%s)", email, role, lu.DN)
 
 		} else if err != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("failed to query user %s: %v", email, err))
@@ -377,7 +377,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 				continue
 			}
 			result.Updated++
-			log.Printf("[LDAP] Added LDAP auth to existing user: %s (dn=%s)", email, lu.DN)
+			logger.Info("[LDAP] Added LDAP auth to existing user: %s (dn=%s)", email, lu.DN)
 		}
 	}
 
@@ -403,18 +403,18 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 
 		res, err := db.ExecContext(ctx, query, args...)
 		if err != nil {
-			log.Printf("[LDAP] Warning: Failed to deactivate removed LDAP users: %v", err)
+			logger.Info("[LDAP] Warning: Failed to deactivate removed LDAP users: %v", err)
 		} else {
 			if rows, _ := res.RowsAffected(); rows > 0 {
 				result.Deactivated = int(rows)
-				log.Printf("[LDAP] Deactivated %d LDAP users no longer in directory", rows)
+				logger.Info("[LDAP] Deactivated %d LDAP users no longer in directory", rows)
 			}
 		}
 	} else {
 		// No users found at all -- deactivate all LDAP users
 		res, err := db.ExecContext(ctx, `UPDATE users SET is_active = false, updated_at = NOW() WHERE ldap_source = true AND is_active = true`)
 		if err != nil {
-			log.Printf("[LDAP] Warning: Failed to deactivate all LDAP users: %v", err)
+			logger.Info("[LDAP] Warning: Failed to deactivate all LDAP users: %v", err)
 		} else {
 			if rows, _ := res.RowsAffected(); rows > 0 {
 				result.Deactivated = int(rows)
@@ -431,7 +431,7 @@ func syncUsers(ctx context.Context, g *Gateway) (*LDAPSyncResult, error) {
 	}
 	updateSyncStatus(ctx, db, resultSummary, syncError)
 
-	log.Printf("[LDAP] Sync completed: %s", resultSummary)
+	logger.Info("[LDAP] Sync completed: %s", resultSummary)
 	return result, nil
 }
 
@@ -542,7 +542,7 @@ func authenticateViaLDAP(ctx context.Context, g *Gateway, email, password string
 func runScheduledLDAPSync(g *Gateway) {
 	config, err := loadLDAPConfig(context.Background(), g)
 	if err != nil {
-		log.Printf("[LDAP] Failed to load config for scheduled sync: %v", err)
+		logger.Info("[LDAP] Failed to load config for scheduled sync: %v", err)
 		return
 	}
 
@@ -558,12 +558,12 @@ func runScheduledLDAPSync(g *Gateway) {
 		}
 	}
 
-	log.Println("[LDAP] Starting scheduled LDAP sync")
+	logger.Info("[LDAP] Starting scheduled LDAP sync")
 	result, err := syncUsers(context.Background(), g)
 	if err != nil {
-		log.Printf("[LDAP] Scheduled sync failed: %v", err)
+		logger.Info("[LDAP] Scheduled sync failed: %v", err)
 		return
 	}
-	log.Printf("[LDAP] Scheduled sync completed: created=%d, updated=%d, deactivated=%d",
+	logger.Info("[LDAP] Scheduled sync completed: created=%d, updated=%d, deactivated=%d",
 		result.Created, result.Updated, result.Deactivated)
 }

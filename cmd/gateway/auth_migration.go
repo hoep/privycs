@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // AuthMigration handles database schema migration for authentication system
@@ -18,7 +18,7 @@ func NewAuthMigration(getDB func() *sql.DB) *AuthMigration {
 
 // RunMigration executes all authentication-related database migrations
 func (m *AuthMigration) RunMigration() error {
-	log.Println("Starting authentication system database migration")
+	logger.Info("Starting authentication system database migration")
 
 	migrations := []struct {
 		name string
@@ -327,17 +327,17 @@ func (m *AuthMigration) RunMigration() error {
 
 	// Execute each migration
 	for _, migration := range migrations {
-		log.Printf("Executing migration: %s", migration.name)
+		logger.Info("Executing migration: %s", migration.name)
 
 		if _, err := m.getDB().ExecContext(context.Background(), migration.sql); err != nil {
-			log.Printf("Failed to execute migration %s: %v", migration.name, err)
+			logger.Info("Failed to execute migration %s: %v", migration.name, err)
 			return err
 		}
 
-		log.Printf("Successfully completed migration: %s", migration.name)
+		logger.Info("Successfully completed migration: %s", migration.name)
 	}
 
-	log.Println("Authentication system database migration completed successfully")
+	logger.Info("Authentication system database migration completed successfully")
 	return nil
 }
 
@@ -384,13 +384,13 @@ func (m *AuthMigration) CheckMigrationStatus() error {
 	for _, check := range checks {
 		rows, err := m.getDB().QueryContext(context.Background(), check.query)
 		if err != nil {
-			log.Printf("Migration check failed for %s: %v", check.name, err)
+			logger.Info("Migration check failed for %s: %v", check.name, err)
 			return err
 		}
 		_ = rows.Close() // CRITICAL: Close rows to prevent deadlock
-		log.Printf("Migration check passed: %s", check.name)
+		logger.Info("Migration check passed: %s", check.name)
 	}
 
-	log.Println("All migration status checks passed")
+	logger.Info("All migration status checks passed")
 	return nil
 }

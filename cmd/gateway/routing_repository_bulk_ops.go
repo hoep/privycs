@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 )
@@ -25,7 +25,7 @@ func (r *RoutingRepository) BulkAssignRouteToAgents(ctx context.Context, templat
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 
@@ -51,7 +51,7 @@ func (r *RoutingRepository) BulkAssignRouteToAgents(ctx context.Context, templat
 		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Bulk assigned route template %s to %d agents", templateID, successCount)
+	logger.Info("[RoutingRepository] Bulk assigned route template %s to %d agents", templateID, successCount)
 	return nil
 }
 
@@ -68,7 +68,7 @@ func (r *RoutingRepository) BulkRemoveRouteFromAgents(ctx context.Context, templ
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 
@@ -95,7 +95,7 @@ func (r *RoutingRepository) BulkRemoveRouteFromAgents(ctx context.Context, templ
 		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Bulk removed route template %s from %d agents", templateID, successCount)
+	logger.Info("[RoutingRepository] Bulk removed route template %s from %d agents", templateID, successCount)
 	return nil
 }
 
@@ -160,6 +160,6 @@ func (r *RoutingRepository) GetRoutingStatistics(ctx context.Context) (map[strin
 	}
 	stats["agents_with_routes_count"] = agentWithRoutesCount
 
-	log.Printf("[RoutingRepository] Retrieved routing statistics")
+	logger.Info("[RoutingRepository] Retrieved routing statistics")
 	return stats, nil
 }

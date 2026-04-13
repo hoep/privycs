@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -29,7 +29,7 @@ func (g *Gateway) broadcastServerCount() {
 		query := `SELECT COUNT(*) FROM agent_configurations WHERE status = 'active'`
 		err := g.dbManager.GetDB().QueryRowContext(context.Background(), query).Scan(&totalCount)
 		if err != nil {
-			log.Printf("[ERROR] Failed to query total server count: %v", err)
+			logger.Error("Failed to query total server count: %v", err)
 			// Fallback to connected count only
 			totalCount = connectedCount
 		}
@@ -50,5 +50,5 @@ func (g *Gateway) broadcastServerCount() {
 	}
 
 	g.BroadcastToFrontendClients(message)
-	log.Printf("[DEBUG] Broadcast server_count_update: %d connected, %d total", connectedCount, totalCount)
+	logger.Debug("Broadcast server_count_update: %d connected, %d total", connectedCount, totalCount)
 }

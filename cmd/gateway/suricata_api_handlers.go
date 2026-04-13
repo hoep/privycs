@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -77,7 +77,7 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Audit log: Status query initiated
-	log.Printf("INFO: [Suricata API] Status query initiated - AgentID: %s, RequestID: %s",
+	logger.Info("[Suricata API] Status query initiated - AgentID: %s, RequestID: %s",
 		agentID, requestID)
 
 	// Query repository for Suricata status and config
@@ -95,7 +95,7 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 			ServiceRunning: false,
 			Version:        "",
 		}
-		log.Printf("WARN: [Suricata API] No status found for agent %s, using defaults", agentID)
+		logger.Warning("[Suricata API] No status found for agent %s, using defaults", agentID)
 	}
 
 	// Get configuration from database
@@ -118,7 +118,7 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 			"respect_crowdsec_whitelist": config.RespectCrowdSecWhitelist,
 		}
 	} else {
-		log.Printf("WARN: [Suricata API] No config found for agent %s: %v", agentID, err)
+		logger.Warning("[Suricata API] No config found for agent %s: %v", agentID, err)
 	}
 
 	// Query alert count statistics from repository (last 24h)
@@ -170,7 +170,7 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 
 	// Log performance metric
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Status query completed - AgentID: %s, Duration: %dms, Alerts: C:%d H:%d M:%d L:%d",
+	logger.Info("[Suricata API] Status query completed - AgentID: %s, Duration: %dms, Alerts: C:%d H:%d M:%d L:%d",
 		agentID, elapsed.Milliseconds(), alertsCritical, alertsHigh, alertsMedium, alertsLow)
 
 	// Determine home_net source: prefer config over status
@@ -209,11 +209,11 @@ func (g *Gateway) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to encode response: %v", err)
+		logger.Error("[Suricata API] Failed to encode response: %v", err)
 	}
 
 	// Audit log: Success
-	log.Printf("AUDIT: [Suricata API] Status query SUCCESS - AgentID: %s, RequestID: %s",
+	logger.Info("AUDIT: [Suricata API] Status query SUCCESS - AgentID: %s, RequestID: %s",
 		agentID, requestID)
 }
 
@@ -278,7 +278,7 @@ func (g *Gateway) HandleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Audit log: Install initiated
-	log.Printf("AUDIT: [Suricata API] Install initiated - User: %s, AgentID: %s, Interface: %s, HomeNet: %s",
+	logger.Info("AUDIT: [Suricata API] Install initiated - User: %s, AgentID: %s, Interface: %s, HomeNet: %s",
 		claims.Email, req.AgentID, req.Interface, req.HomeNet)
 
 	// Check if agent is connected
@@ -287,7 +287,7 @@ func (g *Gateway) HandleInstall(w http.ResponseWriter, r *http.Request) {
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		log.Printf("ERROR: [Suricata API] Agent not connected - AgentID: %s", req.AgentID)
+		logger.Error("[Suricata API] Agent not connected - AgentID: %s", req.AgentID)
 		g.sendErrorResponse(w, requestID, http.StatusNotFound,
 			"AGENT_OFFLINE", "Target agent is not connected", req.AgentID)
 		return
@@ -309,7 +309,7 @@ func (g *Gateway) HandleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := agent.SendMessage(wsMessage); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to send install command - AgentID: %s, Error: %v",
+		logger.Error("[Suricata API] Failed to send install command - AgentID: %s, Error: %v",
 			req.AgentID, err)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send install command to agent", err.Error())
@@ -321,7 +321,7 @@ func (g *Gateway) HandleInstall(w http.ResponseWriter, r *http.Request) {
 
 	// Log performance metric
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Install command sent - AgentID: %s, SessionID: %s, Duration: %dms",
+	logger.Info("[Suricata API] Install command sent - AgentID: %s, SessionID: %s, Duration: %dms",
 		req.AgentID, sessionID, elapsed.Milliseconds())
 
 	// Send success response with session ID (wrapped for consistency)
@@ -337,10 +337,10 @@ func (g *Gateway) HandleInstall(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to encode response: %v", err)
+		logger.Error("[Suricata API] Failed to encode response: %v", err)
 	}
 
 	// Audit log: Success
-	log.Printf("AUDIT: [Suricata API] Install command SUCCESS - User: %s, AgentID: %s, SessionID: %s",
+	logger.Info("AUDIT: [Suricata API] Install command SUCCESS - User: %s, AgentID: %s, SessionID: %s",
 		claims.Email, req.AgentID, sessionID)
 }

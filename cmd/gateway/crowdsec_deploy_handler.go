@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -39,14 +39,14 @@ func (g *Gateway) handleCrowdSecInstallProgress(agent *AgentConnection, msg Gate
 	}
 
 	if !validSteps[step] {
-		log.Printf("[ERROR] Invalid CrowdSec install step from agent %s: %s", agentID, step)
+		logger.Error("Invalid CrowdSec install step from agent %s: %s", agentID, step)
 		return
 	}
 
 	if status == "error" {
-		log.Printf("[ERROR] CrowdSec installation failed on agent %s at step %s: %s", agentID, step, errorMsg)
+		logger.Error("CrowdSec installation failed on agent %s at step %s: %s", agentID, step, errorMsg)
 	} else {
-		log.Printf("[PROGRESS] CrowdSec installation on agent %s: step=%s, progress=%d%%, status=%s",
+		logger.Info("[PROGRESS] CrowdSec installation on agent %s: step=%s, progress=%d%%, status=%s",
 			agentID, step, int(progress), status)
 	}
 
@@ -64,7 +64,7 @@ func (g *Gateway) handleCrowdSecInstallProgress(agent *AgentConnection, msg Gate
 
 	if g.crowdsecSessionManager != nil {
 		if err := g.crowdsecSessionManager.BroadcastToAgentSession(agentID, progressMessage); err != nil {
-			log.Printf("[ERROR] Failed to broadcast CrowdSec progress to session: %v", err)
+			logger.Error("Failed to broadcast CrowdSec progress to session: %v", err)
 		}
 	}
 }
@@ -81,7 +81,7 @@ func (g *Gateway) RegisterCrowdSecDeployRoutes(router *mux.Router, authMiddlewar
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(g.handleCrowdSecInstallStream)))).Methods("GET", "OPTIONS")
 
-	log.Println("CrowdSec deployment streaming endpoints registered")
+	logger.Info("CrowdSec deployment streaming endpoints registered")
 }
 
 // handleCrowdSecDeployWithSession starts a CrowdSec deployment and returns a session ID for progress streaming
@@ -140,7 +140,7 @@ func (g *Gateway) handleCrowdSecDeployWithSession(w http.ResponseWriter, r *http
 		return
 	}
 
-	log.Printf("[CrowdSec Deploy] Initiated deployment for agent %s, session %s", req.AgentID, sessionID)
+	logger.Info("[CrowdSec Deploy] Initiated deployment for agent %s, session %s", req.AgentID, sessionID)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
@@ -180,12 +180,12 @@ func (g *Gateway) handleCrowdSecInstallStream(w http.ResponseWriter, r *http.Req
 
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("[CrowdSec Stream] Failed to upgrade WebSocket: %v", err)
+		logger.Info("[CrowdSec Stream] Failed to upgrade WebSocket: %v", err)
 		return
 	}
 	defer conn.Close()
 
-	log.Printf("[CrowdSec Stream] Client connected for session %s", sessionID)
+	logger.Info("[CrowdSec Stream] Client connected for session %s", sessionID)
 
 	// Register session
 	if g.crowdsecSessionManager != nil {
@@ -204,7 +204,7 @@ func (g *Gateway) handleCrowdSecInstallStream(w http.ResponseWriter, r *http.Req
 	for {
 		_, _, err := conn.ReadMessage()
 		if err != nil {
-			log.Printf("[CrowdSec Stream] Client disconnected for session %s: %v", sessionID, err)
+			logger.Info("[CrowdSec Stream] Client disconnected for session %s: %v", sessionID, err)
 			break
 		}
 	}

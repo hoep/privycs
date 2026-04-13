@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -54,7 +54,7 @@ func (g *Gateway) handleListServices(w http.ResponseWriter, r *http.Request) {
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	services, err := repo.ListServices(ctx, networkID, healthStatus, search)
 	if err != nil {
-		log.Printf("ERROR: Failed to list services: %v", err)
+		logger.Error("Failed to list services: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list services", nil)
 		return
 	}
@@ -123,7 +123,7 @@ func (g *Gateway) handleCreateService(w http.ResponseWriter, r *http.Request) {
 
 	id, err := repo.CreateService(ctx, svc)
 	if err != nil {
-		log.Printf("ERROR: Failed to create service: %v", err)
+		logger.Error("Failed to create service: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create service", err)
 		return
 	}
@@ -205,7 +205,7 @@ func (g *Gateway) handleUpdateService(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := repo.UpdateService(ctx, id, svc); err != nil {
-		log.Printf("ERROR: Failed to update service %d: %v", id, err)
+		logger.Error("Failed to update service %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update service", err)
 		return
 	}
@@ -260,7 +260,7 @@ func (g *Gateway) handleServiceDashboard(w http.ResponseWriter, r *http.Request)
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	stats, err := repo.GetDashboardStats(ctx)
 	if err != nil {
-		log.Printf("ERROR: Failed to get service dashboard stats: %v", err)
+		logger.Error("Failed to get service dashboard stats: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get dashboard stats", nil)
 		return
 	}
@@ -319,7 +319,7 @@ func (g *Gateway) handleServiceHealthHistory(w http.ResponseWriter, r *http.Requ
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	history, err := repo.GetHealthHistory(ctx, id, limit)
 	if err != nil {
-		log.Printf("ERROR: Failed to get health history for service %d: %v", id, err)
+		logger.Error("Failed to get health history for service %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get health history", nil)
 		return
 	}
@@ -342,7 +342,7 @@ func (g *Gateway) handleNetworkServices(w http.ResponseWriter, r *http.Request) 
 	repo := NewServiceDiscoveryRepository(g.dbManager.GetDB())
 	services, err := repo.GetServicesByNetwork(ctx, networkID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get services for network %s: %v", networkID, err)
+		logger.Error("Failed to get services for network %s: %v", networkID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get network services", nil)
 		return
 	}

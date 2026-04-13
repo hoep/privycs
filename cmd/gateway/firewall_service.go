@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os/exec"
 	"strings"
 	"time"
@@ -452,7 +452,7 @@ func (r *FirewallRulesCacheRepository) ListUserRules(ctx context.Context, userID
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -530,7 +530,7 @@ func (r *FirewallRulesCacheRepository) ListAllRules(ctx context.Context) ([]Fire
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -575,7 +575,7 @@ func (s *FirewallService) SyncAllUsers(ctx context.Context, interfaceID int) err
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"math"
 
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -52,14 +52,14 @@ func (ps *PasskeyService) GetUserCredentials(ctx context.Context, userID string)
 
 		err := rows.Scan(&credentialID, &publicKey, &aaguidStr, &signCount)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan passkey credential: %v", err)
+			logger.Error("Failed to scan passkey credential: %v", err)
 			continue
 		}
 
 		// Decode credential ID from base64
 		credID, err := base64.URLEncoding.DecodeString(credentialID)
 		if err != nil {
-			log.Printf("ERROR: Failed to decode credential ID: %v", err)
+			logger.Error("Failed to decode credential ID: %v", err)
 			continue
 		}
 
@@ -74,7 +74,7 @@ func (ps *PasskeyService) GetUserCredentials(ctx context.Context, userID string)
 		// Safe conversion of sign count with validation
 		signCountUint32, err := safeInt64ToUint32(signCount)
 		if err != nil {
-			log.Printf("ERROR: Invalid sign count for credential: %v", err)
+			logger.Error("Invalid sign count for credential: %v", err)
 			continue
 		}
 

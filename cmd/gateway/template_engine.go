@@ -6,7 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	texttemplate "text/template"
 	"time"
 
@@ -72,13 +72,13 @@ func (s *EmailService) GetEmailTemplates(ctx context.Context, category string) (
 
 		// Parse JSON arrays
 		if err := json.Unmarshal([]byte(requiredVariablesJSON), &template.RequiredVariables); err != nil {
-			log.Printf("Warning: failed to parse required variables for template %s: %v", template.ID, err)
+			logger.Warning("failed to parse required variables for template %s: %v", template.ID, err)
 			template.RequiredVariables = []string{}
 		}
 
 		if optionalVariablesJSON.Valid {
 			if err := json.Unmarshal([]byte(optionalVariablesJSON.String), &template.OptionalVariables); err != nil {
-				log.Printf("Warning: failed to parse optional variables for template %s: %v", template.ID, err)
+				logger.Warning("failed to parse optional variables for template %s: %v", template.ID, err)
 			}
 		}
 

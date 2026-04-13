@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 
@@ -63,14 +63,14 @@ func (g *Gateway) HandleListUnifiedExitPoints(w http.ResponseWriter, r *http.Req
 	// Query repository
 	result, err := g.unifiedVPNRepo.ListExitPoints(ctx, filter)
 	if err != nil {
-		log.Printf("[ERROR] HandleListUnifiedExitPoints: %v", err)
+		logger.Error("HandleListUnifiedExitPoints: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to list exit points", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(result); err != nil {
-		log.Printf("[ERROR] HandleListUnifiedExitPoints encode: %v", err)
+		logger.Error("HandleListUnifiedExitPoints encode: %v", err)
 	}
 }
 
@@ -94,7 +94,7 @@ func (g *Gateway) HandleGetUnifiedExitPoint(w http.ResponseWriter, r *http.Reque
 
 	exitPoint, err := g.unifiedVPNRepo.GetExitPoint(ctx, protocol, idStr)
 	if err != nil {
-		log.Printf("[ERROR] HandleGetUnifiedExitPoint: %v", err)
+		logger.Error("HandleGetUnifiedExitPoint: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to get exit point", nil)
 		return
 	}
@@ -106,7 +106,7 @@ func (g *Gateway) HandleGetUnifiedExitPoint(w http.ResponseWriter, r *http.Reque
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(exitPoint); err != nil {
-		log.Printf("[ERROR] HandleGetUnifiedExitPoint encode: %v", err)
+		logger.Error("HandleGetUnifiedExitPoint encode: %v", err)
 	}
 }
 
@@ -116,14 +116,14 @@ func (g *Gateway) HandleGetExitPointStats(w http.ResponseWriter, r *http.Request
 
 	stats, err := g.unifiedVPNRepo.GetExitPointStats(ctx)
 	if err != nil {
-		log.Printf("[ERROR] HandleGetExitPointStats: %v", err)
+		logger.Error("HandleGetExitPointStats: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to get exit point stats", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(stats); err != nil {
-		log.Printf("[ERROR] HandleGetExitPointStats encode: %v", err)
+		logger.Error("HandleGetExitPointStats encode: %v", err)
 	}
 }
 
@@ -155,7 +155,7 @@ func (g *Gateway) HandleGetInterfaceExitPoints(w http.ResponseWriter, r *http.Re
 	// First verify the interface exists and is a provider interface
 	iface, err := g.unifiedVPNRepo.GetInterface(ctx, protocol, interfaceID)
 	if err != nil {
-		log.Printf("[ERROR] HandleGetInterfaceExitPoints get interface: %v", err)
+		logger.Error("HandleGetInterfaceExitPoints get interface: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to get interface", nil)
 		return
 	}
@@ -167,7 +167,7 @@ func (g *Gateway) HandleGetInterfaceExitPoints(w http.ResponseWriter, r *http.Re
 	// Get exit points for this interface
 	exits, err := g.unifiedVPNRepo.GetInterfaceExitPoints(ctx, protocol, interfaceID)
 	if err != nil {
-		log.Printf("[ERROR] HandleGetInterfaceExitPoints: %v", err)
+		logger.Error("HandleGetInterfaceExitPoints: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to get exit points", nil)
 		return
 	}
@@ -177,6 +177,6 @@ func (g *Gateway) HandleGetInterfaceExitPoints(w http.ResponseWriter, r *http.Re
 		"exits": exits,
 		"total": len(exits),
 	}); err != nil {
-		log.Printf("[ERROR] HandleGetInterfaceExitPoints encode: %v", err)
+		logger.Error("HandleGetInterfaceExitPoints encode: %v", err)
 	}
 }

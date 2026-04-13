@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -84,7 +84,7 @@ func (ps *PasskeyService) FinishRegistration(ctx context.Context, userID, sessio
 	// Update user passkey_enabled flag
 	err = ps.updateUserPasskeyEnabled(ctx, userID, true)
 	if err != nil {
-		log.Printf("WARNING: Failed to update user passkey_enabled flag: %v", err)
+		logger.Warning("Failed to update user passkey_enabled flag: %v", err)
 	}
 
 	// Clean up session

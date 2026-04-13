@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -42,7 +42,7 @@ func (g *Gateway) HandleGetIPSecOverlayProviders(w http.ResponseWriter, r *http.
 
 	providers, total, err := g.getIPSecOverlayProviders(r.Context(), agentID, providerType, limit, offset)
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec overlay providers: %v", err)
+		logger.Error("Failed to get IPSec overlay providers: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve providers", nil)
 		return
 	}
@@ -77,7 +77,7 @@ func (g *Gateway) HandleGetIPSecOverlayProvider(w http.ResponseWriter, r *http.R
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec overlay provider %d: %v", id, err)
+		logger.Error("Failed to get IPSec overlay provider %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
@@ -119,7 +119,7 @@ func (g *Gateway) HandleCreateIPSecOverlayProvider(w http.ResponseWriter, r *htt
 	// Create provider in database
 	created, err := g.createIPSecOverlayProvider(r.Context(), &req)
 	if err != nil {
-		log.Printf("ERROR: Failed to create IPSec overlay provider: %v", err)
+		logger.Error("Failed to create IPSec overlay provider: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create provider", nil)
 		return
 	}
@@ -152,7 +152,7 @@ func (g *Gateway) HandleUpdateIPSecOverlayProvider(w http.ResponseWriter, r *htt
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec overlay provider %d: %v", id, err)
+		logger.Error("Failed to get IPSec overlay provider %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
@@ -160,7 +160,7 @@ func (g *Gateway) HandleUpdateIPSecOverlayProvider(w http.ResponseWriter, r *htt
 	// Update provider
 	updated, err := g.updateIPSecOverlayProvider(r.Context(), id, &req)
 	if err != nil {
-		log.Printf("ERROR: Failed to update IPSec overlay provider: %v", err)
+		logger.Error("Failed to update IPSec overlay provider: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update provider", nil)
 		return
 	}
@@ -187,14 +187,14 @@ func (g *Gateway) HandleDeleteIPSecOverlayProvider(w http.ResponseWriter, r *htt
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec overlay provider %d: %v", id, err)
+		logger.Error("Failed to get IPSec overlay provider %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
 
 	// Delete provider
 	if err := g.deleteIPSecOverlayProvider(r.Context(), id); err != nil {
-		log.Printf("ERROR: Failed to delete IPSec overlay provider: %v", err)
+		logger.Error("Failed to delete IPSec overlay provider: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete provider", nil)
 		return
 	}
@@ -251,7 +251,7 @@ func (g *Gateway) HandleGetIPSecOverlayExits(w http.ResponseWriter, r *http.Requ
 
 	exits, total, err := g.getIPSecOverlayExits(r.Context(), filter)
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec overlay exits: %v", err)
+		logger.Error("Failed to get IPSec overlay exits: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exits", nil)
 		return
 	}
@@ -286,7 +286,7 @@ func (g *Gateway) HandleGetIPSecOverlayExit(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec overlay exit %d: %v", id, err)
+		logger.Error("Failed to get IPSec overlay exit %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit", nil)
 		return
 	}
@@ -321,7 +321,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get provider for exit: %v", err)
+		logger.Error("Failed to get provider for exit: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to verify provider", nil)
 		return
 	}
@@ -354,10 +354,10 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 		},
 	}
 
-	log.Printf("INFO: Sending ipsec_overlay_create command for exit %s", req.ExitName)
+	logger.Info("Sending ipsec_overlay_create command for exit %s", req.ExitName)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to create IPSec overlay exit on agent: %v", err)
+		logger.Error("Failed to create IPSec overlay exit on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create exit on agent", err)
 		return
 	}
@@ -366,7 +366,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Exit creation failed: "+errMsg, nil)
 			return
 		}
@@ -387,7 +387,7 @@ func (g *Gateway) HandleCreateIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 	// Create exit in database with namespace info
 	created, err := g.createIPSecOverlayExit(r.Context(), &req, nsName, vethHostIP, vethNsIP)
 	if err != nil {
-		log.Printf("ERROR: Failed to create IPSec overlay exit in DB: %v", err)
+		logger.Error("Failed to create IPSec overlay exit in DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create exit", nil)
 		return
 	}
@@ -414,7 +414,7 @@ func (g *Gateway) HandleDeleteIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec overlay exit %d: %v", id, err)
+		logger.Error("Failed to get IPSec overlay exit %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit", nil)
 		return
 	}
@@ -436,14 +436,14 @@ func (g *Gateway) HandleDeleteIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 				},
 			}
 
-			log.Printf("INFO: Sending ipsec_overlay_delete command for exit %s", exit.ExitName)
+			logger.Info("Sending ipsec_overlay_delete command for exit %s", exit.ExitName)
 			resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 			if err != nil {
-				log.Printf("WARN: Failed to delete IPSec overlay exit on agent: %v", err)
+				logger.Warning("Failed to delete IPSec overlay exit on agent: %v", err)
 			} else if resp != nil && resp.Data != nil {
 				if success, _ := resp.Data["success"].(bool); !success {
 					errMsg, _ := resp.Data["error"].(string)
-					log.Printf("WARN: Agent reported failure: %s", errMsg)
+					logger.Warning("Agent reported failure: %s", errMsg)
 				}
 			}
 		}
@@ -451,7 +451,7 @@ func (g *Gateway) HandleDeleteIPSecOverlayExit(w http.ResponseWriter, r *http.Re
 
 	// Delete from database
 	if err := g.deleteIPSecOverlayExit(r.Context(), id); err != nil {
-		log.Printf("ERROR: Failed to delete IPSec overlay exit from DB: %v", err)
+		logger.Error("Failed to delete IPSec overlay exit from DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete exit", nil)
 		return
 	}
@@ -476,7 +476,7 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec overlay exit %d: %v", id, err)
+		logger.Error("Failed to get IPSec overlay exit %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit", nil)
 		return
 	}
@@ -484,7 +484,7 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 	// Get provider for credentials and agent
 	provider, err := g.getIPSecOverlayProviderByID(r.Context(), exit.ProviderID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get provider for exit %d: %v", id, err)
+		logger.Error("Failed to get provider for exit %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
@@ -517,10 +517,10 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 		},
 	}
 
-	log.Printf("INFO: Sending ipsec_overlay_activate command for exit %s", exit.ExitName)
+	logger.Info("Sending ipsec_overlay_activate command for exit %s", exit.ExitName)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 120*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to connect IPSec overlay exit on agent: %v", err)
+		logger.Error("Failed to connect IPSec overlay exit on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to connect exit on agent", err)
 		return
 	}
@@ -528,7 +528,7 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Exit connection failed: "+errMsg, nil)
 			return
 		}
@@ -536,7 +536,7 @@ func (g *Gateway) HandleConnectIPSecOverlayExit(w http.ResponseWriter, r *http.R
 
 	// Update exit status in database
 	if err := g.updateIPSecOverlayExitStatus(r.Context(), id, true, "healthy"); err != nil {
-		log.Printf("WARN: Failed to update exit status: %v", err)
+		logger.Warning("Failed to update exit status: %v", err)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -563,7 +563,7 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec overlay exit %d: %v", id, err)
+		logger.Error("Failed to get IPSec overlay exit %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve exit", nil)
 		return
 	}
@@ -571,7 +571,7 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 	// Get provider for agent
 	provider, err := g.getIPSecOverlayProviderByID(r.Context(), exit.ProviderID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get provider for exit %d: %v", id, err)
+		logger.Error("Failed to get provider for exit %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve provider", nil)
 		return
 	}
@@ -595,10 +595,10 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 		},
 	}
 
-	log.Printf("INFO: Sending ipsec_overlay_deactivate command for exit %s", exit.ExitName)
+	logger.Info("Sending ipsec_overlay_deactivate command for exit %s", exit.ExitName)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to disconnect IPSec overlay exit on agent: %v", err)
+		logger.Error("Failed to disconnect IPSec overlay exit on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to disconnect exit on agent", err)
 		return
 	}
@@ -606,7 +606,7 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Exit disconnection failed: "+errMsg, nil)
 			return
 		}
@@ -614,7 +614,7 @@ func (g *Gateway) HandleDisconnectIPSecOverlayExit(w http.ResponseWriter, r *htt
 
 	// Update exit status in database
 	if err := g.updateIPSecOverlayExitStatus(r.Context(), id, false, "disconnected"); err != nil {
-		log.Printf("WARN: Failed to update exit status: %v", err)
+		logger.Warning("Failed to update exit status: %v", err)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -696,7 +696,7 @@ func (g *Gateway) getIPSecOverlayProviders(ctx context.Context, agentID, provide
 			&p.ExitCount, &p.ActiveExitCount,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan IPSec overlay provider: %v", err)
+			logger.Error("Failed to scan IPSec overlay provider: %v", err)
 			continue
 		}
 		providers = append(providers, p)
@@ -817,7 +817,7 @@ func (g *Gateway) deleteIPSecOverlayProvider(ctx context.Context, id int) error 
 	// Delete exits first
 	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_overlay_exits WHERE provider_id = $1", id)
 	if err != nil {
-		log.Printf("WARN: Failed to delete exits for provider %d: %v", id, err)
+		logger.Warning("Failed to delete exits for provider %d: %v", id, err)
 	}
 
 	// Delete provider
@@ -921,7 +921,7 @@ func (g *Gateway) getIPSecOverlayExits(ctx context.Context, filter *IPSecOverlay
 			&e.ProviderName, &e.AgentID,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan IPSec overlay exit: %v", err)
+			logger.Error("Failed to scan IPSec overlay exit: %v", err)
 			continue
 		}
 		exits = append(exits, e)

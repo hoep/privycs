@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -41,7 +41,7 @@ func (g *Gateway) HandleGetIPSecCAs(w http.ResponseWriter, r *http.Request) {
 
 	cas, total, err := g.getIPSecCAs(r.Context(), agentID, limit, offset)
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec CAs: %v", err)
+		logger.Error("Failed to get IPSec CAs: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CAs", nil)
 		return
 	}
@@ -76,7 +76,7 @@ func (g *Gateway) HandleGetIPSecCA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec CA %d: %v", id, err)
+		logger.Error("Failed to get IPSec CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
@@ -125,7 +125,7 @@ func (g *Gateway) HandleCreateIPSecCA(w http.ResponseWriter, r *http.Request) {
 	// Generate real CA certificate and private key
 	certPEM, keyPEM, err := generateIPSecCACertKeyPair(&req)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate IPSec CA certificate: %v", err)
+		logger.Error("Failed to generate IPSec CA certificate: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate CA certificate", nil)
 		return
 	}
@@ -137,14 +137,14 @@ func (g *Gateway) HandleCreateIPSecCA(w http.ResponseWriter, r *http.Request) {
 	// Create CA in database
 	created, err := g.createIPSecCA(r.Context(), &req)
 	if err != nil {
-		log.Printf("ERROR: Failed to create IPSec CA: %v", err)
+		logger.Error("Failed to create IPSec CA: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create CA", nil)
 		return
 	}
 
 	// Deploy CA certificate to agent (fire-and-forget)
 	if deployErr := g.deployIPSecCAToAgent(req.AgentID, created.ID, created.Name, certPEM); deployErr != nil {
-		log.Printf("WARN: Failed to deploy CA cert to agent (can retry later): %v", deployErr)
+		logger.Warning("Failed to deploy CA cert to agent (can retry later): %v", deployErr)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -169,14 +169,14 @@ func (g *Gateway) HandleDeleteIPSecCA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec CA %d: %v", id, err)
+		logger.Error("Failed to get IPSec CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
 
 	// Delete CA
 	if err := g.deleteIPSecCA(r.Context(), id); err != nil {
-		log.Printf("ERROR: Failed to delete IPSec CA: %v", err)
+		logger.Error("Failed to delete IPSec CA: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete CA", nil)
 		return
 	}
@@ -213,7 +213,7 @@ func (g *Gateway) HandleGetIPSecCertificates(w http.ResponseWriter, r *http.Requ
 
 	certs, total, err := g.getIPSecCertificates(r.Context(), caID, certType, limit, offset)
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec certificates: %v", err)
+		logger.Error("Failed to get IPSec certificates: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve certificates", nil)
 		return
 	}
@@ -267,7 +267,7 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec CA %d: %v", caID, err)
+		logger.Error("Failed to get IPSec CA %d: %v", caID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
@@ -285,7 +285,7 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 
 	// Verify CA has real certificate and key data
 	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
-		log.Printf("ERROR: CA %d has no certificate or key data", caID)
+		logger.Error("CA %d has no certificate or key data", caID)
 		respondWithError(w, http.StatusPreconditionFailed, "CA has no certificate data - regenerate the CA first", nil)
 		return
 	}
@@ -293,7 +293,7 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 	// Get next serial number from CA
 	nextSerial, err := g.getAndIncrementCASerial(r.Context(), caID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get next serial for CA %d: %v", caID, err)
+		logger.Error("Failed to get next serial for CA %d: %v", caID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to allocate serial number", nil)
 		return
 	}
@@ -301,7 +301,7 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 	// Generate real certificate signed by the CA
 	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, ca.CAKeyEncrypted, &req, nextSerial)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate IPSec certificate: %v", err)
+		logger.Error("Failed to generate IPSec certificate: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate certificate", nil)
 		return
 	}
@@ -309,14 +309,14 @@ func (g *Gateway) HandleIssueIPSecCertificate(w http.ResponseWriter, r *http.Req
 	// Create certificate in database with real PEM data
 	created, err := g.createIPSecCertificate(r.Context(), &req, certPEM, keyPEM)
 	if err != nil {
-		log.Printf("ERROR: Failed to create IPSec certificate: %v", err)
+		logger.Error("Failed to create IPSec certificate: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to issue certificate", nil)
 		return
 	}
 
 	// Deploy certificate and key to agent (fire-and-forget)
 	if deployErr := g.deployIPSecCertToAgent(ca.AgentID, created.ID, req.CommonName, certPEM, keyPEM); deployErr != nil {
-		log.Printf("WARN: Failed to deploy cert to agent (can retry later): %v", deployErr)
+		logger.Warning("Failed to deploy cert to agent (can retry later): %v", deployErr)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -346,14 +346,14 @@ func (g *Gateway) HandleRevokeIPSecCertificate(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec certificate %d: %v", id, err)
+		logger.Error("Failed to get IPSec certificate %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve certificate", nil)
 		return
 	}
 
 	// Revoke certificate
 	if err := g.revokeIPSecCertificate(r.Context(), id, reason); err != nil {
-		log.Printf("ERROR: Failed to revoke IPSec certificate: %v", err)
+		logger.Error("Failed to revoke IPSec certificate: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to revoke certificate", nil)
 		return
 	}
@@ -383,7 +383,7 @@ func (g *Gateway) HandleGetIPSecCRL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec CA %d: %v", caID, err)
+		logger.Error("Failed to get IPSec CA %d: %v", caID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
@@ -391,7 +391,7 @@ func (g *Gateway) HandleGetIPSecCRL(w http.ResponseWriter, r *http.Request) {
 	// Get revoked certificates
 	revokedCerts, err := g.getIPSecRevokedCertificates(r.Context(), caID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get revoked certificates: %v", err)
+		logger.Error("Failed to get revoked certificates: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve revoked certificates", nil)
 		return
 	}
@@ -539,7 +539,7 @@ func (g *Gateway) getIPSecCAs(ctx context.Context, agentID string, limit, offset
 			&ca.CertificateCount,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan IPSec CA: %v", err)
+			logger.Error("Failed to scan IPSec CA: %v", err)
 			continue
 		}
 		cas = append(cas, ca)
@@ -622,7 +622,7 @@ func (g *Gateway) deleteIPSecCA(ctx context.Context, id int) error {
 	// Delete certificates first
 	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_certificates WHERE ca_id = $1", id)
 	if err != nil {
-		log.Printf("WARN: Failed to delete certificates for CA %d: %v", id, err)
+		logger.Warning("Failed to delete certificates for CA %d: %v", id, err)
 	}
 
 	// Delete CA
@@ -690,7 +690,7 @@ func (g *Gateway) getIPSecCertificates(ctx context.Context, caID int, certType s
 			&c.CAName,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan IPSec certificate: %v", err)
+			logger.Error("Failed to scan IPSec certificate: %v", err)
 			continue
 		}
 		// Set UpdatedAt to CreatedAt since the column doesn't exist
@@ -862,7 +862,7 @@ func (g *Gateway) deployIPSecCAToAgent(agentID string, caID int, name, certPEM s
 		},
 	}
 
-	log.Printf("INFO: Deploying IPSec CA %q (id=%d) to agent %s", name, caID, agentID)
+	logger.Info("Deploying IPSec CA %q (id=%d) to agent %s", name, caID, agentID)
 	if err := agent.SendMessage(msg); err != nil {
 		return fmt.Errorf("failed to send CA cert to agent: %w", err)
 	}
@@ -892,7 +892,7 @@ func (g *Gateway) deployIPSecCertToAgent(agentID string, certID int, name, certP
 		},
 	}
 
-	log.Printf("INFO: Deploying IPSec cert %q (id=%d) to agent %s", name, certID, agentID)
+	logger.Info("Deploying IPSec cert %q (id=%d) to agent %s", name, certID, agentID)
 	if err := agent.SendMessage(certMsg); err != nil {
 		return fmt.Errorf("failed to send cert to agent: %w", err)
 	}
@@ -979,7 +979,7 @@ func (g *Gateway) HandleDownloadIPSecCertificate(w http.ResponseWriter, r *http.
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec certificate %d: %v", id, err)
+		logger.Error("Failed to get IPSec certificate %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve certificate", nil)
 		return
 	}
@@ -993,7 +993,7 @@ func (g *Gateway) HandleDownloadIPSecCertificate(w http.ResponseWriter, r *http.
 	// Get CA certificate for the bundle
 	ca, err := g.getIPSecCAByID(r.Context(), cert.CAID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get CA for certificate %d: %v", id, err)
+		logger.Error("Failed to get CA for certificate %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA certificate", nil)
 		return
 	}

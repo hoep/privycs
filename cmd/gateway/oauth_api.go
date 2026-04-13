@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"time"
@@ -21,7 +21,7 @@ func (g *Gateway) GetOAuthProvidersHandler(w http.ResponseWriter, r *http.Reques
 
 	providers, err := g.oauthService.GetProviders(enabledOnly)
 	if err != nil {
-		log.Printf("Failed to get OAuth providers: %v", err)
+		logger.Info("Failed to get OAuth providers: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -66,7 +66,7 @@ func (g *Gateway) GetOAuthProviderHandler(w http.ResponseWriter, r *http.Request
 			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 			return
 		}
-		log.Printf("Failed to get OAuth provider %s: %v", providerID, err)
+		logger.Info("Failed to get OAuth provider %s: %v", providerID, err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -89,7 +89,7 @@ func (g *Gateway) GetOAuthProviderConfigHandler(w http.ResponseWriter, r *http.R
 
 	providers, err := g.oauthService.GetProviders(false)
 	if err != nil {
-		log.Printf("Failed to get OAuth providers: %v", err)
+		logger.Info("Failed to get OAuth providers: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -215,7 +215,7 @@ func (g *Gateway) UpdateOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 			respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 			return
 		}
-		log.Printf("Failed to update OAuth provider %s: %v", providerID, err)
+		logger.Info("Failed to update OAuth provider %s: %v", providerID, err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -245,7 +245,7 @@ func (g *Gateway) DeleteOAuthProviderHandler(w http.ResponseWriter, r *http.Requ
 			respondWithError(w, http.StatusConflict, "Cannot delete provider: user accounts are linked to this provider", nil)
 			return
 		}
-		log.Printf("Failed to delete OAuth provider %s: %v", providerID, err)
+		logger.Info("Failed to delete OAuth provider %s: %v", providerID, err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -296,7 +296,7 @@ func (g *Gateway) StartOAuthHandler(w http.ResponseWriter, r *http.Request) {
 	// Get provider
 	provider, err := g.oauthService.GetProvider(providerID)
 	if err != nil {
-		log.Printf("OAuth provider %s not found: %v", providerID, err)
+		logger.Info("OAuth provider %s not found: %v", providerID, err)
 		respondWithError(w, http.StatusNotFound, "Provider not found", nil)
 		return
 	}
@@ -323,7 +323,7 @@ func (g *Gateway) StartOAuthHandler(w http.ResponseWriter, r *http.Request) {
 	// Create OAuth state
 	state, err := g.oauthService.CreateOAuthState(providerID, originalURL, userAgent, ipAddress)
 	if err != nil {
-		log.Printf("Failed to create OAuth state: %v", err)
+		logger.Info("Failed to create OAuth state: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -348,7 +348,7 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	// Check for OAuth errors
 	if errorParam != "" {
 		errorDescription := r.URL.Query().Get("error_description")
-		log.Printf("OAuth error from provider %s: %s - %s", providerID, errorParam, errorDescription)
+		logger.Info("OAuth error from provider %s: %s - %s", providerID, errorParam, errorDescription)
 
 		redirectURL := fmt.Sprintf("/login?error=oauth_error&message=%s", errorParam)
 		http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
@@ -356,13 +356,13 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if code == "" {
-		log.Printf("OAuth callback missing authorization code for provider %s", providerID)
+		logger.Info("OAuth callback missing authorization code for provider %s", providerID)
 		http.Redirect(w, r, "/login?error=oauth_error&message=missing_code", http.StatusTemporaryRedirect)
 		return
 	}
 
 	if stateToken == "" {
-		log.Printf("OAuth callback missing state token for provider %s", providerID)
+		logger.Info("OAuth callback missing state token for provider %s", providerID)
 		http.Redirect(w, r, "/login?error=oauth_error&message=missing_state", http.StatusTemporaryRedirect)
 		return
 	}
@@ -374,7 +374,7 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	// Validate and consume OAuth state
 	state, err := g.oauthService.ValidateAndConsumeOAuthState(stateToken, userAgent, ipAddress)
 	if err != nil {
-		log.Printf("Invalid OAuth state for provider %s: %v", providerID, err)
+		logger.Info("Invalid OAuth state for provider %s: %v", providerID, err)
 		http.Redirect(w, r, "/login?error=oauth_error&message=invalid_state", http.StatusTemporaryRedirect)
 		return
 	}
@@ -382,7 +382,7 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	// Get provider
 	provider, err := g.oauthService.GetProvider(providerID)
 	if err != nil {
-		log.Printf("OAuth provider %s not found during callback: %v", providerID, err)
+		logger.Info("OAuth provider %s not found during callback: %v", providerID, err)
 		http.Redirect(w, r, "/login?error=oauth_error&message=provider_not_found", http.StatusTemporaryRedirect)
 		return
 	}
@@ -390,14 +390,14 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	// Exchange code for token
 	tokenResponse, err := g.oauthService.ExchangeCodeForToken(provider, code, state)
 	if err != nil {
-		log.Printf("Failed to exchange code for token with provider %s: %v", providerID, err)
+		logger.Info("Failed to exchange code for token with provider %s: %v", providerID, err)
 		http.Redirect(w, r, "/login?error=oauth_error&message=token_exchange_failed", http.StatusTemporaryRedirect)
 		return
 	}
 
 	accessToken, ok := tokenResponse["access_token"].(string)
 	if !ok || accessToken == "" {
-		log.Printf("No access token received from provider %s", providerID)
+		logger.Info("No access token received from provider %s", providerID)
 		http.Redirect(w, r, "/login?error=oauth_error&message=no_access_token", http.StatusTemporaryRedirect)
 		return
 	}
@@ -405,13 +405,13 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	// Get user info from provider
 	userInfo, err := g.oauthService.GetUserInfo(provider, accessToken)
 	if err != nil {
-		log.Printf("Failed to get user info from provider %s: %v", providerID, err)
+		logger.Info("Failed to get user info from provider %s: %v", providerID, err)
 		http.Redirect(w, r, "/login?error=oauth_error&message=user_info_failed", http.StatusTemporaryRedirect)
 		return
 	}
 
 	if userInfo.Email == "" {
-		log.Printf("No email received from OAuth provider %s", providerID)
+		logger.Info("No email received from OAuth provider %s", providerID)
 		http.Redirect(w, r, "/login?error=oauth_error&message=no_email", http.StatusTemporaryRedirect)
 		return
 	}
@@ -419,7 +419,7 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	// Process OAuth authentication
 	jwtToken, user, err := g.processOAuthAuthentication(provider, userInfo, tokenResponse, ipAddress, userAgent)
 	if err != nil {
-		log.Printf("Failed to process OAuth authentication: %v", err)
+		logger.Info("Failed to process OAuth authentication: %v", err)
 		if err.Error() == "user registration not allowed" {
 			http.Redirect(w, r, "/login?error=oauth_error&message=registration_not_allowed", http.StatusTemporaryRedirect)
 			return
@@ -436,7 +436,7 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 			// Redirect to OAuth callback view with pending approval status
 			frontendURL := g.getFrontendURLFromConfig()
 			callbackURL := fmt.Sprintf("%s/oauth/callback?error=pending_approval", frontendURL)
-			log.Printf("OAuth Pending Approval: Redirecting to %s", callbackURL)
+			logger.Info("OAuth Pending Approval: Redirecting to %s", callbackURL)
 			http.Redirect(w, r, callbackURL, http.StatusTemporaryRedirect)
 			return
 		}
@@ -461,7 +461,7 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, cookie)
 
 	// Log successful OAuth login
-	log.Printf("Successful OAuth login for user %s via provider %s", user.Email, provider.Name)
+	logger.Info("Successful OAuth login for user %s via provider %s", user.Email, provider.Name)
 
 	// Redirect to frontend OAuth callback with JWT token as query parameter
 	// This allows the frontend to receive and store the token
@@ -474,7 +474,7 @@ func (g *Gateway) OAuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 		callbackURL += fmt.Sprintf("&redirect=%s", state.OriginalURL)
 	}
 
-	log.Printf("OAuth Success: Redirecting to frontend callback URL: %s", callbackURL)
+	logger.Info("OAuth Success: Redirecting to frontend callback URL: %s", callbackURL)
 	http.Redirect(w, r, callbackURL, http.StatusTemporaryRedirect)
 }
 
@@ -490,7 +490,7 @@ func (g *Gateway) GetUserOAuthAccountsHandler(w http.ResponseWriter, r *http.Req
 	// Get user's OAuth accounts
 	accounts, err := g.getUserOAuthAccounts(claims.UserID)
 	if err != nil {
-		log.Printf("Failed to get OAuth accounts for user %s: %v", claims.UserID, err)
+		logger.Info("Failed to get OAuth accounts for user %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -522,7 +522,7 @@ func (g *Gateway) UnlinkOAuthAccountHandler(w http.ResponseWriter, r *http.Reque
 			respondWithError(w, http.StatusNotFound, "Account not found", nil)
 			return
 		}
-		log.Printf("Failed to unlink OAuth account %s for user %s: %v", accountID, claims.UserID, err)
+		logger.Info("Failed to unlink OAuth account %s for user %s: %v", accountID, claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -544,13 +544,13 @@ func (g *Gateway) getCookieDomainFromConfig() string {
 	// Read domain configuration from privycs.json
 	configData, err := os.ReadFile("config/privycs.json")
 	if err != nil {
-		log.Printf("WARNING: Could not read config/privycs.json for cookie domain: %v", err)
+		logger.Warning("Could not read config/privycs.json for cookie domain: %v", err)
 		return defaultDomain
 	}
 
 	var config map[string]interface{}
 	if err := json.Unmarshal(configData, &config); err != nil {
-		log.Printf("WARNING: Could not parse config/privycs.json for cookie domain: %v", err)
+		logger.Warning("Could not parse config/privycs.json for cookie domain: %v", err)
 		return defaultDomain
 	}
 
@@ -558,12 +558,12 @@ func (g *Gateway) getCookieDomainFromConfig() string {
 		if domain, ok := systemConfig["domain"].(string); ok && domain != "" {
 			// Add leading dot for subdomain compatibility (app.privycs.com, gateway.privycs.com)
 			cookieDomain := "." + domain
-			log.Printf("Using cookie domain from config: %s (for subdomain compatibility)", cookieDomain)
+			logger.Info("Using cookie domain from config: %s (for subdomain compatibility)", cookieDomain)
 			return cookieDomain
 		}
 	}
 
-	log.Printf("Using default cookie domain: %s", defaultDomain)
+	logger.Info("Using default cookie domain: %s", defaultDomain)
 	return defaultDomain
 }
 
@@ -575,23 +575,23 @@ func (g *Gateway) getFrontendURLFromConfig() string {
 	// Read frontend configuration from privycs.json
 	configData, err := os.ReadFile("config/privycs.json")
 	if err != nil {
-		log.Printf("WARNING: Could not read config/privycs.json for frontend URL: %v", err)
+		logger.Warning("Could not read config/privycs.json for frontend URL: %v", err)
 		return defaultURL
 	}
 
 	var config map[string]interface{}
 	if err := json.Unmarshal(configData, &config); err != nil {
-		log.Printf("WARNING: Could not parse config/privycs.json for frontend URL: %v", err)
+		logger.Warning("Could not parse config/privycs.json for frontend URL: %v", err)
 		return defaultURL
 	}
 
 	if frontendConfig, exists := config["frontend"].(map[string]interface{}); exists {
 		if apiBaseURL, ok := frontendConfig["api_base_url"].(string); ok && apiBaseURL != "" {
-			log.Printf("Using frontend URL from config: %s", apiBaseURL)
+			logger.Info("Using frontend URL from config: %s", apiBaseURL)
 			return apiBaseURL
 		}
 	}
 
-	log.Printf("Using default frontend URL: %s", defaultURL)
+	logger.Info("Using default frontend URL: %s", defaultURL)
 	return defaultURL
 }

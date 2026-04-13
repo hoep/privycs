@@ -8,6 +8,24 @@ import { getGuideType } from './docs.js'
 const route = useRoute()
 const isDark = ref(false)
 const mobileMenuOpen = ref(false)
+const showCookieBanner = ref(false)
+
+function checkCookieConsent() {
+  const consent = localStorage.getItem('privycs-cookie-consent')
+  if (!consent) {
+    showCookieBanner.value = true
+  }
+}
+
+function acceptCookies() {
+  localStorage.setItem('privycs-cookie-consent', 'accepted')
+  showCookieBanner.value = false
+}
+
+function declineCookies() {
+  localStorage.setItem('privycs-cookie-consent', 'declined')
+  showCookieBanner.value = false
+}
 
 const isDocsPage = computed(() => route.path.startsWith('/docs'))
 const isLandingPage = computed(() => route.path === '/')
@@ -39,7 +57,10 @@ function applyTheme() {
   }
 }
 
-onMounted(initTheme)
+onMounted(() => {
+  initTheme()
+  checkCookieConsent()
+})
 </script>
 
 <template>
@@ -116,5 +137,40 @@ onMounted(initTheme)
         @toggle-theme="toggleTheme"
       />
     </div>
+
+    <!-- Cookie Consent Banner -->
+    <Transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="translate-y-full opacity-0"
+      enter-to-class="translate-y-0 opacity-100"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="translate-y-0 opacity-100"
+      leave-to-class="translate-y-full opacity-0"
+    >
+      <div v-if="showCookieBanner" class="fixed bottom-0 left-0 right-0 z-[100] p-4">
+        <div class="max-w-4xl mx-auto bg-surface border border-border rounded-xl shadow-2xl p-5">
+          <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+            <div class="flex-1 text-sm text-text-secondary leading-relaxed">
+              Diese Webseite verwendet lokale Speicherung (localStorage) ausschliesslich fuer Ihre Design-Praeferenz (helles/dunkles Theme). Es werden <strong class="text-text">keine Cookies</strong> gesetzt, <strong class="text-text">kein Tracking</strong> durchgefuehrt und <strong class="text-text">keine Daten an Dritte</strong> uebermittelt.
+              <router-link to="/docs/datenschutz" class="text-primary-600 dark:text-primary-400 hover:underline ml-1">Datenschutzerklaerung</router-link>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <button
+                @click="declineCookies"
+                class="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text border border-border rounded-lg hover:bg-surface-hover transition-colors"
+              >
+                Ablehnen
+              </button>
+              <button
+                @click="acceptCookies"
+                class="px-5 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-lg transition-colors"
+              >
+                Akzeptieren
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>

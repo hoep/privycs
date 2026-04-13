@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os/exec"
 	"sync"
 	"time"
@@ -59,14 +59,14 @@ func (dhc *DirectHealthChecker) SetRecoveryCallback(callback func(exitType, peer
 func (dhc *DirectHealthChecker) Start() {
 	dhc.wg.Add(1)
 	go dhc.healthCheckLoop()
-	log.Printf("[DirectHealthChecker] Started with %v interval - REAL namespace ping tests (WireGuard + OpenVPN + IPSec)", dhc.interval)
+	logger.Info("[DirectHealthChecker] Started with %v interval - REAL namespace ping tests (WireGuard + OpenVPN + IPSec)", dhc.interval)
 }
 
 // Stop gracefully stops the health checker
 func (dhc *DirectHealthChecker) Stop() {
 	close(dhc.stopChan)
 	dhc.wg.Wait()
-	log.Printf("[DirectHealthChecker] Stopped")
+	logger.Info("[DirectHealthChecker] Stopped")
 }
 
 // healthCheckLoop runs periodic health checks
@@ -97,19 +97,19 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 	// Get WireGuard exits
 	wgExits, err := dhc.getWireGuardExits(ctx)
 	if err != nil {
-		log.Printf("[DirectHealthChecker] Failed to get WireGuard exits: %v", err)
+		logger.Info("[DirectHealthChecker] Failed to get WireGuard exits: %v", err)
 	}
 
 	// Get OpenVPN exits
 	ovpnExits, err := dhc.getOpenVPNExits(ctx)
 	if err != nil {
-		log.Printf("[DirectHealthChecker] Failed to get OpenVPN exits: %v", err)
+		logger.Info("[DirectHealthChecker] Failed to get OpenVPN exits: %v", err)
 	}
 
 	// Get IPSec exits
 	ipsecExits, err := dhc.getIPSecExits(ctx)
 	if err != nil {
-		log.Printf("[DirectHealthChecker] Failed to get IPSec exits: %v", err)
+		logger.Info("[DirectHealthChecker] Failed to get IPSec exits: %v", err)
 	}
 
 	// Combine all exits
@@ -120,7 +120,7 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 		return
 	}
 
-	log.Printf("[DirectHealthChecker] Checking %d WireGuard + %d OpenVPN + %d IPSec exits with DIRECT ping tests",
+	logger.Info("[DirectHealthChecker] Checking %d WireGuard + %d OpenVPN + %d IPSec exits with DIRECT ping tests",
 		len(wgExits), len(ovpnExits), len(ipsecExits))
 
 	// Use semaphore to limit concurrent pings
@@ -209,7 +209,7 @@ func (dhc *DirectHealthChecker) checkAllExits() {
 
 	wg.Wait()
 
-	log.Printf("[DirectHealthChecker] WireGuard: %d/%d/%d | OpenVPN: %d/%d/%d | IPSec: %d/%d/%d (connected/healthy/total)",
+	logger.Info("[DirectHealthChecker] WireGuard: %d/%d/%d | OpenVPN: %d/%d/%d | IPSec: %d/%d/%d (connected/healthy/total)",
 		wgConnected, wgHealthy, wgTotal, ovpnConnected, ovpnHealthy, ovpnTotal, ipsecConnected, ipsecHealthy, ipsecTotal)
 }
 
@@ -401,7 +401,7 @@ func (dhc *DirectHealthChecker) getWireGuardExits(ctx context.Context) ([]ExitHe
 		var lastHandshake sql.NullTime
 		e.ExitType = "wireguard"
 		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected, &lastHandshake); err != nil {
-			log.Printf("[DirectHealthChecker] WG scan error: %v", err)
+			logger.Info("[DirectHealthChecker] WG scan error: %v", err)
 			continue
 		}
 		if lastHandshake.Valid {
@@ -439,7 +439,7 @@ func (dhc *DirectHealthChecker) getOpenVPNExits(ctx context.Context) ([]ExitHeal
 		var e ExitHealth
 		e.ExitType = "openvpn"
 		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected); err != nil {
-			log.Printf("[DirectHealthChecker] OVPN scan error: %v", err)
+			logger.Info("[DirectHealthChecker] OVPN scan error: %v", err)
 			continue
 		}
 		exits = append(exits, e)
@@ -474,7 +474,7 @@ func (dhc *DirectHealthChecker) getIPSecExits(ctx context.Context) ([]ExitHealth
 		var e ExitHealth
 		e.ExitType = "ipsec"
 		if err := rows.Scan(&e.ID, &e.PeerName, &e.Namespace, &e.CurrentStatus, &e.IsConnected); err != nil {
-			log.Printf("[DirectHealthChecker] IPSec scan error: %v", err)
+			logger.Info("[DirectHealthChecker] IPSec scan error: %v", err)
 			continue
 		}
 		exits = append(exits, e)
@@ -527,9 +527,9 @@ func (dhc *DirectHealthChecker) updateExitHealth(exit ExitHealth, newStatus stri
 	}
 
 	if err != nil {
-		log.Printf("[DirectHealthChecker] Failed to update %s %s: %v", exit.ExitType, exit.PeerName, err)
+		logger.Info("[DirectHealthChecker] Failed to update %s %s: %v", exit.ExitType, exit.PeerName, err)
 	} else {
-		log.Printf("[DirectHealthChecker] %s %s -> %s", exit.ExitType, exit.PeerName, newStatus)
+		logger.Info("[DirectHealthChecker] %s %s -> %s", exit.ExitType, exit.PeerName, newStatus)
 	}
 }
 

@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 )
 
@@ -159,7 +159,7 @@ func (g *Gateway) HandleUpdateLDAPConfig(w http.ResponseWriter, r *http.Request)
 		db.ExecContext(r.Context(), `UPDATE ldap_configurations SET skip_tls_verify = $1, updated_at = NOW() WHERE id = 1`, *req.SkipTLSVerify)
 	}
 
-	log.Println("[LDAP] Configuration updated")
+	logger.Info("[LDAP] Configuration updated")
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "LDAP configuration updated",
@@ -205,9 +205,9 @@ func (g *Gateway) HandleTriggerLDAPSync(w http.ResponseWriter, r *http.Request) 
 	go func() {
 		result, err := syncUsers(r.Context(), g)
 		if err != nil {
-			log.Printf("[LDAP] Manual sync failed: %v", err)
+			logger.Info("[LDAP] Manual sync failed: %v", err)
 		} else {
-			log.Printf("[LDAP] Manual sync completed: created=%d, updated=%d, deactivated=%d",
+			logger.Info("[LDAP] Manual sync completed: created=%d, updated=%d, deactivated=%d",
 				result.Created, result.Updated, result.Deactivated)
 		}
 	}()

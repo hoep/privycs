@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 
@@ -90,7 +90,7 @@ func (a *AgentConnection) SendCommand(command GatewayMessage) error {
 	// Protect against sending on closed channel
 	defer func() {
 		if r := recover(); r != nil {
-			log.Printf("[ERROR] Recovered from panic in SendCommand: %v", r)
+			logger.Error("Recovered from panic in SendCommand: %v", r)
 		}
 	}()
 
@@ -119,7 +119,7 @@ func (a *AgentConnection) SendMessage(message GatewayMessage) error {
 	a.mutex.RUnlock()
 
 	if conn == nil {
-		log.Printf("[DEBUG] SendMessage: Connection is nil for agent %s", a.ID)
+		logger.Debug("SendMessage: Connection is nil for agent %s", a.ID)
 		return ErrAgentNotFound
 	}
 
@@ -130,12 +130,12 @@ func (a *AgentConnection) SendMessage(message GatewayMessage) error {
 	// Debug: log message type before sending
 	cmdName, _ := message.Data["command"].(string)
 	if cmdName != "" {
-		log.Printf("[DEBUG] SendMessage: Writing to WebSocket for agent %s, type=%s, command=%s, requestID=%s", a.ID, message.Type, cmdName, message.RequestID)
+		logger.Debug("SendMessage: Writing to WebSocket for agent %s, type=%s, command=%s, requestID=%s", a.ID, message.Type, cmdName, message.RequestID)
 	}
 
 	err := conn.WriteJSON(message)
 	if err != nil {
-		log.Printf("[ERROR] SendMessage: WriteJSON failed for agent %s: %v", a.ID, err)
+		logger.Error("SendMessage: WriteJSON failed for agent %s: %v", a.ID, err)
 	}
 	return err
 }
@@ -145,7 +145,7 @@ func (a *AgentConnection) Close() {
 	a.closeOnce.Do(func() {
 		if a.Conn != nil {
 			if err := a.Conn.Close(); err != nil {
-				log.Printf("Warning: Failed to close agent connection: %v", err)
+				logger.Warning("Failed to close agent connection: %v", err)
 			}
 		}
 		if a.commandChannel != nil {

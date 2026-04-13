@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -192,7 +192,7 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 				}
 				return
 			}
-			log.Printf("[GatewayBackup] tar warnings (non-fatal): %s", outputStr)
+			logger.Info("[GatewayBackup] tar warnings (non-fatal): %s", outputStr)
 		}
 
 		// Clean up temp crontab file
@@ -218,7 +218,7 @@ func (h *GatewayBackupHandler) HandleCreateGatewayBackup(w http.ResponseWriter, 
 			}
 		}
 
-		log.Printf("[GatewayBackup] Created %s with %d files (%s)", filename, fileCount, sizeStr)
+		logger.Info("[GatewayBackup] Created %s with %d files (%s)", filename, fileCount, sizeStr)
 		setOperationCompleted("gateway_backup_create", true,
 			fmt.Sprintf("Gateway backup created: %s (%d files, %s)", filename, fileCount, sizeStr), "")
 	}()
@@ -377,7 +377,7 @@ func (h *GatewayBackupHandler) HandleDeleteGatewayBackup(w http.ResponseWriter, 
 		return
 	}
 
-	log.Printf("[GatewayBackup] Deleted backup: %s", name)
+	logger.Info("[GatewayBackup] Deleted backup: %s", name)
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

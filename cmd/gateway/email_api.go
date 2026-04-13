@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -25,7 +25,7 @@ func (g *Gateway) GetSMTPConfigurationsHandler(w http.ResponseWriter, r *http.Re
 	businessLogic := NewEmailBusinessLogic(g.emailService)
 	configs, err := businessLogic.GetSMTPConfigurations(r.Context())
 	if err != nil {
-		log.Printf("Failed to get SMTP configurations: %v", err)
+		logger.Info("Failed to get SMTP configurations: %v", err)
 		writeInternalErrorResponse(w, "Internal server error")
 		return
 	}
@@ -56,7 +56,7 @@ func (g *Gateway) GetSMTPConfigurationHandler(w http.ResponseWriter, r *http.Req
 			writeNotFoundResponse(w, "Configuration not found")
 			return
 		}
-		log.Printf("Failed to get SMTP configuration %s: %v", configID, err)
+		logger.Info("Failed to get SMTP configuration %s: %v", configID, err)
 		writeInternalErrorResponse(w, "Internal server error")
 		return
 	}
@@ -86,7 +86,7 @@ func (g *Gateway) CreateSMTPConfigurationHandler(w http.ResponseWriter, r *http.
 	businessLogic := NewEmailBusinessLogic(g.emailService)
 	err := businessLogic.CreateSMTPConfiguration(r.Context(), &config, authResult.Claims.UserID)
 	if err != nil {
-		log.Printf("Failed to create SMTP configuration: %v", err)
+		logger.Info("Failed to create SMTP configuration: %v", err)
 		if validationErr, ok := err.(*EmailValidationError); ok {
 			writeBadRequestResponse(w, validationErr.Error())
 			return
@@ -136,7 +136,7 @@ func (g *Gateway) UpdateSMTPConfigurationHandler(w http.ResponseWriter, r *http.
 			writeNotFoundResponse(w, "Configuration not found")
 			return
 		}
-		log.Printf("Failed to update SMTP configuration %s: %v", configID, err)
+		logger.Info("Failed to update SMTP configuration %s: %v", configID, err)
 		writeInternalErrorResponse(w, "Internal server error")
 		return
 	}
@@ -174,7 +174,7 @@ func (g *Gateway) DeleteSMTPConfigurationHandler(w http.ResponseWriter, r *http.
 			writeConflictResponse(w, "Cannot delete configuration: emails are queued using this configuration")
 			return
 		}
-		log.Printf("Failed to delete SMTP configuration %s: %v", configID, err)
+		logger.Info("Failed to delete SMTP configuration %s: %v", configID, err)
 		writeInternalErrorResponse(w, "Internal server error")
 		return
 	}
@@ -253,7 +253,7 @@ func (g *Gateway) SendTestEmailHandler(w http.ResponseWriter, r *http.Request) {
 			writeNotFoundResponse(w, "Configuration not found")
 			return
 		}
-		log.Printf("Failed to send test email: %v", err)
+		logger.Info("Failed to send test email: %v", err)
 		response := createEmailSendResponse(false, "Failed to send test email", nil, err.Error())
 		writeJSONResponse(w, http.StatusBadRequest, response)
 		return
@@ -280,7 +280,7 @@ func (g *Gateway) GetEmailTemplatesHandler(w http.ResponseWriter, r *http.Reques
 	businessLogic := NewEmailBusinessLogic(g.emailService)
 	templates, err := businessLogic.GetEmailTemplates(r.Context(), category)
 	if err != nil {
-		log.Printf("Failed to get email templates: %v", err)
+		logger.Info("Failed to get email templates: %v", err)
 		writeInternalErrorResponse(w, "Internal server error")
 		return
 	}
@@ -325,7 +325,7 @@ func (g *Gateway) SendEmailFromTemplateHandler(w http.ResponseWriter, r *http.Re
 			writeBadRequestResponse(w, err.Error())
 			return
 		}
-		log.Printf("Failed to render email template %s: %v", requestBody.TemplateKey, err)
+		logger.Info("Failed to render email template %s: %v", requestBody.TemplateKey, err)
 		writeInternalErrorResponse(w, "Internal server error")
 		return
 	}
@@ -335,7 +335,7 @@ func (g *Gateway) SendEmailFromTemplateHandler(w http.ResponseWriter, r *http.Re
 		// Send immediately
 		err = businessLogic.SendEmailImmediately(r.Context(), email)
 		if err != nil {
-			log.Printf("Failed to send email: %v", err)
+			logger.Info("Failed to send email: %v", err)
 			response := createEmailSendResponse(false, "Failed to send email", nil, err.Error())
 			writeJSONResponse(w, http.StatusBadRequest, response)
 			return
@@ -364,7 +364,7 @@ func (g *Gateway) GetEmailConfigHandler(w http.ResponseWriter, r *http.Request) 
 	businessLogic := NewEmailBusinessLogic(g.emailService)
 	activeConfig, err := businessLogic.GetActiveEmailConfig(r.Context())
 	if err != nil {
-		log.Printf("Failed to get SMTP configurations: %v", err)
+		logger.Info("Failed to get SMTP configurations: %v", err)
 		writeInternalErrorResponse(w, "Internal server error")
 		return
 	}
@@ -406,7 +406,7 @@ func (g *Gateway) SaveEmailConfigHandler(w http.ResponseWriter, r *http.Request)
 			writeBadRequestResponse(w, validationErr.Error())
 			return
 		}
-		log.Printf("Failed to save SMTP configuration: %v", err)
+		logger.Info("Failed to save SMTP configuration: %v", err)
 		writeInternalErrorResponse(w, "Failed to save configuration")
 		return
 	}
@@ -439,7 +439,7 @@ func (g *Gateway) TestEmailConfigHandler(w http.ResponseWriter, r *http.Request)
 	businessLogic := NewEmailBusinessLogic(g.emailService)
 	err := businessLogic.TestFrontendEmailConfig(&testRequest)
 	if err != nil {
-		log.Printf("Failed to send test email: %v", err)
+		logger.Info("Failed to send test email: %v", err)
 		response := createEmailSendResponse(false, "SMTP test failed", nil, err.Error())
 		writeJSONResponse(w, http.StatusBadRequest, response)
 		return

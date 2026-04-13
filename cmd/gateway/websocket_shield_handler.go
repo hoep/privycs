@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -77,19 +76,19 @@ func (g *Gateway) upsertShieldConnection(conn map[string]interface{}, agentID st
 	var clientCountryCode, clientCountryName, clientCity string
 	var clientLat, clientLng float64
 
-	log.Printf("[GEOIP-DEBUG] Shield connection: clientIP='%s', geoDBAvailable=%v", clientIP, g.isGeolocationDBAvailable())
+	logger.Info("[GEOIP-DEBUG] Shield connection: clientIP='%s', geoDBAvailable=%v", clientIP, g.isGeolocationDBAvailable())
 	if clientIP != "" && g.isGeolocationDBAvailable() {
-		log.Printf("[GEOIP-DEBUG] Calling lookupIP for client %s", clientIP)
+		logger.Info("[GEOIP-DEBUG] Calling lookupIP for client %s", clientIP)
 		if geoData, err := g.lookupIP(clientIP); err == nil {
 			clientCountryCode = geoData.CountryCode
 			clientCountryName = geoData.Country
 			clientCity = geoData.City
 			clientLat = geoData.Latitude
 			clientLng = geoData.Longitude
-			log.Printf("[GEOIP-SUCCESS] Client %s: %s, %s (%.4f, %.4f)",
+			logger.Info("[GEOIP-SUCCESS] Client %s: %s, %s (%.4f, %.4f)",
 				clientIP, clientCity, clientCountryName, clientLat, clientLng)
 		} else {
-			log.Printf("[GEOIP-ERROR] Failed to lookup client IP %s: %v", clientIP, err)
+			logger.Info("[GEOIP-ERROR] Failed to lookup client IP %s: %v", clientIP, err)
 		}
 	}
 

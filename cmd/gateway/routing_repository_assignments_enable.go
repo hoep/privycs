@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/google/uuid"
 )
@@ -35,7 +35,7 @@ func (r *RoutingRepository) EnableRouteAssignment(ctx context.Context, id uuid.U
 		return fmt.Errorf("route assignment not found")
 	}
 
-	log.Printf("[RoutingRepository] Enabled route assignment: %s", id)
+	logger.Info("[RoutingRepository] Enabled route assignment: %s", id)
 	return nil
 }
 
@@ -67,7 +67,7 @@ func (r *RoutingRepository) DisableRouteAssignment(ctx context.Context, id uuid.
 		return fmt.Errorf("route assignment not found")
 	}
 
-	log.Printf("[RoutingRepository] Disabled route assignment: %s", id)
+	logger.Info("[RoutingRepository] Disabled route assignment: %s", id)
 	return nil
 }
 
@@ -97,6 +97,6 @@ func (r *RoutingRepository) DeleteRouteAssignment(ctx context.Context, id uuid.U
 		return fmt.Errorf("route assignment not found")
 	}
 
-	log.Printf("[RoutingRepository] Deleted route assignment: %s", id)
+	logger.Info("[RoutingRepository] Deleted route assignment: %s", id)
 	return nil
 }

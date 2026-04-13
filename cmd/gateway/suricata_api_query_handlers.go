@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -94,7 +94,7 @@ func (g *Gateway) HandleGetAlerts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Audit log: Alert query initiated
-	log.Printf("INFO: [Suricata API] Alert query initiated - User: %s, AgentID: %s, TimeRange: %s, Severity: %s, Limit: %d, Offset: %d",
+	logger.Info("[Suricata API] Alert query initiated - User: %s, AgentID: %s, TimeRange: %s, Severity: %s, Limit: %d, Offset: %d",
 		claims.Email, filters.AgentID, filters.TimeRange, filters.Severity, filters.Limit, filters.Offset)
 
 	// Query repository for alerts with filters
@@ -113,7 +113,7 @@ func (g *Gateway) HandleGetAlerts(w http.ResponseWriter, r *http.Request) {
 	// Query database for alerts
 	alerts, err := repo.GetAlerts(r.Context(), filters.AgentID, repoFilters)
 	if err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to query alerts: %v", err)
+		logger.Error("[Suricata API] Failed to query alerts: %v", err)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"INTERNAL_ERROR", "Failed to query alerts from database", err.Error())
 		return
@@ -171,7 +171,7 @@ func (g *Gateway) HandleGetAlerts(w http.ResponseWriter, r *http.Request) {
 
 	// Log performance metric
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Alert query completed - User: %s, Count: %d, Duration: %dms",
+	logger.Info("[Suricata API] Alert query completed - User: %s, Count: %d, Duration: %dms",
 		claims.Email, response.Count, elapsed.Milliseconds())
 
 	// Wrap response in standard format with data field
@@ -188,11 +188,11 @@ func (g *Gateway) HandleGetAlerts(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(wrappedResponse); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to encode response: %v", err)
+		logger.Error("[Suricata API] Failed to encode response: %v", err)
 	}
 
 	// Audit log: Success
-	log.Printf("AUDIT: [Suricata API] Alert query SUCCESS - User: %s, Count: %d",
+	logger.Info("AUDIT: [Suricata API] Alert query SUCCESS - User: %s, Count: %d",
 		claims.Email, response.Count)
 }
 
@@ -250,7 +250,7 @@ func (g *Gateway) HandleGetStatistics(w http.ResponseWriter, r *http.Request) {
 	if targetAgent == "" {
 		targetAgent = "all"
 	}
-	log.Printf("INFO: [Suricata API] Statistics query initiated - User: %s, AgentID: %s, TimeRange: %s",
+	logger.Info("[Suricata API] Statistics query initiated - User: %s, AgentID: %s, TimeRange: %s",
 		claims.Email, targetAgent, timeRange)
 
 	// Query repository for statistics
@@ -286,7 +286,7 @@ func (g *Gateway) HandleGetStatistics(w http.ResponseWriter, r *http.Request) {
 
 	// Log performance metric
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Statistics query completed - User: %s, AgentID: %s, Duration: %dms",
+	logger.Info("[Suricata API] Statistics query completed - User: %s, AgentID: %s, Duration: %dms",
 		claims.Email, targetAgent, elapsed.Milliseconds())
 
 	// Send success response
@@ -294,11 +294,11 @@ func (g *Gateway) HandleGetStatistics(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to encode response: %v", err)
+		logger.Error("[Suricata API] Failed to encode response: %v", err)
 	}
 
 	// Audit log: Success
-	log.Printf("AUDIT: [Suricata API] Statistics query SUCCESS - User: %s, AgentID: %s",
+	logger.Info("AUDIT: [Suricata API] Statistics query SUCCESS - User: %s, AgentID: %s",
 		claims.Email, targetAgent)
 }
 
@@ -351,7 +351,7 @@ func (g *Gateway) HandleGetAlertStatistics(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Audit log: Alert statistics query initiated
-	log.Printf("INFO: [Suricata API] Alert statistics query initiated - User: %s, AgentID: %s, TimeRange: %s",
+	logger.Info("[Suricata API] Alert statistics query initiated - User: %s, AgentID: %s, TimeRange: %s",
 		claims.Email, agentID, timeRange)
 
 	// Query repository for alert statistics (COUNT-only)
@@ -362,7 +362,7 @@ func (g *Gateway) HandleGetAlertStatistics(w http.ResponseWriter, r *http.Reques
 
 	stats, err := repo.GetAlertStatistics(r.Context(), agentID, filters)
 	if err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to query alert statistics: %v", err)
+		logger.Error("[Suricata API] Failed to query alert statistics: %v", err)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"INTERNAL_ERROR", "Failed to query alert statistics from database", err.Error())
 		return
@@ -376,7 +376,7 @@ func (g *Gateway) HandleGetAlertStatistics(w http.ResponseWriter, r *http.Reques
 
 	// Log performance metric
 	elapsed := time.Since(startTime)
-	log.Printf("INFO: [Suricata API] Alert statistics query completed - User: %s, AgentID: %s, Duration: %dms, Total: %d",
+	logger.Info("[Suricata API] Alert statistics query completed - User: %s, AgentID: %s, Duration: %dms, Total: %d",
 		claims.Email, agentID, elapsed.Milliseconds(), stats.TotalCount)
 
 	// Send success response
@@ -384,11 +384,11 @@ func (g *Gateway) HandleGetAlertStatistics(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("X-Request-ID", requestID)
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to encode response: %v", err)
+		logger.Error("[Suricata API] Failed to encode response: %v", err)
 	}
 
 	// Audit log: Success
-	log.Printf("AUDIT: [Suricata API] Alert statistics query SUCCESS - User: %s, AgentID: %s, Total: %d",
+	logger.Info("AUDIT: [Suricata API] Alert statistics query SUCCESS - User: %s, AgentID: %s, Total: %d",
 		claims.Email, agentID, stats.TotalCount)
 }
 
@@ -421,14 +421,14 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 	// Validate JWT token manually
 	claims, err := g.ValidateAuthToken(r.Context(), tokenString)
 	if err != nil {
-		log.Printf("ERROR: [Suricata API] Invalid JWT token for WebSocket - SessionID: %s, Error: %v",
+		logger.Error("[Suricata API] Invalid JWT token for WebSocket - SessionID: %s, Error: %v",
 			sessionID, err)
 		g.sendErrorResponse(w, requestID, http.StatusUnauthorized,
 			"UNAUTHORIZED", "Invalid authentication token", err.Error())
 		return
 	}
 
-	log.Printf("INFO: [Suricata API] Install stream connection request - User: %s, SessionID: %s",
+	logger.Info("[Suricata API] Install stream connection request - User: %s, SessionID: %s",
 		claims.Email, sessionID)
 
 	// Upgrade HTTP connection to WebSocket
@@ -438,7 +438,7 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to upgrade to WebSocket - SessionID: %s, Error: %v",
+		logger.Error("[Suricata API] Failed to upgrade to WebSocket - SessionID: %s, Error: %v",
 			sessionID, err)
 		g.sendErrorResponse(w, requestID, http.StatusBadRequest,
 			"WEBSOCKET_ERROR", "Failed to upgrade connection to WebSocket", err.Error())
@@ -450,7 +450,7 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	log.Printf("INFO: [Suricata API] WebSocket connection established - User: %s, SessionID: %s",
+	logger.Info("[Suricata API] WebSocket connection established - User: %s, SessionID: %s",
 		claims.Email, sessionID)
 
 	// Send initial connection success message
@@ -462,7 +462,7 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := conn.WriteJSON(initialMsg); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to send initial message - SessionID: %s, Error: %v",
+		logger.Error("[Suricata API] Failed to send initial message - SessionID: %s, Error: %v",
 			sessionID, err)
 		return
 	}
@@ -471,7 +471,7 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 	g.suricataSessionManager.RegisterSession(sessionID, conn)
 	defer g.suricataSessionManager.UnregisterSession(sessionID)
 
-	log.Printf("INFO: [Suricata API] Session registered for progress streaming - SessionID: %s", sessionID)
+	logger.Info("[Suricata API] Session registered for progress streaming - SessionID: %s", sessionID)
 
 	// Keep connection alive by reading ping/pong and client messages
 	// Progress messages from agent are forwarded automatically via handleSuricataInstallProgress
@@ -480,7 +480,7 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 		_, _, err := conn.ReadMessage()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-				log.Printf("ERROR: [Suricata API] WebSocket read error - SessionID: %s, Error: %v",
+				logger.Error("[Suricata API] WebSocket read error - SessionID: %s, Error: %v",
 					sessionID, err)
 			}
 			break
@@ -490,6 +490,6 @@ func (g *Gateway) HandleInstallStream(w http.ResponseWriter, r *http.Request) {
 		// Progress updates are pushed automatically from handleSuricataInstallProgress
 	}
 
-	log.Printf("INFO: [Suricata API] WebSocket connection closed - User: %s, SessionID: %s",
+	logger.Info("[Suricata API] WebSocket connection closed - User: %s, SessionID: %s",
 		claims.Email, sessionID)
 }

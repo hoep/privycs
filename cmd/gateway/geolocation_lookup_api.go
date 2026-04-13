@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strings"
@@ -63,7 +63,7 @@ func (g *Gateway) handleGeolocationLookup(w http.ResponseWriter, r *http.Request
 	// Perform lookup
 	result, err := g.lookupIP(ipStr)
 	if err != nil {
-		log.Printf("[ERROR] Geolocation lookup failed for IP %s: %v", ipStr, err)
+		logger.Error("Geolocation lookup failed for IP %s: %v", ipStr, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		g.respondJSON(w, map[string]interface{}{

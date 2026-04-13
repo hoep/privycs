@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // forwardConsolidatedMetricsToFrontend forwards consolidated metrics to browser clients
@@ -18,7 +18,7 @@ func (g *Gateway) forwardConsolidatedMetricsToFrontend(agentID string, metricsDa
 	}
 	g.browserClientsMutex.RUnlock()
 
-	log.Printf("[DEBUG] Forwarding metrics to %d frontend clients - VPN: %v, System: %v", len(clients), hasVPN, hasSystem)
+	logger.Debug("Forwarding metrics to %d frontend clients - VPN: %v, System: %v", len(clients), hasVPN, hasSystem)
 
 	// Send message to browser clients WITHOUT holding lock
 	message := map[string]interface{}{

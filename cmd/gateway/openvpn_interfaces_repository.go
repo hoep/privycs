@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )
@@ -346,7 +346,7 @@ func (r *OpenVPNInterfacesRepository) scanInterface(row *sql.Row) (*OpenVPNInter
 func (r *OpenVPNInterfacesRepository) scanInterfaces(rows *sql.Rows) ([]OpenVPNInterface, error) {
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -29,7 +29,7 @@ func (g *Gateway) notifyAgentConfigUpdated(agentID, moduleName string) {
 	`, agentID, moduleName).Scan(&desiredState, &moduleVersion, &autoApply)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to fetch config for agent %s module %s: %v", agentID, moduleName, err)
+		logger.Error("Failed to fetch config for agent %s module %s: %v", agentID, moduleName, err)
 		return
 	}
 
@@ -54,9 +54,9 @@ func (g *Gateway) notifyAgentConfigUpdated(agentID, moduleName string) {
 			}
 
 			if err := agent.SendMessage(message); err != nil {
-				log.Printf("ERROR: Failed to send config_updated notification to agent %s: %v", agentID, err)
+				logger.Error("Failed to send config_updated notification to agent %s: %v", agentID, err)
 			} else {
-				log.Printf("INFO: Sent config_updated notification (legacy mode) to agent %s for module %s (version %d) via WebSocket", agentID, moduleName, moduleVersion)
+				logger.Info("Sent config_updated notification (legacy mode) to agent %s for module %s (version %d) via WebSocket", agentID, moduleName, moduleVersion)
 			}
 			break
 		}
@@ -89,7 +89,7 @@ func (g *Gateway) notifyAgentConfigUpdatedPending(pendingID string, ctx *ConfigU
 				return fmt.Errorf("failed to send WebSocket message: %w", err)
 			}
 
-			log.Printf("INFO: Sent pending config update %s to agent %s for module %s (version %d) via WebSocket", pendingID, ctx.AgentID, ctx.ModuleName, ctx.ModuleVersion)
+			logger.Info("Sent pending config update %s to agent %s for module %s (version %d) via WebSocket", pendingID, ctx.AgentID, ctx.ModuleName, ctx.ModuleVersion)
 			return nil
 		}
 	}
@@ -106,7 +106,7 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil && err != sql.ErrTxDone {
-			log.Printf("ERROR: Failed to rollback transaction: %v", err)
+			logger.Error("Failed to rollback transaction: %v", err)
 		}
 	}()
 
@@ -126,9 +126,9 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 	appliedState := ctx.DesiredState
 	if len(response.ActualState) > 0 {
 		appliedState = response.ActualState
-		log.Printf("INFO: Using actual_state (%d bytes) from agent for applied_state", len(appliedState))
+		logger.Info("Using actual_state (%d bytes) from agent for applied_state", len(appliedState))
 	} else {
-		log.Printf("WARNING: No actual_state from agent, using desired_state for applied_state")
+		logger.Warning("No actual_state from agent, using desired_state for applied_state")
 	}
 
 	// Update or insert module configuration
@@ -194,6 +194,6 @@ func (g *Gateway) commitConfigToDatabase(ctx *ConfigUpdateContext, response *Con
 		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
-	log.Printf("SUCCESS: Committed config to database for agent %s module %s (version %d)", ctx.AgentID, ctx.ModuleName, ctx.ModuleVersion)
+	logger.Info("Committed config to database for agent %s module %s (version %d)", ctx.AgentID, ctx.ModuleName, ctx.ModuleVersion)
 	return nil
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strings"
@@ -155,7 +155,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to fetch peer config: %v", err)
+		logger.Error("Failed to fetch peer config: %v", err)
 		respondWithError(w, http.StatusNotFound, "peer not found", nil)
 		return
 	}
@@ -215,21 +215,21 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			ORDER BY priority DESC, network ASC
 		`, peerIDStr)
 		if err != nil {
-			log.Printf("[ERROR] Failed to query bypass networks for overlay client %s: %v", peerIDStr, err)
+			logger.Error("Failed to query bypass networks for overlay client %s: %v", peerIDStr, err)
 		} else {
 			defer rows.Close()
 			var networks []string
 			for rows.Next() {
 				var network string
 				if err := rows.Scan(&network); err != nil {
-					log.Printf("[ERROR] Failed to scan bypass network: %v", err)
+					logger.Error("Failed to scan bypass network: %v", err)
 					continue
 				}
 				networks = append(networks, network)
 			}
 			if len(networks) > 0 {
 				bypassNetworksFromTable = strings.Join(networks, ", ")
-				log.Printf("[ClientConfig] Overlay client %s has bypass networks: %s", config.PeerName, bypassNetworksFromTable)
+				logger.Info("[ClientConfig] Overlay client %s has bypass networks: %s", config.PeerName, bypassNetworksFromTable)
 			}
 		}
 	}
@@ -248,7 +248,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		// Router peer: AllowedIPs = server_networks (networks client can reach via this server)
 		if serverNetworksField != "" {
 			config.AllowedIPs = serverNetworksField
-			log.Printf("[ClientConfig] Router peer %s using server_networks for AllowedIPs: %s", config.PeerName, serverNetworksField)
+			logger.Info("[ClientConfig] Router peer %s using server_networks for AllowedIPs: %s", config.PeerName, serverNetworksField)
 		} else if interfaceAddress != nil && *interfaceAddress != "" {
 			// Fallback: Use interface address network as server_networks
 			// Extract network from interface address (e.g., 10.100.111.254/24 → 10.100.111.0/24)
@@ -257,7 +257,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 				interfaceNet := strings.TrimSpace(parts[0])
 				config.AllowedIPs = interfaceNet
 				config.ServerNetworks = interfaceNet
-				log.Printf("[ClientConfig] Router peer %s using interface fallback for AllowedIPs: %s", config.PeerName, interfaceNet)
+				logger.Info("[ClientConfig] Router peer %s using interface fallback for AllowedIPs: %s", config.PeerName, interfaceNet)
 			}
 		}
 	} else if isOverlayClient {
@@ -265,18 +265,18 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		if serverNetworksField != "" {
 			// Split tunnel: Only specified networks go through VPN-Exit
 			config.AllowedIPs = serverNetworksField
-			log.Printf("[ClientConfig] Overlay client %s configured for split-tunnel: %s", config.PeerName, serverNetworksField)
+			logger.Info("[ClientConfig] Overlay client %s configured for split-tunnel: %s", config.PeerName, serverNetworksField)
 		} else {
 			// Full tunnel (default): All traffic through VPN-Exit for maximum anonymity
 			config.AllowedIPs = "0.0.0.0/0, ::/0"
-			log.Printf("[ClientConfig] Overlay client %s configured for full-tunnel", config.PeerName)
+			logger.Info("[ClientConfig] Overlay client %s configured for full-tunnel", config.PeerName)
 		}
 	} else {
 		// Regular client peer (server/standard interface): Check if server_networks is set
 		if serverNetworksField != "" {
 			// Split tunnel: AllowedIPs = server_networks (only specific networks through VPN)
 			config.AllowedIPs = serverNetworksField
-			log.Printf("[ClientConfig] Client peer %s using server_networks for AllowedIPs: %s", config.PeerName, serverNetworksField)
+			logger.Info("[ClientConfig] Client peer %s using server_networks for AllowedIPs: %s", config.PeerName, serverNetworksField)
 		} else {
 			// Full tunnel: AllowedIPs = 0.0.0.0/0, ::/0 (all traffic through VPN)
 			config.AllowedIPs = "0.0.0.0/0, ::/0"
@@ -310,7 +310,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			// Fallback: try Gateway Master Key (for imported keys)
 			decryptedKey, err = g.agentKeyManager.decryptKey(*privateKeyEncrypted)
 			if err != nil {
-				log.Printf("[ERROR] Failed to decrypt peer private key with both agent and master key: %v", err)
+				logger.Error("Failed to decrypt peer private key with both agent and master key: %v", err)
 				respondWithError(w, http.StatusInternalServerError, "failed to decrypt private key", nil)
 				return
 			}
@@ -318,7 +318,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		config.PeerPrivateKey = decryptedKey
 	} else {
 		// Private key not stored in database (client-generated key)
-		log.Printf("[WARN] Peer %s does not have encrypted private key in database", peerIDStr)
+		logger.Warning("Peer %s does not have encrypted private key in database", peerIDStr)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -336,7 +336,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 			// Fallback: try Gateway Master Key (for imported keys)
 			decryptedPSK, err = g.agentKeyManager.decryptKey(*presharedKeyEncrypted)
 			if err != nil {
-				log.Printf("[WARNING] Failed to decrypt preshared key (skipping PSK in config): %v", err)
+				logger.Warning("Failed to decrypt preshared key (skipping PSK in config): %v", err)
 				// Continue without PSK -- config still works, just without preshared key
 			} else {
 				config.PresharedKey = &decryptedPSK
@@ -383,7 +383,7 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(response)
 
-	log.Printf("[ClientConfig] Generated for peer %s (%s)", config.PeerName, config.PeerID)
+	logger.Info("[ClientConfig] Generated for peer %s (%s)", config.PeerName, config.PeerID)
 }
 
 // determineEndpoint selects the best endpoint based on agent configuration
@@ -545,5 +545,5 @@ func (g *Gateway) RegisterWireGuardClientConfigRoutes(router *mux.Router, authMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetPeerClientConfig))))).Methods("GET", "OPTIONS")
 
-	log.Printf("[INFO] Registered WireGuard client config API routes")
+	logger.Info("Registered WireGuard client config API routes")
 }

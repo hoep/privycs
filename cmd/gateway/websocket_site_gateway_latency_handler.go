@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -106,7 +105,7 @@ func (g *Gateway) handleSiteGatewayLatency(agent *AgentConnection, msg GatewayMe
 	// Log quality assessment
 	quality := latency.GetQuality()
 	if quality == "poor" || !latency.MeasurementSuccess {
-		log.Printf("WARNING: Poor connection quality detected - Agent: %s, Server: %s, Latency: %.2fms, Loss: %.2f%%",
+		logger.Warning("Poor connection quality detected - Agent: %s, Server: %s, Latency: %.2fms, Loss: %.2f%%",
 			agent.ID, latencyMsg.GatewayID, latencyMsg.LatencyMS, latencyMsg.PacketLossPercent)
 	}
 }

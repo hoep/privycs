@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -90,11 +90,11 @@ type UpdateCheckResponse struct {
 
 // HandleCheckUpdates checks for available system updates (local execution)
 func (h *SystemUpdatesAPIHandler) HandleCheckUpdates(w http.ResponseWriter, r *http.Request) {
-	log.Println("[SystemUpdates] Checking for updates on gateway server")
+	logger.Info("[SystemUpdates] Checking for updates on gateway server")
 
 	// Detect package manager
 	pm := detectGatewayPackageManager()
-	log.Printf("[SystemUpdates] Detected package manager: %s", pm)
+	logger.Info("[SystemUpdates] Detected package manager: %s", pm)
 
 	if pm == GatewayPMUnknown {
 		respondWithError(w, http.StatusInternalServerError, "No supported package manager found (apt, pacman, dnf, yum, zypper, apk)", nil)
@@ -106,7 +106,7 @@ func (h *SystemUpdatesAPIHandler) HandleCheckUpdates(w http.ResponseWriter, r *h
 
 	// Update package lists
 	if err := updateGatewayPackageDatabase(pm); err != nil {
-		log.Printf("[SystemUpdates] Warning: Package database update failed: %v", err)
+		logger.Info("[SystemUpdates] Warning: Package database update failed: %v", err)
 	}
 
 	// Get upgradable packages
@@ -128,11 +128,11 @@ func (h *SystemUpdatesAPIHandler) HandleCheckUpdates(w http.ResponseWriter, r *h
 
 // HandleUpgrade performs system upgrade with streaming output (local execution)
 func (h *SystemUpdatesAPIHandler) HandleUpgrade(w http.ResponseWriter, r *http.Request) {
-	log.Println("[SystemUpdates] Starting system upgrade on gateway server")
+	logger.Info("[SystemUpdates] Starting system upgrade on gateway server")
 
 	// Detect package manager
 	pm := detectGatewayPackageManager()
-	log.Printf("[SystemUpdates] Detected package manager: %s", pm)
+	logger.Info("[SystemUpdates] Detected package manager: %s", pm)
 
 	// Set headers for streaming
 	w.Header().Set("Content-Type", "application/x-ndjson")
@@ -611,7 +611,7 @@ func (h *SystemUpdatesAPIHandler) RegisterSystemUpdatesRoutes(router interface{}
 		}
 	})
 	if !ok {
-		log.Println("[SystemUpdates] Warning: Could not register routes - invalid router type")
+		logger.Info("[SystemUpdates] Warning: Could not register routes - invalid router type")
 		return
 	}
 
@@ -621,5 +621,5 @@ func (h *SystemUpdatesAPIHandler) RegisterSystemUpdatesRoutes(router interface{}
 	muxRouter.HandleFunc("/api/v1/system/updates/upgrade",
 		authMiddleware.RequireAdmin(h.HandleUpgrade)).Methods("POST", "OPTIONS")
 
-	log.Println("[SystemUpdates] Routes registered: /api/v1/system/updates/check, /api/v1/system/updates/upgrade")
+	logger.Info("[SystemUpdates] Routes registered: /api/v1/system/updates/check, /api/v1/system/updates/upgrade")
 }

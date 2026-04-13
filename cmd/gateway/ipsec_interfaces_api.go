@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strconv"
@@ -63,7 +63,7 @@ func (g *Gateway) HandleGetIPSecInterfaces(w http.ResponseWriter, r *http.Reques
 
 	interfaces, total, err := g.getIPSecInterfaces(r.Context(), filter)
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interfaces: %v", err)
+		logger.Error("Failed to get IPSec interfaces: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
 		return
 	}
@@ -98,7 +98,7 @@ func (g *Gateway) HandleGetIPSecInterface(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
+		logger.Error("Failed to get IPSec interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -168,12 +168,12 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// TODO: Send command to agent to create IPSec interface when strongSwan is available
 	// For now, skip agent command and just create DB entry since strongSwan may not be installed
 	// The actual swanctl configuration will be deployed when the interface is started
-	log.Printf("INFO: Creating IPSec interface %s in database (agent deployment pending strongSwan installation)", req.InterfaceName)
+	logger.Info("Creating IPSec interface %s in database (agent deployment pending strongSwan installation)", req.InterfaceName)
 
 	// Create interface in database
 	created, err := g.createIPSecInterface(r.Context(), &req)
 	if err != nil {
-		log.Printf("ERROR: Failed to create IPSec interface in DB: %v", err)
+		logger.Error("Failed to create IPSec interface in DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create interface", nil)
 		return
 	}
@@ -219,7 +219,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
+		logger.Error("Failed to get IPSec interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -273,10 +273,10 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		},
 	}
 
-	log.Printf("INFO: Sending ipsec_update_interface command for interface %s", existing.InterfaceName)
+	logger.Info("Sending ipsec_update_interface command for interface %s", existing.InterfaceName)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to update IPSec interface on agent: %v", err)
+		logger.Error("Failed to update IPSec interface on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update interface on agent", err)
 		return
 	}
@@ -284,7 +284,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Interface update failed: "+errMsg, nil)
 			return
 		}
@@ -293,7 +293,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	// Update interface in database
 	updated, err := g.updateIPSecInterface(r.Context(), id, &req)
 	if err != nil {
-		log.Printf("ERROR: Failed to update IPSec interface in DB: %v", err)
+		logger.Error("Failed to update IPSec interface in DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update interface", nil)
 		return
 	}
@@ -321,7 +321,7 @@ func (g *Gateway) HandleDeleteIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
+		logger.Error("Failed to get IPSec interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -341,23 +341,23 @@ func (g *Gateway) HandleDeleteIPSecInterface(w http.ResponseWriter, r *http.Requ
 			},
 		}
 
-		log.Printf("INFO: Sending ipsec_delete_interface command for interface %s", existing.InterfaceName)
+		logger.Info("Sending ipsec_delete_interface command for interface %s", existing.InterfaceName)
 		resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 		if err != nil {
-			log.Printf("WARN: Failed to delete IPSec interface on agent (will delete from DB anyway): %v", err)
+			logger.Warning("Failed to delete IPSec interface on agent (will delete from DB anyway): %v", err)
 		} else if resp != nil && resp.Data != nil {
 			if success, _ := resp.Data["success"].(bool); !success {
 				errMsg, _ := resp.Data["error"].(string)
-				log.Printf("WARN: Agent reported failure (will delete from DB anyway): %s", errMsg)
+				logger.Warning("Agent reported failure (will delete from DB anyway): %s", errMsg)
 			}
 		}
 	} else {
-		log.Printf("WARN: Agent not connected, deleting interface from DB only")
+		logger.Warning("Agent not connected, deleting interface from DB only")
 	}
 
 	// Delete from database
 	if err := g.deleteIPSecInterface(r.Context(), id); err != nil {
-		log.Printf("ERROR: Failed to delete IPSec interface from DB: %v", err)
+		logger.Error("Failed to delete IPSec interface from DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete interface", nil)
 		return
 	}
@@ -384,7 +384,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
+		logger.Error("Failed to get IPSec interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -455,7 +455,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		copy(localTS, existing.PushRoutes)
 		localTS = append(localTS, "::/0")
 		startData["local_ts"] = localTS
-		log.Printf("INFO: IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
+		logger.Info("IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
 	if len(existing.RemoteTS) > 0 {
 		startData["remote_ts"] = existing.RemoteTS
@@ -512,7 +512,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	connectionOverrides := g.buildIPSecConnectionTSOverrides(r.Context(), id)
 	if len(connectionOverrides) > 0 {
 		startData["connection_overrides"] = connectionOverrides
-		log.Printf("INFO: IPSec interface %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))
+		logger.Info("IPSec interface %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))
 	}
 
 	msg := GatewayMessage{
@@ -523,10 +523,10 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 		Data:      startData,
 	}
 
-	log.Printf("INFO: Sending ipsec_start_interface command for interface %s (certs: %v, ca: %v, eap: %v)", existing.InterfaceName, localCerts, caCerts, existing.EAPEnabled)
+	logger.Info("Sending ipsec_start_interface command for interface %s (certs: %v, ca: %v, eap: %v)", existing.InterfaceName, localCerts, caCerts, existing.EAPEnabled)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to start IPSec interface on agent: %v", err)
+		logger.Error("Failed to start IPSec interface on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to start interface on agent", err)
 		return
 	}
@@ -534,7 +534,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Interface start failed: "+errMsg, nil)
 			return
 		}
@@ -542,7 +542,7 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 
 	// Update status in database to 'active'
 	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "active"); err != nil {
-		log.Printf("WARN: Failed to update interface status: %v", err)
+		logger.Warning("Failed to update interface status: %v", err)
 	}
 
 	g.logIPSecControlEvent(existing.AgentID, existing.InterfaceName, "start", r, true, "")
@@ -571,7 +571,7 @@ func (g *Gateway) HandleStopIPSecInterface(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
+		logger.Error("Failed to get IPSec interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -595,10 +595,10 @@ func (g *Gateway) HandleStopIPSecInterface(w http.ResponseWriter, r *http.Reques
 		},
 	}
 
-	log.Printf("INFO: Sending ipsec_stop_interface command for interface %s", existing.InterfaceName)
+	logger.Info("Sending ipsec_stop_interface command for interface %s", existing.InterfaceName)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to stop IPSec interface on agent: %v", err)
+		logger.Error("Failed to stop IPSec interface on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to stop interface on agent", err)
 		return
 	}
@@ -606,7 +606,7 @@ func (g *Gateway) HandleStopIPSecInterface(w http.ResponseWriter, r *http.Reques
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Interface stop failed: "+errMsg, nil)
 			return
 		}
@@ -614,7 +614,7 @@ func (g *Gateway) HandleStopIPSecInterface(w http.ResponseWriter, r *http.Reques
 
 	// Update status in database to 'inactive'
 	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "inactive"); err != nil {
-		log.Printf("WARN: Failed to update interface status: %v", err)
+		logger.Warning("Failed to update interface status: %v", err)
 	}
 
 	g.logIPSecControlEvent(existing.AgentID, existing.InterfaceName, "stop", r, true, "")
@@ -643,7 +643,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
+		logger.Error("Failed to get IPSec interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -713,7 +713,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		copy(localTS, existing.PushRoutes)
 		localTS = append(localTS, "::/0")
 		restartData["local_ts"] = localTS
-		log.Printf("INFO: IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
+		logger.Info("IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
 	if len(existing.RemoteTS) > 0 {
 		restartData["remote_ts"] = existing.RemoteTS
@@ -768,7 +768,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	connectionOverrides := g.buildIPSecConnectionTSOverrides(r.Context(), id)
 	if len(connectionOverrides) > 0 {
 		restartData["connection_overrides"] = connectionOverrides
-		log.Printf("INFO: IPSec restart for %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))
+		logger.Info("IPSec restart for %s: including %d connection TS overrides for bypass networks", existing.InterfaceName, len(connectionOverrides))
 	}
 
 	msg := GatewayMessage{
@@ -779,10 +779,10 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 		Data:      restartData,
 	}
 
-	log.Printf("INFO: Sending ipsec_restart_interface command for interface %s (certs: %v, ca: %v)", existing.InterfaceName, localCerts, caCerts)
+	logger.Info("Sending ipsec_restart_interface command for interface %s (certs: %v, ca: %v)", existing.InterfaceName, localCerts, caCerts)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 90*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to restart IPSec interface on agent: %v", err)
+		logger.Error("Failed to restart IPSec interface on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to restart interface on agent", err)
 		return
 	}
@@ -790,7 +790,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Interface restart failed: "+errMsg, nil)
 			return
 		}
@@ -798,7 +798,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 
 	// Update status in database
 	if err := g.updateIPSecInterfaceStatus(r.Context(), id, "running"); err != nil {
-		log.Printf("WARN: Failed to update interface status: %v", err)
+		logger.Warning("Failed to update interface status: %v", err)
 	}
 
 	g.logIPSecControlEvent(existing.AgentID, existing.InterfaceName, "restart", r, true, "")
@@ -827,7 +827,7 @@ func (g *Gateway) HandleGetIPSecInterfaceStatus(w http.ResponseWriter, r *http.R
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
+		logger.Error("Failed to get IPSec interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -861,7 +861,7 @@ func (g *Gateway) HandleGetIPSecInterfaceStatus(w http.ResponseWriter, r *http.R
 
 	resp, err := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface status from agent: %v", err)
+		logger.Error("Failed to get IPSec interface status from agent: %v", err)
 		// Return cached status from DB
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
@@ -919,14 +919,14 @@ func (g *Gateway) HandleSetIPSecAutostart(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface %d: %v", id, err)
+		logger.Error("Failed to get IPSec interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
 
 	// Update autostart in database
 	if err := g.updateIPSecInterfaceAutostart(r.Context(), id, req.Enabled); err != nil {
-		log.Printf("ERROR: Failed to update IPSec interface autostart: %v", err)
+		logger.Error("Failed to update IPSec interface autostart: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update autostart", nil)
 		return
 	}
@@ -1052,7 +1052,7 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 			&iface.CAName, &iface.ConnectionCount, &iface.ConnectedCount,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan IPSec interface: %v", err)
+			logger.Error("Failed to scan IPSec interface: %v", err)
 			continue
 		}
 		interfaces = append(interfaces, iface)
@@ -1304,9 +1304,9 @@ func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, 
 			WHERE id = $3
 		`, networkName, description, existingID)
 		if err != nil {
-			log.Printf("[%s] Failed to update VPN network for %s: %v", vpnType, interfaceName, err)
+			logger.Info("[%s] Failed to update VPN network for %s: %v", vpnType, interfaceName, err)
 		} else {
-			log.Printf("[%s] Updated VPN network entry for %s: %s", vpnType, interfaceName, subnetCIDR)
+			logger.Info("[%s] Updated VPN network entry for %s: %s", vpnType, interfaceName, subnetCIDR)
 		}
 	} else {
 		// Network doesn't exist - create it
@@ -1315,9 +1315,9 @@ func (g *Gateway) ensureVPNNetwork(ctx context.Context, vpnType, interfaceName, 
 			VALUES ($1, $2, 'vpn_subnet', $3, true, $4)
 		`, networkName, subnetCIDR, description, agentID)
 		if err != nil {
-			log.Printf("[%s] Failed to create VPN network for %s: %v", vpnType, interfaceName, err)
+			logger.Info("[%s] Failed to create VPN network for %s: %v", vpnType, interfaceName, err)
 		} else {
-			log.Printf("[%s] Created VPN network entry for %s: %s", vpnType, interfaceName, subnetCIDR)
+			logger.Info("[%s] Created VPN network entry for %s: %s", vpnType, interfaceName, subnetCIDR)
 		}
 	}
 }
@@ -1328,7 +1328,7 @@ func (g *Gateway) deleteIPSecInterface(ctx context.Context, id int) error {
 	// Delete connections first
 	_, err := db.ExecContext(ctx, "DELETE FROM ipsec_connections WHERE interface_id = $1", id)
 	if err != nil {
-		log.Printf("WARN: Failed to delete connections for interface %d: %v", id, err)
+		logger.Warning("Failed to delete connections for interface %d: %v", id, err)
 	}
 
 	// Delete interface
@@ -1402,7 +1402,7 @@ func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterfa
 		if err == nil && certName != "" {
 			localCerts = append(localCerts, sanitizeCertNameForPath(certName)+".pem")
 		} else if err != nil {
-			log.Printf("WARN: Could not resolve cert name for local_cert_id=%d: %v", *iface.LocalCertID, err)
+			logger.Warning("Could not resolve cert name for local_cert_id=%d: %v", *iface.LocalCertID, err)
 		}
 	}
 
@@ -1416,7 +1416,7 @@ func (g *Gateway) resolveIPSecCertPaths(ctx context.Context, iface *IPSecInterfa
 		if err == nil && caName != "" {
 			caCerts = append(caCerts, sanitizeCertNameForPath(caName)+".pem")
 		} else if err != nil {
-			log.Printf("WARN: Could not resolve CA name for ca_id=%d: %v", *iface.CAID, err)
+			logger.Warning("Could not resolve CA name for ca_id=%d: %v", *iface.CAID, err)
 		}
 	}
 
@@ -1463,7 +1463,7 @@ func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceNa
 	}
 	certPEM, keyPEM, err := generateIPSecCACertKeyPair(caReq)
 	if err != nil {
-		log.Printf("WARN: Auto-PKI: failed to generate CA for interface %s: %v", interfaceName, err)
+		logger.Warning("Auto-PKI: failed to generate CA for interface %s: %v", interfaceName, err)
 		return
 	}
 	caReq.CACertificate = certPEM
@@ -1472,20 +1472,20 @@ func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceNa
 	// 2. Store CA in database
 	ca, err := g.createIPSecCA(ctx, caReq)
 	if err != nil {
-		log.Printf("WARN: Auto-PKI: failed to create CA in DB for interface %s: %v", interfaceName, err)
+		logger.Warning("Auto-PKI: failed to create CA in DB for interface %s: %v", interfaceName, err)
 		return
 	}
-	log.Printf("INFO: Auto-PKI: created CA %q (id=%d) for interface %s", ca.Name, ca.ID, interfaceName)
+	logger.Info("Auto-PKI: created CA %q (id=%d) for interface %s", ca.Name, ca.ID, interfaceName)
 
 	// 3. Deploy CA certificate to agent (fire-and-forget)
 	if deployErr := g.deployIPSecCAToAgent(agentID, ca.ID, ca.Name, certPEM); deployErr != nil {
-		log.Printf("WARN: Auto-PKI: failed to deploy CA to agent (can retry later): %v", deployErr)
+		logger.Warning("Auto-PKI: failed to deploy CA to agent (can retry later): %v", deployErr)
 	}
 
 	// 4. Get serial number and generate server certificate
 	serial, err := g.getAndIncrementCASerial(ctx, ca.ID)
 	if err != nil {
-		log.Printf("WARN: Auto-PKI: failed to get serial for CA %d: %v", ca.ID, err)
+		logger.Warning("Auto-PKI: failed to get serial for CA %d: %v", ca.ID, err)
 		// Still link the CA even without a server cert
 		g.linkCertToInterface(ctx, interfaceID, ca.ID, 0)
 		return
@@ -1502,7 +1502,7 @@ func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceNa
 
 	serverCertPEM, serverKeyPEM, err := generateIPSecCertKeyPair(certPEM, keyPEM, certReq, serial)
 	if err != nil {
-		log.Printf("WARN: Auto-PKI: failed to generate server cert for interface %s: %v", interfaceName, err)
+		logger.Warning("Auto-PKI: failed to generate server cert for interface %s: %v", interfaceName, err)
 		g.linkCertToInterface(ctx, interfaceID, ca.ID, 0)
 		return
 	}
@@ -1510,15 +1510,15 @@ func (g *Gateway) autoProvisonIPSecPKI(ctx context.Context, agentID, interfaceNa
 	// 5. Store server certificate in database
 	cert, err := g.createIPSecCertificate(ctx, certReq, serverCertPEM, serverKeyPEM)
 	if err != nil {
-		log.Printf("WARN: Auto-PKI: failed to create server cert in DB for interface %s: %v", interfaceName, err)
+		logger.Warning("Auto-PKI: failed to create server cert in DB for interface %s: %v", interfaceName, err)
 		g.linkCertToInterface(ctx, interfaceID, ca.ID, 0)
 		return
 	}
-	log.Printf("INFO: Auto-PKI: issued server cert %q (id=%d) for interface %s", cert.CommonName, cert.ID, interfaceName)
+	logger.Info("Auto-PKI: issued server cert %q (id=%d) for interface %s", cert.CommonName, cert.ID, interfaceName)
 
 	// 6. Deploy server cert and key to agent (fire-and-forget)
 	if deployErr := g.deployIPSecCertToAgent(agentID, cert.ID, certReq.CommonName, serverCertPEM, serverKeyPEM); deployErr != nil {
-		log.Printf("WARN: Auto-PKI: failed to deploy server cert to agent (can retry later): %v", deployErr)
+		logger.Warning("Auto-PKI: failed to deploy server cert to agent (can retry later): %v", deployErr)
 	}
 
 	// 7. Link CA and cert to the interface
@@ -1544,7 +1544,7 @@ func (g *Gateway) linkCertToInterface(ctx context.Context, interfaceID, caID, ce
 			caID, certID, interfaceID,
 		)
 		if err != nil {
-			log.Printf("WARN: Auto-PKI: failed to link ca_id=%d cert_id=%d to interface %d: %v", caID, certID, interfaceID, err)
+			logger.Warning("Auto-PKI: failed to link ca_id=%d cert_id=%d to interface %d: %v", caID, certID, interfaceID, err)
 		}
 	} else {
 		_, err := db.ExecContext(ctx,
@@ -1552,7 +1552,7 @@ func (g *Gateway) linkCertToInterface(ctx context.Context, interfaceID, caID, ce
 			caID, interfaceID,
 		)
 		if err != nil {
-			log.Printf("WARN: Auto-PKI: failed to link ca_id=%d to interface %d: %v", caID, interfaceID, err)
+			logger.Warning("Auto-PKI: failed to link ca_id=%d to interface %d: %v", caID, interfaceID, err)
 		}
 	}
 }
@@ -1568,7 +1568,7 @@ func (g *Gateway) logIPSecControlEvent(agentID, interfaceName, action string, r 
 		r.UserAgent(), r.RemoteAddr,
 	)
 	if err != nil {
-		log.Printf("WARN: Failed to log IPSec control event: %v", err)
+		logger.Warning("Failed to log IPSec control event: %v", err)
 	}
 }
 
@@ -1616,7 +1616,7 @@ func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, age
 	dnsRepo := NewDNSRepository(g.dbManager.GetDB())
 	dnsConfig, err := dnsRepo.GetDNSConfigByAgentID(ctx, agentID)
 	if err != nil {
-		log.Printf("DEBUG: Failed to load DNS config for agent %s (IPSec DNS fallback): %v", agentID, err)
+		logger.Debug("Failed to load DNS config for agent %s (IPSec DNS fallback): %v", agentID, err)
 		if len(result) > 0 {
 			return result
 		}
@@ -1628,7 +1628,7 @@ func (g *Gateway) resolveIPSecPoolDNS(ctx context.Context, pushDNS []string, age
 				result = append(result, dns)
 			}
 		}
-		log.Printf("INFO: IPSec DNS for agent %s: %v", agentID, result)
+		logger.Info("IPSec DNS for agent %s: %v", agentID, result)
 	}
 
 	if len(result) > 0 {
@@ -1648,7 +1648,7 @@ func (g *Gateway) resolveIPSecPoolDNSDomains(ctx context.Context) []string {
 	}
 	settings, err := GetGlobalDNSSettings(ctx, g.dbManager.GetDB())
 	if err != nil {
-		log.Printf("WARNING: Failed to load global DNS settings for IPSec pool domains: %v", err)
+		logger.Warning("Failed to load global DNS settings for IPSec pool domains: %v", err)
 		return nil
 	}
 	if len(settings.DomainSuffixes) > 0 {
@@ -1704,7 +1704,7 @@ func (g *Gateway) getIPSecEAPUsers(ctx context.Context, interfaceID int) []IPSec
 		ORDER BY username
 	`, interfaceID)
 	if err != nil {
-		log.Printf("WARN: Failed to query EAP users for interface %d: %v", interfaceID, err)
+		logger.Warning("Failed to query EAP users for interface %d: %v", interfaceID, err)
 		return nil
 	}
 	defer rows.Close()
@@ -1713,7 +1713,7 @@ func (g *Gateway) getIPSecEAPUsers(ctx context.Context, interfaceID int) []IPSec
 	for rows.Next() {
 		var u IPSecEAPUser
 		if err := rows.Scan(&u.ID, &u.InterfaceID, &u.Username, &u.PasswordEncrypted, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
-			log.Printf("WARN: Failed to scan EAP user row: %v", err)
+			logger.Warning("Failed to scan EAP user row: %v", err)
 			continue
 		}
 		users = append(users, u)
@@ -1750,7 +1750,7 @@ func (g *Gateway) HandleListIPSecEAPUsers(w http.ResponseWriter, r *http.Request
 		ORDER BY username
 	`, interfaceID)
 	if err != nil {
-		log.Printf("ERROR: Failed to list EAP users: %v", err)
+		logger.Error("Failed to list EAP users: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list EAP users", nil)
 		return
 	}
@@ -1769,7 +1769,7 @@ func (g *Gateway) HandleListIPSecEAPUsers(w http.ResponseWriter, r *http.Request
 	for rows.Next() {
 		var u eapUserResponse
 		if err := rows.Scan(&u.ID, &u.InterfaceID, &u.Username, &u.Enabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
-			log.Printf("WARN: Failed to scan EAP user: %v", err)
+			logger.Warning("Failed to scan EAP user: %v", err)
 			continue
 		}
 		users = append(users, u)
@@ -1836,12 +1836,12 @@ func (g *Gateway) HandleCreateIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 			respondWithError(w, http.StatusConflict, fmt.Sprintf("User '%s' already exists for this interface", req.Username), nil)
 			return
 		}
-		log.Printf("ERROR: Failed to create EAP user: %v", err)
+		logger.Error("Failed to create EAP user: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create EAP user", nil)
 		return
 	}
 
-	log.Printf("INFO: Created EAP user '%s' (id=%d) for IPSec interface %s (id=%d)", req.Username, userID, existing.InterfaceName, interfaceID)
+	logger.Info("Created EAP user '%s' (id=%d) for IPSec interface %s (id=%d)", req.Username, userID, existing.InterfaceName, interfaceID)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -1883,12 +1883,12 @@ func (g *Gateway) HandleDeleteIPSecEAPUser(w http.ResponseWriter, r *http.Reques
 
 	_, err = db.ExecContext(r.Context(), "DELETE FROM ipsec_eap_users WHERE id = $1", userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to delete EAP user %d: %v", userID, err)
+		logger.Error("Failed to delete EAP user %d: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete EAP user", nil)
 		return
 	}
 
-	log.Printf("INFO: Deleted EAP user '%s' (id=%d) from interface %d", username, userID, interfaceID)
+	logger.Info("Deleted EAP user '%s' (id=%d) from interface %d", username, userID, interfaceID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -1921,7 +1921,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 		  AND EXISTS (SELECT 1 FROM ipsec_bypass_networks bn WHERE bn.connection_id = c.id AND bn.enabled = true)
 	`, interfaceID)
 	if err != nil {
-		log.Printf("WARN: Failed to query connections with bypass networks for interface %d: %v", interfaceID, err)
+		logger.Warning("Failed to query connections with bypass networks for interface %d: %v", interfaceID, err)
 		return nil
 	}
 	defer rows.Close()
@@ -1976,7 +1976,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 		}
 		localTS = append(localTS, "::/0")
 
-		log.Printf("DEBUG: IPSec TS override for '%s': %d bypass networks -> %d complement CIDRs",
+		logger.Debug("IPSec TS override for '%s': %d bypass networks -> %d complement CIDRs",
 			conn.RemoteID, len(bypassNetworks), len(localTS))
 
 		// Override 1: Email-format identity (for Linux/iOS strongSwan clients)
@@ -1999,7 +1999,7 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 					"local_ts":  []string{"0.0.0.0/0", "::/0"},
 				}
 				overrides = append(overrides, dnOverride)
-				log.Printf("DEBUG: IPSec TS override (DN/Windows) for '%s': 2 TS entries",
+				logger.Debug("IPSec TS override (DN/Windows) for '%s': 2 TS entries",
 					subjectDN)
 			}
 		}
@@ -2050,7 +2050,7 @@ func (g *Gateway) extractCertSubjectDN(ctx context.Context, certID int) string {
 func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceID int) {
 	existing, err := g.getIPSecInterfaceByID(ctx, interfaceID)
 	if err != nil {
-		log.Printf("WARN: regenerateIPSecInterfaceConfig: failed to load interface %d: %v", interfaceID, err)
+		logger.Warning("regenerateIPSecInterfaceConfig: failed to load interface %d: %v", interfaceID, err)
 		return
 	}
 
@@ -2061,7 +2061,7 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
-		log.Printf("WARN: regenerateIPSecInterfaceConfig: agent not connected for interface %d", interfaceID)
+		logger.Warning("regenerateIPSecInterfaceConfig: agent not connected for interface %d", interfaceID)
 		return
 	}
 
@@ -2123,7 +2123,7 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 		copy(localTS, existing.PushRoutes)
 		localTS = append(localTS, "::/0")
 		startData["local_ts"] = localTS
-		log.Printf("INFO: IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
+		logger.Info("IPSec %s: using push_routes as local_ts (%d networks)", existing.InterfaceName, len(existing.PushRoutes))
 	}
 	if len(existing.RemoteTS) > 0 {
 		startData["remote_ts"] = existing.RemoteTS
@@ -2163,9 +2163,9 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 		Data:      startData,
 	}
 
-	log.Printf("INFO: Regenerating IPSec config for interface %s (bypass network change, %d TS overrides)", existing.InterfaceName, len(connectionOverrides))
+	logger.Info("Regenerating IPSec config for interface %s (bypass network change, %d TS overrides)", existing.InterfaceName, len(connectionOverrides))
 	_, err = g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		log.Printf("WARN: Failed to regenerate IPSec config for interface %s: %v", existing.InterfaceName, err)
+		logger.Warning("Failed to regenerate IPSec config for interface %s: %v", existing.InterfaceName, err)
 	}
 }

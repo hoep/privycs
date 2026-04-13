@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 )
@@ -96,7 +96,7 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 	result.PublicKey = iface.PublicKey
 	result.DNSServers = iface.DNSServers
 
-	log.Printf("Interface upserted: %s (ID: %d, Role: %s, Mode: %s, Status: %s)", result.InterfaceName, result.ID, result.InterfaceRole, result.InterfaceMode, result.Status)
+	logger.Info("Interface upserted: %s (ID: %d, Role: %s, Mode: %s, Status: %s)", result.InterfaceName, result.ID, result.InterfaceRole, result.InterfaceMode, result.Status)
 	return &result, nil
 }
 
@@ -148,7 +148,7 @@ func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardP
 	result.PersistentKeepalive = peer.PersistentKeepalive
 	result.PeerType = peer.PeerType
 
-	log.Printf("Peer upserted: %s (ID: %d, Connected: %t)", result.PeerName, result.ID, result.IsConnected)
+	logger.Info("Peer upserted: %s (ID: %d, Connected: %t)", result.PeerName, result.ID, result.IsConnected)
 	return &result, nil
 }
 
@@ -163,16 +163,16 @@ func (dm *DatabaseManager) SyncWireGuardConfiguration(agentID string, interfaces
 	defer func() {
 		if err != nil {
 			if rbErr := tx.Rollback(); rbErr != nil {
-				log.Printf("Warning: Failed to rollback transaction: %v", rbErr)
+				logger.Warning("Failed to rollback transaction: %v", rbErr)
 			}
 		} else {
 			if cmErr := tx.Commit(); cmErr != nil {
-				log.Printf("Warning: Failed to commit transaction: %v", cmErr)
+				logger.Warning("Failed to commit transaction: %v", cmErr)
 			}
 		}
 	}()
 
-	log.Printf("Starting WireGuard configuration sync for agent: %s", agentID)
+	logger.Info("Starting WireGuard configuration sync for agent: %s", agentID)
 
 	for _, iface := range interfaces {
 		// Skip namespace-tagged interfaces (e.g., "AT-VIE-001@ns-AT-VIE-001")
@@ -195,10 +195,10 @@ func (dm *DatabaseManager) SyncWireGuardConfiguration(agentID string, interfaces
 			}
 		}
 
-		log.Printf("Synced interface: %s with %d peers", result.InterfaceName, len(iface.Peers))
+		logger.Info("Synced interface: %s with %d peers", result.InterfaceName, len(iface.Peers))
 	}
 
-	log.Printf("WireGuard configuration sync completed for agent: %s", agentID)
+	logger.Info("WireGuard configuration sync completed for agent: %s", agentID)
 	return nil
 }
 
@@ -260,7 +260,7 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 	}
 	defer func() {
 		if closeErr := rows.Close(); closeErr != nil {
-			log.Printf("[ERROR] Failed to close rows: %v", closeErr)
+			logger.Error("Failed to close rows: %v", closeErr)
 		}
 	}()
 
@@ -271,11 +271,11 @@ func (dm *DatabaseManager) cleanupOrphanedPeers(interfaceID int, currentPeerKeys
 			return fmt.Errorf("failed to scan deleted peer key: %w", err)
 		}
 		deletedCount++
-		log.Printf("Removed orphaned peer: %s", deletedKey)
+		logger.Info("Removed orphaned peer: %s", deletedKey)
 	}
 
 	if deletedCount > 0 {
-		log.Printf("Cleaned up %d orphaned peers for interface %d", deletedCount, interfaceID)
+		logger.Info("Cleaned up %d orphaned peers for interface %d", deletedCount, interfaceID)
 	}
 
 	return nil
@@ -329,7 +329,7 @@ func (dm *DatabaseManager) GetWireGuardPeers(interfaceID int) ([]WireGuardPeer, 
 	}
 	defer func() {
 		if closeErr := rows.Close(); closeErr != nil {
-			log.Printf("[ERROR] Failed to close rows: %v", closeErr)
+			logger.Error("Failed to close rows: %v", closeErr)
 		}
 	}()
 
@@ -380,16 +380,16 @@ func (dm *DatabaseManager) SyncWireGuardConfigurationWithPeers(agentID string, i
 	defer func() {
 		if err != nil {
 			if rbErr := tx.Rollback(); rbErr != nil {
-				log.Printf("Warning: Failed to rollback transaction: %v", rbErr)
+				logger.Warning("Failed to rollback transaction: %v", rbErr)
 			}
 		} else {
 			if cmErr := tx.Commit(); cmErr != nil {
-				log.Printf("Warning: Failed to commit transaction: %v", cmErr)
+				logger.Warning("Failed to commit transaction: %v", cmErr)
 			}
 		}
 	}()
 
-	log.Printf("Starting WireGuard configuration sync for agent: %s", agentID)
+	logger.Info("Starting WireGuard configuration sync for agent: %s", agentID)
 
 	for _, iface := range interfaces {
 		// Skip namespace-tagged interfaces (e.g., "AT-VIE-001@ns-AT-VIE-001")
@@ -412,9 +412,9 @@ func (dm *DatabaseManager) SyncWireGuardConfigurationWithPeers(agentID string, i
 			}
 		}
 
-		log.Printf("Synced interface: %s with %d peers", result.InterfaceName, len(iface.Peers))
+		logger.Info("Synced interface: %s with %d peers", result.InterfaceName, len(iface.Peers))
 	}
 
-	log.Printf("WireGuard configuration sync completed for agent: %s", agentID)
+	logger.Info("WireGuard configuration sync completed for agent: %s", agentID)
 	return nil
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/hoep/privycs/internal/dataretention/application/services"
@@ -66,11 +66,11 @@ func (r *AdaptiveSecurityMetricsRepository) GetSecurityMetricsCommon(
 	}
 
 	if !selection.Available {
-		log.Printf("[DEBUG] Table selection: %s - %s", selection.TableName, selection.Reason)
+		logger.Debug("Table selection: %s - %s", selection.TableName, selection.Reason)
 		return []SecurityMetricsCommonResult{}, selection, nil
 	}
 
-	log.Printf("[DEBUG] Query from: %s (type: %s)", selection.TableName, selection.TableType)
+	logger.Debug("Query from: %s (type: %s)", selection.TableName, selection.TableType)
 
 	var results []SecurityMetricsCommonResult
 
@@ -88,7 +88,7 @@ func (r *AdaptiveSecurityMetricsRepository) GetSecurityMetricsCommon(
 		}
 	}
 
-	log.Printf("[DEBUG] Query returned %d rows (table: %s, type: %s)", len(results), selection.TableName, selection.TableType)
+	logger.Debug("Query returned %d rows (table: %s, type: %s)", len(results), selection.TableName, selection.TableType)
 
 	return results, selection, nil
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 )
@@ -99,21 +99,21 @@ func (h *HealthMonitor) Start() {
 	go h.monitorAgentConnectivity()
 	go h.monitorVPNMetrics()
 	go h.monitorCertificates()
-	log.Println("[INFO] Health monitor started")
+	logger.Info("[INFO] Health monitor started")
 }
 
 // Stop gracefully shuts down health monitoring
 func (h *HealthMonitor) Stop() {
 	close(h.shutdown)
 	h.wg.Wait()
-	log.Println("[INFO] Health monitor stopped")
+	logger.Info("[INFO] Health monitor stopped")
 }
 
 // SetThresholdService sets the threshold service for user-configurable thresholds
 func (h *HealthMonitor) SetThresholdService(thresholdService *NotificationThresholdService, flappingDetector *FlappingDetector) {
 	h.thresholdService = thresholdService
 	h.flappingDetector = flappingDetector
-	log.Println("[INFO] Health monitor configured with threshold service")
+	logger.Info("[INFO] Health monitor configured with threshold service")
 }
 
 // getEffectiveConfig returns the effective configuration, using user thresholds if available
@@ -155,11 +155,11 @@ func (h *HealthMonitor) UpdateAgentLastSeen(agentID, hostname string) {
 		if displayName == "" {
 			displayName = agentID
 		}
-		log.Printf("[INFO] Agent reconnected: %s", displayName)
+		logger.Info("Agent reconnected: %s", displayName)
 
 		// Check flapping detector before dispatching reconnect notification
 		if h.shouldSuppressFlapping(agentID, "agent", string(EventAgentConnected)) {
-			log.Printf("[INFO] Agent reconnect notification suppressed (flapping): %s", displayName)
+			logger.Info("Agent reconnect notification suppressed (flapping): %s", displayName)
 			return
 		}
 
@@ -192,7 +192,7 @@ func (h *HealthMonitor) UpdateMetricsLastSeen(agentID, hostname string) {
 	// If agent was previously alerted for stale metrics, clear alert
 	if wasAlerted {
 		h.alertedMetrics[agentID] = false
-		log.Printf("[INFO] VPN metrics resumed for agent %s (%s)", agentID, hostname)
+		logger.Info("VPN metrics resumed for agent %s (%s)", agentID, hostname)
 	}
 }
 
@@ -240,12 +240,12 @@ func (h *HealthMonitor) checkAgentConnectivity() {
 				if displayName == "" {
 					displayName = agentID
 				}
-				log.Printf("[WARN] Agent disconnected: %s, last seen: %s (threshold: %v)",
+				logger.Warning("Agent disconnected: %s, last seen: %s (threshold: %v)",
 					displayName, lastSeen.Format(time.RFC3339), config.AgentStaleThreshold)
 
 				// Check flapping detector before dispatching disconnect notification
 				if h.shouldSuppressFlapping(agentID, "agent", string(EventAgentDisconnected)) {
-					log.Printf("[INFO] Agent disconnect notification suppressed (flapping): %s", displayName)
+					logger.Info("Agent disconnect notification suppressed (flapping): %s", displayName)
 					continue
 				}
 
@@ -297,7 +297,7 @@ func (h *HealthMonitor) checkVPNMetrics() {
 					// Only alert if not already alerted
 					if !h.alertedMetrics[agentID] {
 						h.alertedMetrics[agentID] = true
-						log.Printf("[WARN] VPN metrics stale for agent: %s, last metrics: %s (threshold: %v)",
+						logger.Warning("VPN metrics stale for agent: %s, last metrics: %s (threshold: %v)",
 							hostname, lastSeen.Format(time.RFC3339), config.VPNMetricsStaleThreshold)
 
 						go h.dispatcher.Dispatch(CreateVPNMetricsStoppedEvent(agentID, hostname, lastSeen))
@@ -344,7 +344,7 @@ func (h *HealthMonitor) checkCertificates() {
 		AND certificate_path IS NOT NULL
 	`)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query SSL certificates: %v", err)
+		logger.Error("Failed to query SSL certificates: %v", err)
 		return
 	}
 	defer rows.Close()
@@ -357,7 +357,7 @@ func (h *HealthMonitor) checkCertificates() {
 		var expiryDate time.Time
 
 		if err := rows.Scan(&domain, &expiryDate); err != nil {
-			log.Printf("[WARN] Failed to scan certificate row: %v", err)
+			logger.Warning("Failed to scan certificate row: %v", err)
 			continue
 		}
 
@@ -375,7 +375,7 @@ func (h *HealthMonitor) checkCertificates() {
 				h.alertedCerts[alertKey] = true
 				h.mutex.Unlock()
 
-				log.Printf("[WARN] SSL certificate expiring: %s in %d days", domain, daysUntilExpiry)
+				logger.Warning("SSL certificate expiring: %s in %d days", domain, daysUntilExpiry)
 				go h.dispatcher.Dispatch(CreateCertificateExpiryEvent(domain, daysUntilExpiry, expiryDate))
 			}
 		}
@@ -403,12 +403,12 @@ func (h *HealthMonitor) shouldSuppressFlapping(sourceID, sourceType, eventType s
 
 	suppressed, reason, err := h.flappingDetector.RecordStateChange(ctx, adminUserID, sourceID, sourceType, eventType)
 	if err != nil {
-		log.Printf("[WARN] Flapping detector error for %s/%s: %v", sourceType, sourceID, err)
+		logger.Warning("Flapping detector error for %s/%s: %v", sourceType, sourceID, err)
 		return false
 	}
 
 	if suppressed {
-		log.Printf("[INFO] Notification suppressed by flapping detector: source=%s type=%s reason=%s", sourceID, eventType, reason)
+		logger.Info("Notification suppressed by flapping detector: source=%s type=%s reason=%s", sourceID, eventType, reason)
 	}
 
 	return suppressed

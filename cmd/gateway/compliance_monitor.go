@@ -4,7 +4,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -42,7 +42,7 @@ func NewComplianceMonitor(gateway *Gateway) *ComplianceMonitor {
 //	monitor := NewComplianceMonitor(gateway)
 //	go monitor.Start()
 func (m *ComplianceMonitor) Start() {
-	log.Printf("[COMPLIANCE] Starting compliance monitor (interval: %v)", m.interval)
+	logger.Info("[COMPLIANCE] Starting compliance monitor (interval: %v)", m.interval)
 
 	ticker := time.NewTicker(m.interval)
 	defer ticker.Stop()
@@ -62,11 +62,11 @@ func (m *ComplianceMonitor) Start() {
 //
 // Optionally can disable non-compliant agents (currently commented out).
 func (m *ComplianceMonitor) auditAllAgents() {
-	log.Printf("[COMPLIANCE] Starting audit of all connected agents")
+	logger.Info("[COMPLIANCE] Starting audit of all connected agents")
 
 	agents := m.gateway.GetConnectedAgents()
 	if len(agents) == 0 {
-		log.Printf("[COMPLIANCE] No agents connected, skipping audit")
+		logger.Info("[COMPLIANCE] No agents connected, skipping audit")
 		return
 	}
 
@@ -76,7 +76,7 @@ func (m *ComplianceMonitor) auditAllAgents() {
 	for _, agent := range agents {
 		agentID, _ := agent["agent_id"].(string)
 		if err := m.auditAgent(agentID); err != nil {
-			log.Printf("[COMPLIANCE] Agent %s audit FAILED: %v", agentID, err)
+			logger.Info("[COMPLIANCE] Agent %s audit FAILED: %v", agentID, err)
 			failureCount++
 
 			// Record violation
@@ -91,7 +91,7 @@ func (m *ComplianceMonitor) auditAllAgents() {
 		}
 	}
 
-	log.Printf("[COMPLIANCE] Audit complete: %d passed, %d failed", successCount, failureCount)
+	logger.Info("[COMPLIANCE] Audit complete: %d passed, %d failed", successCount, failureCount)
 }
 
 // auditAgent performs compliance check on a single agent.
@@ -103,7 +103,7 @@ func (m *ComplianceMonitor) auditAllAgents() {
 // Returns:
 //   - error: Error if code fetch fails or compliance validation fails
 func (m *ComplianceMonitor) auditAgent(agentID string) error {
-	log.Printf("[COMPLIANCE] Auditing agent %s", agentID)
+	logger.Info("[COMPLIANCE] Auditing agent %s", agentID)
 
 	// Fetch latest agent code
 	code, err := m.gateway.fetchAgentCode(agentID, "*.go")
@@ -133,7 +133,7 @@ func (m *ComplianceMonitor) auditAgent(agentID string) error {
 //   - agentID: The unique identifier of the agent
 //   - err: The compliance error that occurred
 func (m *ComplianceMonitor) recordComplianceViolation(agentID string, err error) {
-	log.Printf("[COMPLIANCE] Recording violation for agent %s: %v", agentID, err)
+	logger.Info("[COMPLIANCE] Recording violation for agent %s: %v", agentID, err)
 
 	query := `
 		INSERT INTO compliance_violations (agent_id, violation_type, description, timestamp)
@@ -142,9 +142,9 @@ func (m *ComplianceMonitor) recordComplianceViolation(agentID string, err error)
 
 	// Execute query with error handling
 	if _, dbErr := m.gateway.dbManager.GetDB().ExecContext(context.Background(), query, agentID, "code_compliance", err.Error()); dbErr != nil {
-		log.Printf("[COMPLIANCE] ERROR: Failed to record violation: %v", dbErr)
+		logger.Info("[COMPLIANCE] ERROR: Failed to record violation: %v", dbErr)
 		// Log the failure but don't return error to avoid blocking the audit process
 	} else {
-		log.Printf("[COMPLIANCE] Violation recorded successfully for agent %s", agentID)
+		logger.Info("[COMPLIANCE] Violation recorded successfully for agent %s", agentID)
 	}
 }

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
@@ -95,7 +95,7 @@ func (g *Gateway) generateConfigWithGenerator(ctx context.Context, req Interface
 	// Generate complete interface config (includes automatic PostUp/PostDown)
 	wgConfig, err := generator.GenerateInterfaceConfig(vpnInterface)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate interface config: %v", err)
+		logger.Error("Failed to generate interface config: %v", err)
 		return "", fmt.Errorf("failed to generate interface config: %w", err)
 	}
 
@@ -112,7 +112,7 @@ func (g *Gateway) generateConfigWithGenerator(ctx context.Context, req Interface
 			if ownerUserID == "" {
 				// TODO: Get from request context when available
 				// For now, allow admins to create peers without ownership restriction
-				log.Printf("WARNING: Peer %s has no OwnerUserID, skipping access control enforcement", peer.PeerName)
+				logger.Warning("Peer %s has no OwnerUserID, skipping access control enforcement", peer.PeerName)
 			}
 
 			// Enforce Access Control if we have an owner
@@ -125,7 +125,7 @@ func (g *Gateway) generateConfigWithGenerator(ctx context.Context, req Interface
 					peer.AllowedIPs,
 				)
 				if err != nil {
-					log.Printf("ERROR: Access control enforcement failed for peer %s (owner: %s): %v",
+					logger.Error("Access control enforcement failed for peer %s (owner: %s): %v",
 						peer.PeerName, ownerUserID, err)
 					return "", fmt.Errorf("access control check failed for peer %s: %w", peer.PeerName, err)
 				}
@@ -134,7 +134,7 @@ func (g *Gateway) generateConfigWithGenerator(ctx context.Context, req Interface
 
 				// Log restriction if AllowedIPs were modified
 				if result.WasRestricted {
-					log.Printf("INFO: Peer %s AllowedIPs restricted by access control: %s -> %s (Reason: %s)",
+					logger.Info("Peer %s AllowedIPs restricted by access control: %s -> %s (Reason: %s)",
 						peer.PeerName,
 						strings.Join(peer.AllowedIPs, ", "),
 						strings.Join(enforcedAllowedIPs, ", "),
@@ -199,7 +199,7 @@ func (g *Gateway) getExternalInterfaceForAgent(agentID string) string {
 	detector := config.NewDefaultExternalInterfaceDetector()
 	externalIf, err := detector.DetectExternalInterface()
 	if err != nil {
-		log.Printf("WARNING: Failed to detect external interface for agent %s: %v, using default 'eth0'", agentID, err)
+		logger.Warning("Failed to detect external interface for agent %s: %v, using default 'eth0'", agentID, err)
 		return "eth0"
 	}
 	return externalIf

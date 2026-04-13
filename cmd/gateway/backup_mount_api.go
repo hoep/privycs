@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -90,7 +90,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 	if req.Password != nil && *req.Password != "" {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.Password)
 		if err != nil {
-			log.Printf("[BackupMount] Failed to encrypt password: %v", err)
+			logger.Info("[BackupMount] Failed to encrypt password: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Encryption failed", nil)
 			return
 		}
@@ -99,7 +99,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 	if req.SSHKey != nil && *req.SSHKey != "" {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.SSHKey)
 		if err != nil {
-			log.Printf("[BackupMount] Failed to encrypt SSH key: %v", err)
+			logger.Info("[BackupMount] Failed to encrypt SSH key: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Encryption failed", nil)
 			return
 		}
@@ -116,7 +116,7 @@ func (g *Gateway) HandleUpdateBackupMount(w http.ResponseWriter, r *http.Request
 		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_mount_point = $1 WHERE id = 1", mp)
 	}
 
-	log.Printf("[BackupMount] Configuration updated")
+	logger.Info("[BackupMount] Configuration updated")
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
@@ -278,7 +278,7 @@ func (g *Gateway) HandleMountBackup(w http.ResponseWriter, r *http.Request) {
 
 	// Write fstab/systemd entry for persistence
 	if err := g.writeFstabEntry(config); err != nil {
-		log.Printf("[BackupMount] Warning: fstab write failed (mount is active but won't persist): %v", err)
+		logger.Info("[BackupMount] Warning: fstab write failed (mount is active but won't persist): %v", err)
 	}
 
 	// Update backup_location to mounted path
@@ -313,7 +313,7 @@ func (g *Gateway) HandleUnmountBackup(w http.ResponseWriter, r *http.Request) {
 
 	// Remove fstab entry
 	if err := g.removeFstabEntry(config.MountPoint); err != nil {
-		log.Printf("[BackupMount] Warning: fstab cleanup failed: %v", err)
+		logger.Info("[BackupMount] Warning: fstab cleanup failed: %v", err)
 	}
 
 	// Reset backup_location to default
@@ -426,19 +426,19 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 		}
 		output, err := exec.Command("cp", "-p", src, dst).CombinedOutput()
 		if err != nil {
-			log.Printf("[BackupMount] Failed to migrate %s: %v: %s", name, err, string(output))
+			logger.Info("[BackupMount] Failed to migrate %s: %v: %s", name, err, string(output))
 			failed++
 			continue
 		}
 		migrated++
 		if deleteSource {
 			if err := exec.Command("sudo", "rm", "-f", src).Run(); err != nil {
-				log.Printf("[BackupMount] Copied %s but failed to delete source: %v", name, err)
+				logger.Info("[BackupMount] Copied %s but failed to delete source: %v", name, err)
 			} else {
-				log.Printf("[BackupMount] Moved %s to remote storage", name)
+				logger.Info("[BackupMount] Moved %s to remote storage", name)
 			}
 		} else {
-			log.Printf("[BackupMount] Copied %s to remote storage", name)
+			logger.Info("[BackupMount] Copied %s to remote storage", name)
 		}
 	}
 
@@ -481,18 +481,18 @@ func (g *Gateway) HandleMigrateBackups(w http.ResponseWriter, r *http.Request) {
 			// Download from agent via WebSocket
 			fileData := g.downloadAgentBackupSync(agent, name)
 			if fileData == nil {
-				log.Printf("[BackupMount] Failed to download %s from agent %s", name, agent.ID)
+				logger.Info("[BackupMount] Failed to download %s from agent %s", name, agent.ID)
 				failed++
 				continue
 			}
 
 			if err := os.WriteFile(dst, fileData, 0644); err != nil {
-				log.Printf("[BackupMount] Failed to write %s to remote: %v", name, err)
+				logger.Info("[BackupMount] Failed to write %s to remote: %v", name, err)
 				failed++
 				continue
 			}
 			migrated++
-			log.Printf("[BackupMount] Synced agent backup %s from %s to remote", name, agent.ID)
+			logger.Info("[BackupMount] Synced agent backup %s from %s to remote", name, agent.ID)
 		}
 	}
 

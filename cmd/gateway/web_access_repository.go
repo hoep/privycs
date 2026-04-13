@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 
@@ -93,7 +93,7 @@ func (r *WebAccessRepository) RefreshCache() {
 		WHERE res.is_active = true AND dom.is_active = true
 	`)
 	if err != nil {
-		log.Printf("[WebAccess] Failed to refresh cache: %v", err)
+		logger.Info("[WebAccess] Failed to refresh cache: %v", err)
 		return
 	}
 	defer rows.Close()
@@ -113,7 +113,7 @@ func (r *WebAccessRepository) RefreshCache() {
 			&res.BaseDomain,
 		)
 		if err != nil {
-			log.Printf("[WebAccess] Failed to scan resource: %v", err)
+			logger.Info("[WebAccess] Failed to scan resource: %v", err)
 			continue
 		}
 
@@ -138,7 +138,7 @@ func (r *WebAccessRepository) RefreshCache() {
 	r.cache = newCache
 	r.mu.Unlock()
 
-	log.Printf("[WebAccess] Cache refreshed: %d active resources", len(newCache))
+	logger.Info("[WebAccess] Cache refreshed: %d active resources", len(newCache))
 }
 
 // GetResourceByHost looks up a resource from cache by full hostname

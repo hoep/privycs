@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"sync"
 	"time"
@@ -112,7 +112,7 @@ func (h *AgentBackupHandler) requestAgentBackupList(agent *AgentConnection) {
 		},
 	}
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("[AgentBackup] Failed to send list refresh to agent %s: %v", agent.ID, err)
+		logger.Info("[AgentBackup] Failed to send list refresh to agent %s: %v", agent.ID, err)
 	}
 }
 
@@ -162,11 +162,11 @@ func (h *AgentBackupHandler) HandleCreateAgentBackup(w http.ResponseWriter, r *h
 		}
 
 		if err := agent.SendMessage(msg); err != nil {
-			log.Printf("[AgentBackup] Failed to send create to agent %s: %v", agent.ID, err)
+			logger.Info("[AgentBackup] Failed to send create to agent %s: %v", agent.ID, err)
 			continue
 		}
 		sentTo = append(sentTo, agent.ID)
-		log.Printf("[AgentBackup] Create backup command sent to agent %s", agent.ID)
+		logger.Info("[AgentBackup] Create backup command sent to agent %s", agent.ID)
 	}
 
 	if len(sentTo) == 0 {
@@ -450,7 +450,7 @@ func (h *AgentBackupHandler) HandleRestoreAgentBackup(w http.ResponseWriter, r *
 		return
 	}
 
-	log.Printf("[AgentBackup] Restore command sent to agent %s for %s", agent.ID, req.Filename)
+	logger.Info("[AgentBackup] Restore command sent to agent %s for %s", agent.ID, req.Filename)
 
 	respondWithJSON(w, http.StatusAccepted, map[string]interface{}{
 		"success":      true,
@@ -536,7 +536,7 @@ func (g *Gateway) handleAgentBackupStatus(agent *AgentConnection, msg GatewayMes
 	status, _ := msg.Data["status"].(string)
 	message, _ := msg.Data["message"].(string)
 
-	log.Printf("[AgentBackup] Status from agent %s: %s - %s", agent.ID, status, message)
+	logger.Info("[AgentBackup] Status from agent %s: %s - %s", agent.ID, status, message)
 
 	// Update the running operation tracker based on status
 	switch status {
@@ -560,9 +560,9 @@ func (g *Gateway) handleAgentBackupStatus(agent *AgentConnection, msg GatewayMes
 			if remaining == 0 {
 				// All agents done - mark operation completed
 				setOperationCompleted("agent_backup_create", true, message, "")
-				log.Printf("[AgentBackup] All agents completed backup")
+				logger.Info("[AgentBackup] All agents completed backup")
 			} else {
-				log.Printf("[AgentBackup] Agent %s completed backup, %d agent(s) still pending", agent.ID, remaining)
+				logger.Info("[AgentBackup] Agent %s completed backup, %d agent(s) still pending", agent.ID, remaining)
 			}
 		}
 		if restoreRunning {
@@ -589,7 +589,7 @@ func (g *Gateway) handleAgentBackupStatus(agent *AgentConnection, msg GatewayMes
 			if remaining == 0 {
 				setOperationCompleted("agent_backup_create", false, "", message)
 			} else {
-				log.Printf("[AgentBackup] Agent %s backup failed (%s), %d agent(s) still pending", agent.ID, message, remaining)
+				logger.Info("[AgentBackup] Agent %s backup failed (%s), %d agent(s) still pending", agent.ID, message, remaining)
 			}
 		}
 		if restoreRunning {
@@ -622,7 +622,7 @@ func (g *Gateway) handleAgentBackupListResponse(agent *AgentConnection, msg Gate
 	}
 	agentBackupCacheMutex.Unlock()
 
-	log.Printf("[AgentBackup] Cache updated with %d backups from agent %s", len(backups), agent.ID)
+	logger.Info("[AgentBackup] Cache updated with %d backups from agent %s", len(backups), agent.ID)
 }
 
 // handleAgentBackupDataResponse is called when the agent sends backup file data
@@ -634,7 +634,7 @@ func (g *Gateway) handleAgentBackupDataResponse(agent *AgentConnection, msg Gate
 	}
 
 	if requestID == "" {
-		log.Printf("[AgentBackup] Received data response without request_id from agent %s", agent.ID)
+		logger.Info("[AgentBackup] Received data response without request_id from agent %s", agent.ID)
 		return
 	}
 
@@ -643,15 +643,15 @@ func (g *Gateway) handleAgentBackupDataResponse(agent *AgentConnection, msg Gate
 	g.pendingCommandsMutex.RUnlock()
 
 	if !exists {
-		log.Printf("[AgentBackup] No pending download request for %s", requestID)
+		logger.Info("[AgentBackup] No pending download request for %s", requestID)
 		return
 	}
 
 	select {
 	case responseChan <- &msg:
-		log.Printf("[AgentBackup] Data response delivered for %s", requestID)
+		logger.Info("[AgentBackup] Data response delivered for %s", requestID)
 	default:
-		log.Printf("[AgentBackup] Response channel full for %s", requestID)
+		logger.Info("[AgentBackup] Response channel full for %s", requestID)
 	}
 }
 

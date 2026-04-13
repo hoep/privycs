@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 
@@ -43,13 +43,13 @@ func (g *Gateway) handleOpenVPNConfigSync(agent *AgentConnection, msg GatewayMes
 	// Extract interfaces array from message data
 	interfacesRaw, ok := msg.Data["interfaces"]
 	if !ok {
-		log.Printf("ERROR: OpenVPN config sync from agent %s missing interfaces field", agent.ID)
+		logger.Error("OpenVPN config sync from agent %s missing interfaces field", agent.ID)
 		return
 	}
 
 	interfacesList, ok := interfacesRaw.([]interface{})
 	if !ok {
-		log.Printf("ERROR: OpenVPN config sync interfaces field is not an array from agent %s", agent.ID)
+		logger.Error("OpenVPN config sync interfaces field is not an array from agent %s", agent.ID)
 		return
 	}
 
@@ -62,13 +62,13 @@ func (g *Gateway) handleOpenVPNConfigSync(agent *AgentConnection, msg GatewayMes
 
 		payload, err := convertToOpenVPNSyncPayload(ifaceMap)
 		if err != nil {
-			log.Printf("ERROR: Failed to parse OpenVPN interface: %v", err)
+			logger.Error("Failed to parse OpenVPN interface: %v", err)
 			continue
 		}
 
 		// Store interface in database
 		if err := g.storeOpenVPNInterface(agent.ID, payload); err != nil {
-			log.Printf("ERROR: Failed to store OpenVPN interface %s from agent %s: %v",
+			logger.Error("Failed to store OpenVPN interface %s from agent %s: %v",
 				payload.Name, agent.ID, err)
 			continue
 		}
@@ -76,7 +76,7 @@ func (g *Gateway) handleOpenVPNConfigSync(agent *AgentConnection, msg GatewayMes
 		count++
 	}
 
-	log.Printf("SUCCESS: Synced %d OpenVPN interfaces from agent %s", count, agent.ID)
+	logger.Info("Synced %d OpenVPN interfaces from agent %s", count, agent.ID)
 }
 
 // convertToOpenVPNSyncPayload converts map data to OpenVPNInterfaceSyncPayload

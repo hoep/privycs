@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -117,33 +117,33 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	`, interfaceID).Scan(&agentID, &interfaceName)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to get interface: %v", err)
+		logger.Error("Failed to get interface: %v", err)
 		respondWithError(w, http.StatusNotFound, `{"success":false,"error":"interface not found"}`, nil)
 		return
 	}
 
 	// Step 1: Generate WireGuard keypair via Agent
-	log.Printf("[PeerCreate] Generating WireGuard keypair for peer '%s' on interface %s", req.PeerName, interfaceName)
+	logger.Info("[PeerCreate] Generating WireGuard keypair for peer '%s' on interface %s", req.PeerName, interfaceName)
 	privateKey, publicKey, presharedKey, err := g.GenerateWireGuardKeypair(agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to generate keypair: %v", err)
+		logger.Error("Failed to generate keypair: %v", err)
 		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf(`{"success":false,"error":"failed to generate keys: %v"}`, err), nil)
 		return
 	}
 
-	log.Printf("[PeerCreate] Generated keys for peer '%s': public_key=%s", req.PeerName, publicKey)
+	logger.Info("[PeerCreate] Generated keys for peer '%s': public_key=%s", req.PeerName, publicKey)
 
 	// Step 2: Encrypt keys with Agent Encryption Key
 	privateKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, privateKey)
 	if err != nil {
-		log.Printf("[ERROR] Failed to encrypt private key: %v", err)
+		logger.Error("Failed to encrypt private key: %v", err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt private key"}`, nil)
 		return
 	}
 
 	presharedKeyEncrypted, err := encryptWithAgentKey(g.agentKeyManager, agentID, presharedKey)
 	if err != nil {
-		log.Printf("[ERROR] Failed to encrypt preshared key: %v", err)
+		logger.Error("Failed to encrypt preshared key: %v", err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to encrypt preshared key"}`, nil)
 		return
 	}
@@ -171,15 +171,15 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to insert peer into database: %v", err)
+		logger.Error("Failed to insert peer into database: %v", err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"failed to create peer in database"}`, nil)
 		return
 	}
 
-	log.Printf("[PeerCreate] Stored peer '%s' in database with ID %d", req.PeerName, peerID)
+	logger.Info("[PeerCreate] Stored peer '%s' in database with ID %d", req.PeerName, peerID)
 
 	// Step 4: Add peer to running interface via Agent command
-	log.Printf("[PeerCreate] Adding peer '%s' to running interface %s on agent %s", req.PeerName, interfaceName, agentID)
+	logger.Info("[PeerCreate] Adding peer '%s' to running interface %s on agent %s", req.PeerName, interfaceName, agentID)
 	addPeerArgs := map[string]interface{}{
 		"interface":            interfaceName,
 		"public_key":           publicKey,
@@ -190,10 +190,10 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 
 	_, err = g.SendCommandAndWait(agentID, "add_wireguard_peer", addPeerArgs, 30*time.Second)
 	if err != nil {
-		log.Printf("[WARN] Failed to add peer to running interface (peer still saved in DB): %v", err)
+		logger.Warning("Failed to add peer to running interface (peer still saved in DB): %v", err)
 		// Don't fail the request - peer is saved, user can restart interface manually
 	} else {
-		log.Printf("[PeerCreate] Successfully added peer '%s' to running interface %s", req.PeerName, interfaceName)
+		logger.Info("[PeerCreate] Successfully added peer '%s' to running interface %s", req.PeerName, interfaceName)
 	}
 
 	// Step 5: Return success response
@@ -224,7 +224,7 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(response)
 
-	log.Printf("[PeerCreate] Peer '%s' created successfully with auto-generated keys (ID: %d)", req.PeerName, peerID)
+	logger.Info("[PeerCreate] Peer '%s' created successfully with auto-generated keys (ID: %d)", req.PeerName, peerID)
 }
 
 // encryptWithAgentKey is a helper to encrypt data using agent's encryption key
@@ -243,5 +243,5 @@ func (g *Gateway) RegisterWireGuardPeerCreateRoutes(router *mux.Router, authMidd
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleCreateWireGuardPeer))))).Methods("POST", "OPTIONS")
 
-	log.Printf("[INFO] Registered WireGuard peer creation API routes")
+	logger.Info("Registered WireGuard peer creation API routes")
 }

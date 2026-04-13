@@ -3,7 +3,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"regexp"
 )
 
@@ -61,7 +61,7 @@ func NewComplianceEnforcer() *ComplianceEnforcer {
 // EnforceCompliance validates code against all compliance rules.
 // Returns error on first rule violation, nil if all rules pass.
 func (e *ComplianceEnforcer) EnforceCompliance(agentID, code string) error {
-	log.Printf("[COMPLIANCE] Validating code from agent %s", agentID)
+	logger.Info("[COMPLIANCE] Validating code from agent %s", agentID)
 
 	for _, rule := range e.rules {
 		if err := rule.Validator(code); err != nil {
@@ -69,7 +69,7 @@ func (e *ComplianceEnforcer) EnforceCompliance(agentID, code string) error {
 		}
 	}
 
-	log.Printf("[COMPLIANCE] Agent %s passed all compliance checks", agentID)
+	logger.Info("[COMPLIANCE] Agent %s passed all compliance checks", agentID)
 	return nil
 }
 

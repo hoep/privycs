@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -16,7 +16,7 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 
 	// Skip database writes if database is not available
 	if g.dbManager == nil {
-		log.Printf("Database not available, skipping metrics storage for agent %s", agentID)
+		logger.Info("Database not available, skipping metrics storage for agent %s", agentID)
 		return
 	}
 
@@ -59,16 +59,16 @@ func (g *Gateway) flushMetrics(agentID string, metrics []GatewayMessage) {
 
 	// Write to database - each writer handles both legacy and nested formats
 	if err := g.dbManager.WriteNetworkMetrics(agentID, networkMetrics); err != nil {
-		log.Printf("Failed to write network metrics: %v", err)
+		logger.Info("Failed to write network metrics: %v", err)
 	}
 	if err := g.dbManager.WriteSystemMetrics(agentID, systemMetrics); err != nil {
-		log.Printf("Failed to write system metrics: %v", err)
+		logger.Info("Failed to write system metrics: %v", err)
 	}
 	if err := g.dbManager.WriteVPNMetrics(agentID, vpnMetrics); err != nil {
-		log.Printf("Failed to write VPN metrics: %v", err)
+		logger.Info("Failed to write VPN metrics: %v", err)
 	}
 	if err := g.dbManager.WriteHealthStatus(agentID, healthMetrics); err != nil {
-		log.Printf("Failed to write health status: %v", err)
+		logger.Info("Failed to write health status: %v", err)
 	}
 }
 
@@ -78,7 +78,7 @@ func (g *Gateway) Stop() error {
 	// Stop Round-Robin Rotation Worker
 	if g.roundRobinWorker != nil {
 		g.roundRobinWorker.Stop()
-		log.Printf("Round-Robin rotation worker stopped")
+		logger.Info("Round-Robin rotation worker stopped")
 	}
 
 	// Close all agent connections
@@ -96,25 +96,25 @@ func (g *Gateway) Stop() error {
 	// Stop DirectHealthChecker
 	if g.directHealthChecker != nil {
 		g.directHealthChecker.Stop()
-		log.Printf("DirectHealthChecker stopped")
+		logger.Info("DirectHealthChecker stopped")
 	}
 
 	// Stop ExitRecoveryWorker
 	if g.exitRecoveryWorker != nil {
 		g.exitRecoveryWorker.Stop()
-		log.Printf("ExitRecoveryWorker stopped")
+		logger.Info("ExitRecoveryWorker stopped")
 	}
 
 	// Stop service discovery health check scheduler
 	if g.serviceHealthScheduler != nil {
 		g.serviceHealthScheduler.Stop()
-		log.Printf("ServiceHealthScheduler stopped")
+		logger.Info("ServiceHealthScheduler stopped")
 	}
 
 	// Stop PeerStatusManager
 	if g.peerStatusManager != nil {
 		g.peerStatusManager.Stop()
-		log.Printf("PeerStatusManager stopped")
+		logger.Info("PeerStatusManager stopped")
 	}
 
 	// Close database
@@ -146,28 +146,28 @@ func (g *Gateway) startHTTPServer(handler http.Handler) error {
 
 	// Start SystemMetricsChecker for local Privycs server metrics
 	if err := g.systemMetricsChecker.Start(); err != nil {
-		log.Printf("Warning: Failed to start SystemMetricsChecker: %v", err)
+		logger.Warning("Failed to start SystemMetricsChecker: %v", err)
 	}
 
 	// Start LatencyMonitor for network latency monitoring
 	if err := g.latencyMonitor.Start(); err != nil {
-		log.Printf("Warning: Failed to start LatencyMonitor: %v", err)
+		logger.Warning("Failed to start LatencyMonitor: %v", err)
 	}
 
 	// Start Round-Robin Rotation Worker for automatic exit rotation
 	if g.roundRobinWorker != nil {
 		g.roundRobinWorker.Start()
-		log.Printf("Round-Robin rotation worker started")
+		logger.Info("Round-Robin rotation worker started")
 	}
 
 	// Start HTTP server
-	log.Printf("Starting HTTP server on %s:%d (TLS: %v)", g.config.Host, g.config.Port, g.config.TLSEnabled)
+	logger.Info("Starting HTTP server on %s:%d (TLS: %v)", g.config.Host, g.config.Port, g.config.TLSEnabled)
 
 	if g.config.TLSEnabled {
-		log.Printf("Starting HTTPS server with cert: %s, key: %s", g.config.CertFile, g.config.KeyFile)
+		logger.Info("Starting HTTPS server with cert: %s, key: %s", g.config.CertFile, g.config.KeyFile)
 		return g.httpServer.ListenAndServeTLS(g.config.CertFile, g.config.KeyFile)
 	} else {
-		log.Printf("Starting HTTP server on http://%s:%d", g.config.Host, g.config.Port)
+		logger.Info("Starting HTTP server on http://%s:%d", g.config.Host, g.config.Port)
 		return g.httpServer.ListenAndServe()
 	}
 }

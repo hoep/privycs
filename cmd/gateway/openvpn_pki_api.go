@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -30,7 +30,7 @@ func (g *Gateway) HandleGetOpenVPNCAs(w http.ResponseWriter, r *http.Request) {
 	repo := NewOpenVPNCARepository(g.dbManager.GetDB())
 	cas, total, err := repo.GetAll(r.Context(), filters)
 	if err != nil {
-		log.Printf("ERROR: Failed to get OpenVPN CAs: %v", err)
+		logger.Error("Failed to get OpenVPN CAs: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CAs", nil)
 		return
 	}
@@ -100,7 +100,7 @@ func (g *Gateway) HandleGetOpenVPNCA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get OpenVPN CA %d: %v", id, err)
+		logger.Error("Failed to get OpenVPN CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
@@ -169,7 +169,7 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		logger.Error("Failed to get CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
@@ -189,12 +189,12 @@ func (g *Gateway) HandleDeleteOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	// Delete the CA
 	err = repo.Delete(r.Context(), id)
 	if err != nil {
-		log.Printf("ERROR: Failed to delete CA %d: %v", id, err)
+		logger.Error("Failed to delete CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete CA", nil)
 		return
 	}
 
-	log.Printf("INFO: Deleted OpenVPN CA %d (%s) for agent %s", id, ca.Name, ca.AgentID)
+	logger.Info("Deleted OpenVPN CA %d (%s) for agent %s", id, ca.Name, ca.AgentID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -303,7 +303,7 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		logger.Error("Failed to get CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
@@ -313,7 +313,7 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 	// Rename the CA
 	err = repo.Rename(r.Context(), id, req.Name)
 	if err != nil {
-		log.Printf("ERROR: Failed to rename CA %d: %v", id, err)
+		logger.Error("Failed to rename CA %d: %v", id, err)
 		if err.Error() == fmt.Sprintf("CA name '%s' already exists on this agent", req.Name) {
 			respondWithError(w, http.StatusConflict, err.Error(), err)
 			return
@@ -322,7 +322,7 @@ func (g *Gateway) HandleRenameOpenVPNCA(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	log.Printf("INFO: Renamed OpenVPN CA %d from '%s' to '%s'", id, oldName, req.Name)
+	logger.Info("Renamed OpenVPN CA %d from '%s' to '%s'", id, oldName, req.Name)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -350,7 +350,7 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get client %d: %v", id, err)
+		logger.Error("Failed to get client %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client", nil)
 		return
 	}
@@ -367,7 +367,7 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", client.InterfaceID, err)
+		logger.Error("Failed to get interface %d: %v", client.InterfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -396,7 +396,7 @@ func (g *Gateway) HandleRevokeOpenVPNClientCert(w http.ResponseWriter, r *http.R
 	}
 
 	if err := repo.RevokeClient(r.Context(), id, "Revoked via API"); err != nil {
-		log.Printf("WARN: Failed to mark certificate as revoked in database: %v", err)
+		logger.Warning("Failed to mark certificate as revoked in database: %v", err)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -423,7 +423,7 @@ func (g *Gateway) HandleUpdateOpenVPNCRL(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		logger.Error("Failed to get CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
@@ -474,7 +474,7 @@ func (g *Gateway) HandleGetOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		logger.Error("Failed to get CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
@@ -495,7 +495,7 @@ func (g *Gateway) HandleGetOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	interfaces, _, err := interfaceRepo.GetAll(r.Context(), &OpenVPNInterfaceListFilters{})
 	if err != nil {
-		log.Printf("ERROR: Failed to get interfaces: %v", err)
+		logger.Error("Failed to get interfaces: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
 		return
 	}
@@ -513,7 +513,7 @@ func (g *Gateway) HandleGetOpenVPNCRL(w http.ResponseWriter, r *http.Request) {
 		if iface.CAID != nil && *iface.CAID == id {
 			revokedClients, err := clientRepo.GetRevokedClients(r.Context(), iface.ID)
 			if err != nil {
-				log.Printf("WARN: Failed to get revoked clients for interface %d: %v", iface.ID, err)
+				logger.Warning("Failed to get revoked clients for interface %d: %v", iface.ID, err)
 				continue
 			}
 
@@ -567,7 +567,7 @@ func (g *Gateway) HandleGenerateDHParams(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		logger.Error("Failed to get CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}
@@ -620,7 +620,7 @@ func (g *Gateway) HandleGenerateTLSAuth(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get CA %d: %v", id, err)
+		logger.Error("Failed to get CA %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
 		return
 	}

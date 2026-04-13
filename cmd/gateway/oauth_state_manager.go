@@ -7,7 +7,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/google/uuid"
@@ -116,10 +116,10 @@ func (s *OAuthProviderService) ValidateAndConsumeOAuthState(stateToken, userAgen
 
 	// Security checks (optional, can be made configurable)
 	if state.UserAgent != userAgent {
-		log.Printf("Warning: OAuth state user agent mismatch for state %s", state.ID)
+		logger.Warning("OAuth state user agent mismatch for state %s", state.ID)
 	}
 	if state.IPAddress != ipAddress {
-		log.Printf("Warning: OAuth state IP address mismatch for state %s", state.ID)
+		logger.Warning("OAuth state IP address mismatch for state %s", state.ID)
 	}
 
 	// Mark state as used
@@ -146,7 +146,7 @@ func (s *OAuthProviderService) CleanupExpiredStates() (int, error) {
 	}
 
 	if rowsAffected > 0 {
-		log.Printf("Cleaned up %d expired OAuth states", rowsAffected)
+		logger.Info("Cleaned up %d expired OAuth states", rowsAffected)
 	}
 
 	return int(rowsAffected), nil

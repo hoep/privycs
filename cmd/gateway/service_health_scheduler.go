@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -25,7 +25,7 @@ func NewServiceHealthScheduler(gw *Gateway, interval time.Duration) *ServiceHeal
 // Start begins the periodic health check loop in a background goroutine.
 func (s *ServiceHealthScheduler) Start() {
 	go s.run()
-	log.Printf("[ServiceHealthScheduler] Started (interval: %s)", s.interval)
+	logger.Info("[ServiceHealthScheduler] Started (interval: %s)", s.interval)
 }
 
 // Stop signals the scheduler to exit.

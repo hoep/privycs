@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -65,7 +65,7 @@ func (h *KillSwitchHandler) HandleEnableKillSwitch(w http.ResponseWriter, r *htt
 		h.updateKillSwitchSetting(r.Context(), req.UserID, true)
 	}
 
-	log.Printf("[KillSwitch] Enabled for agent %s (user: %s)", req.AgentID, req.UserID)
+	logger.Info("[KillSwitch] Enabled for agent %s (user: %s)", req.AgentID, req.UserID)
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -100,7 +100,7 @@ func (h *KillSwitchHandler) HandleDisableKillSwitch(w http.ResponseWriter, r *ht
 		h.updateKillSwitchSetting(r.Context(), req.UserID, false)
 	}
 
-	log.Printf("[KillSwitch] Disabled for agent %s (user: %s)", req.AgentID, req.UserID)
+	logger.Info("[KillSwitch] Disabled for agent %s (user: %s)", req.AgentID, req.UserID)
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
@@ -144,7 +144,7 @@ func (h *KillSwitchHandler) HandleGetKillSwitchStatus(w http.ResponseWriter, r *
 func (h *KillSwitchHandler) updateKillSwitchSetting(ctx context.Context, userID string, enabled bool) {
 	db := h.gateway.connectionPool.GetDB()
 	if db == nil {
-		log.Printf("[KillSwitch] Cannot update DB setting: database not available")
+		logger.Info("[KillSwitch] Cannot update DB setting: database not available")
 		return
 	}
 
@@ -153,9 +153,9 @@ func (h *KillSwitchHandler) updateKillSwitchSetting(ctx context.Context, userID 
 		enabled, userID,
 	)
 	if err != nil {
-		log.Printf("[KillSwitch] Failed to update user setting: %v", err)
+		logger.Info("[KillSwitch] Failed to update user setting: %v", err)
 	} else {
-		log.Printf("[KillSwitch] Updated kill_switch=%v for user %s", enabled, userID)
+		logger.Info("[KillSwitch] Updated kill_switch=%v for user %s", enabled, userID)
 	}
 }
 

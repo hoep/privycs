@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,7 +16,7 @@ func (g *Gateway) handleAgentBinaryDownload(w http.ResponseWriter, r *http.Reque
 	// Resolve agent binary path relative to the gateway executable
 	execPath, err := os.Executable()
 	if err != nil {
-		log.Printf("ERROR: Failed to determine executable path: %v", err)
+		logger.Error("Failed to determine executable path: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -27,7 +27,7 @@ func (g *Gateway) handleAgentBinaryDownload(w http.ResponseWriter, r *http.Reque
 	// Check if binary exists
 	info, err := os.Stat(agentPath)
 	if err != nil {
-		log.Printf("ERROR: Agent binary not found at %s: %v", agentPath, err)
+		logger.Error("Agent binary not found at %s: %v", agentPath, err)
 		respondWithError(w, http.StatusNotFound, "Agent binary not available. Compile with: make agent", nil)
 		return
 	}

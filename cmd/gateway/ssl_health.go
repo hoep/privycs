@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -25,7 +25,7 @@ func (h *SSLAPIHandler) GetHealthDashboard(w http.ResponseWriter, r *http.Reques
 
 	rows, err := h.getDB().QueryContext(r.Context(), query)
 	if err != nil {
-		log.Printf("Error fetching SSL dashboard: %v", err)
+		logger.Info("Error fetching SSL dashboard: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}
@@ -115,7 +115,7 @@ func (h *SSLAPIHandler) GetHealthMetrics(w http.ResponseWriter, r *http.Request)
 
 	rows, err := h.getDB().QueryContext(r.Context(), fmt.Sprintf(query, interval), domain)
 	if err != nil {
-		log.Printf("Error fetching health metrics: %v", err)
+		logger.Info("Error fetching health metrics: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}

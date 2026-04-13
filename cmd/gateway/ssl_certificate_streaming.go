@@ -3,7 +3,7 @@ package main
 import (
 	"bufio"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -13,7 +13,7 @@ import (
 // writeJSON writes JSON data to ResponseWriter with error handling
 func writeJSON(w http.ResponseWriter, data []byte) {
 	if _, err := w.Write(data); err != nil {
-		log.Printf("Warning: Failed to write response: %v", err)
+		logger.Warning("Failed to write response: %v", err)
 	}
 }
 

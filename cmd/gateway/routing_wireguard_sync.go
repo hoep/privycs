@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
 )
@@ -33,7 +33,7 @@ func syncRouteAssignmentToWireGuard(ctx context.Context, gateway *Gateway, assig
 	}
 
 	if len(targetAgents) == 0 {
-		log.Printf("[RoutingAPI] No target agents found for assignment %s", assignment.ID)
+		logger.Info("[RoutingAPI] No target agents found for assignment %s", assignment.ID)
 		return nil
 	}
 
@@ -48,11 +48,11 @@ func syncRouteAssignmentToWireGuard(ctx context.Context, gateway *Gateway, assig
 	var syncErrors []error
 	for _, agentID := range targetAgents {
 		if err := integrationManager.AddRouteToWireGuardAllowedIPs(ctx, usecaseAssignment, agentID); err != nil {
-			log.Printf("[RoutingAPI] Failed to sync route to WireGuard for agent %s: %v", agentID, err)
+			logger.Info("[RoutingAPI] Failed to sync route to WireGuard for agent %s: %v", agentID, err)
 			syncErrors = append(syncErrors, fmt.Errorf("agent %s: %w", agentID, err))
 			continue
 		}
-		log.Printf("[RoutingAPI] Successfully synced route assignment %s to WireGuard for agent %s", assignment.ID, agentID)
+		logger.Info("[RoutingAPI] Successfully synced route assignment %s to WireGuard for agent %s", assignment.ID, agentID)
 	}
 
 	if len(syncErrors) > 0 {
@@ -73,7 +73,7 @@ func removeRouteAssignmentFromWireGuard(ctx context.Context, gateway *Gateway, a
 	}
 
 	if len(targetAgents) == 0 {
-		log.Printf("[RoutingAPI] No target agents found for assignment %s", assignment.ID)
+		logger.Info("[RoutingAPI] No target agents found for assignment %s", assignment.ID)
 		return nil
 	}
 
@@ -88,11 +88,11 @@ func removeRouteAssignmentFromWireGuard(ctx context.Context, gateway *Gateway, a
 	var syncErrors []error
 	for _, agentID := range targetAgents {
 		if err := integrationManager.RemoveRouteFromWireGuardAllowedIPs(ctx, usecaseAssignment, agentID); err != nil {
-			log.Printf("[RoutingAPI] Failed to remove route from WireGuard for agent %s: %v", agentID, err)
+			logger.Info("[RoutingAPI] Failed to remove route from WireGuard for agent %s: %v", agentID, err)
 			syncErrors = append(syncErrors, fmt.Errorf("agent %s: %w", agentID, err))
 			continue
 		}
-		log.Printf("[RoutingAPI] Successfully removed route assignment %s from WireGuard for agent %s", assignment.ID, agentID)
+		logger.Info("[RoutingAPI] Successfully removed route assignment %s from WireGuard for agent %s", assignment.ID, agentID)
 	}
 
 	if len(syncErrors) > 0 {
@@ -114,7 +114,7 @@ func syncAllRoutesForAgent(ctx context.Context, gateway *Gateway, agentID string
 		return fmt.Errorf("failed to sync routes for agent %s: %w", agentID, err)
 	}
 
-	log.Printf("[RoutingAPI] Successfully synced all routes to WireGuard for agent %s", agentID)
+	logger.Info("[RoutingAPI] Successfully synced all routes to WireGuard for agent %s", agentID)
 	return nil
 }
 

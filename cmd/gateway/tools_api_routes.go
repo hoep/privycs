@@ -3,8 +3,8 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"io"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -220,7 +220,7 @@ func (g *Gateway) HandleM365Endpoints(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := client.Get(apiURL)
 	if err != nil {
-		log.Printf("ERROR: Failed to fetch M365 endpoints: %v", err)
+		logger.Error("Failed to fetch M365 endpoints: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
 		json.NewEncoder(w).Encode(M365EndpointsResponse{
@@ -234,7 +234,7 @@ func (g *Gateway) HandleM365Endpoints(w http.ResponseWriter, r *http.Request) {
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		log.Printf("ERROR: Failed to read M365 endpoints response: %v", err)
+		logger.Error("Failed to read M365 endpoints response: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(M365EndpointsResponse{
@@ -248,7 +248,7 @@ func (g *Gateway) HandleM365Endpoints(w http.ResponseWriter, r *http.Request) {
 	// Parse the endpoints
 	var endpoints []M365Endpoint
 	if err := json.Unmarshal(body, &endpoints); err != nil {
-		log.Printf("ERROR: Failed to parse M365 endpoints: %v", err)
+		logger.Error("Failed to parse M365 endpoints: %v", err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		json.NewEncoder(w).Encode(M365EndpointsResponse{

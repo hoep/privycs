@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -170,7 +169,7 @@ func (g *Gateway) broadcastRoutingResyncToGroup(groupID string) error {
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -209,7 +208,7 @@ func (g *Gateway) scheduledRoutingSyncCheck() {
 		case <-ticker.C:
 			g.performRoutingSyncHealthCheck()
 		case <-g.shutdownCh:
-			log.Printf("Scheduled routing sync check stopped")
+			logger.Info("Scheduled routing sync check stopped")
 			return
 		}
 	}
@@ -244,7 +243,7 @@ func (g *Gateway) performRoutingSyncHealthCheck() {
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // AuthSeeder handles database seeding for authentication system
@@ -23,7 +23,7 @@ func NewAuthSeeder(getDB func() *sql.DB, authService *AuthService) *AuthSeeder {
 
 // SeedDefaultUsers creates default system users
 func (s *AuthSeeder) SeedDefaultUsers() error {
-	log.Println("Starting default users seeding")
+	logger.Info("Starting default users seeding")
 
 	users := []struct {
 		id        string
@@ -58,13 +58,13 @@ func (s *AuthSeeder) SeedDefaultUsers() error {
 		err := s.createOrUpdateUser(userData.id, userData.email, userData.password,
 			userData.role, userData.firstName, userData.lastName, userData.isActive)
 		if err != nil {
-			log.Printf("Failed to seed user %s: %v", userData.email, err)
+			logger.Info("Failed to seed user %s: %v", userData.email, err)
 			return err
 		}
-		log.Printf("Successfully seeded user: %s (%s)", userData.email, userData.role)
+		logger.Info("Successfully seeded user: %s (%s)", userData.email, userData.role)
 	}
 
-	log.Println("Default users seeding completed successfully")
+	logger.Info("Default users seeding completed successfully")
 	return nil
 }
 
@@ -136,7 +136,7 @@ func (s *AuthSeeder) updateExistingUser(userID, password, role, firstName, lastN
 
 // SeedDevelopmentUsers creates additional users for development
 func (s *AuthSeeder) SeedDevelopmentUsers() error {
-	log.Println("Starting development users seeding")
+	logger.Info("Starting development users seeding")
 
 	devUsers := []struct {
 		id        string
@@ -171,19 +171,19 @@ func (s *AuthSeeder) SeedDevelopmentUsers() error {
 		err := s.createOrUpdateUser(userData.id, userData.email, userData.password,
 			userData.role, userData.firstName, userData.lastName, userData.isActive)
 		if err != nil {
-			log.Printf("Failed to seed development user %s: %v", userData.email, err)
+			logger.Info("Failed to seed development user %s: %v", userData.email, err)
 			continue // Continue with other users even if one fails
 		}
-		log.Printf("Successfully seeded development user: %s (%s)", userData.email, userData.role)
+		logger.Info("Successfully seeded development user: %s (%s)", userData.email, userData.role)
 	}
 
-	log.Println("Development users seeding completed")
+	logger.Info("Development users seeding completed")
 	return nil
 }
 
 // VerifyDefaultUsers checks that all default users exist and are properly configured
 func (s *AuthSeeder) VerifyDefaultUsers() error {
-	log.Println("Verifying default users configuration")
+	logger.Info("Verifying default users configuration")
 
 	requiredUsers := []struct {
 		email string
@@ -223,10 +223,10 @@ func (s *AuthSeeder) VerifyDefaultUsers() error {
 			return fmt.Errorf("login verification failed for %s: %s", userCheck.email, loginResponse.Message)
 		}
 
-		log.Printf("Successfully verified user: %s (%s)", userCheck.email, userCheck.role)
+		logger.Info("Successfully verified user: %s (%s)", userCheck.email, userCheck.role)
 	}
 
-	log.Println("All default users verified successfully")
+	logger.Info("All default users verified successfully")
 	return nil
 }
 
@@ -248,7 +248,7 @@ func (s *AuthSeeder) getDefaultPassword(email string) string {
 
 // CreateTestSession creates a test session for development purposes
 func (s *AuthSeeder) CreateTestSession() (*LoginResponse, error) {
-	log.Println("Creating test session for admin user")
+	logger.Info("Creating test session for admin user")
 
 	testLogin := LoginRequest{
 		Email:    "admin@privycs.com",
@@ -264,7 +264,7 @@ func (s *AuthSeeder) CreateTestSession() (*LoginResponse, error) {
 		return nil, fmt.Errorf("test session creation failed: %s", loginResponse.Message)
 	}
 
-	log.Printf("Test session created successfully. Token: %s...", loginResponse.Token[:20])
+	logger.Info("Test session created successfully. Token: %s...", loginResponse.Token[:20])
 	return loginResponse, nil
 }
 
@@ -282,7 +282,7 @@ func (s *AuthSeeder) CleanupOldAuditLogs() error {
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected > 0 {
-		log.Printf("Cleaned up %d old audit log entries", rowsAffected)
+		logger.Info("Cleaned up %d old audit log entries", rowsAffected)
 	}
 
 	return nil
@@ -365,16 +365,16 @@ func (s *AuthSeeder) GetUserStats() (map[string]interface{}, error) {
 
 // RunDailyMaintenance performs daily maintenance tasks
 func (s *AuthSeeder) RunDailyMaintenance() error {
-	log.Println("Running daily authentication system maintenance")
+	logger.Info("Running daily authentication system maintenance")
 
 	// Cleanup expired sessions
 	if err := s.authService.CleanupExpiredSessions(context.Background()); err != nil {
-		log.Printf("Warning: Failed to cleanup expired sessions: %v", err)
+		logger.Warning("Failed to cleanup expired sessions: %v", err)
 	}
 
 	// Cleanup old audit logs
 	if err := s.CleanupOldAuditLogs(); err != nil {
-		log.Printf("Warning: Failed to cleanup old audit logs: %v", err)
+		logger.Warning("Failed to cleanup old audit logs: %v", err)
 	}
 
 	// Reset daily failed attempts for locked accounts older than lockout duration
@@ -387,14 +387,14 @@ func (s *AuthSeeder) RunDailyMaintenance() error {
 
 	result, err := s.getDB().ExecContext(context.Background(), unlockQuery)
 	if err != nil {
-		log.Printf("Warning: Failed to unlock expired accounts: %v", err)
+		logger.Warning("Failed to unlock expired accounts: %v", err)
 	} else {
 		rowsAffected, _ := result.RowsAffected()
 		if rowsAffected > 0 {
-			log.Printf("Unlocked %d expired locked accounts", rowsAffected)
+			logger.Info("Unlocked %d expired locked accounts", rowsAffected)
 		}
 	}
 
-	log.Println("Daily maintenance completed")
+	logger.Info("Daily maintenance completed")
 	return nil
 }

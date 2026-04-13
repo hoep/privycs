@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ensureAPIKeysSchema creates the api_keys table for API key management
@@ -30,8 +30,8 @@ func ensureAPIKeysSchema(db *sql.DB) {
 
 	_, err := db.ExecContext(context.Background(), query)
 	if err != nil {
-		log.Printf("[APIKeys] Failed to create api_keys schema: %v", err)
+		logger.Info("[APIKeys] Failed to create api_keys schema: %v", err)
 	} else {
-		log.Println("[APIKeys] api_keys schema ensured")
+		logger.Info("[APIKeys] api_keys schema ensured")
 	}
 }

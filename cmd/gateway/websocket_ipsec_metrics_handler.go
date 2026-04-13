@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -93,7 +93,7 @@ func (g *Gateway) handleIPSecMetrics(agent *AgentConnection, msg GatewayMessage)
 				nilIfZeroFloat(packetLossPercent),
 			)
 			if err != nil {
-				log.Printf("WARN: Failed to write IPSec traffic timeseries for %s/%s: %v",
+				logger.Warning("Failed to write IPSec traffic timeseries for %s/%s: %v",
 					interfaceName, connectionName, err)
 				continue
 			}
@@ -115,7 +115,7 @@ func (g *Gateway) handleIPSecMetrics(agent *AgentConnection, msg GatewayMessage)
 				remoteID,
 			)
 			if err != nil {
-				log.Printf("DEBUG: IPSec connections update for %s/%s: %v (may not exist in DB)",
+				logger.Debug("IPSec connections update for %s/%s: %v (may not exist in DB)",
 					interfaceName, remoteID, err)
 			}
 
@@ -178,12 +178,12 @@ func (g *Gateway) handleIPSecMetrics(agent *AgentConnection, msg GatewayMessage)
 			avgPacketLoss,
 		)
 		if err != nil {
-			log.Printf("WARN: Failed to write IPSec interface metrics for %s: %v", ifName, err)
+			logger.Warning("Failed to write IPSec interface metrics for %s: %v", ifName, err)
 		}
 	}
 
 	if insertedCount > 0 {
-		log.Printf("DEBUG: IPSec metrics for agent %s: %d connections written to timeseries", agent.ID, insertedCount)
+		logger.Debug("IPSec metrics for agent %s: %d connections written to timeseries", agent.ID, insertedCount)
 	}
 }
 

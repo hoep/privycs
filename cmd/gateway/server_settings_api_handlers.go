@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -27,7 +27,7 @@ func NewServerSettingsAPIHandler(gateway *Gateway) *ServerSettingsAPIHandler {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *ServerSettingsAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -47,7 +47,7 @@ func (h *ServerSettingsAPIHandler) RegisterServerSettingsRoutes(router *mux.Rout
 func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	// First ensure the table exists
 	if err := h.ensureServerSettingsTable(); err != nil {
-		log.Printf("Error ensuring server settings table: %v", err)
+		logger.Info("Error ensuring server settings table: %v", err)
 		h.sendError(w, "Database table initialization failed", http.StatusInternalServerError)
 		return
 	}
@@ -104,7 +104,7 @@ func (h *ServerSettingsAPIHandler) GetSettings(w http.ResponseWriter, r *http.Re
 			},
 		}
 	} else if err != nil {
-		log.Printf("Error fetching server settings: %v", err)
+		logger.Info("Error fetching server settings: %v", err)
 		h.sendError(w, "Failed to fetch server settings", http.StatusInternalServerError)
 		return
 	} else {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/hoep/privycs/internal/vpn-service/application/usecases"
 	"github.com/lib/pq"
@@ -59,7 +59,7 @@ func (r *RoutingIntegrationRepository) GetActiveRouteAssignmentsForAgent(ctx con
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -208,7 +208,7 @@ func (r *RoutingIntegrationRepository) GetPeersForInterface(ctx context.Context,
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 )
@@ -11,7 +11,7 @@ import (
 // Integrates with unified activity feed for real-time security monitoring
 func (g *Gateway) broadcastSuricataAlertActivity(alert *SuricataAlertEvent) {
 	if alert == nil {
-		log.Printf("[ERROR] broadcastSuricataAlertActivity: alert is nil")
+		logger.Error("broadcastSuricataAlertActivity: alert is nil")
 		return
 	}
 
@@ -46,7 +46,7 @@ func (g *Gateway) broadcastSuricataAlertActivity(alert *SuricataAlertEvent) {
 	// Broadcast to all frontend clients
 	g.BroadcastToFrontendClients(updateMessage)
 
-	log.Printf("[DEBUG] gateway: Broadcast suricata_alert activity | agent=%s, severity=%s, ip=%s, signature=%s",
+	logger.Debug("gateway: Broadcast suricata_alert activity | agent=%s, severity=%s, ip=%s, signature=%s",
 		alert.AgentID, alert.Severity, alert.SrcIP, truncateString(alert.Signature, 50))
 }
 
@@ -79,7 +79,7 @@ func (g *Gateway) broadcastSuricataAutoBanActivity(
 	// Broadcast to all frontend clients
 	g.BroadcastToFrontendClients(updateMessage)
 
-	log.Printf("[DEBUG] gateway: Broadcast suricata_auto_ban activity | agent=%s, ip=%s, severity=%s",
+	logger.Debug("gateway: Broadcast suricata_auto_ban activity | agent=%s, ip=%s, severity=%s",
 		agentID, ipAddress, severity)
 }
 
@@ -112,7 +112,7 @@ func (g *Gateway) broadcastSuricataInstallationActivity(
 
 	g.BroadcastToFrontendClients(updateMessage)
 
-	log.Printf("[DEBUG] gateway: Broadcast suricata_%s activity | agent=%s, success=%v",
+	logger.Debug("gateway: Broadcast suricata_%s activity | agent=%s, success=%v",
 		eventType, agentID, success)
 }
 
@@ -148,7 +148,7 @@ func (g *Gateway) broadcastSuricataServiceActivity(
 
 	g.BroadcastToFrontendClients(updateMessage)
 
-	log.Printf("[DEBUG] gateway: Broadcast suricata_service_%s activity | agent=%s, success=%v",
+	logger.Debug("gateway: Broadcast suricata_service_%s activity | agent=%s, success=%v",
 		action, agentID, success)
 }
 
@@ -184,7 +184,7 @@ func (g *Gateway) broadcastSuricataConfigActivity(
 
 	g.BroadcastToFrontendClients(updateMessage)
 
-	log.Printf("[DEBUG] gateway: Broadcast suricata_config_updated activity | agent=%s, type=%s, success=%v",
+	logger.Debug("gateway: Broadcast suricata_config_updated activity | agent=%s, type=%s, success=%v",
 		agentID, configType, success)
 }
 
@@ -222,7 +222,7 @@ func (g *Gateway) broadcastSuricataRuleActivity(
 
 	g.BroadcastToFrontendClients(updateMessage)
 
-	log.Printf("[DEBUG] gateway: Broadcast suricata_rules_%s activity | agent=%s, count=%d, success=%v",
+	logger.Debug("gateway: Broadcast suricata_rules_%s activity | agent=%s, count=%d, success=%v",
 		action, agentID, ruleCount, success)
 }
 
@@ -254,7 +254,7 @@ func (g *Gateway) broadcastSuricataMetricsActivity(
 
 	g.BroadcastToFrontendClients(updateMessage)
 
-	log.Printf("[DEBUG] gateway: Broadcast suricata_metric_%s activity | agent=%s, value=%v, severity=%s",
+	logger.Debug("gateway: Broadcast suricata_metric_%s activity | agent=%s, value=%v, severity=%s",
 		metricType, agentID, value, severity)
 }
 
@@ -293,14 +293,14 @@ func formatSeverityForActivity(suricataSeverity string) string {
 // Called from handleSuricataAlertEvent after alert is stored in database
 func (g *Gateway) broadcastSuricataAlertToActivityFeed(alert *SuricataAlert) {
 	if alert == nil {
-		log.Printf("[ERROR] broadcastSuricataAlertToActivityFeed: alert is nil")
+		logger.Error("broadcastSuricataAlertToActivityFeed: alert is nil")
 		return
 	}
 
 	// Filter out DROP alerts - don't show in live activity feed
 	// These are informational blocklist matches (Spamhaus, Dshield, etc.), not actionable security events
 	if strings.Contains(alert.Signature, "ET DROP") {
-		log.Printf("[DEBUG] gateway: Skipping DROP alert from activity feed | agent=%s, ip=%s, signature=%s",
+		logger.Debug("gateway: Skipping DROP alert from activity feed | agent=%s, ip=%s, signature=%s",
 			alert.AgentID, alert.SrcIP, truncateString(alert.Signature, 50))
 		return
 	}
@@ -336,7 +336,7 @@ func (g *Gateway) broadcastSuricataAlertToActivityFeed(alert *SuricataAlert) {
 	// Broadcast to all frontend clients
 	g.BroadcastToFrontendClients(updateMessage)
 
-	log.Printf("[DEBUG] gateway: Broadcast suricata_alert activity | agent=%s, severity=%s, ip=%s, signature=%s",
+	logger.Debug("gateway: Broadcast suricata_alert activity | agent=%s, severity=%s, ip=%s, signature=%s",
 		alert.AgentID, alert.Severity, alert.SrcIP, truncateString(alert.Signature, 50))
 }
 

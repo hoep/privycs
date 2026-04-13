@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
 	"strconv"
@@ -72,7 +72,7 @@ func NewLatencyMonitor(config *GatewayConfig) *LatencyMonitor {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (lm *LatencyMonitor) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -82,7 +82,7 @@ func (lm *LatencyMonitor) Start() error {
 	}
 
 	lm.running = true
-	log.Printf("Starting Latency Monitor with %d providers (5-minute intervals)", len(lm.providers))
+	logger.Info("Starting Latency Monitor with %d providers (5-minute intervals)", len(lm.providers))
 
 	// Run initial measurement
 	go lm.measureLatencies()
@@ -101,7 +101,7 @@ func (lm *LatencyMonitor) Stop() {
 
 	lm.running = false
 	close(lm.stopCh)
-	log.Println("Latency Monitor stopped")
+	logger.Info("Latency Monitor stopped")
 }
 
 // monitoringLoop runs the periodic latency measurements
@@ -121,7 +121,7 @@ func (lm *LatencyMonitor) monitoringLoop() {
 
 // measureLatencies performs latency measurements for all providers
 func (lm *LatencyMonitor) measureLatencies() {
-	log.Println("Starting latency measurements for all providers...")
+	logger.Info("Starting latency measurements for all providers...")
 
 	var wg sync.WaitGroup
 	results := make([]LatencyResult, 0, len(lm.providers))
@@ -153,14 +153,14 @@ func (lm *LatencyMonitor) measureLatencies() {
 	for _, result := range results {
 		lm.lastResults[result.Provider] = result
 		if result.Success {
-			log.Printf("Latency to %s (%s): %.1f ms", result.Provider, result.Host, result.LatencyMs)
+			logger.Info("Latency to %s (%s): %.1f ms", result.Provider, result.Host, result.LatencyMs)
 		} else {
-			log.Printf("Latency to %s (%s): FAILED - %s", result.Provider, result.Host, result.Error)
+			logger.Info("Latency to %s (%s): FAILED - %s", result.Provider, result.Host, result.Error)
 		}
 	}
 	lm.mutex.Unlock()
 
-	log.Printf("Latency measurement completed for %d providers", len(results))
+	logger.Info("Latency measurement completed for %d providers", len(results))
 }
 
 // pingHost performs a ping test to a specific host
@@ -301,7 +301,7 @@ func (lm *LatencyMonitor) HandleLatencyAPI(w http.ResponseWriter, r *http.Reques
 
 	lm.respondJSON(w, response)
 
-	log.Printf("Served latency data: %d results", len(results))
+	logger.Info("Served latency data: %d results", len(results))
 }
 
 // GetLatencyData returns latency data in format expected by browser client

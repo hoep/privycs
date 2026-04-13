@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"time"
@@ -126,7 +126,7 @@ func (s *TelegramService) getUserConfig(ctx context.Context, userID string) (*Te
 	if botTokenEnc.Valid && botTokenEnc.String != "" && s.agentKeyManager != nil {
 		decrypted, err := s.agentKeyManager.decryptKey(botTokenEnc.String)
 		if err != nil {
-			log.Printf("[Telegram] Failed to decrypt bot token for user %s: %v", userID, err)
+			logger.Info("[Telegram] Failed to decrypt bot token for user %s: %v", userID, err)
 		} else {
 			config.BotToken = decrypted
 		}

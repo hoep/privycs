@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 
@@ -28,7 +28,7 @@ func NewUserManagementHandlers(service *UserManagementService) *UserManagementHa
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *UserManagementHandlers) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -39,7 +39,7 @@ func (h *UserManagementHandlers) GetUsers(w http.ResponseWriter, r *http.Request
 	// Get users from service
 	response, err := h.service.GetUsers(r.Context(), params)
 	if err != nil {
-		log.Printf("ERROR: Failed to get users: %v", err)
+		logger.Error("Failed to get users: %v", err)
 		h.sendJSONError(w, "Failed to retrieve users", http.StatusInternalServerError)
 		return
 	}
@@ -59,7 +59,7 @@ func (h *UserManagementHandlers) GetUser(w http.ResponseWriter, r *http.Request)
 		if err == sql.ErrNoRows {
 			h.sendJSONError(w, "User not found", http.StatusNotFound)
 		} else {
-			log.Printf("ERROR: Failed to get user: %v", err)
+			logger.Error("Failed to get user: %v", err)
 			h.sendJSONError(w, "Failed to retrieve user", http.StatusInternalServerError)
 		}
 		return
@@ -87,7 +87,7 @@ func (h *UserManagementHandlers) UpdateUser(w http.ResponseWriter, r *http.Reque
 		} else if err.Error() == "invalid role: "+updateReq.Role {
 			h.sendJSONError(w, "Invalid role", http.StatusBadRequest)
 		} else {
-			log.Printf("ERROR: Failed to update user: %v", err)
+			logger.Error("Failed to update user: %v", err)
 			h.sendJSONError(w, "Failed to update user", http.StatusInternalServerError)
 		}
 		return
@@ -119,7 +119,7 @@ func (h *UserManagementHandlers) UpdateUserRole(w http.ResponseWriter, r *http.R
 		} else if err.Error() == "cannot remove admin role from yourself" {
 			h.sendJSONError(w, "Cannot remove admin role from yourself", http.StatusForbidden)
 		} else {
-			log.Printf("ERROR: Failed to update user role: %v", err)
+			logger.Error("Failed to update user role: %v", err)
 			h.sendJSONError(w, "Failed to update user role", http.StatusInternalServerError)
 		}
 		return
@@ -146,7 +146,7 @@ func (h *UserManagementHandlers) ToggleUserActive(w http.ResponseWriter, r *http
 		} else if err.Error() == "cannot deactivate your own account" {
 			h.sendJSONError(w, "Cannot deactivate your own account", http.StatusForbidden)
 		} else {
-			log.Printf("ERROR: Failed to toggle user active status: %v", err)
+			logger.Error("Failed to toggle user active status: %v", err)
 			h.sendJSONError(w, "Failed to update user status", http.StatusInternalServerError)
 		}
 		return
@@ -176,7 +176,7 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 		} else if err.Error() == "cannot delete your own account" {
 			h.sendJSONError(w, "Cannot delete your own account", http.StatusForbidden)
 		} else {
-			log.Printf("ERROR: Failed to delete user: %v", err)
+			logger.Error("Failed to delete user: %v", err)
 			h.sendJSONError(w, "Failed to delete user", http.StatusInternalServerError)
 		}
 		return
@@ -196,7 +196,7 @@ func (h *UserManagementHandlers) DeleteUser(w http.ResponseWriter, r *http.Reque
 func (h *UserManagementHandlers) GetUserStats(w http.ResponseWriter, r *http.Request) {
 	stats, err := h.service.GetUserStats(r.Context())
 	if err != nil {
-		log.Printf("ERROR: Failed to get user stats: %v", err)
+		logger.Error("Failed to get user stats: %v", err)
 		h.sendJSONError(w, "Failed to retrieve user statistics", http.StatusInternalServerError)
 		return
 	}
@@ -209,7 +209,7 @@ func (h *UserManagementHandlers) GetUserStats(w http.ResponseWriter, r *http.Req
 func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var req UserCreateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("ERROR: Failed to decode request body: %v", err)
+		logger.Error("Failed to decode request body: %v", err)
 		h.sendJSONError(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -223,7 +223,7 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 		} else if err.Error() == "invalid role: "+req.Role {
 			h.sendJSONError(w, "Invalid role. Must be one of: admin, manager, user, viewer", http.StatusBadRequest)
 		} else {
-			log.Printf("ERROR: Failed to create user: %v", err)
+			logger.Error("Failed to create user: %v", err)
 			h.sendJSONError(w, "Failed to create user", http.StatusInternalServerError)
 		}
 		return
@@ -247,7 +247,7 @@ func (h *UserManagementHandlers) CreateUser(w http.ResponseWriter, r *http.Reque
 		"user":    newUser,
 	})
 
-	log.Printf("User created successfully: %s (%s)", req.Email, newUser.ID)
+	logger.Info("User created successfully: %s (%s)", req.Email, newUser.ID)
 }
 
 // Helper methods

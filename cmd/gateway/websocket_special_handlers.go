@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -27,7 +26,7 @@ func (g *Gateway) handleAgentHeartbeat(agent *AgentConnection, msg GatewayMessag
 		},
 	}
 	if err := agent.SendMessage(response); err != nil {
-		log.Printf("Warning: Failed to send heartbeat response to agent %s: %v", agent.ID, err)
+		logger.Warning("Failed to send heartbeat response to agent %s: %v", agent.ID, err)
 	}
 }
 
@@ -35,11 +34,11 @@ func (g *Gateway) handleAgentHeartbeat(agent *AgentConnection, msg GatewayMessag
 func (g *Gateway) handleAgentCommandResponse(agent *AgentConnection, msg GatewayMessage) {
 	requestID := msg.RequestID
 	if requestID == "" {
-		log.Printf("WARNING: Command response from %s missing request_id", agent.ID)
+		logger.Warning("Command response from %s missing request_id", agent.ID)
 		return
 	}
 
-	log.Printf("Command response from %s for request %s: success=%v",
+	logger.Info("Command response from %s for request %s: success=%v",
 		agent.ID, requestID, msg.Data["success"])
 
 	// Check if this is an interface control command first
@@ -84,9 +83,9 @@ func (g *Gateway) handleAgentCommandResponse(agent *AgentConnection, msg Gateway
 	}
 	g.pendingCommandsMutex.RUnlock()
 
-	log.Printf("[DEBUG] Looking for pendingCommand requestID=%s, exists=%v, totalPending=%d", requestID, exists, pendingCount)
+	logger.Debug("Looking for pendingCommand requestID=%s, exists=%v, totalPending=%d", requestID, exists, pendingCount)
 	if !exists {
-		log.Printf("WARNING: No pending command found for request %s from agent %s. Pending keys: %v", requestID, agent.ID, pendingKeys)
+		logger.Warning("No pending command found for request %s from agent %s. Pending keys: %v", requestID, agent.ID, pendingKeys)
 		return
 	}
 
@@ -95,7 +94,7 @@ func (g *Gateway) handleAgentCommandResponse(agent *AgentConnection, msg Gateway
 	case responseChan <- &msg:
 		logger.Debug("Command response delivered for request %s", requestID)
 	default:
-		log.Printf("WARNING: Response channel full or closed for request %s", requestID)
+		logger.Warning("Response channel full or closed for request %s", requestID)
 	}
 }
 
@@ -126,13 +125,13 @@ func (g *Gateway) handleInterfaceCommandResponse(cmd *InterfaceCommandContext, m
 		`, newStatus, cmd.InterfaceID)
 
 		if err != nil {
-			log.Printf("[ERROR] Failed to update interface status after %s: %v", cmd.CommandType, err)
+			logger.Error("Failed to update interface status after %s: %v", cmd.CommandType, err)
 		} else {
-			log.Printf("[INFO] gateway: Interface %s status updated to %s after successful %s",
+			logger.Info("gateway: Interface %s status updated to %s after successful %s",
 				cmd.InterfaceName, newStatus, cmd.CommandType)
 		}
 	} else {
-		log.Printf("[ERROR] gateway: Interface %s %s command failed: %s",
+		logger.Error("gateway: Interface %s %s command failed: %s",
 			cmd.InterfaceName, cmd.CommandType, errorMsg)
 	}
 
@@ -152,7 +151,7 @@ func (g *Gateway) handleInterfaceCommandResponse(cmd *InterfaceCommandContext, m
 
 // handleAgentStatus processes status updates from agents
 func (g *Gateway) handleAgentStatus(agent *AgentConnection, msg GatewayMessage) {
-	log.Printf("Status update from %s: %v", agent.ID, msg.Data)
+	logger.Info("Status update from %s: %v", agent.ID, msg.Data)
 	// TODO: Store status in cache for real-time dashboard
 }
 
@@ -176,7 +175,7 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 	timestamp, _ := msg.Data["timestamp"].(float64)
 
 	if interfaceName == "" || peerPublicKey == "" {
-		log.Printf("Invalid peer traffic data from agent %s: missing interface or peer key", agent.ID)
+		logger.Info("Invalid peer traffic data from agent %s: missing interface or peer key", agent.ID)
 		return
 	}
 
@@ -234,7 +233,7 @@ func (g *Gateway) handlePeerTraffic(agent *AgentConnection, msg GatewayMessage) 
 	// Update in-memory state if changed (for traffic metrics tracking only)
 	if !exists || lastState != isConnected {
 		g.peerConnectionStates[peerKey] = isConnected
-		log.Printf("[DEBUG] Peer traffic state updated: peer=%s, state=%t (no broadcast - kernel monitor is authoritative)",
+		logger.Debug("Peer traffic state updated: peer=%s, state=%t (no broadcast - kernel monitor is authoritative)",
 			peerPublicKey[:8], isConnected)
 	}
 	g.peerStatesMutex.Unlock()
@@ -262,12 +261,12 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			`, cmd.PeerID)
 
 			if err != nil {
-				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Cannot delete peer %d from database after agent success: %v",
+				logger.Error("gateway: PHASE 2 FAILED - Cannot delete peer %d from database after agent success: %v",
 					cmd.PeerID, err)
 			} else {
-				log.Printf("[INFO] gateway: PHASE 2 COMPLETE - Peer %d (public_key=%s) deleted from database after agent confirmation",
+				logger.Info("gateway: PHASE 2 COMPLETE - Peer %d (public_key=%s) deleted from database after agent confirmation",
 					cmd.PeerID, cmd.PublicKey[:12])
-				log.Printf("[INFO] gateway: PEER_DELETED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
+				logger.Info("gateway: PEER_DELETED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
 					cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
 
 				// Log to system activity
@@ -282,12 +281,12 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			`, cmd.PeerID)
 
 			if err != nil {
-				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Cannot delete overlay provider peer %d from database after agent success: %v",
+				logger.Error("gateway: PHASE 2 FAILED - Cannot delete overlay provider peer %d from database after agent success: %v",
 					cmd.PeerID, err)
 			} else {
-				log.Printf("[INFO] gateway: PHASE 2 COMPLETE - Overlay provider peer %d deleted from database after agent namespace cleanup confirmation",
+				logger.Info("gateway: PHASE 2 COMPLETE - Overlay provider peer %d deleted from database after agent namespace cleanup confirmation",
 					cmd.PeerID)
-				log.Printf("[INFO] gateway: OVERLAY_PEER_DELETED | peer_id=%d, interface=%s, agent=%s, user=%s",
+				logger.Info("gateway: OVERLAY_PEER_DELETED | peer_id=%d, interface=%s, agent=%s, user=%s",
 					cmd.PeerID, cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
 
 				// Log to system activity
@@ -298,7 +297,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			// TWO-PHASE COMMIT PHASE 2: Agent successfully renamed namespace and config
 			// NOW update database with new peer_name and network_namespace
 			if cmd.ExtraData == nil {
-				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Missing ExtraData for rename_overlay peer %d", cmd.PeerID)
+				logger.Error("gateway: PHASE 2 FAILED - Missing ExtraData for rename_overlay peer %d", cmd.PeerID)
 				break
 			}
 
@@ -306,7 +305,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			oldPeerName, _ := cmd.ExtraData["old_peer_name"].(string)
 
 			if newPeerName == "" {
-				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Missing new_peer_name in ExtraData for peer %d", cmd.PeerID)
+				logger.Error("gateway: PHASE 2 FAILED - Missing new_peer_name in ExtraData for peer %d", cmd.PeerID)
 				break
 			}
 
@@ -319,21 +318,21 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			`, newPeerName, newNamespace, cmd.PeerID)
 
 			if err != nil {
-				log.Printf("[ERROR] gateway: PHASE 2 FAILED - Cannot update peer_name for peer %d from '%s' to '%s': %v",
+				logger.Error("gateway: PHASE 2 FAILED - Cannot update peer_name for peer %d from '%s' to '%s': %v",
 					cmd.PeerID, oldPeerName, newPeerName, err)
 			} else {
-				log.Printf("[INFO] gateway: PHASE 2 COMPLETE - Overlay peer %d renamed from '%s' to '%s' after agent confirmation",
+				logger.Info("gateway: PHASE 2 COMPLETE - Overlay peer %d renamed from '%s' to '%s' after agent confirmation",
 					cmd.PeerID, oldPeerName, newPeerName)
-				log.Printf("[INFO] gateway: OVERLAY_PEER_RENAMED | peer_id=%d, old_name=%s, new_name=%s, agent=%s, user=%s",
+				logger.Info("gateway: OVERLAY_PEER_RENAMED | peer_id=%d, old_name=%s, new_name=%s, agent=%s, user=%s",
 					cmd.PeerID, oldPeerName, newPeerName, cmd.AgentID, cmd.UserEmail)
 			}
 
 		case "add":
 			// Agent successfully added peer to config file
 			// Confirm in_config_file=true (was set optimistically, now confirmed)
-			log.Printf("[INFO] gateway: PEER_ADDED confirmed by agent | peer_id=%d, public_key=%s, interface=%s",
+			logger.Info("gateway: PEER_ADDED confirmed by agent | peer_id=%d, public_key=%s, interface=%s",
 				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName)
-			log.Printf("[INFO] gateway: PEER_ADDED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
+			logger.Info("gateway: PEER_ADDED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
 				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
 
 			// Log to system activity
@@ -342,7 +341,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			})
 
 		case "update":
-			log.Printf("[INFO] gateway: PEER_UPDATED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
+			logger.Info("gateway: PEER_UPDATED | peer_id=%d, public_key=%s, interface=%s, agent=%s, user=%s",
 				cmd.PeerID, cmd.PublicKey[:12], cmd.InterfaceName, cmd.AgentID, cmd.UserEmail)
 
 			// Log to system activity
@@ -352,7 +351,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 		}
 	} else {
 		// Agent failed to execute the command
-		log.Printf("[ERROR] gateway: Peer %s command failed for peer %d on interface %s: %s",
+		logger.Error("gateway: Peer %s command failed for peer %d on interface %s: %s",
 			cmd.CommandType, cmd.PeerID, cmd.InterfaceName, errorMsg)
 
 		// Handle failure-specific rollback
@@ -367,10 +366,10 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			`, cmd.PeerID)
 
 			if err != nil {
-				log.Printf("[CRITICAL] gateway: Failed to rollback pending_deletion for peer %d: %v - MANUAL INTERVENTION REQUIRED",
+				logger.Info("[CRITICAL] gateway: Failed to rollback pending_deletion for peer %d: %v - MANUAL INTERVENTION REQUIRED",
 					cmd.PeerID, err)
 			} else {
-				log.Printf("[INFO] gateway: Rollback successful - peer %d pending_deletion reverted to false",
+				logger.Info("gateway: Rollback successful - peer %d pending_deletion reverted to false",
 					cmd.PeerID)
 			}
 
@@ -384,10 +383,10 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			`, cmd.PeerID)
 
 			if err != nil {
-				log.Printf("[CRITICAL] gateway: Failed to rollback pending_deletion for overlay provider peer %d: %v - MANUAL INTERVENTION REQUIRED",
+				logger.Info("[CRITICAL] gateway: Failed to rollback pending_deletion for overlay provider peer %d: %v - MANUAL INTERVENTION REQUIRED",
 					cmd.PeerID, err)
 			} else {
-				log.Printf("[INFO] gateway: Rollback successful - overlay provider peer %d pending_deletion reverted to false, namespace cleanup failed: %s",
+				logger.Info("gateway: Rollback successful - overlay provider peer %d pending_deletion reverted to false, namespace cleanup failed: %s",
 					cmd.PeerID, errorMsg)
 			}
 
@@ -401,7 +400,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			`, cmd.PeerID)
 
 			if err != nil {
-				log.Printf("[CRITICAL] gateway: Failed to rollback pending_rename for overlay provider peer %d: %v - MANUAL INTERVENTION REQUIRED",
+				logger.Info("[CRITICAL] gateway: Failed to rollback pending_rename for overlay provider peer %d: %v - MANUAL INTERVENTION REQUIRED",
 					cmd.PeerID, err)
 			} else {
 				oldPeerName := ""
@@ -410,7 +409,7 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 					oldPeerName, _ = cmd.ExtraData["old_peer_name"].(string)
 					newPeerName, _ = cmd.ExtraData["new_peer_name"].(string)
 				}
-				log.Printf("[INFO] gateway: Rollback successful - overlay peer %d pending_rename reverted to false, rename from '%s' to '%s' failed: %s",
+				logger.Info("gateway: Rollback successful - overlay peer %d pending_rename reverted to false, rename from '%s' to '%s' failed: %s",
 					cmd.PeerID, oldPeerName, newPeerName, errorMsg)
 			}
 
@@ -424,10 +423,10 @@ func (g *Gateway) handlePeerCommandResponse(cmd *PeerCommandContext, msg Gateway
 			`, cmd.PeerID)
 
 			if err != nil {
-				log.Printf("[ERROR] gateway: Failed to revert in_config_file for peer %d: %v",
+				logger.Error("gateway: Failed to revert in_config_file for peer %d: %v",
 					cmd.PeerID, err)
 			} else {
-				log.Printf("[INFO] gateway: Reverted in_config_file=false for peer %d after agent failure: %s",
+				logger.Info("gateway: Reverted in_config_file=false for peer %d after agent failure: %s",
 					cmd.PeerID, errorMsg)
 			}
 		}

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -19,7 +19,7 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(ctx context.Context, fr
 	// Build the time interval string for PostgreSQL generate_series
 	pgInterval := convertIntervalToPostgreSQLInterval(interval)
 
-	log.Printf("[DEBUG] GetDecisionsHistoryByOrigin: from=%v, to=%v, interval=%s, origin='%s', agent='%s', pgInterval=%s",
+	logger.Debug("GetDecisionsHistoryByOrigin: from=%v, to=%v, interval=%s, origin='%s', agent='%s', pgInterval=%s",
 		from.Format(time.RFC3339), to.Format(time.RFC3339), interval, origin, agentID, pgInterval)
 
 	// Optimized query: instead of counting active decisions at EVERY time point
@@ -139,7 +139,7 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(ctx context.Context, fr
 		LEFT JOIN expired_counts ec ON ts.time_point = ec.time_point
 		ORDER BY ts.time_point ASC`, originFilter, originFilter, originFilter)
 
-	log.Printf("[DEBUG] Executing query with args: %v", args)
+	logger.Debug("Executing query with args: %v", args)
 
 	rows, err := r.getDB().QueryContext(ctx, query, args...)
 	if err != nil {
@@ -199,9 +199,9 @@ func (r *CrowdSecRepository) GetDecisionsHistoryByOrigin(ctx context.Context, fr
 		})
 	}
 
-	log.Printf("[DEBUG] GetDecisionsHistoryByOrigin: Returning %d data points", len(history))
+	logger.Debug("GetDecisionsHistoryByOrigin: Returning %d data points", len(history))
 	if len(history) > 0 {
-		log.Printf("[DEBUG] First data point: %v, Last data point: %v", history[0], history[len(history)-1])
+		logger.Debug("First data point: %v, Last data point: %v", history[0], history[len(history)-1])
 	}
 
 	return history, nil

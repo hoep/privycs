@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -23,7 +23,7 @@ func handleListAgentGroups(w http.ResponseWriter, r *http.Request, repo *Routing
 
 	groups, err := repo.ListAgentGroups(ctx, activeOnly)
 	if err != nil {
-		log.Printf("[RoutingAPI] Failed to list agent groups: %v", err)
+		logger.Info("[RoutingAPI] Failed to list agent groups: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list agent groups", err)
 		return
 	}
@@ -49,7 +49,7 @@ func handleGetAgentGroup(w http.ResponseWriter, r *http.Request, repo *RoutingRe
 
 	group, err := repo.GetAgentGroupByID(ctx, id)
 	if err != nil {
-		log.Printf("[RoutingAPI] Failed to get agent group %s: %v", id, err)
+		logger.Info("[RoutingAPI] Failed to get agent group %s: %v", id, err)
 		respondWithError(w, http.StatusNotFound, "Agent group not found", err)
 		return
 	}
@@ -75,7 +75,7 @@ func handleCreateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 	// group.CreatedBy = &userID
 
 	if err := repo.CreateAgentGroup(ctx, &group); err != nil {
-		log.Printf("[RoutingAPI] Failed to create agent group: %v", err)
+		logger.Info("[RoutingAPI] Failed to create agent group: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create agent group", err)
 		return
 	}
@@ -111,7 +111,7 @@ func handleUpdateAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 	// group.UpdatedBy = &userID
 
 	if err := repo.UpdateAgentGroup(ctx, &group); err != nil {
-		log.Printf("[RoutingAPI] Failed to update agent group %s: %v", id, err)
+		logger.Info("[RoutingAPI] Failed to update agent group %s: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update agent group", err)
 		return
 	}
@@ -136,7 +136,7 @@ func handleDeleteAgentGroup(w http.ResponseWriter, r *http.Request, repo *Routin
 	}
 
 	if err := repo.DeleteAgentGroup(ctx, id); err != nil {
-		log.Printf("[RoutingAPI] Failed to delete agent group %s: %v", id, err)
+		logger.Info("[RoutingAPI] Failed to delete agent group %s: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete agent group", err)
 		return
 	}
@@ -161,7 +161,7 @@ func handleGetGroupMembers(w http.ResponseWriter, r *http.Request, repo *Routing
 
 	members, err := repo.GetGroupMembers(ctx, id)
 	if err != nil {
-		log.Printf("[RoutingAPI] Failed to get group members for %s: %v", id, err)
+		logger.Info("[RoutingAPI] Failed to get group members for %s: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get group members", err)
 		return
 	}
@@ -202,7 +202,7 @@ func handleAddAgentToGroup(w http.ResponseWriter, r *http.Request, repo *Routing
 	// var addedBy *uuid.UUID = &userID
 
 	if err := repo.AddAgentToGroup(ctx, groupID, request.AgentID, nil); err != nil {
-		log.Printf("[RoutingAPI] Failed to add agent to group: %v", err)
+		logger.Info("[RoutingAPI] Failed to add agent to group: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to add agent to group", err)
 		return
 	}
@@ -232,7 +232,7 @@ func handleRemoveAgentFromGroup(w http.ResponseWriter, r *http.Request, repo *Ro
 	}
 
 	if err := repo.RemoveAgentFromGroup(ctx, groupID, agentID); err != nil {
-		log.Printf("[RoutingAPI] Failed to remove agent from group: %v", err)
+		logger.Info("[RoutingAPI] Failed to remove agent from group: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to remove agent from group", err)
 		return
 	}
@@ -267,7 +267,7 @@ func handleGetAgentRoutes(w http.ResponseWriter, r *http.Request, repo *RoutingR
 
 	routes, err := repo.GetRoutesForAgent(ctx, agentID)
 	if err != nil {
-		log.Printf("[RoutingAPI] Failed to get routes for agent %s: %v", agentID, err)
+		logger.Info("[RoutingAPI] Failed to get routes for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get agent routes", err)
 		return
 	}
@@ -291,7 +291,7 @@ func handleGetRoutingStatistics(w http.ResponseWriter, r *http.Request, repo *Ro
 
 	stats, err := repo.GetRoutingStatistics(ctx)
 	if err != nil {
-		log.Printf("[RoutingAPI] Failed to get routing statistics: %v", err)
+		logger.Info("[RoutingAPI] Failed to get routing statistics: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get routing statistics", err)
 		return
 	}

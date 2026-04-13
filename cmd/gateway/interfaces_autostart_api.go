@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -47,7 +47,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 	`, interfaceID).Scan(&agentID, &interfaceName, &interfaceRole)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", interfaceID, err)
+		logger.Error("Failed to get interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -78,7 +78,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 			WHERE interface_id = $2 AND network_namespace IS NOT NULL
 		`, req.Autostart, interfaceID)
 		if err != nil {
-			log.Printf("WARN: Failed to update peer autostart flags: %v", err)
+			logger.Warning("Failed to update peer autostart flags: %v", err)
 		}
 	} else {
 		// For regular interfaces, use systemctl enable/disable
@@ -101,7 +101,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 
 	response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to send autostart command: %v", err)
+		logger.Error("Failed to send autostart command: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
 		return
 	}
@@ -109,7 +109,7 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 	success, _ := response.Data["success"].(bool)
 	if !success {
 		errorMsg, _ := response.Data["error"].(string)
-		log.Printf("ERROR: Agent failed to set autostart: %s", errorMsg)
+		logger.Error("Agent failed to set autostart: %s", errorMsg)
 		respondWithError(w, http.StatusInternalServerError, "Agent failed: "+errorMsg, nil)
 		return
 	}
@@ -127,10 +127,10 @@ func (g *Gateway) HandleSetInterfaceAutostart(w http.ResponseWriter, r *http.Req
 	`, req.Autostart, systemdEnabled, interfaceID)
 
 	if err != nil {
-		log.Printf("WARN: Failed to update autostart in database: %v", err)
+		logger.Warning("Failed to update autostart in database: %v", err)
 	}
 
-	log.Printf("SUCCESS: Set autostart=%v for interface %s (role=%s)", req.Autostart, interfaceName, interfaceRole)
+	logger.Info("Set autostart=%v for interface %s (role=%s)", req.Autostart, interfaceName, interfaceRole)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -160,7 +160,7 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 		ORDER BY interface_name
 	`, agentID)
 	if err != nil {
-		log.Printf("ERROR: Failed to query autostart interfaces: %v", err)
+		logger.Error("Failed to query autostart interfaces: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query interfaces", nil)
 		return
 	}
@@ -192,7 +192,7 @@ func (g *Gateway) HandleGetAutostartInterfaces(w http.ResponseWriter, r *http.Re
 		ORDER BY p.peer_name
 	`, agentID)
 	if err != nil {
-		log.Printf("WARN: Failed to query autostart peers: %v", err)
+		logger.Warning("Failed to query autostart peers: %v", err)
 	} else {
 		defer peerRows.Close()
 	}
@@ -261,7 +261,7 @@ func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string
 		if err := rows.Scan(&peerID, &peerName, &interfaceID, &interfaceName,
 			&publicKey, &endpoint, &allowedIPs, &persistentKeepalive, &namespace,
 			&vethSubnet, &privateKeyEnc, &presharedKeyEnc, &wgInterfaceIP); err != nil {
-			log.Printf("WARN: Failed to scan autostart peer: %v", err)
+			logger.Warning("Failed to scan autostart peer: %v", err)
 			continue
 		}
 
@@ -315,7 +315,7 @@ func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string
 		peers = append(peers, peer)
 	}
 
-	log.Printf("[INFO] Found %d autostart overlay peers for agent %s", len(peers), agentID)
+	logger.Info("Found %d autostart overlay peers for agent %s", len(peers), agentID)
 	return peers, nil
 }
 
@@ -323,7 +323,7 @@ func (g *Gateway) GetAutostartOverlayPeersForAgent(agentID string) ([]map[string
 func (g *Gateway) handleGetAutostartOverlayPeers(agent *AgentConnection, msg GatewayMessage) {
 	peers, err := g.GetAutostartOverlayPeersForAgent(agent.ID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get autostart peers for %s: %v", agent.ID, err)
+		logger.Error("Failed to get autostart peers for %s: %v", agent.ID, err)
 		_ = agent.SendMessage(GatewayMessage{
 			Type:      "autostart_overlay_peers_response",
 			AgentID:   agent.ID,
@@ -337,7 +337,7 @@ func (g *Gateway) handleGetAutostartOverlayPeers(agent *AgentConnection, msg Gat
 		return
 	}
 
-	log.Printf("[INFO] Sending %d autostart overlay peers to agent %s", len(peers), agent.ID)
+	logger.Info("Sending %d autostart overlay peers to agent %s", len(peers), agent.ID)
 	_ = agent.SendMessage(GatewayMessage{
 		Type:      "autostart_overlay_peers_response",
 		AgentID:   agent.ID,

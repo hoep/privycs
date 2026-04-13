@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -45,7 +45,7 @@ func (g *Gateway) RegisterSiteGatewayLatencyRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/sites/health/ranking/all",
 		authMiddleware.RequireAdmin(g.handleGetAllAgentsHealthRanking)).Methods("GET")
 
-	log.Printf("[INFO] Registered site gateway latency API routes (5 endpoints with authentication)")
+	logger.Info("Registered site gateway latency API routes (5 endpoints with authentication)")
 }
 
 // ============================================================================
@@ -67,13 +67,13 @@ func (g *Gateway) handleGetLatestSiteGatewayLatency(w http.ResponseWriter, r *ht
 	// Get latest latency for all servers
 	if g.latencyRepo == nil {
 		respondWithError(w, http.StatusInternalServerError, "Latency repository not initialized", nil)
-		log.Printf("[ERROR] Latency repository is nil")
+		logger.Error("Latency repository is nil")
 		return
 	}
 
 	summaries, err := g.latencyRepo.GetLatestByAgent(r.Context(), agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get latest latency for %s: %v", agentID, err)
+		logger.Error("Failed to get latest latency for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve site gateway latency", nil)
 		return
 	}
@@ -95,7 +95,7 @@ func (g *Gateway) handleGetLatestSiteGatewayLatency(w http.ResponseWriter, r *ht
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("[ERROR] Failed to encode latency response: %v", err)
+		logger.Error("Failed to encode latency response: %v", err)
 	}
 }
 
@@ -180,7 +180,7 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 	// Query appropriate table based on selection
 	history, err := g.getLatencyHistoryFromTable(agentID, gatewayID, startTime, endTime, tableName, timeColumn)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get latency history from %s for %s/%s: %v", tableName, agentID, gatewayID, err)
+		logger.Error("Failed to get latency history from %s for %s/%s: %v", tableName, agentID, gatewayID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve latency history", nil)
 		return
 	}
@@ -195,7 +195,7 @@ func (g *Gateway) handleGetSiteGatewayLatencyHistory(w http.ResponseWriter, r *h
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(history); err != nil {
-		log.Printf("[ERROR] Failed to encode latency history response: %v", err)
+		logger.Error("Failed to encode latency history response: %v", err)
 	}
 }
 
@@ -218,7 +218,7 @@ func (g *Gateway) handleGetServerHealthRanking(w http.ResponseWriter, r *http.Re
 
 	rankings, err := g.latencyRepo.GetServerHealthRanking(r.Context(), agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get server health ranking for %s: %v", agentID, err)
+		logger.Error("Failed to get server health ranking for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve server health ranking", nil)
 		return
 	}
@@ -247,7 +247,7 @@ func (g *Gateway) handleGetServerHealthRanking(w http.ResponseWriter, r *http.Re
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("[ERROR] Failed to encode health ranking response: %v", err)
+		logger.Error("Failed to encode health ranking response: %v", err)
 	}
 }
 
@@ -264,7 +264,7 @@ func (g *Gateway) handleGetAllAgentsHealthRanking(w http.ResponseWriter, r *http
 
 	rankings, err := g.latencyRepo.GetAllAgentsHealthRanking(r.Context())
 	if err != nil {
-		log.Printf("[ERROR] Failed to get all agents health ranking: %v", err)
+		logger.Error("Failed to get all agents health ranking: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve all agents health ranking", nil)
 		return
 	}
@@ -292,7 +292,7 @@ func (g *Gateway) handleGetAllAgentsHealthRanking(w http.ResponseWriter, r *http
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("[ERROR] Failed to encode all agents health ranking response: %v", err)
+		logger.Error("Failed to encode all agents health ranking response: %v", err)
 	}
 }
 
@@ -340,7 +340,7 @@ func (g *Gateway) handleGetLatencySummary(w http.ResponseWriter, r *http.Request
 
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get latency summary: %v", err)
+		logger.Error("Failed to get latency summary: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve latency summary", nil)
 		return
 	}
@@ -355,7 +355,7 @@ func (g *Gateway) handleGetLatencySummary(w http.ResponseWriter, r *http.Request
 	for rows.Next() {
 		var point LatencyPoint
 		if err := rows.Scan(&point.Timestamp, &point.LatencyMS); err != nil {
-			log.Printf("[WARNING] Failed to scan latency summary row: %v", err)
+			logger.Warning("Failed to scan latency summary row: %v", err)
 			continue
 		}
 		dataPoints = append(dataPoints, point)
@@ -377,7 +377,7 @@ func (g *Gateway) handleGetLatencySummary(w http.ResponseWriter, r *http.Request
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("[ERROR] Failed to encode latency summary response: %v", err)
+		logger.Error("Failed to encode latency summary response: %v", err)
 	}
 }
 
@@ -464,7 +464,7 @@ func (g *Gateway) getLatencyHistoryFromTable(
 			&hostname,
 		)
 		if err != nil {
-			log.Printf("[WARNING] Failed to scan row: %v", err)
+			logger.Warning("Failed to scan row: %v", err)
 			continue
 		}
 
@@ -495,7 +495,7 @@ func (g *Gateway) getLatencyHistoryFromTable(
 		response.MaxLatency = 0
 	}
 
-	log.Printf("[INFO] Returned %d data points from %s for %s/%s (time range: %s → %s)",
+	logger.Info("Returned %d data points from %s for %s/%s (time range: %s → %s)",
 		len(response.DataPoints), tableName, agentID, gatewayID,
 		startTime.Format("15:04"), endTime.Format("15:04"))
 

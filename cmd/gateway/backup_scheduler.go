@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,7 +33,7 @@ func NewBackupScheduler(gateway *Gateway) *BackupScheduler {
 func (bs *BackupScheduler) Start() {
 	bs.running = true
 	go bs.loop()
-	log.Println("[BackupScheduler] Started")
+	logger.Info("[BackupScheduler] Started")
 }
 
 // Stop shuts down the scheduler
@@ -41,7 +41,7 @@ func (bs *BackupScheduler) Stop() {
 	if bs.running {
 		close(bs.shutdown)
 		bs.running = false
-		log.Println("[BackupScheduler] Stopped")
+		logger.Info("[BackupScheduler] Stopped")
 	}
 }
 
@@ -71,7 +71,7 @@ func (bs *BackupScheduler) loop() {
 			today := now.Format("2006-01-02")
 			if now.Hour() == config.hour && now.Minute() == config.minute && lastRunDate != today {
 				lastRunDate = today
-				log.Printf("[BackupScheduler] Starting scheduled backup (DB=%t, Gateway=%t, Agents=%t)",
+				logger.Info("[BackupScheduler] Starting scheduled backup (DB=%t, Gateway=%t, Agents=%t)",
 					config.includeDB, config.includeGateway, config.includeAgents)
 
 				go bs.runBackup(config)
@@ -124,7 +124,7 @@ func (bs *BackupScheduler) getConfig() backupConfig {
 		FROM server_settings WHERE id = 1`).Scan(
 		&enabled, &retDB, &retGW, &retAgent, &location, &hour, &minute, &inclDB, &inclGW, &inclAgent)
 	if err != nil {
-		log.Printf("[BackupScheduler] Failed to read config: %v", err)
+		logger.Info("[BackupScheduler] Failed to read config: %v", err)
 		return config
 	}
 
@@ -173,7 +173,7 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	// Verify remote mount is still active if using non-default location
 	if config.location != "/var/backups/privycs" {
 		if err := exec.Command("mountpoint", "-q", config.location).Run(); err != nil {
-			log.Printf("[BackupScheduler] Remote mount unavailable at %s, falling back to local", config.location)
+			logger.Info("[BackupScheduler] Remote mount unavailable at %s, falling back to local", config.location)
 			config.location = "/var/backups/privycs"
 		}
 	}
@@ -185,9 +185,9 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	if config.includeDB {
 		if err := bs.backupDatabase(config.location); err != nil {
 			errors = append(errors, fmt.Sprintf("DB: %v", err))
-			log.Printf("[BackupScheduler] DB backup failed: %v", err)
+			logger.Info("[BackupScheduler] DB backup failed: %v", err)
 		} else {
-			log.Println("[BackupScheduler] DB backup completed")
+			logger.Info("[BackupScheduler] DB backup completed")
 		}
 	}
 
@@ -195,9 +195,9 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 	if config.includeGateway {
 		if err := bs.backupGatewayConfig(config.location); err != nil {
 			errors = append(errors, fmt.Sprintf("Gateway: %v", err))
-			log.Printf("[BackupScheduler] Gateway config backup failed: %v", err)
+			logger.Info("[BackupScheduler] Gateway config backup failed: %v", err)
 		} else {
-			log.Println("[BackupScheduler] Gateway config backup completed")
+			logger.Info("[BackupScheduler] Gateway config backup completed")
 		}
 	}
 
@@ -225,7 +225,7 @@ func (bs *BackupScheduler) runBackup(config backupConfig) {
 
 	bs.updateStatus(status, errMsg)
 
-	log.Printf("[BackupScheduler] Backup completed in %s (status=%s, errors=%d)",
+	logger.Info("[BackupScheduler] Backup completed in %s (status=%s, errors=%d)",
 		duration.Round(time.Second), status, len(errors))
 
 	// Run disk cleanup after backup if auto-enabled
@@ -272,7 +272,7 @@ func (bs *BackupScheduler) backupDatabase(location string) error {
 		return fmt.Errorf("backup file too small or missing: %s", outputPath)
 	}
 
-	log.Printf("[BackupScheduler] DB backup: %s (%.1f MB)", filename, float64(info.Size())/(1024*1024))
+	logger.Info("[BackupScheduler] DB backup: %s (%.1f MB)", filename, float64(info.Size())/(1024*1024))
 	return nil
 }
 
@@ -307,7 +307,7 @@ func (bs *BackupScheduler) backupGatewayConfig(location string) error {
 		return fmt.Errorf("tar failed: %v: %s", err, string(output))
 	}
 
-	log.Printf("[BackupScheduler] Gateway config: %s", filename)
+	logger.Info("[BackupScheduler] Gateway config: %s", filename)
 	return nil
 }
 
@@ -327,9 +327,9 @@ func (bs *BackupScheduler) triggerAgentBackups() {
 			Data:      map[string]interface{}{},
 		}
 		if err := agent.SendCommand(msg); err != nil {
-			log.Printf("[BackupScheduler] Failed to trigger backup for agent %s: %v", agent.ID, err)
+			logger.Info("[BackupScheduler] Failed to trigger backup for agent %s: %v", agent.ID, err)
 		} else {
-			log.Printf("[BackupScheduler] Triggered backup for agent %s", agent.ID)
+			logger.Info("[BackupScheduler] Triggered backup for agent %s", agent.ID)
 		}
 	}
 }
@@ -373,16 +373,16 @@ func (bs *BackupScheduler) enforceRetentionForPattern(location, pattern string, 
 			// Use sudo rm because backup files may be owned by root
 			rmCmd := exec.Command("sudo", "rm", "-f", matches[i])
 			if err := rmCmd.Run(); err != nil {
-				log.Printf("[BackupScheduler] Failed to delete old %s backup %s: %v", label, matches[i], err)
+				logger.Info("[BackupScheduler] Failed to delete old %s backup %s: %v", label, matches[i], err)
 			} else {
 				deleted++
-				log.Printf("[BackupScheduler] Deleted old %s backup: %s", label, filepath.Base(matches[i]))
+				logger.Info("[BackupScheduler] Deleted old %s backup: %s", label, filepath.Base(matches[i]))
 			}
 		}
 	}
 
 	if deleted > 0 {
-		log.Printf("[BackupScheduler] %s retention: deleted %d backup(s) older than %d days", label, deleted, retentionDays)
+		logger.Info("[BackupScheduler] %s retention: deleted %d backup(s) older than %d days", label, deleted, retentionDays)
 	}
 }
 
@@ -463,14 +463,14 @@ func (bs *BackupScheduler) enforceRemoteAgentRetention(retentionDays int) {
 				},
 			}
 			if err := agent.SendCommand(msg); err != nil {
-				log.Printf("[BackupScheduler] Failed to delete old backup %s on agent %s: %v", name, agent.ID, err)
+				logger.Info("[BackupScheduler] Failed to delete old backup %s on agent %s: %v", name, agent.ID, err)
 			} else {
-				log.Printf("[BackupScheduler] Deleted old backup %s on agent %s", name, agent.ID)
+				logger.Info("[BackupScheduler] Deleted old backup %s on agent %s", name, agent.ID)
 			}
 		}
 
 		if len(toDelete) > 0 {
-			log.Printf("[BackupScheduler] Agent %s retention: deleted %d backup(s) older than %d days", agent.ID, len(toDelete), retentionDays)
+			logger.Info("[BackupScheduler] Agent %s retention: deleted %d backup(s) older than %d days", agent.ID, len(toDelete), retentionDays)
 		}
 	}
 }

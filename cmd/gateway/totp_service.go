@@ -6,7 +6,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"math/big"
 	"strings"
 	"time"
@@ -102,7 +102,7 @@ func (ts *TOTPService) ValidateTOTPCode(ctx context.Context, userID, code string
 		// Update last_used timestamp
 		err = ts.updateLastUsed(ctx, userID)
 		if err != nil {
-			log.Printf("WARNING: Failed to update TOTP last_used: %v", err)
+			logger.Warning("Failed to update TOTP last_used: %v", err)
 		}
 	}
 
@@ -165,7 +165,7 @@ func (ts *TOTPService) ValidateBackupCode(ctx context.Context, userID, code stri
 			// Remove used backup code
 			err = ts.removeUsedBackupCode(ctx, userID, i)
 			if err != nil {
-				log.Printf("WARNING: Failed to remove used backup code: %v", err)
+				logger.Warning("Failed to remove used backup code: %v", err)
 			}
 			return true, nil
 		}
@@ -198,7 +198,7 @@ func (ts *TOTPService) DisableTOTP(ctx context.Context, userID string) error {
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 
@@ -323,7 +323,7 @@ func (ts *TOTPService) markTOTPVerified(ctx context.Context, userID string) erro
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 

@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -21,7 +21,7 @@ import (
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (g *Gateway) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -53,7 +53,7 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 	if err == sql.ErrNoRows {
 		newVersion = 1
 	} else if err != nil {
-		log.Printf("ERROR: Failed to query module version: %v", err)
+		logger.Error("Failed to query module version: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query module version", nil)
 		return
 	}
@@ -85,31 +85,31 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 		g.pendingConfigUpdatesMutex.Unlock()
 	}()
 
-	log.Printf("INFO: Created pending config update %s for agent %s module %s (version %d)", pendingID, agentID, moduleName, newVersion)
+	logger.Info("Created pending config update %s for agent %s module %s (version %d)", pendingID, agentID, moduleName, newVersion)
 
 	// Send WebSocket notification to agent with config
 	if err := g.notifyAgentConfigUpdatedPending(pendingID, ctx); err != nil {
-		log.Printf("ERROR: Failed to send config to agent: %v", err)
+		logger.Error("Failed to send config to agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to send config to agent", err)
 		return
 	}
 
-	log.Printf("INFO: Waiting for agent response (30s timeout) for pending update %s", pendingID)
+	logger.Info("Waiting for agent response (30s timeout) for pending update %s", pendingID)
 
 	// Wait for agent response with timeout (Long Polling)
 	select {
 	case response := <-responseChan:
 		if !response.Success {
-			log.Printf("ERROR: Agent failed to apply config: %s", response.Error)
+			logger.Error("Agent failed to apply config: %s", response.Error)
 			respondWithError(w, http.StatusInternalServerError, "Agent failed to apply config: "+response.Error, nil)
 			return
 		}
 
-		log.Printf("SUCCESS: Agent confirmed config application (status: %s, duration: %dms)", response.ApplyStatus, response.DurationMS)
+		logger.Info("Agent confirmed config application (status: %s, duration: %dms)", response.ApplyStatus, response.DurationMS)
 
 		// NOW write to database (Two-Phase Commit - Phase 2)
 		if err := g.commitConfigToDatabase(ctx, response); err != nil {
-			log.Printf("ERROR: Failed to commit config to database: %v", err)
+			logger.Error("Failed to commit config to database: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Config applied but failed to persist to database", nil)
 			return
 		}
@@ -126,7 +126,7 @@ func (g *Gateway) handleUpdateAgentConfig(w http.ResponseWriter, r *http.Request
 		})
 
 	case <-time.After(30 * time.Second):
-		log.Printf("ERROR: Timeout waiting for agent response for pending update %s", pendingID)
+		logger.Error("Timeout waiting for agent response for pending update %s", pendingID)
 		respondWithError(w, http.StatusRequestTimeout, "Timeout waiting for agent to apply configuration", nil)
 		return
 	}
@@ -166,7 +166,7 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to resolve drift: %v", err)
+		logger.Error("Failed to resolve drift: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to resolve drift", nil)
 		return
 	}
@@ -181,10 +181,10 @@ func (g *Gateway) handleResolveDrift(w http.ResponseWriter, r *http.Request) {
 			FROM agent_config_drift
 			WHERE id = $1`, driftID,
 		).Scan(&agentID, &moduleName, &actualValue); err != nil {
-			log.Printf("ERROR: Failed to query drift details: %v", err)
+			logger.Error("Failed to query drift details: %v", err)
 		} else {
 			// TODO: Implement merge logic to update desired_state with actual_value
-			log.Printf("INFO: Would merge actual value into desired state for %s/%s", agentID, moduleName)
+			logger.Info("Would merge actual value into desired state for %s/%s", agentID, moduleName)
 		}
 	}
 
@@ -220,7 +220,7 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 			respondWithError(w, http.StatusNotFound, "Historical version not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to query historical state: %v", err)
+		logger.Error("Failed to query historical state: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query historical state", nil)
 		return
 	}
@@ -235,7 +235,7 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil && err != sql.ErrTxDone {
-			log.Printf("ERROR: Failed to rollback transaction: %v", err)
+			logger.Error("Failed to rollback transaction: %v", err)
 		}
 	}()
 
@@ -246,7 +246,7 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 		WHERE agent_id = $1 AND module_name = $2`,
 		agentID, req.ModuleName,
 	).Scan(&currentVersion); err != nil {
-		log.Printf("ERROR: Failed to query current version: %v", err)
+		logger.Error("Failed to query current version: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query current version", nil)
 		return
 	}
@@ -264,7 +264,7 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to insert rollback history: %v", err)
+		logger.Error("Failed to insert rollback history: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to insert rollback history", nil)
 		return
 	}
@@ -281,13 +281,13 @@ func (g *Gateway) handleRollbackConfig(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to update module for rollback: %v", err)
+		logger.Error("Failed to update module for rollback: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update module for rollback", nil)
 		return
 	}
 
 	if err := tx.Commit(); err != nil {
-		log.Printf("ERROR: Failed to commit rollback: %v", err)
+		logger.Error("Failed to commit rollback: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to commit rollback", nil)
 		return
 	}

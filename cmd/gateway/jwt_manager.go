@@ -4,7 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 
@@ -53,7 +53,7 @@ func NewJWTManager(initialSecret string, overlapPeriod time.Duration) *JWTManage
 	// Start cleanup routine for invalidated sessions
 	go manager.cleanupRoutine()
 
-	log.Printf("INFO: JWT manager initialized with overlap period: %v", overlapPeriod)
+	logger.Info("JWT manager initialized with overlap period: %v", overlapPeriod)
 	return manager
 }
 
@@ -66,14 +66,14 @@ func (jm *JWTManager) RotateSecret(newSecret string) error {
 		return fmt.Errorf("JWT secret must be at least 32 characters long")
 	}
 
-	log.Printf("INFO: Starting JWT secret rotation")
+	logger.Info("Starting JWT secret rotation")
 
 	// Store current secret as previous secret for overlap period
 	jm.previousSecret = jm.currentSecret
 	jm.currentSecret = []byte(newSecret)
 	jm.rotationTime = time.Now()
 
-	log.Printf("SUCCESS: JWT secret rotated successfully. Overlap period: %v", jm.overlapPeriod)
+	logger.Info("JWT secret rotated successfully. Overlap period: %v", jm.overlapPeriod)
 	return nil
 }
 
@@ -173,7 +173,7 @@ func (jm *JWTManager) InvalidateAllSessions(reason string) {
 	// Mark the rotation time - all tokens issued before this time are invalidated
 	jm.rotationTime = time.Now()
 
-	log.Printf("INFO: All sessions invalidated due to: %s", reason)
+	logger.Info("All sessions invalidated due to: %s", reason)
 }
 
 // InvalidateSession invalidates a specific session
@@ -183,7 +183,7 @@ func (jm *JWTManager) InvalidateSession(sessionID, userID, reason string) {
 
 	jm.invalidatedSessions[sessionID] = time.Now()
 
-	log.Printf("INFO: Session %s invalidated for user %s. Reason: %s", sessionID, userID, reason)
+	logger.Info("Session %s invalidated for user %s. Reason: %s", sessionID, userID, reason)
 }
 
 // isSessionInvalidated checks if a session has been invalidated
@@ -215,7 +215,7 @@ func (jm *JWTManager) cleanupRoutine() {
 		case <-ticker.C:
 			jm.cleanupInvalidatedSessions()
 		case <-jm.stopChan:
-			log.Printf("INFO: JWT manager cleanup routine stopped")
+			logger.Info("JWT manager cleanup routine stopped")
 			return
 		}
 	}
@@ -248,7 +248,7 @@ func (jm *JWTManager) InvalidateUserSessions(userID string, reason string) {
 	// Mark all sessions for this user as invalidated
 	// Store invalidation with user-specific key
 	jm.invalidatedSessions[fmt.Sprintf("user:%s", userID)] = time.Now()
-	log.Printf("INFO: Invalidating all sessions for user %s: %s", userID, reason)
+	logger.Info("Invalidating all sessions for user %s: %s", userID, reason)
 }
 
 // GetSessionStats returns statistics about sessions
@@ -286,7 +286,7 @@ func (jm *JWTManager) ForceSecretRotation() error {
 	// Invalidate all existing sessions
 	jm.InvalidateAllSessions("forced_secret_rotation")
 
-	log.Printf("SUCCESS: Forced JWT secret rotation completed")
+	logger.Info("Forced JWT secret rotation completed")
 	return nil
 }
 
@@ -320,7 +320,7 @@ func ValidateSecretStrength(secret string) error {
 	}
 
 	if len(secret) < 64 {
-		log.Printf("WARNING: JWT secret is shorter than recommended 64 characters")
+		logger.Warning("JWT secret is shorter than recommended 64 characters")
 	}
 
 	// Check for common weak patterns

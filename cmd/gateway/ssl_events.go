@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -53,7 +53,7 @@ func (h *SSLAPIHandler) GetEvents(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := h.getDB().QueryContext(r.Context(), query, args...)
 	if err != nil {
-		log.Printf("Error fetching events: %v", err)
+		logger.Info("Error fetching events: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}

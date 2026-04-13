@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -71,7 +71,7 @@ func (h *LogRotationAPIHandler) HandleGetLogRotationConfig(w http.ResponseWriter
 
 	config, err := h.repo.GetLogRotationConfig(ctx, agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get log rotation config for agent %s: %v", agentID, err)
+		logger.Error("Failed to get log rotation config for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to retrieve log rotation configuration", http.StatusInternalServerError)
 		return
 	}
@@ -79,7 +79,7 @@ func (h *LogRotationAPIHandler) HandleGetLogRotationConfig(w http.ResponseWriter
 	// Get sync status from DB
 	syncStatus, err := h.repo.GetSyncStatus(ctx, agentID)
 	if err != nil {
-		log.Printf("[WARN] Failed to get sync status for agent %s: %v", agentID, err)
+		logger.Warning("Failed to get sync status for agent %s: %v", agentID, err)
 	}
 
 	if config == nil {
@@ -155,7 +155,7 @@ func (h *LogRotationAPIHandler) HandleUpdateLogRotationConfig(w http.ResponseWri
 	// Update in database
 	newVersion, err := h.repo.UpdateLogRotationConfig(ctx, agentID, config, updatedBy)
 	if err != nil {
-		log.Printf("[ERROR] Failed to update log rotation config for agent %s: %v", agentID, err)
+		logger.Error("Failed to update log rotation config for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to update log rotation configuration", http.StatusInternalServerError)
 		return
 	}
@@ -167,7 +167,7 @@ func (h *LogRotationAPIHandler) HandleUpdateLogRotationConfig(w http.ResponseWri
 		go h.syncConfigToAgent(agentID, config)
 	}
 
-	log.Printf("[INFO] Log rotation config updated for agent %s (version %d) by %s", agentID, newVersion, updatedBy)
+	logger.Info("Log rotation config updated for agent %s (version %d) by %s", agentID, newVersion, updatedBy)
 	h.writeJSON(w, &LogRotationResponse{
 		Success: true,
 		Config:  config,
@@ -195,12 +195,12 @@ func (h *LogRotationAPIHandler) HandleDeleteLogRotationConfig(w http.ResponseWri
 
 	err := h.repo.DeleteLogRotationConfig(ctx, agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to delete log rotation config for agent %s: %v", agentID, err)
+		logger.Error("Failed to delete log rotation config for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to delete log rotation configuration", http.StatusInternalServerError)
 		return
 	}
 
-	log.Printf("[INFO] Log rotation config deleted for agent %s", agentID)
+	logger.Info("Log rotation config deleted for agent %s", agentID)
 	h.writeJSON(w, &LogRotationResponse{
 		Success: true,
 		Message: "Log rotation configuration deleted",
@@ -240,7 +240,7 @@ func (h *LogRotationAPIHandler) HandleSyncLogRotationConfig(w http.ResponseWrite
 		go h.syncConfigToAgent(agentID, config)
 	}
 
-	log.Printf("[INFO] Log rotation sync triggered for agent %s (version %d)", agentID, config.Version)
+	logger.Info("Log rotation sync triggered for agent %s (version %d)", agentID, config.Version)
 	h.writeJSON(w, map[string]interface{}{
 		"success":        true,
 		"message":        "Log rotation sync initiated",
@@ -269,7 +269,7 @@ func (h *LogRotationAPIHandler) HandleGetLogRotationStatus(w http.ResponseWriter
 	// Get current config
 	config, err := h.repo.GetLogRotationConfig(ctx, agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get log rotation config for agent %s: %v", agentID, err)
+		logger.Error("Failed to get log rotation config for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to retrieve configuration", http.StatusInternalServerError)
 		return
 	}
@@ -312,7 +312,7 @@ func (h *LogRotationAPIHandler) HandleGetLogRotationStatus(w http.ResponseWriter
 func (h *LogRotationAPIHandler) writeJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("[ERROR] Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -349,7 +349,7 @@ func getServiceSyncStatus(desired *LogRotationServiceConfig, applied *LogRotatio
 // syncConfigToAgent sends the config to agent via WebSocket
 func (h *LogRotationAPIHandler) syncConfigToAgent(agentID string, config *LogRotationFullConfig) {
 	if h.gateway == nil {
-		log.Printf("[WARN] Gateway not available for log rotation sync to agent %s", agentID)
+		logger.Warning("Gateway not available for log rotation sync to agent %s", agentID)
 		return
 	}
 
@@ -365,8 +365,8 @@ func (h *LogRotationAPIHandler) syncConfigToAgent(agentID string, config *LogRot
 
 	// Send via WebSocket
 	if err := h.gateway.SendLogRotationSync(agentID, msg); err != nil {
-		log.Printf("[ERROR] Failed to send log rotation sync to agent %s: %v", agentID, err)
+		logger.Error("Failed to send log rotation sync to agent %s: %v", agentID, err)
 	} else {
-		log.Printf("[INFO] Log rotation sync sent to agent %s (version %d)", agentID, config.Version)
+		logger.Info("Log rotation sync sent to agent %s (version %d)", agentID, config.Version)
 	}
 }

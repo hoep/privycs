@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
@@ -58,12 +58,12 @@ func (g *Gateway) HandleMTUDiscoveryStart(w http.ResponseWriter, r *http.Request
 	}
 
 	if err := agent.SendCommand(msg); err != nil {
-		log.Printf("[MTU Discovery] Failed to send command to agent %s: %v", agentID, err)
+		logger.Info("[MTU Discovery] Failed to send command to agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusServiceUnavailable, "Agent not connected", nil)
 		return
 	}
 
-	log.Printf("[MTU Discovery] Started for agent %s with %d targets (request=%s)", agentID, len(req.Targets), requestID)
+	logger.Info("[MTU Discovery] Started for agent %s with %d targets (request=%s)", agentID, len(req.Targets), requestID)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
@@ -91,7 +91,7 @@ func (g *Gateway) HandleMTUDiscoveryInterfaces(w http.ResponseWriter, r *http.Re
 		WHERE wi.agent_id = $1
 		ORDER BY wi.interface_name, wp.peer_name`, agentID)
 	if err != nil {
-		log.Printf("[MTU Discovery] Failed to query interfaces: %v", err)
+		logger.Info("[MTU Discovery] Failed to query interfaces: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to load interfaces", nil)
 		return
 	}

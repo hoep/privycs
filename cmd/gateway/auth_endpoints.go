@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 
@@ -30,7 +30,7 @@ func (ae *AuthEndpoints) HandleLogin(w http.ResponseWriter, r *http.Request) {
 
 	var loginReq LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&loginReq); err != nil {
-		log.Printf("Login JSON decode error: %v", err)
+		logger.Info("Login JSON decode error: %v", err)
 		ae.sendBadRequest(w, "Invalid JSON format")
 		return
 	}
@@ -48,7 +48,7 @@ func (ae *AuthEndpoints) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	// Attempt login
 	loginResp, err := ae.gateway.AuthLogin(r.Context(), loginReq, clientIP, userAgent)
 	if err != nil {
-		log.Printf("Login error for %s: %v", loginReq.Email, err)
+		logger.Info("Login error for %s: %v", loginReq.Email, err)
 		ae.sendUnauthorized(w, "Authentication failed")
 		return
 	}
@@ -120,7 +120,7 @@ func (ae *AuthEndpoints) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	// Perform logout
 	err := ae.gateway.AuthLogout(r.Context(), sessionID, claims.UserID, claims.Email, clientIP, userAgent)
 	if err != nil {
-		log.Printf("Logout error for user %s: %v", claims.Email, err)
+		logger.Info("Logout error for user %s: %v", claims.Email, err)
 		ae.sendInternalError(w, "Logout failed")
 		return
 	}
@@ -177,7 +177,7 @@ func (ae *AuthEndpoints) HandleRefreshToken(w http.ResponseWriter, r *http.Reque
 	// Refresh token
 	loginResp, err := ae.gateway.AuthRefreshToken(r.Context(), refreshReq.RefreshToken, clientIP, userAgent)
 	if err != nil {
-		log.Printf("Token refresh error: %v", err)
+		logger.Info("Token refresh error: %v", err)
 		ae.sendUnauthorized(w, "Invalid refresh token")
 		return
 	}
@@ -225,7 +225,7 @@ func (ae *AuthEndpoints) HandleChangePassword(w http.ResponseWriter, r *http.Req
 	// Change password
 	err := ae.gateway.AuthChangePassword(r.Context(), claims.UserID, changeReq, clientIP, userAgent)
 	if err != nil {
-		log.Printf("Password change error for user %s: %v", claims.Email, err)
+		logger.Info("Password change error for user %s: %v", claims.Email, err)
 		ae.sendBadRequest(w, "Password change failed: "+err.Error())
 		return
 	}
@@ -338,7 +338,7 @@ func (ae *AuthEndpoints) HandleCreateAdminSession(w http.ResponseWriter, r *http
 	// Create admin session
 	loginResp, err := ae.gateway.CreateAdminSession()
 	if err != nil {
-		log.Printf("Admin session creation failed: %v", err)
+		logger.Info("Admin session creation failed: %v", err)
 		ae.sendInternalError(w, "Failed to create admin session")
 		return
 	}
@@ -372,7 +372,7 @@ func (ae *AuthEndpoints) HandleMe(w http.ResponseWriter, r *http.Request) {
 
 	user, err := authService.GetUserByID(r.Context(), claims.UserID)
 	if err != nil {
-		log.Printf("Failed to get user %s for /me endpoint: %v", claims.UserID, err)
+		logger.Info("Failed to get user %s for /me endpoint: %v", claims.UserID, err)
 		ae.sendInternalError(w, "Failed to retrieve user information")
 		return
 	}
@@ -490,7 +490,7 @@ func (ae *AuthEndpoints) RegisterAuthRoutes(router *mux.Router) {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (ae *AuthEndpoints) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -598,7 +598,7 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&registerReq); err != nil {
-		log.Printf("Register JSON decode error: %v", err)
+		logger.Info("Register JSON decode error: %v", err)
 		ae.sendBadRequest(w, "Invalid JSON format")
 		return
 	}
@@ -614,7 +614,7 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 	var existingCount int
 	err := db.QueryRowContext(r.Context(), "SELECT COUNT(*) FROM users WHERE email = $1", registerReq.Email).Scan(&existingCount)
 	if err != nil {
-		log.Printf("Database error checking existing user: %v", err)
+		logger.Info("Database error checking existing user: %v", err)
 		ae.sendInternalError(w, "Registration failed")
 		return
 	}
@@ -626,7 +626,7 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 	// Hash password
 	hashedPassword, err := ae.gateway.authManager.GetAuthService().HashPassword(registerReq.Password)
 	if err != nil {
-		log.Printf("Password hashing error: %v", err)
+		logger.Info("Password hashing error: %v", err)
 		ae.sendInternalError(w, "Registration failed")
 		return
 	}
@@ -654,12 +654,12 @@ func (ae *AuthEndpoints) HandleRegister(w http.ResponseWriter, r *http.Request) 
 	`, userID, registerReq.Email, hashedPassword, registerReq.FirstName, registerReq.LastName)
 
 	if err != nil {
-		log.Printf("Failed to create user: %v", err)
+		logger.Info("Failed to create user: %v", err)
 		ae.sendInternalError(w, "Registration failed")
 		return
 	}
 
-	log.Printf("New user registered: %s (inactive - requires admin activation)", registerReq.Email)
+	logger.Info("New user registered: %s (inactive - requires admin activation)", registerReq.Email)
 
 	// Success response
 	response := map[string]interface{}{

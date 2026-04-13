@@ -6,8 +6,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"io"
-	"log"
 	"net/http"
 	"net/url"
 	"time"
@@ -382,7 +382,7 @@ func (s *PushoverService) sendPushoverMessage(ctx context.Context, userID string
 		RETURNING id
 	`, userID, msg.Title, msg.Message, msg.Priority).Scan(&logID)
 	if err != nil {
-		log.Printf("[WARN] Failed to log notification: %v", err)
+		logger.Warning("Failed to log notification: %v", err)
 	}
 
 	// Build form data
@@ -449,7 +449,7 @@ func (s *PushoverService) sendPushoverMessage(ctx context.Context, userID string
 	}
 
 	s.updateNotificationLog(db, logID, "sent", pushoverResp.Request, "")
-	log.Printf("[INFO] Pushover notification sent to user %s: %s", userID, msg.Title)
+	logger.Info("Pushover notification sent to user %s: %s", userID, msg.Title)
 	return nil
 }
 
@@ -464,7 +464,7 @@ func (s *PushoverService) updateNotificationLog(db *sql.DB, logID, status, exter
 		WHERE id = $4
 	`, status, nullIfEmptyStr(externalID), nullIfEmptyStr(errorMsg), logID)
 	if err != nil {
-		log.Printf("[WARN] Failed to update notification log: %v", err)
+		logger.Warning("Failed to update notification log: %v", err)
 	}
 }
 
@@ -528,7 +528,7 @@ func (s *PushoverService) GetDecryptedKeys(ctx context.Context, userID string) (
 	if userKeyEnc.Valid && userKeyEnc.String != "" {
 		decrypted, err := s.agentKeyManager.decryptKey(userKeyEnc.String)
 		if err != nil {
-			log.Printf("[WARN] Failed to decrypt user key: %v", err)
+			logger.Warning("Failed to decrypt user key: %v", err)
 		} else {
 			userKey = decrypted
 		}
@@ -538,7 +538,7 @@ func (s *PushoverService) GetDecryptedKeys(ctx context.Context, userID string) (
 	if apiTokenEnc.Valid && apiTokenEnc.String != "" {
 		decrypted, err := s.agentKeyManager.decryptKey(apiTokenEnc.String)
 		if err != nil {
-			log.Printf("[WARN] Failed to decrypt API token: %v", err)
+			logger.Warning("Failed to decrypt API token: %v", err)
 		} else {
 			apiToken = decrypted
 		}

@@ -4,7 +4,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
 	"time"
@@ -30,7 +30,7 @@ func (h *SSLAPIHandler) GetServiceStatus(w http.ResponseWriter, r *http.Request)
 
 	rows, err := h.getDB().QueryContext(r.Context(), query, domain)
 	if err != nil {
-		log.Printf("Error fetching service status: %v", err)
+		logger.Info("Error fetching service status: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Internal server error", nil)
 		return
 	}

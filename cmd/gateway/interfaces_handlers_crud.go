@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -40,7 +40,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query interface: %v", err)
+		logger.Error("Failed to query interface: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -60,7 +60,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		if decryptedKey, decErr := g.agentKeyManager.decryptKey(privateKeyEncrypted.String); decErr == nil {
 			req.PrivateKey = decryptedKey
 		} else {
-			log.Printf("WARN: Failed to decrypt private key for %s: %v", interfaceName, decErr)
+			logger.Warning("Failed to decrypt private key for %s: %v", interfaceName, decErr)
 		}
 	}
 
@@ -72,7 +72,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// Build updated config with Role+Mode awareness
 	configContent, err := g.buildWireGuardConfigWithRoleMode(r.Context(), req)
 	if err != nil {
-		log.Printf("ERROR: Failed to build WireGuard config: %v", err)
+		logger.Error("Failed to build WireGuard config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate interface configuration", err)
 		return
 	}
@@ -83,7 +83,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// would destroy all peer configurations.
 	peerConfigs, peerErr := g.buildPeerConfigsForInterface(r.Context(), interfaceID)
 	if peerErr != nil {
-		log.Printf("WARN: Failed to load peers for interface %s: %v (proceeding without peers)", interfaceID, peerErr)
+		logger.Warning("Failed to load peers for interface %s: %v (proceeding without peers)", interfaceID, peerErr)
 	} else if peerConfigs != "" {
 		configContent = configContent + "\n" + peerConfigs
 	}
@@ -122,7 +122,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	log.Printf("SUCCESS: Agent %s updated interface %s", req.AgentID, req.InterfaceName)
+	logger.Info("Agent %s updated interface %s", req.AgentID, req.InterfaceName)
 
 	// Update ALL database columns that can be changed via the edit UI.
 	// Missing columns here cause the UI to appear to save but the DB reverts
@@ -181,7 +181,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		"",                       // $19 country_code (not in UI yet)
 	)
 	if dbErr != nil {
-		log.Printf("WARN: Failed to update interface in database: %v (agent update succeeded)", dbErr)
+		logger.Warning("Failed to update interface in database: %v (agent update succeeded)", dbErr)
 	}
 
 	// Log system activity event for interface update
@@ -222,7 +222,7 @@ func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID 
 		var pubkey, allowedIPs, endpoint, pskEncrypted string
 		var keepalive int
 		if err := rows.Scan(&pubkey, &allowedIPs, &endpoint, &pskEncrypted, &keepalive); err != nil {
-			log.Printf("WARN: Failed to scan peer row: %v", err)
+			logger.Warning("Failed to scan peer row: %v", err)
 			continue
 		}
 		if pubkey == "" {
@@ -251,7 +251,7 @@ func (g *Gateway) buildPeerConfigsForInterface(ctx context.Context, interfaceID 
 		count++
 	}
 
-	log.Printf("Built %d peer configs for interface %s", count, interfaceID)
+	logger.Info("Built %d peer configs for interface %s", count, interfaceID)
 	return result.String(), nil
 }
 
@@ -281,7 +281,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 	// For overlay interfaces, handle cleanup locally (managed by gateway, not agent)
 	if interfaceRole == "overlay" {
-		log.Printf("INFO: Deleting overlay interface %s - stopping and cleaning up", interfaceName)
+		logger.Info("Deleting overlay interface %s - stopping and cleaning up", interfaceName)
 
 		// Get all peers for this interface to clean up their namespaces
 		rows, err := g.dbManager.GetDB().QueryContext(r.Context(),
@@ -296,20 +296,20 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 				if err := rows.Scan(&peerID, &namespace); err == nil && namespace.Valid && namespace.String != "" {
 					// Stop WireGuard in namespace and clean up
 					peerInterfaceName := fmt.Sprintf("ovpeer%d", peerID)
-					log.Printf("INFO: Cleaning up overlay peer %d in namespace %s", peerID, namespace.String)
+					logger.Info("Cleaning up overlay peer %d in namespace %s", peerID, namespace.String)
 
 					// Stop WireGuard interface in namespace
 					// #nosec G204 -- namespace and peerInterfaceName are controlled values from database
 					stopCmd := exec.Command("sudo", "ip", "netns", "exec", namespace.String, "wg-quick", "down", peerInterfaceName)
 					if err := stopCmd.Run(); err != nil {
-						log.Printf("WARN: Failed to stop WireGuard in namespace %s: %v", namespace.String, err)
+						logger.Warning("Failed to stop WireGuard in namespace %s: %v", namespace.String, err)
 					}
 
 					// Delete namespace
 					// #nosec G204 -- namespace is validated string from database
 					nsDelCmd := exec.Command("sudo", "ip", "netns", "del", namespace.String)
 					if err := nsDelCmd.Run(); err != nil {
-						log.Printf("WARN: Failed to delete namespace %s: %v", namespace.String, err)
+						logger.Warning("Failed to delete namespace %s: %v", namespace.String, err)
 					}
 
 					// Delete veth pair
@@ -323,7 +323,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 					// #nosec G204 -- configPath is constructed from validated peerID integer
 					rmCmd := exec.Command("sudo", "rm", "-f", configPath)
 					if err := rmCmd.Run(); err != nil {
-						log.Printf("WARN: Failed to remove config file %s: %v", configPath, err)
+						logger.Warning("Failed to remove config file %s: %v", configPath, err)
 					}
 				}
 			}
@@ -338,20 +338,20 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 
 		for _, configPath := range configPaths {
 			if _, err := os.Stat(configPath); err == nil {
-				log.Printf("INFO: Found config file at %s, stopping and removing", configPath)
+				logger.Info("Found config file at %s, stopping and removing", configPath)
 				// Config exists, try to stop interface first
 				// #nosec G204 -- interfaceName is validated string from database
 				stopCmd := exec.Command("sudo", "wg-quick", "down", interfaceName)
 				if err := stopCmd.Run(); err != nil {
-					log.Printf("WARN: Failed to stop overlay interface %s: %v", interfaceName, err)
+					logger.Warning("Failed to stop overlay interface %s: %v", interfaceName, err)
 				}
 				// Remove config file (use sudo rm for permission)
 				// #nosec G204 -- configPath is constructed from predefined paths and validated interfaceName
 				rmCmd := exec.Command("sudo", "rm", "-f", configPath)
 				if err := rmCmd.Run(); err != nil {
-					log.Printf("WARN: Failed to remove config file %s: %v", configPath, err)
+					logger.Warning("Failed to remove config file %s: %v", configPath, err)
 				} else {
-					log.Printf("INFO: Removed config file %s", configPath)
+					logger.Info("Removed config file %s", configPath)
 				}
 			}
 		}
@@ -364,7 +364,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 		agent := g.GetAgentByID(agentID)
 		if agent == nil {
 			if forceDelete {
-				log.Printf("WARN: Agent %s not connected, force deleting interface %s from DB only", agentID, interfaceName)
+				logger.Warning("Agent %s not connected, force deleting interface %s from DB only", agentID, interfaceName)
 				goto deleteFromDB
 			}
 			respondWithError(w, http.StatusNotFound, "Agent not found or not connected. Use ?force=true to delete orphaned DB entry.", nil)
@@ -387,7 +387,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 		response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
 		if err != nil {
 			if forceDelete {
-				log.Printf("WARN: Failed to communicate with agent, force deleting interface %s from DB: %v", interfaceName, err)
+				logger.Warning("Failed to communicate with agent, force deleting interface %s from DB: %v", interfaceName, err)
 				goto deleteFromDB
 			}
 			respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to communicate with agent: %v. Use ?force=true to delete orphaned DB entry.", err), nil)
@@ -398,7 +398,7 @@ func (g *Gateway) HandleDeleteInterface(w http.ResponseWriter, r *http.Request) 
 		if !success {
 			errorMsg, _ := response.Data["error"].(string)
 			if forceDelete {
-				log.Printf("WARN: Agent failed to delete interface, force deleting from DB: %s", errorMsg)
+				logger.Warning("Agent failed to delete interface, force deleting from DB: %s", errorMsg)
 				goto deleteFromDB
 			}
 			respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Agent failed to delete interface: %s. Use ?force=true to delete orphaned DB entry.", errorMsg), nil)
@@ -410,18 +410,18 @@ deleteFromDB:
 	// Delete associated peers first
 	_, err = g.dbManager.GetDB().ExecContext(r.Context(), "DELETE FROM wireguard_peers WHERE interface_id = $1", interfaceID)
 	if err != nil {
-		log.Printf("WARN: Failed to delete peers for interface %s: %v", interfaceID, err)
+		logger.Warning("Failed to delete peers for interface %s: %v", interfaceID, err)
 	}
 
 	// Delete from database
 	_, err = g.dbManager.GetDB().ExecContext(r.Context(), "DELETE FROM wireguard_interfaces WHERE id = $1", interfaceID)
 	if err != nil {
-		log.Printf("ERROR: Failed to delete interface from database: %v", err)
+		logger.Error("Failed to delete interface from database: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete interface from database", nil)
 		return
 	}
 
-	log.Printf("SUCCESS: Deleted interface %s from agent %s", interfaceName, agentID)
+	logger.Info("Deleted interface %s from agent %s", interfaceName, agentID)
 
 	// Log system activity event for interface deletion
 	userEmail := r.Context().Value("user_email")

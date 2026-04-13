@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -59,7 +59,7 @@ func (g *Gateway) handleGetTopCategories(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to get top categories (source=%s): %v", source, err)
+		logger.Error("Failed to get top categories (source=%s): %v", source, err)
 		w.WriteHeader(http.StatusInternalServerError)
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,

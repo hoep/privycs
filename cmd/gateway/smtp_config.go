@@ -5,7 +5,7 @@ import (
 	"crypto/tls"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/smtp"
 	"time"
 
@@ -216,7 +216,7 @@ func (s *EmailService) CreateSMTPConfiguration(ctx context.Context, config *SMTP
 		return fmt.Errorf("failed to create SMTP configuration: %w", err)
 	}
 
-	log.Printf("Created SMTP configuration: %s (%s)", config.Name, config.ID)
+	logger.Info("Created SMTP configuration: %s (%s)", config.Name, config.ID)
 	return nil
 }
 
@@ -292,7 +292,7 @@ func (s *EmailService) UpdateSMTPConfiguration(ctx context.Context, configID str
 		return fmt.Errorf("SMTP configuration not found")
 	}
 
-	log.Printf("Updated SMTP configuration: %s (%s)", updates.Name, configID)
+	logger.Info("Updated SMTP configuration: %s (%s)", updates.Name, configID)
 	return nil
 }
 
@@ -326,7 +326,7 @@ func (s *EmailService) DeleteSMTPConfiguration(ctx context.Context, configID str
 		return fmt.Errorf("SMTP configuration not found")
 	}
 
-	log.Printf("Deleted SMTP configuration: %s", configID)
+	logger.Info("Deleted SMTP configuration: %s", configID)
 	return nil
 }
 
@@ -357,7 +357,7 @@ func (s *EmailService) TestSMTPConfiguration(ctx context.Context, configID strin
 		time.Now(), testStatus, testErrorMessage, configID,
 	)
 	if updateErr != nil {
-		log.Printf("Failed to update SMTP test status: %v", updateErr)
+		logger.Info("Failed to update SMTP test status: %v", updateErr)
 	}
 
 	return err

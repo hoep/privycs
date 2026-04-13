@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,7 +37,7 @@ func generateWildcardCertWithGateway(g *Gateway, baseDomain string) (certPath, k
 		return "", "", time.Time{}, fmt.Errorf("failed to write cloudflare config: %v", writeErr)
 	}
 
-	log.Printf("[WebAccess] Generating wildcard certificate for *.%s using SSL infrastructure", baseDomain)
+	logger.Info("[WebAccess] Generating wildcard certificate for *.%s using SSL infrastructure", baseDomain)
 
 	cmd := exec.Command("sudo", "certbot", "certonly",
 		"--dns-cloudflare",
@@ -57,7 +57,7 @@ func generateWildcardCertWithGateway(g *Gateway, baseDomain string) (certPath, k
 		return "", "", time.Time{}, fmt.Errorf("certbot failed: %v\nOutput: %s", cmdErr, string(output))
 	}
 
-	log.Printf("[WebAccess] Certbot completed for *.%s", baseDomain)
+	logger.Info("[WebAccess] Certbot completed for *.%s", baseDomain)
 
 	certPath = filepath.Join(sslConfig.Certbot.LiveDir, baseDomain, "fullchain.pem")
 	keyPath = filepath.Join(sslConfig.Certbot.LiveDir, baseDomain, "privkey.pem")
@@ -91,7 +91,7 @@ func loadCloudflareCredentials(db *sql.DB, baseDomain string) (apiToken, email s
 			var creds map[string]string
 			if json.Unmarshal(credJSON, &creds) == nil {
 				if token, ok := creds["apiToken"]; ok && token != "" {
-					log.Printf("[WebAccess] Found Cloudflare credentials from SSL config for domain %s", candidate)
+					logger.Info("[WebAccess] Found Cloudflare credentials from SSL config for domain %s", candidate)
 					return token, dbEmail, nil
 				}
 			}
@@ -105,7 +105,7 @@ func loadCloudflareCredentials(db *sql.DB, baseDomain string) (apiToken, email s
 func readCertExpiry(certPath string) time.Time {
 	data, err := os.ReadFile(certPath)
 	if err != nil {
-		log.Printf("[WebAccess] Failed to read cert for expiry: %v", err)
+		logger.Info("[WebAccess] Failed to read cert for expiry: %v", err)
 		return time.Now().Add(90 * 24 * time.Hour)
 	}
 
@@ -207,10 +207,10 @@ server {
 	// Reload nginx using sudo
 	reloadCmd := exec.Command("sudo", "systemctl", "reload", "nginx")
 	if output, err := reloadCmd.CombinedOutput(); err != nil {
-		log.Printf("[WebAccess] Warning: nginx reload failed: %v\nOutput: %s", err, string(output))
+		logger.Info("[WebAccess] Warning: nginx reload failed: %v\nOutput: %s", err, string(output))
 	}
 
-	log.Printf("[WebAccess] Nginx config generated and activated for *.%s", baseDomain)
+	logger.Info("[WebAccess] Nginx config generated and activated for *.%s", baseDomain)
 	return nil
 }
 
@@ -226,9 +226,9 @@ func removeNginxWebAccessConfig(baseDomain string) error {
 	// Reload nginx after removing config
 	reloadCmd := exec.Command("sudo", "systemctl", "reload", "nginx")
 	if output, err := reloadCmd.CombinedOutput(); err != nil {
-		log.Printf("[WebAccess] Warning: nginx reload after config removal failed: %v\nOutput: %s", err, string(output))
+		logger.Info("[WebAccess] Warning: nginx reload after config removal failed: %v\nOutput: %s", err, string(output))
 	}
 
-	log.Printf("[WebAccess] Nginx config removed for *.%s", baseDomain)
+	logger.Info("[WebAccess] Nginx config removed for *.%s", baseDomain)
 	return nil
 }

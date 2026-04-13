@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -30,7 +30,7 @@ func (g *Gateway) registerEnrollmentRoutes(router *mux.Router, authMiddleware *A
 	router.HandleFunc("/api/v1/admin/enrollment-tokens/{id}/install-script",
 		g.handleGetInstallScript).Methods(http.MethodGet, http.MethodOptions)
 
-	log.Println("Enrollment API routes registered")
+	logger.Info("Enrollment API routes registered")
 }
 
 // CreateEnrollmentTokenRequest is the request body for creating enrollment tokens
@@ -67,7 +67,7 @@ func (g *Gateway) handleCreateEnrollmentToken(w http.ResponseWriter, r *http.Req
 	svc := NewEnrollmentService(g.dbManager.GetDB())
 	token, err := svc.GenerateEnrollmentToken(ctx, req.Label, req.Location, req.ExpiryHours, req.MaxUses, nil, req.Tags)
 	if err != nil {
-		log.Printf("ERROR: Failed to create enrollment token: %v", err)
+		logger.Error("Failed to create enrollment token: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create enrollment token", nil)
 		return
 	}
@@ -85,7 +85,7 @@ func (g *Gateway) handleListEnrollmentTokens(w http.ResponseWriter, r *http.Requ
 	svc := NewEnrollmentService(g.dbManager.GetDB())
 	tokens, err := svc.ListEnrollmentTokens(ctx)
 	if err != nil {
-		log.Printf("ERROR: Failed to list enrollment tokens: %v", err)
+		logger.Error("Failed to list enrollment tokens: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list enrollment tokens", nil)
 		return
 	}
@@ -139,7 +139,7 @@ func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Req
 	// Check if this is a permanent delete request
 	if r.URL.Query().Get("purge") == "true" {
 		if err := svc.DeleteEnrollmentToken(ctx, id); err != nil {
-			log.Printf("ERROR: Failed to delete enrollment token %d: %v", id, err)
+			logger.Error("Failed to delete enrollment token %d: %v", id, err)
 			respondWithError(w, http.StatusBadRequest, "Failed to delete token", err)
 			return
 		}
@@ -151,7 +151,7 @@ func (g *Gateway) handleRevokeEnrollmentToken(w http.ResponseWriter, r *http.Req
 	}
 
 	if err := svc.RevokeEnrollmentToken(ctx, id); err != nil {
-		log.Printf("ERROR: Failed to revoke enrollment token %d: %v", id, err)
+		logger.Error("Failed to revoke enrollment token %d: %v", id, err)
 		respondWithError(w, http.StatusNotFound, "Failed to revoke token", err)
 		return
 	}

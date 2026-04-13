@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -37,7 +37,7 @@ func NewUserManagementAPI(gateway *Gateway) *UserManagementAPI {
 
 // RegisterUserManagementEndpoints registers all user management API endpoints with Clean Architecture
 func (api *UserManagementAPI) RegisterUserManagementEndpoints(router *mux.Router, authMiddleware *AuthMiddleware) {
-	log.Println("Registering User Management API endpoints with Clean Architecture...")
+	logger.Info("Registering User Management API endpoints with Clean Architecture...")
 
 	// All endpoints require authentication and admin role
 	adminOnly := authMiddleware.RequireRole("admin")
@@ -98,7 +98,7 @@ func (api *UserManagementAPI) RegisterUserManagementEndpoints(router *mux.Router
 				adminOnly(
 					authMiddleware.LoggingMiddleware(api.handlers.DeleteUser))))).Methods("DELETE", "OPTIONS")
 
-	log.Println("User Management API endpoints registered successfully with Clean Architecture")
+	logger.Info("User Management API endpoints registered successfully with Clean Architecture")
 }
 
 // All handler methods have been extracted to user_management_handlers.go

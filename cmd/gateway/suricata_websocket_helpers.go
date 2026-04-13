@@ -5,7 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
 )
@@ -217,7 +217,7 @@ func (g *Gateway) isIPWhitelisted(ipAddress string) bool {
 	`, ipAddress).Scan(&count)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to check CrowdSec whitelist: %v", err)
+		logger.Error("Failed to check CrowdSec whitelist: %v", err)
 		return false
 	}
 
@@ -229,7 +229,7 @@ func (g *Gateway) createCrowdSecDecisionFromSuricata(agentID string, autoBan *Su
 	// Parse ban duration
 	duration, err := time.ParseDuration(autoBan.BanDuration)
 	if err != nil {
-		log.Printf("[ERROR] Invalid ban duration: %s", autoBan.BanDuration)
+		logger.Error("Invalid ban duration: %s", autoBan.BanDuration)
 		return
 	}
 
@@ -254,7 +254,7 @@ func (g *Gateway) createCrowdSecDecisionFromSuricata(agentID string, autoBan *Su
 	// Store decision
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.CreateDecision(context.Background(), decision); err != nil {
-		log.Printf("[ERROR] Failed to create CrowdSec decision from Suricata: %v", err)
+		logger.Error("Failed to create CrowdSec decision from Suricata: %v", err)
 		return
 	}
 
@@ -262,7 +262,7 @@ func (g *Gateway) createCrowdSecDecisionFromSuricata(agentID string, autoBan *Su
 	// its own suricata_auto_ban event via broadcastSuricataAutoBan() to avoid duplicate
 	// activity entries. The CrowdSec decision is created silently for enforcement only.
 
-	log.Printf("[SUCCESS] Created CrowdSec decision from Suricata auto-ban: IP=%s, duration=%s",
+	logger.Info("[SUCCESS] Created CrowdSec decision from Suricata auto-ban: IP=%s, duration=%s",
 		autoBan.IPAddress, autoBan.BanDuration)
 }
 
@@ -279,6 +279,6 @@ func (g *Gateway) updateAgentSuricataInstalled(agentID string, installed bool) {
 	`, installed, time.Now(), agentID)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to update agent Suricata installed status: %v", err)
+		logger.Error("Failed to update agent Suricata installed status: %v", err)
 	}
 }

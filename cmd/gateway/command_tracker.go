@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 
@@ -75,7 +75,7 @@ func (ct *CommandTracker) SendCommand(ctx context.Context, cmd *Command) error {
 		return fmt.Errorf("failed to persist command: %w", err)
 	}
 
-	log.Printf("[CommandTracker] Command created: id=%s type=%s agent=%s state=%s",
+	logger.Info("[CommandTracker] Command created: id=%s type=%s agent=%s state=%s",
 		cmd.ID, cmd.CommandType, cmd.AgentID, cmd.State)
 
 	return nil
@@ -100,7 +100,7 @@ func (ct *CommandTracker) AcknowledgeCommand(ctx context.Context, commandID uuid
 	}
 
 	latency := cmd.GetAcknowledgmentLatencyMs()
-	log.Printf("[CommandTracker] Command acknowledged: id=%s latency=%dms", commandID, latency)
+	logger.Info("[CommandTracker] Command acknowledged: id=%s latency=%dms", commandID, latency)
 
 	return nil
 }
@@ -143,7 +143,7 @@ func (ct *CommandTracker) CompleteCommand(
 	}
 
 	duration := cmd.GetDurationMs()
-	log.Printf("[CommandTracker] Command completed: id=%s success=%v duration=%dms",
+	logger.Info("[CommandTracker] Command completed: id=%s success=%v duration=%dms",
 		commandID, success, duration)
 
 	return nil
@@ -219,7 +219,7 @@ func (ct *CommandTracker) transitionCommand(
 		return fmt.Errorf("failed to update command in DB: %w", err)
 	}
 
-	log.Printf("[CommandTracker] Command state changed: id=%s state=%s", commandID, newState)
+	logger.Info("[CommandTracker] Command state changed: id=%s state=%s", commandID, newState)
 	return nil
 }
 
@@ -266,7 +266,7 @@ func (ct *CommandTracker) monitorTimeouts() {
 	for {
 		select {
 		case <-ct.stopMonitor:
-			log.Println("[CommandTracker] Stopping timeout monitor")
+			logger.Info("[CommandTracker] Stopping timeout monitor")
 			return
 
 		case <-ticker.C:
@@ -283,7 +283,7 @@ func (ct *CommandTracker) checkTimeouts() {
 		if cmd.IsTimedOut() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			if err := ct.handleTimeout(ctx, cmd.ID); err != nil {
-				log.Printf("[CommandTracker] Failed to handle timeout for command %s: %v", cmd.ID, err)
+				logger.Info("[CommandTracker] Failed to handle timeout for command %s: %v", cmd.ID, err)
 			}
 			cancel()
 		}
@@ -309,7 +309,7 @@ func (ct *CommandTracker) handleTimeout(ctx context.Context, commandID uuid.UUID
 	}
 
 	duration := cmd.GetDurationMs()
-	log.Printf("[CommandTracker] Command timed out: id=%s duration=%dms", commandID, duration)
+	logger.Info("[CommandTracker] Command timed out: id=%s duration=%dms", commandID, duration)
 
 	return nil
 }
@@ -437,7 +437,7 @@ func (ct *CommandTracker) LoadCommandsFromDB(ctx context.Context, limit int) err
 	for rows.Next() {
 		cmd, err := ct.scanCommandRow(rows)
 		if err != nil {
-			log.Printf("[CommandTracker] Failed to scan command row: %v", err)
+			logger.Info("[CommandTracker] Failed to scan command row: %v", err)
 			continue
 		}
 
@@ -445,7 +445,7 @@ func (ct *CommandTracker) LoadCommandsFromDB(ctx context.Context, limit int) err
 		count++
 	}
 
-	log.Printf("[CommandTracker] Loaded %d active commands from database", count)
+	logger.Info("[CommandTracker] Loaded %d active commands from database", count)
 	return nil
 }
 

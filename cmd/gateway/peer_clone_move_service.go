@@ -6,7 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 )
@@ -197,7 +197,7 @@ func (g *Gateway) processOnePeer(
 		peerAddPayload["endpoint"] = src.Endpoint
 	}
 
-	log.Printf("[PeerCloneMove] Deploying peer %d (%s) to agent %s interface %s", peerID, src.PeerName, target.AgentID, target.InterfaceName)
+	logger.Info("[PeerCloneMove] Deploying peer %d (%s) to agent %s interface %s", peerID, src.PeerName, target.AgentID, target.InterfaceName)
 
 	_, err = g.SendCommandAndWait(target.AgentID, "peer.add", peerAddPayload, 30*time.Second)
 	if err != nil {
@@ -206,7 +206,7 @@ func (g *Gateway) processOnePeer(
 		return result
 	}
 
-	log.Printf("[PeerCloneMove] Agent confirmed peer %d deployed, saving to DB", peerID)
+	logger.Info("[PeerCloneMove] Agent confirmed peer %d deployed, saving to DB", peerID)
 
 	// 6. Agent confirmed OK — now write to DB
 	isCrossAgent := src.AgentID != target.AgentID
@@ -219,14 +219,14 @@ func (g *Gateway) processOnePeer(
 			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PrivateKeyEncrypted); err == nil {
 				newPrivKeyEnc = re
 			} else {
-				log.Printf("[PeerCloneMove] WARNING: Failed to re-encrypt private key for peer %d: %v", peerID, err)
+				logger.Info("[PeerCloneMove] WARNING: Failed to re-encrypt private key for peer %d: %v", peerID, err)
 			}
 		}
 		if src.PresharedKeyEnc != "" {
 			if re, err := g.agentKeyManager.ReEncryptForAgent(src.AgentID, target.AgentID, src.PresharedKeyEnc); err == nil {
 				newPSKEnc = re
 			} else {
-				log.Printf("[PeerCloneMove] WARNING: Failed to re-encrypt PSK for peer %d: %v", peerID, err)
+				logger.Info("[PeerCloneMove] WARNING: Failed to re-encrypt PSK for peer %d: %v", peerID, err)
 			}
 		}
 	}
@@ -247,7 +247,7 @@ func (g *Gateway) processOnePeer(
 	).Scan(&newPeerID)
 	if err != nil {
 		// Peer is deployed on agent but DB insert failed — log critical error
-		log.Printf("[PeerCloneMove] CRITICAL: Peer %d deployed to agent but DB insert failed: %v", peerID, err)
+		logger.Info("[PeerCloneMove] CRITICAL: Peer %d deployed to agent but DB insert failed: %v", peerID, err)
 		result.Status = "error"
 		result.Error = fmt.Sprintf("DB insert failed (peer deployed on agent): %v", err)
 		return result
@@ -264,7 +264,7 @@ func (g *Gateway) processOnePeer(
 	}
 
 	result.Status = "ok"
-	log.Printf("[PeerCloneMove] Peer %d (%s) %sd successfully → new peer %d on %s", peerID, src.PeerName, mode, newPeerID, target.InterfaceName)
+	logger.Info("[PeerCloneMove] Peer %d (%s) %sd successfully → new peer %d on %s", peerID, src.PeerName, mode, newPeerID, target.InterfaceName)
 	return result
 }
 
@@ -483,7 +483,7 @@ func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID
 		newPeerID, srcPeerID)
 	if err == nil {
 		if affected, _ := result.RowsAffected(); affected > 0 {
-			log.Printf("[PeerCloneMove] Copied %d bypass networks for peer %d → %d", affected, srcPeerID, newPeerID)
+			logger.Info("[PeerCloneMove] Copied %d bypass networks for peer %d → %d", affected, srcPeerID, newPeerID)
 		}
 	}
 
@@ -511,9 +511,9 @@ func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID
 			targetInterfaceID, newPeerID, routingPolicy, roundRobinRegion,
 			roundRobinInterval, clientProtocol, exitProtocol, protocolPreference)
 		if err != nil {
-			log.Printf("[PeerCloneMove] WARNING: Failed to copy routing rule for peer %d: %v", srcPeerID, err)
+			logger.Info("[PeerCloneMove] WARNING: Failed to copy routing rule for peer %d: %v", srcPeerID, err)
 		} else {
-			log.Printf("[PeerCloneMove] Copied routing rule (policy=%s) for peer %d → %d", routingPolicy, srcPeerID, newPeerID)
+			logger.Info("[PeerCloneMove] Copied routing rule (policy=%s) for peer %d → %d", routingPolicy, srcPeerID, newPeerID)
 		}
 	}
 
@@ -530,9 +530,9 @@ func (g *Gateway) copyPeerRelatedData(ctx context.Context, db *sql.DB, srcPeerID
 			ON CONFLICT (peer_id) DO NOTHING`,
 			newPeerID, srcPeerID, hex.EncodeToString(newSecret))
 		if err != nil {
-			log.Printf("[PeerCloneMove] WARNING: Failed to copy connect credentials for peer %d: %v", srcPeerID, err)
+			logger.Info("[PeerCloneMove] WARNING: Failed to copy connect credentials for peer %d: %v", srcPeerID, err)
 		} else {
-			log.Printf("[PeerCloneMove] Copied connect credentials for peer %d → %d (new JWT secret)", srcPeerID, newPeerID)
+			logger.Info("[PeerCloneMove] Copied connect credentials for peer %d → %d (new JWT secret)", srcPeerID, newPeerID)
 		}
 	}
 }
@@ -545,7 +545,7 @@ func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID i
 		"public_key": src.PublicKey,
 	}, 15*time.Second)
 	if err != nil {
-		log.Printf("[PeerCloneMove] WARNING: Failed to remove peer %d from agent %s: %v (DB will still be cleaned up)", peerID, src.AgentID, err)
+		logger.Info("[PeerCloneMove] WARNING: Failed to remove peer %d from agent %s: %v (DB will still be cleaned up)", peerID, src.AgentID, err)
 	}
 
 	// 2. Remove related data from DB
@@ -556,8 +556,8 @@ func (g *Gateway) removePeerFromSource(ctx context.Context, db *sql.DB, peerID i
 	// 3. Remove peer record
 	_, err = db.ExecContext(ctx, `DELETE FROM wireguard_peers WHERE id = $1`, peerID)
 	if err != nil {
-		log.Printf("[PeerCloneMove] WARNING: Failed to delete source peer %d from DB: %v", peerID, err)
+		logger.Info("[PeerCloneMove] WARNING: Failed to delete source peer %d from DB: %v", peerID, err)
 	} else {
-		log.Printf("[PeerCloneMove] Removed source peer %d from interface %s on %s", peerID, src.InterfaceName, src.AgentID)
+		logger.Info("[PeerCloneMove] Removed source peer %d from interface %s on %s", peerID, src.InterfaceName, src.AgentID)
 	}
 }

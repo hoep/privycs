@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 )
@@ -126,14 +126,14 @@ func NewNotificationDispatcher(
 func (d *NotificationDispatcher) Start() {
 	d.wg.Add(1)
 	go d.processEvents()
-	log.Println("[INFO] Notification dispatcher started")
+	logger.Info("[INFO] Notification dispatcher started")
 }
 
 // Stop gracefully shuts down the dispatcher
 func (d *NotificationDispatcher) Stop() {
 	close(d.shutdown)
 	d.wg.Wait()
-	log.Println("[INFO] Notification dispatcher stopped")
+	logger.Info("[INFO] Notification dispatcher stopped")
 }
 
 // Dispatch sends an event to be processed
@@ -147,9 +147,9 @@ func (d *NotificationDispatcher) Dispatch(event NotificationEvent) {
 
 	select {
 	case d.eventChan <- event:
-		log.Printf("[DEBUG] Dispatched notification event: %s (%s)", event.Type, event.Severity)
+		logger.Debug("Dispatched notification event: %s (%s)", event.Type, event.Severity)
 	default:
-		log.Printf("[WARN] Notification event channel full, dropping event: %s", event.Type)
+		logger.Warning("Notification event channel full, dropping event: %s", event.Type)
 	}
 }
 
@@ -175,7 +175,7 @@ func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 	// same cooldown window, preventing rapid notification pairs.
 	cooldownKey := d.getCooldownKey(event)
 	if d.isInCooldown(cooldownKey) {
-		log.Printf("[DEBUG] Event %s in cooldown, skipping notification", cooldownKey)
+		logger.Debug("Event %s in cooldown, skipping notification", cooldownKey)
 		return
 	}
 
@@ -185,7 +185,7 @@ func (d *NotificationDispatcher) handleEvent(event NotificationEvent) {
 	// Get users to notify
 	users, err := d.getUsersToNotify(event)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get users for notification: %v", err)
+		logger.Error("Failed to get users for notification: %v", err)
 		return
 	}
 
@@ -254,7 +254,7 @@ func (d *NotificationDispatcher) getUsersToNotify(event NotificationEvent) ([]Us
 
 		if err := rows.Scan(&user.UserID, &user.Email, &user.PushoverEnabled, &pushoverNotifs, &emailNotifs,
 			&user.TelegramEnabled, &telegramNotifs, &user.WebhookEnabled, &webhookNotifs); err != nil {
-			log.Printf("[WARN] Failed to scan user: %v", err)
+			logger.Warning("Failed to scan user: %v", err)
 			continue
 		}
 
@@ -404,7 +404,7 @@ func (d *NotificationDispatcher) notifyUser(user UserNotificationPrefs, event No
 // sendPushoverNotification sends a notification via Pushover
 func (d *NotificationDispatcher) sendPushoverNotification(userID string, event NotificationEvent) {
 	if d.pushoverService == nil {
-		log.Printf("[WARN] Pushover service not available, skipping notification")
+		logger.Warning("Pushover service not available, skipping notification")
 		return
 	}
 
@@ -429,16 +429,16 @@ func (d *NotificationDispatcher) sendPushoverNotification(userID string, event N
 	}
 
 	if err := d.pushoverService.SendNotification(ctx, userID, msg); err != nil {
-		log.Printf("[ERROR] Failed to send Pushover notification to user %s: %v", userID, err)
+		logger.Error("Failed to send Pushover notification to user %s: %v", userID, err)
 	} else {
-		log.Printf("[INFO] Pushover notification sent to user %s: %s", userID, event.Title)
+		logger.Info("Pushover notification sent to user %s: %s", userID, event.Title)
 	}
 }
 
 // sendEmailNotification sends a notification via Email
 func (d *NotificationDispatcher) sendEmailNotification(user UserNotificationPrefs, event NotificationEvent) {
 	if d.emailService == nil {
-		log.Printf("[WARN] Email service not available, skipping notification")
+		logger.Warning("Email service not available, skipping notification")
 		return
 	}
 
@@ -482,9 +482,9 @@ func (d *NotificationDispatcher) sendEmailNotification(user UserNotificationPref
 	`, user.Email, "", subject, body, d.getEmailPriority(event.Severity))
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to queue email for user %s: %v", user.UserID, err)
+		logger.Error("Failed to queue email for user %s: %v", user.UserID, err)
 	} else {
-		log.Printf("[INFO] Email queued for user %s: %s", user.UserID, event.Title)
+		logger.Info("Email queued for user %s: %s", user.UserID, event.Title)
 	}
 }
 
@@ -529,7 +529,7 @@ func (d *NotificationDispatcher) logNotificationEvent(event NotificationEvent) {
 	`, event.Type, event.Severity, event.Category, event.Title, event.Message, metadata, event.Timestamp)
 
 	if err != nil {
-		log.Printf("[WARN] Failed to log notification event: %v", err)
+		logger.Warning("Failed to log notification event: %v", err)
 	}
 }
 
@@ -701,9 +701,9 @@ func (d *NotificationDispatcher) sendTelegramNotification(userID string, event N
 		defer cancel()
 
 		if err := d.telegramService.SendNotification(ctx, userID, title, message, string(event.Severity)); err != nil {
-			log.Printf("[Telegram] Failed to send notification to user %s: %v", userID, err)
+			logger.Info("[Telegram] Failed to send notification to user %s: %v", userID, err)
 		} else {
-			log.Printf("[Telegram] Notification sent to user %s: %s", userID, event.Type)
+			logger.Info("[Telegram] Notification sent to user %s: %s", userID, event.Type)
 		}
 	}()
 }
@@ -723,9 +723,9 @@ func (d *NotificationDispatcher) sendWebhookNotification(userID string, event No
 
 		if err := d.webhookService.SendNotification(ctx, userID, string(event.Type), title, message,
 			string(event.Severity), string(event.Category), event.Metadata); err != nil {
-			log.Printf("[Webhook] Failed to send notification to user %s: %v", userID, err)
+			logger.Info("[Webhook] Failed to send notification to user %s: %v", userID, err)
 		} else {
-			log.Printf("[Webhook] Notification sent to user %s: %s", userID, event.Type)
+			logger.Info("[Webhook] Notification sent to user %s: %s", userID, event.Type)
 		}
 	}()
 }

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -11,17 +11,17 @@ import (
 func (g *Gateway) handleInterfaceStateChange(agent *AgentConnection, msg GatewayMessage) {
 	interfaceName, ok := msg.Data["interface_name"].(string)
 	if !ok || interfaceName == "" {
-		log.Printf("[ERROR] gateway: Invalid interface_state_change message - missing interface_name")
+		logger.Error("gateway: Invalid interface_state_change message - missing interface_name")
 		return
 	}
 
 	state, ok := msg.Data["state"].(string)
 	if !ok || (state != "up" && state != "down") {
-		log.Printf("[ERROR] gateway: Invalid interface_state_change message - invalid state: %v", msg.Data["state"])
+		logger.Error("gateway: Invalid interface_state_change message - invalid state: %v", msg.Data["state"])
 		return
 	}
 
-	log.Printf("[INFO] gateway: Interface %s state changed to %s on agent %s", interfaceName, state, agent.ID)
+	logger.Info("gateway: Interface %s state changed to %s on agent %s", interfaceName, state, agent.ID)
 
 	newStatus := mapStateToStatus(state)
 
@@ -38,7 +38,7 @@ func (g *Gateway) handleInterfaceStateChange(agent *AgentConnection, msg Gateway
 	// Log event
 	g.logInterfaceStateChangeEvent(interfaceName, agent.ID, state)
 
-	log.Printf("[INFO] gateway: Interface %s status updated to %s", interfaceName, newStatus)
+	logger.Info("gateway: Interface %s status updated to %s", interfaceName, newStatus)
 	g.broadcastInterfaceStatusChange(interfaceName, agent.ID, newStatus, state)
 }
 
@@ -59,12 +59,12 @@ func (g *Gateway) checkInterfaceStatusChanged(interfaceName, agentID, newStatus 
 	`, interfaceName, agentID).Scan(&currentStatus)
 
 	if err != nil {
-		log.Printf("[ERROR] gateway: Failed to query interface status for %s: %v", interfaceName, err)
+		logger.Error("gateway: Failed to query interface status for %s: %v", interfaceName, err)
 		return false
 	}
 
 	if currentStatus == newStatus {
-		log.Printf("[DEBUG] gateway: Interface %s status unchanged (%s), skipping duplicate event", interfaceName, currentStatus)
+		logger.Debug("gateway: Interface %s status unchanged (%s), skipping duplicate event", interfaceName, currentStatus)
 		return false
 	}
 
@@ -80,13 +80,13 @@ func (g *Gateway) updateInterfaceStatusInDB(interfaceName, agentID, newStatus st
 	`, newStatus, interfaceName, agentID)
 
 	if err != nil {
-		log.Printf("[ERROR] gateway: Failed to update interface status for %s: %v", interfaceName, err)
+		logger.Error("gateway: Failed to update interface status for %s: %v", interfaceName, err)
 		return false
 	}
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		log.Printf("[WARN] gateway: No interface found to update for %s on agent %s", interfaceName, agentID)
+		logger.Warning("gateway: No interface found to update for %s on agent %s", interfaceName, agentID)
 		return false
 	}
 
@@ -105,7 +105,7 @@ func (g *Gateway) logInterfaceStateChangeEvent(interfaceName, agentID, state str
 	`, eventID, interfaceName, agentID, eventType, "system", true, "")
 
 	if err != nil {
-		log.Printf("[ERROR] gateway: Failed to log interface state change event: %v", err)
+		logger.Error("gateway: Failed to log interface state change event: %v", err)
 	}
 }
 
@@ -124,5 +124,5 @@ func (g *Gateway) broadcastInterfaceStatusChange(interfaceName, agentID, status,
 
 	// Use existing broadcast mechanism to send to frontend clients
 	g.BroadcastToFrontendClients(updateMessage)
-	log.Printf("[DEBUG] gateway: Broadcast interface %s status change to frontend clients", interfaceName)
+	logger.Debug("gateway: Broadcast interface %s status change to frontend clients", interfaceName)
 }

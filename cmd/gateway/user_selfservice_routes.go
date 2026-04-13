@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -42,5 +42,5 @@ func (g *Gateway) registerSelfServiceRoutes(router *mux.Router, authMiddleware *
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireUserOrAdmin(g.HandleSelfRevokeSession))).Methods("DELETE", "OPTIONS")
 
-	log.Println("User self-service API endpoints registered")
+	logger.Info("User self-service API endpoints registered")
 }

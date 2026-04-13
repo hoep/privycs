@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"github.com/hoep/privycs/pkg/logger"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"sync"
@@ -19,7 +19,7 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 
 	conn, err := g.upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("Failed to upgrade connection: %v", err)
+		logger.Info("Failed to upgrade connection: %v", err)
 		return
 	}
 	defer func() {
@@ -36,7 +36,7 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		agent.Certificate = cert.Subject.CommonName
 		agent.ID = cert.Subject.CommonName
 		agent.Authenticated = true
-		log.Printf("Agent connected with certificate: %s", agent.Certificate)
+		logger.Info("Agent connected with certificate: %s", agent.Certificate)
 	}
 
 	// Handle agent messages
@@ -68,7 +68,7 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 
 	// Set read deadline to prevent hanging connections (24 hours to match nginx proxy timeout)
 	if err := agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour)); err != nil {
-		log.Printf("Warning: Failed to set initial read deadline for agent %s: %v", agent.ID, err)
+		logger.Warning("Failed to set initial read deadline for agent %s: %v", agent.ID, err)
 	}
 
 	// WebSocket rate limiting: max 500 messages per second per agent
@@ -78,7 +78,7 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 	for {
 		// Reset read deadline for each message (24 hours to match nginx proxy timeout)
 		if err := agent.Conn.SetReadDeadline(time.Now().Add(24 * time.Hour)); err != nil {
-			log.Printf("Warning: Failed to set read deadline for agent %s: %v", agent.ID, err)
+			logger.Warning("Failed to set read deadline for agent %s: %v", agent.ID, err)
 		}
 
 		// Rate limit check
@@ -100,9 +100,9 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 				continue
 			}
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure, websocket.CloseNormalClosure) {
-				log.Printf("WebSocket unexpected close from agent %s: %v", agent.ID, err)
+				logger.Info("WebSocket unexpected close from agent %s: %v", agent.ID, err)
 			} else {
-				log.Printf("WebSocket normal close from agent %s: %v", agent.ID, err)
+				logger.Info("WebSocket normal close from agent %s: %v", agent.ID, err)
 			}
 			break
 		}
@@ -118,7 +118,7 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 			// Recover from panic if messageQueue was closed between read and enqueue
 			defer func() {
 				if r := recover(); r != nil {
-					log.Printf("[WebSocket] Recovered from send-on-closed-channel for agent %s: %v", agentRef.ID, r)
+					logger.Info("[WebSocket] Recovered from send-on-closed-channel for agent %s: %v", agentRef.ID, r)
 				}
 			}()
 
@@ -127,13 +127,13 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 			if len(data) >= 2 && data[0] == 0x1f && data[1] == 0x8b {
 				gz, gzErr := gzip.NewReader(bytes.NewReader(data))
 				if gzErr != nil {
-					log.Printf("Warning: Failed to decompress gzip from agent %s: %v", agentRef.ID, gzErr)
+					logger.Warning("Failed to decompress gzip from agent %s: %v", agentRef.ID, gzErr)
 					return
 				}
 				decompressed, readErr := io.ReadAll(gz)
 				gz.Close()
 				if readErr != nil {
-					log.Printf("Warning: Failed to read decompressed from agent %s: %v", agentRef.ID, readErr)
+					logger.Warning("Failed to read decompressed from agent %s: %v", agentRef.ID, readErr)
 					return
 				}
 				jsonData = decompressed
@@ -141,14 +141,14 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 
 			var msg GatewayMessage
 			if err := json.Unmarshal(jsonData, &msg); err != nil {
-				log.Printf("Warning: Failed to unmarshal from agent %s: %v", agentRef.ID, err)
+				logger.Warning("Failed to unmarshal from agent %s: %v", agentRef.ID, err)
 				return
 			}
 
 			select {
 			case agentRef.messageQueue <- msg:
 			default:
-				log.Printf("Warning: Message queue full for agent %s, dropping type: %s", agentRef.ID, msg.Type)
+				logger.Warning("Message queue full for agent %s, dropping type: %s", agentRef.ID, msg.Type)
 			}
 		}(rawData, messageType)
 	}
@@ -159,19 +159,19 @@ func (g *Gateway) sendCommandsToAgent(agent *AgentConnection) {
 	for cmd := range agent.commandChannel {
 		// Debug: log ALL commands being sent (legacy and Enterprise C&C)
 		if cmdName, ok := cmd.Data["command"].(string); ok {
-			log.Printf("[DEBUG] Sending LEGACY command to agent %s: type=%s command=%s", agent.ID, cmd.Type, cmdName)
+			logger.Debug("Sending LEGACY command to agent %s: type=%s command=%s", agent.ID, cmd.Type, cmdName)
 		} else if cmdType, ok := cmd.Data["command_type"].(string); ok {
 			cmdID, _ := cmd.Data["command_id"].(string)
-			log.Printf("[DEBUG] Sending Enterprise C&C command to agent %s: type=%s command_type=%s command_id=%s", agent.ID, cmd.Type, cmdType, cmdID)
+			logger.Debug("Sending Enterprise C&C command to agent %s: type=%s command_type=%s command_id=%s", agent.ID, cmd.Type, cmdType, cmdID)
 		} else {
-			log.Printf("[DEBUG] Sending command to agent %s: type=%s Data=%+v", agent.ID, cmd.Type, cmd.Data)
+			logger.Debug("Sending command to agent %s: type=%s Data=%+v", agent.ID, cmd.Type, cmd.Data)
 		}
 		// Use thread-safe SendMessage instead of direct WriteJSON
 		if err := agent.SendMessage(cmd); err != nil {
-			log.Printf("Failed to send command to agent %s: %v", agent.ID, err)
+			logger.Info("Failed to send command to agent %s: %v", agent.ID, err)
 			break
 		} else {
-			log.Printf("[DEBUG] Command sent successfully to agent %s", agent.ID)
+			logger.Debug("Command sent successfully to agent %s", agent.ID)
 		}
 	}
 }
@@ -193,7 +193,7 @@ func (g *Gateway) processMessageQueue(agent *AgentConnection) {
 		}(i)
 	}
 	wg.Wait()
-	log.Printf("Message queue processor stopped for agent %s (%d workers)", agent.ID, numWorkers)
+	logger.Info("Message queue processor stopped for agent %s (%d workers)", agent.ID, numWorkers)
 }
 
 // monitorAgentHeartbeat monitors agent heartbeat and removes dead connections
@@ -203,7 +203,7 @@ func (g *Gateway) monitorAgentHeartbeat(agent *AgentConnection) {
 
 	for range ticker.C {
 		if !agent.IsAlive(g.config.HeartbeatInterval * 3) {
-			log.Printf("Agent %s heartbeat timeout", agent.ID)
+			logger.Info("Agent %s heartbeat timeout", agent.ID)
 			// Use thread-safe Close() instead of direct Conn.Close()
 			agent.Close()
 			break

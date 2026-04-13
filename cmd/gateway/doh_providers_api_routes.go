@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 
@@ -166,5 +166,5 @@ func (g *Gateway) syncDohProvidersToAllAgents() {
 		g.syncDomainRoutingToAgent(agentID)
 	}
 
-	log.Printf("INFO: DoH providers sync triggered for %d agents", len(agentIDs))
+	logger.Info("DoH providers sync triggered for %d agents", len(agentIDs))
 }

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -63,7 +63,7 @@ func (c *BrowserClient) SendMessage(message map[string]interface{}) {
 	if err := c.conn.WriteJSON(message); err != nil {
 		// Only log non-close errors
 		if !websocket.IsCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure, websocket.CloseNormalClosure) {
-			log.Printf("Failed to send message to browser client: %v", err)
+			logger.Info("Failed to send message to browser client: %v", err)
 		}
 		// Don't call unregisterBrowserClient here to avoid potential deadlock
 		// The client will be cleaned up when the connection handler exits

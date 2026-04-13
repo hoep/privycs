@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strings"
@@ -50,7 +50,7 @@ func NewRateLimiter(globalLimit int, windowSize time.Duration) *RateLimiter {
 	rl.cleanupTicker = time.NewTicker(5 * time.Minute)
 	go rl.cleanupRoutine()
 
-	log.Printf("INFO: Rate limiter initialized with global limit: %d, window: %v", globalLimit, windowSize)
+	logger.Info("Rate limiter initialized with global limit: %d, window: %v", globalLimit, windowSize)
 	return rl
 }
 
@@ -167,7 +167,7 @@ func (rl *RateLimiter) cleanupRoutine() {
 		case <-rl.cleanupTicker.C:
 			rl.cleanup()
 		case <-rl.stopChan:
-			log.Printf("INFO: Rate limiter cleanup routine stopped")
+			logger.Info("Rate limiter cleanup routine stopped")
 			return
 		}
 	}
@@ -245,7 +245,7 @@ func (rl *RateLimiter) ResetBucket(identifier, operation string) {
 		bucket.tokens = bucket.capacity
 		bucket.lastRefill = time.Now()
 		bucket.mutex.Unlock()
-		log.Printf("INFO: Rate limit bucket reset for %s", key)
+		logger.Info("Rate limit bucket reset for %s", key)
 	}
 }
 
@@ -274,7 +274,7 @@ func (rl *RateLimiter) SecurityRateLimitMiddleware(operation string, tokensRequi
 				w.Header().Set("X-RateLimit-Reset", fmt.Sprintf("%d", result.ResetTime.Unix()))
 				w.Header().Set("Retry-After", fmt.Sprintf("%.0f", result.RetryAfter.Seconds()))
 
-				log.Printf("SECURITY: Rate limit exceeded for %s operation from IP %s", operation, clientIP)
+				logger.Info("SECURITY: Rate limit exceeded for %s operation from IP %s", operation, clientIP)
 				respondWithError(w, http.StatusTooManyRequests, "Rate limit exceeded. Too many requests.", nil)
 				return
 			}

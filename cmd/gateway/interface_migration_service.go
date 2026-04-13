@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os/exec"
 	"strings"
 	"time"
@@ -177,7 +177,7 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 	}
 
 	if err != nil {
-		log.Printf("[MigrationService] Migration %s FAILED: %v", job.ID, err)
+		logger.Info("[MigrationService] Migration %s FAILED: %v", job.ID, err)
 		ms.updateJobStatus(job.ID, "failed", err.Error())
 		return
 	}
@@ -198,19 +198,19 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 					db.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET overlay_provider_interface_id = $1
 						WHERE overlay_provider_interface_id = $2`, table), targetID, req.InterfaceID)
 				}
-				log.Printf("[MigrationService] Updated overlay_provider_interface_id references: %d -> %d", req.InterfaceID, targetID)
+				logger.Info("[MigrationService] Updated overlay_provider_interface_id references: %d -> %d", req.InterfaceID, targetID)
 			}
 		}
 
 		ms.updateJobProgress(job.ID, 90, "Removing source interface...")
 		if cleanupErr := ms.cleanupSource(ctx, db, req); cleanupErr != nil {
-			log.Printf("[MigrationService] WARNING: Source cleanup failed for job %s: %v", job.ID, cleanupErr)
+			logger.Info("[MigrationService] WARNING: Source cleanup failed for job %s: %v", job.ID, cleanupErr)
 		}
 	}
 
 	ms.updateJobProgress(job.ID, 100, "Migration completed")
 	ms.updateJobStatus(job.ID, "completed", "")
-	log.Printf("[MigrationService] Migration %s COMPLETED: %s %s from %s to %s",
+	logger.Info("[MigrationService] Migration %s COMPLETED: %s %s from %s to %s",
 		job.ID, req.Mode, req.Protocol, req.SourceAgentID, req.TargetAgentID)
 }
 
@@ -431,7 +431,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 	if req.TargetOverlayProviderID > 0 {
 		db.ExecContext(ctx, `UPDATE wireguard_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
 			req.TargetOverlayProviderID, targetInterfaceID)
-		log.Printf("[MigrationService] Re-pointed overlay provider to %d for interface %d", req.TargetOverlayProviderID, targetInterfaceID)
+		logger.Info("[MigrationService] Re-pointed overlay provider to %d for interface %d", req.TargetOverlayProviderID, targetInterfaceID)
 	}
 
 	// Apply address overrides for clone mode
@@ -473,7 +473,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 						// Also remap wg_interface_ip (used by overlay routing to determine client IP)
 						db.ExecContext(ctx, `UPDATE wireguard_peers SET wg_interface_ip = REPLACE(wg_interface_ip, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3 AND wg_interface_ip IS NOT NULL AND wg_interface_ip != ''`,
 							oldSubnet, newSubnet, targetInterfaceID)
-						log.Printf("[MigrationService] Remapped IPv4 peer AllowedIPs + wg_interface_ip: %s* -> %s*", oldSubnet, newSubnet)
+						logger.Info("[MigrationService] Remapped IPv4 peer AllowedIPs + wg_interface_ip: %s* -> %s*", oldSubnet, newSubnet)
 					}
 				}
 
@@ -494,7 +494,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 				if oldIPv6Prefix != "" && newIPv6Prefix != "" && oldIPv6Prefix != newIPv6Prefix {
 					db.ExecContext(ctx, `UPDATE wireguard_peers SET allowed_ips = REPLACE(allowed_ips, $1, $2), updated_at = CURRENT_TIMESTAMP WHERE interface_id = $3`,
 						oldIPv6Prefix, newIPv6Prefix, targetInterfaceID)
-					log.Printf("[MigrationService] Remapped IPv6 peer AllowedIPs: %s* -> %s*", oldIPv6Prefix, newIPv6Prefix)
+					logger.Info("[MigrationService] Remapped IPv6 peer AllowedIPs: %s* -> %s*", oldIPv6Prefix, newIPv6Prefix)
 				}
 			}
 		}
@@ -511,7 +511,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 				db.ExecContext(ctx, fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
 					srcName, targetName, targetInterfaceID)
 			}
-			log.Printf("[MigrationService] Remapped PostUp/PostDown interface name: %s -> %s", srcName, targetName)
+			logger.Info("[MigrationService] Remapped PostUp/PostDown interface name: %s -> %s", srcName, targetName)
 		}
 
 		// Replace IPv4 subnet in PostUp/PostDown (e.g. 10.100.110.0/24 -> 10.101.110.0/24)
@@ -531,7 +531,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 						db.ExecContext(ctx, fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(REPLACE(%s, $1, $2), $3, $4) WHERE id = $5`, col, col),
 							oldSubnetCIDR, newSubnetCIDR, oldV4Prefix, newV4Prefix, targetInterfaceID)
 					}
-					log.Printf("[MigrationService] Remapped PostUp/PostDown IPv4: %s -> %s", oldV4Prefix, newV4Prefix)
+					logger.Info("[MigrationService] Remapped PostUp/PostDown IPv4: %s -> %s", oldV4Prefix, newV4Prefix)
 				}
 
 				// Replace IPv6 prefix in PostUp/PostDown
@@ -551,7 +551,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 						db.ExecContext(ctx, fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
 							oldV6Prefix, newV6Prefix, targetInterfaceID)
 					}
-					log.Printf("[MigrationService] Remapped PostUp/PostDown IPv6: %s -> %s", oldV6Prefix, newV6Prefix)
+					logger.Info("[MigrationService] Remapped PostUp/PostDown IPv6: %s -> %s", oldV6Prefix, newV6Prefix)
 				}
 			}
 		}
@@ -598,7 +598,7 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		ms.updateJobProgress(job.ID, 35, "Copying connect client credentials...")
 		err = ms.copyConnectCredentials(ctx, db, req.InterfaceID, targetInterfaceID)
 		if err != nil {
-			log.Printf("[MigrationService] WARNING: Failed to copy connect credentials: %v", err)
+			logger.Info("[MigrationService] WARNING: Failed to copy connect credentials: %v", err)
 		}
 	}
 
@@ -643,9 +643,9 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		ms.updateJobProgress(job.ID, 48, "Remapping peer routing rules...")
 		remapped, remapErr := ms.remapPeerRoutingRules(ctx, db, req.InterfaceID, targetInterfaceID)
 		if remapErr != nil {
-			log.Printf("[MigrationService] WARNING: Failed to remap peer routing rules: %v", remapErr)
+			logger.Info("[MigrationService] WARNING: Failed to remap peer routing rules: %v", remapErr)
 		} else if remapped > 0 {
-			log.Printf("[MigrationService] Remapped %d peer routing rules to new provider peer IDs", remapped)
+			logger.Info("[MigrationService] Remapped %d peer routing rules to new provider peer IDs", remapped)
 		}
 	}
 
@@ -702,11 +702,11 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 	if privateKeyEncrypted != "" {
 		decrypted, decErr := ms.gateway.agentKeyManager.DecryptWithAnyAgentKey(sourceAgentID, privateKeyEncrypted)
 		if decErr != nil {
-			log.Printf("[MigrationService] DecryptWithAnyAgentKey failed for %s: %v, trying master key", sourceAgentID, decErr)
+			logger.Info("[MigrationService] DecryptWithAnyAgentKey failed for %s: %v, trying master key", sourceAgentID, decErr)
 			decrypted, decErr = ms.gateway.agentKeyManager.decryptKey(privateKeyEncrypted)
 		}
 		if decErr != nil {
-			log.Printf("[MigrationService] ERROR: All decryption methods failed for interface private key (source=%s, encrypted=%s...): %v", sourceAgentID, privateKeyEncrypted[:20], decErr)
+			logger.Info("[MigrationService] ERROR: All decryption methods failed for interface private key (source=%s, encrypted=%s...): %v", sourceAgentID, privateKeyEncrypted[:20], decErr)
 			return fmt.Errorf("cannot decrypt interface private key from source agent %s: %w", sourceAgentID, decErr)
 		} else {
 			privateKey = decrypted
@@ -781,7 +781,7 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 				for i := range peers {
 					peers[i].AllowedIPs = strings.ReplaceAll(peers[i].AllowedIPs, oldV4Prefix, newV4Prefix)
 				}
-				log.Printf("[MigrationService] In-memory IPv4 remap: %s* -> %s*", oldV4Prefix, newV4Prefix)
+				logger.Info("[MigrationService] In-memory IPv4 remap: %s* -> %s*", oldV4Prefix, newV4Prefix)
 			}
 
 			// IPv6 remap
@@ -802,7 +802,7 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 				for i := range peers {
 					peers[i].AllowedIPs = strings.ReplaceAll(peers[i].AllowedIPs, oldV6Prefix, newV6Prefix)
 				}
-				log.Printf("[MigrationService] In-memory IPv6 remap: %s* -> %s*", oldV6Prefix, newV6Prefix)
+				logger.Info("[MigrationService] In-memory IPv6 remap: %s* -> %s*", oldV6Prefix, newV6Prefix)
 			}
 		}
 	}
@@ -861,7 +861,7 @@ func (ms *MigrationService) deployWireguardToAgent(ctx context.Context, db *sql.
 		// Each provider peer runs in its own network namespace.
 		// Skip wg-quick entirely — just trigger overlay_config_sync which
 		// creates namespaces via the standard agent boot mechanism.
-		log.Printf("[MigrationService] Overlay provider interface — skipping wg-quick, triggering namespace sync")
+		logger.Info("[MigrationService] Overlay provider interface — skipping wg-quick, triggering namespace sync")
 		db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'active' WHERE id = $1`, interfaceID)
 
 		go ms.gateway.sendOverlayPeersToAgent(agent)
@@ -923,7 +923,7 @@ func (ms *MigrationService) deployOverlayProviders(ctx context.Context, db *sql.
 		var allowedIPsStr string
 		if err := rows.Scan(&providerID, &name, &country, &city, &endpoint, &pubKey, &psk, &allowedIPsStr,
 			&clientPrivKey, &clientAddr, &ifaceName, &keepalive); err != nil {
-			log.Printf("[MigrationService] Failed to scan overlay provider: %v", err)
+			logger.Info("[MigrationService] Failed to scan overlay provider: %v", err)
 			continue
 		}
 
@@ -976,7 +976,7 @@ func (ms *MigrationService) deployOverlayProviders(ctx context.Context, db *sql.
 		deployed++
 	}
 
-	log.Printf("[MigrationService] Deployed %d overlay providers to agent %s", deployed, agentID)
+	logger.Info("[MigrationService] Deployed %d overlay providers to agent %s", deployed, agentID)
 	return nil
 }
 
@@ -1072,7 +1072,7 @@ func (ms *MigrationService) migrateOpenVPN(ctx context.Context, job *MigrationJo
 	if req.TargetOverlayProviderID > 0 {
 		db.ExecContext(ctx, `UPDATE openvpn_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
 			req.TargetOverlayProviderID, targetInterfaceID)
-		log.Printf("[MigrationService] Re-pointed OpenVPN overlay provider to %d", req.TargetOverlayProviderID)
+		logger.Info("[MigrationService] Re-pointed OpenVPN overlay provider to %d", req.TargetOverlayProviderID)
 	}
 
 	ms.updateJobProgress(job.ID, 25, "Copying clients...")
@@ -1233,7 +1233,7 @@ func (ms *MigrationService) migrateIPSec(ctx context.Context, job *MigrationJob,
 	if req.TargetOverlayProviderID > 0 {
 		db.ExecContext(ctx, `UPDATE ipsec_interfaces SET overlay_provider_interface_id = $1 WHERE id = $2`,
 			req.TargetOverlayProviderID, targetInterfaceID)
-		log.Printf("[MigrationService] Re-pointed IPSec overlay provider to %d", req.TargetOverlayProviderID)
+		logger.Info("[MigrationService] Re-pointed IPSec overlay provider to %d", req.TargetOverlayProviderID)
 	}
 
 	ms.updateJobProgress(job.ID, 25, "Copying connections...")
@@ -1367,9 +1367,9 @@ func (ms *MigrationService) copyPeerBypassNetworks(ctx context.Context, db *sql.
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID)
 	if err != nil {
-		log.Printf("[MigrationService] WARNING: Failed to copy bypass networks: %v", err)
+		logger.Info("[MigrationService] WARNING: Failed to copy bypass networks: %v", err)
 	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		log.Printf("[MigrationService] Copied %d peer bypass networks", affected)
+		logger.Info("[MigrationService] Copied %d peer bypass networks", affected)
 	}
 }
 
@@ -1387,9 +1387,9 @@ func (ms *MigrationService) copyInterfacePoolAssignments(ctx context.Context, db
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID)
 	if err != nil {
-		log.Printf("[MigrationService] WARNING: Failed to copy pool assignments: %v", err)
+		logger.Info("[MigrationService] WARNING: Failed to copy pool assignments: %v", err)
 	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		log.Printf("[MigrationService] Copied %d interface pool assignments", affected)
+		logger.Info("[MigrationService] Copied %d interface pool assignments", affected)
 	}
 }
 
@@ -1407,10 +1407,10 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 	if err == nil && ifaceKeyEncrypted != "" {
 		reEncrypted, err := km.ReEncryptForAgent(sourceAgentID, targetAgentID, ifaceKeyEncrypted)
 		if err != nil {
-			log.Printf("[MigrationService] WARNING: Failed to re-encrypt interface key for target agent %s: %v", targetAgentID, err)
+			logger.Info("[MigrationService] WARNING: Failed to re-encrypt interface key for target agent %s: %v", targetAgentID, err)
 		} else {
 			db.ExecContext(ctx, `UPDATE wireguard_interfaces SET private_key_encrypted = $1 WHERE id = $2`, reEncrypted, targetInterfaceID)
-			log.Printf("[MigrationService] Re-encrypted interface private key for target agent %s", targetAgentID)
+			logger.Info("[MigrationService] Re-encrypted interface private key for target agent %s", targetAgentID)
 		}
 	}
 
@@ -1419,7 +1419,7 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 		SELECT id, COALESCE(private_key_encrypted, ''), COALESCE(preshared_key_encrypted, '')
 		FROM wireguard_peers WHERE interface_id = $1`, targetInterfaceID)
 	if err != nil {
-		log.Printf("[MigrationService] WARNING: Failed to query peers for key re-encryption: %v", err)
+		logger.Info("[MigrationService] WARNING: Failed to query peers for key re-encryption: %v", err)
 		return
 	}
 	defer rows.Close()
@@ -1435,14 +1435,14 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 			if re, err := km.ReEncryptForAgent(sourceAgentID, targetAgentID, privKeyEnc); err == nil {
 				newPrivKey = re
 			} else {
-				log.Printf("[MigrationService] WARNING: Failed to re-encrypt private key for peer %d: %v", peerID, err)
+				logger.Info("[MigrationService] WARNING: Failed to re-encrypt private key for peer %d: %v", peerID, err)
 			}
 		}
 		if pskEnc != "" {
 			if re, err := km.ReEncryptForAgent(sourceAgentID, targetAgentID, pskEnc); err == nil {
 				newPSK = re
 			} else {
-				log.Printf("[MigrationService] WARNING: Failed to re-encrypt PSK for peer %d: %v", peerID, err)
+				logger.Info("[MigrationService] WARNING: Failed to re-encrypt PSK for peer %d: %v", peerID, err)
 			}
 		}
 
@@ -1458,7 +1458,7 @@ func (ms *MigrationService) reEncryptKeysForTargetAgent(ctx context.Context, db 
 		}
 	}
 
-	log.Printf("[MigrationService] Re-encrypted keys for %d peers on interface %d (source=%s, target=%s)", reEncryptedCount, targetInterfaceID, sourceAgentID, targetAgentID)
+	logger.Info("[MigrationService] Re-encrypted keys for %d peers on interface %d (source=%s, target=%s)", reEncryptedCount, targetInterfaceID, sourceAgentID, targetAgentID)
 }
 
 // remapClientRoutingRules copies routing rules for migrated overlay_clients peers
@@ -1474,7 +1474,7 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 	isCrossAgent := sourceAgentID != targetAgentID
 
 	if isCrossAgent {
-		log.Printf("[MigrationService] Cross-agent clone detected (%s -> %s): routing_provider_peer_id will be set to NULL (auto-select on connect)", sourceAgentID, targetAgentID)
+		logger.Info("[MigrationService] Cross-agent clone detected (%s -> %s): routing_provider_peer_id will be set to NULL (auto-select on connect)", sourceAgentID, targetAgentID)
 	}
 
 	result, err := db.ExecContext(ctx, `
@@ -1501,9 +1501,9 @@ func (ms *MigrationService) remapClientRoutingRules(ctx context.Context, db *sql
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID, isCrossAgent)
 	if err != nil {
-		log.Printf("[MigrationService] WARNING: Failed to remap client routing rules: %v", err)
+		logger.Info("[MigrationService] WARNING: Failed to remap client routing rules: %v", err)
 	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		log.Printf("[MigrationService] Remapped %d client-side routing rules (cross-agent=%v)", affected, isCrossAgent)
+		logger.Info("[MigrationService] Remapped %d client-side routing rules (cross-agent=%v)", affected, isCrossAgent)
 	}
 }
 
@@ -1541,9 +1541,9 @@ func (ms *MigrationService) remapOpenVPNClientRoutingRules(ctx context.Context, 
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID, isCrossAgent)
 	if err != nil {
-		log.Printf("[MigrationService] WARNING: Failed to remap OpenVPN client routing rules: %v", err)
+		logger.Info("[MigrationService] WARNING: Failed to remap OpenVPN client routing rules: %v", err)
 	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		log.Printf("[MigrationService] Remapped %d OpenVPN client routing rules (cross-agent=%v)", affected, isCrossAgent)
+		logger.Info("[MigrationService] Remapped %d OpenVPN client routing rules (cross-agent=%v)", affected, isCrossAgent)
 	}
 }
 
@@ -1581,9 +1581,9 @@ func (ms *MigrationService) remapIPSecConnectionRoutingRules(ctx context.Context
 		ON CONFLICT DO NOTHING`,
 		targetInterfaceID, sourceInterfaceID, isCrossAgent)
 	if err != nil {
-		log.Printf("[MigrationService] WARNING: Failed to remap IPSec connection routing rules: %v", err)
+		logger.Info("[MigrationService] WARNING: Failed to remap IPSec connection routing rules: %v", err)
 	} else if affected, _ := result.RowsAffected(); affected > 0 {
-		log.Printf("[MigrationService] Remapped %d IPSec connection routing rules (cross-agent=%v)", affected, isCrossAgent)
+		logger.Info("[MigrationService] Remapped %d IPSec connection routing rules (cross-agent=%v)", affected, isCrossAgent)
 	}
 }
 
@@ -1602,7 +1602,7 @@ func (ms *MigrationService) copyOverlayProviders(ctx context.Context, db *sql.DB
 		RETURNING id`,
 		targetInterfaceID, sourceInterfaceID)
 	if err != nil {
-		log.Printf("[MigrationService] WARNING: Failed to copy overlay providers: %v", err)
+		logger.Info("[MigrationService] WARNING: Failed to copy overlay providers: %v", err)
 		return
 	}
 	defer rows.Close()
@@ -1769,7 +1769,7 @@ func (ms *MigrationService) rollbackWireguard(ctx context.Context, db *sql.DB, r
 		}
 		db.ExecContext(ctx, `DELETE FROM interface_pool_assignments WHERE interface_id = $1`, rb.TargetInterfaceID)
 		db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE id = $1`, rb.TargetInterfaceID)
-		log.Printf("[MigrationService] Rollback: stopped and deleted interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
+		logger.Info("[MigrationService] Rollback: stopped and deleted interface %d (%s) on %s", rb.TargetInterfaceID, ifaceName, targetAgentID)
 	}
 }
 
@@ -1844,7 +1844,7 @@ func (ms *MigrationService) Rollback(ctx context.Context, jobID string) error {
 	}
 
 	ms.updateJobStatus(jobID, "rolled_back", "")
-	log.Printf("[MigrationService] Job %s rolled back successfully", jobID)
+	logger.Info("[MigrationService] Job %s rolled back successfully", jobID)
 	return nil
 }
 

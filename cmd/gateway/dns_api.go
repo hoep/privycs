@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
@@ -79,7 +79,7 @@ func (h *DNSAPIHandler) HandleGetDNSConfig(w http.ResponseWriter, r *http.Reques
 
 	config, err := h.repo.GetDNSConfigByAgentID(ctx, agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get DNS config for agent %s: %v", agentID, err)
+		logger.Error("Failed to get DNS config for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to retrieve DNS configuration", http.StatusInternalServerError)
 		return
 	}
@@ -148,12 +148,12 @@ func (h *DNSAPIHandler) HandleCreateDNSConfig(w http.ResponseWriter, r *http.Req
 
 	config, err := h.repo.CreateDNSConfig(ctx, &req, createdBy)
 	if err != nil {
-		log.Printf("[ERROR] Failed to create DNS config for agent %s: %v", agentID, err)
+		logger.Error("Failed to create DNS config for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to create DNS configuration", http.StatusInternalServerError)
 		return
 	}
 
-	log.Printf("[INFO] DNS configuration created for agent %s by %v", agentID, createdBy)
+	logger.Info("DNS configuration created for agent %s by %v", agentID, createdBy)
 	w.WriteHeader(http.StatusCreated)
 	h.writeJSON(w, &DNSConfigResponse{Success: true, Config: config, Message: "DNS configuration created"})
 }
@@ -210,7 +210,7 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 		var err error
 		config, err = h.repo.UpdateDNSConfig(ctx, agentID, &req, updatedBy)
 		if err != nil {
-			log.Printf("[ERROR] Failed to update DNS config for agent %s: %v", agentID, err)
+			logger.Error("Failed to update DNS config for agent %s: %v", agentID, err)
 			h.writeError(w, "failed to update DNS configuration", http.StatusInternalServerError)
 			return
 		}
@@ -268,14 +268,14 @@ func (h *DNSAPIHandler) HandleUpdateDNSConfig(w http.ResponseWriter, r *http.Req
 			 WHERE agent_id = $4`,
 			dnsServerMode, customDNSPrimary, customDNSSecondary, agentID)
 		if modeErr != nil {
-			log.Printf("[WARN] Failed to update dns_server_mode for agent %s: %v", agentID, modeErr)
+			logger.Warning("Failed to update dns_server_mode for agent %s: %v", agentID, modeErr)
 		} else {
-			log.Printf("[INFO] DNS server mode updated for agent %s: mode=%s, primary=%s",
+			logger.Info("DNS server mode updated for agent %s: mode=%s, primary=%s",
 				agentID, dnsServerMode, customDNSPrimary)
 		}
 	}
 
-	log.Printf("[INFO] DNS configuration updated for agent %s by %v", agentID, updatedBy)
+	logger.Info("DNS configuration updated for agent %s by %v", agentID, updatedBy)
 	h.writeJSON(w, &DNSConfigResponse{Success: true, Config: config, Message: "DNS configuration updated"})
 }
 
@@ -299,12 +299,12 @@ func (h *DNSAPIHandler) HandleDeleteDNSConfig(w http.ResponseWriter, r *http.Req
 
 	err := h.repo.DeleteDNSConfig(ctx, agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to delete DNS config for agent %s: %v", agentID, err)
+		logger.Error("Failed to delete DNS config for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to delete DNS configuration", http.StatusInternalServerError)
 		return
 	}
 
-	log.Printf("[INFO] DNS configuration deleted for agent %s", agentID)
+	logger.Info("DNS configuration deleted for agent %s", agentID)
 	h.writeJSON(w, &DNSConfigResponse{Success: true, Message: "DNS configuration deleted"})
 }
 
@@ -316,7 +316,7 @@ func (h *DNSAPIHandler) HandleListDNSConfigs(w http.ResponseWriter, r *http.Requ
 
 	configs, err := h.repo.ListAllDNSConfigs(ctx)
 	if err != nil {
-		log.Printf("[ERROR] Failed to list DNS configs: %v", err)
+		logger.Error("Failed to list DNS configs: %v", err)
 		h.writeError(w, "failed to list DNS configurations", http.StatusInternalServerError)
 		return
 	}
@@ -362,15 +362,15 @@ func (h *DNSAPIHandler) HandleSyncDNSConfig(w http.ResponseWriter, r *http.Reque
 	if dnsMode == "privycs" {
 		// Mark as syncing
 		if err := h.repo.MarkSyncStarted(ctx, agentID); err != nil {
-			log.Printf("[WARN] Failed to mark sync started for agent %s: %v", agentID, err)
+			logger.Warning("Failed to mark sync started for agent %s: %v", agentID, err)
 		}
 
 		// Push CoreDNS config to agent via WebSocket
 		if h.gateway != nil {
 			if err := h.gateway.PushDNSConfigToAgent(agentID); err != nil {
-				log.Printf("[ERROR] Failed to push DNS config to agent %s: %v", agentID, err)
+				logger.Error("Failed to push DNS config to agent %s: %v", agentID, err)
 				if markErr := h.repo.MarkSyncFailed(ctx, agentID, err.Error()); markErr != nil {
-					log.Printf("[WARN] Failed to mark sync failed for agent %s: %v", agentID, markErr)
+					logger.Warning("Failed to mark sync failed for agent %s: %v", agentID, markErr)
 				}
 				h.writeJSON(w, &DNSSyncResponse{
 					Success:       false,
@@ -380,14 +380,14 @@ func (h *DNSAPIHandler) HandleSyncDNSConfig(w http.ResponseWriter, r *http.Reque
 				})
 				return
 			}
-			log.Printf("[INFO] DNS config pushed to agent %s (config version %d)", agentID, config.ConfigVersion)
+			logger.Info("DNS config pushed to agent %s (config version %d)", agentID, config.ConfigVersion)
 		}
 	} else {
 		// Custom DNS mode - mark as synced (no CoreDNS push needed)
 		if markErr := h.repo.MarkSyncCompleted(ctx, agentID); markErr != nil {
-			log.Printf("[WARN] Failed to mark sync complete for agent %s: %v", agentID, markErr)
+			logger.Warning("Failed to mark sync complete for agent %s: %v", agentID, markErr)
 		}
-		log.Printf("[INFO] DNS custom mode - no CoreDNS push needed for agent %s", agentID)
+		logger.Info("DNS custom mode - no CoreDNS push needed for agent %s", agentID)
 	}
 
 	h.writeJSON(w, &DNSSyncResponse{
@@ -410,7 +410,7 @@ func (h *DNSAPIHandler) HandleGetAllDNSMetrics(w http.ResponseWriter, r *http.Re
 
 	metrics, err := h.repo.GetAllLatestDNSMetrics(ctx)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get all DNS metrics: %v", err)
+		logger.Error("Failed to get all DNS metrics: %v", err)
 		h.writeError(w, "failed to retrieve DNS metrics", http.StatusInternalServerError)
 		return
 	}
@@ -433,7 +433,7 @@ func (h *DNSAPIHandler) HandleGetAgentDNSMetrics(w http.ResponseWriter, r *http.
 
 	metrics, err := h.repo.GetLatestDNSMetrics(ctx, agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get DNS metrics for agent %s: %v", agentID, err)
+		logger.Error("Failed to get DNS metrics for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to retrieve DNS metrics", http.StatusInternalServerError)
 		return
 	}
@@ -461,7 +461,7 @@ func (h *DNSAPIHandler) HandleGetAgentDNSAudit(w http.ResponseWriter, r *http.Re
 
 	auditLogs, err := h.repo.GetDNSAuditLog(ctx, agentID, 100)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get DNS audit for agent %s: %v", agentID, err)
+		logger.Error("Failed to get DNS audit for agent %s: %v", agentID, err)
 		h.writeError(w, "failed to retrieve DNS audit log", http.StatusInternalServerError)
 		return
 	}
@@ -480,7 +480,7 @@ func (h *DNSAPIHandler) HandleGetAgentDNSAudit(w http.ResponseWriter, r *http.Re
 func (h *DNSAPIHandler) writeJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("[ERROR] Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -527,7 +527,7 @@ func (h *DNSAPIHandler) HandleDNSTest(w http.ResponseWriter, r *http.Request) {
 
 	result, err := h.gateway.SendDNSTestToAgent(agentID, req.DNSServer, req.TestDomain)
 	if err != nil {
-		log.Printf("[ERROR] DNS test failed for agent %s: %v", agentID, err)
+		logger.Error("DNS test failed for agent %s: %v", agentID, err)
 		h.writeJSON(w, map[string]interface{}{
 			"success": false,
 			"error":   err.Error(),

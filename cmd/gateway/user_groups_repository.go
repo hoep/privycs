@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/lib/pq"
@@ -166,7 +166,7 @@ func (r *UserGroupsRepository) ListUserGroups(ctx context.Context, activeOnly bo
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -316,7 +316,7 @@ func (r *UserGroupsRepository) ListGroupMembers(ctx context.Context, groupID str
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -358,7 +358,7 @@ func (r *UserGroupsRepository) ListUserGroupsForUser(ctx context.Context, userID
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -479,7 +479,7 @@ func (r *UserGroupsRepository) ListGroupNetworkAccess(ctx context.Context, group
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -525,7 +525,7 @@ func (r *UserGroupsRepository) GetUserCombinedNetworkAccess(ctx context.Context,
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -585,7 +585,7 @@ func (r *UserGroupsRepository) ListAllGroupNetworkAccess(ctx context.Context) ([
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

@@ -2,7 +2,7 @@ package main
 
 import (
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ============================================================================
@@ -133,6 +133,6 @@ func scanCategoryStats(rows interface {
 // closeRows safely closes database rows with error logging
 func closeRows(rows *sql.Rows) {
 	if err := rows.Close(); err != nil {
-		log.Printf("Warning: Failed to close rows: %v", err)
+		logger.Warning("Failed to close rows: %v", err)
 	}
 }

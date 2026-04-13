@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strconv"
@@ -74,7 +74,7 @@ func (g *Gateway) HandlePeersGeoGraph(w http.ResponseWriter, r *http.Request) {
 
 	response, err := g.buildPeersGeoGraph(ctx)
 	if err != nil {
-		log.Printf("[ERROR] Failed to build peers geo graph: %v", err)
+		logger.Error("Failed to build peers geo graph: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to build geo graph", nil)
 		return
 	}
@@ -97,21 +97,21 @@ func resolveHostToIP(host string) string {
 	// It's a hostname, resolve it
 	ips, err := net.LookupIP(host)
 	if err != nil {
-		log.Printf("[WARN] Failed to resolve hostname %s: %v", host, err)
+		logger.Warning("Failed to resolve hostname %s: %v", host, err)
 		return ""
 	}
 
 	// Return first IPv4 address
 	for _, ip := range ips {
 		if ipv4 := ip.To4(); ipv4 != nil {
-			log.Printf("[DEBUG] Resolved %s to %s", host, ipv4.String())
+			logger.Debug("Resolved %s to %s", host, ipv4.String())
 			return ipv4.String()
 		}
 	}
 
 	// Fallback to first IP (might be IPv6)
 	if len(ips) > 0 {
-		log.Printf("[DEBUG] Resolved %s to %s (IPv6)", host, ips[0].String())
+		logger.Debug("Resolved %s to %s (IPv6)", host, ips[0].String())
 		return ips[0].String()
 	}
 
@@ -166,7 +166,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 	ipQuery := `SELECT agent_id, public_ipv4, public_fqdn FROM agent_configurations`
 	ipRows, err := db.QueryContext(ctx, ipQuery)
 	if err != nil {
-		log.Printf("[WARN] Failed to query agent IPs: %v", err)
+		logger.Warning("Failed to query agent IPs: %v", err)
 	} else {
 		defer ipRows.Close()
 		for ipRows.Next() {
@@ -226,7 +226,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 			&healthStatus,
 		)
 		if err != nil {
-			log.Printf("[ERROR] Failed to scan row: %v", err)
+			logger.Error("Failed to scan row: %v", err)
 			continue
 		}
 
@@ -268,7 +268,7 @@ func (g *Gateway) buildPeersGeoGraph(ctx context.Context) (*GeoGraphResponse, er
 				interfaceIP = "127.0.0.1"
 			}
 
-			log.Printf("[DEBUG] Adding interface node: id=%d, name=%s, type=%s, role=%s, ip=%s", interfaceID, interfaceName, iType, iRole, interfaceIP)
+			logger.Debug("Adding interface node: id=%d, name=%s, type=%s, role=%s, ip=%s", interfaceID, interfaceName, iType, iRole, interfaceIP)
 
 			nodes = append(nodes, GeoGraphNode{
 				ID:            "interface-" + strconv.Itoa(interfaceID),

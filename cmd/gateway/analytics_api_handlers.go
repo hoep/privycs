@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -60,7 +60,7 @@ func (g *Gateway) RegisterAnalyticsRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/analytics/fragmentation",
 		authMiddleware.RequireAdmin(g.handleGetFragmentationAnalytics)).Methods("GET")
 
-	log.Printf("[INFO] Registered analytics API routes (8 endpoints with authentication)")
+	logger.Info("Registered analytics API routes (8 endpoints with authentication)")
 }
 
 // ============================================================================
@@ -82,14 +82,14 @@ func (g *Gateway) handleGetNetworkMetrics(w http.ResponseWriter, r *http.Request
 	repo := NewNetworkAnalyticsRepository(g.dbManager.GetDB)
 	metrics, err := repo.GetNetworkMetrics(ctx, agentID, from, to)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get network metrics for %s: %v", agentID, err)
+		logger.Error("Failed to get network metrics for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve network metrics", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(metrics); err != nil {
-		log.Printf("[ERROR] Failed to encode network metrics response: %v", err)
+		logger.Error("Failed to encode network metrics response: %v", err)
 	}
 }
 
@@ -108,14 +108,14 @@ func (g *Gateway) handleGetNetworkTraffic(w http.ResponseWriter, r *http.Request
 	repo := NewNetworkAnalyticsRepository(g.dbManager.GetDB)
 	traffic, err := repo.GetNetworkTraffic(ctx, agentID, from, to)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get network traffic for %s: %v", agentID, err)
+		logger.Error("Failed to get network traffic for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve network traffic", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(traffic); err != nil {
-		log.Printf("[ERROR] Failed to encode network traffic response: %v", err)
+		logger.Error("Failed to encode network traffic response: %v", err)
 	}
 }
 
@@ -134,14 +134,14 @@ func (g *Gateway) handleGetNetworkInterfaces(w http.ResponseWriter, r *http.Requ
 	repo := NewNetworkAnalyticsRepository(g.dbManager.GetDB)
 	interfaces, err := repo.GetInterfaceStats(ctx, agentID, from, to)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get interface stats for %s: %v", agentID, err)
+		logger.Error("Failed to get interface stats for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface statistics", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(interfaces); err != nil {
-		log.Printf("[ERROR] Failed to encode interface stats response: %v", err)
+		logger.Error("Failed to encode interface stats response: %v", err)
 	}
 }
 
@@ -164,14 +164,14 @@ func (g *Gateway) handleGetVPNMetrics(w http.ResponseWriter, r *http.Request) {
 	repo := NewVPNAnalyticsRepository(g.dbManager.GetDB)
 	metrics, err := repo.GetVPNMetrics(ctx, agentID, from, to)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get VPN metrics for %s: %v", agentID, err)
+		logger.Error("Failed to get VPN metrics for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve VPN metrics", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(metrics); err != nil {
-		log.Printf("[ERROR] Failed to encode VPN metrics response: %v", err)
+		logger.Error("Failed to encode VPN metrics response: %v", err)
 	}
 }
 
@@ -190,14 +190,14 @@ func (g *Gateway) handleGetVPNTraffic(w http.ResponseWriter, r *http.Request) {
 	repo := NewVPNAnalyticsRepository(g.dbManager.GetDB)
 	traffic, err := repo.GetVPNTraffic(ctx, agentID, from, to)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get VPN traffic for %s: %v", agentID, err)
+		logger.Error("Failed to get VPN traffic for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve VPN traffic", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(traffic); err != nil {
-		log.Printf("[ERROR] Failed to encode VPN traffic response: %v", err)
+		logger.Error("Failed to encode VPN traffic response: %v", err)
 	}
 }
 
@@ -216,14 +216,14 @@ func (g *Gateway) handleGetVPNPeers(w http.ResponseWriter, r *http.Request) {
 	repo := NewVPNAnalyticsRepository(g.dbManager.GetDB)
 	peers, err := repo.GetPeerStats(ctx, agentID, from, to)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get peer stats for %s: %v", agentID, err)
+		logger.Error("Failed to get peer stats for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve peer statistics", nil)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(peers); err != nil {
-		log.Printf("[ERROR] Failed to encode peer stats response: %v", err)
+		logger.Error("Failed to encode peer stats response: %v", err)
 	}
 }
 

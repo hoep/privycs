@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/hoep/privycs/internal/overlay-service/domain/value_objects"
@@ -51,7 +51,7 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 
 	data, _ := json.Marshal(msg.Data)
 	if err := json.Unmarshal(data, &statusUpdate); err != nil {
-		log.Printf("ERROR: Failed to unmarshal OpenVPN overlay status update: %v", err)
+		logger.Error("Failed to unmarshal OpenVPN overlay status update: %v", err)
 		return
 	}
 
@@ -77,14 +77,14 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 		// Try to find by namespace name
 		exit, err := exitRepo.GetByNamespace(ctx, "ns-ovpn-"+statusUpdate.ExitName)
 		if err != nil {
-			log.Printf("WARN: OpenVPN overlay exit not found: %s on agent %s", statusUpdate.ExitName, agent.ID)
+			logger.Warning("OpenVPN overlay exit not found: %s on agent %s", statusUpdate.ExitName, agent.ID)
 			return
 		}
 		exitID = exit.ID
 		previousHealthStatus = string(exit.HealthStatus)
 		previousIsActive = exit.IsActive
 	} else {
-		log.Printf("ERROR: OpenVPN overlay status update missing exit_id or exit_name")
+		logger.Error("OpenVPN overlay status update missing exit_id or exit_name")
 		return
 	}
 
@@ -94,27 +94,27 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 
 	// Update health metrics
 	if err := exitRepo.UpdateHealth(ctx, exitID, statusUpdate.LatencyMs, healthStatus); err != nil {
-		log.Printf("ERROR: Failed to update OpenVPN overlay exit health: %v", err)
+		logger.Error("Failed to update OpenVPN overlay exit health: %v", err)
 	}
 
 	// Update traffic stats if provided
 	if statusUpdate.BytesReceived > 0 || statusUpdate.BytesSent > 0 {
 		if err := exitRepo.UpdateTrafficStats(ctx, exitID, statusUpdate.BytesReceived, statusUpdate.BytesSent); err != nil {
-			log.Printf("ERROR: Failed to update OpenVPN overlay exit traffic stats: %v", err)
+			logger.Error("Failed to update OpenVPN overlay exit traffic stats: %v", err)
 		}
 	}
 
 	// Update tunnel IP if provided
 	if statusUpdate.TunnelIP != "" {
 		if err := exitRepo.SetTunnelIP(ctx, exitID, statusUpdate.TunnelIP); err != nil {
-			log.Printf("ERROR: Failed to update OpenVPN overlay exit tunnel IP: %v", err)
+			logger.Error("Failed to update OpenVPN overlay exit tunnel IP: %v", err)
 		}
 	}
 
 	// Update active status
 	isActive := statusUpdate.Status == "active" && statusUpdate.NamespaceUp && statusUpdate.OpenVPNUp
 	if err := exitRepo.SetActive(ctx, exitID, isActive); err != nil {
-		log.Printf("ERROR: Failed to update OpenVPN overlay exit active status: %v", err)
+		logger.Error("Failed to update OpenVPN overlay exit active status: %v", err)
 	}
 
 	// Only broadcast if health status or active status actually changed
@@ -123,7 +123,7 @@ func (g *Gateway) handleOvpnOverlayStatusUpdate(agent *AgentConnection, msg Gate
 	activeChanged := previousIsActive != isActive
 
 	if healthChanged || activeChanged {
-		log.Printf("INFO: OpenVPN overlay exit %s STATE CHANGED: health %s->%s, active %v->%v",
+		logger.Info("OpenVPN overlay exit %s STATE CHANGED: health %s->%s, active %v->%v",
 			statusUpdate.ExitName, previousHealthStatus, newHealthStatusStr, previousIsActive, isActive)
 
 		// Broadcast status update to frontend clients (only on actual state change)
@@ -138,7 +138,7 @@ func (g *Gateway) handleOvpnOverlaySync(agent *AgentConnection, msg GatewayMessa
 
 	data, _ := json.Marshal(msg.Data)
 	if err := json.Unmarshal(data, &syncMsg); err != nil {
-		log.Printf("ERROR: Failed to unmarshal OpenVPN overlay sync: %v", err)
+		logger.Error("Failed to unmarshal OpenVPN overlay sync: %v", err)
 		return
 	}
 
@@ -150,7 +150,7 @@ func (g *Gateway) handleOvpnOverlaySync(agent *AgentConnection, msg GatewayMessa
 	// Get all exits for this agent from database
 	dbExits, err := exitRepo.GetByAgentID(ctx, agent.ID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get OpenVPN overlay exits for agent %s: %v", agent.ID, err)
+		logger.Error("Failed to get OpenVPN overlay exits for agent %s: %v", agent.ID, err)
 		return
 	}
 
@@ -168,19 +168,19 @@ func (g *Gateway) handleOvpnOverlaySync(agent *AgentConnection, msg GatewayMessa
 			isActive := agentStatus.Status == "active" && agentStatus.NamespaceUp && agentStatus.OpenVPNUp
 
 			if err := exitRepo.UpdateHealth(ctx, dbExit.ID, agentStatus.LatencyMs, healthStatus); err != nil {
-				log.Printf("ERROR: Failed to sync exit %d health: %v", dbExit.ID, err)
+				logger.Error("Failed to sync exit %d health: %v", dbExit.ID, err)
 			}
 			if err := exitRepo.SetActive(ctx, dbExit.ID, isActive); err != nil {
-				log.Printf("ERROR: Failed to sync exit %d active status: %v", dbExit.ID, err)
+				logger.Error("Failed to sync exit %d active status: %v", dbExit.ID, err)
 			}
 			if agentStatus.TunnelIP != "" {
 				if err := exitRepo.SetTunnelIP(ctx, dbExit.ID, agentStatus.TunnelIP); err != nil {
-					log.Printf("ERROR: Failed to sync exit %d tunnel IP: %v", dbExit.ID, err)
+					logger.Error("Failed to sync exit %d tunnel IP: %v", dbExit.ID, err)
 				}
 			}
 			if agentStatus.BytesReceived > 0 || agentStatus.BytesSent > 0 {
 				if err := exitRepo.UpdateTrafficStats(ctx, dbExit.ID, agentStatus.BytesReceived, agentStatus.BytesSent); err != nil {
-					log.Printf("ERROR: Failed to sync exit %d traffic stats: %v", dbExit.ID, err)
+					logger.Error("Failed to sync exit %d traffic stats: %v", dbExit.ID, err)
 				}
 			}
 			// Update namespace info for connected count tracking (requires namespace != '' for connected status)
@@ -188,33 +188,33 @@ func (g *Gateway) handleOvpnOverlaySync(agent *AgentConnection, msg GatewayMessa
 				if err := exitRepo.SetNamespace(ctx, dbExit.ID,
 					agentStatus.Namespace, agentStatus.VethHost,
 					agentStatus.VethNamespace, agentStatus.VethSubnet); err != nil {
-					log.Printf("ERROR: Failed to sync exit %d namespace: %v", dbExit.ID, err)
+					logger.Error("Failed to sync exit %d namespace: %v", dbExit.ID, err)
 				}
 			} else if !isActive {
 				// Clear namespace when exit is not active
 				if err := exitRepo.ClearNamespace(ctx, dbExit.ID); err != nil {
-					log.Printf("ERROR: Failed to clear exit %d namespace: %v", dbExit.ID, err)
+					logger.Error("Failed to clear exit %d namespace: %v", dbExit.ID, err)
 				}
 			}
 		} else {
 			// Exit not on agent - mark as inactive if it was active
 			if dbExit.IsActive {
-				log.Printf("INFO: OpenVPN overlay exit %s not found on agent, marking inactive", dbExit.ExitName)
+				logger.Info("OpenVPN overlay exit %s not found on agent, marking inactive", dbExit.ExitName)
 				if err := exitRepo.SetActive(ctx, dbExit.ID, false); err != nil {
-					log.Printf("ERROR: Failed to mark exit %d inactive: %v", dbExit.ID, err)
+					logger.Error("Failed to mark exit %d inactive: %v", dbExit.ID, err)
 				}
 				if err := exitRepo.UpdateHealth(ctx, dbExit.ID, 0, value_objects.Unknown); err != nil {
-					log.Printf("ERROR: Failed to update exit %d health: %v", dbExit.ID, err)
+					logger.Error("Failed to update exit %d health: %v", dbExit.ID, err)
 				}
 				// Clear namespace info when exit goes inactive
 				if err := exitRepo.ClearNamespace(ctx, dbExit.ID); err != nil {
-					log.Printf("ERROR: Failed to clear exit %d namespace: %v", dbExit.ID, err)
+					logger.Error("Failed to clear exit %d namespace: %v", dbExit.ID, err)
 				}
 			}
 		}
 	}
 
-	log.Printf("INFO: OpenVPN overlay sync completed for agent %s: %d exits", agent.ID, len(syncMsg.Exits))
+	logger.Info("OpenVPN overlay sync completed for agent %s: %d exits", agent.ID, len(syncMsg.Exits))
 
 	// Broadcast full sync to frontend
 	g.broadcastOvpnOverlayFullSync(agent.ID, syncMsg)
@@ -236,7 +236,7 @@ func (g *Gateway) handleOvpnOverlayActivated(agent *AgentConnection, msg Gateway
 
 	data, _ := json.Marshal(msg.Data)
 	if err := json.Unmarshal(data, &activateResult); err != nil {
-		log.Printf("ERROR: Failed to unmarshal OpenVPN overlay activation result: %v", err)
+		logger.Error("Failed to unmarshal OpenVPN overlay activation result: %v", err)
 		return
 	}
 
@@ -251,29 +251,29 @@ func (g *Gateway) handleOvpnOverlayActivated(agent *AgentConnection, msg Gateway
 			if err := exitRepo.SetNamespace(ctx, activateResult.ExitID,
 				activateResult.Namespace, activateResult.VethHost,
 				activateResult.VethNs, activateResult.VethSubnet); err != nil {
-				log.Printf("ERROR: Failed to update exit namespace info: %v", err)
+				logger.Error("Failed to update exit namespace info: %v", err)
 			}
 		}
 
 		// Update tunnel IP
 		if activateResult.TunnelIP != "" {
 			if err := exitRepo.SetTunnelIP(ctx, activateResult.ExitID, activateResult.TunnelIP); err != nil {
-				log.Printf("ERROR: Failed to update exit tunnel IP: %v", err)
+				logger.Error("Failed to update exit tunnel IP: %v", err)
 			}
 		}
 
 		// Mark as active and healthy
 		if err := exitRepo.SetActive(ctx, activateResult.ExitID, true); err != nil {
-			log.Printf("ERROR: Failed to mark exit active: %v", err)
+			logger.Error("Failed to mark exit active: %v", err)
 		}
 		if err := exitRepo.UpdateHealth(ctx, activateResult.ExitID, 0, value_objects.Healthy); err != nil {
-			log.Printf("ERROR: Failed to update exit health: %v", err)
+			logger.Error("Failed to update exit health: %v", err)
 		}
 
-		log.Printf("INFO: OpenVPN overlay exit %s activated successfully on agent %s",
+		logger.Info("OpenVPN overlay exit %s activated successfully on agent %s",
 			activateResult.ExitName, agent.ID)
 	} else {
-		log.Printf("ERROR: OpenVPN overlay exit %s activation failed: %s",
+		logger.Error("OpenVPN overlay exit %s activation failed: %s",
 			activateResult.ExitName, activateResult.Error)
 	}
 
@@ -293,7 +293,7 @@ func (g *Gateway) handleOvpnOverlayDeactivated(agent *AgentConnection, msg Gatew
 
 	data, _ := json.Marshal(msg.Data)
 	if err := json.Unmarshal(data, &deactivateResult); err != nil {
-		log.Printf("ERROR: Failed to unmarshal OpenVPN overlay deactivation result: %v", err)
+		logger.Error("Failed to unmarshal OpenVPN overlay deactivation result: %v", err)
 		return
 	}
 
@@ -305,18 +305,18 @@ func (g *Gateway) handleOvpnOverlayDeactivated(agent *AgentConnection, msg Gatew
 	if deactivateResult.Success {
 		// Clear namespace info
 		if err := exitRepo.ClearNamespace(ctx, deactivateResult.ExitID); err != nil {
-			log.Printf("ERROR: Failed to clear exit namespace info: %v", err)
+			logger.Error("Failed to clear exit namespace info: %v", err)
 		}
 
 		// Mark as inactive
 		if err := exitRepo.SetActive(ctx, deactivateResult.ExitID, false); err != nil {
-			log.Printf("ERROR: Failed to mark exit inactive: %v", err)
+			logger.Error("Failed to mark exit inactive: %v", err)
 		}
 
-		log.Printf("INFO: OpenVPN overlay exit %s deactivated successfully on agent %s",
+		logger.Info("OpenVPN overlay exit %s deactivated successfully on agent %s",
 			deactivateResult.ExitName, agent.ID)
 	} else {
-		log.Printf("ERROR: OpenVPN overlay exit %s deactivation failed: %s",
+		logger.Error("OpenVPN overlay exit %s deactivation failed: %s",
 			deactivateResult.ExitName, deactivateResult.Error)
 	}
 
@@ -337,7 +337,7 @@ func (g *Gateway) handleOvpnOverlayHealthCheck(agent *AgentConnection, msg Gatew
 
 	data, _ := json.Marshal(msg.Data)
 	if err := json.Unmarshal(data, &healthResult); err != nil {
-		log.Printf("ERROR: Failed to unmarshal OpenVPN overlay health check result: %v", err)
+		logger.Error("Failed to unmarshal OpenVPN overlay health check result: %v", err)
 		return
 	}
 
@@ -356,10 +356,10 @@ func (g *Gateway) handleOvpnOverlayHealthCheck(agent *AgentConnection, msg Gatew
 	}
 
 	if err := exitRepo.UpdateHealth(ctx, healthResult.ExitID, healthResult.LatencyMs, healthStatus); err != nil {
-		log.Printf("ERROR: Failed to update exit health: %v", err)
+		logger.Error("Failed to update exit health: %v", err)
 	}
 
-	log.Printf("INFO: OpenVPN overlay exit %s health check: healthy=%v, latency=%dms",
+	logger.Info("OpenVPN overlay exit %s health check: healthy=%v, latency=%dms",
 		healthResult.ExitName, healthResult.Healthy, healthResult.LatencyMs)
 }
 

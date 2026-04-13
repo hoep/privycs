@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -51,7 +51,7 @@ func (h *WireGuardAPIHandler) GenerateUserConfig(w http.ResponseWriter, r *http.
 	interfaceID := 1
 	if idStr := r.URL.Query().Get("interface_id"); idStr != "" {
 		if _, err := fmt.Sscanf(idStr, "%d", &interfaceID); err != nil {
-			log.Printf("Warning: Failed to parse parameter: %v", err)
+			logger.Warning("Failed to parse parameter: %v", err)
 		}
 	}
 
@@ -78,7 +78,7 @@ func (h *WireGuardAPIHandler) DownloadUserConfig(w http.ResponseWriter, r *http.
 	interfaceID := 1
 	if idStr := r.URL.Query().Get("interface_id"); idStr != "" {
 		if _, err := fmt.Sscanf(idStr, "%d", &interfaceID); err != nil {
-			log.Printf("Warning: Failed to parse parameter: %v", err)
+			logger.Warning("Failed to parse parameter: %v", err)
 		}
 	}
 
@@ -94,7 +94,7 @@ func (h *WireGuardAPIHandler) DownloadUserConfig(w http.ResponseWriter, r *http.
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
 	w.WriteHeader(http.StatusOK)
 	if _, err := w.Write([]byte(config)); err != nil {
-		log.Printf("Warning: Failed to write config data: %v", err)
+		logger.Warning("Failed to write config data: %v", err)
 	}
 }
 
@@ -126,7 +126,7 @@ func (h *WireGuardAPIHandler) LookupPeerByPublicKey(w http.ResponseWriter, r *ht
 	interfaceID := 1
 	if idStr := r.URL.Query().Get("interface_id"); idStr != "" {
 		if _, err := fmt.Sscanf(idStr, "%d", &interfaceID); err != nil {
-			log.Printf("Warning: Failed to parse parameter: %v", err)
+			logger.Warning("Failed to parse parameter: %v", err)
 		}
 	}
 

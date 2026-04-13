@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 
@@ -41,7 +41,7 @@ func (w *StorageSnapshotWorker) Start() {
 	// Load initial interval from database
 	w.loadIntervalFromDatabase()
 
-	log.Printf("[StorageSnapshotWorker] Starting with interval: %v", w.getInterval())
+	logger.Info("[StorageSnapshotWorker] Starting with interval: %v", w.getInterval())
 
 	// Check if we need an initial snapshot and get time until next snapshot
 	timeUntilNext := w.checkAndRecordInitialSnapshot()
@@ -72,10 +72,10 @@ func (w *StorageSnapshotWorker) Start() {
 			ticker.Stop()
 			ticker = time.NewTicker(newInterval)
 			firstTick = false
-			log.Printf("[StorageSnapshotWorker] Reconfigured with new interval: %v", newInterval)
+			logger.Info("[StorageSnapshotWorker] Reconfigured with new interval: %v", newInterval)
 
 		case <-w.stopChan:
-			log.Println("[StorageSnapshotWorker] Stopped")
+			logger.Info("[StorageSnapshotWorker] Stopped")
 			return
 		}
 	}
@@ -105,13 +105,13 @@ func (w *StorageSnapshotWorker) loadIntervalFromDatabase() {
 	ctx := context.Background()
 	config, err := w.snapshotConfigRepo.GetActive(ctx)
 	if err != nil {
-		log.Printf("[StorageSnapshotWorker] WARNING: Failed to load interval from database: %v. Using default 60 minutes.", err)
+		logger.Info("[StorageSnapshotWorker] WARNING: Failed to load interval from database: %v. Using default 60 minutes.", err)
 		return
 	}
 
 	newInterval := time.Duration(config.IntervalMinutes) * time.Minute
 	w.setInterval(newInterval)
-	log.Printf("[StorageSnapshotWorker] Loaded interval from database: %v (%d minutes)", newInterval, config.IntervalMinutes)
+	logger.Info("[StorageSnapshotWorker] Loaded interval from database: %v (%d minutes)", newInterval, config.IntervalMinutes)
 }
 
 // monitorConfiguration polls the database for configuration changes.
@@ -128,13 +128,13 @@ func (w *StorageSnapshotWorker) monitorConfiguration() {
 			ctx := context.Background()
 			config, err := w.snapshotConfigRepo.GetActive(ctx)
 			if err != nil {
-				log.Printf("[StorageSnapshotWorker] WARNING: Failed to check configuration: %v", err)
+				logger.Info("[StorageSnapshotWorker] WARNING: Failed to check configuration: %v", err)
 				continue
 			}
 
 			newInterval := time.Duration(config.IntervalMinutes) * time.Minute
 			if newInterval != lastKnownInterval {
-				log.Printf("[StorageSnapshotWorker] Configuration changed: %v -> %v", lastKnownInterval, newInterval)
+				logger.Info("[StorageSnapshotWorker] Configuration changed: %v -> %v", lastKnownInterval, newInterval)
 				w.setInterval(newInterval)
 				lastKnownInterval = newInterval
 
@@ -144,7 +144,7 @@ func (w *StorageSnapshotWorker) monitorConfiguration() {
 					// Successfully sent reconfiguration signal
 				default:
 					// Channel buffer full (shouldn't happen with buffer size 1)
-					log.Printf("[StorageSnapshotWorker] WARNING: Reconfiguration channel full")
+					logger.Info("[StorageSnapshotWorker] WARNING: Reconfiguration channel full")
 				}
 			}
 
@@ -163,7 +163,7 @@ func (w *StorageSnapshotWorker) checkAndRecordInitialSnapshot() time.Duration {
 	// Get the current interval from config
 	config, err := w.snapshotConfigRepo.GetActive(ctx)
 	if err != nil {
-		log.Printf("[StorageSnapshotWorker] WARNING: Failed to get interval config: %v. Using default interval.", err)
+		logger.Info("[StorageSnapshotWorker] WARNING: Failed to get interval config: %v. Using default interval.", err)
 		return w.getInterval()
 	}
 
@@ -176,12 +176,12 @@ func (w *StorageSnapshotWorker) checkAndRecordInitialSnapshot() time.Duration {
 
 	if err != nil {
 		if err.Error() == "sql: no rows in result set" {
-			log.Printf("[StorageSnapshotWorker] No previous snapshot found. Recording initial snapshot.")
+			logger.Info("[StorageSnapshotWorker] No previous snapshot found. Recording initial snapshot.")
 			w.recordSnapshot()
 			// Next snapshot in full interval
 			return interval
 		}
-		log.Printf("[StorageSnapshotWorker] WARNING: Failed to query last snapshot time: %v. Using default interval.", err)
+		logger.Info("[StorageSnapshotWorker] WARNING: Failed to query last snapshot time: %v. Using default interval.", err)
 		return interval
 	}
 
@@ -189,14 +189,14 @@ func (w *StorageSnapshotWorker) checkAndRecordInitialSnapshot() time.Duration {
 	timeSinceLastSnapshot := time.Since(*lastSnapshotTime)
 
 	if timeSinceLastSnapshot >= interval {
-		log.Printf("[StorageSnapshotWorker] Last snapshot was %v ago (interval: %v). Recording snapshot now.",
+		logger.Info("[StorageSnapshotWorker] Last snapshot was %v ago (interval: %v). Recording snapshot now.",
 			timeSinceLastSnapshot.Round(time.Second), interval)
 		w.recordSnapshot()
 		// Next snapshot in full interval
 		return interval
 	} else {
 		nextSnapshot := interval - timeSinceLastSnapshot
-		log.Printf("[StorageSnapshotWorker] Last snapshot was %v ago. Next snapshot in %v.",
+		logger.Info("[StorageSnapshotWorker] Last snapshot was %v ago. Next snapshot in %v.",
 			timeSinceLastSnapshot.Round(time.Second), nextSnapshot.Round(time.Second))
 		// Return time until next snapshot
 		return nextSnapshot
@@ -222,11 +222,11 @@ func (w *StorageSnapshotWorker) recordSnapshot() {
 	// Execute snapshot recording
 	output, err := useCase.Execute(ctx)
 	if err != nil {
-		log.Printf("[StorageSnapshotWorker] ERROR: Failed to record snapshot: %v", err)
+		logger.Info("[StorageSnapshotWorker] ERROR: Failed to record snapshot: %v", err)
 		return
 	}
 
-	log.Printf("[StorageSnapshotWorker] ✓ Snapshot recorded: ID=%d, Total=%.2f GB, Raw=%.2f GB, 1Min=%.2f MB",
+	logger.Info("[StorageSnapshotWorker] ✓ Snapshot recorded: ID=%d, Total=%.2f GB, Raw=%.2f GB, 1Min=%.2f MB",
 		output.SnapshotID,
 		output.TotalSizeMB/1024,
 		output.RawSizeMB/1024,

@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strings"
@@ -23,7 +23,7 @@ func validateIPOrCIDRInput(input string) (isIP bool, isCIDR bool, err error) {
 	// Import security package functions
 	isIP, isCIDR, err = security.ValidateIPOrCIDR(input)
 	if err != nil {
-		log.Printf("[ERROR] Invalid IP/CIDR input: %s - %v", input, err)
+		logger.Error("Invalid IP/CIDR input: %s - %v", input, err)
 	}
 	return
 }
@@ -65,10 +65,10 @@ func calculateBanConfig(duration *string, ipAddress string) (*banDurationConfig,
 	if duration != nil && *duration != "" {
 		banConfig, err := calculateBanDuration(*duration)
 		if err != nil {
-			log.Printf("ERROR: Failed to calculate ban duration for %s: %v", ipAddress, err)
+			logger.Error("Failed to calculate ban duration for %s: %v", ipAddress, err)
 			return nil, err
 		}
-		log.Printf("INFO: Creating ban for %s", ipAddress)
+		logger.Info("Creating ban for %s", ipAddress)
 		return banConfig, nil
 	}
 	return nil, nil
@@ -123,11 +123,11 @@ func generateDecisionID(ipAddress net.IP, decisionType string) string {
 func storeDecision(ctx context.Context, g *Gateway, agentID string, decision *CrowdSecDecision) error {
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.CreateDecision(ctx, decision); err != nil {
-		log.Printf("ERROR: Failed to create manual block for agent %s: %v", agentID, err)
+		logger.Error("Failed to create manual block for agent %s: %v", agentID, err)
 		return err
 	}
 
-	log.Printf("[SUCCESS] Manual block created for agent %s (IP: %s, Type: %s)", agentID, decision.IPAddress, decision.DecisionType)
+	logger.Info("[SUCCESS] Manual block created for agent %s (IP: %s, Type: %s)", agentID, decision.IPAddress, decision.DecisionType)
 	return nil
 }
 
@@ -161,11 +161,11 @@ func (g *Gateway) syncManualBanToAllAgents(ctx context.Context, sourceAgentID st
 		// Check if already banned on this agent
 		existing, err := repo.GetDecisionByIP(ctx, targetAgentID, ipAddress)
 		if err != nil {
-			log.Printf("[BAN-SYNC] Failed to check existing ban on %s: %v", targetAgentID, err)
+			logger.Info("[BAN-SYNC] Failed to check existing ban on %s: %v", targetAgentID, err)
 			continue
 		}
 		if existing != nil {
-			log.Printf("[BAN-SYNC] IP %s already banned on %s, skipping", ipAddress, targetAgentID)
+			logger.Info("[BAN-SYNC] IP %s already banned on %s, skipping", ipAddress, targetAgentID)
 			synced = append(synced, targetAgentID)
 			continue
 		}
@@ -173,18 +173,18 @@ func (g *Gateway) syncManualBanToAllAgents(ctx context.Context, sourceAgentID st
 		// Create decision for this agent
 		decision := createDecision(targetAgentID, ipAddress, req, username, banConfig)
 		if err := storeDecision(ctx, g, targetAgentID, decision); err != nil {
-			log.Printf("[BAN-SYNC] Failed to store ban on %s: %v", targetAgentID, err)
+			logger.Info("[BAN-SYNC] Failed to store ban on %s: %v", targetAgentID, err)
 			continue
 		}
 
 		// Send block command to agent via WebSocket
 		sendBlockCommandToAgent(g, targetAgentID, req)
 		synced = append(synced, targetAgentID)
-		log.Printf("[BAN-SYNC] Manual ban for %s synced to agent %s", ipAddress, targetAgentID)
+		logger.Info("[BAN-SYNC] Manual ban for %s synced to agent %s", ipAddress, targetAgentID)
 	}
 
 	if len(synced) > 0 {
-		log.Printf("[BAN-SYNC] Manual ban for %s synced to %d agents: %v", ipAddress, len(synced), synced)
+		logger.Info("[BAN-SYNC] Manual ban for %s synced to %d agents: %v", ipAddress, len(synced), synced)
 	}
 
 	return synced
@@ -204,16 +204,16 @@ func (g *Gateway) syncManualUnbanToAllAgents(ctx context.Context, sourceAgentID 
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	for _, targetAgentID := range agentIDs {
 		if err := repo.DeleteDecision(ctx, targetAgentID, ipAddress); err != nil {
-			log.Printf("[BAN-SYNC] Failed to delete ban on %s: %v", targetAgentID, err)
+			logger.Info("[BAN-SYNC] Failed to delete ban on %s: %v", targetAgentID, err)
 			continue
 		}
 		if err := g.SendCommandToAgent(targetAgentID, map[string]interface{}{
 			"command":    "crowdsec_unblock_ip",
 			"ip_address": ipStr,
 		}); err != nil {
-			log.Printf("[BAN-SYNC] Failed to send unblock to %s: %v", targetAgentID, err)
+			logger.Info("[BAN-SYNC] Failed to send unblock to %s: %v", targetAgentID, err)
 		}
-		log.Printf("[BAN-SYNC] Unblock %s synced to agent %s", ipStr, targetAgentID)
+		logger.Info("[BAN-SYNC] Unblock %s synced to agent %s", ipStr, targetAgentID)
 	}
 }
 
@@ -231,6 +231,6 @@ func sendBlockCommandToAgent(g *Gateway, agentID string, req CrowdSecDecisionReq
 		"duration":      durationStr,
 		"reason":        req.Reason,
 	}); err != nil {
-		log.Printf("Warning: Failed to send block command to agent: %v", err)
+		logger.Warning("Failed to send block command to agent: %v", err)
 	}
 }

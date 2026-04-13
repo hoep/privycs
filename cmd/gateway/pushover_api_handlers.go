@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -89,7 +89,7 @@ func (api *PushoverAPI) RegisterPushoverRoutes(router *mux.Router) {
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(api.SaveEmailNotificationSettings))))).Methods("PUT", "OPTIONS")
 
-	log.Printf("[INFO] Registered Pushover notification API routes")
+	logger.Info("Registered Pushover notification API routes")
 }
 
 // GetPushoverConfig retrieves user's Pushover configuration
@@ -106,7 +106,7 @@ func (api *PushoverAPI) GetPushoverConfig(w http.ResponseWriter, r *http.Request
 
 	config, err := api.pushoverService.GetPushoverConfig(ctx, userID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get pushover config for user %s: %v", userID, err)
+		logger.Error("Failed to get pushover config for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to retrieve configuration"}`, nil)
 		return
 	}
@@ -137,7 +137,7 @@ func (api *PushoverAPI) SavePushoverConfig(w http.ResponseWriter, r *http.Reques
 	defer cancel()
 
 	if err := api.pushoverService.SavePushoverConfig(ctx, userID, &config); err != nil {
-		log.Printf("[ERROR] Failed to save pushover config for user %s: %v", userID, err)
+		logger.Error("Failed to save pushover config for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to save configuration"}`, nil)
 		return
 	}
@@ -172,7 +172,7 @@ func (api *PushoverAPI) ValidatePushoverCredentials(w http.ResponseWriter, r *ht
 
 	resp, err := api.pushoverService.ValidateCredentials(ctx, userID, req.UserKey, req.APIToken)
 	if err != nil {
-		log.Printf("[ERROR] Failed to validate pushover credentials for user %s: %v", userID, err)
+		logger.Error("Failed to validate pushover credentials for user %s: %v", userID, err)
 		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"success":false,"error":"%s"}`, err.Error()), nil)
 		return
 	}
@@ -208,7 +208,7 @@ func (api *PushoverAPI) SendTestNotification(w http.ResponseWriter, r *http.Requ
 
 	err := api.pushoverService.SendNotification(ctx, userID, msg)
 	if err != nil {
-		log.Printf("[ERROR] Failed to send test notification for user %s: %v", userID, err)
+		logger.Error("Failed to send test notification for user %s: %v", userID, err)
 		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"success":false,"error":"%s"}`, err.Error()), nil)
 		return
 	}
@@ -234,7 +234,7 @@ func (api *PushoverAPI) GetDecryptedKeys(w http.ResponseWriter, r *http.Request)
 
 	userKey, apiToken, err := api.pushoverService.GetDecryptedKeys(ctx, userID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get decrypted keys for user %s: %v", userID, err)
+		logger.Error("Failed to get decrypted keys for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to retrieve keys"}`, nil)
 		return
 	}
@@ -304,7 +304,7 @@ func (api *PushoverAPI) GetNotificationHistory(w http.ResponseWriter, r *http.Re
 	`, userID)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to get notification history for user %s: %v", userID, err)
+		logger.Error("Failed to get notification history for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to retrieve history"}`, nil)
 		return
 	}
@@ -363,7 +363,7 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 	// Parse request body
 	var emailSettings map[string]interface{}
 	if err := json.NewDecoder(r.Body).Decode(&emailSettings); err != nil {
-		log.Printf("[ERROR] Failed to parse email settings: %v", err)
+		logger.Error("Failed to parse email settings: %v", err)
 		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"Invalid request format"}`, nil)
 		return
 	}
@@ -371,7 +371,7 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 	// Convert to JSON for storage
 	emailSettingsJSON, err := json.Marshal(emailSettings)
 	if err != nil {
-		log.Printf("[ERROR] Failed to marshal email settings: %v", err)
+		logger.Error("Failed to marshal email settings: %v", err)
 		respondWithError(w, http.StatusBadRequest, `{"success":false,"error":"Invalid settings format"}`, nil)
 		return
 	}
@@ -388,7 +388,7 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 		ON CONFLICT (user_id) DO NOTHING
 	`, userID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to ensure user settings exist: %v", err)
+		logger.Error("Failed to ensure user settings exist: %v", err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Database error"}`, nil)
 		return
 	}
@@ -401,12 +401,12 @@ func (api *PushoverAPI) SaveEmailNotificationSettings(w http.ResponseWriter, r *
 	`, userID, emailSettingsJSON)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to save email settings for user %s: %v", userID, err)
+		logger.Error("Failed to save email settings for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, `{"success":false,"error":"Failed to save settings"}`, nil)
 		return
 	}
 
-	log.Printf("[INFO] Email notification settings saved for user %s", userID)
+	logger.Info("Email notification settings saved for user %s", userID)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{

@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 
@@ -64,7 +64,7 @@ func (g *Gateway) HandleSelfUpdateProfile(w http.ResponseWriter, r *http.Request
 		updated_at = CURRENT_TIMESTAMP WHERE id = $4`,
 		req.FirstName, req.LastName, req.Email, claims.UserID)
 	if err != nil {
-		log.Printf("[SelfService] Failed to update profile for %s: %v", claims.UserID, err)
+		logger.Info("[SelfService] Failed to update profile for %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update profile", nil)
 		return
 	}
@@ -372,7 +372,7 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 		if err == sql.ErrNoRows {
 			respondWithError(w, http.StatusNotFound, "Device not found or not owned by you", nil)
 		} else {
-			log.Printf("[SelfService] Config query failed: %v", err)
+			logger.Info("[SelfService] Config query failed: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to load config", nil)
 		}
 		return
@@ -383,7 +383,7 @@ func (g *Gateway) HandleSelfDeviceConfig(w http.ResponseWriter, r *http.Request)
 	if privateKeyEnc.Valid && privateKeyEnc.String != "" && g.agentKeyManager != nil {
 		decrypted, decErr := g.agentKeyManager.decryptKey(privateKeyEnc.String)
 		if decErr != nil {
-			log.Printf("[SelfService] Failed to decrypt private key for peer %d: %v", deviceID, decErr)
+			logger.Info("[SelfService] Failed to decrypt private key for peer %d: %v", deviceID, decErr)
 			respondWithError(w, http.StatusInternalServerError, "Config not available (key encrypted)", nil)
 			return
 		}

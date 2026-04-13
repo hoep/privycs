@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 )
 
@@ -84,7 +84,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 				telegram_enabled = $2, telegram_chat_id = $3, telegram_bot_token_encrypted = $4, telegram_notifications = $5`,
 			claims.UserID, req.Enabled, req.ChatID, tokenEnc, notifJSON)
 		if err != nil {
-			log.Printf("[Telegram] Save failed: %v", err)
+			logger.Info("[Telegram] Save failed: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to save config", nil)
 			return
 		}
@@ -96,7 +96,7 @@ func (g *Gateway) HandleSaveTelegramConfig(w http.ResponseWriter, r *http.Reques
 				telegram_enabled = $2, telegram_chat_id = $3, telegram_notifications = $4`,
 			claims.UserID, req.Enabled, req.ChatID, notifJSON)
 		if err != nil {
-			log.Printf("[Telegram] Save failed: %v", err)
+			logger.Info("[Telegram] Save failed: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to save config", nil)
 			return
 		}
@@ -225,7 +225,7 @@ func (g *Gateway) HandleSaveWebhookConfig(w http.ResponseWriter, r *http.Request
 			webhook_enabled = $2, webhook_url = $3, webhook_secret = COALESCE(NULLIF($4, ''), user_settings.webhook_secret), webhook_notifications = $5`,
 		claims.UserID, req.Enabled, req.URL, req.Secret, notifJSON)
 	if err != nil {
-		log.Printf("[Webhook] Save failed: %v", err)
+		logger.Info("[Webhook] Save failed: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to save config", nil)
 		return
 	}

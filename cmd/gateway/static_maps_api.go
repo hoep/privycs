@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 
@@ -19,7 +19,7 @@ func (g *Gateway) HandleWorldMapData(w http.ResponseWriter, r *http.Request) {
 	// Read world map GeoJSON file
 	data, err := os.ReadFile("static/maps/world.json")
 	if err != nil {
-		log.Printf("[ERROR] Failed to read world map data: %v", err)
+		logger.Error("Failed to read world map data: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to load map data", nil)
 		return
 	}
@@ -27,7 +27,7 @@ func (g *Gateway) HandleWorldMapData(w http.ResponseWriter, r *http.Request) {
 	// Validate JSON
 	var geoJSON interface{}
 	if err := json.Unmarshal(data, &geoJSON); err != nil {
-		log.Printf("[ERROR] Invalid world map JSON: %v", err)
+		logger.Error("Invalid world map JSON: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "invalid map data", nil)
 		return
 	}

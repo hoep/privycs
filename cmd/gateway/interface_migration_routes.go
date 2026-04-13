@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -36,5 +36,5 @@ func (g *Gateway) registerMigrationRoutes(router *mux.Router, authMiddleware *Au
 		authMiddleware.CORSMiddleware(
 			authMiddleware.RequireAdmin(g.HandleMigrationCancel))).Methods("DELETE", "OPTIONS")
 
-	log.Println("Interface migration API endpoints registered")
+	logger.Info("Interface migration API endpoints registered")
 }

@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -36,7 +36,7 @@ func (g *Gateway) HandleGetActivity(w http.ResponseWriter, r *http.Request) {
 	limit := parseActivityLimit(r.URL.Query().Get("limit"))
 	timeFilter := calculateActivityTimeFilter(timeRange)
 
-	log.Printf("[DEBUG] Activity API: range=%s, timeFilter=%s, limit=%d", timeRange, timeFilter, limit)
+	logger.Debug("Activity API: range=%s, timeFilter=%s, limit=%d", timeRange, timeFilter, limit)
 
 	events, err := g.queryActivityEvents(r.Context(), timeFilter, limit)
 	if err != nil {

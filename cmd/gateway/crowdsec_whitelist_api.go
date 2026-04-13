@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -33,7 +33,7 @@ func (g *Gateway) handleGetWhitelistEntries(w http.ResponseWriter, r *http.Reque
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
 	entries, err := repo.GetAllEntries(r.Context(), agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get whitelist entries for agent %s: %v", agentID, err)
+		logger.Error("Failed to get whitelist entries for agent %s: %v", agentID, err)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
 		g.respondJSON(w, map[string]interface{}{
@@ -95,12 +95,12 @@ func (g *Gateway) handleAddWhitelistEntry(w http.ResponseWriter, r *http.Request
 	// Store in database
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
 	if err := repo.CreateEntry(r.Context(), entry); err != nil {
-		log.Printf("[ERROR] Failed to create whitelist entry for agent %s: %v", agentID, err)
+		logger.Error("Failed to create whitelist entry for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create whitelist entry", nil)
 		return
 	}
 
-	log.Printf("[SUCCESS] Whitelist entry created for agent %s (IP/CIDR: %s)", agentID, req.CIDRNotation)
+	logger.Info("[SUCCESS] Whitelist entry created for agent %s (IP/CIDR: %s)", agentID, req.CIDRNotation)
 
 	// Broadcast update to frontend
 	g.broadcastWhitelistUpdate(agentID, "created", entry)
@@ -164,12 +164,12 @@ func (g *Gateway) handleUpdateWhitelistEntry(w http.ResponseWriter, r *http.Requ
 	}
 
 	if err := repo.UpdateEntry(r.Context(), entry); err != nil {
-		log.Printf("[ERROR] Failed to update whitelist entry %d for agent %s: %v", entryID, agentID, err)
+		logger.Error("Failed to update whitelist entry %d for agent %s: %v", entryID, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update whitelist entry", nil)
 		return
 	}
 
-	log.Printf("[SUCCESS] Whitelist entry updated for agent %s (ID: %d)", agentID, entryID)
+	logger.Info("[SUCCESS] Whitelist entry updated for agent %s (ID: %d)", agentID, entryID)
 
 	// Broadcast update to frontend
 	g.broadcastWhitelistUpdate(agentID, "updated", entry)
@@ -201,12 +201,12 @@ func (g *Gateway) handleDeleteWhitelistEntry(w http.ResponseWriter, r *http.Requ
 	// Delete from database
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
 	if err := repo.DeleteEntryByID(r.Context(), entryID, agentID); err != nil {
-		log.Printf("[ERROR] Failed to delete whitelist entry %d for agent %s: %v", entryID, agentID, err)
+		logger.Error("Failed to delete whitelist entry %d for agent %s: %v", entryID, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete whitelist entry", nil)
 		return
 	}
 
-	log.Printf("[SUCCESS] Whitelist entry deleted for agent %s (ID: %d)", agentID, entryID)
+	logger.Info("[SUCCESS] Whitelist entry deleted for agent %s (ID: %d)", agentID, entryID)
 
 	// Broadcast update to frontend
 	g.broadcastWhitelistUpdate(agentID, "deleted", nil)
@@ -251,25 +251,25 @@ func sendWhitelistSyncCommand(ctx context.Context, g *Gateway, agentID string) {
 	// NEW: System Agent Detection - handle local vs remote agents differently
 	if g.systemAgentManager != nil && g.systemAgentManager.IsLocalAgent(agentID) {
 		// LOCAL SYSTEM AGENT: Direct file operation (no WebSocket)
-		log.Printf("[WHITELIST] System agent detected (%s) - performing local file operation", agentID)
+		logger.Info("[WHITELIST] System agent detected (%s) - performing local file operation", agentID)
 
 		if err := g.systemAgentManager.HandleLocalConfig(agentID, "crowdsec_whitelist", nil); err != nil {
-			log.Printf("[ERROR] Failed to update local whitelist for system agent %s: %v", agentID, err)
+			logger.Error("Failed to update local whitelist for system agent %s: %v", agentID, err)
 			return
 		}
 
-		log.Printf("[WHITELIST] Local whitelist updated successfully for system agent %s", agentID)
+		logger.Info("[WHITELIST] Local whitelist updated successfully for system agent %s", agentID)
 		return
 	}
 
 	// REMOTE AGENT: WebSocket command (existing pattern)
-	log.Printf("[WHITELIST] Remote agent detected (%s) - sending WebSocket command", agentID)
+	logger.Info("[WHITELIST] Remote agent detected (%s) - sending WebSocket command", agentID)
 
 	// Get all active entries for this agent
 	repo := NewWhitelistRepository(g.dbManager.GetDB)
 	entries, err := repo.GetAllEntries(ctx, agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get whitelist entries for sync: %v", err)
+		logger.Error("Failed to get whitelist entries for sync: %v", err)
 		return
 	}
 
@@ -281,11 +281,11 @@ func sendWhitelistSyncCommand(ctx context.Context, g *Gateway, agentID string) {
 	})
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to send whitelist sync command to agent %s: %v", agentID, err)
+		logger.Error("Failed to send whitelist sync command to agent %s: %v", agentID, err)
 		return
 	}
 
-	log.Printf("[WHITELIST] Sync command sent to remote agent %s (%d entries)", agentID, len(entries))
+	logger.Info("[WHITELIST] Sync command sent to remote agent %s (%d entries)", agentID, len(entries))
 }
 
 // ============================================================================

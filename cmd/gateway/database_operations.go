@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -90,9 +90,9 @@ func NewDatabaseManager(connectionPool *ConnectionPoolManager) (*DatabaseManager
 
 	// Ensure server metrics table exists
 	if err := serverMetricsRepo.EnsureTableExists(context.Background()); err != nil {
-		log.Printf("WARNING: Failed to create server metrics table: %v", err)
+		logger.Warning("Failed to create server metrics table: %v", err)
 	} else {
-		log.Printf("SUCCESS: Server metrics table ready")
+		logger.Info("Server metrics table ready")
 	}
 
 	// Initialize modular components
@@ -179,7 +179,7 @@ func (dm *DatabaseManager) SetFragStatsCallback(callback func(agentID string, st
 func (dm *DatabaseManager) SetPeerStatusManager(psm *PeerStatusManager) {
 	if dm.metricsWriter != nil {
 		dm.metricsWriter.SetPeerStatusManager(psm)
-		log.Printf("[DatabaseManager] PeerStatusManager connected to metrics writer")
+		logger.Info("[DatabaseManager] PeerStatusManager connected to metrics writer")
 	}
 }
 
@@ -239,7 +239,7 @@ func (dm *DatabaseManager) GetAgentSummary() (*AgentSummary, error) {
 	vpnProviderStats, err := dm.GetVPNProviderPeerStats()
 	if err != nil {
 		// Log but don't fail - return summary with zero VPN provider stats
-		log.Printf("Warning: Failed to get VPN provider peer stats: %v", err)
+		logger.Warning("Failed to get VPN provider peer stats: %v", err)
 	} else {
 		summary.VPNProviderPeersConnected = vpnProviderStats.Connected
 		summary.VPNProviderPeersHealthy = vpnProviderStats.Healthy

@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"os/exec"
@@ -53,7 +53,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err != nil {
-		log.Printf("Error loading SSL configuration: %v", err)
+		logger.Info("Error loading SSL configuration: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to load SSL configuration", nil)
 		return
 	}
@@ -61,7 +61,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	// Extract API token from DNS credentials
 	var dnsCredentials map[string]string
 	if err := json.Unmarshal(config.DNSCredentials, &dnsCredentials); err != nil {
-		log.Printf("Error parsing DNS credentials: %v", err)
+		logger.Info("Error parsing DNS credentials: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Invalid DNS credentials format", nil)
 		return
 	}
@@ -123,7 +123,7 @@ func (h *SSLAPIHandler) GenerateCertificate(w http.ResponseWriter, r *http.Reque
 	// Execute certificate generation
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("Certificate generation failed: %v\nOutput: %s", err, string(output))
+		logger.Info("Certificate generation failed: %v\nOutput: %s", err, string(output))
 		h.logDeployment(domain, "generation", "failed", "error", fmt.Sprintf("Certbot failed: %v", err), 100)
 
 		w.Header().Set("Content-Type", "application/json")
@@ -341,6 +341,6 @@ func (h *SSLAPIHandler) ExportCertificate(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "application/x-pem-file")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s.crt", domain))
 	if _, err := w.Write(certData); err != nil {
-		log.Printf("Warning: Failed to write certificate data: %v", err)
+		logger.Warning("Failed to write certificate data: %v", err)
 	}
 }

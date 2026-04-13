@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 )
@@ -134,7 +134,7 @@ func (s *UserManagementService) GetUsers(ctx context.Context, params UserQueryPa
 			&user.PasskeysEnabled, &user.OAuthEnabled, &user.SessionCount, &user.IsOnline,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan user row: %v", err)
+			logger.Error("Failed to scan user row: %v", err)
 			continue
 		}
 
@@ -153,7 +153,7 @@ func (s *UserManagementService) GetUsers(ctx context.Context, params UserQueryPa
 	for i := range users {
 		oauthProviders, err := s.loadOAuthProvidersForUser(ctx, users[i].ID)
 		if err != nil {
-			log.Printf("ERROR: Failed to load OAuth providers for user %s: %v", users[i].ID, err)
+			logger.Error("Failed to load OAuth providers for user %s: %v", users[i].ID, err)
 			users[i].OAuthProviders = []OAuthProviderInfo{}
 		} else {
 			users[i].OAuthProviders = oauthProviders
@@ -163,7 +163,7 @@ func (s *UserManagementService) GetUsers(ctx context.Context, params UserQueryPa
 	// Get total count
 	totalCount, err := s.getUsersCount(ctx, params.SearchTerm, params.RoleFilter)
 	if err != nil {
-		log.Printf("ERROR: Failed to get user count: %v", err)
+		logger.Error("Failed to get user count: %v", err)
 		totalCount = len(users)
 	}
 
@@ -223,13 +223,13 @@ func (s *UserManagementService) GetUserStats(ctx context.Context) (*UserStatsRes
 	// Total users
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&stats.TotalUsers)
 	if err != nil {
-		log.Printf("ERROR: Failed to get total users: %v", err)
+		logger.Error("Failed to get total users: %v", err)
 	}
 
 	// Active users
 	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE is_active = true`).Scan(&stats.ActiveUsers)
 	if err != nil {
-		log.Printf("ERROR: Failed to get active users: %v", err)
+		logger.Error("Failed to get active users: %v", err)
 	}
 
 	// Online users (have active sessions OR recent login activity within 72 hours)
@@ -244,7 +244,7 @@ func (s *UserManagementService) GetUserStats(ctx context.Context) (*UserStatsRes
 		) as online_user_ids
 	`).Scan(&stats.OnlineUsers)
 	if err != nil {
-		log.Printf("ERROR: Failed to get online users: %v", err)
+		logger.Error("Failed to get online users: %v", err)
 	}
 
 	// Users by role
@@ -267,25 +267,25 @@ func (s *UserManagementService) GetUserStats(ctx context.Context) (*UserStatsRes
 	// MFA enabled users
 	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE mfa_enabled = true`).Scan(&stats.MFAEnabledUsers)
 	if err != nil {
-		log.Printf("ERROR: Failed to get MFA users: %v", err)
+		logger.Error("Failed to get MFA users: %v", err)
 	}
 
 	// Users with passkeys
 	err = s.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT user_id) FROM user_passkeys`).Scan(&stats.PasskeyUsers)
 	if err != nil {
-		log.Printf("ERROR: Failed to get passkey users: %v", err)
+		logger.Error("Failed to get passkey users: %v", err)
 	}
 
 	// Recent signups (last 7 days)
 	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE created_at > NOW() - INTERVAL '7 days'`).Scan(&stats.RecentSignups)
 	if err != nil {
-		log.Printf("ERROR: Failed to get recent signups: %v", err)
+		logger.Error("Failed to get recent signups: %v", err)
 	}
 
 	// Unverified users
 	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE is_verified = false`).Scan(&stats.UnverifiedUsers)
 	if err != nil {
-		log.Printf("ERROR: Failed to get unverified users: %v", err)
+		logger.Error("Failed to get unverified users: %v", err)
 	}
 
 	return stats, nil
@@ -347,7 +347,7 @@ func (s *UserManagementService) loadOAuthProvidersForUser(ctx context.Context, u
 
 		err := rows.Scan(&provider.Name, &provider.ProviderType, &iconURL, &linkedAt)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan OAuth provider row: %v", err)
+			logger.Error("Failed to scan OAuth provider row: %v", err)
 			continue
 		}
 

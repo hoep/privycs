@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -54,9 +54,9 @@ func (g *Gateway) startBackgroundServices() {
 	if g.systemAgentManager != nil {
 		go func() {
 			if err := g.systemAgentManager.InitializeSystemAgent(); err != nil {
-				log.Printf("[Gateway] Warning: System agent initialization failed: %v", err)
+				logger.Info("[Gateway] Warning: System agent initialization failed: %v", err)
 			} else {
-				log.Printf("[Gateway] System agent initialization completed")
+				logger.Info("[Gateway] System agent initialization completed")
 			}
 		}()
 	}
@@ -67,9 +67,9 @@ func (g *Gateway) startBackgroundServices() {
 	// Apply gateway local routing on startup
 	go func() {
 		if err := g.applyGatewayRouting("gateway"); err != nil {
-			log.Printf("[Gateway] Failed to apply local routes on startup: %v", err)
+			logger.Info("[Gateway] Failed to apply local routes on startup: %v", err)
 		} else {
-			log.Printf("[Gateway] Successfully applied local routes on startup")
+			logger.Info("[Gateway] Successfully applied local routes on startup")
 		}
 	}()
 
@@ -110,18 +110,18 @@ func (g *Gateway) startBackgroundServices() {
 		defer cancel()
 		cfg, err := g.GetNATTraversalConfig(ctx)
 		if err != nil {
-			log.Printf("[Gateway] Failed to load NAT traversal config: %v", err)
+			logger.Info("[Gateway] Failed to load NAT traversal config: %v", err)
 			return
 		}
 		if cfg.STUNEnabled || cfg.TURNEnabled {
 			credSvc := NewNATTraversalCredentialService(g)
 			server := NewNATTraversalServer(*cfg, credSvc)
 			if err := server.Start(); err != nil {
-				log.Printf("[Gateway] Failed to start NAT traversal server: %v", err)
+				logger.Info("[Gateway] Failed to start NAT traversal server: %v", err)
 				return
 			}
 			g.natTraversalServer = server
-			log.Printf("[Gateway] NAT traversal STUN/TURN server started")
+			logger.Info("[Gateway] NAT traversal STUN/TURN server started")
 		}
 	}()
 
@@ -133,9 +133,9 @@ func (g *Gateway) startBackgroundServices() {
 		time.Sleep(30 * time.Second)
 		triggered, err := g.TriggerMissingOpenVPNRouting()
 		if err != nil {
-			log.Printf("[Gateway] Failed to trigger missing OpenVPN routing: %v", err)
+			logger.Info("[Gateway] Failed to trigger missing OpenVPN routing: %v", err)
 		} else if triggered > 0 {
-			log.Printf("[Gateway] Triggered routing for %d already-connected OpenVPN client(s)", triggered)
+			logger.Info("[Gateway] Triggered routing for %d already-connected OpenVPN client(s)", triggered)
 		}
 
 		// Also repair clients that have routing rules but empty kernel tables
@@ -143,9 +143,9 @@ func (g *Gateway) startBackgroundServices() {
 		time.Sleep(10 * time.Second)
 		repaired, err := g.RepairEmptyOpenVPNRoutingTables()
 		if err != nil {
-			log.Printf("[Gateway] Failed to repair empty OpenVPN routing tables: %v", err)
+			logger.Info("[Gateway] Failed to repair empty OpenVPN routing tables: %v", err)
 		} else if repaired > 0 {
-			log.Printf("[Gateway] Repaired routing for %d OpenVPN client(s) with empty tables", repaired)
+			logger.Info("[Gateway] Repaired routing for %d OpenVPN client(s) with empty tables", repaired)
 		}
 	}()
 }
@@ -176,14 +176,14 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 		wgIntegration := NewWireGuardIntegration(g.vpnPeersRepo, g.networkAccessRepo, g.firewallService)
 		wgAPIHandler := NewWireGuardAPIHandler(wgIntegration, g.vpnPeersRepo)
 		wgAPIHandler.RegisterWireGuardRoutes(router, authMiddleware)
-		log.Println("WireGuard API routes registered (authenticated)")
+		logger.Info("WireGuard API routes registered (authenticated)")
 	}
 
 	// Firewall API routes (per-user sync, rules, test, status, clear - admin only)
 	if g.firewallService != nil && g.firewallCacheRepo != nil {
 		fwAPIHandler := NewFirewallAPIHandler(g.firewallService, g.firewallCacheRepo)
 		fwAPIHandler.RegisterFirewallRoutes(router, authMiddleware)
-		log.Println("Firewall API routes registered (authenticated)")
+		logger.Info("Firewall API routes registered (authenticated)")
 	}
 
 	g.RegisterAnalyticsRoutes(router)
@@ -253,31 +253,31 @@ func (g *Gateway) registerAllRoutes(router *mux.Router, authMiddleware *AuthMidd
 	if g.webAccessRepo != nil {
 		proxyHandler := NewWebAccessProxyHandler(g, g.webAccessRepo)
 		router.PathPrefix("/").Handler(proxyHandler)
-		log.Println("Web Access reverse proxy handler registered (catch-all)")
+		logger.Info("Web Access reverse proxy handler registered (catch-all)")
 	}
 }
 
 // logRegisteredEndpoints logs all registered API endpoint groups
 func logRegisteredEndpoints() {
-	log.Println("Configuration API endpoints registered")
-	log.Println("CrowdSec API endpoints registered")
-	log.Println("Whitelist API endpoints registered")
-	log.Println("Geolocation API endpoints registered")
-	log.Println("Suricata IDS/IPS API endpoints registered")
-	log.Println("Threat Taxonomy API endpoints registered")
-	log.Println("Routing Architecture API endpoints registered")
-	log.Println("Network Access Control API endpoints registered")
-	log.Println("Security Metrics API endpoints registered")
-	log.Println("Analytics API endpoints registered (Network & VPN)")
-	log.Println("Command Tracking API endpoints registered (Enterprise C&C)")
-	log.Println("Overlay Provider API endpoints registered (Multi-Hop VPN)")
-	log.Println("Overlay Client Routing API endpoints registered (Policy-Based Routing)")
-	log.Println("OpenVPN API endpoints registered (37 endpoints - Interface/Client/PKI/Analytics)")
-	log.Println("Active Shields API endpoints registered (Overlay Client Visualization)")
-	log.Println("Shield-Provider Link API endpoints registered (Universal Shield-to-Provider Routing)")
-	log.Println("Unified Routing API endpoints registered (Cross-Protocol Routing)")
-	log.Println("Unified VPN API endpoints registered (Protocol-agnostic Interface/Connection Management)")
-	log.Println("IPSec/IKEv2 API endpoints registered (34 endpoints - Interface/Connection/Overlay/PKI)")
-	log.Println("VPN Software API endpoints registered (Install/Enable WireGuard, OpenVPN, strongSwan)")
-	log.Println("Web Access API endpoints registered (Browser-based Reverse Proxy)")
+	logger.Info("Configuration API endpoints registered")
+	logger.Info("CrowdSec API endpoints registered")
+	logger.Info("Whitelist API endpoints registered")
+	logger.Info("Geolocation API endpoints registered")
+	logger.Info("Suricata IDS/IPS API endpoints registered")
+	logger.Info("Threat Taxonomy API endpoints registered")
+	logger.Info("Routing Architecture API endpoints registered")
+	logger.Info("Network Access Control API endpoints registered")
+	logger.Info("Security Metrics API endpoints registered")
+	logger.Info("Analytics API endpoints registered (Network & VPN)")
+	logger.Info("Command Tracking API endpoints registered (Enterprise C&C)")
+	logger.Info("Overlay Provider API endpoints registered (Multi-Hop VPN)")
+	logger.Info("Overlay Client Routing API endpoints registered (Policy-Based Routing)")
+	logger.Info("OpenVPN API endpoints registered (37 endpoints - Interface/Client/PKI/Analytics)")
+	logger.Info("Active Shields API endpoints registered (Overlay Client Visualization)")
+	logger.Info("Shield-Provider Link API endpoints registered (Universal Shield-to-Provider Routing)")
+	logger.Info("Unified Routing API endpoints registered (Cross-Protocol Routing)")
+	logger.Info("Unified VPN API endpoints registered (Protocol-agnostic Interface/Connection Management)")
+	logger.Info("IPSec/IKEv2 API endpoints registered (34 endpoints - Interface/Connection/Overlay/PKI)")
+	logger.Info("VPN Software API endpoints registered (Install/Enable WireGuard, OpenVPN, strongSwan)")
+	logger.Info("Web Access API endpoints registered (Browser-based Reverse Proxy)")
 }

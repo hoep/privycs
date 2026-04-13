@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -125,7 +125,7 @@ func (r *LogRotationRepository) CreateLogRotationConfig(ctx context.Context, age
 		return fmt.Errorf("failed to create log rotation config: %w", err)
 	}
 
-	log.Printf("[INFO] Log rotation config created for agent %s by %s", agentID, createdBy)
+	logger.Info("Log rotation config created for agent %s by %s", agentID, createdBy)
 	return nil
 }
 
@@ -179,7 +179,7 @@ func (r *LogRotationRepository) UpdateLogRotationConfig(ctx context.Context, age
 		return 0, fmt.Errorf("log rotation config not found for agent: %s", agentID)
 	}
 
-	log.Printf("[INFO] Log rotation config updated for agent %s (version %d) by %s", agentID, newVersion, updatedBy)
+	logger.Info("Log rotation config updated for agent %s (version %d) by %s", agentID, newVersion, updatedBy)
 	return newVersion, nil
 }
 
@@ -197,7 +197,7 @@ func (r *LogRotationRepository) DeleteLogRotationConfig(ctx context.Context, age
 		return fmt.Errorf("log rotation config not found for agent: %s", agentID)
 	}
 
-	log.Printf("[INFO] Log rotation config deleted for agent %s", agentID)
+	logger.Info("Log rotation config deleted for agent %s", agentID)
 	return nil
 }
 
@@ -226,7 +226,7 @@ func (r *LogRotationRepository) MarkConfigApplied(ctx context.Context, agentID s
 		return fmt.Errorf("failed to mark config as applied: %w", err)
 	}
 
-	log.Printf("[INFO] Log rotation config marked as applied for agent %s", agentID)
+	logger.Info("Log rotation config marked as applied for agent %s", agentID)
 	return nil
 }
 
@@ -245,7 +245,7 @@ func (r *LogRotationRepository) MarkConfigFailed(ctx context.Context, agentID st
 		return fmt.Errorf("failed to mark config as failed: %w", err)
 	}
 
-	log.Printf("[WARN] Log rotation config marked as failed for agent %s: %s", agentID, errorMsg)
+	logger.Warning("Log rotation config marked as failed for agent %s: %s", agentID, errorMsg)
 	return nil
 }
 
@@ -278,7 +278,7 @@ func (r *LogRotationRepository) ListAllLogRotationConfigs(ctx context.Context) (
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("[WARN] Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -311,7 +311,7 @@ func (r *LogRotationRepository) ListAllLogRotationConfigs(ctx context.Context) (
 
 		if desiredJSON.Valid {
 			if err := json.Unmarshal([]byte(desiredJSON.String), &cfg.Config); err != nil {
-				log.Printf("[WARN] Failed to unmarshal desired state for %s: %v", cfg.AgentID, err)
+				logger.Warning("Failed to unmarshal desired state for %s: %v", cfg.AgentID, err)
 			}
 		}
 
@@ -341,7 +341,7 @@ func (r *LogRotationRepository) GetPendingLogRotationConfigs(ctx context.Context
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("[WARN] Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

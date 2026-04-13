@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
@@ -82,7 +82,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), query, args...)
 	if err != nil {
-		log.Printf("ERROR: Failed to query interfaces: %v", err)
+		logger.Error("Failed to query interfaces: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces", nil)
 		return
 	}
@@ -114,7 +114,7 @@ func (g *Gateway) HandleGetInterfaces(w http.ResponseWriter, r *http.Request) {
 			&iface.PeerCount, &iface.ConnectedPeers,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan interface row %d: %v", rowCount, err)
+			logger.Error("Failed to scan interface row %d: %v", rowCount, err)
 			continue
 		}
 
@@ -260,7 +260,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query interface %s: %v", interfaceID, err)
+		logger.Error("Failed to query interface %s: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, fmt.Sprintf("Failed to retrieve interface: %v", err), nil)
 		return
 	}
@@ -321,7 +321,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 
 	peerRows, err := g.dbManager.GetDB().QueryContext(r.Context(), peersQuery, interfaceID, iface.AgentID, iface.InterfaceName)
 	if err != nil {
-		log.Printf("ERROR: Failed to query peers: %v", err)
+		logger.Error("Failed to query peers: %v", err)
 	} else {
 		defer func() {
 			if err := peerRows.Close(); err != nil {
@@ -341,7 +341,7 @@ func (g *Gateway) HandleGetInterface(w http.ResponseWriter, r *http.Request) {
 				&peer.IsConnected, &peer.LatencyMs,
 			)
 			if err != nil {
-				log.Printf("ERROR: Failed to scan peer: %v", err)
+				logger.Error("Failed to scan peer: %v", err)
 				continue
 			}
 
@@ -388,7 +388,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// Log incoming request for debugging
-	log.Printf("INFO: CreateInterface request: agent=%s, name=%s, role=%s, mode=%s, addresses=%v, dns=%v",
+	logger.Info("CreateInterface request: agent=%s, name=%s, role=%s, mode=%s, addresses=%v, dns=%v",
 		req.AgentID, req.InterfaceName, req.InterfaceRole, req.InterfaceMode, req.Address, req.DNS)
 
 	// Validate required fields
@@ -404,7 +404,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 
 	// Validate Role+Mode combination (NEW: v0.7.1.2 compliance)
 	if statusCode, errMsg := validateRoleModeCombination(req); statusCode != 0 {
-		log.Printf("ERROR: Role+Mode validation failed: %s", errMsg)
+		logger.Error("Role+Mode validation failed: %s", errMsg)
 		respondWithError(w, statusCode, errMsg, nil)
 		return
 	}
@@ -418,25 +418,25 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	if req.PrivateKey == "" {
 		privateKey, err := generateWireGuardPrivateKey()
 		if err != nil {
-			log.Printf("ERROR: Failed to generate private key: %v", err)
+			logger.Error("Failed to generate private key: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to generate private key", nil)
 			return
 		}
 		publicKey, err := deriveWireGuardPublicKey(privateKey)
 		if err != nil {
-			log.Printf("ERROR: Failed to derive public key: %v", err)
+			logger.Error("Failed to derive public key: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to derive public key", nil)
 			return
 		}
 		req.PrivateKey = privateKey
 		req.PublicKey = publicKey
-		log.Printf("INFO: Generated new keypair for interface %s", req.InterfaceName)
+		logger.Info("Generated new keypair for interface %s", req.InterfaceName)
 	}
 
 	// Build WireGuard config content with Role+Mode awareness
 	configContent, err := g.buildWireGuardConfigWithRoleMode(r.Context(), req)
 	if err != nil {
-		log.Printf("ERROR: Failed to build WireGuard config: %v", err)
+		logger.Error("Failed to build WireGuard config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate interface configuration", err)
 		return
 	}
@@ -470,7 +470,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 
 		response, err := g.sendCommandWithTimeout(agent, commandMsg, 30*time.Second)
 		if err != nil {
-			log.Printf("ERROR: Failed to send command to agent: %v", err)
+			logger.Error("Failed to send command to agent: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", err)
 			return
 		}
@@ -478,16 +478,16 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		success, _ := response.Data["success"].(bool)
 		if !success {
 			errorMsg, _ := response.Data["error"].(string)
-			log.Printf("ERROR: Agent command failed: %s", errorMsg)
+			logger.Error("Agent command failed: %s", errorMsg)
 			respondWithError(w, http.StatusInternalServerError, "Agent failed to create interface: "+errorMsg, nil)
 			return
 		}
 	} else {
-		log.Printf("INFO: Overlay provider interface %s on %s — skipping wg-quick (DB-only, namespaces via overlay_config_sync)", req.InterfaceName, req.AgentID)
+		logger.Info("Overlay provider interface %s on %s — skipping wg-quick (DB-only, namespaces via overlay_config_sync)", req.InterfaceName, req.AgentID)
 	}
 
 	// SUCCESS - Now store in database
-	log.Printf("SUCCESS: Agent %s created interface %s, storing in database", req.AgentID, req.InterfaceName)
+	logger.Info("Agent %s created interface %s, storing in database", req.AgentID, req.InterfaceName)
 
 	// Log system activity event for interface creation
 	userEmail := r.Context().Value("user_email")
@@ -522,9 +522,9 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		Status:        "active",
 	}
 	if _, err := g.dbManager.UpsertWireGuardInterface(wgInterface); err != nil {
-		log.Printf("WARN: Failed to store interface in database: %v (agent creation succeeded, sync will retry)", err)
+		logger.Warning("Failed to store interface in database: %v (agent creation succeeded, sync will retry)", err)
 	} else {
-		log.Printf("SUCCESS: Interface %s stored in database with role=%s, mode=%s", req.InterfaceName, req.InterfaceRole, req.InterfaceMode)
+		logger.Info("Interface %s stored in database with role=%s, mode=%s", req.InterfaceName, req.InterfaceRole, req.InterfaceMode)
 		// Set autostart=true for all new interfaces
 		g.dbManager.GetDB().ExecContext(r.Context(), `UPDATE wireguard_interfaces SET autostart = true WHERE agent_id = $1 AND interface_name = $2`, req.AgentID, req.InterfaceName)
 	}
@@ -554,12 +554,12 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 				`, providerID, routingPolicy, agentID, interfaceName).Scan(&interfaceID, &clientSubnet)
 
 				if err != nil {
-					log.Printf("WARN: Failed to update overlay fields for %s (attempt %d): %v", interfaceName, i+1, err)
+					logger.Warning("Failed to update overlay fields for %s (attempt %d): %v", interfaceName, i+1, err)
 					continue
 				}
 
 				if interfaceID > 0 {
-					log.Printf("SUCCESS: Updated overlay fields for interface %s (id=%d, provider_id=%d, policy=%s)", interfaceName, interfaceID, *providerID, routingPolicy)
+					logger.Info("Updated overlay fields for interface %s (id=%d, provider_id=%d, policy=%s)", interfaceName, interfaceID, *providerID, routingPolicy)
 
 					// Create Shield-Provider Link
 					linkConfig := ShieldInterfaceConfig{
@@ -574,9 +574,9 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 					}
 
 					if err := g.AutoCreateShieldProviderLink(r.Context(), linkConfig); err != nil {
-						log.Printf("WARN: Failed to auto-create Shield-Provider Link for WireGuard %s: %v", interfaceName, err)
+						logger.Warning("Failed to auto-create Shield-Provider Link for WireGuard %s: %v", interfaceName, err)
 					} else {
-						log.Printf("INFO: Auto-created Shield-Provider Link for WireGuard overlay_clients %s -> provider %d", interfaceName, *providerID)
+						logger.Info("Auto-created Shield-Provider Link for WireGuard overlay_clients %s -> provider %d", interfaceName, *providerID)
 					}
 					break
 				}

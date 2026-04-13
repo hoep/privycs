@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 
@@ -31,7 +31,7 @@ func (g *Gateway) HandleGetOpenVPNHooks(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", interfaceID, err)
+		logger.Error("Failed to get interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -84,7 +84,7 @@ func (g *Gateway) HandleUpdateOpenVPNHook(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", interfaceID, err)
+		logger.Error("Failed to get interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -113,7 +113,7 @@ func (g *Gateway) HandleOpenVPNAuthHook(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&authReq); err != nil {
-		log.Printf("ERROR: Invalid auth hook request: %v", err)
+		logger.Error("Invalid auth hook request: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
@@ -126,7 +126,7 @@ func (g *Gateway) HandleOpenVPNAuthHook(w http.ResponseWriter, r *http.Request) 
 	interfaceRepo := NewOpenVPNInterfacesRepository(g.dbManager.GetDB())
 	iface, err := interfaceRepo.GetByName(r.Context(), authReq.AgentID, authReq.InterfaceName)
 	if err != nil {
-		log.Printf("WARN: OpenVPN interface not found: %s on agent %s", authReq.InterfaceName, authReq.AgentID)
+		logger.Warning("OpenVPN interface not found: %s on agent %s", authReq.InterfaceName, authReq.AgentID)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"authenticated": false,
@@ -136,7 +136,7 @@ func (g *Gateway) HandleOpenVPNAuthHook(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if iface.AuthType != "user-pass" && iface.AuthType != "cert-user-pass" {
-		log.Printf("WARN: Auth hook called for interface %s but auth type is %s", authReq.InterfaceName, iface.AuthType)
+		logger.Warning("Auth hook called for interface %s but auth type is %s", authReq.InterfaceName, iface.AuthType)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"authenticated": false,
@@ -148,7 +148,7 @@ func (g *Gateway) HandleOpenVPNAuthHook(w http.ResponseWriter, r *http.Request) 
 	clientRepo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
 	client, err := clientRepo.GetByName(r.Context(), iface.ID, authReq.Username)
 	if err != nil {
-		log.Printf("WARN: OpenVPN client not found: %s on interface %d", authReq.Username, iface.ID)
+		logger.Warning("OpenVPN client not found: %s on interface %d", authReq.Username, iface.ID)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"authenticated": false,
@@ -158,7 +158,7 @@ func (g *Gateway) HandleOpenVPNAuthHook(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if client.CertificateRevoked {
-		log.Printf("WARN: Authentication attempt for revoked client: %s", authReq.Username)
+		logger.Warning("Authentication attempt for revoked client: %s", authReq.Username)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"authenticated": false,
@@ -171,7 +171,7 @@ func (g *Gateway) HandleOpenVPNAuthHook(w http.ResponseWriter, r *http.Request) 
 	// For now, accept any password for demonstration
 	authenticated := true
 
-	log.Printf("INFO: OpenVPN auth: user=%s, interface=%s, ip=%s, result=%v",
+	logger.Info("OpenVPN auth: user=%s, interface=%s, ip=%s, result=%v",
 		authReq.Username, authReq.InterfaceName, authReq.ClientIP, authenticated)
 
 	w.Header().Set("Content-Type", "application/json")

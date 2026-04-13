@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -68,7 +68,7 @@ func (g *Gateway) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 	// Generate API key
 	plaintext, prefix, keyHash, err := generateAPIKey()
 	if err != nil {
-		log.Printf("[APIKeys] Failed to generate API key: %v", err)
+		logger.Info("[APIKeys] Failed to generate API key: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate API key", nil)
 		return
 	}
@@ -77,12 +77,12 @@ func (g *Gateway) HandleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 	db := g.connectionPool.GetDB()
 	apiKey, err := createAPIKey(r.Context(), db, claims.UserID, req.Name, prefix, keyHash, req.Scopes, expiresAt)
 	if err != nil {
-		log.Printf("[APIKeys] Failed to create API key for user %s: %v", claims.UserID, err)
+		logger.Info("[APIKeys] Failed to create API key for user %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create API key", nil)
 		return
 	}
 
-	log.Printf("[APIKeys] API key created: id=%s prefix=%s user=%s name=%s", apiKey.ID, prefix, claims.UserID, req.Name)
+	logger.Info("[APIKeys] API key created: id=%s prefix=%s user=%s name=%s", apiKey.ID, prefix, claims.UserID, req.Name)
 
 	// Return response with full key (only time the full key is shown)
 	response := APIKeyCreateResponse{
@@ -118,7 +118,7 @@ func (g *Gateway) HandleListAPIKeys(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Printf("[APIKeys] Failed to list API keys for user %s: %v", claims.UserID, err)
+		logger.Info("[APIKeys] Failed to list API keys for user %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list API keys", nil)
 		return
 	}
@@ -152,12 +152,12 @@ func (g *Gateway) HandleRevokeAPIKey(w http.ResponseWriter, r *http.Request) {
 	isAdmin := claims.Role == "admin"
 
 	if err := revokeAPIKey(r.Context(), db, keyID, claims.UserID, isAdmin); err != nil {
-		log.Printf("[APIKeys] Failed to revoke API key %s for user %s: %v", keyID, claims.UserID, err)
+		logger.Info("[APIKeys] Failed to revoke API key %s for user %s: %v", keyID, claims.UserID, err)
 		respondWithError(w, http.StatusNotFound, "API key not found or already revoked", nil)
 		return
 	}
 
-	log.Printf("[APIKeys] API key revoked: id=%s by user=%s", keyID, claims.UserID)
+	logger.Info("[APIKeys] API key revoked: id=%s by user=%s", keyID, claims.UserID)
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

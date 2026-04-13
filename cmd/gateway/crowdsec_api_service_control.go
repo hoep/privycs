@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -22,7 +22,7 @@ func (g *Gateway) handleCrowdSecServiceStart(w http.ResponseWriter, r *http.Requ
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	log.Printf("INFO: Received request to start CrowdSec service for agent %s", agentID)
+	logger.Info("Received request to start CrowdSec service for agent %s", agentID)
 
 	// Send command to agent via WebSocket
 	success, message := g.sendCrowdSecServiceCommand(agentID, "start")
@@ -39,7 +39,7 @@ func (g *Gateway) handleCrowdSecServiceStop(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	log.Printf("INFO: Received request to stop CrowdSec service for agent %s", agentID)
+	logger.Info("Received request to stop CrowdSec service for agent %s", agentID)
 
 	// Send command to agent via WebSocket
 	success, message := g.sendCrowdSecServiceCommand(agentID, "stop")
@@ -56,7 +56,7 @@ func (g *Gateway) handleCrowdSecServiceRestart(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	log.Printf("INFO: Received request to restart CrowdSec service for agent %s", agentID)
+	logger.Info("Received request to restart CrowdSec service for agent %s", agentID)
 
 	// Send command to agent via WebSocket
 	success, message := g.sendCrowdSecServiceCommand(agentID, "restart")
@@ -73,7 +73,7 @@ func (g *Gateway) handleCrowdSecServiceEnable(w http.ResponseWriter, r *http.Req
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	log.Printf("INFO: Received request to enable CrowdSec service for agent %s", agentID)
+	logger.Info("Received request to enable CrowdSec service for agent %s", agentID)
 
 	// Send command to agent via WebSocket
 	success, message := g.sendCrowdSecServiceCommand(agentID, "enable")
@@ -90,7 +90,7 @@ func (g *Gateway) handleCrowdSecServiceDisable(w http.ResponseWriter, r *http.Re
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	log.Printf("INFO: Received request to disable CrowdSec service for agent %s", agentID)
+	logger.Info("Received request to disable CrowdSec service for agent %s", agentID)
 
 	// Send command to agent via WebSocket
 	success, message := g.sendCrowdSecServiceCommand(agentID, "disable")
@@ -113,12 +113,12 @@ func (g *Gateway) handleCrowdSecDeploy(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	agentID := vars["agent_id"]
 
-	log.Printf("INFO: Received request to deploy CrowdSec on agent %s", agentID)
+	logger.Info("Received request to deploy CrowdSec on agent %s", agentID)
 
 	// Parse request body
 	req, err := g.parseCrowdSecDeployRequest(r)
 	if err != nil {
-		log.Printf("ERROR: Failed to parse deploy request: %v", err)
+		logger.Error("Failed to parse deploy request: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
@@ -136,7 +136,7 @@ func (g *Gateway) handleCrowdSecDeploy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("INFO: Sent CrowdSec deploy command to agent %s (configure_ipset=%v, start_service=%v)",
+	logger.Info("Sent CrowdSec deploy command to agent %s (configure_ipset=%v, start_service=%v)",
 		agentID, req.ConfigureIPSet, req.StartService)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -165,7 +165,7 @@ func (g *Gateway) lookupAgent(agentID string) (*AgentConnection, bool) {
 
 // respondAgentNotFound sends a 404 response when agent is not found
 func (g *Gateway) respondAgentNotFound(w http.ResponseWriter, agentID string) {
-	log.Printf("ERROR: Agent %s not connected", agentID)
+	logger.Error("Agent %s not connected", agentID)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusNotFound)
 	g.respondJSON(w, map[string]interface{}{
@@ -176,7 +176,7 @@ func (g *Gateway) respondAgentNotFound(w http.ResponseWriter, agentID string) {
 
 // respondDeployCommandFailed sends a 500 response when deploy command fails
 func (g *Gateway) respondDeployCommandFailed(w http.ResponseWriter, agentID string, err error) {
-	log.Printf("ERROR: Failed to send CrowdSec deploy command to agent %s: %v", agentID, err)
+	logger.Error("Failed to send CrowdSec deploy command to agent %s: %v", agentID, err)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusInternalServerError)
 	g.respondJSON(w, map[string]interface{}{
@@ -211,7 +211,7 @@ func (g *Gateway) sendCrowdSecServiceCommand(agentID string, action string) (boo
 	g.agentsMutex.RUnlock()
 
 	if !exists {
-		log.Printf("ERROR: Agent %s not connected", agentID)
+		logger.Error("Agent %s not connected", agentID)
 		return false, "Agent not connected"
 	}
 
@@ -225,10 +225,10 @@ func (g *Gateway) sendCrowdSecServiceCommand(agentID string, action string) (boo
 	}
 
 	if err := agent.SendMessage(message); err != nil {
-		log.Printf("ERROR: Failed to send CrowdSec service command to agent %s: %v", agentID, err)
+		logger.Error("Failed to send CrowdSec service command to agent %s: %v", agentID, err)
 		return false, fmt.Sprintf("Failed to send command: %v", err)
 	}
 
-	log.Printf("INFO: Sent CrowdSec service %s command to agent %s", action, agentID)
+	logger.Info("Sent CrowdSec service %s command to agent %s", action, agentID)
 	return true, fmt.Sprintf("CrowdSec service %s command sent successfully", action)
 }

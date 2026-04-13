@@ -3,8 +3,8 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"io/ioutil"
-	"log"
 	"os"
 	"time"
 )
@@ -62,7 +62,7 @@ func (cm *ConfigManager) LoadDatabaseConfig() (DatabaseConfig, error) {
 
 // SaveDatabasePassword saves database password reliably to privycs.json
 func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
-	log.Printf("INFO: Starting reliable save of database password")
+	logger.Info("Starting reliable save of database password")
 
 	// Step 1: Read current complete privycs.json structure
 	configData, err := ioutil.ReadFile(cm.configPath)
@@ -79,16 +79,16 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 	// Step 3: Create backup of current file
 	backupPath := fmt.Sprintf("%s.backup.%s", cm.configPath, time.Now().Format("20060102-150405"))
 	if err := ioutil.WriteFile(backupPath, configData, 0600); err != nil {
-		log.Printf("WARNING: Failed to create backup: %v", err)
+		logger.Warning("Failed to create backup: %v", err)
 		// Continue anyway - backup failure shouldn't block operation
 	} else {
-		log.Printf("INFO: Configuration backup created: %s", backupPath)
+		logger.Info("Configuration backup created: %s", backupPath)
 	}
 
 	// Step 4: Update only the database password field
 	if database, ok := config["database"].(map[string]interface{}); ok {
 		database["password"] = newPassword
-		log.Printf("INFO: Updated database password in configuration")
+		logger.Info("Updated database password in configuration")
 	} else {
 		return fmt.Errorf("database section not found in configuration")
 	}
@@ -126,7 +126,7 @@ func (cm *ConfigManager) SaveDatabasePassword(newPassword string) error {
 	// Verify password was saved correctly
 	if database, ok := verifyConfig["database"].(map[string]interface{}); ok {
 		if savedPassword, ok := database["password"].(string); ok && savedPassword == newPassword {
-			log.Printf("SUCCESS: Database configuration saved and verified successfully")
+			logger.Info("Database configuration saved and verified successfully")
 			return nil
 		}
 	}

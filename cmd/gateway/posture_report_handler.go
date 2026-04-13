@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"regexp"
 	"strconv"
 	"strings"
@@ -45,7 +45,7 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 
 	reportData := msg.Data
 	if reportData == nil {
-		log.Printf("[PostureReport] Empty posture report from agent %s", agent.ID)
+		logger.Info("[PostureReport] Empty posture report from agent %s", agent.ID)
 		return
 	}
 
@@ -79,7 +79,7 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 		   report_data = $2, compliance_status = $3, violations = $4, last_checked = NOW(), updated_at = NOW()`,
 		agent.ID, reportJSON, status, violationsJSON)
 	if err != nil {
-		log.Printf("[PostureReport] Failed to upsert posture report for agent %s: %v", agent.ID, err)
+		logger.Info("[PostureReport] Failed to upsert posture report for agent %s: %v", agent.ID, err)
 		return
 	}
 
@@ -90,9 +90,9 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 			 VALUES (NOW(), $1, $2, $3, $4)`,
 			agent.ID, status, violationsJSON, reportJSON)
 		if err != nil {
-			log.Printf("[PostureReport] Failed to insert posture history for agent %s: %v", agent.ID, err)
+			logger.Info("[PostureReport] Failed to insert posture history for agent %s: %v", agent.ID, err)
 		}
-		log.Printf("[PostureReport] Agent %s compliance changed: %s -> %s (%d violations)",
+		logger.Info("[PostureReport] Agent %s compliance changed: %s -> %s (%d violations)",
 			agent.ID, previousStatus, status, len(violations))
 	}
 
@@ -104,7 +104,7 @@ func (h *PostureReportHandler) HandlePostureReport(agent *AgentConnection, msg G
 		h.liftEnforcement(agent)
 	}
 
-	log.Printf("[PostureReport] Agent %s: status=%s violations=%d", agent.ID, status, len(violations))
+	logger.Info("[PostureReport] Agent %s: status=%s violations=%d", agent.ID, status, len(violations))
 }
 
 func (h *PostureReportHandler) getActiveRules() []postureRuleEntry {
@@ -134,7 +134,7 @@ func (h *PostureReportHandler) getActiveRules() []postureRuleEntry {
 		 WHERE p.enabled = true
 		 ORDER BY p.priority DESC`)
 	if err != nil {
-		log.Printf("[PostureReport] Failed to load posture rules: %v", err)
+		logger.Info("[PostureReport] Failed to load posture rules: %v", err)
 		return h.cachedRules
 	}
 	defer rows.Close()
@@ -286,7 +286,7 @@ func (h *PostureReportHandler) enforceViolations(agent *AgentConnection, violati
 
 // liftEnforcement sends a clear message to the agent when it becomes compliant again
 func (h *PostureReportHandler) liftEnforcement(agent *AgentConnection) {
-	log.Printf("[PostureReport] Agent %s is now compliant -- lifting enforcement", agent.ID)
+	logger.Info("[PostureReport] Agent %s is now compliant -- lifting enforcement", agent.ID)
 
 	h.sendPostureNotification(agent, "compliant", "", "Device is now compliant with all policies", 0)
 	h.sendEnforcementToAgent(agent, "none")
@@ -305,10 +305,10 @@ func (h *PostureReportHandler) sendEnforcementToAgent(agent *AgentConnection, ac
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("[PostureReport] Failed to send posture_enforcement (%s) to agent %s: %v",
+		logger.Info("[PostureReport] Failed to send posture_enforcement (%s) to agent %s: %v",
 			action, agent.ID, err)
 	} else {
-		log.Printf("[PostureReport] Sent posture_enforcement action=%s to agent %s", action, agent.ID)
+		logger.Info("[PostureReport] Sent posture_enforcement action=%s to agent %s", action, agent.ID)
 	}
 }
 

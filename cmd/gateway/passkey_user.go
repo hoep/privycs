@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // CreateWebAuthnUser creates a WebAuthn user from our User struct
@@ -60,7 +60,7 @@ func (ps *PasskeyService) ListUserPasskeys(ctx context.Context, userID string) (
 			&passkey.CreatedAt, &lastUsed,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan passkey: %v", err)
+			logger.Error("Failed to scan passkey: %v", err)
 			continue
 		}
 
@@ -101,12 +101,12 @@ func (ps *PasskeyService) DeletePasskey(ctx context.Context, userID, passkeyID s
 	countQuery := `SELECT COUNT(*) FROM user_passkeys WHERE user_id = $1`
 	err = ps.gateway.connectionPool.GetDB().QueryRowContext(ctx, countQuery, userID).Scan(&count)
 	if err != nil {
-		log.Printf("WARNING: Failed to check remaining passkeys: %v", err)
+		logger.Warning("Failed to check remaining passkeys: %v", err)
 	} else if count == 0 {
 		// Disable passkey flag if no passkeys remain
 		err = ps.updateUserPasskeyEnabled(ctx, userID, false)
 		if err != nil {
-			log.Printf("WARNING: Failed to disable passkey flag: %v", err)
+			logger.Warning("Failed to disable passkey flag: %v", err)
 		}
 	}
 

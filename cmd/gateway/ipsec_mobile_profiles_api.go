@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"os"
@@ -224,7 +224,7 @@ func (g *Gateway) loadAgentDNSServers(ctx context.Context, interfaceName string)
 	`, interfaceName).Scan(&dnsIPv4Primary, &dnsIPv4Secondary, &dnsIPv6Primary, &dnsIPv6Secondary)
 
 	if err != nil {
-		log.Printf("WARN: Failed to load DNS servers for interface %s: %v", interfaceName, err)
+		logger.Warning("Failed to load DNS servers for interface %s: %v", interfaceName, err)
 		return nil
 	}
 
@@ -267,7 +267,7 @@ func (g *Gateway) loadDomainSuffixes(ctx context.Context) []string {
 
 	var suffixes []string
 	if err := json.Unmarshal(suffixesJSON, &suffixes); err != nil {
-		log.Printf("WARN: Failed to parse domain_suffixes JSON: %v", err)
+		logger.Warning("Failed to parse domain_suffixes JSON: %v", err)
 		return nil
 	}
 
@@ -310,7 +310,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 
 	data, err := g.loadConnectionProfileData(r, connectionID)
 	if err != nil {
-		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		logger.Error("Failed to load profile data for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
@@ -329,7 +329,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	// Generate PKCS12 bundle (LegacyDES for iOS - SecPKCS12Import requires 3DES)
 	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12LegacyDES)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		logger.Error("Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
@@ -369,7 +369,7 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 	// Generate iOS profile
 	profileData, err := generateIOSMobileConfig(params, data.CACName)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate iOS profile for connection %d: %v", connectionID, err)
+		logger.Error("Failed to generate iOS profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
 		return
 	}
@@ -398,7 +398,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 
 	data, err := g.loadConnectionProfileData(r, connectionID)
 	if err != nil {
-		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		logger.Error("Failed to load profile data for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
@@ -406,7 +406,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	// Generate PKCS12 bundle (LegacyDES for Android - universal compatibility)
 	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12LegacyDES)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		logger.Error("Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
@@ -437,7 +437,7 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	// Generate Android profile
 	profileData, err := generateAndroidSSWANProfile(params)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate Android profile for connection %d: %v", connectionID, err)
+		logger.Error("Failed to generate Android profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
 		return
 	}
@@ -463,7 +463,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 
 	data, err := g.loadConnectionProfileData(r, connectionID)
 	if err != nil {
-		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		logger.Error("Failed to load profile data for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
@@ -471,7 +471,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 	// Generate PKCS12 bundle (LegacyDES for Linux - openssl compatibility without -legacy flag)
 	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12LegacyDES)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		logger.Error("Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
@@ -502,7 +502,7 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 	// Generate Linux shell script
 	scriptData, err := generateLinuxShellProfile(params)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate Linux profile for connection %d: %v", connectionID, err)
+		logger.Error("Failed to generate Linux profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
 		return
 	}
@@ -527,7 +527,7 @@ func (g *Gateway) HandleDownloadIPSecPKCS12(w http.ResponseWriter, r *http.Reque
 
 	data, err := g.loadConnectionProfileData(r, connectionID)
 	if err != nil {
-		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		logger.Error("Failed to load profile data for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
@@ -535,7 +535,7 @@ func (g *Gateway) HandleDownloadIPSecPKCS12(w http.ResponseWriter, r *http.Reque
 	// Generate PKCS12 bundle (LegacyDES for raw .p12 download - universal compatibility)
 	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12LegacyDES)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		logger.Error("Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
@@ -563,7 +563,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 
 	data, err := g.loadConnectionProfileData(r, connectionID)
 	if err != nil {
-		log.Printf("ERROR: Failed to load profile data for connection %d: %v", connectionID, err)
+		logger.Error("Failed to load profile data for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusBadRequest, err.Error(), err)
 		return
 	}
@@ -579,7 +579,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	// Generate PKCS12 bundle (Modern AES-256 for Windows - required by Win11 22H2+ crypto policy)
 	p12Data, p12Password, err := g.generatePKCS12ForConnection(data, PKCS12Modern)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate PKCS12 for connection %d: %v", connectionID, err)
+		logger.Error("Failed to generate PKCS12 for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, err.Error(), err)
 		return
 	}
@@ -613,7 +613,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 	// Generate Windows PowerShell script
 	scriptData, err := generateWindowsPowerShellProfile(params)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate Windows profile for connection %d: %v", connectionID, err)
+		logger.Error("Failed to generate Windows profile for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
 		return
 	}
@@ -645,7 +645,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	// Load the interface
 	iface, err := g.getIPSecInterfaceByID(ctx, interfaceID)
 	if err != nil {
-		log.Printf("ERROR: Failed to load interface %d for EAP profile: %v", interfaceID, err)
+		logger.Error("Failed to load interface %d for EAP profile: %v", interfaceID, err)
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
 		return
 	}
@@ -683,7 +683,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 
 	ca, err := g.getIPSecCAByID(ctx, *iface.CAID)
 	if err != nil {
-		log.Printf("ERROR: Failed to load CA %d for EAP profile: %v", *iface.CAID, err)
+		logger.Error("Failed to load CA %d for EAP profile: %v", *iface.CAID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to load CA certificate", nil)
 		return
 	}
@@ -714,7 +714,7 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 	eapDomainSuffixes := g.loadDomainSuffixes(ctx)
 	scriptData, err := generateWindowsEAPProfile(connectionName, serverAddress, caCertBase64, ikeProposals, espProposals, eapDNSServers, eapDomainSuffixes)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate Windows EAP profile for interface %d: %v", interfaceID, err)
+		logger.Error("Failed to generate Windows EAP profile for interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate profile", nil)
 		return
 	}
@@ -746,7 +746,7 @@ func signMobileConfig(unsignedProfile []byte) []byte {
 	// Verify cert files exist before attempting
 	for _, path := range []string{certPath, keyPath, chainPath} {
 		if _, err := os.Stat(path); os.IsNotExist(err) {
-			log.Printf("WARN: Signing cert not found at %s, returning unsigned profile", path)
+			logger.Warning("Signing cert not found at %s, returning unsigned profile", path)
 			return unsignedProfile
 		}
 	}
@@ -771,11 +771,11 @@ func signMobileConfig(unsignedProfile []byte) []byte {
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
-		log.Printf("WARN: Failed to sign mobileconfig (openssl smime): %v — %s", err, stderr.String())
+		logger.Warning("Failed to sign mobileconfig (openssl smime): %v — %s", err, stderr.String())
 		return unsignedProfile
 	}
 
-	log.Printf("INFO: Successfully signed mobileconfig (%d bytes unsigned -> %d bytes signed)",
+	logger.Info("Successfully signed mobileconfig (%d bytes unsigned -> %d bytes signed)",
 		len(unsignedProfile), stdout.Len())
 	return stdout.Bytes()
 }
@@ -825,7 +825,7 @@ func resolveToIP(host string) string {
 	}
 	ips, err := net.LookupIP(host)
 	if err != nil || len(ips) == 0 {
-		log.Printf("WARNING: Failed to resolve %s to IP for iOS profile: %v", host, err)
+		logger.Warning("Failed to resolve %s to IP for iOS profile: %v", host, err)
 		return ""
 	}
 	// Prefer IPv4

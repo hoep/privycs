@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"sync"
 	"time"
@@ -77,9 +77,9 @@ func (g *Gateway) logInterfaceControlEvent(ctx context.Context, interfaceID int,
 	`, eventID, interfaceID, interfaceName, agentID, eventType, userEmail, success, errorMsg, commandJSON)
 
 	if err != nil {
-		log.Printf("[ERROR] Failed to log interface control event: %v", err)
+		logger.Error("Failed to log interface control event: %v", err)
 	} else {
-		log.Printf("[INFO] gateway: EVENT [INTERFACE_%s] Interface %s | agent=%s, user=%s, success=%v",
+		logger.Info("gateway: EVENT [INTERFACE_%s] Interface %s | agent=%s, user=%s, success=%v",
 			eventType, interfaceName, agentID, userEmail, success)
 	}
 }
@@ -111,7 +111,7 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("Error fetching interface: %v", err)
+		logger.Info("Error fetching interface: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -135,7 +135,7 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	errMsg := ""
 	if err != nil {
 		errMsg = err.Error()
-		log.Printf("Error sending start command to agent %s: %v", agentID, err)
+		logger.Info("Error sending start command to agent %s: %v", agentID, err)
 	}
 
 	// Log event to database
@@ -154,7 +154,7 @@ func (g *Gateway) HandleStartInterface(w http.ResponseWriter, r *http.Request) {
 	g.LogInterfaceControlAction(userID.(string), userEmail.(string), fmt.Sprintf("%d", dbInterfaceID), interfaceName, "start", agentID, true)
 
 	// DB status will be updated by handleInterfaceCommandResponse when agent responds
-	log.Printf("[INFO] gateway: Waiting for agent response for request %s", requestID)
+	logger.Info("gateway: Waiting for agent response for request %s", requestID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -175,7 +175,7 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 		ORDER BY peer_name
 	`, interfaceID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get peers for overlay interface %d: %v", interfaceID, err)
+		logger.Error("Failed to get peers for overlay interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
 		return
 	}
@@ -195,7 +195,7 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 	}
 
 	if len(peers) == 0 {
-		log.Printf("[INFO] No peers to activate for overlay interface %s", interfaceName)
+		logger.Info("No peers to activate for overlay interface %s", interfaceName)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": true,
@@ -205,7 +205,7 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	log.Printf("[INFO] Starting %d peers for overlay interface %s", len(peers), interfaceName)
+	logger.Info("Starting %d peers for overlay interface %s", len(peers), interfaceName)
 
 	// Create namespace manager
 	getDB := func() *sql.DB { return g.dbManager.GetDB() }
@@ -248,11 +248,11 @@ func (g *Gateway) handleStartOverlayProviders(w http.ResponseWriter, r *http.Req
 	for result := range results {
 		if result.success {
 			activated++
-			log.Printf("[INFO] Activated peer %s", result.peerName)
+			logger.Info("Activated peer %s", result.peerName)
 		} else {
 			failed++
 			errors = append(errors, fmt.Sprintf("%s: %v", result.peerName, result.err))
-			log.Printf("[ERROR] Failed to activate peer %s: %v", result.peerName, result.err)
+			logger.Error("Failed to activate peer %s: %v", result.peerName, result.err)
 		}
 	}
 
@@ -314,7 +314,7 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("Error fetching interface: %v", err)
+		logger.Info("Error fetching interface: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -338,7 +338,7 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	errMsg := ""
 	if err != nil {
 		errMsg = err.Error()
-		log.Printf("Error sending stop command to agent %s: %v", agentID, err)
+		logger.Info("Error sending stop command to agent %s: %v", agentID, err)
 	}
 
 	// Log event to database
@@ -357,7 +357,7 @@ func (g *Gateway) HandleStopInterface(w http.ResponseWriter, r *http.Request) {
 	g.LogInterfaceControlAction(userID.(string), userEmail.(string), fmt.Sprintf("%d", dbInterfaceID), interfaceName, "stop", agentID, true)
 
 	// DB status will be updated by handleInterfaceCommandResponse when agent responds
-	log.Printf("[INFO] gateway: Waiting for agent response for request %s", requestID)
+	logger.Info("gateway: Waiting for agent response for request %s", requestID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -378,7 +378,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 		ORDER BY peer_name
 	`, interfaceID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get peers for overlay interface %d: %v", interfaceID, err)
+		logger.Error("Failed to get peers for overlay interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
 		return
 	}
@@ -398,7 +398,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 	}
 
 	if len(peers) == 0 {
-		log.Printf("[INFO] No active peers to deactivate for overlay interface %s", interfaceName)
+		logger.Info("No active peers to deactivate for overlay interface %s", interfaceName)
 		// Update interface status to inactive
 		_, _ = db.ExecContext(ctx, `UPDATE wireguard_interfaces SET status = 'inactive' WHERE id = $1`, interfaceID)
 		w.Header().Set("Content-Type", "application/json")
@@ -410,7 +410,7 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	log.Printf("[INFO] Stopping %d peers for overlay interface %s", len(peers), interfaceName)
+	logger.Info("Stopping %d peers for overlay interface %s", len(peers), interfaceName)
 
 	// Create namespace manager
 	getDB := func() *sql.DB { return g.dbManager.GetDB() }
@@ -453,11 +453,11 @@ func (g *Gateway) handleStopOverlayProviders(w http.ResponseWriter, r *http.Requ
 	for result := range results {
 		if result.success {
 			deactivated++
-			log.Printf("[INFO] Deactivated peer %s", result.peerName)
+			logger.Info("Deactivated peer %s", result.peerName)
 		} else {
 			failed++
 			errors = append(errors, fmt.Sprintf("%s: %v", result.peerName, result.err))
-			log.Printf("[ERROR] Failed to deactivate peer %s: %v", result.peerName, result.err)
+			logger.Error("Failed to deactivate peer %s: %v", result.peerName, result.err)
 		}
 	}
 
@@ -512,7 +512,7 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err != nil {
-		log.Printf("Error fetching interface: %v", err)
+		logger.Info("Error fetching interface: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -536,7 +536,7 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	errMsg := ""
 	if err != nil {
 		errMsg = err.Error()
-		log.Printf("Error sending restart command to agent %s: %v", agentID, err)
+		logger.Info("Error sending restart command to agent %s: %v", agentID, err)
 	}
 
 	// Log event to database
@@ -555,7 +555,7 @@ func (g *Gateway) HandleRestartInterface(w http.ResponseWriter, r *http.Request)
 	g.LogInterfaceControlAction(userID.(string), userEmail.(string), fmt.Sprintf("%d", dbInterfaceID), interfaceName, "restart", agentID, true)
 
 	// DB status will be updated by handleInterfaceCommandResponse when agent responds
-	log.Printf("[INFO] gateway: Waiting for agent response for request %s", requestID)
+	logger.Info("gateway: Waiting for agent response for request %s", requestID)
 
 	w.Header().Set("Content-Type", "application/json")
 	g.respondJSON(w, map[string]interface{}{
@@ -576,7 +576,7 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 		ORDER BY peer_name
 	`, interfaceID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get peers for overlay interface %d: %v", interfaceID, err)
+		logger.Error("Failed to get peers for overlay interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get peers", nil)
 		return
 	}
@@ -597,7 +597,7 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 	}
 
 	if len(peers) == 0 {
-		log.Printf("[INFO] No peers to restart for overlay interface %s", interfaceName)
+		logger.Info("No peers to restart for overlay interface %s", interfaceName)
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
 			"success": true,
@@ -607,7 +607,7 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	log.Printf("[INFO] Restarting %d peers for overlay interface %s", len(peers), interfaceName)
+	logger.Info("Restarting %d peers for overlay interface %s", len(peers), interfaceName)
 
 	// Create namespace manager
 	getDB := func() *sql.DB { return g.dbManager.GetDB() }
@@ -632,7 +632,7 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 			// If peer has active namespace, deactivate first
 			if p.Namespace.Valid && p.Namespace.String != "" {
 				if err := namespaceManager.DeactivatePeerNamespace(ctx, p.ID, interfaceID); err != nil {
-					log.Printf("[WARN] Failed to deactivate peer %s during restart: %v", p.Name, err)
+					logger.Warning("Failed to deactivate peer %s during restart: %v", p.Name, err)
 					// Continue anyway - namespace might already be gone
 				}
 			}
@@ -659,11 +659,11 @@ func (g *Gateway) handleRestartOverlayProviders(w http.ResponseWriter, r *http.R
 	for result := range results {
 		if result.success {
 			restarted++
-			log.Printf("[INFO] Restarted peer %s", result.peerName)
+			logger.Info("Restarted peer %s", result.peerName)
 		} else {
 			failed++
 			errors = append(errors, fmt.Sprintf("%s: %v", result.peerName, result.err))
-			log.Printf("[ERROR] Failed to restart peer %s: %v", result.peerName, result.err)
+			logger.Error("Failed to restart peer %s: %v", result.peerName, result.err)
 		}
 	}
 

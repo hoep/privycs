@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ensureLDAPSyncSchema creates the ldap_configurations table and adds LDAP columns to users
@@ -37,30 +37,30 @@ func ensureLDAPSyncSchema(db *sql.DB) {
 		CONSTRAINT ldap_single_row CHECK (id = 1)
 	)`)
 	if err != nil {
-		log.Printf("[LDAP] Warning: Failed to create ldap_configurations table: %v", err)
+		logger.Info("[LDAP] Warning: Failed to create ldap_configurations table: %v", err)
 	}
 
 	// Insert default row if not exists
 	_, err = db.ExecContext(context.Background(), `INSERT INTO ldap_configurations (id) VALUES (1) ON CONFLICT DO NOTHING`)
 	if err != nil {
-		log.Printf("[LDAP] Warning: Failed to insert default LDAP config row: %v", err)
+		logger.Info("[LDAP] Warning: Failed to insert default LDAP config row: %v", err)
 	}
 
 	// Add LDAP columns to users table
 	_, err = db.ExecContext(context.Background(), `ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_source BOOLEAN DEFAULT false`)
 	if err != nil {
-		log.Printf("[LDAP] Warning: Failed to add ldap_source column: %v", err)
+		logger.Info("[LDAP] Warning: Failed to add ldap_source column: %v", err)
 	}
 
 	_, err = db.ExecContext(context.Background(), `ALTER TABLE users ADD COLUMN IF NOT EXISTS ldap_dn TEXT DEFAULT ''`)
 	if err != nil {
-		log.Printf("[LDAP] Warning: Failed to add ldap_dn column: %v", err)
+		logger.Info("[LDAP] Warning: Failed to add ldap_dn column: %v", err)
 	}
 
 	_, err = db.ExecContext(context.Background(), `ALTER TABLE users ADD COLUMN IF NOT EXISTS role_override BOOLEAN DEFAULT false`)
 	if err != nil {
-		log.Printf("[LDAP] Warning: Failed to add role_override column: %v", err)
+		logger.Info("[LDAP] Warning: Failed to add role_override column: %v", err)
 	}
 
-	log.Println("[LDAP] Schema migration completed")
+	logger.Info("[LDAP] Schema migration completed")
 }

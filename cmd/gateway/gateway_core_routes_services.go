@@ -2,7 +2,7 @@ package main
 
 import (
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
@@ -22,98 +22,98 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 
 		alertsHandler := NewAlertsHandler(func() *sql.DB { return g.connectionPool.GetDB() })
 		alertsHandler.RegisterRoutes(router, authMiddleware)
-		log.Println("Alert system endpoints registered")
+		logger.Info("Alert system endpoints registered")
 
 		// SSL configuration API endpoints
 		sslHandler := NewSSLAPIHandler(g)
 		sslHandler.RegisterSSLRoutes(router, authMiddleware)
-		log.Println("SSL configuration endpoints registered")
+		logger.Info("SSL configuration endpoints registered")
 
 		// Server settings API endpoints
 		serverSettingsHandler := NewServerSettingsAPIHandler(g)
 		serverSettingsHandler.RegisterServerSettingsRoutes(router, authMiddleware)
-		log.Println("Server settings endpoints registered")
+		logger.Info("Server settings endpoints registered")
 
 		// User Avatar API endpoints
 		avatarHandler := NewUserAvatarAPIHandler(func() *sql.DB { return g.connectionPool.GetDB() })
 		avatarHandler.RegisterRoutes(router, authMiddleware)
-		log.Println("User Avatar API endpoints registered")
+		logger.Info("User Avatar API endpoints registered")
 
 		// User Settings API endpoints
 		userSettingsAPI := NewUserSettingsAPI(func() *sql.DB { return g.connectionPool.GetDB() }, g)
 		userSettingsAPI.RegisterUserSettingsRoutes(router)
-		log.Println("User Settings API endpoints registered")
+		logger.Info("User Settings API endpoints registered")
 
 		// TOTP MFA API endpoints
 		totpIntegration := NewTOTPIntegration(g)
 		totpIntegration.RegisterTOTPRoutes(router, authMiddleware)
-		log.Println("TOTP MFA API endpoints registered")
+		logger.Info("TOTP MFA API endpoints registered")
 
 		// Passkey API endpoints
 		if g.passkeyService != nil {
 			passkeyAPI := NewPasskeyAPI(g, g.passkeyService)
 			passkeyAPI.RegisterPasskeyEndpoints(router, authMiddleware)
-			log.Println("Passkey API endpoints registered")
+			logger.Info("Passkey API endpoints registered")
 		} else {
-			log.Println("Passkey service not available - skipping endpoint registration")
+			logger.Info("Passkey service not available - skipping endpoint registration")
 		}
 
 		// User Management API endpoints (admin only)
 		userManagementAPI := NewUserManagementAPI(g)
 		userManagementAPI.RegisterUserManagementEndpoints(router, authMiddleware)
-		log.Println("User Management API endpoints registered")
+		logger.Info("User Management API endpoints registered")
 
 		// Security Rotation API endpoints (protected)
 		securityRotationAPI := NewSecurityRotationAPI(g.connectionPool.GetDB(), g, g.connectionPool, g.jwtManager, g.connectionPool.GetDB())
 		securityRotationAPI.RegisterSecurityRotationRoutes(router)
-		log.Println("Security rotation endpoints registered")
+		logger.Info("Security rotation endpoints registered")
 
 		// Data Retention API endpoints (protected)
 		dataRetentionHandler := NewDataRetentionAPIHandler(g)
 		dataRetentionHandler.RegisterDataRetentionRoutes(router, authMiddleware)
-		log.Println("Data retention endpoints registered")
+		logger.Info("Data retention endpoints registered")
 
 		// Pushover Notification API endpoints (protected)
 		pushoverAPI := NewPushoverAPI(g)
 		pushoverAPI.RegisterPushoverRoutes(router)
-		log.Println("Pushover notification endpoints registered")
+		logger.Info("Pushover notification endpoints registered")
 
 		// Notification Threshold API endpoints (configurable alert thresholds)
 		if g.thresholdService != nil {
 			thresholdAPI := NewNotificationThresholdAPI(g.thresholdService, g.flappingDetector)
 			thresholdAPI.RegisterRoutes(router, authMiddleware)
-			log.Println("Notification threshold endpoints registered")
+			logger.Info("Notification threshold endpoints registered")
 		}
 
 		// Exit Pool API endpoints (overlay exit routing management)
 		exitPoolHandler := NewExitPoolHandler(func() *sql.DB { return g.connectionPool.GetDB() })
 		exitPoolHandler.RegisterRoutes(router, authMiddleware)
-		log.Println("Exit Pool API endpoints registered")
+		logger.Info("Exit Pool API endpoints registered")
 
 		// Backup/Restore API endpoints (admin only)
 		backupHandler := NewBackupRestoreHandler(g)
 		backupHandler.RegisterBackupRestoreRoutes(router, authMiddleware)
-		log.Println("Backup/Restore API endpoints registered")
+		logger.Info("Backup/Restore API endpoints registered")
 
 		// Kill Switch API endpoints (admin for enable/disable, authenticated for status)
 		killSwitchHandler := NewKillSwitchHandler(g)
 		killSwitchHandler.RegisterKillSwitchRoutes(router, authMiddleware)
-		log.Println("Kill Switch API endpoints registered")
+		logger.Info("Kill Switch API endpoints registered")
 
 		// Agent Config Backup API endpoints (admin only)
 		agentBackupHandler := NewAgentBackupHandler(g)
 		agentBackupHandler.RegisterAgentBackupRoutes(router, authMiddleware)
-		log.Println("Agent Config Backup API endpoints registered")
+		logger.Info("Agent Config Backup API endpoints registered")
 
 		// Gateway Config Backup API endpoints (admin only)
 		gatewayBackupHandler := NewGatewayBackupHandler(g)
 		gatewayBackupHandler.RegisterGatewayBackupRoutes(router, authMiddleware)
-		log.Println("Gateway Config Backup API endpoints registered")
+		logger.Info("Gateway Config Backup API endpoints registered")
 
 		// Peer activity API endpoints - disabled (agent doesn't provide individual peer data)
 		// g.peerActivityHandler = NewPeerActivityHandler(g.dbManager.GetDB())
 		// g.peerActivityHandler.RegisterRoutes(router)
-		// log.Println("Peer activity endpoints registered")
+		// logger.Info("Peer activity endpoints registered")
 		// MTU fragmentation warning endpoints (handler created in constructor)
 		if g.mtuFragHandler != nil {
 			g.mtuFragHandler.RegisterMTUFragmentationRoutes(router, authMiddleware)
@@ -124,7 +124,7 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		g.webAccessRepo = webAccessRepo
 		webAccessAPI := NewWebAccessAPIHandler(g, webAccessRepo)
 		webAccessAPI.RegisterWebAccessRoutes(router, authMiddleware)
-		log.Println("Web Access API endpoints registered")
+		logger.Info("Web Access API endpoints registered")
 
 		// Site-to-Site Quick Link Wizard endpoints
 		s2sWizard := NewSiteToSiteWizardHandler(g)
@@ -140,7 +140,7 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 
 		// Initialize posture report handler for WebSocket message processing
 		g.postureReportHandler = NewPostureReportHandler(g)
-		log.Println("Posture report handler initialized")
+		logger.Info("Posture report handler initialized")
 
 		// Traffic Flow API endpoints (network flow logging)
 		trafficFlowAPI := NewTrafficFlowAPIHandler(g)
@@ -157,13 +157,13 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 				authMiddleware.SecurityHeadersMiddleware(
 					authMiddleware.LoggingMiddleware(
 						authMiddleware.RequireAdmin(g.HandleUpdateGatewayLogRotation))))).Methods("PUT", "OPTIONS")
-		log.Println("Gateway log rotation settings endpoints registered")
+		logger.Info("Gateway log rotation settings endpoints registered")
 
 		// Apply logrotate config from DB on startup
 		g.EnsureLogRotationOnStartup()
 
 	} else {
-		log.Println("WARNING: Database is not available - SSL/Alert/Settings endpoints NOT registered")
+		logger.Info("WARNING: Database is not available - SSL/Alert/Settings endpoints NOT registered")
 	}
 
 	// Agent log config endpoints (works without DB - sends via WebSocket)
@@ -171,16 +171,16 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.RequireAdmin(g.handleLogConfigUpdate)).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/admin/agent/log-config",
 		authMiddleware.RequireAdmin(g.handleGetLogConfig)).Methods("GET")
-	log.Println("Agent log config endpoints registered")
+	logger.Info("Agent log config endpoints registered")
 
 	// Interface migration/clone API endpoints
 	g.migrationService = NewMigrationService(g)
 	g.registerMigrationRoutes(router, authMiddleware)
-	log.Println("Interface migration API endpoints registered")
+	logger.Info("Interface migration API endpoints registered")
 
 	// Peer-level clone/move API endpoints
 	g.registerPeerCloneMoveRoutes(router, authMiddleware)
-	log.Println("Peer clone/move API endpoints registered")
+	logger.Info("Peer clone/move API endpoints registered")
 
 	// Backup Schedule API endpoints
 	router.HandleFunc("/api/v1/backup/schedule",
@@ -191,7 +191,7 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerBackupNow))).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/backup/schedule/retention-now",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunRetentionNow))).Methods("POST", "OPTIONS")
-	log.Println("Backup schedule API endpoints registered")
+	logger.Info("Backup schedule API endpoints registered")
 
 	// Backup mount API endpoints (remote storage)
 	router.HandleFunc("/api/v1/backup/mount",
@@ -210,7 +210,7 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleMigrateBackups))).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/backup/mount/remote-files",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleListRemoteBackups))).Methods("GET", "OPTIONS")
-	log.Println("Backup mount API endpoints registered")
+	logger.Info("Backup mount API endpoints registered")
 
 	// Disk Cleanup API endpoints
 	router.HandleFunc("/api/v1/settings/disk-cleanup",
@@ -219,7 +219,7 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleUpdateDiskCleanup))).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/api/v1/settings/disk-cleanup/run-now",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleRunDiskCleanup))).Methods("POST", "OPTIONS")
-	log.Println("Disk cleanup API endpoints registered")
+	logger.Info("Disk cleanup API endpoints registered")
 
 	// LDAP Sync API endpoints
 	router.HandleFunc("/api/v1/settings/ldap",
@@ -232,14 +232,14 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleTriggerLDAPSync))).Methods("POST", "OPTIONS")
 	router.HandleFunc("/api/v1/settings/ldap/status",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAdmin(g.HandleGetLDAPSyncStatus))).Methods("GET", "OPTIONS")
-	log.Println("LDAP sync API endpoints registered")
+	logger.Info("LDAP sync API endpoints registered")
 
 	// Dashboard API endpoints
 	router.HandleFunc("/api/v1/metrics/bandwidth/history",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleBandwidthHistory))).Methods("GET", "OPTIONS")
 	router.HandleFunc("/api/v1/dashboard/geo",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireAuthentication(g.HandleDashboardGeo))).Methods("GET", "OPTIONS")
-	log.Println("Dashboard API endpoints registered")
+	logger.Info("Dashboard API endpoints registered")
 
 	// Notification Channel API endpoints (Telegram + Webhook)
 	router.HandleFunc("/api/v1/user/notifications/telegram",
@@ -256,7 +256,7 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleSaveWebhookConfig))).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/api/v1/user/notifications/webhook/test",
 		authMiddleware.CORSMiddleware(authMiddleware.RequireUserOrAdmin(g.HandleTestWebhook))).Methods("POST", "OPTIONS")
-	log.Println("Notification channel API endpoints registered (Telegram, Webhook)")
+	logger.Info("Notification channel API endpoints registered (Telegram, Webhook)")
 
 	// Audit Log API endpoints
 	router.HandleFunc("/api/v1/audit/log",
@@ -274,7 +274,7 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleExportAuditLog))))).Methods("GET", "OPTIONS")
-	log.Println("Audit log API endpoints registered")
+	logger.Info("Audit log API endpoints registered")
 
 	// User self-service API endpoints (accessible by 'user' and 'admin' roles)
 	g.registerSelfServiceRoutes(router, authMiddleware)

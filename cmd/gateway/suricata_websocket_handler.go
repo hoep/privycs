@@ -3,7 +3,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 )
@@ -107,7 +107,7 @@ func (rl *SuricataRateLimiter) AllowMessage(agentID string) bool {
 	}
 
 	// Rate limit exceeded
-	log.Printf("[RATE_LIMIT] Agent %s exceeded Suricata message rate limit (100/min)", agentID)
+	logger.Info("[RATE_LIMIT] Agent %s exceeded Suricata message rate limit (100/min)", agentID)
 	return false
 }
 
@@ -211,7 +211,7 @@ func (g *Gateway) handleSuricataCommand(agent *AgentConnection, msg GatewayMessa
 
 	// Validate message structure
 	if err := validateSuricataMessage(&msg); err != nil {
-		log.Printf("[ERROR] Invalid Suricata command message from agent %s: %v", agentID, err)
+		logger.Error("Invalid Suricata command message from agent %s: %v", agentID, err)
 		g.sendWebSocketErrorResponse(agent, msg.RequestID, fmt.Sprintf("invalid message: %v", err))
 		return
 	}
@@ -219,7 +219,7 @@ func (g *Gateway) handleSuricataCommand(agent *AgentConnection, msg GatewayMessa
 	// Extract command from data payload
 	command, ok := msg.Data["command"].(string)
 	if !ok || command == "" {
-		log.Printf("[ERROR] Missing command field in Suricata message from agent %s", agentID)
+		logger.Error("Missing command field in Suricata message from agent %s", agentID)
 		g.sendWebSocketErrorResponse(agent, msg.RequestID, "command field is required")
 		return
 	}
@@ -227,7 +227,7 @@ func (g *Gateway) handleSuricataCommand(agent *AgentConnection, msg GatewayMessa
 	// Extract arguments (optional)
 	arguments, _ := msg.Data["arguments"].(map[string]interface{})
 
-	log.Printf("[INFO] Received Suricata command from agent %s: %s (args: %d)", agentID, command, len(arguments))
+	logger.Info("Received Suricata command from agent %s: %s (args: %d)", agentID, command, len(arguments))
 
 	// Route command to appropriate handler
 	switch command {
@@ -253,7 +253,7 @@ func (g *Gateway) handleSuricataCommand(agent *AgentConnection, msg GatewayMessa
 		g.handleSuricataReloadRulesCommand(agent, msg.RequestID, arguments)
 
 	default:
-		log.Printf("[ERROR] Unknown Suricata command from agent %s: %s", agentID, command)
+		logger.Error("Unknown Suricata command from agent %s: %s", agentID, command)
 		g.sendWebSocketErrorResponse(agent, msg.RequestID, fmt.Sprintf("unknown command: %s", command))
 	}
 }

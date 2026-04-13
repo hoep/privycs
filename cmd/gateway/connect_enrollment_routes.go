@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -56,5 +56,5 @@ func (g *Gateway) registerConnectEnrollmentRoutes(router *mux.Router, authMiddle
 	router.HandleFunc("/api/v1/connect/version-check",
 		g.HandleConnectVersionCheck).Methods(http.MethodGet, http.MethodOptions)
 
-	log.Println("Connect enrollment API routes registered")
+	logger.Info("Connect enrollment API routes registered")
 }

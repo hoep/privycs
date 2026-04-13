@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"os/signal"
@@ -41,7 +40,7 @@ func main() {
 func loadAndInitialize() *GatewayConfig {
 	config, err := LoadConfig()
 	if err != nil {
-		log.Fatalf("Failed to load configuration: %v", err)
+		logger.Error("Failed to load configuration: %v", err)
 	}
 
 	logLevel := logger.ParseLogLevel(config.LogLevel)
@@ -66,7 +65,7 @@ func createGateway(config *GatewayConfig) *Gateway {
 	gateway, err := NewGateway(config)
 	if err != nil {
 		logger.Error("Failed to create gateway: %v", err)
-		log.Fatalf("Failed to create gateway: %v", err)
+		logger.Error("Failed to create gateway: %v", err)
 	}
 	return gateway
 }
@@ -87,7 +86,7 @@ func performGracefulShutdown(gateway *Gateway) {
 
 	if err := gateway.Stop(); err != nil {
 		logger.Error("Error during shutdown: %v", err)
-		log.Printf("Error during shutdown: %v", err)
+		logger.Info("Error during shutdown: %v", err)
 	} else {
 		uptime := time.Since(startTime)
 		logger.LogGatewayShutdown("privycs-gateway", "user_signal", uptime)
@@ -110,7 +109,7 @@ func startGatewayAndWorkers(gateway *Gateway) *workerCollection {
 	// Start gateway in goroutine
 	go func() {
 		if err := gateway.Start(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("Gateway failed: %v", err)
+			logger.Error("Gateway failed: %v", err)
 		}
 	}()
 

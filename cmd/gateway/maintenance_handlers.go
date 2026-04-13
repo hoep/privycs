@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -30,7 +30,7 @@ func (g *Gateway) HandleGetWorkerStatus(w http.ResponseWriter, r *http.Request) 
 	`).Scan(&enabled, &config.Timeseries1MinInterval, &config.OneMin5MinInterval, &config.FiveMinHourlyInterval)
 
 	if err != nil {
-		log.Printf("[Maintenance] Error getting worker config: %v", err)
+		logger.Info("[Maintenance] Error getting worker config: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get worker configuration", nil)
 		return
 	}
@@ -127,9 +127,9 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 			queryErr := db.QueryRowContext(ctx, fmt.Sprintf("SELECT * FROM %s()", funcName)).
 				Scan(&rows, &startTime, &endTime, &execTime)
 			if queryErr != nil {
-				log.Printf("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
+				logger.Info("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
 			} else {
-				log.Printf("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
+				logger.Info("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
 				rowsAggregated += rows
 			}
 		}
@@ -139,7 +139,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 		// Use force functions if requested (no safety window)
 		var aggregationFuncs []string
 		if req.Force {
-			log.Println("[Maintenance] Running FORCE 5min→hourly aggregations (no safety window)")
+			logger.Info("[Maintenance] Running FORCE 5min→hourly aggregations (no safety window)")
 			aggregationFuncs = []string{
 				"aggregate_network_5min_to_hourly_force",
 				"aggregate_wireguard_5min_to_hourly_force",
@@ -152,7 +152,7 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 				"aggregate_ipsec_traffic_5min_to_hourly",
 			}
 		} else {
-			log.Println("[Maintenance] Running 5min→hourly aggregations individually")
+			logger.Info("[Maintenance] Running 5min→hourly aggregations individually")
 			aggregationFuncs = []string{
 				"aggregate_network_5min_to_hourly",
 				"aggregate_wireguard_5min_to_hourly",
@@ -175,17 +175,17 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 				Scan(&rows, &startTime, &endTime, &execTime)
 
 			if queryErr != nil {
-				log.Printf("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
+				logger.Info("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
 				// Continue with other functions
 			} else {
-				log.Printf("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
+				logger.Info("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
 				rowsAggregated += rows
 			}
 		}
 
 	case "network_metrics_5min":
 		// Run individual 1min→5min aggregations (safer than aggregate_all)
-		log.Println("[Maintenance] Running 1min→5min aggregations individually")
+		logger.Info("[Maintenance] Running 1min→5min aggregations individually")
 
 		aggregationFuncs := []string{
 			"aggregate_network_1min_to_5min",
@@ -208,17 +208,17 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 				Scan(&rows, &startTime, &endTime, &execTime)
 
 			if queryErr != nil {
-				log.Printf("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
+				logger.Info("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
 				// Continue with other functions
 			} else {
-				log.Printf("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
+				logger.Info("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
 				rowsAggregated += rows
 			}
 		}
 
 	case "network_metrics_1min":
 		// Run individual timeseries→1min aggregations (safer than aggregate_all)
-		log.Println("[Maintenance] Running timeseries→1min aggregations individually")
+		logger.Info("[Maintenance] Running timeseries→1min aggregations individually")
 
 		aggregationFuncs := []string{
 			"aggregate_network_to_1min",
@@ -241,17 +241,17 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 				Scan(&rows, &startTime, &endTime, &execTime)
 
 			if queryErr != nil {
-				log.Printf("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
+				logger.Info("[Maintenance] Warning: %s failed: %v", funcName, queryErr)
 				// Continue with other functions
 			} else {
-				log.Printf("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
+				logger.Info("[Maintenance] %s: %d rows in %.2fms", funcName, rows, execTime)
 				rowsAggregated += rows
 			}
 		}
 
 	case "all":
 		// Run all aggregations sequentially
-		log.Println("[Maintenance] Running full backfill: timeseries→1min→5min→hourly→daily")
+		logger.Info("[Maintenance] Running full backfill: timeseries→1min→5min→hourly→daily")
 		_, err = db.ExecContext(ctx, "SELECT aggregate_all_to_1min()")
 		if err == nil {
 			_, err = db.ExecContext(ctx, "SELECT aggregate_all_1min_to_5min()")
@@ -277,13 +277,13 @@ func (g *Gateway) HandleBackfillAggregations(w http.ResponseWriter, r *http.Requ
 	}
 
 	if err != nil {
-		log.Printf("[Maintenance] Backfill failed for %s: %v", req.TableName, err)
+		logger.Info("[Maintenance] Backfill failed for %s: %v", req.TableName, err)
 		response.Success = false
 		response.Error = err.Error()
 		response.Message = "Backfill operation failed"
 		w.WriteHeader(http.StatusInternalServerError)
 	} else {
-		log.Printf("[Maintenance] Backfill completed for %s: %d rows in %.2fs", req.TableName, rowsAggregated, executionTime.Seconds())
+		logger.Info("[Maintenance] Backfill completed for %s: %d rows in %.2fs", req.TableName, rowsAggregated, executionTime.Seconds())
 		response.Success = true
 		response.ExecutionTimeMs = float64(executionTime.Milliseconds())
 		response.RowsAggregated = rowsAggregated
@@ -332,7 +332,7 @@ func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
 	var rowsAggregated int64
 	var execTimeMs float64
 
-	log.Printf("[Maintenance] Gap backfill for %s: %s to %s using %s",
+	logger.Info("[Maintenance] Gap backfill for %s: %s to %s using %s",
 		req.TableName, req.StartTime.Format(time.RFC3339), req.EndTime.Format(time.RFC3339), funcName)
 
 	// Call the gap backfill function
@@ -352,13 +352,13 @@ func (g *Gateway) HandleBackfillGap(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Printf("[Maintenance] Gap backfill failed for %s: %v", req.TableName, err)
+		logger.Info("[Maintenance] Gap backfill failed for %s: %v", req.TableName, err)
 		response.Success = false
 		response.Error = err.Error()
 		response.Message = fmt.Sprintf("Gap backfill failed: %s", err.Error())
 		w.WriteHeader(http.StatusInternalServerError)
 	} else {
-		log.Printf("[Maintenance] Gap backfill completed for %s: %d rows in %.2fs",
+		logger.Info("[Maintenance] Gap backfill completed for %s: %d rows in %.2fs",
 			req.TableName, rowsAggregated, executionTime.Seconds())
 		response.Success = true
 		response.Message = fmt.Sprintf("Gap backfilled successfully: %d rows aggregated in %.2fms",

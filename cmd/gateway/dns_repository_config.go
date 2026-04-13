@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // =============================================================================
@@ -145,7 +145,7 @@ func (r *DNSRepository) EnsureDNSConfigExists(ctx context.Context, agentID strin
 		VALUES ($1, '["8.8.8.8","1.1.1.1"]'::jsonb, $2)
 		ON CONFLICT (agent_id) DO NOTHING`, agentID, createdBy)
 	if err != nil {
-		log.Printf("[DNS] Warning: auto-create DNS config for %s failed: %v", agentID, err)
+		logger.Info("[DNS] Warning: auto-create DNS config for %s failed: %v", agentID, err)
 	}
 }
 
@@ -320,7 +320,7 @@ func (r *DNSRepository) scanConfigList(ctx context.Context, query string, args .
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

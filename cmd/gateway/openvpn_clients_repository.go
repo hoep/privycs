@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )
@@ -340,7 +340,7 @@ func (r *OpenVPNClientsRepository) ReconcileConnectionStatus(ctx context.Context
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected > 0 {
-		log.Printf("INFO: Marked %d OpenVPN clients as disconnected (reconciliation)", rowsAffected)
+		logger.Info("Marked %d OpenVPN clients as disconnected (reconciliation)", rowsAffected)
 	}
 
 	return nil
@@ -417,7 +417,7 @@ func (r *OpenVPNClientsRepository) scanClient(row *sql.Row) (*OpenVPNClient, err
 func (r *OpenVPNClientsRepository) scanClients(rows *sql.Rows) ([]OpenVPNClient, error) {
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

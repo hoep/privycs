@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -69,7 +69,7 @@ type PeerStatistics struct {
 // HandleGetPeerAnalytics retrieves peer analytics data with adaptive table selection
 // GET /api/v1/analytics/peer-metrics?time_range=1h&peer_id=123
 func (g *Gateway) HandleGetPeerAnalytics(w http.ResponseWriter, r *http.Request) {
-	log.Printf("[PEER-ANALYTICS] Handler called: %s %s", r.Method, r.URL.String())
+	logger.Info("[PEER-ANALYTICS] Handler called: %s %s", r.Method, r.URL.String())
 
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
@@ -197,7 +197,7 @@ func buildPtmFilter(agentID, interfaceName string, baseArgIdx int) (string, []in
 }
 
 func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, startTime time.Time, peerID *int, agentID, interfaceName string) *PeerMetrics {
-	log.Printf("[DEBUG] getPeerMetricsAdaptive: table=%s, startTime=%v, peerID=%v", tableName, startTime, peerID)
+	logger.Debug("getPeerMetricsAdaptive: table=%s, startTime=%v, peerID=%v", tableName, startTime, peerID)
 
 	var metrics PeerMetrics
 
@@ -336,11 +336,11 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 	)
 
 	if err != nil {
-		log.Printf("[ERROR] getPeerMetricsAdaptive query failed: %v", err)
+		logger.Error("getPeerMetricsAdaptive query failed: %v", err)
 		return nil
 	}
 
-	log.Printf("[DEBUG] getPeerMetricsAdaptive: returning metrics with total_traffic=%d, active=%d, stability=%.2f",
+	logger.Debug("getPeerMetricsAdaptive: returning metrics with total_traffic=%d, active=%d, stability=%.2f",
 		metrics.TotalTrafficBytes, metrics.ActiveConnections, metrics.ConnectionStability)
 	return &metrics
 }
@@ -349,7 +349,7 @@ func getPeerMetricsAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 // IMPORTANT: Raw table (peer_traffic_metrics) contains COUNTERS - use LAG() to calculate deltas
 // Aggregated tables (*_1min, *_hourly, *_daily) contain DELTAS - just SUM() directly
 func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, startTime time.Time, peerID *int, agentID, interfaceName string) []TrafficDataPoint {
-	log.Printf("[DEBUG] getPeerTrafficAdaptive: table=%s, startTime=%v, peerID=%v", tableName, startTime, peerID)
+	logger.Debug("getPeerTrafficAdaptive: table=%s, startTime=%v, peerID=%v", tableName, startTime, peerID)
 
 	// Determine time column name based on table
 	timeColumn := "timestamp"
@@ -441,7 +441,7 @@ func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
-		log.Printf("[ERROR] getPeerTrafficAdaptive query failed: %v", err)
+		logger.Error("getPeerTrafficAdaptive query failed: %v", err)
 		return []TrafficDataPoint{}
 	}
 	defer rows.Close()
@@ -450,7 +450,7 @@ func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 	for rows.Next() {
 		var point TrafficDataPoint
 		if err := rows.Scan(&point.Timestamp, &point.RxBytes, &point.TxBytes); err != nil {
-			log.Printf("[ERROR] getPeerTrafficAdaptive scan failed: %v", err)
+			logger.Error("getPeerTrafficAdaptive scan failed: %v", err)
 			continue
 		}
 
@@ -465,7 +465,7 @@ func getPeerTrafficAdaptive(ctx context.Context, db *sql.DB, tableName string, s
 		traffic = append(traffic, point)
 	}
 
-	log.Printf("[DEBUG] getPeerTrafficAdaptive: returning %d traffic points", len(traffic))
+	logger.Debug("getPeerTrafficAdaptive: returning %d traffic points", len(traffic))
 	return traffic
 }
 
@@ -596,7 +596,7 @@ func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, 
 
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
-		log.Printf("[ERROR] getPeerStatsAdaptive query failed: %v", err)
+		logger.Error("getPeerStatsAdaptive query failed: %v", err)
 		return []PeerStatistics{}
 	}
 	defer rows.Close()
@@ -614,20 +614,20 @@ func getPeerStatsAdaptive(ctx context.Context, db *sql.DB, startTime time.Time, 
 			&peer.TransferTx,
 			&peer.LastHandshake,
 		); err != nil {
-			log.Printf("[ERROR] getPeerStatsAdaptive scan failed: %v", err)
+			logger.Error("getPeerStatsAdaptive scan failed: %v", err)
 			continue
 		}
 		peers = append(peers, peer)
 	}
 
-	log.Printf("[DEBUG] getPeerStatsAdaptive: returning %d peers", len(peers))
+	logger.Debug("getPeerStatsAdaptive: returning %d peers", len(peers))
 	return peers
 }
 
 // getPeerConnectionHistoryAdaptive retrieves peer connection status history over time
 // This is used for the heatmap visualization showing connection status timeline
 func getPeerConnectionHistoryAdaptive(ctx context.Context, db *sql.DB, tableName string, startTime time.Time, peerID *int, agentID, interfaceName string) []PeerConnectionPoint {
-	log.Printf("[DEBUG] getPeerConnectionHistoryAdaptive: table=%s, startTime=%v, peerID=%v, agent=%s, iface=%s", tableName, startTime, peerID, agentID, interfaceName)
+	logger.Debug("getPeerConnectionHistoryAdaptive: table=%s, startTime=%v, peerID=%v, agent=%s, iface=%s", tableName, startTime, peerID, agentID, interfaceName)
 
 	timeColumn := "timestamp"
 	if tableName != "peer_traffic_metrics" {
@@ -665,7 +665,7 @@ func getPeerConnectionHistoryAdaptive(ctx context.Context, db *sql.DB, tableName
 
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
-		log.Printf("[ERROR] getPeerConnectionHistoryAdaptive query failed: %v", err)
+		logger.Error("getPeerConnectionHistoryAdaptive query failed: %v", err)
 		return []PeerConnectionPoint{}
 	}
 	defer rows.Close()
@@ -674,12 +674,12 @@ func getPeerConnectionHistoryAdaptive(ctx context.Context, db *sql.DB, tableName
 	for rows.Next() {
 		var point PeerConnectionPoint
 		if err := rows.Scan(&point.Timestamp, &point.PeerID, &point.PeerName, &point.IsConnected); err != nil {
-			log.Printf("[ERROR] getPeerConnectionHistoryAdaptive scan failed: %v", err)
+			logger.Error("getPeerConnectionHistoryAdaptive scan failed: %v", err)
 			continue
 		}
 		history = append(history, point)
 	}
 
-	log.Printf("[DEBUG] getPeerConnectionHistoryAdaptive: returning %d connection history points", len(history))
+	logger.Debug("getPeerConnectionHistoryAdaptive: returning %d connection history points", len(history))
 	return history
 }

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // ensureUnifiedVPNConnectionsView creates or replaces the unified_vpn_connections view.
@@ -74,8 +74,8 @@ FROM ipsec_connections ic JOIN ipsec_interfaces ii ON ic.interface_id = ii.id;
 `
 	_, err := db.ExecContext(context.Background(), query)
 	if err != nil {
-		log.Printf("[WARNING] Failed to create/update unified_vpn_connections view: %v", err)
+		logger.Warning("Failed to create/update unified_vpn_connections view: %v", err)
 	} else {
-		log.Printf("[INFO] unified_vpn_connections view updated (includes peer_routing_rules join)")
+		logger.Info("unified_vpn_connections view updated (includes peer_routing_rules join)")
 	}
 }

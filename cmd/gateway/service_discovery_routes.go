@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -53,5 +53,5 @@ func (g *Gateway) registerServiceDiscoveryRoutes(router *mux.Router, authMiddlew
 	router.HandleFunc("/api/v1/networks/{id}/services",
 		authChain(g.handleNetworkServices)).Methods(http.MethodGet, http.MethodOptions)
 
-	log.Println("Service Discovery API routes registered")
+	logger.Info("Service Discovery API routes registered")
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"strings"
 	"time"
@@ -165,7 +165,7 @@ func (r *ServerMetricsRepository) InsertBatch(ctx context.Context, metrics []*Se
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 

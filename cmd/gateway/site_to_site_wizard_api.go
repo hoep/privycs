@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"time"
@@ -32,7 +32,7 @@ func (h *SiteToSiteWizardHandler) RegisterSiteToSiteRoutes(router *mux.Router, a
 	router.Handle("/api/v1/site-to-site/available-agents", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleAvailableAgents))).Methods("GET")
 	router.Handle("/api/v1/site-to-site/suggest-subnet", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSuggestSubnet))).Methods("GET")
 
-	log.Println("Site-to-Site wizard API endpoints registered")
+	logger.Info("Site-to-Site wizard API endpoints registered")
 }
 
 func (h *SiteToSiteWizardHandler) sendJSON(w http.ResponseWriter, status int, data interface{}) {
@@ -252,7 +252,7 @@ func (h *SiteToSiteWizardHandler) deployQuickLink(linkID string, req quickLinkRe
 	time.Sleep(5 * time.Second)
 	updateStatus("connected", "")
 
-	log.Printf("[S2S Wizard] Link %s deployed successfully: %s <-> %s", req.LinkName, req.SiteA.AgentID, req.SiteB.AgentID)
+	logger.Info("[S2S Wizard] Link %s deployed successfully: %s <-> %s", req.LinkName, req.SiteA.AgentID, req.SiteB.AgentID)
 }
 
 // --- Helper Functions ---
@@ -443,7 +443,7 @@ func (h *SiteToSiteWizardHandler) addPeerOnAgent(agent *AgentConnection, ifaceNa
 		   endpoint = EXCLUDED.endpoint, allowed_ips = EXCLUDED.allowed_ips, in_config_file = true, updated_at = NOW()`,
 		interfaceID, pubKey, "S2S Peer", endpoint, allowedIPs, keepalive)
 	if err != nil {
-		log.Printf("[S2S Wizard] Warning: DB peer insert failed (non-critical, sync will fix): %v", err)
+		logger.Info("[S2S Wizard] Warning: DB peer insert failed (non-critical, sync will fix): %v", err)
 	}
 
 	return nil
@@ -604,7 +604,7 @@ func (h *SiteToSiteWizardHandler) handleDeleteLink(w http.ResponseWriter, r *htt
 	// Mark link as deleted
 	_, _ = db.ExecContext(r.Context(), "UPDATE site_to_site_links SET status = 'deleted', updated_at = NOW() WHERE id = $1", linkID)
 
-	log.Printf("[S2S Wizard] Link %s deleted", linkID)
+	logger.Info("[S2S Wizard] Link %s deleted", linkID)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,
 		"message": "Site-to-site link deleted",
@@ -625,7 +625,7 @@ func (h *SiteToSiteWizardHandler) deleteInterfaceOnAgent(agent *AgentConnection,
 		RequestID: fmt.Sprintf("del-iface-%s-%d", ifaceName, time.Now().UnixNano()),
 	}
 	if _, err := h.gateway.sendCommandWithTimeout(agent, msg, 15*time.Second); err != nil {
-		log.Printf("[S2S Wizard] Warning: Failed to delete interface %s on agent %s: %v", ifaceName, agent.ID, err)
+		logger.Info("[S2S Wizard] Warning: Failed to delete interface %s on agent %s: %v", ifaceName, agent.ID, err)
 	}
 }
 

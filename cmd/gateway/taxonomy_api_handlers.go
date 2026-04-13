@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -73,7 +73,7 @@ func (h *TaxonomyAPIHandler) HandleGetDomains(w http.ResponseWriter, r *http.Req
 
 	domains, err := h.repo.GetAllDomains(ctx, agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get domains for agent %s: %v", agentID, err)
+		logger.Error("Failed to get domains for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "failed to retrieve threat domains", nil)
 		return
 	}
@@ -84,7 +84,7 @@ func (h *TaxonomyAPIHandler) HandleGetDomains(w http.ResponseWriter, r *http.Req
 		"domains": domains,
 		"count":   len(domains),
 	}); err != nil {
-		log.Printf("[ERROR] Failed to encode domains response: %v", err)
+		logger.Error("Failed to encode domains response: %v", err)
 	}
 }
 
@@ -123,7 +123,7 @@ func (h *TaxonomyAPIHandler) HandleGetDomainStatistics(w http.ResponseWriter, r 
 
 	stats, err := h.repo.GetDomainStatistics(ctx, agentID, domain)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get domain statistics for %s (agent %s): %v", domain, agentID, err)
+		logger.Error("Failed to get domain statistics for %s (agent %s): %v", domain, agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "failed to retrieve domain statistics", nil)
 		return
 	}
@@ -131,7 +131,7 @@ func (h *TaxonomyAPIHandler) HandleGetDomainStatistics(w http.ResponseWriter, r 
 	w.Header().Set("Content-Type", "application/json")
 
 	if err := json.NewEncoder(w).Encode(stats); err != nil {
-		log.Printf("[ERROR] Failed to encode domain statistics response: %v", err)
+		logger.Error("Failed to encode domain statistics response: %v", err)
 	}
 }
 
@@ -160,7 +160,7 @@ func (h *TaxonomyAPIHandler) HandleGetCategories(w http.ResponseWriter, r *http.
 
 	categories, err := h.repo.GetCategoriesByDomain(ctx, domain)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get categories for domain %s: %v", domain, err)
+		logger.Error("Failed to get categories for domain %s: %v", domain, err)
 		respondWithError(w, http.StatusInternalServerError, "failed to retrieve categories", nil)
 		return
 	}
@@ -172,7 +172,7 @@ func (h *TaxonomyAPIHandler) HandleGetCategories(w http.ResponseWriter, r *http.
 		"categories": categories,
 		"count":      len(categories),
 	}); err != nil {
-		log.Printf("[ERROR] Failed to encode categories response: %v", err)
+		logger.Error("Failed to encode categories response: %v", err)
 	}
 }
 
@@ -199,7 +199,7 @@ func (h *TaxonomyAPIHandler) HandleGetDomainCategories(w http.ResponseWriter, r 
 
 	categories, err := h.repo.GetCategoriesByDomain(ctx, domain)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get categories for domain %s: %v", domain, err)
+		logger.Error("Failed to get categories for domain %s: %v", domain, err)
 		respondWithError(w, http.StatusInternalServerError, "failed to retrieve categories", nil)
 		return
 	}
@@ -211,7 +211,7 @@ func (h *TaxonomyAPIHandler) HandleGetDomainCategories(w http.ResponseWriter, r 
 		"categories": categories,
 		"count":      len(categories),
 	}); err != nil {
-		log.Printf("[ERROR] Failed to encode categories response: %v", err)
+		logger.Error("Failed to encode categories response: %v", err)
 	}
 }
 
@@ -299,7 +299,7 @@ func (h *TaxonomyAPIHandler) writeTaxonomyResponse(w http.ResponseWriter, mappin
 	w.Header().Set("Content-Type", "application/json")
 
 	if err := json.NewEncoder(w).Encode(mapping); err != nil {
-		log.Printf("[ERROR] Failed to encode classification response: %v", err)
+		logger.Error("Failed to encode classification response: %v", err)
 	}
 }
 
@@ -338,5 +338,5 @@ func RegisterTaxonomyRoutes(router *mux.Router, getDB func() *sql.DB, authMiddle
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(handler.HandleClassifyThreat))))).Methods("POST", "OPTIONS")
 
-	log.Println("[INFO] Threat Taxonomy API routes registered with authentication (4 endpoints)")
+	logger.Info("[INFO] Threat Taxonomy API routes registered with authentication (4 endpoints)")
 }

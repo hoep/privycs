@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -69,7 +69,7 @@ type BackupCodesResponse struct {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (api *TOTPApi) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -128,7 +128,7 @@ func (api *TOTPApi) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := api.getUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -138,7 +138,7 @@ func (api *TOTPApi) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 	// Parse request
 	var req TOTPSetupRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("ERROR: Failed to decode TOTP setup request: %v", err)
+		logger.Error("Failed to decode TOTP setup request: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
@@ -151,12 +151,12 @@ func (api *TOTPApi) SetupTOTP(w http.ResponseWriter, r *http.Request) {
 	// Generate TOTP secret
 	totpSecret, err := api.totpService.GenerateTOTPSecret(r.Context(), userID, req.Email)
 	if err != nil {
-		log.Printf("ERROR: Failed to generate TOTP secret for user %s: %v", userID, err)
+		logger.Error("Failed to generate TOTP secret for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to generate TOTP secret", nil)
 		return
 	}
 
-	log.Printf("TOTP secret generated for user %s", userID)
+	logger.Info("TOTP secret generated for user %s", userID)
 
 	// Return setup information
 	response := TOTPSetupResponse{
@@ -184,14 +184,14 @@ func (api *TOTPApi) sendTOTPResponse(w http.ResponseWriter, success bool, messag
 func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 	claims, ok := api.getUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
 
 	var req TOTPVerifyRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("ERROR: Failed to decode TOTP verify request: %v", err)
+		logger.Error("Failed to decode TOTP verify request: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
@@ -203,16 +203,16 @@ func (api *TOTPApi) VerifyTOTP(w http.ResponseWriter, r *http.Request) {
 
 	valid, err := api.totpService.VerifyTOTPSetup(r.Context(), claims.UserID, req.Code)
 	if err != nil {
-		log.Printf("ERROR: Failed to verify TOTP setup for user %s: %v", claims.UserID, err)
+		logger.Error("Failed to verify TOTP setup for user %s: %v", claims.UserID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to verify TOTP", nil)
 		return
 	}
 
 	if valid {
-		log.Printf("TOTP setup verified successfully for user %s", claims.UserID)
+		logger.Info("TOTP setup verified successfully for user %s", claims.UserID)
 		api.sendTOTPResponse(w, true, "TOTP setup verified successfully. Two-factor authentication is now enabled.")
 	} else {
-		log.Printf("Invalid TOTP code provided by user %s during setup", claims.UserID)
+		logger.Info("Invalid TOTP code provided by user %s during setup", claims.UserID)
 		api.sendTOTPResponse(w, false, "Invalid TOTP code. Please check your authenticator app and try again.")
 	}
 }
@@ -222,7 +222,7 @@ func (api *TOTPApi) DisableTOTP(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := api.getUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -232,12 +232,12 @@ func (api *TOTPApi) DisableTOTP(w http.ResponseWriter, r *http.Request) {
 	// Disable TOTP
 	err := api.totpService.DisableTOTP(r.Context(), userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to disable TOTP for user %s: %v", userID, err)
+		logger.Error("Failed to disable TOTP for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to disable TOTP", nil)
 		return
 	}
 
-	log.Printf("TOTP disabled successfully for user %s", userID)
+	logger.Info("TOTP disabled successfully for user %s", userID)
 
 	response := TOTPResponse{
 		Success: true,
@@ -253,7 +253,7 @@ func (api *TOTPApi) GetTOTPStatus(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := api.getUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -263,7 +263,7 @@ func (api *TOTPApi) GetTOTPStatus(w http.ResponseWriter, r *http.Request) {
 	// Get TOTP status
 	totpEnabled, mfaEnabled, err := api.totpService.GetTOTPStatus(r.Context(), userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get TOTP status for user %s: %v", userID, err)
+		logger.Error("Failed to get TOTP status for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get TOTP status", nil)
 		return
 	}
@@ -288,7 +288,7 @@ func (api *TOTPApi) GetBackupCodes(w http.ResponseWriter, r *http.Request) {
 	// Get user claims from context
 	claims, ok := api.getUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -298,7 +298,7 @@ func (api *TOTPApi) GetBackupCodes(w http.ResponseWriter, r *http.Request) {
 	// Get backup codes
 	backupCodes, err := api.totpService.getBackupCodes(r.Context(), userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get backup codes for user %s: %v", userID, err)
+		logger.Error("Failed to get backup codes for user %s: %v", userID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get backup codes", nil)
 		return
 	}

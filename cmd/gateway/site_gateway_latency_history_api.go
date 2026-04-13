@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -92,7 +92,7 @@ func (h *SiteLatencyHistoryAPIHandler) HandleGetHistory(w http.ResponseWriter, r
 	// Get data from appropriate table
 	history, err := h.getLatencyHistory(agentID, gatewayID, startTime, endTime, tableName)
 	if err != nil {
-		log.Printf("[SiteLatencyHistoryAPI] ERROR: Failed to get history: %v", err)
+		logger.Info("[SiteLatencyHistoryAPI] ERROR: Failed to get history: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to get latency history", nil)
 		return
 	}
@@ -100,7 +100,7 @@ func (h *SiteLatencyHistoryAPIHandler) HandleGetHistory(w http.ResponseWriter, r
 	// Return JSON response
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(history); err != nil {
-		log.Printf("[SiteLatencyHistoryAPI] ERROR: Failed to encode response: %v", err)
+		logger.Info("[SiteLatencyHistoryAPI] ERROR: Failed to encode response: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to encode response", nil)
 		return
 	}
@@ -185,7 +185,7 @@ func (h *SiteLatencyHistoryAPIHandler) getLatencyHistory(
 			&hostname,
 		)
 		if err != nil {
-			log.Printf("[SiteLatencyHistoryAPI] WARNING: Failed to scan row: %v", err)
+			logger.Info("[SiteLatencyHistoryAPI] WARNING: Failed to scan row: %v", err)
 			continue
 		}
 
@@ -216,7 +216,7 @@ func (h *SiteLatencyHistoryAPIHandler) getLatencyHistory(
 		response.MaxLatency = 0
 	}
 
-	log.Printf("[SiteLatencyHistoryAPI] Returned %d data points from %s (time range: %s → %s)",
+	logger.Info("[SiteLatencyHistoryAPI] Returned %d data points from %s (time range: %s → %s)",
 		len(response.DataPoints), tableName, startTime.Format("15:04"), endTime.Format("15:04"))
 
 	return response, nil

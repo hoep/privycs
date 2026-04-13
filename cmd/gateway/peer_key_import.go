@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -65,7 +65,7 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 	// Encrypt private key
 	encryptedPrivateKey, err := g.agentKeyManager.EncryptKey(req.PrivateKey)
 	if err != nil {
-		log.Printf("[ERROR] Failed to encrypt private key for peer %s: %v", peerID, err)
+		logger.Error("Failed to encrypt private key for peer %s: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "failed to encrypt private key", nil)
 		return
 	}
@@ -75,7 +75,7 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 	if req.PresharedKey != nil && *req.PresharedKey != "" {
 		encrypted, err := g.agentKeyManager.EncryptKey(*req.PresharedKey)
 		if err != nil {
-			log.Printf("[ERROR] Failed to encrypt preshared key for peer %s: %v", peerID, err)
+			logger.Error("Failed to encrypt preshared key for peer %s: %v", peerID, err)
 			respondWithError(w, http.StatusInternalServerError, "failed to encrypt preshared key", nil)
 			return
 		}
@@ -94,7 +94,7 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 
 	_, err = db.ExecContext(ctx, updateQuery, encryptedPrivateKey, encryptedPresharedKey, peerID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to update peer %s with encrypted keys: %v", peerID, err)
+		logger.Error("Failed to update peer %s with encrypted keys: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "failed to save encrypted keys", nil)
 		return
 	}
@@ -105,7 +105,7 @@ func (g *Gateway) handleImportPeerPrivateKey(w http.ResponseWriter, r *http.Requ
 		"message": "Private key imported and encrypted successfully",
 	})
 
-	log.Printf("[INFO] Private key imported for peer %s", peerID)
+	logger.Info("Private key imported for peer %s", peerID)
 }
 
 // handleDeletePeerKeys deletes imported private and preshared keys for a peer
@@ -138,7 +138,7 @@ func (g *Gateway) handleDeletePeerKeys(w http.ResponseWriter, r *http.Request) {
 
 	_, err = db.ExecContext(ctx, updateQuery, peerID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to delete keys for peer %s: %v", peerID, err)
+		logger.Error("Failed to delete keys for peer %s: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "failed to delete keys", nil)
 		return
 	}
@@ -149,7 +149,7 @@ func (g *Gateway) handleDeletePeerKeys(w http.ResponseWriter, r *http.Request) {
 		"message": "Private and preshared keys deleted successfully",
 	})
 
-	log.Printf("[INFO] Keys deleted for peer %s", peerID)
+	logger.Info("Keys deleted for peer %s", peerID)
 }
 
 // RegisterPeerKeyImportRoutes registers the key import API routes
@@ -166,5 +166,5 @@ func (g *Gateway) RegisterPeerKeyImportRoutes(router *mux.Router, authMiddleware
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleDeletePeerKeys))))).Methods("DELETE", "OPTIONS")
 
-	log.Printf("[INFO] Registered peer key import and delete API routes")
+	logger.Info("Registered peer key import and delete API routes")
 }

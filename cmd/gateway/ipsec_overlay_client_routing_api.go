@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"log"
 	"net/http"
 	"strconv"
 	"time"
@@ -101,7 +100,7 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec connection %d: %v", connectionID, err)
+		logger.Error("Failed to get IPSec connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -132,7 +131,7 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec exit %d: %v", req.ExitID, err)
+		logger.Error("Failed to get IPSec exit %d: %v", req.ExitID, err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -182,7 +181,7 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 		`, connectionID, req.ExitID, routingPolicy).Scan(&ruleID)
 
 		if err != nil {
-			log.Printf("ERROR: Failed to insert routing rule: %v", err)
+			logger.Error("Failed to insert routing rule: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to create routing rule", nil)
 			return
 		}
@@ -256,7 +255,7 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get connection %d: %v", connectionID, err)
+		logger.Error("Failed to get connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -267,7 +266,7 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 		WHERE ipsec_connection_id = $1 AND client_protocol = 'ipsec'
 	`, connectionID)
 	if err != nil {
-		log.Printf("ERROR: Failed to delete routing rule: %v", err)
+		logger.Error("Failed to delete routing rule: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete routing rule", nil)
 		return
 	}
@@ -332,7 +331,7 @@ func (g *Gateway) HandleGetIPSecConnectionRouting(w http.ResponseWriter, r *http
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get routing assignment for connection %d: %v", connectionID, err)
+		logger.Error("Failed to get routing assignment for connection %d: %v", connectionID, err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -376,7 +375,7 @@ func (g *Gateway) HandleListIPSecBypassNetworks(w http.ResponseWriter, r *http.R
 		ORDER BY priority ASC, created_at ASC
 	`, connectionID, networkType)
 	if err != nil {
-		log.Printf("ERROR: Failed to list bypass networks: %v", err)
+		logger.Error("Failed to list bypass networks: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -386,7 +385,7 @@ func (g *Gateway) HandleListIPSecBypassNetworks(w http.ResponseWriter, r *http.R
 	for rows.Next() {
 		var entry IPSecBypassNetworkEntry
 		if err := rows.Scan(&entry.ID, &entry.ConnectionID, &entry.Network, &entry.Description, &entry.Enabled, &entry.Priority, &entry.CreatedAt); err != nil {
-			log.Printf("ERROR: Failed to scan bypass network: %v", err)
+			logger.Error("Failed to scan bypass network: %v", err)
 			continue
 		}
 		networks = append(networks, entry)
@@ -440,7 +439,7 @@ func (g *Gateway) HandleAddIPSecBypassNetwork(w http.ResponseWriter, r *http.Req
 	`, connectionID, req.Network, req.Description, priority, networkType).Scan(&entryID)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to add bypass network: %v", err)
+		logger.Error("Failed to add bypass network: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Failed to add bypass network (check for duplicates)", nil)
 		return
 	}
@@ -479,7 +478,7 @@ func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.
 		WHERE id = $1 AND connection_id = $2
 	`, networkID, connectionID)
 	if err != nil {
-		log.Printf("ERROR: Failed to delete bypass network: %v", err)
+		logger.Error("Failed to delete bypass network: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}

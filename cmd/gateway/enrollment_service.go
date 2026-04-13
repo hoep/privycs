@@ -6,7 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 
@@ -100,7 +100,7 @@ func (s *EnrollmentService) GenerateEnrollmentToken(ctx context.Context, label, 
 		return nil, fmt.Errorf("failed to create enrollment token: %w", err)
 	}
 
-	log.Printf("INFO: Enrollment token created: id=%d label=%q expires=%s max_uses=%d", id, label, expiresAt.Format(time.RFC3339), maxUses)
+	logger.Info("Enrollment token created: id=%d label=%q expires=%s max_uses=%d", id, label, expiresAt.Format(time.RFC3339), maxUses)
 
 	return &EnrollmentToken{
 		ID:        id,
@@ -145,7 +145,7 @@ func (s *EnrollmentService) ListEnrollmentTokens(ctx context.Context) ([]Enrollm
 			&t.MaxUses, &t.UseCount, &t.IsRevoked, &t.CreatedAt,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan enrollment token row: %v", err)
+			logger.Error("Failed to scan enrollment token row: %v", err)
 			continue
 		}
 
@@ -245,7 +245,7 @@ func (s *EnrollmentService) RevokeEnrollmentToken(ctx context.Context, id int) e
 		return fmt.Errorf("token not found or already revoked")
 	}
 
-	log.Printf("INFO: Enrollment token revoked: id=%d", id)
+	logger.Info("Enrollment token revoked: id=%d", id)
 	return nil
 }
 
@@ -265,7 +265,7 @@ func (s *EnrollmentService) DeleteEnrollmentToken(ctx context.Context, id int) e
 		return fmt.Errorf("token not found or still active (revoke first)")
 	}
 
-	log.Printf("INFO: Enrollment token permanently deleted: id=%d", id)
+	logger.Info("Enrollment token permanently deleted: id=%d", id)
 	return nil
 }
 
@@ -381,7 +381,7 @@ func (s *EnrollmentService) ValidateAndConsume(ctx context.Context, tokenStr, ag
 		return nil, fmt.Errorf("failed to issue agent JWT: %w", err)
 	}
 
-	log.Printf("INFO: Agent enrolled successfully: agent_id=%s hostname=%s location=%s from_ip=%s", agentID, hostname, agentLocation, remoteIP)
+	logger.Info("Agent enrolled successfully: agent_id=%s hostname=%s location=%s from_ip=%s", agentID, hostname, agentLocation, remoteIP)
 
 	return &AgentEnrollmentResult{
 		AgentID:  agentID,

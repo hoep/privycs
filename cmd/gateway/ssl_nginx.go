@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,12 +13,12 @@ import (
 
 // autoConfigureNginx automatically configures Nginx with SSL termination after certificate generation
 func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
-	log.Printf("Starting automatic Nginx configuration for domain: %s", domain)
+	logger.Info("Starting automatic Nginx configuration for domain: %s", domain)
 
 	// Load dynamic configuration
 	config, err := loadPrivycsConfig()
 	if err != nil {
-		log.Printf("Failed to load configuration: %v", err)
+		logger.Info("Failed to load configuration: %v", err)
 		return false
 	}
 
@@ -29,17 +29,17 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 	configPath := filepath.Join(config.SSL.Nginx.SitesAvailable, domain)
 	// Nginx configuration file - owner only, nginx can read via sudo if needed
 	if err := os.WriteFile(configPath, []byte(nginxConfig), 0600); err != nil {
-		log.Printf("Failed to write Nginx config to %s: %v", configPath, err)
+		logger.Info("Failed to write Nginx config to %s: %v", configPath, err)
 		// Try with sudo
 		teeArgs := []string{"tee", configPath}
 		if err := security.ValidateArguments(teeArgs); err != nil {
-			log.Printf("Argument validation failed: %v", err)
+			logger.Info("Argument validation failed: %v", err)
 			return false
 		}
 		cmd := exec.Command("sudo", teeArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 		cmd.Stdin = strings.NewReader(nginxConfig)
 		if err := cmd.Run(); err != nil {
-			log.Printf("Failed to write Nginx config with sudo: %v", err)
+			logger.Info("Failed to write Nginx config with sudo: %v", err)
 			return false
 		}
 	}
@@ -48,12 +48,12 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 	enabledPath := filepath.Join(config.SSL.Nginx.SitesEnabled, domain)
 	lnArgs := []string{"ln", "-sf", configPath, enabledPath}
 	if err := security.ValidateArguments(lnArgs); err != nil {
-		log.Printf("Argument validation failed: %v", err)
+		logger.Info("Argument validation failed: %v", err)
 		return false
 	}
 	cmd := exec.Command("sudo", lnArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
 	if err := cmd.Run(); err != nil {
-		log.Printf("Failed to enable Nginx site: %v", err)
+		logger.Info("Failed to enable Nginx site: %v", err)
 		return false
 	}
 
@@ -61,7 +61,7 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 	testArgs := []string{"nginx", "-t"}
 	cmd = exec.Command("sudo", testArgs...)
 	if err := cmd.Run(); err != nil {
-		log.Printf("Nginx configuration test failed: %v", err)
+		logger.Info("Nginx configuration test failed: %v", err)
 		return false
 	}
 
@@ -69,11 +69,11 @@ func (h *SSLAPIHandler) autoConfigureNginx(domain string) bool {
 	reloadArgs := []string{"systemctl", "reload", "nginx"}
 	cmd = exec.Command("sudo", reloadArgs...)
 	if err := cmd.Run(); err != nil {
-		log.Printf("Failed to reload Nginx: %v", err)
+		logger.Info("Failed to reload Nginx: %v", err)
 		return false
 	}
 
-	log.Printf("Nginx configuration completed successfully for domain: %s", domain)
+	logger.Info("Nginx configuration completed successfully for domain: %s", domain)
 	return true
 }
 

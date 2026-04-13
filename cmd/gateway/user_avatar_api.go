@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"time"
@@ -40,7 +39,7 @@ func NewUserAvatarAPIHandler(getDB func() *sql.DB) *UserAvatarAPIHandler {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *UserAvatarAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -273,7 +272,7 @@ func (h *UserAvatarAPIHandler) getUserID(r *http.Request) string {
 func (h *UserAvatarAPIHandler) sendJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 

@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -170,7 +170,7 @@ func (g *Gateway) HandleFixMTU(w http.ResponseWriter, r *http.Request) {
 		WHERE agent_id = $2 AND interface_name = $3`,
 		req.NewMTU, agentID, req.InterfaceName)
 	if err != nil {
-		log.Printf("[MTU Fix] DB update failed: %v", err)
+		logger.Info("[MTU Fix] DB update failed: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update database", nil)
 		return
 	}
@@ -180,7 +180,7 @@ func (g *Gateway) HandleFixMTU(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("[MTU Fix] Updated %s on %s: MTU -> %d", req.InterfaceName, agentID, req.NewMTU)
+	logger.Info("[MTU Fix] Updated %s on %s: MTU -> %d", req.InterfaceName, agentID, req.NewMTU)
 
 	// Step 2: Tell agent to update .conf and restart interface
 	// This ensures the .conf file matches the DB value
@@ -194,7 +194,7 @@ func (g *Gateway) HandleFixMTU(w http.ResponseWriter, r *http.Request) {
 	agentMsg := ""
 	if err != nil {
 		agentMsg = fmt.Sprintf("Agent command failed: %v", err)
-		log.Printf("[MTU Fix] Agent command failed for %s: %v", agentID, err)
+		logger.Info("[MTU Fix] Agent command failed for %s: %v", agentID, err)
 	} else if success, ok := agentResult["success"].(bool); ok && success {
 		agentSuccess = true
 		agentMsg = "Interface restarted with new MTU"

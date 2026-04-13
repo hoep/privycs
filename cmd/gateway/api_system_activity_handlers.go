@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 )
@@ -87,7 +87,7 @@ func (g *Gateway) handleGetSystemActivity(w http.ResponseWriter, r *http.Request
 
 	rows, err := g.dbManager.GetDB().QueryContext(r.Context(), query, args...)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query system activity events: %v", err)
+		logger.Error("Failed to query system activity events: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database query failed", nil)
 		return
 	}
@@ -116,7 +116,7 @@ func (g *Gateway) handleGetSystemActivity(w http.ResponseWriter, r *http.Request
 			&sessionID, &requestID, &userAgent,
 		)
 		if err != nil {
-			log.Printf("[ERROR] Failed to scan system activity event: %v", err)
+			logger.Error("Failed to scan system activity event: %v", err)
 			continue
 		}
 

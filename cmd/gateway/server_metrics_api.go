@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -25,7 +25,7 @@ func NewServerMetricsAPIHandler(gateway *Gateway) *ServerMetricsAPIHandler {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *ServerMetricsAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 

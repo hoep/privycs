@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 )
@@ -14,23 +14,23 @@ func (g *Gateway) handleWireGuardSync(agent *AgentConnection, msg GatewayMessage
 	// Convert message data to InterfaceSyncPayload
 	payloadData, err := convertToInterfaceSyncPayload(msg.Data)
 	if err != nil {
-		log.Printf("ERROR: Failed to parse WireGuard sync payload from agent %s: %v", agent.ID, err)
+		logger.Error("Failed to parse WireGuard sync payload from agent %s: %v", agent.ID, err)
 		return
 	}
 
 	// Validate agent ID matches
 	if payloadData.AgentID != agent.ID {
-		log.Printf("ERROR: Agent ID mismatch in WireGuard sync - expected %s, got %s", agent.ID, payloadData.AgentID)
+		logger.Error("Agent ID mismatch in WireGuard sync - expected %s, got %s", agent.ID, payloadData.AgentID)
 		return
 	}
 
 	// Store encrypted interface data in database
 	if err := g.storeEncryptedInterface(payloadData); err != nil {
-		log.Printf("ERROR: Failed to store encrypted WireGuard interface from agent %s: %v", agent.ID, err)
+		logger.Error("Failed to store encrypted WireGuard interface from agent %s: %v", agent.ID, err)
 		return
 	}
 
-	log.Printf("SUCCESS: Stored encrypted WireGuard interface %s from agent %s with %d peers",
+	logger.Info("Stored encrypted WireGuard interface %s from agent %s with %d peers",
 		payloadData.InterfaceName, agent.ID, len(payloadData.Peers))
 }
 
@@ -69,7 +69,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	var matchesOverlayPattern bool
 	err := db.QueryRowContext(context.Background(), `SELECT $1 ~ '^[A-Z]{2}-[A-Z]{2,4}-'`, payload.InterfaceName).Scan(&matchesOverlayPattern)
 	if err == nil && matchesOverlayPattern {
-		log.Printf("[DEBUG] Skipping interface sync for %s - matches overlay peer naming pattern (XX-XXX-...)", payload.InterfaceName)
+		logger.Debug("Skipping interface sync for %s - matches overlay peer naming pattern (XX-XXX-...)", payload.InterfaceName)
 		return nil
 	}
 
@@ -84,7 +84,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 		)
 	`, payload.InterfaceName).Scan(&isOverlayPeer)
 	if err == nil && isOverlayPeer {
-		log.Printf("[DEBUG] Skipping interface sync for %s - belongs to overlay provider peer", payload.InterfaceName)
+		logger.Debug("Skipping interface sync for %s - belongs to overlay provider peer", payload.InterfaceName)
 		return nil
 	}
 
@@ -95,12 +95,12 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 
 	// Upsert interface with encrypted private key
-	log.Printf("[SYNC-DEBUG] Interface %s from %s: type=%q role=%q mode=%q", payload.InterfaceName, payload.AgentID, payload.InterfaceType, payload.InterfaceRole, payload.InterfaceMode)
+	logger.Info("[SYNC-DEBUG] Interface %s from %s: type=%q role=%q mode=%q", payload.InterfaceName, payload.AgentID, payload.InterfaceType, payload.InterfaceRole, payload.InterfaceMode)
 	var interfaceID int
 	err = tx.QueryRowContext(context.Background(), `
 		INSERT INTO wireguard_interfaces (
@@ -197,7 +197,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 		}
 	}
 
-	log.Printf("[DEBUG] Agent sync marked %d peers as in_config_file=true for interface %d", len(payload.Peers), interfaceID)
+	logger.Debug("Agent sync marked %d peers as in_config_file=true for interface %d", len(payload.Peers), interfaceID)
 
 	// Cross-reference from existing peers with same public_key on other interfaces:
 	// Copy private_key_encrypted, server_networks, and peer_type if the discovered
@@ -231,14 +231,14 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 			interfaceID, peer.PublicKey,
 		)
 		if execErr != nil {
-			log.Printf("[WARN] Failed to cross-reference peer data for %s: %v", peer.PublicKey, execErr)
+			logger.Warning("Failed to cross-reference peer data for %s: %v", peer.PublicKey, execErr)
 		} else if rows, _ := result.RowsAffected(); rows > 0 {
 			crossRefCount++
-			log.Printf("[INFO] Cross-referenced data for peer %s from existing peer record", peer.PeerName)
+			logger.Info("Cross-referenced data for peer %s from existing peer record", peer.PeerName)
 		}
 	}
 	if crossRefCount > 0 {
-		log.Printf("[INFO] Cross-referenced data for %d peers on interface %d", crossRefCount, interfaceID)
+		logger.Info("Cross-referenced data for %d peers on interface %d", crossRefCount, interfaceID)
 	}
 
 	// Commit transaction

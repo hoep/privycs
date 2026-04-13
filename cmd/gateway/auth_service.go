@@ -6,7 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
@@ -125,7 +125,7 @@ func DefaultAuthConfig() *AuthConfig {
 func (as *AuthService) HashPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), as.config.BcryptCost)
 	if err != nil {
-		log.Printf("ERROR: bcrypt hash generation failed: %v", err)
+		logger.Error("bcrypt hash generation failed: %v", err)
 		return "", fmt.Errorf("internal error during password processing")
 	}
 	return string(hash), nil
@@ -184,7 +184,7 @@ func (as *AuthService) Login(ctx context.Context, req LoginRequest, ipAddress, u
 			// LDAP auth succeeded
 			authenticated = true
 			if err := as.ResetFailedAttempts(ctx, user.ID); err != nil {
-				log.Printf("[WARNING] Failed to reset failed attempts after LDAP auth for user %s: %v", user.ID, err)
+				logger.Warning("Failed to reset failed attempts after LDAP auth for user %s: %v", user.ID, err)
 			}
 		}
 		// LDAP failed -- fall through to bcrypt as fallback
@@ -194,7 +194,7 @@ func (as *AuthService) Login(ctx context.Context, req LoginRequest, ipAddress, u
 		// Standard password verification via bcrypt (also serves as fallback for LDAP users)
 		if err := as.VerifyPassword(user.PasswordHash, req.Password); err != nil {
 			if incErr := as.IncrementFailedAttempts(ctx, user.ID); incErr != nil {
-				log.Printf("[WARNING] Failed to increment failed attempts for user %s: %v", user.ID, incErr)
+				logger.Warning("Failed to increment failed attempts for user %s: %v", user.ID, incErr)
 			}
 			as.LogAuthEvent(ctx, user.ID, user.Email, "failed_login", ipAddress, userAgent, false, "Invalid credentials")
 			return &LoginResponse{
@@ -205,7 +205,7 @@ func (as *AuthService) Login(ctx context.Context, req LoginRequest, ipAddress, u
 
 		// Reset failed attempts on successful password verification
 		if err := as.ResetFailedAttempts(ctx, user.ID); err != nil {
-			log.Printf("[WARNING] Failed to reset failed attempts for user %s: %v", user.ID, err)
+			logger.Warning("Failed to reset failed attempts for user %s: %v", user.ID, err)
 		}
 	}
 
@@ -256,7 +256,7 @@ func (as *AuthService) Login(ctx context.Context, req LoginRequest, ipAddress, u
 
 	// Update last login time
 	if err := as.UpdateLastLogin(ctx, user.ID); err != nil {
-		log.Printf("Warning: Failed to update last login time: %v", err)
+		logger.Warning("Failed to update last login time: %v", err)
 	}
 	as.LogAuthEvent(ctx, user.ID, user.Email, "login", ipAddress, userAgent, true, "Successful login")
 
@@ -312,12 +312,12 @@ func (as *AuthService) GenerateTokens(ctx context.Context, user *User, ipAddress
 			WHERE user_settings.session_timeout IS NULL
 		`, user.ID, defaultTimeout)
 		if err != nil {
-			log.Printf("Warning: Failed to create default settings for user %s: %v", user.ID, err)
+			logger.Warning("Failed to create default settings for user %s: %v", user.ID, err)
 		}
 		sessionTimeout = sql.NullInt32{Int32: defaultTimeout, Valid: true}
 		isCustom = sql.NullBool{Bool: false, Valid: true}
 	} else if timeoutErr != nil {
-		log.Printf("Error: Failed to get session timeout for user %s: %v", user.ID, timeoutErr)
+		logger.Info("Error: Failed to get session timeout for user %s: %v", user.ID, timeoutErr)
 		// Use role-based default for safety if database error
 		defaultTimeout := getSessionTimeoutForRole(user.Role)
 		sessionTimeout = sql.NullInt32{Int32: defaultTimeout, Valid: true}
@@ -355,7 +355,7 @@ func (as *AuthService) GenerateTokens(ctx context.Context, user *User, ipAddress
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	tokenString, err := token.SignedString([]byte(as.config.JWTSecret))
 	if err != nil {
-		log.Printf("ERROR: JWT token signing failed: %v", err)
+		logger.Error("JWT token signing failed: %v", err)
 		return "", "", "", err
 	}
 
@@ -368,14 +368,14 @@ func (as *AuthService) GenerateTokens(ctx context.Context, user *User, ipAddress
 	// Store session in database
 	err = as.CreateSession(ctx, user.ID, sessionID, tokenString, refreshToken, ipAddress, userAgent)
 	if err != nil {
-		log.Printf("ERROR: Failed to create session in database: %v", err)
+		logger.Error("Failed to create session in database: %v", err)
 		return "", "", "", err
 	}
 
 	// Update last login time and increment login count
 	err = as.UpdateLastLogin(ctx, user.ID)
 	if err != nil {
-		log.Printf("WARNING: Failed to update last login for user %s: %v", user.ID, err)
+		logger.Warning("Failed to update last login for user %s: %v", user.ID, err)
 	}
 
 	return tokenString, refreshToken, sessionID, nil
@@ -470,7 +470,7 @@ func (as *AuthService) ChangePassword(ctx context.Context, userID string, req Pa
 
 	// Revoke all existing sessions for this user (force re-login)
 	if err := as.RevokeAllUserSessions(ctx, userID); err != nil {
-		log.Printf("[ERROR] Failed to revoke sessions after password change for user %s: %v", userID, err)
+		logger.Error("Failed to revoke sessions after password change for user %s: %v", userID, err)
 	}
 
 	as.LogAuthEvent(ctx, userID, user.Email, "password_change", ipAddress, userAgent, true, "Password changed successfully")

@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -174,7 +174,7 @@ func (h *WebAccessAPIHandler) HandleTriggerHealthCheck(w http.ResponseWriter, r 
 
 	status, responseMs, errMsg := checkResourceHealthDetailed(res)
 	if err := h.repo.UpdateHealthStatus(r.Context(), id, status); err != nil {
-		log.Printf("[WebAccess] Failed to update health status for resource %d: %v", id, err)
+		logger.Info("[WebAccess] Failed to update health status for resource %d: %v", id, err)
 	}
 	// Record in health history
 	db := h.gateway.connectionPool.GetDB()
@@ -277,7 +277,7 @@ func (h *WebAccessAPIHandler) HandleDeleteDomain(w http.ResponseWriter, r *http.
 	if mgr, mgrErr := NewCloudflareDNSManager(db, domain.BaseDomain); mgrErr == nil {
 		removed, removeErr := mgr.RemoveWildcardDNS(r.Context(), domain.BaseDomain)
 		if removeErr != nil {
-			log.Printf("[WebAccess] Warning: failed to remove DNS for %s: %v", domain.BaseDomain, removeErr)
+			logger.Info("[WebAccess] Warning: failed to remove DNS for %s: %v", domain.BaseDomain, removeErr)
 		} else {
 			dnsRemoved = removed
 		}
@@ -325,7 +325,7 @@ func (h *WebAccessAPIHandler) HandleGenerateCert(w http.ResponseWriter, r *http.
 
 	// Generate nginx config after successful cert generation
 	if err := generateNginxWebAccessConfig(domain.BaseDomain, certPath, keyPath); err != nil {
-		log.Printf("[WebAccess] Failed to generate nginx config for %s: %v", domain.BaseDomain, err)
+		logger.Info("[WebAccess] Failed to generate nginx config for %s: %v", domain.BaseDomain, err)
 	}
 
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
@@ -560,7 +560,7 @@ func (h *WebAccessAPIHandler) sendJSON(w http.ResponseWriter, status int, data i
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("[WebAccess] Failed to encode JSON: %v", err)
+		logger.Info("[WebAccess] Failed to encode JSON: %v", err)
 	}
 }
 

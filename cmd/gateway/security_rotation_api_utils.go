@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // isValidPostgreSQLIdentifier validates PostgreSQL identifier (username) format
@@ -30,7 +30,7 @@ func isValidPostgreSQLIdentifier(identifier string) bool {
 
 // logPasswordRotationFailure logs password rotation failures for monitoring
 func (api *SecurityRotationAPI) logPasswordRotationFailure(username string, err error) {
-	log.Printf("CRITICAL: Database password rotation failed for user %s: %v", username, err)
+	logger.Info("CRITICAL: Database password rotation failed for user %s: %v", username, err)
 
 	// This could trigger alerting systems
 	// Send notification to administrators

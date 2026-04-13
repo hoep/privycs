@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/smtp"
 	"strings"
@@ -16,7 +16,7 @@ import (
 // SendEmail sends an email using the specified SMTP configuration
 func (s *EmailService) SendEmail(email *EmailQueueItem, smtpConfig *SMTPConfiguration) error {
 	if smtpConfig.TestMode {
-		log.Printf("TEST MODE: Would send email to %s with subject '%s'", email.ToEmail, email.Subject)
+		logger.Info("TEST MODE: Would send email to %s with subject '%s'", email.ToEmail, email.Subject)
 		return nil
 	}
 
@@ -32,7 +32,7 @@ func (s *EmailService) SendEmail(email *EmailQueueItem, smtpConfig *SMTPConfigur
 		return fmt.Errorf("failed to send email: %w", err)
 	}
 
-	log.Printf("Email sent successfully to %s", email.ToEmail)
+	logger.Info("Email sent successfully to %s", email.ToEmail)
 	return nil
 }
 
@@ -147,14 +147,14 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 		client, err = smtp.NewClient(conn, config.SMTPHost)
 		if err != nil {
 			if closeErr := conn.Close(); closeErr != nil {
-				log.Printf("Warning: Failed to close connection: %v", closeErr)
+				logger.Warning("Failed to close connection: %v", closeErr)
 			}
 			return fmt.Errorf("failed to create SMTP client: %w", err)
 		}
 
 		if err = client.StartTLS(tlsConfig); err != nil {
 			if closeErr := client.Close(); closeErr != nil {
-				log.Printf("Warning: Failed to close SMTP client: %v", closeErr)
+				logger.Warning("Failed to close SMTP client: %v", closeErr)
 			}
 			return fmt.Errorf("failed to start TLS: %w", err)
 		}
@@ -172,7 +172,7 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 		client, err = smtp.NewClient(conn, config.SMTPHost)
 		if err != nil {
 			if closeErr := conn.Close(); closeErr != nil {
-				log.Printf("Warning: Failed to close connection: %v", closeErr)
+				logger.Warning("Failed to close connection: %v", closeErr)
 			}
 			return fmt.Errorf("failed to create SMTP client: %w", err)
 		}
@@ -211,7 +211,7 @@ func (s *EmailService) sendSMTPEmail(config *SMTPConfiguration, toEmail, message
 	_, err = writer.Write([]byte(message))
 	if err != nil {
 		if closeErr := writer.Close(); closeErr != nil {
-			log.Printf("Warning: Failed to close writer: %v", closeErr)
+			logger.Warning("Failed to close writer: %v", closeErr)
 		}
 		return fmt.Errorf("failed to write message: %w", err)
 	}

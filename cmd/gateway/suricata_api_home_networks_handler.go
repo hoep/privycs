@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"strings"
@@ -126,7 +126,7 @@ func (g *Gateway) HandleUpdateHomeNetworks(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Audit log: Home networks update initiated
-	log.Printf("AUDIT: [Suricata API] Home networks update initiated - User: %s, AgentID: %s, Networks: %s",
+	logger.Info("AUDIT: [Suricata API] Home networks update initiated - User: %s, AgentID: %s, Networks: %s",
 		claims.Email, agentID, req.HomeNet)
 
 	// Check if agent is connected
@@ -151,13 +151,13 @@ func (g *Gateway) HandleUpdateHomeNetworks(w http.ResponseWriter, r *http.Reques
 
 	// Send message to agent via WebSocket (thread-safe)
 	if err := agent.SendMessage(wsMessage); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to send home_net update to agent %s: %v", agentID, err)
+		logger.Error("[Suricata API] Failed to send home_net update to agent %s: %v", agentID, err)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"WEBSOCKET_ERROR", "Failed to send update to agent", err.Error())
 		return
 	}
 
-	log.Printf("INFO: [Suricata API] Home networks update sent to agent %s via WebSocket", agentID)
+	logger.Info("[Suricata API] Home networks update sent to agent %s via WebSocket", agentID)
 
 	// Wait for agent response via WebSocket (with timeout)
 	// NOTE: In production, this would use a response channel or callback mechanism
@@ -189,13 +189,13 @@ func (g *Gateway) HandleUpdateHomeNetworks(w http.ResponseWriter, r *http.Reques
 
 	// Upsert configuration
 	if err := repo.UpsertConfig(r.Context(), existingConfig); err != nil {
-		log.Printf("ERROR: [Suricata API] Failed to update home_net in database for agent %s: %v", agentID, err)
+		logger.Error("[Suricata API] Failed to update home_net in database for agent %s: %v", agentID, err)
 		g.sendErrorResponse(w, requestID, http.StatusInternalServerError,
 			"DATABASE_ERROR", "Failed to update configuration in database", err.Error())
 		return
 	}
 
-	log.Printf("SUCCESS: [Suricata API] Home networks updated - AgentID: %s, Duration: %v",
+	logger.Info("[Suricata API] Home networks updated - AgentID: %s, Duration: %v",
 		agentID, time.Since(startTime))
 
 	// Return success response
@@ -207,7 +207,7 @@ func (g *Gateway) HandleUpdateHomeNetworks(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("Warning: Failed to encode JSON response: %v", err)
+		logger.Warning("Failed to encode JSON response: %v", err)
 	}
 }
 

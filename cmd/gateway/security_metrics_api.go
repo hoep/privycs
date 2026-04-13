@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -65,7 +65,7 @@ func (g *Gateway) RegisterSecurityMetricsRoutes(router *mux.Router, authMiddlewa
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetBanReleaseStatistics))))).Methods("GET", "OPTIONS")
 
-	log.Printf("[INFO] Registered security metrics API routes with authentication (5 endpoints)")
+	logger.Info("Registered security metrics API routes with authentication (5 endpoints)")
 }
 
 // handleGetLatestMetrics returns the most recent metrics for an agent
@@ -82,7 +82,7 @@ func (g *Gateway) handleGetLatestMetrics(w http.ResponseWriter, r *http.Request)
 	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
 	metrics, err := repo.GetLatestCommonMetrics(ctx, agentID, source)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get latest metrics for %s: %v", agentID, err)
+		logger.Error("Failed to get latest metrics for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve metrics", nil)
 		return
 	}
@@ -118,7 +118,7 @@ func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request
 	// Check if adaptive should be used
 	adaptiveParam := r.URL.Query().Get("adaptive")
 	if g.shouldUseAdaptive(ctx, adaptiveParam) {
-		log.Printf("[DEBUG] Using adaptive table selection for agent=%s", agentID)
+		logger.Debug("Using adaptive table selection for agent=%s", agentID)
 		req := AdaptiveMetricsRequest{
 			Ctx:      ctx,
 			AgentID:  agentID,
@@ -133,11 +133,11 @@ func (g *Gateway) handleGetMetricsHistory(w http.ResponseWriter, r *http.Request
 	}
 
 	// Standard behavior - use raw tables
-	log.Printf("[DEBUG] Using raw tables for agent=%s (adaptive disabled)", agentID)
+	logger.Debug("Using raw tables for agent=%s (adaptive disabled)", agentID)
 	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
 	history, err := repo.GetCommonMetricsHistory(ctx, agentID, timeParams.Source, timeParams.From, timeParams.To)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get metrics history for %s: %v", agentID, err)
+		logger.Error("Failed to get metrics history for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve metrics history", nil)
 		return
 	}
@@ -179,7 +179,7 @@ func (g *Gateway) handleGetSourceSpecific(w http.ResponseWriter, r *http.Request
 	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
 	metrics, err := repo.GetSourceSpecificMetrics(ctx, agentID, source, timeParams.From, timeParams.To)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get source-specific metrics for %s/%s: %v", agentID, source, err)
+		logger.Error("Failed to get source-specific metrics for %s/%s: %v", agentID, source, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve source-specific metrics", nil)
 		return
 	}
@@ -228,7 +228,7 @@ func (g *Gateway) handleGetBanStatistics(w http.ResponseWriter, r *http.Request)
 	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
 	stats, err := repo.GetBanStatistics(ctx, agentID, from, to, interval)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get ban statistics for %s: %v", agentID, err)
+		logger.Error("Failed to get ban statistics for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve ban statistics", nil)
 		return
 	}
@@ -277,7 +277,7 @@ func (g *Gateway) handleGetBanReleaseStatistics(w http.ResponseWriter, r *http.R
 	repo := NewSecurityMetricsRepository(g.dbManager.GetDB)
 	stats, err := repo.GetBanReleaseStatistics(ctx, agentID, from, to, interval)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get ban release statistics for %s: %v", agentID, err)
+		logger.Error("Failed to get ban release statistics for %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve ban release statistics", nil)
 		return
 	}
@@ -306,7 +306,7 @@ func (g *Gateway) handleGetBanReleaseStatistics(w http.ResponseWriter, r *http.R
 func (g *Gateway) shouldUseAdaptive(ctx context.Context, adaptiveParam string) bool {
 	// Explicit opt-out
 	if adaptiveParam == "false" {
-		log.Printf("[DEBUG] Adaptive explicitly disabled via parameter")
+		logger.Debug("Adaptive explicitly disabled via parameter")
 		return false
 	}
 
@@ -314,17 +314,17 @@ func (g *Gateway) shouldUseAdaptive(ctx context.Context, adaptiveParam string) b
 	retentionConfigRepo := persistence.NewPostgresRetentionConfigRepository(g.dbManager.GetDB())
 	config, err := retentionConfigRepo.GetActive(ctx)
 	if err != nil {
-		log.Printf("[WARN] Failed to get retention config, defaulting to raw tables: %v", err)
+		logger.Warning("Failed to get retention config, defaulting to raw tables: %v", err)
 		return false
 	}
 
 	// If cleanup enabled, use adaptive automatically
 	if config.CleanupEnabled {
-		log.Printf("[DEBUG] Cleanup enabled (dry_run=%v) - using adaptive table selection", config.DryRun)
+		logger.Debug("Cleanup enabled (dry_run=%v) - using adaptive table selection", config.DryRun)
 		return true
 	}
 
-	log.Printf("[DEBUG] Cleanup disabled - using raw tables")
+	logger.Debug("Cleanup disabled - using raw tables")
 	return false
 }
 
@@ -349,7 +349,7 @@ func (g *Gateway) handleAdaptiveMetricsHistory(req AdaptiveMetricsRequest) {
 	// Query with adaptive table selection
 	data, selection, err := adaptiveRepo.GetSecurityMetricsCommon(req.Ctx, req.From, req.To, agentIDPtr, sourcePtr)
 	if err != nil {
-		log.Printf("[ERROR] Adaptive metrics history failed: %v", err)
+		logger.Error("Adaptive metrics history failed: %v", err)
 		respondWithError(req.Response, http.StatusInternalServerError, "Adaptive metrics history failed", err)
 		return
 	}
@@ -377,7 +377,7 @@ func (g *Gateway) handleAdaptiveMetricsHistory(req AdaptiveMetricsRequest) {
 		},
 	})
 
-	log.Printf("[INFO] Adaptive metrics history: agent=%s, table=%s, type=%s, rows=%d",
+	logger.Info("Adaptive metrics history: agent=%s, table=%s, type=%s, rows=%d",
 		req.AgentID, selection.TableName, selection.TableType, len(data))
 }
 

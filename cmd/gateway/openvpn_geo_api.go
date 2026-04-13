@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -39,7 +39,7 @@ func (g *Gateway) HandleOpenVPNClientsGeoGraph(w http.ResponseWriter, r *http.Re
 
 	response, err := g.buildOpenVPNClientsGeoGraph(ctx)
 	if err != nil {
-		log.Printf("[ERROR] Failed to build OpenVPN clients geo graph: %v", err)
+		logger.Error("Failed to build OpenVPN clients geo graph: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "failed to build geo graph", nil)
 		return
 	}
@@ -62,7 +62,7 @@ func (g *Gateway) buildOpenVPNClientsGeoGraph(ctx context.Context) (*GeoGraphRes
 	ipQuery := `SELECT agent_id, public_ipv4, public_fqdn FROM agent_configurations`
 	ipRows, err := db.QueryContext(ctx, ipQuery)
 	if err != nil {
-		log.Printf("[WARN] Failed to query agent IPs for OpenVPN: %v", err)
+		logger.Warning("Failed to query agent IPs for OpenVPN: %v", err)
 	} else {
 		defer ipRows.Close()
 		for ipRows.Next() {
@@ -148,7 +148,7 @@ func (g *Gateway) buildOpenVPNClientsGeoGraph(ctx context.Context) (*GeoGraphRes
 			&connectedSince,
 		)
 		if err != nil {
-			log.Printf("[ERROR] Failed to scan OpenVPN row: %v", err)
+			logger.Error("Failed to scan OpenVPN row: %v", err)
 			continue
 		}
 
@@ -171,7 +171,7 @@ func (g *Gateway) buildOpenVPNClientsGeoGraph(ctx context.Context) (*GeoGraphRes
 				categoryIdx = 1
 			}
 
-			log.Printf("[DEBUG] Adding OpenVPN interface node: id=%d, name=%s, role=%s, ip=%s", interfaceID, interfaceName, iRole, interfaceIP)
+			logger.Debug("Adding OpenVPN interface node: id=%d, name=%s, role=%s, ip=%s", interfaceID, interfaceName, iRole, interfaceIP)
 
 			nodes = append(nodes, GeoGraphNode{
 				ID:            "interface-" + strconv.Itoa(interfaceID),

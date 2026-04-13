@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 )
 
@@ -107,7 +107,7 @@ func (g *OpenVPNConfigGenerator) gatherConfigData(ctx context.Context, clientID 
 	// 4. Get server address from agent_configurations
 	serverAddr, err := g.resolveServerAddress(ctx, iface.AgentID)
 	if err != nil {
-		log.Printf("WARN: Failed to resolve server address for agent %s: %v", iface.AgentID, err)
+		logger.Warning("Failed to resolve server address for agent %s: %v", iface.AgentID, err)
 		data.ServerAddress = "<server-address>" // Fallback placeholder
 	} else {
 		data.ServerAddress = serverAddr
@@ -121,7 +121,7 @@ func (g *OpenVPNConfigGenerator) gatherConfigData(ctx context.Context, clientID 
 	if client.PrivateKeyEncrypted != nil && *client.PrivateKeyEncrypted != "" {
 		decryptedKey, err := g.agentKeyManager.decryptKey(*client.PrivateKeyEncrypted)
 		if err != nil {
-			log.Printf("WARN: Failed to decrypt client private key: %v", err)
+			logger.Warning("Failed to decrypt client private key: %v", err)
 			// Try without decryption - key might be stored in plain PEM for development
 			data.ClientKeyPEM = *client.PrivateKeyEncrypted
 		} else {
@@ -343,7 +343,7 @@ func (g *OpenVPNConfigGenerator) loadDNSServers(ctx context.Context, agentID str
 	var dnsV4Pri, dnsV4Sec, dnsV6Pri, dnsV6Sec sql.NullString
 	err := g.db.QueryRowContext(ctx, query, agentID).Scan(&dnsV4Pri, &dnsV4Sec, &dnsV6Pri, &dnsV6Sec)
 	if err != nil {
-		log.Printf("WARN: Failed to load DNS servers for agent %s: %v", agentID, err)
+		logger.Warning("Failed to load DNS servers for agent %s: %v", agentID, err)
 		return nil
 	}
 
@@ -369,7 +369,7 @@ func (g *OpenVPNConfigGenerator) UpdateClientConfigFile(ctx context.Context, cli
 		return fmt.Errorf("failed to update config file: %w", err)
 	}
 
-	log.Printf("INFO: Updated config file for client %d", clientID)
+	logger.Info("Updated config file for client %d", clientID)
 	return nil
 }
 
@@ -388,17 +388,17 @@ func (g *OpenVPNConfigGenerator) RegenerateAllClientConfigs(ctx context.Context,
 	for rows.Next() {
 		var id int
 		if err := rows.Scan(&id); err != nil {
-			log.Printf("WARN: Failed to scan client ID: %v", err)
+			logger.Warning("Failed to scan client ID: %v", err)
 			continue
 		}
 		clientIDs = append(clientIDs, id)
 	}
 
-	log.Printf("INFO: Regenerating configs for %d clients of interface %d", len(clientIDs), interfaceID)
+	logger.Info("Regenerating configs for %d clients of interface %d", len(clientIDs), interfaceID)
 
 	for _, clientID := range clientIDs {
 		if err := g.UpdateClientConfigFile(ctx, clientID); err != nil {
-			log.Printf("ERROR: Failed to regenerate config for client %d: %v", clientID, err)
+			logger.Error("Failed to regenerate config for client %d: %v", clientID, err)
 			// Continue with other clients
 		}
 	}

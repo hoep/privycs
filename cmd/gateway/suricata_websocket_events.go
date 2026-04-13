@@ -4,7 +4,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -59,11 +59,11 @@ func (g *Gateway) handleSuricataStatusUpdate(agent *AgentConnection, msg Gateway
 
 	// Validate message structure
 	if err := validateSuricataMessage(&msg); err != nil {
-		log.Printf("[ERROR] Invalid Suricata status update from agent %s: %v", agentID, err)
+		logger.Error("Invalid Suricata status update from agent %s: %v", agentID, err)
 		return
 	}
 
-	log.Printf("[DEBUG] Received Suricata status update from agent %s", agentID)
+	logger.Debug("Received Suricata status update from agent %s", agentID)
 
 	// Parse status update from msg.Data
 	status := &SuricataStatus{
@@ -76,18 +76,18 @@ func (g *Gateway) handleSuricataStatusUpdate(agent *AgentConnection, msg Gateway
 
 	// Validate critical fields
 	if status.Interface == "" && status.Installed {
-		log.Printf("[WARN] Suricata status from agent %s missing interface field", agentID)
+		logger.Warning("Suricata status from agent %s missing interface field", agentID)
 	}
 
 	// Store status in database
 	repo := g.getSuricataRepository()
 	ctx := context.Background()
 	if err := repo.RecordStatus(ctx, status); err != nil {
-		log.Printf("[ERROR] Failed to store Suricata status for agent %s: %v", agentID, err)
+		logger.Error("Failed to store Suricata status for agent %s: %v", agentID, err)
 		return
 	}
 
-	log.Printf("[SUCCESS] Suricata status stored for agent %s (running: %v, packets/s: %d, drop_rate: %.2f%%)",
+	logger.Info("[SUCCESS] Suricata status stored for agent %s (running: %v, packets/s: %d, drop_rate: %.2f%%)",
 		agentID, status.ServiceRunning, status.PacketsPerSecond, status.DropRate)
 
 	// If Suricata is installed but no config exists, create default config
@@ -95,7 +95,7 @@ func (g *Gateway) handleSuricataStatusUpdate(agent *AgentConnection, msg Gateway
 		existingConfig, err := repo.GetConfig(ctx, agentID)
 		if err != nil || existingConfig == nil {
 			// No config found - create default config from status
-			log.Printf("[INFO] Suricata installed but no config found for agent %s - creating default config", agentID)
+			logger.Info("Suricata installed but no config found for agent %s - creating default config", agentID)
 			defaultConfig := &SuricataConfig{
 				AgentID:                  agentID,
 				Interface:                status.Interface,
@@ -115,9 +115,9 @@ func (g *Gateway) handleSuricataStatusUpdate(agent *AgentConnection, msg Gateway
 				RespectCrowdSecWhitelist: true,
 			}
 			if err := repo.UpsertConfig(ctx, defaultConfig); err != nil {
-				log.Printf("[ERROR] Failed to create default config for agent %s: %v", agentID, err)
+				logger.Error("Failed to create default config for agent %s: %v", agentID, err)
 			} else {
-				log.Printf("[SUCCESS] Default config created for agent %s", agentID)
+				logger.Info("[SUCCESS] Default config created for agent %s", agentID)
 			}
 		}
 	}
@@ -133,25 +133,25 @@ func (g *Gateway) handleSuricataStatusUpdate(agent *AgentConnection, msg Gateway
 func (g *Gateway) checkSuricataHealthConditions(agentID string, status *SuricataStatus) {
 	// Check if service is down
 	if status.Installed && !status.ServiceRunning {
-		log.Printf("[ALERT] Suricata service is DOWN on agent %s", agentID)
+		logger.Info("[ALERT] Suricata service is DOWN on agent %s", agentID)
 		g.broadcastSuricataAlert(agentID, "service_down", "Suricata service is not running", "critical")
 	}
 
 	// Check for high drop rate (> 5%)
 	if status.DropRate > 5.0 {
-		log.Printf("[ALERT] Suricata high drop rate on agent %s: %.2f%%", agentID, status.DropRate)
+		logger.Info("[ALERT] Suricata high drop rate on agent %s: %.2f%%", agentID, status.DropRate)
 		g.broadcastSuricataAlert(agentID, "high_drop_rate", fmt.Sprintf("Packet drop rate: %.2f%%", status.DropRate), "warning")
 	}
 
 	// Check for high CPU usage (> 90%)
 	if status.CPUUsage > 90.0 {
-		log.Printf("[ALERT] Suricata high CPU usage on agent %s: %.2f%%", agentID, status.CPUUsage)
+		logger.Info("[ALERT] Suricata high CPU usage on agent %s: %.2f%%", agentID, status.CPUUsage)
 		g.broadcastSuricataAlert(agentID, "high_cpu_usage", fmt.Sprintf("CPU usage: %.2f%%", status.CPUUsage), "warning")
 	}
 
 	// Check for critical alerts
 	if status.AlertsCritical > 0 {
-		log.Printf("[ALERT] Suricata detected %d critical alerts on agent %s", status.AlertsCritical, agentID)
+		logger.Info("[ALERT] Suricata detected %d critical alerts on agent %s", status.AlertsCritical, agentID)
 		g.broadcastSuricataAlert(agentID, "critical_alerts", fmt.Sprintf("%d critical alerts detected", status.AlertsCritical), "critical")
 	}
 }
@@ -187,11 +187,11 @@ func (g *Gateway) handleSuricataAlertEvent(agent *AgentConnection, msg GatewayMe
 
 	// Validate message structure
 	if err := validateSuricataMessage(&msg); err != nil {
-		log.Printf("[ERROR] Invalid Suricata alert from agent %s: %v", agentID, err)
+		logger.Error("Invalid Suricata alert from agent %s: %v", agentID, err)
 		return
 	}
 
-	log.Printf("[DEBUG] Received Suricata alert from agent %s", agentID)
+	logger.Debug("Received Suricata alert from agent %s", agentID)
 
 	// Parse alert from msg.Data
 	alert := &SuricataAlert{
@@ -202,18 +202,18 @@ func (g *Gateway) handleSuricataAlertEvent(agent *AgentConnection, msg GatewayMe
 	// Extract all alert fields
 	extractSuricataAlertFields(alert, msg.Data)
 
-	log.Printf("[DEBUG] Extracted alert fields: src_ip=%s, signature=%s, severity=%s",
+	logger.Debug("Extracted alert fields: src_ip=%s, signature=%s, severity=%s",
 		alert.SrcIP, alert.Signature, alert.Severity)
 
 	// Validate critical fields
 	if alert.SrcIP == "" {
-		log.Printf("[ERROR] Suricata alert from agent %s missing src_ip field (data keys: %v)",
+		logger.Error("Suricata alert from agent %s missing src_ip field (data keys: %v)",
 			agentID, getMapKeys(msg.Data))
 		return
 	}
 
 	if alert.Signature == "" {
-		log.Printf("[ERROR] Suricata alert from agent %s missing signature field (data keys: %v)",
+		logger.Error("Suricata alert from agent %s missing signature field (data keys: %v)",
 			agentID, getMapKeys(msg.Data))
 		return
 	}
@@ -221,11 +221,11 @@ func (g *Gateway) handleSuricataAlertEvent(agent *AgentConnection, msg GatewayMe
 	// Store alert in database
 	repo := g.getSuricataRepository()
 	if err := repo.RecordAlert(context.Background(), alert); err != nil {
-		log.Printf("[ERROR] Failed to store Suricata alert for agent %s: %v", agentID, err)
+		logger.Error("Failed to store Suricata alert for agent %s: %v", agentID, err)
 		return
 	}
 
-	log.Printf("[SUCCESS] Suricata alert stored for agent %s: %s (severity: %s, src_ip: %s)",
+	logger.Info("[SUCCESS] Suricata alert stored for agent %s: %s (severity: %s, src_ip: %s)",
 		agentID, alert.Signature, alert.Severity, alert.SrcIP)
 
 	// Check for auto-ban trigger
@@ -280,7 +280,7 @@ func (g *Gateway) checkSuricataAutoBan(agentID string, alert *SuricataAlert) {
 	// This handles: config check, severity filter, whitelist check, decision creation, agent command
 	ctx := context.Background()
 	if err := autoBanService.ProcessAlert(ctx, alertEvent); err != nil {
-		log.Printf("[ERROR] Auto-ban processing failed for alert %s: %v", alert.AlertID, err)
+		logger.Error("Auto-ban processing failed for alert %s: %v", alert.AlertID, err)
 		return
 	}
 
@@ -314,7 +314,7 @@ func (g *Gateway) executeSuricataAutoBan(agentID string, alert *SuricataAlert, b
 	// Store auto-ban record
 	repo := g.getSuricataRepository()
 	if err := repo.RecordAutoBan(context.Background(), autoBan); err != nil {
-		log.Printf("[ERROR] Failed to store Suricata auto-ban for agent %s: %v", agentID, err)
+		logger.Error("Failed to store Suricata auto-ban for agent %s: %v", agentID, err)
 		return
 	}
 
@@ -324,7 +324,7 @@ func (g *Gateway) executeSuricataAutoBan(agentID string, alert *SuricataAlert, b
 	// Update alert record with auto-ban flag
 	alert.AutoBanTriggered = true
 
-	log.Printf("[SUCCESS] Auto-ban executed for IP %s (agent: %s, duration: %s)", alert.SrcIP, agentID, banDuration)
+	logger.Info("[SUCCESS] Auto-ban executed for IP %s (agent: %s, duration: %s)", alert.SrcIP, agentID, banDuration)
 
 	// Broadcast auto-ban event to admin clients
 	g.broadcastSuricataAutoBan(agentID, autoBan)
@@ -364,7 +364,7 @@ func (g *Gateway) handleSuricataInstallProgress(agent *AgentConnection, msg Gate
 
 	// Validate message structure
 	if err := validateSuricataMessage(&msg); err != nil {
-		log.Printf("[ERROR] Invalid Suricata install progress from agent %s: %v", agentID, err)
+		logger.Error("Invalid Suricata install progress from agent %s: %v", agentID, err)
 		return
 	}
 
@@ -382,15 +382,15 @@ func (g *Gateway) handleSuricataInstallProgress(agent *AgentConnection, msg Gate
 	}
 
 	if !validSteps[step] {
-		log.Printf("[ERROR] Invalid installation step from agent %s: %s", agentID, step)
+		logger.Error("Invalid installation step from agent %s: %s", agentID, step)
 		return
 	}
 
 	// Log progress update
 	if status == "error" {
-		log.Printf("[ERROR] Suricata installation failed on agent %s at step %s: %s", agentID, step, errorMsg)
+		logger.Error("Suricata installation failed on agent %s at step %s: %s", agentID, step, errorMsg)
 	} else {
-		log.Printf("[PROGRESS] Suricata installation on agent %s: step=%s, progress=%d%%, status=%s",
+		logger.Info("[PROGRESS] Suricata installation on agent %s: step=%s, progress=%d%%, status=%s",
 			agentID, step, int(progress), status)
 	}
 
@@ -410,12 +410,12 @@ func (g *Gateway) handleSuricataInstallProgress(agent *AgentConnection, msg Gate
 	}
 
 	if err := g.suricataSessionManager.BroadcastToAgentSession(agentID, progressMessage); err != nil {
-		log.Printf("[ERROR] Failed to broadcast progress to session: %v", err)
+		logger.Error("Failed to broadcast progress to session: %v", err)
 	}
 
 	// On completion, update agent installation status
 	if step == "verify" && status == "success" {
-		log.Printf("[SUCCESS] Suricata installation completed on agent %s", agentID)
+		logger.Info("[SUCCESS] Suricata installation completed on agent %s", agentID)
 		g.updateAgentSuricataInstalled(agentID, true)
 	}
 }
@@ -428,7 +428,7 @@ func (g *Gateway) handleSuricataInstallProgress(agent *AgentConnection, msg Gate
 func (g *Gateway) handleSuricataCheckUpdateResponse(agent *AgentConnection, msg GatewayMessage) {
 	agentID := agent.ID
 
-	log.Printf("[INFO] Received check update response from agent %s: %+v", agentID, msg.Data)
+	logger.Info("Received check update response from agent %s: %+v", agentID, msg.Data)
 
 	// Broadcast result to frontend
 	broadcastData := map[string]interface{}{
@@ -439,7 +439,7 @@ func (g *Gateway) handleSuricataCheckUpdateResponse(agent *AgentConnection, msg 
 		},
 	}
 
-	log.Printf("[DEBUG] Broadcasting suricata_check_update_result to frontend clients")
+	logger.Debug("Broadcasting suricata_check_update_result to frontend clients")
 	g.BroadcastToFrontendClients(broadcastData)
 }
 
@@ -447,7 +447,7 @@ func (g *Gateway) handleSuricataCheckUpdateResponse(agent *AgentConnection, msg 
 func (g *Gateway) handleSuricataCheckRulesetUpdateResponse(agent *AgentConnection, msg GatewayMessage) {
 	agentID := agent.ID
 
-	log.Printf("[INFO] Received check ruleset update response from agent %s: %+v", agentID, msg.Data)
+	logger.Info("Received check ruleset update response from agent %s: %+v", agentID, msg.Data)
 
 	// Broadcast result to frontend
 	broadcastData := map[string]interface{}{
@@ -458,7 +458,7 @@ func (g *Gateway) handleSuricataCheckRulesetUpdateResponse(agent *AgentConnectio
 		},
 	}
 
-	log.Printf("[DEBUG] Broadcasting suricata_check_ruleset_update_result to frontend clients")
+	logger.Debug("Broadcasting suricata_check_ruleset_update_result to frontend clients")
 	g.BroadcastToFrontendClients(broadcastData)
 }
 
@@ -466,7 +466,7 @@ func (g *Gateway) handleSuricataCheckRulesetUpdateResponse(agent *AgentConnectio
 func (g *Gateway) handleSuricataUpdateRulesResponse(agent *AgentConnection, msg GatewayMessage) {
 	agentID := agent.ID
 
-	log.Printf("[INFO] Received ruleset update response from agent %s", agentID)
+	logger.Info("Received ruleset update response from agent %s", agentID)
 
 	broadcastData := map[string]interface{}{
 		"type": "suricata_update_rules_result",
@@ -483,18 +483,18 @@ func (g *Gateway) handleSuricataUpdateRulesResponse(agent *AgentConnection, msg 
 func (g *Gateway) handleSuricataHomeNetUpdateResponse(agent *AgentConnection, msg GatewayMessage) {
 	agentID := agent.ID
 
-	log.Printf("[INFO] Received HOME_NET update response from agent %s: %+v", agentID, msg.Data)
+	logger.Info("Received HOME_NET update response from agent %s: %+v", agentID, msg.Data)
 
 	// Extract success status and message from response
 	success, _ := msg.Data["success"].(bool)
 	message, _ := msg.Data["message"].(string)
 
 	if success {
-		log.Printf("[SUCCESS] HOME_NET updated successfully on agent %s", agentID)
+		logger.Info("[SUCCESS] HOME_NET updated successfully on agent %s", agentID)
 		// Database was already updated optimistically in the handler
 		// We could add additional verification here if needed
 	} else {
-		log.Printf("[ERROR] HOME_NET update failed on agent %s: %s", agentID, message)
+		logger.Error("HOME_NET update failed on agent %s: %s", agentID, message)
 		// TODO: Could rollback database changes here if needed
 	}
 
@@ -508,6 +508,6 @@ func (g *Gateway) handleSuricataHomeNetUpdateResponse(agent *AgentConnection, ms
 		},
 	}
 
-	log.Printf("[DEBUG] Broadcasting suricata_home_net_update_result to frontend clients")
+	logger.Debug("Broadcasting suricata_home_net_update_result to frontend clients")
 	g.BroadcastToFrontendClients(broadcastData)
 }

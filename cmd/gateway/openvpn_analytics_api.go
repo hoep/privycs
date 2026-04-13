@@ -2,7 +2,7 @@ package main
 
 import (
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 
@@ -32,7 +32,7 @@ func (g *Gateway) HandleGetOpenVPNMetrics(w http.ResponseWriter, r *http.Request
 
 	interfaces, _, err := interfaceRepo.GetAll(r.Context(), filters)
 	if err != nil {
-		log.Printf("ERROR: Failed to get interfaces for metrics: %v", err)
+		logger.Error("Failed to get interfaces for metrics: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve metrics", nil)
 		return
 	}
@@ -63,7 +63,7 @@ func (g *Gateway) HandleGetOpenVPNMetrics(w http.ResponseWriter, r *http.Request
 
 		stats, err := analyticsRepo.GetInterfaceStats(r.Context(), iface.ID)
 		if err != nil {
-			log.Printf("WARN: Failed to get stats for interface %d: %v", iface.ID, err)
+			logger.Warning("Failed to get stats for interface %d: %v", iface.ID, err)
 			continue
 		}
 
@@ -114,7 +114,7 @@ func (g *Gateway) HandleGetOpenVPNClientStats(w http.ResponseWriter, r *http.Req
 	analyticsRepo := NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
 	stats, err := analyticsRepo.GetClientStats(r.Context(), id)
 	if err != nil {
-		log.Printf("ERROR: Failed to get client stats for %d: %v", id, err)
+		logger.Error("Failed to get client stats for %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve client statistics", nil)
 		return
 	}
@@ -136,7 +136,7 @@ func (g *Gateway) HandleGetOpenVPNInterfaceStats(w http.ResponseWriter, r *http.
 	analyticsRepo := NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
 	stats, err := analyticsRepo.GetInterfaceStats(r.Context(), id)
 	if err != nil {
-		log.Printf("ERROR: Failed to get interface stats for %d: %v", id, err)
+		logger.Error("Failed to get interface stats for %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface statistics", nil)
 		return
 	}
@@ -151,7 +151,7 @@ func (g *Gateway) HandleGetOpenVPNInterfaceStats(w http.ResponseWriter, r *http.
 
 	topClients, err := analyticsRepo.GetTopClients(r.Context(), id, limit)
 	if err != nil {
-		log.Printf("WARN: Failed to get top clients for interface %d: %v", id, err)
+		logger.Warning("Failed to get top clients for interface %d: %v", id, err)
 		topClients = []OpenVPNClientStats{}
 	}
 
@@ -187,7 +187,7 @@ func (g *Gateway) HandleGetOpenVPNTopClients(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
+		logger.Error("Failed to get interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -195,7 +195,7 @@ func (g *Gateway) HandleGetOpenVPNTopClients(w http.ResponseWriter, r *http.Requ
 	analyticsRepo := NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
 	topClients, err := analyticsRepo.GetTopClients(r.Context(), id, limit)
 	if err != nil {
-		log.Printf("ERROR: Failed to get top clients for interface %d: %v", id, err)
+		logger.Error("Failed to get top clients for interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve top clients", nil)
 		return
 	}
@@ -234,7 +234,7 @@ func (g *Gateway) HandleGetOpenVPNConnectionHistory(w http.ResponseWriter, r *ht
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get interface %d: %v", id, err)
+		logger.Error("Failed to get interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -242,7 +242,7 @@ func (g *Gateway) HandleGetOpenVPNConnectionHistory(w http.ResponseWriter, r *ht
 	analyticsRepo := NewOpenVPNAnalyticsRepository(g.dbManager.GetDB())
 	history, err := analyticsRepo.GetConnectionHistory(r.Context(), id, hours)
 	if err != nil {
-		log.Printf("ERROR: Failed to get connection history for interface %d: %v", id, err)
+		logger.Error("Failed to get connection history for interface %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection history", nil)
 		return
 	}

@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"sync"
 	"time"
@@ -43,7 +43,7 @@ func (h *AgentUpdatesAPIHandler) HandleCheckAgentUpdates(w http.ResponseWriter, 
 	vars := mux.Vars(r)
 	agentID := vars["agentId"]
 
-	log.Printf("[AgentUpdates] Check updates requested for agent: %s", agentID)
+	logger.Info("[AgentUpdates] Check updates requested for agent: %s", agentID)
 
 	// Verify agent is connected
 	h.gateway.agentsMutex.RLock()
@@ -80,7 +80,7 @@ func (h *AgentUpdatesAPIHandler) HandleCheckAgentUpdates(w http.ResponseWriter, 
 	// Send command to agent
 	select {
 	case agent.commandChannel <- command:
-		log.Printf("[AgentUpdates] Sent check updates command to agent %s", agentID)
+		logger.Info("[AgentUpdates] Sent check updates command to agent %s", agentID)
 	default:
 		respondWithError(w, http.StatusServiceUnavailable, "Agent command channel full", nil)
 		return
@@ -99,7 +99,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpgradeAgent(w http.ResponseWriter, r *ht
 	vars := mux.Vars(r)
 	agentID := vars["agentId"]
 
-	log.Printf("[AgentUpdates] Upgrade requested for agent: %s", agentID)
+	logger.Info("[AgentUpdates] Upgrade requested for agent: %s", agentID)
 
 	// Verify agent is connected
 	h.gateway.agentsMutex.RLock()
@@ -136,7 +136,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpgradeAgent(w http.ResponseWriter, r *ht
 	// Send command to agent
 	select {
 	case agent.commandChannel <- command:
-		log.Printf("[AgentUpdates] Sent upgrade command to agent %s", agentID)
+		logger.Info("[AgentUpdates] Sent upgrade command to agent %s", agentID)
 	default:
 		respondWithError(w, http.StatusServiceUnavailable, "Agent command channel full", nil)
 		return
@@ -162,12 +162,12 @@ func (h *AgentUpdatesAPIHandler) HandleUpdateWebSocket(w http.ResponseWriter, r 
 	vars := mux.Vars(r)
 	agentID := vars["agentId"]
 
-	log.Printf("[AgentUpdates] WebSocket connection requested for agent: %s", agentID)
+	logger.Info("[AgentUpdates] WebSocket connection requested for agent: %s", agentID)
 
 	// Upgrade to WebSocket
 	conn, err := updateWSUpgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("[AgentUpdates] WebSocket upgrade failed: %v", err)
+		logger.Info("[AgentUpdates] WebSocket upgrade failed: %v", err)
 		return
 	}
 	defer conn.Close()
@@ -182,7 +182,7 @@ func (h *AgentUpdatesAPIHandler) HandleUpdateWebSocket(w http.ResponseWriter, r 
 		_, _, err := conn.ReadMessage()
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-				log.Printf("[AgentUpdates] WebSocket error: %v", err)
+				logger.Info("[AgentUpdates] WebSocket error: %v", err)
 			}
 			break
 		}
@@ -236,7 +236,7 @@ func (h *AgentUpdatesAPIHandler) RegisterAgentUpdatesRoutes(router *mux.Router, 
 	router.HandleFunc("/ws/updates/{agentId}",
 		h.HandleUpdateWebSocket).Methods("GET")
 
-	log.Println("[AgentUpdates] Routes registered for agent updates")
+	logger.Info("[AgentUpdates] Routes registered for agent updates")
 }
 
 // Gateway methods for update listener management
@@ -261,7 +261,7 @@ func (g *Gateway) registerUpdateListener(agentID, wsID string, conn *websocket.C
 	}
 
 	g.updateListeners[agentID][wsID] = &safeWSConn{conn: conn}
-	log.Printf("[Gateway] Registered update listener %s for agent %s", wsID, agentID)
+	logger.Info("[Gateway] Registered update listener %s for agent %s", wsID, agentID)
 }
 
 // unregisterUpdateListener removes a WebSocket connection from the listeners
@@ -271,7 +271,7 @@ func (g *Gateway) unregisterUpdateListener(agentID, wsID string) {
 
 	if g.updateListeners != nil && g.updateListeners[agentID] != nil {
 		delete(g.updateListeners[agentID], wsID)
-		log.Printf("[Gateway] Unregistered update listener %s for agent %s", wsID, agentID)
+		logger.Info("[Gateway] Unregistered update listener %s for agent %s", wsID, agentID)
 	}
 }
 
@@ -282,27 +282,27 @@ func (g *Gateway) broadcastUpdateEvent(agentID string, event map[string]interfac
 	defer g.updateListenersMutex.RUnlock()
 
 	eventType, _ := event["type"].(string)
-	log.Printf("[AgentUpdates] Broadcasting event type=%s to agent %s", eventType, agentID)
+	logger.Info("[AgentUpdates] Broadcasting event type=%s to agent %s", eventType, agentID)
 
 	if g.updateListeners == nil || g.updateListeners[agentID] == nil {
-		log.Printf("[AgentUpdates] No listeners registered for agent %s", agentID)
+		logger.Info("[AgentUpdates] No listeners registered for agent %s", agentID)
 		return
 	}
 
 	listenerCount := len(g.updateListeners[agentID])
-	log.Printf("[AgentUpdates] Found %d listeners for agent %s", listenerCount, agentID)
+	logger.Info("[AgentUpdates] Found %d listeners for agent %s", listenerCount, agentID)
 
 	eventJSON, err := json.Marshal(event)
 	if err != nil {
-		log.Printf("[Gateway] Failed to marshal update event: %v", err)
+		logger.Info("[Gateway] Failed to marshal update event: %v", err)
 		return
 	}
 
 	for wsID, conn := range g.updateListeners[agentID] {
 		if err := conn.WriteMessage(websocket.TextMessage, eventJSON); err != nil {
-			log.Printf("[Gateway] Failed to send update event to listener %s: %v", wsID, err)
+			logger.Info("[Gateway] Failed to send update event to listener %s: %v", wsID, err)
 		} else {
-			log.Printf("[AgentUpdates] Successfully sent event to listener %s", wsID)
+			logger.Info("[AgentUpdates] Successfully sent event to listener %s", wsID)
 		}
 	}
 }
@@ -310,7 +310,7 @@ func (g *Gateway) broadcastUpdateEvent(agentID string, event map[string]interfac
 // handleAgentUpdateMessage processes update-related messages from agents
 func (g *Gateway) handleAgentUpdateMessage(agent *AgentConnection, msg GatewayMessage) {
 	if g.agentUpdatesHandler == nil {
-		log.Println("[Gateway] Agent updates handler not initialized")
+		logger.Info("[Gateway] Agent updates handler not initialized")
 		return
 	}
 
@@ -373,7 +373,7 @@ func (g *Gateway) handleSystemUpdateResult(agent *AgentConnection, msg GatewayMe
 		g.agentUpdatesHandler.HandleAgentUpdateResult(agent.ID, data)
 	}
 
-	log.Printf("[Gateway] Received system update result from agent %s: type=%s", agent.ID, msgType)
+	logger.Info("[Gateway] Received system update result from agent %s: type=%s", agent.ID, msgType)
 }
 
 // Message type constants for update messages

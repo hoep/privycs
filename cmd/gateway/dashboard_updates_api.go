@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -56,13 +56,13 @@ func (g *Gateway) handleUpdatesSummary(agent *AgentConnection, msg GatewayMessag
 	// Re-marshal and unmarshal to proper struct
 	summaryBytes, err := json.Marshal(summaryRaw)
 	if err != nil {
-		log.Printf("[DASHBOARD-UPDATES] Failed to marshal updates_summary from %s: %v", agent.ID, err)
+		logger.Info("[DASHBOARD-UPDATES] Failed to marshal updates_summary from %s: %v", agent.ID, err)
 		return
 	}
 
 	var summary DashboardUpdatesSummary
 	if err := json.Unmarshal(summaryBytes, &summary); err != nil {
-		log.Printf("[DASHBOARD-UPDATES] Failed to unmarshal updates_summary from %s: %v", agent.ID, err)
+		logger.Info("[DASHBOARD-UPDATES] Failed to unmarshal updates_summary from %s: %v", agent.ID, err)
 		return
 	}
 
@@ -74,7 +74,7 @@ func (g *Gateway) handleUpdatesSummary(agent *AgentConnection, msg GatewayMessag
 	dashboardUpdatesStore.agents[agent.ID] = &summary
 	dashboardUpdatesStore.Unlock()
 
-	log.Printf("[DASHBOARD-UPDATES] Stored summary for %s: %d system, crowdsec=%v, suricata=%v",
+	logger.Info("[DASHBOARD-UPDATES] Stored summary for %s: %d system, crowdsec=%v, suricata=%v",
 		agent.ID, summary.SystemUpdates, summary.CrowdSecUpdate, summary.SuricataUpdate)
 }
 
@@ -214,11 +214,11 @@ func (g *Gateway) triggerAgentUpdatesRefresh() {
 		go func(id string) {
 			_, err := g.SendCommandAndWait(id, "refresh_updates_summary", nil, 60*time.Second)
 			if err != nil {
-				log.Printf("[DASHBOARD-UPDATES] Failed to trigger refresh on %s: %v", id, err)
+				logger.Info("[DASHBOARD-UPDATES] Failed to trigger refresh on %s: %v", id, err)
 			}
 		}(agentID)
 	}
-	log.Printf("[DASHBOARD-UPDATES] Triggered refresh on %d connected agents", len(agentIDs))
+	logger.Info("[DASHBOARD-UPDATES] Triggered refresh on %d connected agents", len(agentIDs))
 }
 
 // getLatestAgentVersion reads the last built agent version from .version-agent file
@@ -275,7 +275,7 @@ func (g *Gateway) resolveAgentDisplayName(agentID string) string {
 
 // refreshGatewayUpdatesSummary checks the gateway server's own updates
 func (g *Gateway) refreshGatewayUpdatesSummary() {
-	log.Printf("[DASHBOARD-UPDATES] Refreshing gateway update summary")
+	logger.Info("[DASHBOARD-UPDATES] Refreshing gateway update summary")
 
 	summary := &DashboardUpdatesSummary{
 		AgentID:     "gateway",
@@ -337,6 +337,6 @@ func (g *Gateway) refreshGatewayUpdatesSummary() {
 	dashboardUpdatesStore.lastGateway = time.Now()
 	dashboardUpdatesStore.Unlock()
 
-	log.Printf("[DASHBOARD-UPDATES] Gateway summary: %d system, crowdsec=%v, suricata=%v",
+	logger.Info("[DASHBOARD-UPDATES] Gateway summary: %d system, crowdsec=%v, suricata=%v",
 		summary.SystemUpdates, summary.CrowdSecUpdate, summary.SuricataUpdate)
 }

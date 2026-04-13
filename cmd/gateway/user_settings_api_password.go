@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"golang.org/x/crypto/bcrypt"
@@ -12,7 +12,7 @@ import (
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (api *UserSettingsAPI) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -20,7 +20,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -30,14 +30,14 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	// Parse request body
 	var req ChangePasswordRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("ERROR: Failed to decode password change request: %v", err)
+		logger.Error("Failed to decode password change request: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", nil)
 		return
 	}
 
 	// Validate request
 	if req.CurrentPassword == "" || req.NewPassword == "" {
-		log.Printf("ERROR: Missing required fields in password change request")
+		logger.Error("Missing required fields in password change request")
 		respondWithError(w, http.StatusBadRequest, "Current password and new password are required", nil)
 		return
 	}
@@ -58,7 +58,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	err := api.getDB().QueryRowContext(r.Context(), query, userID).Scan(&currentHashedPassword)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to retrieve user password for verification: %v", err)
+		logger.Error("Failed to retrieve user password for verification: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to verify current password", nil)
 		return
 	}
@@ -77,7 +77,7 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	// Hash the new password with bcrypt
 	hashedNewPassword, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
 	if err != nil {
-		log.Printf("ERROR: Failed to hash new password: %v", err)
+		logger.Error("Failed to hash new password: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to process new password", nil)
 		return
 	}
@@ -92,13 +92,13 @@ func (api *UserSettingsAPI) ChangePassword(w http.ResponseWriter, r *http.Reques
 	_, err = api.getDB().ExecContext(r.Context(), updateQuery, string(hashedNewPassword), userID)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to update user password: %v", err)
+		logger.Error("Failed to update user password: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update password", nil)
 		return
 	}
 
 	// Log successful password change (without logging the actual passwords)
-	log.Printf("Password successfully changed for user %s", userID)
+	logger.Info("Password successfully changed for user %s", userID)
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")

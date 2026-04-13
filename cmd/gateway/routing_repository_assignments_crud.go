@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/google/uuid"
@@ -54,7 +54,7 @@ func (r *RoutingRepository) CreateRouteAssignment(ctx context.Context, assignmen
 		return fmt.Errorf("failed to create route assignment: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Created route assignment: %s (template: %s, target: %s)",
+	logger.Info("[RoutingRepository] Created route assignment: %s (template: %s, target: %s)",
 		assignment.ID, assignment.RouteTemplateID, assignment.TargetType)
 	return nil
 }
@@ -151,7 +151,7 @@ func (r *RoutingRepository) UpdateRouteAssignment(ctx context.Context, assignmen
 		return fmt.Errorf("failed to update route assignment: %w", err)
 	}
 
-	log.Printf("[RoutingRepository] Updated route assignment: %s", assignment.ID)
+	logger.Info("[RoutingRepository] Updated route assignment: %s", assignment.ID)
 	return nil
 }
 

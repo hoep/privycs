@@ -1,14 +1,14 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/gorilla/mux"
 )
 
 // registerNetworkAccessRoutes registers data plane access control API endpoints
 func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware *AuthMiddleware) {
-	log.Println("[INFO] Registering Network Access Control API routes...")
+	logger.Info("[INFO] Registering Network Access Control API routes...")
 
 	// Create network access API handler with repositories
 	networkAccessHandler := NewNetworkAccessAPIHandler(
@@ -262,5 +262,5 @@ func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(networkAccessHandler.CheckUserAccess))))).Methods("GET", "OPTIONS")
 
-	log.Println("[INFO] Network Access Control API routes registered successfully (including Network Groups and Access Control Matrix)")
+	logger.Info("[INFO] Network Access Control API routes registered successfully (including Network Groups and Access Control Matrix)")
 }

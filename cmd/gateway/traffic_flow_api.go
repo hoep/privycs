@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -32,14 +32,14 @@ func (h *TrafficFlowAPIHandler) RegisterTrafficFlowRoutes(router *mux.Router, au
 	router.Handle("/api/v1/traffic-flows/summary", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleFlowSummary))).Methods("GET")
 	router.Handle("/api/v1/traffic-flows/config/interval", authMiddleware.RequireAdmin(http.HandlerFunc(h.handleSetTrafficFlowInterval))).Methods("PUT")
 
-	log.Println("Traffic flow API endpoints registered")
+	logger.Info("Traffic flow API endpoints registered")
 }
 
 func (h *TrafficFlowAPIHandler) sendJSON(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("[TrafficFlowAPI] Failed to encode JSON: %v", err)
+		logger.Info("[TrafficFlowAPI] Failed to encode JSON: %v", err)
 	}
 }
 
@@ -478,7 +478,7 @@ func (h *TrafficFlowAPIHandler) handleSetTrafficFlowInterval(w http.ResponseWrit
 		}
 	}
 
-	log.Printf("[TrafficFlowAPI] Traffic flow interval set to %ds, sent to %d agents", req.IntervalSeconds, sent)
+	logger.Info("[TrafficFlowAPI] Traffic flow interval set to %ds, sent to %d agents", req.IntervalSeconds, sent)
 	h.sendJSON(w, http.StatusOK, map[string]interface{}{
 		"success":     true,
 		"interval":    req.IntervalSeconds,
@@ -526,7 +526,7 @@ func (g *Gateway) writeTrafficFlows(agentID string, flows []interface{}) {
 			   connection_count = traffic_flows_timeseries.connection_count + EXCLUDED.connection_count`,
 			agentID, protocol, srcIP, dstIP, dstPort, ifName, state, procName, rxBytes, txBytes, connCount)
 		if err != nil {
-			log.Printf("[TrafficFlows] Failed to write flow for agent %s: %v", agentID, err)
+			logger.Info("[TrafficFlows] Failed to write flow for agent %s: %v", agentID, err)
 		}
 	}
 }

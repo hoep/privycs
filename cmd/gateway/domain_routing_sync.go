@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -48,7 +48,7 @@ func (g *Gateway) syncDomainRoutingToAgent(agentID string) {
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
 	groups, err := repo.GetEnabledGroupsForAgent(ctx, agentID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get domain routing groups for sync: %v", err)
+		logger.Error("Failed to get domain routing groups for sync: %v", err)
 		return
 	}
 
@@ -106,7 +106,7 @@ func (g *Gateway) syncDomainRoutingToAgent(agentID string) {
 	g.agentsMutex.RUnlock()
 
 	if !connected {
-		log.Printf("WARNING: Agent %s not connected, domain routing sync deferred", agentID)
+		logger.Warning("Agent %s not connected, domain routing sync deferred", agentID)
 		return
 	}
 
@@ -120,11 +120,11 @@ func (g *Gateway) syncDomainRoutingToAgent(agentID string) {
 	}
 
 	if err := agent.SendMessage(msg); err != nil {
-		log.Printf("ERROR: Failed to send domain routing sync to agent %s: %v", agentID, err)
+		logger.Error("Failed to send domain routing sync to agent %s: %v", agentID, err)
 		return
 	}
 
-	log.Printf("INFO: Sent domain routing sync to agent %s (%d groups, %d total domains)",
+	logger.Info("Sent domain routing sync to agent %s (%d groups, %d total domains)",
 		agentID, len(syncGroups), countTotalDomains(syncGroups))
 }
 

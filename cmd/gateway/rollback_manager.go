@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 
@@ -46,7 +46,7 @@ func NewRollbackManager(db *sql.DB) *RollbackManager {
 		snapshots: make(map[uuid.UUID]*ConfigSnapshot),
 	}
 
-	log.Printf("[RollbackManager] Initialized rollback manager")
+	logger.Info("[RollbackManager] Initialized rollback manager")
 	return rm
 }
 
@@ -87,7 +87,7 @@ func (rm *RollbackManager) CreateSnapshot(
 		return nil, fmt.Errorf("failed to persist snapshot: %w", err)
 	}
 
-	log.Printf("[RollbackManager] Created snapshot: id=%s command=%s type=%s resource=%s",
+	logger.Info("[RollbackManager] Created snapshot: id=%s command=%s type=%s resource=%s",
 		snapshot.ID, commandID, snapshotType, resourceID)
 
 	return snapshot, nil
@@ -134,7 +134,7 @@ func (rm *RollbackManager) Rollback(
 		return fmt.Errorf("failed to update snapshot status: %w", err)
 	}
 
-	log.Printf("[RollbackManager] Rollback completed: snapshot=%s reason=%s", snapshotID, reason)
+	logger.Info("[RollbackManager] Rollback completed: snapshot=%s reason=%s", snapshotID, reason)
 	return nil
 }
 
@@ -178,7 +178,7 @@ func (rm *RollbackManager) MarkSnapshotApplied(
 		return fmt.Errorf("failed to update snapshot status: %w", err)
 	}
 
-	log.Printf("[RollbackManager] Snapshot marked as applied: %s", snapshotID)
+	logger.Info("[RollbackManager] Snapshot marked as applied: %s", snapshotID)
 	return nil
 }
 
@@ -380,13 +380,13 @@ func (rm *RollbackManager) ExecuteWithRollback(
 	// If execution succeeded, mark snapshot as applied
 	if executeErr == nil {
 		if err := rm.MarkSnapshotApplied(ctx, snapshot.ID); err != nil {
-			log.Printf("[RollbackManager] Warning: failed to mark snapshot as applied: %v", err)
+			logger.Info("[RollbackManager] Warning: failed to mark snapshot as applied: %v", err)
 		}
 		return nil
 	}
 
 	// Execution failed - perform rollback
-	log.Printf("[RollbackManager] Command execution failed, initiating rollback: %v", executeErr)
+	logger.Info("[RollbackManager] Command execution failed, initiating rollback: %v", executeErr)
 
 	rollbackErr := rm.Rollback(ctx, snapshot.ID, fmt.Sprintf("command failed: %s", executeErr.Error()))
 	if rollbackErr != nil {

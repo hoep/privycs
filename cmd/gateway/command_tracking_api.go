@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -73,7 +73,7 @@ func (g *Gateway) RegisterCommandTrackingRoutes(router *mux.Router, authMiddlewa
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleGetCommandStats))))).Methods("GET", "OPTIONS")
 
-	log.Printf("[INFO] Registered command tracking API routes with authentication (5 endpoints)")
+	logger.Info("Registered command tracking API routes with authentication (5 endpoints)")
 }
 
 // handleListCommands returns paginated list of commands with filters
@@ -91,7 +91,7 @@ func (g *Gateway) handleListCommands(w http.ResponseWriter, r *http.Request) {
 
 	commands, total, err := g.queryCommands(ctx, state, agentID, limit, offset)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query commands: %v", err)
+		logger.Error("Failed to query commands: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve commands", nil)
 		return
 	}
@@ -118,7 +118,7 @@ func (g *Gateway) handleGetCommand(w http.ResponseWriter, r *http.Request) {
 
 	cmd, err := g.commandTracker.GetCommand(commandID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get command %s: %v", commandID, err)
+		logger.Error("Failed to get command %s: %v", commandID, err)
 		respondWithError(w, http.StatusNotFound, "Command not found", nil)
 		return
 	}
@@ -187,7 +187,7 @@ func (g *Gateway) handleCreateCommand(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if err := g.commandTracker.SendCommand(ctx, cmd); err != nil {
-		log.Printf("[ERROR] Failed to send command: %v", err)
+		logger.Error("Failed to send command: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create command", nil)
 		return
 	}
@@ -211,7 +211,7 @@ func (g *Gateway) handleGetCommandStats(w http.ResponseWriter, r *http.Request) 
 
 	stats, err := g.getCommandStatistics(ctx)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get command stats: %v", err)
+		logger.Error("Failed to get command stats: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve statistics", nil)
 		return
 	}
@@ -312,7 +312,7 @@ func (g *Gateway) queryCommands(
 	for rows.Next() {
 		cmd, err := g.commandTracker.scanCommandRow(rows)
 		if err != nil {
-			log.Printf("[ERROR] Failed to scan command row: %v", err)
+			logger.Error("Failed to scan command row: %v", err)
 			continue
 		}
 		commands = append(commands, cmd)
@@ -369,7 +369,7 @@ func (g *Gateway) notifyAgentCommand(cmd *Command) {
 	if msg, err := createCommandMessage(cmd); err == nil {
 		g.broadcastToAgent(cmd.AgentID, msg)
 	} else {
-		log.Printf("[ERROR] Failed to create command message: %v", err)
+		logger.Error("Failed to create command message: %v", err)
 	}
 }
 

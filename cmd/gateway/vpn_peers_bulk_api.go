@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"time"
@@ -120,13 +120,13 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 		// PHASE 1: Collect peer info and mark for deletion (do NOT delete yet!)
 		peersToDelete, err := g.markPeersForBulkDeletion(ctx, db, request.Peers)
 		if err != nil {
-			log.Printf("[BULK] Failed to mark peers for deletion: %v", err)
+			logger.Info("[BULK] Failed to mark peers for deletion: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to prepare bulk deletion", err)
 			return
 		}
 
 		if len(peersToDelete) == 0 {
-			log.Printf("[BULK] No valid peers found for deletion")
+			logger.Info("[BULK] No valid peers found for deletion")
 			respondWithError(w, http.StatusBadRequest, "No valid peers found for deletion", nil)
 			return
 		}
@@ -141,19 +141,19 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 			FailureCount: failureCount,
 		}
 
-		log.Printf("Bulk peer deletion completed (interface_id=%d, total=%d, success=%d, failed=%d)",
+		logger.Info("Bulk peer deletion completed (interface_id=%d, total=%d, success=%d, failed=%d)",
 			interfaceID, result.TotalCount, result.SuccessCount, result.FailureCount)
 	} else {
 		// For add/update operations, use original use case
 		bulkUseCase := usecases.NewBulkPeerOperationUseCase(db)
 		result, err = bulkUseCase.Execute(ctx, &request)
 		if err != nil {
-			log.Printf("Bulk peer operation failed: %v", err)
+			logger.Info("Bulk peer operation failed: %v", err)
 			respondWithError(w, http.StatusBadRequest, "Bulk operation failed", err)
 			return
 		}
 
-		log.Printf("Bulk peer operation completed (interface_id=%d, type=%s, total=%d, success=%d, failed=%d)",
+		logger.Info("Bulk peer operation completed (interface_id=%d, type=%s, total=%d, success=%d, failed=%d)",
 			interfaceID, request.Type, result.TotalCount, result.SuccessCount, result.FailureCount)
 	}
 
@@ -161,7 +161,7 @@ func (g *Gateway) HandleBulkPeerOperation(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(result); err != nil {
-		log.Printf("Failed to encode bulk operation result: %v", err)
+		logger.Info("Failed to encode bulk operation result: %v", err)
 	}
 }
 
@@ -234,7 +234,7 @@ func (g *Gateway) HandleGetBulkOperationProgress(w http.ResponseWriter, r *http.
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusNotImplemented)
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("Failed to encode progress response: %v", err)
+		logger.Info("Failed to encode progress response: %v", err)
 	}
 }
 
@@ -260,7 +260,7 @@ func (g *Gateway) collectPeerInfoForDeletion(ctx context.Context, db interface{}
 
 	dbQuery, ok := db.(querier)
 	if !ok {
-		log.Printf("[BULK] Failed to get database querier for peer info collection")
+		logger.Info("[BULK] Failed to get database querier for peer info collection")
 		return peerInfo
 	}
 
@@ -297,19 +297,19 @@ func (g *Gateway) cleanupNamespacesViaAgent(ctx context.Context, db interface{},
 
 	dbQuery, ok := db.(querier)
 	if !ok {
-		log.Printf("[BULK] Failed to get database querier for namespace cleanup")
+		logger.Info("[BULK] Failed to get database querier for namespace cleanup")
 		return
 	}
 
 	var agentID string
 	err := dbQuery.QueryRowContext(ctx, `SELECT agent_id FROM wireguard_interfaces WHERE id = $1`, interfaceID).Scan(&agentID)
 	if err != nil {
-		log.Printf("[BULK] Failed to get agent ID for interface %d: %v", interfaceID, err)
+		logger.Info("[BULK] Failed to get agent ID for interface %d: %v", interfaceID, err)
 		return
 	}
 
 	if agentID == "" {
-		log.Printf("[BULK] No agent ID found for interface %d", interfaceID)
+		logger.Info("[BULK] No agent ID found for interface %d", interfaceID)
 		return
 	}
 
@@ -318,11 +318,11 @@ func (g *Gateway) cleanupNamespacesViaAgent(ctx context.Context, db interface{},
 	namespaceManager := NewOverlayNamespaceManager(getDB, g)
 
 	for _, info := range peerInfos {
-		log.Printf("[BULK] Cleaning up namespace ns-%s (peer_id=%d) via agent %s", info.PeerName, info.PeerID, agentID)
+		logger.Info("[BULK] Cleaning up namespace ns-%s (peer_id=%d) via agent %s", info.PeerName, info.PeerID, agentID)
 		if err := namespaceManager.DeleteNamespaceViaAgent(ctx, agentID, info.PeerName, info.PeerID); err != nil {
-			log.Printf("[BULK] Failed to delete namespace for peer %s: %v", info.PeerName, err)
+			logger.Info("[BULK] Failed to delete namespace for peer %s: %v", info.PeerName, err)
 		} else {
-			log.Printf("[BULK] Successfully deleted namespace ns-%s", info.PeerName)
+			logger.Info("[BULK] Successfully deleted namespace ns-%s", info.PeerName)
 		}
 
 		// Also delete any ghost overlay interface entries from database (cleanup for old entries)
@@ -340,13 +340,13 @@ func (g *Gateway) cleanupOverlayInterface(ctx context.Context, peerName string) 
 
 	result, err := db.ExecContext(ctx, `DELETE FROM wireguard_interfaces WHERE interface_name = $1 AND interface_role = 'overlay'`, peerName)
 	if err != nil {
-		log.Printf("[BULK] Failed to delete overlay interface %s: %v", peerName, err)
+		logger.Info("[BULK] Failed to delete overlay interface %s: %v", peerName, err)
 		return
 	}
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected > 0 {
-		log.Printf("[BULK] Deleted overlay interface entry for %s", peerName)
+		logger.Info("[BULK] Deleted overlay interface entry for %s", peerName)
 	}
 }
 
@@ -376,7 +376,7 @@ func (g *Gateway) markPeersForBulkDeletion(ctx context.Context, db interface{}, 
 		`, *peer.ID).Scan(&info.PeerID, &info.PeerName, &info.PeerType, &networkNamespace, &info.PublicKey)
 
 		if err != nil {
-			log.Printf("[BULK] Failed to get peer info for peer %d: %v", *peer.ID, err)
+			logger.Info("[BULK] Failed to get peer info for peer %d: %v", *peer.ID, err)
 			continue
 		}
 
@@ -392,11 +392,11 @@ func (g *Gateway) markPeersForBulkDeletion(ctx context.Context, db interface{}, 
 		`, *peer.ID)
 
 		if err != nil {
-			log.Printf("[BULK] Failed to mark peer %d for deletion: %v", *peer.ID, err)
+			logger.Info("[BULK] Failed to mark peer %d for deletion: %v", *peer.ID, err)
 			continue
 		}
 
-		log.Printf("[BULK] Marked peer %d (%s) as pending_deletion", info.PeerID, info.PeerName)
+		logger.Info("[BULK] Marked peer %d (%s) as pending_deletion", info.PeerID, info.PeerName)
 		peersToDelete = append(peersToDelete, info)
 	}
 
@@ -454,10 +454,10 @@ func (g *Gateway) executeBulkPeerDeletion(ctx context.Context, db interface{}, i
 			// Orphaned peer — delete directly from DB, no agent command needed
 			_, dbErr := sqlDB.ExecContext(ctx, `DELETE FROM wireguard_peers WHERE id = $1`, peerInfo.PeerID)
 			if dbErr != nil {
-				log.Printf("[BULK] Failed to delete orphaned peer %d from DB: %v", peerInfo.PeerID, dbErr)
+				logger.Info("[BULK] Failed to delete orphaned peer %d from DB: %v", peerInfo.PeerID, dbErr)
 				failureCount++
 			} else {
-				log.Printf("[BULK] Deleted orphaned peer %d (%s) directly from DB (not in config file)", peerInfo.PeerID, peerInfo.PeerName)
+				logger.Info("[BULK] Deleted orphaned peer %d (%s) directly from DB (not in config file)", peerInfo.PeerID, peerInfo.PeerName)
 				successCount++
 			}
 			continue
@@ -488,7 +488,7 @@ func (g *Gateway) deleteOverlayPeerViaAgent(ctx context.Context, db *sql.DB, age
 		namespaceName = fmt.Sprintf("ns-%s", info.PeerName)
 	}
 
-	log.Printf("[BULK] Deleting overlay peer %d (%s) with namespace %s", info.PeerID, info.PeerName, namespaceName)
+	logger.Info("[BULK] Deleting overlay peer %d (%s) with namespace %s", info.PeerID, info.PeerName, namespaceName)
 
 	// Send delete_overlay_namespace command to agent with peer_name (single source of truth)
 	requestID := generateRequestID()
@@ -522,13 +522,13 @@ func (g *Gateway) deleteOverlayPeerViaAgent(ctx context.Context, db *sql.DB, age
 	g.peerCommandsMutex.Unlock()
 
 	if err := agent.SendMessage(message); err != nil {
-		log.Printf("[BULK] Failed to send delete_overlay_namespace command for peer %d: %v", info.PeerID, err)
+		logger.Info("[BULK] Failed to send delete_overlay_namespace command for peer %d: %v", info.PeerID, err)
 		// Rollback: unmark pending_deletion
 		db.ExecContext(ctx, `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, info.PeerID)
 		return false
 	}
 
-	log.Printf("[BULK] Sent delete_overlay_namespace command for peer %d (%s)", info.PeerID, info.PeerName)
+	logger.Info("[BULK] Sent delete_overlay_namespace command for peer %d (%s)", info.PeerID, info.PeerName)
 
 	// NOTE: Actual deletion happens in websocket_special_handlers.go when agent responds with success
 	// The response handler will execute: DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true
@@ -538,7 +538,7 @@ func (g *Gateway) deleteOverlayPeerViaAgent(ctx context.Context, db *sql.DB, age
 
 // deleteRegularPeerViaAgent deletes a regular peer via agent and completes DB deletion
 func (g *Gateway) deleteRegularPeerViaAgent(ctx context.Context, db *sql.DB, agentID string, agent *AgentConnection, info PeerDeleteInfo) bool {
-	log.Printf("[BULK] Deleting regular peer %d (%s) from interface %s", info.PeerID, info.PeerName, info.InterfaceName)
+	logger.Info("[BULK] Deleting regular peer %d (%s) from interface %s", info.PeerID, info.PeerName, info.InterfaceName)
 
 	// Send delete_peer command to agent
 	requestID := generateRequestID()
@@ -572,13 +572,13 @@ func (g *Gateway) deleteRegularPeerViaAgent(ctx context.Context, db *sql.DB, age
 	g.peerCommandsMutex.Unlock()
 
 	if err := agent.SendMessage(message); err != nil {
-		log.Printf("[BULK] Failed to send delete_peer command for peer %d: %v", info.PeerID, err)
+		logger.Info("[BULK] Failed to send delete_peer command for peer %d: %v", info.PeerID, err)
 		// Rollback: unmark pending_deletion
 		db.ExecContext(ctx, `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, info.PeerID)
 		return false
 	}
 
-	log.Printf("[BULK] Sent delete_peer command for peer %d (%s, key=%s)", info.PeerID, info.PeerName, info.PublicKey[:12])
+	logger.Info("[BULK] Sent delete_peer command for peer %d (%s, key=%s)", info.PeerID, info.PeerName, info.PublicKey[:12])
 
 	// NOTE: Actual deletion happens in websocket_special_handlers.go when agent responds with success
 	// The response handler will execute: DELETE FROM wireguard_peers WHERE id = $1 AND pending_deletion = true

@@ -4,7 +4,21 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.92 (2026-04-13) -- Current Release
+## v0.8.1.93 (2026-04-13) -- Current Release
+
+### Production Readiness: Structured Logging Migration (Block 3)
+- Migrated all 3357 `log.Printf`/`log.Println`/`log.Fatalf` calls across 336 Gateway source files to the structured `pkg/logger` package. Zero `log.Printf` calls remain in non-test Gateway code.
+- Log level prefixes automatically mapped to structured levels: `log.Printf("ERROR: ...")` to `logger.Error(...)`, `log.Printf("WARNING: ...")`/`log.Printf("WARN: ...")` to `logger.Warning(...)`, `log.Printf("INFO: ...")` to `logger.Info(...)`, `log.Printf("DEBUG: ...")` to `logger.Debug(...)`, `log.Printf("SUCCESS: ...")` to `logger.Info(...)`.
+- `log.Println(...)` mapped to `logger.Info(...)`, `log.Fatalf(...)` mapped to `logger.Error(...)`.
+- Import statements updated in all 336 files: added `"github.com/hoep/privycs/pkg/logger"`, removed unused `"log"` imports where no direct `log.New`/`log.SetOutput` usage remained.
+- Gateway logs now use consistent structured format: `2026/04/13 13:40:17 [INFO] gateway: message` instead of the previous unstructured `2026/04/13 13:40:17 INFO: message`.
+- Log-level filtering now works across the entire Gateway codebase. Setting the global log level to WARNING suppresses all INFO and DEBUG messages, reducing log volume in production.
+- The Agent already used `pkg/logger` (2208 calls). Both Gateway and Agent now share the same logging infrastructure with identical format and level semantics.
+- This completes Block 3 of the Antigravity production readiness audit. All three blocks are now done: Block 1 (context propagation, 847 DB calls), Block 2 (error swallowing fix, 6 auth paths), Block 3 (structured logging, 3357 calls).
+
+---
+
+## v0.8.1.92 (2026-04-13)
 
 ### Legal Compliance: Impressum, Datenschutzerklaerung, DSGVO
 - Added Impressum page (`/docs/impressum`) compliant with Austrian ECG SS 5 and MedienG SS 25. Contains business name (Privycs eU), address, contact, business purpose, liability disclaimer, and EU online dispute resolution link. UID and Firmenbuchnummer placeholders marked for manual completion.

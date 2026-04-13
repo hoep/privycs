@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/google/uuid"
@@ -111,7 +111,7 @@ func (m *DeadLetterQueueManager) AddFailedCommand(
 		return fmt.Errorf("failed to insert DLQ entry: %w", err)
 	}
 
-	log.Printf("INFO: Added command %s to DLQ (agent: %s, reason: %s)",
+	logger.Info("Added command %s to DLQ (agent: %s, reason: %s)",
 		entry.CommandID, entry.AgentID, entry.FailureReason)
 
 	return nil
@@ -215,7 +215,7 @@ func (m *DeadLetterQueueManager) MarkResolved(
 		return fmt.Errorf("entry not found or not in retrying status")
 	}
 
-	log.Printf("INFO: DLQ entry %s resolved successfully", id)
+	logger.Info("DLQ entry %s resolved successfully", id)
 	return nil
 }
 
@@ -252,7 +252,7 @@ func (m *DeadLetterQueueManager) MarkFailed(
 		return fmt.Errorf("failed to mark entry as failed: %w", err)
 	}
 
-	log.Printf("INFO: DLQ entry %s failed, scheduled for retry at %s",
+	logger.Info("DLQ entry %s failed, scheduled for retry at %s",
 		id, entry.NextRetryAt.Format(time.RFC3339))
 
 	return nil
@@ -277,7 +277,7 @@ func (m *DeadLetterQueueManager) MarkPermanentFailure(
 		return fmt.Errorf("failed to mark permanent failure: %w", err)
 	}
 
-	log.Printf("WARNING: DLQ entry %s marked as permanent failure: %s", id, reason)
+	logger.Warning("DLQ entry %s marked as permanent failure: %s", id, reason)
 	return nil
 }
 
@@ -422,7 +422,7 @@ func (m *DeadLetterQueueManager) CleanupResolved(
 		return 0, fmt.Errorf("failed to cleanup resolved entries: %w", err)
 	}
 
-	log.Printf("INFO: Cleaned up %d resolved DLQ entries", deletedCount)
+	logger.Info("Cleaned up %d resolved DLQ entries", deletedCount)
 	return deletedCount, nil
 }
 

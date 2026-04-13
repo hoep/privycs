@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 
@@ -72,7 +72,7 @@ func (ps *PasskeyService) FinishLogin(ctx context.Context, userID, sessionID str
 		if strings.Contains(errStr, "Backup Eligible flag inconsistency") ||
 			strings.Contains(errStr, "backup eligible") ||
 			strings.Contains(errStr, "backup state") {
-			log.Printf("WARNING: Backup flag inconsistency detected, but allowing login: %v", err)
+			logger.Warning("Backup flag inconsistency detected, but allowing login: %v", err)
 			// For now, we'll have to return success without updating sign count
 			// This is a temporary workaround for the backup flag issue
 			// TODO: Update WebAuthn library to handle this properly
@@ -95,13 +95,13 @@ func (ps *PasskeyService) FinishLogin(ctx context.Context, userID, sessionID str
 	// Update credential sign count in database
 	err = ps.updateCredentialSignCount(ctx, base64.URLEncoding.EncodeToString(credential.ID), credential.Authenticator.SignCount)
 	if err != nil {
-		log.Printf("WARNING: Failed to update credential sign count: %v", err)
+		logger.Warning("Failed to update credential sign count: %v", err)
 	}
 
 	// Update last used timestamp
 	err = ps.updateCredentialLastUsed(ctx, base64.URLEncoding.EncodeToString(credential.ID))
 	if err != nil {
-		log.Printf("WARNING: Failed to update credential last used: %v", err)
+		logger.Warning("Failed to update credential last used: %v", err)
 	}
 
 	// Clean up session

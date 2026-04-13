@@ -3,7 +3,7 @@ package main
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -78,7 +78,7 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 	}
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query interface: %v", err)
+		logger.Error("Failed to query interface: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -92,7 +92,7 @@ func (g *Gateway) HandleDetectInterfaceModeByID(w http.ResponseWriter, r *http.R
 	`, interfaceID).Scan(&peerCount)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to count peers: %v", err)
+		logger.Error("Failed to count peers: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to analyze interface peers", nil)
 		return
 	}
@@ -127,13 +127,13 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 	`)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to query interfaces: %v", err)
+		logger.Error("Failed to query interfaces: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interfaces for backfill", nil)
 		return
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("WARNING: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -146,7 +146,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 		var listenPort sql.NullInt64
 
 		if err := rows.Scan(&interfaceID, &interfaceType, &listenPort); err != nil {
-			log.Printf("ERROR: Failed to scan interface row: %v", err)
+			logger.Error("Failed to scan interface row: %v", err)
 			errorCount++
 			continue
 		}
@@ -160,7 +160,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 
 		// Don't overwrite overlay_clients or overlay_providers roles
 		if existingRole.Valid && (existingRole.String == "overlay_clients" || existingRole.String == "overlay_providers" || existingRole.String == "overlay") {
-			log.Printf("SKIP: Interface %d already has overlay role=%s, not overwriting", interfaceID, existingRole.String)
+			logger.Info("SKIP: Interface %d already has overlay role=%s, not overwriting", interfaceID, existingRole.String)
 			continue
 		}
 
@@ -191,7 +191,7 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 		`, interfaceID).Scan(&peerCount)
 
 		if err != nil {
-			log.Printf("ERROR: Failed to count peers for interface %d: %v", interfaceID, err)
+			logger.Error("Failed to count peers for interface %d: %v", interfaceID, err)
 			errorCount++
 			continue
 		}
@@ -207,13 +207,13 @@ func (g *Gateway) HandleBackfillRoleMode(w http.ResponseWriter, r *http.Request)
 		`, role, mode, interfaceID)
 
 		if err != nil {
-			log.Printf("ERROR: Failed to update interface %d: %v", interfaceID, err)
+			logger.Error("Failed to update interface %d: %v", interfaceID, err)
 			errorCount++
 			continue
 		}
 
 		updatedCount++
-		log.Printf("SUCCESS: Backfilled interface %d with role=%s, mode=%s", interfaceID, role, mode)
+		logger.Info("Backfilled interface %d with role=%s, mode=%s", interfaceID, role, mode)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

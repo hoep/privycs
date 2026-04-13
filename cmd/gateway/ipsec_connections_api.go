@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -57,7 +57,7 @@ func (g *Gateway) HandleGetIPSecConnections(w http.ResponseWriter, r *http.Reque
 
 	connections, total, err := g.getIPSecConnections(r.Context(), filter)
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec connections: %v", err)
+		logger.Error("Failed to get IPSec connections: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connections", nil)
 		return
 	}
@@ -95,7 +95,7 @@ func (g *Gateway) HandleGetIPSecConnection(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		logger.Error("Failed to get IPSec connection %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection", nil)
 		return
 	}
@@ -136,7 +136,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec interface %d: %v", interfaceID, err)
+		logger.Error("Failed to get IPSec interface %d: %v", interfaceID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve interface", nil)
 		return
 	}
@@ -166,10 +166,10 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 		},
 	}
 
-	log.Printf("INFO: Sending ipsec_add_connection command for connection %s on interface %s", req.ConnectionName, iface.InterfaceName)
+	logger.Info("Sending ipsec_add_connection command for connection %s on interface %s", req.ConnectionName, iface.InterfaceName)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to add IPSec connection on agent: %v", err)
+		logger.Error("Failed to add IPSec connection on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to add connection on agent", err)
 		return
 	}
@@ -177,7 +177,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Connection creation failed: "+errMsg, nil)
 			return
 		}
@@ -186,7 +186,7 @@ func (g *Gateway) HandleCreateIPSecConnection(w http.ResponseWriter, r *http.Req
 	// Create connection in database
 	created, err := g.createIPSecConnection(r.Context(), &req)
 	if err != nil {
-		log.Printf("ERROR: Failed to create IPSec connection in DB: %v", err)
+		logger.Error("Failed to create IPSec connection in DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create connection", nil)
 		return
 	}
@@ -224,7 +224,7 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		logger.Error("Failed to get IPSec connection %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection", nil)
 		return
 	}
@@ -232,7 +232,7 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 	// Get parent interface
 	iface, err := g.getIPSecInterfaceByID(r.Context(), conn.InterfaceID)
 	if err != nil {
-		log.Printf("WARN: Failed to get parent interface for connection %d: %v", id, err)
+		logger.Warning("Failed to get parent interface for connection %d: %v", id, err)
 	}
 
 	// Verify agent is connected and send command
@@ -253,14 +253,14 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 				},
 			}
 
-			log.Printf("INFO: Sending ipsec_remove_connection command for connection %s", conn.ConnectionName)
+			logger.Info("Sending ipsec_remove_connection command for connection %s", conn.ConnectionName)
 			resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 			if err != nil {
-				log.Printf("WARN: Failed to remove IPSec connection on agent: %v", err)
+				logger.Warning("Failed to remove IPSec connection on agent: %v", err)
 			} else if resp != nil && resp.Data != nil {
 				if success, _ := resp.Data["success"].(bool); !success {
 					errMsg, _ := resp.Data["error"].(string)
-					log.Printf("WARN: Agent reported failure: %s", errMsg)
+					logger.Warning("Agent reported failure: %s", errMsg)
 				}
 			}
 		}
@@ -268,7 +268,7 @@ func (g *Gateway) HandleDeleteIPSecConnection(w http.ResponseWriter, r *http.Req
 
 	// Delete from database
 	if err := g.deleteIPSecConnection(r.Context(), id); err != nil {
-		log.Printf("ERROR: Failed to delete IPSec connection from DB: %v", err)
+		logger.Error("Failed to delete IPSec connection from DB: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete connection", nil)
 		return
 	}
@@ -302,7 +302,7 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		logger.Error("Failed to get IPSec connection %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection", nil)
 		return
 	}
@@ -370,7 +370,7 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 	args = append(args, id)
 
 	if _, err := db.ExecContext(r.Context(), query, args...); err != nil {
-		log.Printf("ERROR: Failed to update IPSec connection %d: %v", id, err)
+		logger.Error("Failed to update IPSec connection %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update connection", nil)
 		return
 	}
@@ -378,7 +378,7 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 	// Return updated connection
 	updated, err := g.getIPSecConnectionByID(r.Context(), id)
 	if err != nil {
-		log.Printf("ERROR: Failed to get updated IPSec connection %d: %v", id, err)
+		logger.Error("Failed to get updated IPSec connection %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve updated connection", nil)
 		return
 	}
@@ -388,7 +388,7 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 	if req.PeerNetworks != nil || req.ServerNetworks != nil {
 		if updated.InterfaceID > 0 {
 			go g.regenerateIPSecInterfaceConfig(r.Context(), updated.InterfaceID)
-			log.Printf("INFO: peer_networks/server_networks changed on connection %d, regenerating interface %d config", id, updated.InterfaceID)
+			logger.Info("peer_networks/server_networks changed on connection %d, regenerating interface %d config", id, updated.InterfaceID)
 		}
 	}
 
@@ -412,7 +412,7 @@ func (g *Gateway) HandleInitiateIPSecConnection(w http.ResponseWriter, r *http.R
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		logger.Error("Failed to get IPSec connection %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection", nil)
 		return
 	}
@@ -420,7 +420,7 @@ func (g *Gateway) HandleInitiateIPSecConnection(w http.ResponseWriter, r *http.R
 	// Get parent interface
 	iface, err := g.getIPSecInterfaceByID(r.Context(), conn.InterfaceID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get parent interface for connection %d: %v", id, err)
+		logger.Error("Failed to get parent interface for connection %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve parent interface", nil)
 		return
 	}
@@ -446,10 +446,10 @@ func (g *Gateway) HandleInitiateIPSecConnection(w http.ResponseWriter, r *http.R
 		},
 	}
 
-	log.Printf("INFO: Sending ipsec_initiate command for connection %s", conn.ConnectionName)
+	logger.Info("Sending ipsec_initiate command for connection %s", conn.ConnectionName)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to initiate IPSec connection on agent: %v", err)
+		logger.Error("Failed to initiate IPSec connection on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to initiate connection on agent", err)
 		return
 	}
@@ -457,7 +457,7 @@ func (g *Gateway) HandleInitiateIPSecConnection(w http.ResponseWriter, r *http.R
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Connection initiation failed: "+errMsg, nil)
 			return
 		}
@@ -465,7 +465,7 @@ func (g *Gateway) HandleInitiateIPSecConnection(w http.ResponseWriter, r *http.R
 
 	// Update connection status in database
 	if err := g.updateIPSecConnectionStatus(r.Context(), id, true); err != nil {
-		log.Printf("WARN: Failed to update connection status: %v", err)
+		logger.Warning("Failed to update connection status: %v", err)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -492,7 +492,7 @@ func (g *Gateway) HandleTerminateIPSecConnection(w http.ResponseWriter, r *http.
 		return
 	}
 	if err != nil {
-		log.Printf("ERROR: Failed to get IPSec connection %d: %v", id, err)
+		logger.Error("Failed to get IPSec connection %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve connection", nil)
 		return
 	}
@@ -500,7 +500,7 @@ func (g *Gateway) HandleTerminateIPSecConnection(w http.ResponseWriter, r *http.
 	// Get parent interface
 	iface, err := g.getIPSecInterfaceByID(r.Context(), conn.InterfaceID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get parent interface for connection %d: %v", id, err)
+		logger.Error("Failed to get parent interface for connection %d: %v", id, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve parent interface", nil)
 		return
 	}
@@ -526,10 +526,10 @@ func (g *Gateway) HandleTerminateIPSecConnection(w http.ResponseWriter, r *http.
 		},
 	}
 
-	log.Printf("INFO: Sending ipsec_terminate command for connection %s", conn.ConnectionName)
+	logger.Info("Sending ipsec_terminate command for connection %s", conn.ConnectionName)
 	resp, err := g.sendCommandWithTimeout(agent, msg, 60*time.Second)
 	if err != nil {
-		log.Printf("ERROR: Failed to terminate IPSec connection on agent: %v", err)
+		logger.Error("Failed to terminate IPSec connection on agent: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to terminate connection on agent", err)
 		return
 	}
@@ -537,7 +537,7 @@ func (g *Gateway) HandleTerminateIPSecConnection(w http.ResponseWriter, r *http.
 	if resp != nil && resp.Data != nil {
 		if success, _ := resp.Data["success"].(bool); !success {
 			errMsg, _ := resp.Data["error"].(string)
-			log.Printf("ERROR: Agent reported failure: %s", errMsg)
+			logger.Error("Agent reported failure: %s", errMsg)
 			respondWithError(w, http.StatusInternalServerError, "Connection termination failed: "+errMsg, nil)
 			return
 		}
@@ -545,7 +545,7 @@ func (g *Gateway) HandleTerminateIPSecConnection(w http.ResponseWriter, r *http.
 
 	// Update connection status in database
 	if err := g.updateIPSecConnectionStatus(r.Context(), id, false); err != nil {
-		log.Printf("WARN: Failed to update connection status: %v", err)
+		logger.Warning("Failed to update connection status: %v", err)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -635,7 +635,7 @@ func (g *Gateway) getIPSecConnections(ctx context.Context, filter *IPSecConnecti
 			&conn.VirtualIP, &conn.InterfaceRole,
 		)
 		if err != nil {
-			log.Printf("ERROR: Failed to scan IPSec connection: %v", err)
+			logger.Error("Failed to scan IPSec connection: %v", err)
 			continue
 		}
 		connections = append(connections, conn)
@@ -802,7 +802,7 @@ func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface
 		clientID = *conn.RemoteID
 	}
 	if clientID == "" {
-		log.Printf("WARN: Auto-cert: connection %d has no remote_id, skipping cert generation", conn.ID)
+		logger.Warning("Auto-cert: connection %d has no remote_id, skipping cert generation", conn.ID)
 		return
 	}
 
@@ -826,18 +826,18 @@ func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface
 	// Load CA
 	ca, err := g.getIPSecCAByID(ctx, caID)
 	if err != nil {
-		log.Printf("WARN: Auto-cert: failed to load CA %d for connection %d: %v", caID, conn.ID, err)
+		logger.Warning("Auto-cert: failed to load CA %d for connection %d: %v", caID, conn.ID, err)
 		return
 	}
 	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
-		log.Printf("WARN: Auto-cert: CA %d has no certificate data, skipping", caID)
+		logger.Warning("Auto-cert: CA %d has no certificate data, skipping", caID)
 		return
 	}
 
 	// Get next serial
 	serial, err := g.getAndIncrementCASerial(ctx, caID)
 	if err != nil {
-		log.Printf("WARN: Auto-cert: failed to get serial for CA %d: %v", caID, err)
+		logger.Warning("Auto-cert: failed to get serial for CA %d: %v", caID, err)
 		return
 	}
 
@@ -854,14 +854,14 @@ func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface
 	// Generate certificate
 	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, ca.CAKeyEncrypted, certReq, serial)
 	if err != nil {
-		log.Printf("WARN: Auto-cert: failed to generate client cert for connection %d: %v", conn.ID, err)
+		logger.Warning("Auto-cert: failed to generate client cert for connection %d: %v", conn.ID, err)
 		return
 	}
 
 	// Store in database
 	cert, err := g.createIPSecCertificate(ctx, certReq, certPEM, keyPEM)
 	if err != nil {
-		log.Printf("WARN: Auto-cert: failed to store client cert for connection %d: %v", conn.ID, err)
+		logger.Warning("Auto-cert: failed to store client cert for connection %d: %v", conn.ID, err)
 		return
 	}
 
@@ -872,10 +872,10 @@ func (g *Gateway) autoIssueClientCert(ctx context.Context, iface *IPSecInterface
 		cert.ID, conn.ID,
 	)
 	if err != nil {
-		log.Printf("WARN: Auto-cert: failed to link cert %d to connection %d: %v", cert.ID, conn.ID, err)
+		logger.Warning("Auto-cert: failed to link cert %d to connection %d: %v", cert.ID, conn.ID, err)
 		return
 	}
 
-	log.Printf("INFO: Auto-cert: issued client cert %q (id=%d, SANs=%v) for connection %q (id=%d)",
+	logger.Info("Auto-cert: issued client cert %q (id=%d, SANs=%v) for connection %q (id=%d)",
 		cn, cert.ID, sans, conn.ConnectionName, conn.ID)
 }

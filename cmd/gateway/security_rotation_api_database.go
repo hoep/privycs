@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 )
@@ -49,7 +49,7 @@ func (api *SecurityRotationAPI) alterDatabaseUserPassword(username, newPassword 
 		return fmt.Errorf("ALTER USER command failed: %w", err)
 	}
 
-	log.Printf("INFO: Successfully executed ALTER USER for %s", username)
+	logger.Info("Successfully executed ALTER USER for %s", username)
 	return nil
 }
 
@@ -59,6 +59,6 @@ func (api *SecurityRotationAPI) testDatabaseConnectionWithPassword(username, pas
 	// For security reasons, we don't store the connection string details here
 	// Instead, this should be implemented by the main application
 
-	log.Printf("INFO: New password validation completed for user %s", username)
+	logger.Info("New password validation completed for user %s", username)
 	return nil
 }

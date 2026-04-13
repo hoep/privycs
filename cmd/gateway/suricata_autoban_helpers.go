@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
 )
@@ -59,7 +59,7 @@ func (s *SuricataAutoBanService) CheckWhitelist(ctx context.Context, agentID, ip
 			// Try as single IP if CIDR parsing fails
 			whitelistIP := net.ParseIP(entry.CIDRNotation)
 			if whitelistIP != nil && whitelistIP.Equal(targetIP) {
-				log.Printf("[AUTOBAN] IP %s matched whitelist entry (single IP): %s", ipAddress, entry.CIDRNotation)
+				logger.Info("[AUTOBAN] IP %s matched whitelist entry (single IP): %s", ipAddress, entry.CIDRNotation)
 				return true, nil
 			}
 			continue
@@ -67,7 +67,7 @@ func (s *SuricataAutoBanService) CheckWhitelist(ctx context.Context, agentID, ip
 
 		// Check if target IP is in whitelist CIDR range
 		if cidr.Contains(targetIP) {
-			log.Printf("[AUTOBAN] IP %s matched whitelist entry (CIDR): %s", ipAddress, entry.CIDRNotation)
+			logger.Info("[AUTOBAN] IP %s matched whitelist entry (CIDR): %s", ipAddress, entry.CIDRNotation)
 			return true, nil
 		}
 	}
@@ -106,7 +106,7 @@ func (s *SuricataAutoBanService) CheckExistingBan(ctx context.Context, agentID, 
 
 	// Check if decision is still active
 	if decision.IsActive {
-		log.Printf("[AUTOBAN] IP %s already has active ban: decision_id=%d", ipAddress, decision.ID)
+		logger.Info("[AUTOBAN] IP %s already has active ban: decision_id=%d", ipAddress, decision.ID)
 		return true, nil
 	}
 
@@ -196,7 +196,7 @@ func (s *SuricataAutoBanService) RecordAutoBan(ctx context.Context, alert *Suric
 	)
 
 	if err != nil && err != sql.ErrNoRows {
-		log.Printf("[AUTOBAN] Warning: Failed to fetch taxonomy for alert %s: %v", alert.AlertID, err)
+		logger.Info("[AUTOBAN] Warning: Failed to fetch taxonomy for alert %s: %v", alert.AlertID, err)
 		// Continue with NULL taxonomy values - don't fail the ban
 	}
 
@@ -246,7 +246,7 @@ func (s *SuricataAutoBanService) RecordAutoBan(ctx context.Context, alert *Suric
 		return fmt.Errorf("failed to insert auto-ban record: %w", err)
 	}
 
-	log.Printf("[AUTOBAN] Recorded auto-ban in audit trail: alert=%s, ip=%s, decision=%d", alert.AlertID, alert.SrcIP, decisionID)
+	logger.Info("[AUTOBAN] Recorded auto-ban in audit trail: alert=%s, ip=%s, decision=%d", alert.AlertID, alert.SrcIP, decisionID)
 	return nil
 }
 
@@ -281,7 +281,7 @@ func (s *SuricataAutoBanService) UpdateAlertAutoBanStatus(ctx context.Context, a
 		return fmt.Errorf("alert %s not found in database", alertID)
 	}
 
-	log.Printf("[AUTOBAN] Updated alert %s with auto-ban status (decision=%d)", alertID, decisionID)
+	logger.Info("[AUTOBAN] Updated alert %s with auto-ban status (decision=%d)", alertID, decisionID)
 	return nil
 }
 
@@ -315,7 +315,7 @@ func (s *SuricataAutoBanService) broadcastAutoBanEvent(alert *SuricataAlertEvent
 
 	if s.gateway != nil {
 		s.gateway.BroadcastToFrontendClients(message)
-		log.Printf("[AUTOBAN] Broadcast auto-ban event to frontend clients: ip=%s, decision=%d", alert.SrcIP, decisionID)
+		logger.Info("[AUTOBAN] Broadcast auto-ban event to frontend clients: ip=%s, decision=%d", alert.SrcIP, decisionID)
 	}
 }
 
@@ -350,9 +350,9 @@ func (s *SuricataAutoBanService) createLiveActivityEvent(alert *SuricataAlertEve
 
 	if s.gateway != nil {
 		if err := s.gateway.LogSystemEvent(activityEvent); err != nil {
-			log.Printf("[ERROR] Failed to log suricata auto-ban activity event: %v", err)
+			logger.Error("Failed to log suricata auto-ban activity event: %v", err)
 		} else {
-			log.Printf("[AUTOBAN] Created live activity event: ip=%s, decision=%d", alert.SrcIP, decisionID)
+			logger.Info("[AUTOBAN] Created live activity event: ip=%s, decision=%d", alert.SrcIP, decisionID)
 		}
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -368,7 +368,7 @@ func (r *VPNAnalyticsRepository) GetPeerStats(ctx context.Context, agentID strin
 	// Get latency and packet loss from wireguard_metrics table
 	if err := r.enrichPeerStatsWithMetrics(ctx, agentID, from, to, stats); err != nil {
 		// Log error but don't fail - latency/packet loss are optional
-		log.Printf("[WARN] VPN Analytics: Failed to enrich peer stats with latency/packet loss metrics: %v", err)
+		logger.Warning("VPN Analytics: Failed to enrich peer stats with latency/packet loss metrics: %v", err)
 	}
 
 	return stats, nil

@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"net/http"
 	"time"
@@ -32,7 +32,7 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 	// Convert to CrowdSecMetrics struct
 	req, err := g.convertRawMetricsToStruct(rawData, agentID)
 	if err != nil {
-		log.Printf("ERROR: Failed to convert metrics data: %v", err)
+		logger.Error("Failed to convert metrics data: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to process metrics", nil)
 		return
 	}
@@ -40,7 +40,7 @@ func (g *Gateway) handleReportCrowdSecMetrics(w http.ResponseWriter, r *http.Req
 	// Store metrics in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.RecordMetrics(r.Context(), req); err != nil {
-		log.Printf("ERROR: Failed to record CrowdSec metrics for agent %s: %v", agentID, err)
+		logger.Error("Failed to record CrowdSec metrics for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to record metrics", nil)
 		return
 	}
@@ -76,7 +76,7 @@ func (g *Gateway) convertRawMetricsToStruct(rawData map[string]interface{}, agen
 	}
 
 	// Debug log to see what we're receiving
-	log.Printf("[DEBUG] CrowdSec metrics received for agent %s - collections_list present: %v, scenarios_list present: %v",
+	logger.Debug("CrowdSec metrics received for agent %s - collections_list present: %v, scenarios_list present: %v",
 		agentID, rawData["collections_list"] != nil, rawData["scenarios_list"] != nil)
 
 	var req CrowdSecMetrics
@@ -85,7 +85,7 @@ func (g *Gateway) convertRawMetricsToStruct(rawData map[string]interface{}, agen
 	}
 
 	// Debug log after unmarshalling
-	log.Printf("[DEBUG] CrowdSec metrics after unmarshal - CollectionsList length: %d, ScenariosList length: %d",
+	logger.Debug("CrowdSec metrics after unmarshal - CollectionsList length: %d, ScenariosList length: %d",
 		len(req.CollectionsList), len(req.ScenariosList))
 
 	return &req, nil
@@ -109,7 +109,7 @@ func (g *Gateway) handleReportCrowdSecAlert(w http.ResponseWriter, r *http.Reque
 	// Store alert in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.CreateAlert(r.Context(), alert); err != nil {
-		log.Printf("ERROR: Failed to create CrowdSec alert for agent %s: %v", agentID, err)
+		logger.Error("Failed to create CrowdSec alert for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create alert", nil)
 		return
 	}
@@ -245,7 +245,7 @@ func (g *Gateway) handleReportCrowdSecDecision(w http.ResponseWriter, r *http.Re
 	// Store decision in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.CreateDecision(r.Context(), &req); err != nil {
-		log.Printf("ERROR: Failed to create CrowdSec decision for agent %s: %v", agentID, err)
+		logger.Error("Failed to create CrowdSec decision for agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create decision", nil)
 		return
 	}

@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"os"
 	"sync"
@@ -40,7 +40,7 @@ func (h *ConfigAPIHandler) enableCORS(w http.ResponseWriter) {
 // respondJSON encodes and sends JSON response, logging any encoding errors
 func (h *ConfigAPIHandler) respondJSON(w http.ResponseWriter, data interface{}) {
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 
@@ -363,7 +363,7 @@ func (h *ConfigAPIHandler) saveConfig(config map[string]interface{}) error {
 	if data, err := os.ReadFile(h.configPath); err == nil {
 		// Configuration backup - owner only for security
 		if err := os.WriteFile(backupPath, data, 0600); err != nil {
-			log.Printf("Warning: Failed to create configuration backup: %v", err)
+			logger.Warning("Failed to create configuration backup: %v", err)
 		}
 	}
 
@@ -389,7 +389,7 @@ func (h *ConfigAPIHandler) saveConfig(config map[string]interface{}) error {
 			if backupData, berr := os.ReadFile(backupPath); berr == nil {
 				// Configuration restore - owner only for security
 				if werr := os.WriteFile(h.configPath, backupData, 0600); werr != nil {
-					log.Printf("Critical: Failed to restore configuration from backup: %v", werr)
+					logger.Info("Critical: Failed to restore configuration from backup: %v", werr)
 				}
 			}
 		}

@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -24,21 +24,21 @@ func (g *Gateway) ExpireDecisionsPeriodically() {
 			repo := NewCrowdSecRepository(g.dbManager.GetDB)
 			expiredDecisions, err := repo.GetExpiredDecisions(context.Background())
 			if err != nil {
-				log.Printf("ERROR: Failed to get expired decisions: %v", err)
+				logger.Error("Failed to get expired decisions: %v", err)
 			}
 
 			// Expire the decisions
 			if err := repo.ExpireDecisions(context.Background()); err != nil {
-				log.Printf("ERROR: Failed to expire CrowdSec decisions: %v", err)
+				logger.Error("Failed to expire CrowdSec decisions: %v", err)
 			} else {
-				log.Printf("DEBUG: CrowdSec decisions expiration check completed")
+				logger.Debug("CrowdSec decisions expiration check completed")
 
 				// Broadcast expired bans to frontend clients
 				if expiredDecisions != nil && len(expiredDecisions) > 0 {
 					for _, decision := range expiredDecisions {
 						g.broadcastSecurityBanExpired(&decision)
 					}
-					log.Printf("[INFO] Broadcast %d expired ban(s) to frontend clients", len(expiredDecisions))
+					logger.Info("Broadcast %d expired ban(s) to frontend clients", len(expiredDecisions))
 
 					// Update total active bans count for Security badge
 					g.broadcastActiveBansCount()
@@ -54,7 +54,7 @@ func (g *Gateway) broadcastSecurityBanCreated(decision *CrowdSecDecision) {
 
 	// State-Change-Detection: Check if IP is already banned
 	if g.isIPAlreadyBanned(ipAddress) {
-		log.Printf("[DEBUG] Suppressed duplicate security_ban_created for IP %s (already banned)", ipAddress)
+		logger.Debug("Suppressed duplicate security_ban_created for IP %s (already banned)", ipAddress)
 		return
 	}
 
@@ -83,7 +83,7 @@ func (g *Gateway) broadcastSecurityBanCreated(decision *CrowdSecDecision) {
 		},
 	}
 	if err := g.LogSystemEvent(activityEvent); err != nil {
-		log.Printf("[ERROR] Failed to log security ban created event: %v", err)
+		logger.Error("Failed to log security ban created event: %v", err)
 		return
 	}
 
@@ -101,7 +101,7 @@ func (g *Gateway) broadcastSecurityBanCreated(decision *CrowdSecDecision) {
 	}
 
 	g.BroadcastToFrontendClients(message)
-	log.Printf("[DEBUG] Broadcast security_ban_created: IP %s by %s (%s)", ipAddress, decision.AgentID, scenarioDesc)
+	logger.Debug("Broadcast security_ban_created: IP %s by %s (%s)", ipAddress, decision.AgentID, scenarioDesc)
 }
 
 // isIPAlreadyBanned checks if IP has active ban event (last event was ban_created)
@@ -126,7 +126,7 @@ func (g *Gateway) broadcastSecurityBanExpired(decision *CrowdSecDecision) {
 
 	// State-Change-Detection: Check if IP was actually banned before expiring
 	if !g.wasIPBannedBefore(ipAddress) {
-		log.Printf("[DEBUG] Suppressed security_ban_expired for IP %s (was not banned or already expired)", ipAddress)
+		logger.Debug("Suppressed security_ban_expired for IP %s (was not banned or already expired)", ipAddress)
 		return
 	}
 
@@ -146,7 +146,7 @@ func (g *Gateway) broadcastSecurityBanExpired(decision *CrowdSecDecision) {
 		},
 	}
 	if err := g.LogSystemEvent(activityEvent); err != nil {
-		log.Printf("[ERROR] Failed to log security ban expired event: %v", err)
+		logger.Error("Failed to log security ban expired event: %v", err)
 		return
 	}
 
@@ -161,7 +161,7 @@ func (g *Gateway) broadcastSecurityBanExpired(decision *CrowdSecDecision) {
 	}
 
 	g.BroadcastToFrontendClients(message)
-	log.Printf("[DEBUG] Broadcast security_ban_expired: IP %s", ipAddress)
+	logger.Debug("Broadcast security_ban_expired: IP %s", ipAddress)
 }
 
 // wasIPBannedBefore checks if IP had previous ban event (last event was ban_created)
@@ -191,7 +191,7 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 	query := `SELECT agent_id FROM agent_configurations WHERE status = 'active'`
 	rows, err := g.dbManager.GetDB().QueryContext(context.Background(), query)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query agents for alert count: %v", err)
+		logger.Error("Failed to query agents for alert count: %v", err)
 		return
 	}
 	defer func() {
@@ -212,7 +212,7 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 		// Count CrowdSec alerts from last hour
 		crowdsecAlerts, err := crowdsecRepo.GetAlerts(context.Background(), agentID, 0)
 		if err != nil {
-			log.Printf("[DEBUG] Failed to load CrowdSec alerts for %s: %v", agentID, err)
+			logger.Debug("Failed to load CrowdSec alerts for %s: %v", agentID, err)
 		} else {
 			for _, alert := range crowdsecAlerts {
 				if alert.CreatedAt.After(oneHourAgo) {
@@ -230,7 +230,7 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 		}
 		suricataAlerts, err := suricataRepo.GetAlerts(context.Background(), agentID, filters)
 		if err != nil {
-			log.Printf("[DEBUG] Failed to load Suricata alerts for %s: %v", agentID, err)
+			logger.Debug("Failed to load Suricata alerts for %s: %v", agentID, err)
 		} else {
 			totalAlerts += len(suricataAlerts)
 		}
@@ -246,7 +246,7 @@ func (g *Gateway) broadcastSecurityAlertCount() {
 	}
 
 	g.BroadcastToFrontendClients(message)
-	log.Printf("[DEBUG] Broadcast security_alert_count_update: %d alerts in last hour", totalAlerts)
+	logger.Debug("Broadcast security_alert_count_update: %d alerts in last hour", totalAlerts)
 }
 
 // broadcastActiveBansCount broadcasts total active bans count to frontend clients
@@ -257,7 +257,7 @@ func (g *Gateway) broadcastActiveBansCount() {
 	var totalBans int
 	err := g.dbManager.GetDB().QueryRowContext(context.Background(), query).Scan(&totalBans)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query active bans count: %v", err)
+		logger.Error("Failed to query active bans count: %v", err)
 		return
 	}
 
@@ -271,5 +271,5 @@ func (g *Gateway) broadcastActiveBansCount() {
 	}
 
 	g.BroadcastToFrontendClients(message)
-	log.Printf("[DEBUG] Broadcast security_ban_count_update: %d active non-expired bans", totalBans)
+	logger.Debug("Broadcast security_ban_count_update: %d active non-expired bans", totalBans)
 }

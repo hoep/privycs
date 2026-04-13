@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // =============================================================================
@@ -49,7 +49,7 @@ func (r *DNSRepository) GetDNSAuditLog(ctx context.Context, agentID string, limi
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 
@@ -123,7 +123,7 @@ func (r *DNSRepository) GetAllDNSAuditLogs(ctx context.Context, limit int) ([]DN
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.Printf("Warning: Failed to close rows: %v", err)
+			logger.Warning("Failed to close rows: %v", err)
 		}
 	}()
 

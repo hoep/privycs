@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"math"
 	"net/http"
 )
@@ -27,7 +27,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -127,7 +127,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		`
 		err = api.getDB().QueryRowContext(r.Context(), createQuery, userID).Scan(&settings.ID, &settings.CreatedAt, &settings.UpdatedAt)
 		if err != nil {
-			log.Printf("ERROR: Failed to create default settings: %v", err)
+			logger.Error("Failed to create default settings: %v", err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to create settings", nil)
 			return
 		}
@@ -163,7 +163,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		settings.UICustomColors = make(map[string]interface{})
 		settings.UserUIThemes = make(map[string]interface{})
 	} else if err != nil {
-		log.Printf("ERROR: Failed to query settings: %v", err)
+		logger.Error("Failed to query settings: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve settings", nil)
 		return
 	} else {
@@ -171,7 +171,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		if len(emailNotificationsJSON) > 0 {
 			err = json.Unmarshal(emailNotificationsJSON, &settings.EmailNotifications)
 			if err != nil {
-				log.Printf("ERROR: Failed to parse email_notifications: %v", err)
+				logger.Error("Failed to parse email_notifications: %v", err)
 				settings.EmailNotifications = make(map[string]interface{})
 			}
 		}
@@ -180,7 +180,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		if len(userColorThemesJSON) > 0 {
 			err = json.Unmarshal(userColorThemesJSON, &settings.UserColorThemes)
 			if err != nil {
-				log.Printf("ERROR: Failed to parse user_color_themes: %v", err)
+				logger.Error("Failed to parse user_color_themes: %v", err)
 				settings.UserColorThemes = make(map[string]interface{})
 			}
 		}
@@ -189,7 +189,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		if len(uiCustomColorsJSON) > 0 {
 			err = json.Unmarshal(uiCustomColorsJSON, &settings.UICustomColors)
 			if err != nil {
-				log.Printf("ERROR: Failed to parse ui_custom_colors: %v", err)
+				logger.Error("Failed to parse ui_custom_colors: %v", err)
 				settings.UICustomColors = make(map[string]interface{})
 			}
 		}
@@ -198,7 +198,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 		if len(userUIThemesJSON) > 0 {
 			err = json.Unmarshal(userUIThemesJSON, &settings.UserUIThemes)
 			if err != nil {
-				log.Printf("ERROR: Failed to parse user_ui_themes: %v", err)
+				logger.Error("Failed to parse user_ui_themes: %v", err)
 				settings.UserUIThemes = make(map[string]interface{})
 			}
 		}
@@ -219,7 +219,7 @@ func (api *UserSettingsAPI) GetUserSettings(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Log successful retrieval
-	log.Printf("Retrieved settings for user %s", userID)
+	logger.Info("Retrieved settings for user %s", userID)
 
 	// Return settings
 	w.Header().Set("Content-Type", "application/json")
@@ -234,7 +234,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -245,7 +245,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	var settings UserSettings
 	err := json.NewDecoder(r.Body).Decode(&settings)
 	if err != nil {
-		log.Printf("ERROR: Failed to parse request: %v", err)
+		logger.Error("Failed to parse request: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
 		return
 	}
@@ -258,7 +258,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	`
 	_, err = api.getDB().ExecContext(r.Context(), insertQuery, userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to ensure settings exist: %v", err)
+		logger.Error("Failed to ensure settings exist: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -266,7 +266,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	// Convert email notifications to JSON
 	emailNotificationsJSON, err := json.Marshal(settings.EmailNotifications)
 	if err != nil {
-		log.Printf("ERROR: Failed to marshal email_notifications: %v", err)
+		logger.Error("Failed to marshal email_notifications: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid email notifications format", nil)
 		return
 	}
@@ -304,7 +304,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	if settings.SessionTimeout != nil {
 		timeoutInt32, err := safeIntToInt32(*settings.SessionTimeout)
 		if err != nil {
-			log.Printf("ERROR: Invalid session timeout value: %v", err)
+			logger.Error("Invalid session timeout value: %v", err)
 			respondWithError(w, http.StatusBadRequest, "Invalid session timeout value", nil)
 			return
 		}
@@ -339,7 +339,7 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	)
 
 	if err != nil {
-		log.Printf("ERROR: Failed to update settings: %v", err)
+		logger.Error("Failed to update settings: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
 		return
 	}
@@ -348,18 +348,18 @@ func (api *UserSettingsAPI) UpdateUserSettings(w http.ResponseWriter, r *http.Re
 	if settings.SessionTimeout != nil {
 		_, err = api.getDB().ExecContext(r.Context(), `UPDATE users SET session_timeout = $1 WHERE id = $2`, *settings.SessionTimeout, userID)
 		if err != nil {
-			log.Printf("Warning: Failed to sync session_timeout to users table: %v", err)
+			logger.Warning("Failed to sync session_timeout to users table: %v", err)
 		}
 	} else {
 		// NULL means never timeout - set a very large value (10080 minutes = 7 days)
 		_, err = api.getDB().ExecContext(r.Context(), `UPDATE users SET session_timeout = 10080 WHERE id = $1`, userID)
 		if err != nil {
-			log.Printf("Warning: Failed to sync session_timeout to users table: %v", err)
+			logger.Warning("Failed to sync session_timeout to users table: %v", err)
 		}
 	}
 
 	// Log successful update
-	log.Printf("Updated settings for user %s", userID)
+	logger.Info("Updated settings for user %s", userID)
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")
@@ -374,7 +374,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	// Get user claims from context
 	claims, ok := GetUserClaims(r)
 	if !ok {
-		log.Printf("ERROR: Failed to get user claims from context")
+		logger.Error("Failed to get user claims from context")
 		respondWithError(w, http.StatusUnauthorized, "Unauthorized", nil)
 		return
 	}
@@ -385,7 +385,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	var updates map[string]interface{}
 	err := json.NewDecoder(r.Body).Decode(&updates)
 	if err != nil {
-		log.Printf("ERROR: Failed to parse request: %v", err)
+		logger.Error("Failed to parse request: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request format", nil)
 		return
 	}
@@ -398,7 +398,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	`
 	_, err = api.getDB().ExecContext(r.Context(), insertQuery, userID)
 	if err != nil {
-		log.Printf("ERROR: Failed to ensure settings exist: %v", err)
+		logger.Error("Failed to ensure settings exist: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -406,7 +406,7 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	// Convert updates to JSON for database function
 	updatesJSON, err := json.Marshal(updates)
 	if err != nil {
-		log.Printf("ERROR: Failed to marshal updates: %v", err)
+		logger.Error("Failed to marshal updates: %v", err)
 		respondWithError(w, http.StatusBadRequest, "Invalid updates format", nil)
 		return
 	}
@@ -415,13 +415,13 @@ func (api *UserSettingsAPI) PatchUserSettings(w http.ResponseWriter, r *http.Req
 	var success bool
 	err = api.getDB().QueryRowContext(r.Context(), "SELECT update_user_settings($1, $2)", userID, updatesJSON).Scan(&success)
 	if err != nil {
-		log.Printf("ERROR: Failed to update settings: %v", err)
+		logger.Error("Failed to update settings: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update settings", nil)
 		return
 	}
 
 	// Log successful update
-	log.Printf("Patched settings for user %s: %v", userID, updates)
+	logger.Info("Patched settings for user %s: %v", userID, updates)
 
 	// Return success
 	w.Header().Set("Content-Type", "application/json")

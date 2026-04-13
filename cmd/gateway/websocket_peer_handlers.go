@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -51,7 +51,7 @@ func (g *Gateway) writeStabilizedPeerEventToDB(
 
 	// Skip database write if duplicate
 	if !shouldStore {
-		log.Printf("[PEER-DEBOUNCE] Skipped DB write for duplicate PEER_%s event | interface=%s, peer=%s",
+		logger.Info("[PEER-DEBOUNCE] Skipped DB write for duplicate PEER_%s event | interface=%s, peer=%s",
 			eventType, interfaceName, peerPublicKey[:8])
 		return
 	}
@@ -70,7 +70,7 @@ func (g *Gateway) writeStabilizedPeerEventToDB(
 			Timestamp:        time.Now(),
 		}
 		g.peerEventBatcher.AddEvent(event)
-		log.Printf("[PEER-DEBOUNCE] Enqueued stabilized PEER_%s event for batch write | interface=%s, peer=%s",
+		logger.Info("[PEER-DEBOUNCE] Enqueued stabilized PEER_%s event for batch write | interface=%s, peer=%s",
 			eventType, interfaceName, peerPublicKey[:8])
 
 		// Also write to wireguard_peer_events audit table
@@ -85,14 +85,14 @@ func (g *Gateway) writeStabilizedPeerEventToDB(
 		agentID, interfaceName, eventType, lastHandshake, disconnectReason)
 
 	if err != nil {
-		log.Printf("[PEER-DEBOUNCE] Failed to write stabilized PEER_%s event: %v", eventType, err)
+		logger.Info("[PEER-DEBOUNCE] Failed to write stabilized PEER_%s event: %v", eventType, err)
 		return
 	}
 
 	// Also write to wireguard_peer_events audit table
 	go g.storeWireGuardPeerEvent(eventType, peerPublicKey, peerEndpoint, allowedIPs, interfaceName, agentID, disconnectReason)
 
-	log.Printf("[PEER-DEBOUNCE] Stored stabilized PEER_%s event | interface=%s, peer=%s", eventType, interfaceName, peerPublicKey[:8])
+	logger.Info("[PEER-DEBOUNCE] Stored stabilized PEER_%s event | interface=%s, peer=%s", eventType, interfaceName, peerPublicKey[:8])
 }
 
 // shouldBroadcastPeerEvent checks if we should broadcast this event to frontend (with time-based deduplication)
@@ -138,7 +138,7 @@ func (g *Gateway) checkPeerEventDuplicate(eventType, peerPublicKey, interfaceNam
 
 	// For disconnect events: suppress if there was no recent connection
 	if eventType == "disconnected" && !g.peerConnectedRecently(peerPublicKey, interfaceName) {
-		log.Printf("[DEBUG] gateway: Suppressed PEER_disconnected event for %s (no connection in last 24h)", peerPublicKey[:8])
+		logger.Debug("gateway: Suppressed PEER_disconnected event for %s (no connection in last 24h)", peerPublicKey[:8])
 		return true
 	}
 
@@ -167,7 +167,7 @@ func (g *Gateway) getPeerIDFromDatabase(peerPublicKey, interfaceName, agentID st
 
 	if err != nil {
 		peerID = fmt.Sprintf("unknown_%s", peerPublicKey[:8])
-		log.Printf("[WARN] Peer %s not found in database", peerPublicKey[:8])
+		logger.Warning("Peer %s not found in database", peerPublicKey[:8])
 	}
 	return peerID
 }
@@ -206,7 +206,7 @@ func (g *Gateway) insertPeerActivityEvent(
 	`, peerPublicKey, interfaceName, isConnected, peerEndpoint, lastHandshake)
 
 	if err != nil {
-		log.Printf("[WARN] Failed to upsert peer connection state: %v", err)
+		logger.Warning("Failed to upsert peer connection state: %v", err)
 		// Don't fail the whole operation if state upsert fails
 	}
 
@@ -257,7 +257,7 @@ func (g *Gateway) broadcastPeerActivityEvent(
 
 	// Use existing broadcast mechanism to send to frontend clients
 	g.BroadcastToFrontendClients(updateMessage)
-	log.Printf("[DEBUG] gateway: Broadcast peer_%s event to frontend clients | interface=%s, role=%s, type=%s", eventType, interfaceName, interfaceRole, peerType)
+	logger.Debug("gateway: Broadcast peer_%s event to frontend clients | interface=%s, role=%s, type=%s", eventType, interfaceName, interfaceRole, peerType)
 }
 
 // isInStartupGracePeriod checks if the gateway is still in the startup grace period
@@ -284,7 +284,7 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 ) {
 	// During startup grace period, suppress all peer state events (both DB and broadcast)
 	if g.isInStartupGracePeriod() {
-		log.Printf("[PEER-DEBOUNCE] Startup grace period active, suppressing peer event for %s", peerPublicKey[:8])
+		logger.Info("[PEER-DEBOUNCE] Startup grace period active, suppressing peer event for %s", peerPublicKey[:8])
 		return
 	}
 
@@ -323,13 +323,13 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 		if newState == pending.OldState {
 			// State reverted - this was a flap, cancel the pending notification
 			delete(g.pendingPeerStateChanges, peerKey)
-			log.Printf("[PEER-DEBOUNCE] Flap detected for %s: %v -> %v -> %v (suppressed)",
+			logger.Info("[PEER-DEBOUNCE] Flap detected for %s: %v -> %v -> %v (suppressed)",
 				peerPublicKey[:8], pending.OldState, pending.NewState, newState)
 			return
 		}
 
 		// State changed again - update the pending change
-		log.Printf("[PEER-DEBOUNCE] State change updated for %s: %v -> %v",
+		logger.Info("[PEER-DEBOUNCE] State change updated for %s: %v -> %v",
 			peerPublicKey[:8], pending.OldState, newState)
 		pending.NewState = newState
 		pending.PeerEndpoint = peerEndpoint
@@ -375,7 +375,7 @@ func (g *Gateway) handlePeerStateChangeWithDebounce(
 		if newState {
 			stateStr = "connected"
 		}
-		log.Printf("[PEER-DEBOUNCE] State change pending for %s: %s (will store+broadcast in %v if stable)",
+		logger.Info("[PEER-DEBOUNCE] State change pending for %s: %s (will store+broadcast in %v if stable)",
 			peerPublicKey[:8], stateStr, PeerStateStabilizationDuration)
 	}
 
@@ -419,7 +419,7 @@ func (g *Gateway) broadcastStabilizedPeerStateChange(peerKey string) {
 	}
 
 	// Log stabilization
-	log.Printf("[PEER-DEBOUNCE] State STABILIZED for %s: %s (storing+broadcasting after %v)",
+	logger.Info("[PEER-DEBOUNCE] State STABILIZED for %s: %s (storing+broadcasting after %v)",
 		peerPublicKey[:8], eventType, PeerStateStabilizationDuration)
 
 	// FIRST: Write the stabilized event to database
@@ -443,7 +443,7 @@ func (g *Gateway) broadcastStabilizedPeerStateChange(peerKey string) {
 	}
 
 	g.BroadcastToFrontendClients(updateMessage)
-	log.Printf("[BROADCAST] Peer %s event: %s | interface=%s, role=%s",
+	logger.Info("[BROADCAST] Peer %s event: %s | interface=%s, role=%s",
 		eventType, peerPublicKey[:8], interfaceName, interfaceRole)
 }
 
@@ -466,7 +466,7 @@ func (g *Gateway) storeWireGuardPeerEvent(eventType, peerPublicKey, peerEndpoint
 	`, peerPublicKey, interfaceName, agentID).Scan(&peerID, &interfaceID, &peerName)
 	if err != nil {
 		// Peer may not exist in DB yet; store event without FK references
-		log.Printf("DEBUG: WireGuard peer lookup for event audit: %v (storing without FK)", err)
+		logger.Debug("WireGuard peer lookup for event audit: %v (storing without FK)", err)
 	}
 
 	_, err = db.ExecContext(ctx, `
@@ -482,6 +482,6 @@ func (g *Gateway) storeWireGuardPeerEvent(eventType, peerPublicKey, peerEndpoint
 		disconnectReason)
 
 	if err != nil {
-		log.Printf("WARN: Failed to store wireguard_peer_events: %v", err)
+		logger.Warning("Failed to store wireguard_peer_events: %v", err)
 	}
 }

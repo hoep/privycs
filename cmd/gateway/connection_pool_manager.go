@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/url"
 	"sync"
 	"time"
@@ -68,15 +68,15 @@ func NewConnectionPoolManager(config DatabaseConfig, configPath string) (*Connec
 	// Initialize config file watcher
 	configWatcher, err := NewConfigFileWatcher(configPath, manager)
 	if err != nil {
-		log.Printf("WARNING: Failed to initialize config file watcher: %v", err)
+		logger.Warning("Failed to initialize config file watcher: %v", err)
 	} else {
 		manager.configWatcher = configWatcher
 		if err := configWatcher.Start(); err != nil {
-			log.Printf("WARNING: Failed to start config file watcher: %v", err)
+			logger.Warning("Failed to start config file watcher: %v", err)
 		}
 	}
 
-	log.Printf("INFO: Connection pool manager initialized successfully")
+	logger.Info("Connection pool manager initialized successfully")
 	return manager, nil
 }
 
@@ -92,14 +92,14 @@ func (cpm *ConnectionPoolManager) RotatePassword(newPassword string) error {
 	cpm.mu.Lock()
 	defer cpm.mu.Unlock()
 
-	log.Printf("INFO: Starting database password rotation with hot-swap")
+	logger.Info("Starting database password rotation with hot-swap")
 
 	// Create new configuration with updated password
 	newConfig := cpm.config
 	newConfig.Password = newPassword
 
 	// Step 1: Create new connection pool with new password
-	log.Printf("INFO: Creating new connection pool with updated password")
+	logger.Info("Creating new connection pool with updated password")
 	newDB, err := cpm.createConnectionPool(newConfig)
 	if err != nil {
 		return fmt.Errorf("failed to create new connection pool: %w", err)
@@ -134,7 +134,7 @@ func (cpm *ConnectionPoolManager) RotatePassword(newPassword string) error {
 	// Step 8: Gracefully close old connection pool
 	go cpm.gracefulShutdown(oldDB)
 
-	log.Printf("SUCCESS: Database connection pool hot-swap completed successfully")
+	logger.Info("Database connection pool hot-swap completed successfully")
 	return nil
 }
 
@@ -180,7 +180,7 @@ func (cpm *ConnectionPoolManager) createConnectionPool(config DatabaseConfig) (*
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
-	log.Printf("INFO: Database connection pool created successfully")
+	logger.Info("Database connection pool created successfully")
 	return db, nil
 }
 
@@ -209,7 +209,7 @@ func (cpm *ConnectionPoolManager) testConnectionPool(db *sql.DB) error {
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 
@@ -218,13 +218,13 @@ func (cpm *ConnectionPoolManager) testConnectionPool(db *sql.DB) error {
 		return fmt.Errorf("connection pool transaction query test failed: %w", err)
 	}
 
-	log.Printf("INFO: Connection pool validation successful")
+	logger.Info("Connection pool validation successful")
 	return nil
 }
 
 // gracefulShutdown gracefully shuts down old connection pool
 func (cpm *ConnectionPoolManager) gracefulShutdown(oldDB *sql.DB) {
-	log.Printf("INFO: Starting graceful shutdown of old connection pool")
+	logger.Info("Starting graceful shutdown of old connection pool")
 
 	// Wait for active connections to complete (with timeout)
 	shutdownTimeout := 30 * time.Second
@@ -238,7 +238,7 @@ func (cpm *ConnectionPoolManager) gracefulShutdown(oldDB *sql.DB) {
 	for {
 		select {
 		case <-timer.C:
-			log.Printf("WARNING: Graceful shutdown timeout reached, forcing close")
+			logger.Warning("Graceful shutdown timeout reached, forcing close")
 			if err := oldDB.Close(); err != nil {
 				// Failed to close oldDB
 			}
@@ -247,7 +247,7 @@ func (cpm *ConnectionPoolManager) gracefulShutdown(oldDB *sql.DB) {
 		case <-ticker.C:
 			stats := oldDB.Stats()
 			if stats.OpenConnections <= 0 {
-				log.Printf("INFO: All connections closed, shutting down old pool")
+				logger.Info("All connections closed, shutting down old pool")
 				if err := oldDB.Close(); err != nil {
 					// Failed to close oldDB
 				}
@@ -281,17 +281,17 @@ func (cpm *ConnectionPoolManager) ReloadConfigFromFile() error {
 
 	// Check if password has changed
 	if config.Password != cpm.config.Password {
-		log.Printf("INFO: Database password changed detected, rotating connection pool")
+		logger.Info("Database password changed detected, rotating connection pool")
 		return cpm.RotatePassword(config.Password)
 	}
 
-	log.Printf("DEBUG: Database configuration unchanged, no rotation needed")
+	logger.Debug("Database configuration unchanged, no rotation needed")
 	return nil
 }
 
 // startConfigReloadMonitor monitors for authentication failures and config changes
 func (cpm *ConnectionPoolManager) startConfigReloadMonitor() {
-	log.Printf("INFO: Starting database configuration reload monitor")
+	logger.Info("Starting database configuration reload monitor")
 
 	ticker := time.NewTicker(10 * time.Second) // Check every 10 seconds
 	defer ticker.Stop()
@@ -301,22 +301,22 @@ func (cpm *ConnectionPoolManager) startConfigReloadMonitor() {
 		case <-ticker.C:
 			// Check if current connection is healthy
 			if !cpm.IsHealthy() {
-				log.Printf("WARNING: Database connection unhealthy, attempting config reload")
+				logger.Warning("Database connection unhealthy, attempting config reload")
 				if err := cpm.ReloadConfigFromFile(); err != nil {
-					log.Printf("ERROR: Config reload failed: %v", err)
+					logger.Error("Config reload failed: %v", err)
 				}
 			}
 
 		case newConfig := <-cpm.configReloadChan:
-			log.Printf("INFO: Received config reload request")
+			logger.Info("Received config reload request")
 			if newConfig.Password != cpm.config.Password {
 				if err := cpm.RotatePassword(newConfig.Password); err != nil {
-					log.Printf("ERROR: Password rotation failed: %v", err)
+					logger.Error("Password rotation failed: %v", err)
 				}
 			}
 
 		case <-cpm.stopReloadChan:
-			log.Printf("INFO: Stopping configuration reload monitor")
+			logger.Info("Stopping configuration reload monitor")
 			return
 		}
 	}
@@ -326,7 +326,7 @@ func (cpm *ConnectionPoolManager) startConfigReloadMonitor() {
 func (cpm *ConnectionPoolManager) TriggerConfigReload() {
 	go func() {
 		if err := cpm.ReloadConfigFromFile(); err != nil {
-			log.Printf("ERROR: Manual config reload failed: %v", err)
+			logger.Error("Manual config reload failed: %v", err)
 		}
 	}()
 }

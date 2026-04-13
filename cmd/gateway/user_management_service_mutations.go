@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"time"
 
@@ -94,7 +94,7 @@ func (s *UserManagementService) UpdateUserRole(ctx context.Context, userID, role
 	err = s.updateSessionTimeoutForRoleChange(ctx, userID, role)
 	if err != nil {
 		// Log warning but don't fail the role update
-		log.Printf("Warning: Failed to update session timeout after role change for user %s: %v", userID, err)
+		logger.Warning("Failed to update session timeout after role change for user %s: %v", userID, err)
 	}
 
 	return nil
@@ -128,7 +128,7 @@ func (s *UserManagementService) updateSessionTimeoutForRoleChange(ctx context.Co
 		return fmt.Errorf("failed to update session timeout: %w", err)
 	}
 
-	log.Printf("Updated session timeout to %d minutes for user %s (role: %s, non-custom settings)", defaultTimeout, userID, newRole)
+	logger.Info("Updated session timeout to %d minutes for user %s (role: %s, non-custom settings)", defaultTimeout, userID, newRole)
 	return nil
 }
 
@@ -167,7 +167,7 @@ func (s *UserManagementService) DeleteUser(ctx context.Context, userID, currentU
 	}
 	defer func() {
 		if err := tx.Rollback(); err != nil {
-			log.Printf("Warning: Failed to rollback transaction: %v", err)
+			logger.Warning("Failed to rollback transaction: %v", err)
 		}
 	}()
 
@@ -255,7 +255,7 @@ func (s *UserManagementService) CreateUser(ctx context.Context, req UserCreateRe
 	`
 	_, err = s.db.ExecContext(ctx, settingsQuery, userID, 5)
 	if err != nil {
-		log.Printf("Warning: Failed to create default settings for new user %s: %v", userID, err)
+		logger.Warning("Failed to create default settings for new user %s: %v", userID, err)
 	}
 
 	// Return created user details
@@ -278,7 +278,7 @@ func (s *UserManagementService) LogAuditEvent(ctx context.Context, userID, event
 	`
 	_, err := s.db.ExecContext(ctx, query, userID, eventType, details, "", "System")
 	if err != nil {
-		log.Printf("WARNING: Failed to log audit event: %v", err)
+		logger.Warning("Failed to log audit event: %v", err)
 	}
 }
 
@@ -293,7 +293,7 @@ func (s *UserManagementService) generateUserID(ctx context.Context, firstName, l
 		var count int
 		err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM users WHERE id = $1", userID).Scan(&count)
 		if err != nil {
-			log.Printf("ERROR: Failed to check existing user ID: %v", err)
+			logger.Error("Failed to check existing user ID: %v", err)
 			break
 		}
 		if count == 0 {

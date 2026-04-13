@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 
 	"github.com/lib/pq"
@@ -59,7 +59,7 @@ func (h *ServerSettingsAPIHandler) ensureServerSettingsTable() error {
 	if err != nil {
 		// Check if it's a permission error
 		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "42501" {
-			log.Printf("Permission denied for schema public - table creation skipped")
+			logger.Info("Permission denied for schema public - table creation skipped")
 			return nil // Don't fail - table might already exist
 		}
 		return fmt.Errorf("failed to create server_settings table: %v", err)
@@ -72,7 +72,7 @@ func (h *ServerSettingsAPIHandler) ensureServerSettingsTable() error {
 func (h *ServerSettingsAPIHandler) sendJSON(w http.ResponseWriter, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(data); err != nil {
-		log.Printf("ERROR: Failed to encode JSON response: %v", err)
+		logger.Error("Failed to encode JSON response: %v", err)
 	}
 }
 

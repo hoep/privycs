@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"strings"
 	"time"
@@ -22,7 +22,7 @@ func (g *Gateway) handleCrowdSecStatusUpdate(agent *AgentConnection, msg Gateway
 	serviceRunning, _ := msg.Data["service_running"].(bool)
 	bouncerMode, _ := msg.Data["bouncer_mode"].(string)
 
-	log.Printf("INFO: Received CrowdSec status update from agent %s: action=%s, service_running=%v", agentID, action, serviceRunning)
+	logger.Info("Received CrowdSec status update from agent %s: action=%s, service_running=%v", agentID, action, serviceRunning)
 
 	// Update database immediately with new status
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
@@ -37,17 +37,17 @@ func (g *Gateway) handleCrowdSecStatusUpdate(agent *AgentConnection, msg Gateway
 	}
 
 	if err := repo.RecordMetrics(context.Background(), metrics); err != nil {
-		log.Printf("ERROR: Failed to record CrowdSec status update for agent %s: %v", agentID, err)
+		logger.Error("Failed to record CrowdSec status update for agent %s: %v", agentID, err)
 		return
 	}
 
-	log.Printf("SUCCESS: CrowdSec status updated in database for agent %s: service_running=%v", agentID, serviceRunning)
+	logger.Info("CrowdSec status updated in database for agent %s: service_running=%v", agentID, serviceRunning)
 }
 
 // handleCrowdSecMetrics handles CrowdSec metrics from agent via WebSocket
 func (g *Gateway) handleCrowdSecMetrics(agent *AgentConnection, msg GatewayMessage) {
 	agentID := agent.ID
-	log.Printf("[DEBUG] Received CrowdSec metrics from agent %s via WebSocket", agentID)
+	logger.Debug("Received CrowdSec metrics from agent %s via WebSocket", agentID)
 
 	// Convert msg.Data to CrowdSecMetrics
 	metrics := &CrowdSecMetrics{
@@ -62,11 +62,11 @@ func (g *Gateway) handleCrowdSecMetrics(agent *AgentConnection, msg GatewayMessa
 	// Store in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.RecordMetrics(context.Background(), metrics); err != nil {
-		log.Printf("[ERROR] Failed to store CrowdSec metrics for agent %s: %v", agentID, err)
+		logger.Error("Failed to store CrowdSec metrics for agent %s: %v", agentID, err)
 		return
 	}
 
-	log.Printf("[SUCCESS] CrowdSec metrics stored for agent %s (collections: %d, scenarios: %d)",
+	logger.Info("[SUCCESS] CrowdSec metrics stored for agent %s (collections: %d, scenarios: %d)",
 		agentID, metrics.CollectionsCount, metrics.ScenariosCount)
 }
 
@@ -167,18 +167,18 @@ func extractMetricsLists(metrics *CrowdSecMetrics, data map[string]interface{}, 
 	if val, ok := data["collections_list"]; ok && val != nil {
 		if jsonBytes, err := json.Marshal(val); err == nil {
 			metrics.CollectionsList = json.RawMessage(jsonBytes)
-			log.Printf("[DEBUG] Extracted collections_list (%d bytes) for agent %s", len(jsonBytes), agentID)
+			logger.Debug("Extracted collections_list (%d bytes) for agent %s", len(jsonBytes), agentID)
 		} else {
-			log.Printf("[ERROR] Failed to marshal collections_list: %v", err)
+			logger.Error("Failed to marshal collections_list: %v", err)
 		}
 	}
 
 	if val, ok := data["scenarios_list"]; ok && val != nil {
 		if jsonBytes, err := json.Marshal(val); err == nil {
 			metrics.ScenariosList = json.RawMessage(jsonBytes)
-			log.Printf("[DEBUG] Extracted scenarios_list (%d bytes) for agent %s", len(jsonBytes), agentID)
+			logger.Debug("Extracted scenarios_list (%d bytes) for agent %s", len(jsonBytes), agentID)
 		} else {
-			log.Printf("[ERROR] Failed to marshal scenarios_list: %v", err)
+			logger.Error("Failed to marshal scenarios_list: %v", err)
 		}
 	}
 }
@@ -186,7 +186,7 @@ func extractMetricsLists(metrics *CrowdSecMetrics, data map[string]interface{}, 
 // handleCrowdSecAlert handles CrowdSec alerts from agent via WebSocket
 func (g *Gateway) handleCrowdSecAlert(agent *AgentConnection, msg GatewayMessage) {
 	agentID := agent.ID
-	log.Printf("[DEBUG] Received CrowdSec alert from agent %s via WebSocket", agentID)
+	logger.Debug("Received CrowdSec alert from agent %s via WebSocket", agentID)
 
 	// Parse alert from msg.Data
 	alert := g.convertRawAlertToStruct(agentID, msg.Data)
@@ -194,11 +194,11 @@ func (g *Gateway) handleCrowdSecAlert(agent *AgentConnection, msg GatewayMessage
 	// Store in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.CreateAlert(context.Background(), alert); err != nil {
-		log.Printf("[ERROR] Failed to store CrowdSec alert for agent %s: %v", agentID, err)
+		logger.Error("Failed to store CrowdSec alert for agent %s: %v", agentID, err)
 		return
 	}
 
-	log.Printf("[SUCCESS] CrowdSec alert stored for agent %s", agentID)
+	logger.Info("[SUCCESS] CrowdSec alert stored for agent %s", agentID)
 
 	// Broadcast alert count update to frontend clients for badge updates
 	g.broadcastSecurityAlertCount()
@@ -207,8 +207,8 @@ func (g *Gateway) handleCrowdSecAlert(agent *AgentConnection, msg GatewayMessage
 // handleCrowdSecDecision handles CrowdSec decisions from agent via WebSocket
 func (g *Gateway) handleCrowdSecDecision(agent *AgentConnection, msg GatewayMessage) {
 	agentID := agent.ID
-	log.Printf("[DEBUG] Received CrowdSec decision from agent %s via WebSocket", agentID)
-	log.Printf("[DEBUG] Decision Data keys: %v", getMapKeys(msg.Data))
+	logger.Debug("Received CrowdSec decision from agent %s via WebSocket", agentID)
+	logger.Debug("Decision Data keys: %v", getMapKeys(msg.Data))
 
 	// Parse decision from msg.Data
 	decision := &CrowdSecDecision{
@@ -220,18 +220,18 @@ func (g *Gateway) handleCrowdSecDecision(agent *AgentConnection, msg GatewayMess
 	extractDecisionFields(decision, msg.Data)
 
 	// Debug: Log extracted decision fields
-	log.Printf("[DEBUG] Decision parsed - ID: %v, IP: %v, Type: %s, Origin: %s, Metadata: %v",
+	logger.Debug("Decision parsed - ID: %v, IP: %v, Type: %s, Origin: %s, Metadata: %v",
 		decision.DecisionID, decision.IPAddress, decision.DecisionType, decision.Origin, decision.Metadata)
 
 	// Store in database
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 	if err := repo.CreateDecision(context.Background(), decision); err != nil {
-		log.Printf("[ERROR] Failed to store CrowdSec decision for agent %s: %v", agentID, err)
-		log.Printf("[ERROR] Decision details - IP: %v, Type: %s, Origin: %s", decision.IPAddress, decision.DecisionType, decision.Origin)
+		logger.Error("Failed to store CrowdSec decision for agent %s: %v", agentID, err)
+		logger.Error("Decision details - IP: %v, Type: %s, Origin: %s", decision.IPAddress, decision.DecisionType, decision.Origin)
 		return
 	}
 
-	log.Printf("[SUCCESS] CrowdSec decision stored for agent %s (IP: %s, Type: %s)", agentID, decision.IPAddress, decision.DecisionType)
+	logger.Info("[SUCCESS] CrowdSec decision stored for agent %s (IP: %s, Type: %s)", agentID, decision.IPAddress, decision.DecisionType)
 
 	// Broadcast new ban event to frontend clients for real-time updates
 	g.broadcastSecurityBanCreated(decision)
@@ -246,23 +246,23 @@ func (g *Gateway) handleCrowdSecDecision(agent *AgentConnection, msg GatewayMess
 // handleCrowdSecDecisionsFullSync processes full sync of all active decisions and performs reconciliation
 func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg GatewayMessage) {
 	agentID := agent.ID
-	log.Printf("[DEBUG] Received CrowdSec full sync from agent %s via WebSocket", agentID)
+	logger.Debug("Received CrowdSec full sync from agent %s via WebSocket", agentID)
 
 	// Extract decisions array
 	decisionsInterface, ok := msg.Data["decisions"]
 	if !ok {
-		log.Printf("[ERROR] No decisions array in full sync message from agent %s", agentID)
+		logger.Error("No decisions array in full sync message from agent %s", agentID)
 		return
 	}
 
 	decisionsArray, ok := decisionsInterface.([]interface{})
 	if !ok {
-		log.Printf("[ERROR] Invalid decisions format in full sync message from agent %s", agentID)
+		logger.Error("Invalid decisions format in full sync message from agent %s", agentID)
 		return
 	}
 
 	total := len(decisionsArray)
-	log.Printf("[DEBUG] Processing full sync: %d decisions from agent %s", total, agentID)
+	logger.Debug("Processing full sync: %d decisions from agent %s", total, agentID)
 
 	// Collect all active IP addresses from CrowdSec
 	activeIPs := make(map[string]bool)
@@ -305,13 +305,13 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 		// Upsert decision (insert or update if exists)
 		repo := NewCrowdSecRepository(g.dbManager.GetDB)
 		if err := repo.UpsertDecision(context.Background(), decision); err != nil {
-			log.Printf("[ERROR] Failed to upsert decision for IP %v: %v", decision.IPAddress, err)
+			logger.Error("Failed to upsert decision for IP %v: %v", decision.IPAddress, err)
 			continue
 		}
 		upsertedCount++
 	}
 
-	log.Printf("[SUCCESS] Upserted %d decisions for agent %s", upsertedCount, agentID)
+	logger.Info("[SUCCESS] Upserted %d decisions for agent %s", upsertedCount, agentID)
 
 	// Perform reconciliation: Mark decisions not in sync as inactive
 	repo := NewCrowdSecRepository(g.dbManager.GetDB)
@@ -319,25 +319,25 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 	// 1. Mark expired decisions as inactive
 	expiredCount, err := repo.MarkExpiredDecisionsInactive(agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to mark expired decisions inactive for agent %s: %v", agentID, err)
+		logger.Error("Failed to mark expired decisions inactive for agent %s: %v", agentID, err)
 	} else if expiredCount > 0 {
-		log.Printf("[INFO] Marked %d expired decisions as inactive for agent %s", expiredCount, agentID)
+		logger.Info("Marked %d expired decisions as inactive for agent %s", expiredCount, agentID)
 	}
 
 	// 2. Mark decisions not in active list as inactive (orphaned/deleted from CrowdSec)
 	orphanedCount, err := repo.MarkOrphanedDecisionsInactive(agentID, activeIPs)
 	if err != nil {
-		log.Printf("[ERROR] Failed to mark orphaned decisions inactive for agent %s: %v", agentID, err)
+		logger.Error("Failed to mark orphaned decisions inactive for agent %s: %v", agentID, err)
 	} else if orphanedCount > 0 {
-		log.Printf("[INFO] Marked %d orphaned decisions as inactive for agent %s", orphanedCount, agentID)
+		logger.Info("Marked %d orphaned decisions as inactive for agent %s", orphanedCount, agentID)
 	}
 
 	// 3. Get unsynchronized Suricata bans (without decision_id) for logging
 	unsyncedBans, err := repo.GetUnsynchronizedSuricataBans(agentID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to get unsynchronized Suricata bans for agent %s: %v", agentID, err)
+		logger.Error("Failed to get unsynchronized Suricata bans for agent %s: %v", agentID, err)
 	} else if len(unsyncedBans) > 0 {
-		log.Printf("[WARNING] Found %d unsynchronized Suricata bans (no decision_id) for agent %s", len(unsyncedBans), agentID)
+		logger.Warning("Found %d unsynchronized Suricata bans (no decision_id) for agent %s", len(unsyncedBans), agentID)
 		// Log first few for debugging
 		logCount := len(unsyncedBans)
 		if logCount > 5 {
@@ -349,7 +349,7 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 			if ban.Scenario != nil {
 				scenario = *ban.Scenario
 			}
-			log.Printf("[WARNING] Unsynchronized ban #%d: IP=%s, Scenario=%s, Created=%s",
+			logger.Warning("Unsynchronized ban #%d: IP=%s, Scenario=%s, Created=%s",
 				i+1, ban.IPAddress.String(), scenario, ban.CreatedAt.Format("2006-01-02 15:04:05"))
 		}
 	}
@@ -360,7 +360,7 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 	// Previous logic was incorrectly removing all Suricata auto-bans.
 	// unsyncedCount := 0 // Disabled - Suricata bans are local and don't need sync
 
-	log.Printf("[SUCCESS] Full sync reconciliation completed for agent %s: %d active, %d expired, %d orphaned",
+	logger.Info("[SUCCESS] Full sync reconciliation completed for agent %s: %d active, %d expired, %d orphaned",
 		agentID, len(activeIPs), expiredCount, orphanedCount)
 
 	// Broadcast updated counts to frontend

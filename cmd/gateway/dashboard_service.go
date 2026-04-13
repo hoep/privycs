@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 
 	"github.com/lib/pq"
 )
@@ -58,7 +58,7 @@ func (g *Gateway) GetServerList(ctx context.Context) []map[string]interface{} {
 // getConfiguredAgentsFromDB retrieves all configured agents from database
 func (g *Gateway) getConfiguredAgentsFromDB(ctx context.Context) []map[string]interface{} {
 	if g.dbManager == nil {
-		log.Printf("[WARNING] Database not available, falling back to connected agents only")
+		logger.Warning("Database not available, falling back to connected agents only")
 		return g.GetConnectedAgents()
 	}
 
@@ -74,7 +74,7 @@ func (g *Gateway) getConfiguredAgentsFromDB(ctx context.Context) []map[string]in
 
 	rows, err := g.dbManager.GetDB().QueryContext(ctx, query)
 	if err != nil {
-		log.Printf("[ERROR] Failed to query configured agents: %v", err)
+		logger.Error("Failed to query configured agents: %v", err)
 		return g.GetConnectedAgents()
 	}
 	defer func() {
@@ -104,7 +104,7 @@ func (g *Gateway) scanConfiguredAgent(rows interface{ Scan(...interface{}) error
 
 	err := rows.Scan(&agentID, &hostname, &publicIP, &status, &lastSeen, &ipv4, &ipv6, &fqdn, &location)
 	if err != nil {
-		log.Printf("[ERROR] Failed to scan agent row: %v", err)
+		logger.Error("Failed to scan agent row: %v", err)
 		return nil
 	}
 
@@ -213,13 +213,13 @@ func (g *Gateway) getAgentHealthStatus(ctx context.Context, agentID string) map[
 // GetNetworkInterfaces returns network interfaces with peers
 func (g *Gateway) GetNetworkInterfaces(ctx context.Context) []map[string]interface{} {
 	if g.dbManager == nil {
-		log.Printf("Database not available for interfaces query")
+		logger.Info("Database not available for interfaces query")
 		return []map[string]interface{}{}
 	}
 
 	db := g.dbManager.GetDB()
 	if db == nil {
-		log.Printf("Database connection not available for interfaces query")
+		logger.Info("Database connection not available for interfaces query")
 		return []map[string]interface{}{}
 	}
 
@@ -264,7 +264,7 @@ func (g *Gateway) GetNetworkInterfaces(ctx context.Context) []map[string]interfa
 
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
-		log.Printf("Failed to query interfaces: %v", err)
+		logger.Info("Failed to query interfaces: %v", err)
 		return []map[string]interface{}{}
 	}
 	defer func() {
@@ -297,14 +297,14 @@ func (g *Gateway) GetNetworkInterfaces(ctx context.Context) []map[string]interfa
 			&peersJSON,
 		)
 		if err != nil {
-			log.Printf("Failed to scan interface row: %v", err)
+			logger.Info("Failed to scan interface row: %v", err)
 			continue
 		}
 
 		// Parse peers JSON
 		var peers []interface{}
 		if err := json.Unmarshal(peersJSON, &peers); err != nil {
-			log.Printf("Failed to parse peers JSON: %v", err)
+			logger.Info("Failed to parse peers JSON: %v", err)
 			peers = []interface{}{}
 		}
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -81,7 +81,7 @@ func (g *Gateway) HandleListAllDomainRoutingGroups(w http.ResponseWriter, r *htt
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
 	groups, err := repo.ListAllGroups(ctx)
 	if err != nil {
-		log.Printf("ERROR: Failed to list all domain routing groups: %v", err)
+		logger.Error("Failed to list all domain routing groups: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list groups", nil)
 		return
 	}
@@ -111,7 +111,7 @@ func (g *Gateway) HandleListDomainRoutingGroups(w http.ResponseWriter, r *http.R
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
 	groups, err := repo.ListGroups(ctx, agentID)
 	if err != nil {
-		log.Printf("ERROR: Failed to list domain routing groups: %v", err)
+		logger.Error("Failed to list domain routing groups: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list groups", nil)
 		return
 	}
@@ -203,12 +203,12 @@ func (g *Gateway) HandleCreateDomainRoutingGroup(w http.ResponseWriter, r *http.
 			respondWithError(w, http.StatusConflict, fmt.Sprintf("Group '%s' already exists for this agent", req.GroupName), nil)
 			return
 		}
-		log.Printf("ERROR: Failed to create domain routing group: %v", err)
+		logger.Error("Failed to create domain routing group: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create group", nil)
 		return
 	}
 
-	log.Printf("INFO: Created domain routing group '%s' for agent %s", group.GroupName, agentID)
+	logger.Info("Created domain routing group '%s' for agent %s", group.GroupName, agentID)
 
 	// Trigger sync to agent
 	go g.syncDomainRoutingToAgent(agentID)
@@ -238,7 +238,7 @@ func (g *Gateway) HandleGetDomainRoutingGroup(w http.ResponseWriter, r *http.Req
 			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to get domain routing group: %v", err)
+		logger.Error("Failed to get domain routing group: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get group", nil)
 		return
 	}
@@ -273,7 +273,7 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to get group for update: %v", err)
+		logger.Error("Failed to get group for update: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get group", nil)
 		return
 	}
@@ -314,12 +314,12 @@ func (g *Gateway) HandleUpdateDomainRoutingGroup(w http.ResponseWriter, r *http.
 			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to update domain routing group: %v", err)
+		logger.Error("Failed to update domain routing group: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update group", nil)
 		return
 	}
 
-	log.Printf("INFO: Updated domain routing group %d", groupID)
+	logger.Info("Updated domain routing group %d", groupID)
 
 	// Trigger sync to agent
 	go g.syncDomainRoutingToAgent(existing.AgentID)
@@ -351,7 +351,7 @@ func (g *Gateway) HandleDeleteDomainRoutingGroup(w http.ResponseWriter, r *http.
 			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to get group for delete: %v", err)
+		logger.Error("Failed to get group for delete: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get group", nil)
 		return
 	}
@@ -359,12 +359,12 @@ func (g *Gateway) HandleDeleteDomainRoutingGroup(w http.ResponseWriter, r *http.
 	agentID := existing.AgentID
 
 	if err := repo.DeleteGroup(ctx, groupID); err != nil {
-		log.Printf("ERROR: Failed to delete domain routing group: %v", err)
+		logger.Error("Failed to delete domain routing group: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete group", nil)
 		return
 	}
 
-	log.Printf("INFO: Deleted domain routing group %d from agent %s", groupID, agentID)
+	logger.Info("Deleted domain routing group %d from agent %s", groupID, agentID)
 
 	// Trigger sync to agent (will remove the deleted group's routing)
 	go g.syncDomainRoutingToAgent(agentID)
@@ -414,19 +414,19 @@ func (g *Gateway) HandleAddDomainRoutingRule(w http.ResponseWriter, r *http.Requ
 			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to verify group: %v", err)
+		logger.Error("Failed to verify group: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to verify group", nil)
 		return
 	}
 
 	rule, err := repo.AddRule(ctx, groupID, req.DomainPattern, req.RuleType)
 	if err != nil {
-		log.Printf("ERROR: Failed to add domain routing rule: %v", err)
+		logger.Error("Failed to add domain routing rule: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to add rule", nil)
 		return
 	}
 
-	log.Printf("INFO: Added domain rule '%s' to group %d", req.DomainPattern, groupID)
+	logger.Info("Added domain rule '%s' to group %d", req.DomainPattern, groupID)
 
 	// Trigger sync
 	go g.syncDomainRoutingToAgent(group.AgentID)
@@ -471,12 +471,12 @@ func (g *Gateway) HandleRemoveDomainRoutingRule(w http.ResponseWriter, r *http.R
 			respondWithError(w, http.StatusNotFound, "Rule not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to remove domain routing rule: %v", err)
+		logger.Error("Failed to remove domain routing rule: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to remove rule", nil)
 		return
 	}
 
-	log.Printf("INFO: Removed domain routing rule %d from group %d", ruleID, groupID)
+	logger.Info("Removed domain routing rule %d from group %d", ruleID, groupID)
 
 	go g.syncDomainRoutingToAgent(group.AgentID)
 
@@ -605,7 +605,7 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 			respondWithError(w, http.StatusConflict, "A group with this preset name already exists for this agent", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to create group from preset: %v", err)
+		logger.Error("Failed to create group from preset: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create group from preset", nil)
 		return
 	}
@@ -614,7 +614,7 @@ func (g *Gateway) HandleCreateDomainRoutingFromPreset(w http.ResponseWriter, r *
 	if req.TemplateID > 0 {
 		presetLabel = fmt.Sprintf("template:%d", req.TemplateID)
 	}
-	log.Printf("INFO: Created domain routing group from %s for agent %s", presetLabel, agentID)
+	logger.Info("Created domain routing group from %s for agent %s", presetLabel, agentID)
 
 	go g.syncDomainRoutingToAgent(agentID)
 
@@ -647,7 +647,7 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 			respondWithError(w, http.StatusNotFound, "Group not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to get group for test: %v", err)
+		logger.Error("Failed to get group for test: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get group", nil)
 		return
 	}
@@ -681,7 +681,7 @@ func (g *Gateway) HandleTestDomainRoutingGroup(w http.ResponseWriter, r *http.Re
 
 	responseChan, requestID, err := g.sendAgentCommand(agent, "domain_routing_test", data)
 	if err != nil {
-		log.Printf("ERROR: Failed to send domain_routing_test to agent %s: %v", group.AgentID, err)
+		logger.Error("Failed to send domain_routing_test to agent %s: %v", group.AgentID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to communicate with agent", nil)
 		return
 	}
@@ -716,7 +716,7 @@ func (g *Gateway) handleDomainRoutingTestProgress(agent *AgentConnection, msg Ga
 func (g *Gateway) handleDomainRoutingTestResponse(agent *AgentConnection, msg GatewayMessage) {
 	requestID, _ := msg.Data["request_id"].(string)
 	if requestID == "" {
-		log.Printf("ERROR: domain_routing_test_response missing request_id from agent %s", agent.ID)
+		logger.Error("domain_routing_test_response missing request_id from agent %s", agent.ID)
 		return
 	}
 
@@ -725,15 +725,15 @@ func (g *Gateway) handleDomainRoutingTestResponse(agent *AgentConnection, msg Ga
 	g.pendingCommandsMutex.RUnlock()
 
 	if !exists {
-		log.Printf("WARNING: No pending command found for domain_routing_test request_id %s from agent %s", requestID, agent.ID)
+		logger.Warning("No pending command found for domain_routing_test request_id %s from agent %s", requestID, agent.ID)
 		return
 	}
 
 	select {
 	case responseChan <- &msg:
-		log.Printf("INFO: Domain routing test response delivered for request_id %s", requestID)
+		logger.Info("Domain routing test response delivered for request_id %s", requestID)
 	default:
-		log.Printf("WARNING: Domain routing test response channel full for request_id %s", requestID)
+		logger.Warning("Domain routing test response channel full for request_id %s", requestID)
 	}
 }
 
@@ -745,7 +745,7 @@ func (g *Gateway) HandleListDomainServiceTemplates(w http.ResponseWriter, r *htt
 	repo := NewDomainRoutingRepository(g.dbManager.GetDB())
 	templates, err := repo.ListTemplates(ctx)
 	if err != nil {
-		log.Printf("ERROR: Failed to list templates: %v", err)
+		logger.Error("Failed to list templates: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to list templates", nil)
 		return
 	}
@@ -779,7 +779,7 @@ func (g *Gateway) HandleGetDomainServiceTemplate(w http.ResponseWriter, r *http.
 			respondWithError(w, http.StatusNotFound, "Template not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to get template: %v", err)
+		logger.Error("Failed to get template: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to get template", nil)
 		return
 	}
@@ -826,12 +826,12 @@ func (g *Gateway) HandleCreateDomainServiceTemplate(w http.ResponseWriter, r *ht
 			respondWithError(w, http.StatusConflict, fmt.Sprintf("Template '%s' already exists", req.Name), nil)
 			return
 		}
-		log.Printf("ERROR: Failed to create template: %v", err)
+		logger.Error("Failed to create template: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to create template", nil)
 		return
 	}
 
-	log.Printf("INFO: Created domain service template '%s'", tmpl.DisplayName)
+	logger.Info("Created domain service template '%s'", tmpl.DisplayName)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success":  true,
@@ -884,12 +884,12 @@ func (g *Gateway) HandleUpdateDomainServiceTemplate(w http.ResponseWriter, r *ht
 	}
 
 	if err := repo.UpdateTemplate(ctx, templateID, displayName, description, icon, category); err != nil {
-		log.Printf("ERROR: Failed to update template: %v", err)
+		logger.Error("Failed to update template: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update template", nil)
 		return
 	}
 
-	log.Printf("INFO: Updated domain service template %d", templateID)
+	logger.Info("Updated domain service template %d", templateID)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
@@ -919,12 +919,12 @@ func (g *Gateway) HandleDeleteDomainServiceTemplate(w http.ResponseWriter, r *ht
 			respondWithError(w, http.StatusForbidden, err.Error(), err)
 			return
 		}
-		log.Printf("ERROR: Failed to delete template: %v", err)
+		logger.Error("Failed to delete template: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to delete template", nil)
 		return
 	}
 
-	log.Printf("INFO: Deleted domain service template %d", templateID)
+	logger.Info("Deleted domain service template %d", templateID)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success": true,
@@ -975,7 +975,7 @@ func (g *Gateway) HandleAddDomainServiceTemplateDomain(w http.ResponseWriter, r 
 			respondWithError(w, http.StatusConflict, "Domain already exists in template", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to add template domain: %v", err)
+		logger.Error("Failed to add template domain: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to add domain", nil)
 		return
 	}
@@ -1004,7 +1004,7 @@ func (g *Gateway) HandleRemoveDomainServiceTemplateDomain(w http.ResponseWriter,
 			respondWithError(w, http.StatusNotFound, "Domain not found", nil)
 			return
 		}
-		log.Printf("ERROR: Failed to remove template domain: %v", err)
+		logger.Error("Failed to remove template domain: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to remove domain", nil)
 		return
 	}
@@ -1063,7 +1063,7 @@ func (g *Gateway) handleDomainRoutingLearnedIPs(agent *AgentConnection, msg Gate
 			WHERE id = $2 AND agent_id = $3`,
 			string(ipsJSON), groupID, agent.ID)
 		if err != nil {
-			log.Printf("WARNING: Failed to store learned IPs for group %d: %v", groupID, err)
+			logger.Warning("Failed to store learned IPs for group %d: %v", groupID, err)
 		}
 	}
 }

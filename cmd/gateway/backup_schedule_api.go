@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 )
 
@@ -46,7 +46,7 @@ func (g *Gateway) HandleGetBackupSchedule(w http.ResponseWriter, r *http.Request
 		&config.IncludeDB, &config.IncludeGateway, &config.IncludeAgents,
 		&config.LastRun, &config.LastStatus, &config.LastError)
 	if err != nil {
-		log.Printf("[Backup] Failed to read schedule: %v", err)
+		logger.Info("[Backup] Failed to read schedule: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to read backup config", nil)
 		return
 	}
@@ -110,7 +110,7 @@ func (g *Gateway) HandleUpdateBackupSchedule(w http.ResponseWriter, r *http.Requ
 		db.ExecContext(r.Context(), "UPDATE server_settings SET backup_location = $1 WHERE id = 1", *req.BackupLocation)
 	}
 
-	log.Printf("[Backup] Schedule updated")
+	logger.Info("[Backup] Schedule updated")
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"success": true})

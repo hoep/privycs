@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -156,7 +156,7 @@ func (g *Gateway) storeSecurityMetrics(
 
 	// Store common normalized metrics
 	if err := repo.StoreCommonMetrics(ctx, common); err != nil {
-		log.Printf("[ERROR] Failed to store common security metrics: %v", err)
+		logger.Error("Failed to store common security metrics: %v", err)
 		return err
 	}
 
@@ -168,11 +168,11 @@ func (g *Gateway) storeSecurityMetrics(
 		common.Source,
 		sourceData,
 	); err != nil {
-		log.Printf("[ERROR] Failed to store source-specific security metrics: %v", err)
+		logger.Error("Failed to store source-specific security metrics: %v", err)
 		return err
 	}
 
-	log.Printf("[INFO] Stored security metrics: agent=%s, source=%s, alerts=%d",
+	logger.Info("Stored security metrics: agent=%s, source=%s, alerts=%d",
 		common.AgentID, common.Source, common.AlertsGenerated)
 
 	// Broadcast to frontend clients for real-time dashboard updates
@@ -192,7 +192,7 @@ func (g *Gateway) broadcastSecurityMetricsUpdate(common *SecurityMetricsCommon) 
 	}
 
 	g.BroadcastToFrontendClients(updateMessage)
-	log.Printf("[DEBUG] Broadcast security metrics update to frontend clients: %s/%s",
+	logger.Debug("Broadcast security metrics update to frontend clients: %s/%s",
 		common.AgentID, common.Source)
 }
 

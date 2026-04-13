@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -64,7 +64,7 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 		}
 
 		if updateErr != nil {
-			log.Printf("[PeerHealthReport] Failed to update %s peer %s: %v", exitType, peerName, updateErr)
+			logger.Info("[PeerHealthReport] Failed to update %s peer %s: %v", exitType, peerName, updateErr)
 			continue
 		}
 
@@ -83,14 +83,14 @@ func (g *Gateway) handlePeerHealthReport(agent *AgentConnection, msg GatewayMess
 
 			// Trigger immediate rerouting when exit becomes unhealthy
 			if (healthStatus == "offline" || healthStatus == "unhealthy") && g.exitHealthRerouter != nil {
-				log.Printf("[PeerHealthReport] Exit %s became %s - triggering immediate reroute", peerName, healthStatus)
+				logger.Info("[PeerHealthReport] Exit %s became %s - triggering immediate reroute", peerName, healthStatus)
 				g.exitHealthRerouter.TriggerImmediateReroute(peerName)
 			}
 		}
 	}
 
 	if updateCount > 0 {
-		log.Printf("[PeerHealthReport] Agent %s: updated %d peers (WG:%d OVPN:%d IPSec:%d)",
+		logger.Info("[PeerHealthReport] Agent %s: updated %d peers (WG:%d OVPN:%d IPSec:%d)",
 			agent.ID, updateCount, wgCount, ovpnCount, ipsecCount)
 	}
 }

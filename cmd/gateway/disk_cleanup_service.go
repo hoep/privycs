@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,7 +51,7 @@ func runDiskCleanup(config DiskCleanupConfig) CleanupResult {
 	result := CleanupResult{}
 	start := time.Now()
 
-	log.Printf("[DiskCleanup] Starting cleanup (suricata=%dd, openvpn=%dd, postgresql=%dd, webbackups_keep=%d)",
+	logger.Info("[DiskCleanup] Starting cleanup (suricata=%dd, openvpn=%dd, postgresql=%dd, webbackups_keep=%d)",
 		config.SuricataDays, config.OpenVPNDays, config.PostgreSQLDays, config.WebBackupsKeep)
 
 	// 1. Suricata log cleanup
@@ -100,12 +100,12 @@ func runDiskCleanup(config DiskCleanupConfig) CleanupResult {
 	result.DiskUsedPercent = diskInfo.UsedPercent
 	if config.DiskWarningPercent > 0 && diskInfo.UsedPercent >= config.DiskWarningPercent {
 		result.DiskWarning = true
-		log.Printf("[DiskCleanup] WARNING: Disk usage %d%% exceeds threshold %d%%",
+		logger.Info("[DiskCleanup] WARNING: Disk usage %d%% exceeds threshold %d%%",
 			diskInfo.UsedPercent, config.DiskWarningPercent)
 	}
 
 	duration := time.Since(start)
-	log.Printf("[DiskCleanup] Completed in %s (suricata=%d, openvpn=%d, postgresql=%d, webbackups=%d, errors=%d)",
+	logger.Info("[DiskCleanup] Completed in %s (suricata=%d, openvpn=%d, postgresql=%d, webbackups=%d, errors=%d)",
 		duration.Round(time.Millisecond), result.SuricataFiles, result.OpenVPNFiles,
 		result.PostgreSQLFiles, result.WebBackups, len(result.Errors))
 
@@ -162,7 +162,7 @@ func truncateFileIfOverSize(filePath string, maxBytes int64) (bool, error) {
 		return false, nil
 	}
 
-	log.Printf("[DiskCleanup] Truncating %s (%.1f MB > %d MB limit)",
+	logger.Info("[DiskCleanup] Truncating %s (%.1f MB > %d MB limit)",
 		filePath, float64(size)/(1024*1024), maxBytes/(1024*1024))
 
 	truncCmd := exec.Command("sudo", "truncate", "-s", "0", filePath)
@@ -213,10 +213,10 @@ func cleanWebDeployBackups(keepCount int) (int, error) {
 	for i := keepCount; i < len(entries); i++ {
 		cmd := exec.Command("sudo", "rm", "-rf", entries[i].path)
 		if output, err := cmd.CombinedOutput(); err != nil {
-			log.Printf("[DiskCleanup] Failed to remove %s: %v: %s", entries[i].path, err, strings.TrimSpace(string(output)))
+			logger.Info("[DiskCleanup] Failed to remove %s: %v: %s", entries[i].path, err, strings.TrimSpace(string(output)))
 		} else {
 			deleted++
-			log.Printf("[DiskCleanup] Removed old web backup: %s", filepath.Base(entries[i].path))
+			logger.Info("[DiskCleanup] Removed old web backup: %s", filepath.Base(entries[i].path))
 		}
 	}
 
@@ -230,7 +230,7 @@ func getDiskUsage() DiskUsageInfo {
 	cmd := exec.Command("df", "--output=size,used,avail,pcent", "/")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		log.Printf("[DiskCleanup] Failed to get disk usage: %v", err)
+		logger.Info("[DiskCleanup] Failed to get disk usage: %v", err)
 		return info
 	}
 

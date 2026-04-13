@@ -2,7 +2,7 @@
 package main
 
 import (
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 
 	"github.com/gorilla/websocket"
@@ -48,7 +48,7 @@ func (sm *SuricataSessionManager) RegisterSession(sessionID string, conn *websoc
 	defer sm.mutex.Unlock()
 
 	sm.sessions[sessionID] = &safeWSConn{conn: conn}
-	log.Printf("INFO: [Suricata Session] Registered session: %s", sessionID)
+	logger.Info("[Suricata Session] Registered session: %s", sessionID)
 }
 
 // RegisterAgentSession associates an agent with a session for progress forwarding
@@ -57,7 +57,7 @@ func (sm *SuricataSessionManager) RegisterAgentSession(agentID, sessionID string
 	defer sm.mutex.Unlock()
 
 	sm.agentSessions[agentID] = sessionID
-	log.Printf("INFO: [Suricata Session] Mapped agent %s to session %s", agentID, sessionID)
+	logger.Info("[Suricata Session] Mapped agent %s to session %s", agentID, sessionID)
 }
 
 // UnregisterSession removes a WebSocket stream session
@@ -72,12 +72,12 @@ func (sm *SuricataSessionManager) UnregisterSession(sessionID string) {
 	for agentID, sessID := range sm.agentSessions {
 		if sessID == sessionID {
 			delete(sm.agentSessions, agentID)
-			log.Printf("INFO: [Suricata Session] Unmapped agent %s from session %s", agentID, sessionID)
+			logger.Info("[Suricata Session] Unmapped agent %s from session %s", agentID, sessionID)
 			break
 		}
 	}
 
-	log.Printf("INFO: [Suricata Session] Unregistered session: %s", sessionID)
+	logger.Info("[Suricata Session] Unregistered session: %s", sessionID)
 }
 
 // BroadcastToSession sends a message to a specific session
@@ -87,19 +87,19 @@ func (sm *SuricataSessionManager) BroadcastToSession(sessionID string, message i
 	sm.mutex.RUnlock()
 
 	if !exists {
-		log.Printf("WARN: [Suricata Session] Session not found: %s", sessionID)
+		logger.Warning("[Suricata Session] Session not found: %s", sessionID)
 		return nil // Not an error - session may have closed
 	}
 
 	// Send message to WebSocket
 	if err := conn.WriteJSON(message); err != nil {
-		log.Printf("ERROR: [Suricata Session] Failed to send message to session %s: %v", sessionID, err)
+		logger.Error("[Suricata Session] Failed to send message to session %s: %v", sessionID, err)
 		// Remove session if connection is broken
 		sm.UnregisterSession(sessionID)
 		return err
 	}
 
-	log.Printf("DEBUG: [Suricata Session] Broadcast to session %s: %+v", sessionID, message)
+	logger.Debug("[Suricata Session] Broadcast to session %s: %+v", sessionID, message)
 	return nil
 }
 
@@ -110,7 +110,7 @@ func (sm *SuricataSessionManager) BroadcastToAgentSession(agentID string, messag
 	sm.mutex.RUnlock()
 
 	if !exists {
-		log.Printf("WARN: [Suricata Session] No session found for agent: %s", agentID)
+		logger.Warning("[Suricata Session] No session found for agent: %s", agentID)
 		return nil // Not an error - agent may not have an active installation
 	}
 

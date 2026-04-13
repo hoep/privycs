@@ -3,7 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strings"
 	"sync"
@@ -79,7 +79,7 @@ func WriteRateLimitMiddleware(next http.Handler) http.Handler {
 			retryAfter := int(bucket.resetAt.Sub(now).Seconds())
 			w.Header().Set("Retry-After", strings.TrimSpace(strings.Repeat(" ", 0)+string(rune('0'+retryAfter/10))+string(rune('0'+retryAfter%10))))
 			w.Header().Set("Retry-After", formatInt(retryAfter))
-			log.Printf("SECURITY: Write rate limit exceeded for IP %s (%d/%d)", ip, bucket.count, writeRateLimit)
+			logger.Info("SECURITY: Write rate limit exceeded for IP %s (%d/%d)", ip, bucket.count, writeRateLimit)
 			respondWithError(w, http.StatusTooManyRequests, "Write rate limit exceeded", nil)
 			return
 		}

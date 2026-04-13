@@ -6,8 +6,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"github.com/hoep/privycs/pkg/logger"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -199,7 +199,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 		var stderr strings.Builder
 		cmd.Stderr = &stderr
 
-		log.Printf("[Backup] Starting backup to %s", backupPath)
+		logger.Info("[Backup] Starting backup to %s", backupPath)
 
 		if err := cmd.Run(); err != nil {
 			setOperationCompleted("backup_create", false, "", fmt.Sprintf("pg_dump failed: %v - %s", err, stderr.String()))
@@ -219,7 +219,7 @@ func (h *BackupRestoreHandler) HandleCreateBackup(w http.ResponseWriter, r *http
 			sizeStr = formatFileSize(info.Size())
 		}
 
-		log.Printf("[Backup] Backup completed: %s (%s)", filename, sizeStr)
+		logger.Info("[Backup] Backup completed: %s (%s)", filename, sizeStr)
 		setOperationCompleted("backup_create", true, fmt.Sprintf("Backup created: %s (%s)", filename, sizeStr), "")
 	}()
 
@@ -404,7 +404,7 @@ func (h *BackupRestoreHandler) HandleRestoreBackup(w http.ResponseWriter, r *htt
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Minute)
 		defer cancel()
 
-		log.Printf("[Restore] Starting restore from %s", header.Filename)
+		logger.Info("[Restore] Starting restore from %s", header.Filename)
 
 		// Use sudo -u postgres for full superuser access during restore
 		var cmd *exec.Cmd
@@ -428,7 +428,7 @@ func (h *BackupRestoreHandler) HandleRestoreBackup(w http.ResponseWriter, r *htt
 			return
 		}
 
-		log.Printf("[Restore] Restore completed from %s", header.Filename)
+		logger.Info("[Restore] Restore completed from %s", header.Filename)
 		setOperationCompleted("backup_restore", true, fmt.Sprintf("Database restored from %s", header.Filename), "")
 	}()
 
@@ -462,7 +462,7 @@ func (h *BackupRestoreHandler) HandleDeleteBackup(w http.ResponseWriter, r *http
 		return
 	}
 
-	log.Printf("[Backup] Deleted backup: %s", name)
+	logger.Info("[Backup] Deleted backup: %s", name)
 
 	respondWithJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true,

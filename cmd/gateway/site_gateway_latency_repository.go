@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -55,7 +55,7 @@ func (r *SiteGatewayLatencyRepository) Insert(ctx context.Context, latency *Site
 	)
 
 	if err != nil {
-		log.Printf("Failed to insert latency measurement: %v", err)
+		logger.Info("Failed to insert latency measurement: %v", err)
 		return fmt.Errorf("database insert failed: %w", err)
 	}
 
@@ -115,7 +115,7 @@ func (r *SiteGatewayLatencyRepository) InsertBatch(ctx context.Context, latencie
 			toNullString(latency.ErrorMessage), toNullString(latency.GatewayEndpoint), latency.Protocol,
 		)
 		if err != nil {
-			log.Printf("Failed to insert latency in batch: %v", err)
+			logger.Info("Failed to insert latency in batch: %v", err)
 			return fmt.Errorf("batch insert failed: %w", err)
 		}
 	}
@@ -124,7 +124,7 @@ func (r *SiteGatewayLatencyRepository) InsertBatch(ctx context.Context, latencie
 		return fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
-	log.Printf("Successfully inserted %d latency measurements", len(latencies))
+	logger.Info("Successfully inserted %d latency measurements", len(latencies))
 	return nil
 }
 
@@ -196,7 +196,7 @@ func (r *SiteGatewayLatencyRepository) GetLatestByAgent(ctx context.Context, age
 			&summary.PacketLossPercent, &summary.MeasurementCount,
 		)
 		if err != nil {
-			log.Printf("Failed to scan latency summary: %v", err)
+			logger.Info("Failed to scan latency summary: %v", err)
 			continue
 		}
 
@@ -251,7 +251,7 @@ func (r *SiteGatewayLatencyRepository) GetLatencyHistory(ctx context.Context, ag
 		var point LatencyHistoryPoint
 		err := rows.Scan(&point.Timestamp, &point.LatencyMS, &point.PacketLossPercent)
 		if err != nil {
-			log.Printf("Failed to scan latency history point: %v", err)
+			logger.Info("Failed to scan latency history point: %v", err)
 			continue
 		}
 
@@ -324,7 +324,7 @@ func (r *SiteGatewayLatencyRepository) GetServerHealthRanking(ctx context.Contex
 			&score.HealthScore,
 		)
 		if err != nil {
-			log.Printf("Failed to scan server health score: %v", err)
+			logger.Info("Failed to scan server health score: %v", err)
 			continue
 		}
 
@@ -438,7 +438,7 @@ func (r *SiteGatewayLatencyRepository) GetAllAgentsHealthRanking(ctx context.Con
 			&score.HealthScore,
 		)
 		if err != nil {
-			log.Printf("Failed to scan server health score: %v", err)
+			logger.Info("Failed to scan server health score: %v", err)
 			continue
 		}
 

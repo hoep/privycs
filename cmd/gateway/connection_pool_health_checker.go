@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 )
@@ -69,7 +69,7 @@ func (hc *HealthChecker) healthCheckLoop() {
 		case <-ticker.C:
 			hc.performHealthCheck()
 		case <-hc.stopChan:
-			log.Printf("INFO: Health checker stopped")
+			logger.Info("Health checker stopped")
 			return
 		}
 	}
@@ -85,7 +85,7 @@ func (hc *HealthChecker) performHealthCheck() {
 	// Test database ping
 	err := hc.db.PingContext(ctx)
 	if err != nil {
-		log.Printf("WARNING: Health check ping failed: %v", err)
+		logger.Warning("Health check ping failed: %v", err)
 		healthy = false
 	}
 
@@ -94,7 +94,7 @@ func (hc *HealthChecker) performHealthCheck() {
 		var result int
 		err = hc.db.QueryRowContext(ctx, "SELECT 1").Scan(&result)
 		if err != nil {
-			log.Printf("WARNING: Health check query failed: %v", err)
+			logger.Warning("Health check query failed: %v", err)
 			healthy = false
 		}
 	}
@@ -109,9 +109,9 @@ func (hc *HealthChecker) performHealthCheck() {
 	// Log health status changes
 	if previousHealth != healthy {
 		if healthy {
-			log.Printf("INFO: Database connection health restored")
+			logger.Info("Database connection health restored")
 		} else {
-			log.Printf("WARNING: Database connection health degraded")
+			logger.Warning("Database connection health degraded")
 		}
 	}
 

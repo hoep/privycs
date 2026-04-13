@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"strconv"
 	"strings"
@@ -91,7 +91,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := db.QueryContext(r.Context(), query)
 	if err != nil {
-		log.Printf("Failed to query peers: %v", err)
+		logger.Info("Failed to query peers: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to query peers", nil)
 		return
 	}
@@ -153,7 +153,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			&dnsOnly,
 		)
 		if err != nil {
-			log.Printf("Failed to scan peer row: %v", err)
+			logger.Info("Failed to scan peer row: %v", err)
 			continue
 		}
 
@@ -319,7 +319,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	err = db.QueryRowContext(r.Context(), `SELECT peer_type, peer_name, wg_interface_ip FROM wireguard_peers WHERE id = $1`, peerID).
 		Scan(&currentPeerType, &currentPeerName, &existingWgInterfaceIP)
 	if err != nil {
-		log.Printf("Failed to get current peer data for %d: %v", peerID, err)
+		logger.Info("Failed to get current peer data for %d: %v", peerID, err)
 		respondWithError(w, http.StatusNotFound, "Peer not found", nil)
 		return
 	}
@@ -328,7 +328,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	// vpn_exit peers require full namespace/config file rename via agent
 	// This prevents database-only updates that leave filesystem in inconsistent state
 	if currentPeerType == "vpn_exit" && updateData.PeerName != "" && updateData.PeerName != currentPeerName {
-		log.Printf("[WARNING] Blocked attempt to rename vpn_exit peer %d from '%s' to '%s' via general update endpoint",
+		logger.Warning("Blocked attempt to rename vpn_exit peer %d from '%s' to '%s' via general update endpoint",
 			peerID, currentPeerName, updateData.PeerName)
 		respondWithError(w, http.StatusBadRequest, "vpn_exit peers cannot be renamed via this endpoint. Use PUT /api/v1/peers/{id}/rename instead", nil)
 		return
@@ -414,7 +414,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 			respondWithError(w, http.StatusInternalServerError, "Failed to update dns_only", nil)
 			return
 		}
-		log.Printf("Updated peer %d dns_only=%v (dns_only-only update)", peerID, *updateData.DNSOnly)
+		logger.Info("Updated peer %d dns_only=%v (dns_only-only update)", peerID, *updateData.DNSOnly)
 		respondWithJSON(w, http.StatusOK, map[string]interface{}{
 			"success": true,
 			"peer_id": peerID,
@@ -489,14 +489,14 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		log.Printf("Failed to update peer %d: %v", peerID, err)
+		logger.Info("Failed to update peer %d: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update peer", nil)
 		return
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		log.Printf("Failed to get rows affected: %v", err)
+		logger.Info("Failed to get rows affected: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to verify update", nil)
 		return
 	}
@@ -511,13 +511,13 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		_, err := db.ExecContext(r.Context(), `UPDATE wireguard_peers SET dns_only = $1, updated_at = NOW() WHERE id = $2`,
 			*updateData.DNSOnly, peerID)
 		if err != nil {
-			log.Printf("Failed to update dns_only for peer %d: %v", peerID, err)
+			logger.Info("Failed to update dns_only for peer %d: %v", peerID, err)
 		} else {
-			log.Printf("Updated peer %d dns_only=%v", peerID, *updateData.DNSOnly)
+			logger.Info("Updated peer %d dns_only=%v", peerID, *updateData.DNSOnly)
 		}
 	}
 
-	log.Printf("Updated peer %d metadata (database only, agent config not affected)", peerID)
+	logger.Info("Updated peer %d metadata (database only, agent config not affected)", peerID)
 
 	// Trigger Shield bypass network update if server_networks changed
 	// This updates ip rules on the agent for active shield-provider links
@@ -526,7 +526,7 @@ func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 		go func() {
 			ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 			defer cancel()
-			log.Printf("INFO: Triggering Shield bypass network update for WireGuard peer %d", peerIDCopy)
+			logger.Info("Triggering Shield bypass network update for WireGuard peer %d", peerIDCopy)
 			g.TriggerShieldBypassNetworkUpdateForClient(ctx, peerIDCopy, "wireguard")
 		}()
 	}
@@ -587,7 +587,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		log.Printf("Error fetching peer details: %v", err)
+		logger.Info("Error fetching peer details: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Database error", nil)
 		return
 	}
@@ -596,7 +596,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	// These peers don't have entries in the interface config file - they run in namespaces
 	// CRITICAL: Use TWO-PHASE deletion just like regular peers
 	if interfaceRole.Valid && interfaceRole.String == "overlay_providers" {
-		log.Printf("[INFO] Starting TWO-PHASE deletion for overlay provider peer %d (%s)", peerID, peerName.String)
+		logger.Info("Starting TWO-PHASE deletion for overlay provider peer %d (%s)", peerID, peerName.String)
 
 		// PHASE 1: Mark peer for deletion (soft delete) - DO NOT DELETE YET
 		_, err = db.ExecContext(r.Context(), `
@@ -605,17 +605,17 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			WHERE id = $1
 		`, peerID)
 		if err != nil {
-			log.Printf("[ERROR] Failed to mark overlay provider peer %d for deletion: %v", peerID, err)
+			logger.Error("Failed to mark overlay provider peer %d for deletion: %v", peerID, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to mark peer for deletion", nil)
 			return
 		}
 
-		log.Printf("[INFO] PHASE 1: Overlay provider peer %d marked pending_deletion=true", peerID)
+		logger.Info("PHASE 1: Overlay provider peer %d marked pending_deletion=true", peerID)
 
 		// PHASE 2: Send namespace cleanup command to agent via WebSocket
 		// The agent will delete namespace and respond with success
 		// Database deletion happens in handlePeerCommandResponse ONLY after agent confirms success
-		log.Printf("[INFO] PHASE 2: Sending delete_overlay_namespace command to agent for peer %d", peerID)
+		logger.Info("PHASE 2: Sending delete_overlay_namespace command to agent for peer %d", peerID)
 
 		g.agentsMutex.RLock()
 		agent, exists := g.agents[agentID]
@@ -623,7 +623,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 
 		if !exists {
 			// Agent offline - revert pending_deletion flag
-			log.Printf("[ERROR] Agent %s not connected - reverting pending_deletion for overlay peer %d", agentID, peerID)
+			logger.Error("Agent %s not connected - reverting pending_deletion for overlay peer %d", agentID, peerID)
 			_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, peerID)
 			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot cleanup namespace", nil)
 			return
@@ -675,7 +675,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 
 		if err := agent.SendMessage(message); err != nil {
 			// Revert pending_deletion flag
-			log.Printf("[ERROR] Failed to send delete_overlay_namespace to agent %s: %v - reverting pending_deletion", agentID, err)
+			logger.Error("Failed to send delete_overlay_namespace to agent %s: %v - reverting pending_deletion", agentID, err)
 			_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_deletion = false, is_active = true WHERE id = $1`, peerID)
 
 			// Remove from tracking
@@ -687,7 +687,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		log.Printf("[INFO] Sent delete_overlay_namespace command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
+		logger.Info("Sent delete_overlay_namespace command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
 
 		w.Header().Set("Content-Type", "application/json")
 		g.respondJSON(w, map[string]interface{}{
@@ -706,7 +706,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 		WHERE id = $1
 	`, peerID)
 	if err != nil {
-		log.Printf("[ERROR] Failed to mark peer %d for deletion: %v", peerID, err)
+		logger.Error("Failed to mark peer %d for deletion: %v", peerID, err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to mark peer for deletion", nil)
 		return
 	}
@@ -718,12 +718,12 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 	} else if publicKey == "" {
 		keyPreview = "<empty>"
 	}
-	log.Printf("[INFO] PHASE 1: Peer %d (%s) marked pending_deletion=true", peerID, keyPreview)
+	logger.Info("PHASE 1: Peer %d (%s) marked pending_deletion=true", peerID, keyPreview)
 
 	// PHASE 2: If peer was in config file, send delete command to agent
 	// Agent response handler will complete deletion (handlePeerCommandResponse)
 	if inConfigFile {
-		log.Printf("[INFO] PHASE 2: Sending remove_wireguard_peer command to agent for peer %d", peerID)
+		logger.Info("PHASE 2: Sending remove_wireguard_peer command to agent for peer %d", peerID)
 
 		// Send peer.remove command to agent via WebSocket
 		g.agentsMutex.RLock()
@@ -732,7 +732,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 
 		if !exists {
 			// Agent offline - revert pending_deletion flag
-			log.Printf("[ERROR] Agent %s not connected - reverting pending_deletion for peer %d", agentID, peerID)
+			logger.Error("Agent %s not connected - reverting pending_deletion for peer %d", agentID, peerID)
 			_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_deletion = false, in_config_file = true WHERE id = $1`, peerID)
 			respondWithError(w, http.StatusServiceUnavailable, "Agent not connected - cannot delete peer from config", nil)
 			return
@@ -775,7 +775,7 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 
 		if err := agent.SendMessage(message); err != nil {
 			// Revert pending_deletion flag
-			log.Printf("[ERROR] Failed to send remove_wireguard_peer to agent %s: %v - reverting pending_deletion", agentID, err)
+			logger.Error("Failed to send remove_wireguard_peer to agent %s: %v - reverting pending_deletion", agentID, err)
 			_, _ = db.ExecContext(r.Context(), `UPDATE wireguard_peers SET pending_deletion = false, in_config_file = true WHERE id = $1`, peerID)
 
 			// Remove from tracking
@@ -787,14 +787,14 @@ func (g *Gateway) HandleDeletePeer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		log.Printf("[INFO] Sent remove_wireguard_peer command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
+		logger.Info("Sent remove_wireguard_peer command (request_id: %s) to agent %s for peer %d - waiting for confirmation", requestID, agentID, peerID)
 	} else {
 		// Peer is ORPHANED (not in config file) - delete immediately
-		log.Printf("[INFO] Peer %d (%s) was ORPHANED (in_config_file=false), deleting from database immediately", peerID, keyPreview)
+		logger.Info("Peer %d (%s) was ORPHANED (in_config_file=false), deleting from database immediately", peerID, keyPreview)
 
 		_, err = db.ExecContext(r.Context(), `DELETE FROM wireguard_peers WHERE id = $1`, peerID)
 		if err != nil {
-			log.Printf("[ERROR] Failed to delete orphaned peer %d from database: %v", peerID, err)
+			logger.Error("Failed to delete orphaned peer %d from database: %v", peerID, err)
 			respondWithError(w, http.StatusInternalServerError, "Failed to delete orphaned peer from database", nil)
 			return
 		}

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"sync"
 	"time"
 )
@@ -46,14 +46,14 @@ func NewPeerEventBatcher(gateway *Gateway, batchSize int, flushInterval time.Dur
 func (b *PeerEventBatcher) Start() {
 	b.wg.Add(1)
 	go b.processBatches()
-	log.Printf("[INFO] PeerEventBatcher started (batch_size=%d, flush_interval=%v)", b.batchSize, b.flushInterval)
+	logger.Info("PeerEventBatcher started (batch_size=%d, flush_interval=%v)", b.batchSize, b.flushInterval)
 }
 
 // Stop stops the batch processor and flushes remaining events
 func (b *PeerEventBatcher) Stop() {
 	close(b.shutdownCh)
 	b.wg.Wait()
-	log.Printf("[INFO] PeerEventBatcher stopped")
+	logger.Info("PeerEventBatcher stopped")
 }
 
 // AddEvent adds a peer event to the batch queue
@@ -63,7 +63,7 @@ func (b *PeerEventBatcher) AddEvent(event *PeerActivityEventBatch) {
 		// Event enqueued successfully
 	default:
 		// Queue full - log warning
-		log.Printf("[WARN] PeerEventBatcher queue full (buffer: 5000), dropping event for peer %s", event.PeerPublicKey[:8])
+		logger.Warning("PeerEventBatcher queue full (buffer: 5000), dropping event for peer %s", event.PeerPublicKey[:8])
 	}
 }
 
@@ -131,7 +131,7 @@ func (b *PeerEventBatcher) flushBatch(batch []*PeerActivityEventBatch) {
 	// Use database transaction for batch insert
 	tx, err := b.gateway.dbManager.GetDB().Begin()
 	if err != nil {
-		log.Printf("[ERROR] PeerEventBatcher: Failed to begin transaction: %v", err)
+		logger.Error("PeerEventBatcher: Failed to begin transaction: %v", err)
 		return
 	}
 	defer tx.Rollback() // Rollback if commit fails
@@ -144,7 +144,7 @@ func (b *PeerEventBatcher) flushBatch(batch []*PeerActivityEventBatch) {
 		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 	`)
 	if err != nil {
-		log.Printf("[ERROR] PeerEventBatcher: Failed to prepare event statement: %v", err)
+		logger.Error("PeerEventBatcher: Failed to prepare event statement: %v", err)
 		return
 	}
 	defer eventStmt.Close()
@@ -162,7 +162,7 @@ func (b *PeerEventBatcher) flushBatch(batch []*PeerActivityEventBatch) {
 			last_handshake = EXCLUDED.last_handshake
 	`)
 	if err != nil {
-		log.Printf("[ERROR] PeerEventBatcher: Failed to prepare state statement: %v", err)
+		logger.Error("PeerEventBatcher: Failed to prepare state statement: %v", err)
 		return
 	}
 	defer stateStmt.Close()
@@ -183,7 +183,7 @@ func (b *PeerEventBatcher) flushBatch(batch []*PeerActivityEventBatch) {
 			event.LastHandshake, event.DisconnectReason,
 		)
 		if err != nil {
-			log.Printf("[WARN] PeerEventBatcher: Failed to insert event for peer %s: %v", event.PeerPublicKey[:8], err)
+			logger.Warning("PeerEventBatcher: Failed to insert event for peer %s: %v", event.PeerPublicKey[:8], err)
 			continue
 		}
 
@@ -194,7 +194,7 @@ func (b *PeerEventBatcher) flushBatch(batch []*PeerActivityEventBatch) {
 			event.PeerEndpoint, event.LastHandshake,
 		)
 		if err != nil {
-			log.Printf("[WARN] PeerEventBatcher: Failed to update state for peer %s: %v", event.PeerPublicKey[:8], err)
+			logger.Warning("PeerEventBatcher: Failed to update state for peer %s: %v", event.PeerPublicKey[:8], err)
 			// Don't fail the whole batch if state update fails
 		}
 
@@ -203,11 +203,11 @@ func (b *PeerEventBatcher) flushBatch(batch []*PeerActivityEventBatch) {
 
 	// Commit transaction
 	if err := tx.Commit(); err != nil {
-		log.Printf("[ERROR] PeerEventBatcher: Failed to commit transaction: %v", err)
+		logger.Error("PeerEventBatcher: Failed to commit transaction: %v", err)
 		return
 	}
 
 	duration := time.Since(startTime)
-	log.Printf("[INFO] PeerEventBatcher: Flushed %d/%d events in %v (%.2f events/sec)",
+	logger.Info("PeerEventBatcher: Flushed %d/%d events in %v (%.2f events/sec)",
 		successCount, len(batch), duration, float64(successCount)/duration.Seconds())
 }

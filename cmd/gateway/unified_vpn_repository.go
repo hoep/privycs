@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 )
 
@@ -709,7 +709,7 @@ func (r *UnifiedVPNRepository) ListExitPoints(ctx context.Context, filter Unifie
 	stats, err := r.GetExitPointStats(ctx)
 	if err != nil {
 		// Stats are optional - log error but don't fail the request
-		log.Printf("[WARN] Failed to get atomic exit point stats: %v", err)
+		logger.Warning("Failed to get atomic exit point stats: %v", err)
 	}
 
 	return &UnifiedExitPointListResponse{

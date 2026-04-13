@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 )
@@ -48,7 +48,7 @@ func (sag *SystemAlertsGenerator) StartMonitoring() {
 		}
 	}()
 
-	log.Println("System Alerts Generator started monitoring")
+	logger.Info("System Alerts Generator started monitoring")
 }
 
 // checkAgentConnections monitors agent connectivity
@@ -208,7 +208,7 @@ func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
 		var err error
 		metadataJSON, err = json.Marshal(alertData.Metadata)
 		if err != nil {
-			log.Printf("Failed to marshal metadata: %v", err)
+			logger.Info("Failed to marshal metadata: %v", err)
 			metadataJSON = []byte("{}")
 		}
 	} else {
@@ -230,14 +230,14 @@ func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
 	// Convert to JSON
 	jsonData, err := json.Marshal(payload)
 	if err != nil {
-		log.Printf("Failed to marshal alert data: %v", err)
+		logger.Info("Failed to marshal alert data: %v", err)
 		return
 	}
 
 	// Send HTTP request
 	resp, err := http.Post(sag.alertEndpoint, "application/json", bytes.NewBuffer(jsonData))
 	if err != nil {
-		log.Printf("Failed to send alert: %v", err)
+		logger.Info("Failed to send alert: %v", err)
 		return
 	}
 	defer func() {
@@ -247,9 +247,9 @@ func (sag *SystemAlertsGenerator) createAlert(alertData AlertData) {
 	}()
 
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("Alert endpoint returned status %d for alert: %s", resp.StatusCode, alertData.Title)
+		logger.Info("Alert endpoint returned status %d for alert: %s", resp.StatusCode, alertData.Title)
 	} else {
-		log.Printf("System alert created: [%s] %s", alertData.Severity, alertData.Title)
+		logger.Info("System alert created: [%s] %s", alertData.Severity, alertData.Title)
 	}
 }
 

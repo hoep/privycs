@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -55,7 +55,7 @@ func (h *AgentMetricsAPIHandler) handleServerMetricsHistory(w http.ResponseWrite
 	limit := 30
 	if limitStr != "" {
 		if _, err := fmt.Sscanf(limitStr, "%d", &limit); err != nil {
-			log.Printf("Warning: Failed to parse parameter: %v", err)
+			logger.Warning("Failed to parse parameter: %v", err)
 		}
 	}
 
@@ -128,7 +128,7 @@ func (h *AgentMetricsAPIHandler) handleVPNMetricsHistory(w http.ResponseWriter, 
 	limit := 30
 	if limitStr != "" {
 		if _, err := fmt.Sscanf(limitStr, "%d", &limit); err != nil {
-			log.Printf("Warning: Failed to parse parameter: %v", err)
+			logger.Warning("Failed to parse parameter: %v", err)
 		}
 	}
 
@@ -268,7 +268,7 @@ func (h *AgentMetricsAPIHandler) handleBandwidthHistory(w http.ResponseWriter, r
 	limit := 50 // Default 50 raw data points (5-second intervals)
 	if limitStr != "" {
 		if _, err := fmt.Sscanf(limitStr, "%d", &limit); err != nil {
-			log.Printf("Warning: Failed to parse parameter: %v", err)
+			logger.Warning("Failed to parse parameter: %v", err)
 		}
 	}
 

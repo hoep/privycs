@@ -7,7 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"time"
 
 	"github.com/lib/pq"
@@ -105,7 +105,7 @@ func validateAPIKey(ctx context.Context, db *sql.DB, key string) (userID string,
 			WHERE id = $1
 		`, keyID)
 		if updateErr != nil {
-			log.Printf("[APIKeys] Failed to update usage stats for key %s: %v", keyID, updateErr)
+			logger.Info("[APIKeys] Failed to update usage stats for key %s: %v", keyID, updateErr)
 		}
 	}()
 

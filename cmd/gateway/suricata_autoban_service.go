@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net"
 	"time"
 )
@@ -116,11 +116,11 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 	// Step 2: Check if alert should trigger auto-ban
 	shouldBan, reason := s.ShouldTriggerAutoBan(alert, config)
 	if !shouldBan {
-		log.Printf("[AUTOBAN] Alert %s NOT triggering ban: %s", alert.AlertID, reason)
+		logger.Info("[AUTOBAN] Alert %s NOT triggering ban: %s", alert.AlertID, reason)
 		return nil
 	}
 
-	log.Printf("[AUTOBAN] Alert %s WILL trigger ban: %s", alert.AlertID, reason)
+	logger.Info("[AUTOBAN] Alert %s WILL trigger ban: %s", alert.AlertID, reason)
 
 	// Step 3: Check whitelist (ALWAYS respect whitelist)
 	if config.RespectCrowdSecWhitelist {
@@ -129,7 +129,7 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 			return fmt.Errorf("failed to check whitelist for IP %s: %w", alert.SrcIP, err)
 		}
 		if isWhitelisted {
-			log.Printf("[AUTOBAN] IP %s is WHITELISTED - ban suppressed (alert: %s)", alert.SrcIP, alert.AlertID)
+			logger.Info("[AUTOBAN] IP %s is WHITELISTED - ban suppressed (alert: %s)", alert.SrcIP, alert.AlertID)
 			return nil
 		}
 	}
@@ -140,7 +140,7 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 		return fmt.Errorf("failed to check existing ban for IP %s: %w", alert.SrcIP, err)
 	}
 	if existingBan {
-		log.Printf("[AUTOBAN] IP %s already BANNED - duplicate suppressed (alert: %s)", alert.SrcIP, alert.AlertID)
+		logger.Info("[AUTOBAN] IP %s already BANNED - duplicate suppressed (alert: %s)", alert.SrcIP, alert.AlertID)
 		return nil
 	}
 
@@ -156,7 +156,7 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 		return fmt.Errorf("invalid ban duration %s: %w", banDuration, err)
 	}
 	if duration <= 0 {
-		log.Printf("[AUTOBAN] Ban duration is 0 or negative for severity %s - ban disabled", alert.Severity)
+		logger.Info("[AUTOBAN] Ban duration is 0 or negative for severity %s - ban disabled", alert.Severity)
 		return nil
 	}
 
@@ -166,7 +166,7 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 		return fmt.Errorf("failed to trigger crowdsec ban for IP %s: %w", alert.SrcIP, err)
 	}
 
-	log.Printf("[AUTOBAN] CrowdSec ban created: decision_id=%d, ip=%s, duration=%s", decisionID, alert.SrcIP, banDuration)
+	logger.Info("[AUTOBAN] CrowdSec ban created: decision_id=%d, ip=%s, duration=%s", decisionID, alert.SrcIP, banDuration)
 
 	// Step 8: Record auto-ban in audit trail
 	if err := s.RecordAutoBan(ctx, alert, decisionID, banDuration); err != nil {
@@ -184,7 +184,7 @@ func (s *SuricataAutoBanService) ProcessAlert(ctx context.Context, alert *Surica
 	// Step 11: Create live activity event for audit trail
 	s.createLiveActivityEvent(alert, decisionID, banDuration)
 
-	log.Printf("[AUTOBAN] Auto-ban completed successfully: alert=%s, ip=%s, duration=%s, decision=%d",
+	logger.Info("[AUTOBAN] Auto-ban completed successfully: alert=%s, ip=%s, duration=%s, decision=%d",
 		alert.AlertID, alert.SrcIP, banDuration, decisionID)
 
 	return nil
@@ -237,7 +237,7 @@ func (s *SuricataAutoBanService) ShouldTriggerAutoBan(alert *SuricataAlertEvent,
 	// Check 3: Category-based filter
 	var categories []string
 	if err := json.Unmarshal([]byte(config.AutoBanCategories), &categories); err != nil {
-		log.Printf("[AUTOBAN] Failed to parse auto_ban_categories: %v", err)
+		logger.Info("[AUTOBAN] Failed to parse auto_ban_categories: %v", err)
 		return false, "failed to parse category filter"
 	}
 
@@ -375,7 +375,7 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 		return 0, fmt.Errorf("failed to create crowdsec decision: %w", err)
 	}
 
-	log.Printf("[AUTOBAN] CrowdSec decision created in database: id=%d, ip=%s, origin=suricata, duration=%s",
+	logger.Info("[AUTOBAN] CrowdSec decision created in database: id=%d, ip=%s, origin=suricata, duration=%s",
 		decision.ID, alert.SrcIP, banDuration)
 
 	// Step 9: Send ban command to agent via WebSocket (fire-and-forget pattern)
@@ -396,10 +396,10 @@ func (s *SuricataAutoBanService) TriggerCrowdSecBan(ctx context.Context, alert *
 
 		if err != nil {
 			// Log error but don't fail the operation - decision is already in DB
-			log.Printf("[AUTOBAN] Failed to send ban command to agent %s: %v (decision %d created in DB)",
+			logger.Info("[AUTOBAN] Failed to send ban command to agent %s: %v (decision %d created in DB)",
 				alert.AgentID, err, decision.ID)
 		} else {
-			log.Printf("[AUTOBAN] Ban command sent to agent %s: ip=%s, duration=%s, decision=%d",
+			logger.Info("[AUTOBAN] Ban command sent to agent %s: ip=%s, duration=%s, decision=%d",
 				alert.AgentID, alert.SrcIP, banDuration, decision.ID)
 		}
 	}

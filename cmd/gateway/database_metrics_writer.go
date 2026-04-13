@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"strings"
 	"sync"
 	"time"
@@ -108,7 +108,7 @@ func (dmw *DatabaseMetricsWriter) ensureDiskUsagePercentColumn() {
 	_, err := db.ExecContext(context.Background(),
 		`ALTER TABLE system_metrics_timeseries ADD COLUMN IF NOT EXISTS system_disk_usage_percent DECIMAL(5,2) DEFAULT 0`)
 	if err != nil {
-		log.Printf("Warning: failed to add system_disk_usage_percent column: %v", err)
+		logger.Warning("failed to add system_disk_usage_percent column: %v", err)
 	}
 }
 
@@ -129,7 +129,7 @@ func (dmw *DatabaseMetricsWriter) loadOverlayInterfaceNames() {
 		WHERE interface_role = 'overlay_providers'
 	`)
 	if err != nil {
-		log.Printf("[DatabaseMetricsWriter] Failed to load overlay interface names: %v", err)
+		logger.Info("[DatabaseMetricsWriter] Failed to load overlay interface names: %v", err)
 		return
 	}
 	defer rows.Close()
@@ -144,7 +144,7 @@ func (dmw *DatabaseMetricsWriter) loadOverlayInterfaceNames() {
 		}
 	}
 
-	log.Printf("[DatabaseMetricsWriter] Loaded %d overlay provider interface names", len(dmw.overlayInterfaceNames))
+	logger.Info("[DatabaseMetricsWriter] Loaded %d overlay provider interface names", len(dmw.overlayInterfaceNames))
 }
 
 // isOverlayInterface checks if an interface name is an overlay provider interface
@@ -172,7 +172,7 @@ func (dmw *DatabaseMetricsWriter) loadOverlayProviderPubKeys() {
 		WHERE wi.interface_role = 'overlay_providers'
 	`)
 	if err != nil {
-		log.Printf("[DatabaseMetricsWriter] Failed to load overlay provider public keys: %v", err)
+		logger.Info("[DatabaseMetricsWriter] Failed to load overlay provider public keys: %v", err)
 		return
 	}
 	defer rows.Close()
@@ -187,7 +187,7 @@ func (dmw *DatabaseMetricsWriter) loadOverlayProviderPubKeys() {
 		}
 	}
 
-	log.Printf("[DatabaseMetricsWriter] Loaded %d overlay provider public keys", len(dmw.overlayProviderPubKeys))
+	logger.Info("[DatabaseMetricsWriter] Loaded %d overlay provider public keys", len(dmw.overlayProviderPubKeys))
 }
 
 // isOverlayProviderPeer checks if a public key belongs to an overlay provider peer
@@ -211,7 +211,7 @@ func (dmw *DatabaseMetricsWriter) SetFragStatsCallback(callback func(agentID str
 // When set, all status updates are routed through this manager for debouncing and batching
 func (dmw *DatabaseMetricsWriter) SetPeerStatusManager(psm *PeerStatusManager) {
 	dmw.peerStatusManager = psm
-	log.Printf("[DatabaseMetricsWriter] PeerStatusManager connected - using centralized status handling")
+	logger.Info("[DatabaseMetricsWriter] PeerStatusManager connected - using centralized status handling")
 }
 
 // calculateRates calculates rx and tx rates from current and previous byte values
@@ -460,14 +460,14 @@ func (dmw *DatabaseMetricsWriter) WriteVPNMetrics(agentID string, metrics []Gate
 		return nil
 	}
 
-	log.Printf("[DEBUG] WriteVPNMetrics called for agent %s with %d metrics", agentID, len(metrics))
+	logger.Debug("WriteVPNMetrics called for agent %s with %d metrics", agentID, len(metrics))
 
 	for _, metric := range metrics {
 		metricType := metric.Data["metric_type"]
-		log.Printf("[DEBUG] WriteVPNMetrics: Processing metric_type=%v", metricType)
+		logger.Debug("WriteVPNMetrics: Processing metric_type=%v", metricType)
 
 		if metricType != "vpn" && metricType != "vpn_comprehensive" && metricType != "agent_metrics" && metricType != "" {
-			log.Printf("[DEBUG] WriteVPNMetrics: Skipping metric_type=%v", metricType)
+			logger.Debug("WriteVPNMetrics: Skipping metric_type=%v", metricType)
 			continue
 		}
 
@@ -475,19 +475,19 @@ func (dmw *DatabaseMetricsWriter) WriteVPNMetrics(agentID string, metrics []Gate
 		switch metricType {
 		case "agent_metrics":
 			// New nested structure with vpn sub-object
-			log.Printf("[DEBUG] WriteVPNMetrics: Processing agent_metrics, has vpn=%v", metric.Data["vpn"] != nil)
+			logger.Debug("WriteVPNMetrics: Processing agent_metrics, has vpn=%v", metric.Data["vpn"] != nil)
 			if err := dmw.writeAgentMetricsVPNData(agentID, metric); err != nil {
-				log.Printf("[ERROR] WriteVPNMetrics: writeAgentMetricsVPNData failed: %v", err)
+				logger.Error("WriteVPNMetrics: writeAgentMetricsVPNData failed: %v", err)
 			}
 		case "vpn_comprehensive":
 			// Comprehensive VPN metrics with interfaces array directly in Data
-			log.Printf("[DEBUG] WriteVPNMetrics: Processing vpn_comprehensive")
+			logger.Debug("WriteVPNMetrics: Processing vpn_comprehensive")
 			if err := dmw.writeVPNComprehensiveData(agentID, metric); err != nil {
-				log.Printf("[ERROR] WriteVPNMetrics: writeVPNComprehensiveData failed: %v", err)
+				logger.Error("WriteVPNMetrics: writeVPNComprehensiveData failed: %v", err)
 			}
 		default:
 			// Legacy flat structure for backward compatibility
-			log.Printf("[DEBUG] WriteVPNMetrics: Processing legacy flat structure")
+			logger.Debug("WriteVPNMetrics: Processing legacy flat structure")
 			_ = dmw.writeFlatVPNMetric(agentID, metric)
 		}
 	}
@@ -508,19 +508,19 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 	}
 
 	if cycleComplete {
-		log.Printf("[DEBUG] writeAgentMetricsVPNData: Processing COMPLETE cycle %s from agent %s", cycleID, agentID)
+		logger.Debug("writeAgentMetricsVPNData: Processing COMPLETE cycle %s from agent %s", cycleID, agentID)
 	} else {
-		log.Printf("[DEBUG] writeAgentMetricsVPNData: Processing metrics from agent %s (cycle_complete=%v)", agentID, cycleComplete)
+		logger.Debug("writeAgentMetricsVPNData: Processing metrics from agent %s (cycle_complete=%v)", agentID, cycleComplete)
 	}
 
 	// Extract VPN data from nested structure
 	vpnData, ok := metric.Data["vpn"].(map[string]interface{})
 	if !ok {
-		log.Printf("[DEBUG] writeAgentMetricsVPNData: vpn data not found or wrong type for agent %s", agentID)
+		logger.Debug("writeAgentMetricsVPNData: vpn data not found or wrong type for agent %s", agentID)
 		return nil
 	}
 
-	log.Printf("[DEBUG] writeAgentMetricsVPNData: Found vpn data with keys: %v", getMapKeys(vpnData))
+	logger.Debug("writeAgentMetricsVPNData: Found vpn data with keys: %v", getMapKeys(vpnData))
 
 	// Extract and store fragmentation stats from VPN data if present
 	if fragRaw, ok := vpnData["frag_stats"].(map[string]interface{}); ok && dmw.onFragStatsUpdate != nil {
@@ -531,11 +531,11 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 	// Extract interfaces array
 	interfacesRaw, ok := vpnData["interfaces"].([]interface{})
 	if !ok {
-		log.Printf("[DEBUG] writeAgentMetricsVPNData: interfaces not found in vpn data for agent %s", agentID)
+		logger.Debug("writeAgentMetricsVPNData: interfaces not found in vpn data for agent %s", agentID)
 		return nil
 	}
 
-	log.Printf("[DEBUG] writeAgentMetricsVPNData: Found %d interfaces for agent %s", len(interfacesRaw), agentID)
+	logger.Debug("writeAgentMetricsVPNData: Found %d interfaces for agent %s", len(interfacesRaw), agentID)
 
 	// BATCH INSERT: Collect all rows first, then write in one bulk INSERT
 	// This reduces 103+ individual round-trips to 1 single database call
@@ -661,7 +661,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 
 	tx, txErr := db.Begin()
 	if txErr != nil {
-		log.Printf("ERROR: Failed to begin transaction for agent %s: %v", agentID, txErr)
+		logger.Error("Failed to begin transaction for agent %s: %v", agentID, txErr)
 		return txErr
 	}
 	defer func() {
@@ -688,7 +688,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 				row.rxBytes, row.txBytes, row.rxRate, row.txRate,
 				row.latencyMs, row.handshakeAgo, row.connectedPeers, row.totalPeers, row.packetLoss)
 			if err != nil {
-				log.Printf("WARN: INSERT failed for interface %s: %v", row.interfaceName, err)
+				logger.Warning("INSERT failed for interface %s: %v", row.interfaceName, err)
 			}
 		}
 		stmt.Close()
@@ -723,7 +723,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 			_, updateErr := updateStmt.ExecContext(context.Background(), pu.isConnected, peerEndpoint, lastHandshakeTimestamp, latencyMs, peerPublicKey, pu.interfaceName)
 			if updateErr != nil {
 				if len(peerPublicKey) > 8 {
-					log.Printf("WARN: Failed to update peer %s: %v", peerPublicKey[:8], updateErr)
+					logger.Warning("Failed to update peer %s: %v", peerPublicKey[:8], updateErr)
 				}
 			}
 		}
@@ -731,7 +731,7 @@ func (dmw *DatabaseMetricsWriter) writeAgentMetricsVPNData(agentID string, metri
 	}
 
 	if err := tx.Commit(); err != nil {
-		log.Printf("ERROR: Transaction commit failed for agent %s: %v", agentID, err)
+		logger.Error("Transaction commit failed for agent %s: %v", agentID, err)
 		return err
 	}
 
@@ -752,7 +752,7 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 	}
 
 	if cycleComplete {
-		log.Printf("[DEBUG] writeVPNComprehensiveData: Processing COMPLETE cycle %s from agent %s", cycleID, agentID)
+		logger.Debug("writeVPNComprehensiveData: Processing COMPLETE cycle %s from agent %s", cycleID, agentID)
 	}
 
 	// Extract and store fragmentation stats if present
@@ -831,7 +831,7 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 			packetLoss)
 
 		if err != nil {
-			log.Printf("ERROR: Failed to write vpn_comprehensive metric for %s: %v", interfaceName, err)
+			logger.Error("Failed to write vpn_comprehensive metric for %s: %v", interfaceName, err)
 			continue
 		}
 
@@ -887,7 +887,7 @@ func (dmw *DatabaseMetricsWriter) writeVPNComprehensiveData(agentID string, metr
 					0.0) // packet_loss not available per-peer
 
 				if err != nil {
-					log.Printf("ERROR: Failed to write vpn_comprehensive peer metric for %s: %v", peerPublicKey[:8], err)
+					logger.Error("Failed to write vpn_comprehensive peer metric for %s: %v", peerPublicKey[:8], err)
 				}
 			}
 		}
@@ -1161,7 +1161,7 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 
 	result, err := dmw.connectionPool.GetDB().ExecContext(context.Background(), query, lastHandshake, timestamp, latencyMs, peerName)
 	if err != nil {
-		log.Printf("WARN: Failed to update overlay peer status for %s: %v", peerName, err)
+		logger.Warning("Failed to update overlay peer status for %s: %v", peerName, err)
 		return
 	}
 
@@ -1169,7 +1169,7 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 	if rowsAffected > 0 {
 		// NOTE: is_connected and health_status are managed by DirectHealthChecker, not here
 		// We only update traffic data and latency metrics
-		log.Printf("[OVERLAY] Updated peer %s traffic metrics (connection status managed by DirectHealthChecker)", peerName)
+		logger.Info("[OVERLAY] Updated peer %s traffic metrics (connection status managed by DirectHealthChecker)", peerName)
 	}
 
 	// Write to peer_traffic_metrics for historical analytics (Peer Comparison Statistics)
@@ -1214,7 +1214,7 @@ func (dmw *DatabaseMetricsWriter) updateOverlayPeerStatus(interfaceName string, 
 			isConnected,
 		)
 		if trafficErr != nil {
-			log.Printf("WARN: Failed to store overlay peer traffic metrics for %s: %v", peerName, trafficErr)
+			logger.Warning("Failed to store overlay peer traffic metrics for %s: %v", peerName, trafficErr)
 		}
 	}
 }
@@ -1262,13 +1262,13 @@ func (dmw *DatabaseMetricsWriter) handleHealthChangeWithDebounce(
 		if newStatus == pending.OldStatus {
 			// Status reverted - this was a flap, cancel the pending notification
 			delete(dmw.pendingHealthChanges, peerName)
-			log.Printf("[OVERLAY] Health flap detected for %s: %s -> %s -> %s (suppressed)",
+			logger.Info("[OVERLAY] Health flap detected for %s: %s -> %s -> %s (suppressed)",
 				peerName, pending.OldStatus, pending.NewStatus, newStatus)
 			return
 		}
 
 		// Status changed to something different - update the pending change
-		log.Printf("[OVERLAY] Health change updated for %s: %s -> %s (was pending %s -> %s)",
+		logger.Info("[OVERLAY] Health change updated for %s: %s -> %s (was pending %s -> %s)",
 			peerName, pending.OldStatus, newStatus, pending.OldStatus, pending.NewStatus)
 		pending.NewStatus = newStatus
 		pending.LatencyMs = latencyMs
@@ -1282,7 +1282,7 @@ func (dmw *DatabaseMetricsWriter) handleHealthChangeWithDebounce(
 			DetectedAt: timestamp,
 			PeerID:     peerID,
 		}
-		log.Printf("[OVERLAY] Health change pending for %s: %s -> %s (will broadcast in %v if stable)",
+		logger.Info("[OVERLAY] Health change pending for %s: %s -> %s (will broadcast in %v if stable)",
 			peerName, oldStatus, newStatus, HealthChangeStabilizationDuration)
 	}
 
@@ -1317,7 +1317,7 @@ func (dmw *DatabaseMetricsWriter) broadcastStabilizedHealthChange(peerName strin
 	dmw.healthChangeMutex.Unlock()
 
 	// Broadcast the stabilized health change
-	log.Printf("[OVERLAY] Health status STABILIZED for %s: %s -> %s (broadcasting after %v)",
+	logger.Info("[OVERLAY] Health status STABILIZED for %s: %s -> %s (broadcasting after %v)",
 		peerName, event.OldStatus, event.NewStatus, HealthChangeStabilizationDuration)
 
 	// Log health change to overlay_endpoint_history table
@@ -1339,9 +1339,9 @@ func (dmw *DatabaseMetricsWriter) broadcastStabilizedHealthChange(peerName strin
 				VALUES ('health_change', $1, $2, $3, $4, $5, 'health_check_stabilized', $6)
 			`, event.PeerID, event.PeerName, event.OldStatus, event.NewStatus, event.LatencyMs, exitCountry)
 			if insertErr != nil {
-				log.Printf("[OVERLAY] Failed to log health change to history: %v", insertErr)
+				logger.Info("[OVERLAY] Failed to log health change to history: %v", insertErr)
 			} else {
-				log.Printf("[OVERLAY] Logged health change to history: %s %s -> %s", event.PeerName, event.OldStatus, event.NewStatus)
+				logger.Info("[OVERLAY] Logged health change to history: %s %s -> %s", event.PeerName, event.OldStatus, event.NewStatus)
 			}
 		}
 	}

@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"time"
 
@@ -18,31 +18,31 @@ func (g *Gateway) handleAgentConfigReport(w http.ResponseWriter, r *http.Request
 
 	var req ReportActualStateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("[ERROR] Failed to decode actual state report from agent %s: %v", agentID, err)
+		logger.Error("Failed to decode actual state report from agent %s: %v", agentID, err)
 		respondWithError(w, http.StatusBadRequest, "Invalid request body", err)
 		return
 	}
 
 	// Validate agent ID matches
 	if req.AgentID != agentID {
-		log.Printf("[ERROR] Agent ID mismatch in report: URL=%s, Body=%s", agentID, req.AgentID)
+		logger.Error("Agent ID mismatch in report: URL=%s, Body=%s", agentID, req.AgentID)
 		respondWithError(w, http.StatusBadRequest, "Agent ID mismatch", nil)
 		return
 	}
 
-	log.Printf("[INFO] Received actual state report from agent %s - module: %s, status: %s, duration: %dms",
+	logger.Info("Received actual state report from agent %s - module: %s, status: %s, duration: %dms",
 		agentID, req.ModuleName, req.ApplyStatus, req.ApplyDurationMS)
 
 	// Update agent config module in database
 	if err := g.updateAgentActualState(&req); err != nil {
-		log.Printf("[ERROR] Failed to update actual state in database: %v", err)
+		logger.Error("Failed to update actual state in database: %v", err)
 		respondWithError(w, http.StatusInternalServerError, "Failed to update actual state", nil)
 		return
 	}
 
 	// Log apply action
 	if err := g.logAgentApplyAction(&req); err != nil {
-		log.Printf("[ERROR] Failed to log apply action: %v", err)
+		logger.Error("Failed to log apply action: %v", err)
 		// Don't fail the request - logging is secondary
 	}
 
@@ -91,10 +91,10 @@ func (g *Gateway) updateAgentActualState(req *ReportActualStateRequest) error {
 
 	rowsAffected, _ := result.RowsAffected()
 	if rowsAffected == 0 {
-		log.Printf("[WARNING] No rows updated for agent %s module %s - module may not exist", req.AgentID, req.ModuleName)
+		logger.Warning("No rows updated for agent %s module %s - module may not exist", req.AgentID, req.ModuleName)
 	}
 
-	log.Printf("[SUCCESS] Updated actual state for agent %s module %s", req.AgentID, req.ModuleName)
+	logger.Info("[SUCCESS] Updated actual state for agent %s module %s", req.AgentID, req.ModuleName)
 	return nil
 }
 

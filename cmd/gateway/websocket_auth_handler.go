@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log"
 	"net"
 	"strings"
 	"time"
@@ -16,7 +15,7 @@ import (
 func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	agentID, ok := msg.Data["agent_id"].(string)
 	if !ok {
-		log.Printf("Invalid auth message from %s", agent.RemoteAddr)
+		logger.Info("Invalid auth message from %s", agent.RemoteAddr)
 		g.sendAuthResponse(agent, false, "Invalid agent ID")
 		return
 	}
@@ -73,7 +72,7 @@ func (g *Gateway) sendAuthResponse(agent *AgentConnection, success bool, message
 		},
 	}
 	if err := agent.SendMessage(response); err != nil {
-		log.Printf("Warning: Failed to send WebSocket message: %v", err)
+		logger.Warning("Failed to send WebSocket message: %v", err)
 	}
 
 	// If authentication successful, send configurations after a small delay
@@ -548,7 +547,7 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 	version, _ := msg.Data["agent_version"].(string)
 
 	if enrollmentToken == "" {
-		log.Printf("ERROR: Enrollment attempt without token from %s", agent.RemoteAddr)
+		logger.Error("Enrollment attempt without token from %s", agent.RemoteAddr)
 		g.sendEnrollmentResponse(agent, false, "", "", nil, "Missing enrollment token")
 		return
 	}
@@ -562,7 +561,7 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 	svc := NewEnrollmentService(g.dbManager.GetDB())
 	result, err := svc.ValidateAndConsume(ctx, enrollmentToken, "", hostname, agent.RemoteAddr, osInfo, arch, version, wgPubKey)
 	if err != nil {
-		log.Printf("ERROR: Enrollment failed for %s from %s: %v", hostname, agent.RemoteAddr, err)
+		logger.Error("Enrollment failed for %s from %s: %v", hostname, agent.RemoteAddr, err)
 		g.sendEnrollmentResponse(agent, false, "", "", nil, fmt.Sprintf("Enrollment failed: %v", err))
 		return
 	}
@@ -580,7 +579,7 @@ func (g *Gateway) handleAgentEnrollment(agent *AgentConnection, msg GatewayMessa
 	// Check if agent was restarting from a binary update and mark complete
 	g.checkAndCompleteBinaryUpdate(agent)
 
-	log.Printf("INFO: Agent enrolled and authenticated: %s (hostname=%s) from %s", result.AgentID, hostname, agent.RemoteAddr)
+	logger.Info("Agent enrolled and authenticated: %s (hostname=%s) from %s", result.AgentID, hostname, agent.RemoteAddr)
 
 	// Send enrollment result
 	g.sendEnrollmentResponse(agent, true, result.AgentID, result.JWTToken, map[string]interface{}{
@@ -630,6 +629,6 @@ func (g *Gateway) sendEnrollmentResponse(agent *AgentConnection, success bool, a
 		Data:      data,
 	}
 	if err := agent.SendMessage(response); err != nil {
-		log.Printf("Warning: Failed to send enrollment response: %v", err)
+		logger.Warning("Failed to send enrollment response: %v", err)
 	}
 }

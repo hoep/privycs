@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -86,7 +85,7 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 		}
 		handler := NewAgentBackupHandler(g)
 		handler.requestAgentBackupList(agent)
-		log.Printf("[AgentBackup] Pre-warm: requested backup list from agent %s", agent.ID)
+		logger.Info("[AgentBackup] Pre-warm: requested backup list from agent %s", agent.ID)
 	}()
 }
 
@@ -95,7 +94,7 @@ func (g *Gateway) distributeEncryptionKeyToAgent(agent *AgentConnection) {
 	// Get or generate encryption key for this agent
 	encryptionKey, err := g.agentKeyManager.GetOrGenerateAgentKey(agent.ID)
 	if err != nil {
-		log.Printf("ERROR: Failed to get encryption key for agent %s: %v", agent.ID, err)
+		logger.Error("Failed to get encryption key for agent %s: %v", agent.ID, err)
 		return
 	}
 
@@ -113,11 +112,11 @@ func (g *Gateway) distributeEncryptionKeyToAgent(agent *AgentConnection) {
 	// Send key to agent via WebSocket
 	err = agent.SendMessage(keyMessage)
 	if err != nil {
-		log.Printf("ERROR: Failed to send encryption key to agent %s: %v", agent.ID, err)
+		logger.Error("Failed to send encryption key to agent %s: %v", agent.ID, err)
 		return
 	}
 
-	log.Printf("SUCCESS: Distributed encryption key to agent %s", agent.ID)
+	logger.Info("Distributed encryption key to agent %s", agent.ID)
 }
 
 // sendConfigBaselinesToAgent sends all applied config baselines to agent for drift detection
@@ -132,7 +131,7 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 		agent.ID,
 	)
 	if err != nil {
-		log.Printf("ERROR: Failed to load config baselines for agent %s: %v", agent.ID, err)
+		logger.Error("Failed to load config baselines for agent %s: %v", agent.ID, err)
 		return
 	}
 	defer func() {
@@ -147,14 +146,14 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 		var appliedStateJSON []byte
 
 		if err := rows.Scan(&moduleName, &appliedStateJSON); err != nil {
-			log.Printf("ERROR: Failed to scan baseline for agent %s: %v", agent.ID, err)
+			logger.Error("Failed to scan baseline for agent %s: %v", agent.ID, err)
 			continue
 		}
 
 		// Parse applied_state JSON
 		var appliedState map[string]interface{}
 		if err := json.Unmarshal(appliedStateJSON, &appliedState); err != nil {
-			log.Printf("ERROR: Failed to parse baseline JSON for agent %s module %s: %v", agent.ID, moduleName, err)
+			logger.Error("Failed to parse baseline JSON for agent %s module %s: %v", agent.ID, moduleName, err)
 			continue
 		}
 
@@ -172,18 +171,18 @@ func (g *Gateway) sendConfigBaselinesToAgent(agent *AgentConnection) {
 		}
 
 		if err := agent.SendMessage(baselineMessage); err != nil {
-			log.Printf("ERROR: Failed to send baseline for module %s to agent %s: %v", moduleName, agent.ID, err)
+			logger.Error("Failed to send baseline for module %s to agent %s: %v", moduleName, agent.ID, err)
 			continue
 		}
 
 		baselinesSent++
-		log.Printf("[INFO] Sent config baseline for module '%s' to agent %s", moduleName, agent.ID)
+		logger.Info("Sent config baseline for module '%s' to agent %s", moduleName, agent.ID)
 	}
 
 	if baselinesSent > 0 {
-		log.Printf("SUCCESS: Sent %d config baseline(s) to agent %s for drift detection", baselinesSent, agent.ID)
+		logger.Info("Sent %d config baseline(s) to agent %s for drift detection", baselinesSent, agent.ID)
 	} else {
-		log.Printf("[INFO] No config baselines found for agent %s (first-time agent or no configs applied yet)", agent.ID)
+		logger.Info("No config baselines found for agent %s (first-time agent or no configs applied yet)", agent.ID)
 	}
 }
 

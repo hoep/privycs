@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -1168,5 +1167,5 @@ func (g *Gateway) RegisterShieldProviderLinkRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/overlay/shield-links/{id}",
 		authMiddleware.RequireAdmin(g.HandleDeleteShieldProviderLink)).Methods("DELETE", "OPTIONS")
 
-	log.Printf("[INFO] Registered Shield-Provider Link API routes (6 endpoints with JWT authentication)")
+	logger.Info("Registered Shield-Provider Link API routes (6 endpoints with JWT authentication)")
 }
