@@ -78,8 +78,8 @@ export const adminNav = [
     {
         title: 'Legal',
         items: [
-            { slug: 'impressum', title: 'Impressum', file: 'impressum.md' },
-            { slug: 'datenschutz', title: 'Datenschutz', file: 'datenschutz.md' },
+            { slug: 'impressum', title: 'Legal Notice', file: 'impressum.md' },
+            { slug: 'datenschutz', title: 'Privacy Policy', file: 'datenschutz.md' },
         ]
     },
 ]

@@ -499,8 +499,8 @@ const stats = [
           </div>
         </div>
         <div class="flex items-center justify-center gap-6 mt-4 pt-4 border-t border-border text-xs text-text-tertiary">
-          <router-link to="/docs/impressum" class="hover:text-primary-600 transition-colors">Impressum</router-link>
-          <router-link to="/docs/datenschutz" class="hover:text-primary-600 transition-colors">Datenschutz</router-link>
+          <router-link to="/docs/impressum" class="hover:text-primary-600 transition-colors">Legal Notice</router-link>
+          <router-link to="/docs/datenschutz" class="hover:text-primary-600 transition-colors">Privacy Policy</router-link>
           <span>&copy; {{ new Date().getFullYear() }} Privycs eU</span>
         </div>
       </div>

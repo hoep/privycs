@@ -1,42 +1,42 @@
-# Impressum
+# Legal Notice
 
 ---
 
-## Hinweis
+## Notice
 
-Bei dieser Webseite handelt es sich um eine **reine Test- und Demonstrationsseite** fuer ein Software-Entwicklungsprojekt. Es werden keine kommerziellen Dienstleistungen angeboten, keine Vertraege geschlossen und keine Waren oder Dienste verkauft. Die dargestellten Inhalte dienen ausschliesslich der technischen Dokumentation und Entwicklung.
+This website is a **test and demonstration site** for a software development project. No commercial services are offered, no contracts are concluded, and no goods or services are sold. All content is provided solely for technical documentation and development purposes.
 
 ---
 
-## Verantwortlich fuer den Inhalt
+## Responsible for Content
 
 **Privycs eU**
 
-**E-Mail:** office@privycs.com
+**Email:** office@privycs.com
 **Web:** https://www.privycs.com
 
 ---
 
-## Unternehmensgegenstand
+## Business Purpose
 
-Softwareentwicklung und technische Erprobung einer VPN Management Plattform (Testbetrieb).
-
----
-
-## Haftungsausschluss
-
-### Haftung fuer Inhalte
-
-Diese Webseite befindet sich im Testbetrieb. Die Inhalte koennen unvollstaendig, fehlerhaft oder veraltet sein. Es wird keinerlei Gewaehr fuer Richtigkeit, Vollstaendigkeit oder Aktualitaet uebernommen.
-
-### Haftung fuer Links
-
-Diese Webseite enthaelt Links zu externen Webseiten Dritter, auf deren Inhalte wir keinen Einfluss haben. Fuer die Inhalte der verlinkten Seiten ist stets der jeweilige Anbieter verantwortlich.
-
-### Urheberrecht
-
-Die auf dieser Webseite veroeffentlichten Inhalte und Werke unterliegen dem oesterreichischen Urheberrecht. Jede vom oesterreichischen Urheberrecht nicht zugelassene Verwertung bedarf der vorherigen schriftlichen Zustimmung des Anbieters.
+Software development and technical testing of a VPN management platform (test operation).
 
 ---
 
-*Stand: April 2026*
+## Disclaimer
+
+### Liability for Content
+
+This website is in test operation. Content may be incomplete, incorrect, or outdated. No guarantee is made for accuracy, completeness, or timeliness.
+
+### Liability for Links
+
+This website contains links to external third-party websites over whose content we have no influence. The respective provider is always responsible for the content of the linked pages.
+
+### Copyright
+
+The content and works published on this website are subject to Austrian copyright law. Any use not permitted by Austrian copyright law requires the prior written consent of the provider.
+
+---
+
+*Last updated: April 2026*
