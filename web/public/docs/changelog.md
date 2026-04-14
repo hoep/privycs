@@ -4,7 +4,20 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.101 (2026-04-13) -- Current Release
+## v0.8.1.102 (2026-04-14) -- Current Release
+
+### Feature: Connect on Demand (Desktop + Android)
+- Replaced the simple "Auto-connect on start" toggle with a network-aware Connect on Demand system. VPN connects and disconnects automatically based on network conditions with granular control over when the tunnel should be active.
+- **Network trigger selection:** WiFi only, Mobile only, or WiFi and Mobile. The VPN activates only when the device is connected to the selected network type.
+- **SSID filtering (WiFi):** Three modes -- All SSIDs (connect on any WiFi), Only these SSIDs (connect only when on specific networks, e.g. untrusted public WiFi), Except these SSIDs (connect on all WiFi except trusted home/office networks). SSID matching is case-insensitive.
+- **Desktop implementation:** Cross-platform network monitor (`network_monitor.go`) polls every 5 seconds using platform-specific SSID detection: `nmcli` (Linux), `airport -I` (macOS), `netsh wlan show interfaces` (Windows). Live status display in Settings showing current SSID, network type, and rule evaluation result.
+- **Android implementation:** `NetworkMonitor.kt` using `ConnectivityManager.registerDefaultNetworkCallback()` for real-time network change detection and `WifiManager.getConnectionInfo().ssid` for SSID identification. Material 3 UI with SegmentedButtons for trigger and SSID mode selection, InputChips for SSID list management.
+- **Backward compatible:** Existing `auto_connect_on_start = true` is automatically migrated to `connect_on_demand.enabled = true` with `trigger = wifi_mobile` and `ssid_mode = all`.
+- Settings stored in `settings.json` (desktop) and DataStore Preferences (Android). Both platforms share the same data model: `ConnectOnDemandSettings { enabled, trigger, ssidMode, ssidList }`.
+
+---
+
+## v0.8.1.101 (2026-04-13)
 
 ### Fix: Desktop Client API Key Input Window Flicker (Windows)
 - The API Key input field in desktop client Settings used `type="password"`, which triggered the Windows Credential Manager autofill overlay in WebView2 (Wails runtime). This caused windows to repeatedly open and close when the field received focus.
