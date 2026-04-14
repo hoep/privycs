@@ -26,24 +26,81 @@
               <span class="toggle-knob" :class="settings.kill_switch_enabled && platform.kill_switch_supported ? 'translate-x-5' : 'translate-x-0'" />
             </button>
           </div>
-          <div class="flex items-center justify-between">
-            <div>
-              <span class="text-sm text-gray-700 dark:text-gray-300">Auto-connect on start</span>
-              <p class="text-[10px] text-gray-400 mt-0.5">
-                Connect VPN when app starts
-              </p>
+          <!-- Connect on Demand -->
+          <div>
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="text-sm text-gray-700 dark:text-gray-300">Connect on Demand</span>
+                <p class="text-[10px] text-gray-400 mt-0.5">
+                  Auto-connect based on network
+                </p>
+              </div>
+              <button
+                @click="toggleConnectOnDemand"
+                class="toggle"
+                :class="[
+                  connectOnDemand.enabled && platform.auto_connect_supported ? 'toggle-enabled' : 'toggle-disabled',
+                  !platform.auto_connect_supported ? 'opacity-40 cursor-not-allowed' : ''
+                ]"
+                :disabled="!platform.auto_connect_supported"
+              >
+                <span class="toggle-knob" :class="connectOnDemand.enabled && platform.auto_connect_supported ? 'translate-x-5' : 'translate-x-0'" />
+              </button>
             </div>
-            <button
-              @click="toggleSetting('auto_connect_on_start')"
-              class="toggle"
-              :class="[
-                settings.auto_connect_on_start && platform.auto_connect_supported ? 'toggle-enabled' : 'toggle-disabled',
-                !platform.auto_connect_supported ? 'opacity-40 cursor-not-allowed' : ''
-              ]"
-              :disabled="!platform.auto_connect_supported"
-            >
-              <span class="toggle-knob" :class="settings.auto_connect_on_start && platform.auto_connect_supported ? 'translate-x-5' : 'translate-x-0'" />
-            </button>
+
+            <!-- On-demand options (visible when enabled) -->
+            <div v-if="connectOnDemand.enabled && platform.auto_connect_supported" class="mt-3 ml-1 space-y-2.5 border-l-2 border-gray-200 dark:border-gray-600 pl-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-gray-600 dark:text-gray-400">When connected to</span>
+                <AppSelect
+                  :model-value="connectOnDemand.trigger || 'wifi_mobile'"
+                  @update:model-value="connectOnDemand.trigger = $event; saveOnDemandSettings()"
+                  :options="[
+                    { value: 'wifi', label: 'WiFi' },
+                    { value: 'mobile', label: 'Mobile' },
+                    { value: 'wifi_mobile', label: 'WiFi & Mobile' },
+                  ]"
+                />
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-gray-600 dark:text-gray-400">WiFi networks</span>
+                <AppSelect
+                  :model-value="connectOnDemand.ssid_mode || 'all'"
+                  @update:model-value="connectOnDemand.ssid_mode = $event; saveOnDemandSettings()"
+                  :options="[
+                    { value: 'all', label: 'All SSIDs' },
+                    { value: 'only', label: 'Only these SSIDs' },
+                    { value: 'except', label: 'Except these SSIDs' },
+                  ]"
+                />
+              </div>
+              <div v-if="connectOnDemand.ssid_mode === 'only' || connectOnDemand.ssid_mode === 'except'">
+                <label class="text-xs text-gray-600 dark:text-gray-400 block mb-1">
+                  {{ connectOnDemand.ssid_mode === 'only' ? 'Connect only on' : 'Do not connect on' }}
+                </label>
+                <input
+                  v-model="ssidListText"
+                  @blur="parseAndSaveSSIDs"
+                  type="text"
+                  placeholder="HomeWiFi, OfficeNet, CafeSpot"
+                  class="input text-xs"
+                />
+                <p class="text-[10px] text-gray-400 mt-0.5">Comma-separated SSID names</p>
+              </div>
+              <!-- Live status indicator -->
+              <div v-if="codStatus" class="flex items-center gap-1.5 pt-1">
+                <span class="inline-block w-1.5 h-1.5 rounded-full"
+                  :class="codStatus.vpn_connected ? 'bg-green-400' : (codStatus.rule_match ? 'bg-yellow-400' : 'bg-gray-400')"
+                />
+                <span class="text-[10px] text-gray-500 dark:text-gray-400">
+                  <template v-if="codStatus.ssid">{{ codStatus.ssid }} ({{ codStatus.network_type }})</template>
+                  <template v-else-if="codStatus.network_type !== 'none'">{{ codStatus.network_type }}</template>
+                  <template v-else>No network</template>
+                  <template v-if="codStatus.vpn_connected"> -- VPN: Active</template>
+                  <template v-else-if="codStatus.rule_match"> -- Connecting...</template>
+                </span>
+              </div>
+            </div>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-sm text-gray-700 dark:text-gray-300">Minimize to tray</span>
@@ -208,7 +265,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useVpnStore } from '@/stores/vpn'
-import { GetSettings, UpdateSettings, GetPlatformFeatures, FetchMyProfile } from '../../wailsjs/go/main/App'
+import { GetSettings, UpdateSettings, GetPlatformFeatures, FetchMyProfile, GetConnectOnDemandStatus } from '../../wailsjs/go/main/App'
 import AppSelect from '@/components/AppSelect.vue'
 
 const vpn = useVpnStore()
@@ -279,7 +336,73 @@ const settings = ref<any>({
   theme: 'system',
   gateway_url: '',
   api_key: '',
+  connect_on_demand: {
+    enabled: false,
+    trigger: 'wifi_mobile',
+    ssid_mode: 'all',
+    ssid_list: [],
+  },
 })
+
+// Connect on Demand state
+const connectOnDemand = ref<any>({
+  enabled: false,
+  trigger: 'wifi_mobile',
+  ssid_mode: 'all',
+  ssid_list: [],
+})
+const ssidListText = ref('')
+const codStatus = ref<any>(null)
+let codStatusInterval: ReturnType<typeof setInterval> | null = null
+
+function toggleConnectOnDemand() {
+  connectOnDemand.value.enabled = !connectOnDemand.value.enabled
+  saveOnDemandSettings()
+  if (connectOnDemand.value.enabled) {
+    startCodStatusPolling()
+  } else {
+    stopCodStatusPolling()
+    codStatus.value = null
+  }
+}
+
+function saveOnDemandSettings() {
+  settings.value.connect_on_demand = { ...connectOnDemand.value }
+  // Keep legacy field in sync
+  settings.value.auto_connect_on_start = connectOnDemand.value.enabled
+  saveSettings()
+}
+
+function parseAndSaveSSIDs() {
+  const text = ssidListText.value.trim()
+  if (text) {
+    connectOnDemand.value.ssid_list = text.split(',').map((s: string) => s.trim()).filter((s: string) => s.length > 0)
+  } else {
+    connectOnDemand.value.ssid_list = []
+  }
+  saveOnDemandSettings()
+}
+
+async function pollCodStatus() {
+  try {
+    codStatus.value = await GetConnectOnDemandStatus()
+  } catch (e) {
+    // Silently ignore polling errors
+  }
+}
+
+function startCodStatusPolling() {
+  if (codStatusInterval) return
+  pollCodStatus()
+  codStatusInterval = setInterval(pollCodStatus, 5000)
+}
+
+function stopCodStatusPolling() {
+  if (codStatusInterval) {
+    clearInterval(codStatusInterval)
+    codStatusInterval = null
+  }
+}
 
 // Platform features — controls which settings toggles are available
 const platform = ref<any>({
@@ -296,6 +419,16 @@ async function loadSettings() {
     // Default to 'system' if not set
     if (!settings.value.theme) {
       settings.value.theme = 'system'
+    }
+    // Sync connect-on-demand state from loaded settings
+    if (settings.value.connect_on_demand) {
+      connectOnDemand.value = { ...settings.value.connect_on_demand }
+      if (connectOnDemand.value.ssid_list && connectOnDemand.value.ssid_list.length > 0) {
+        ssidListText.value = connectOnDemand.value.ssid_list.join(', ')
+      }
+      if (connectOnDemand.value.enabled) {
+        startCodStatusPolling()
+      }
     }
     applyTheme()
   } catch (e) {
@@ -351,5 +484,6 @@ onUnmounted(() => {
   if (mediaQuery) {
     mediaQuery.removeEventListener('change', onSystemThemeChange)
   }
+  stopCodStatusPolling()
 })
 </script>

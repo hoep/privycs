@@ -16,19 +16,30 @@ import (
 // Falls back to "dev" if not set.
 var AppVersion = "dev"
 
+// ConnectOnDemandSettings controls network-aware automatic VPN connection.
+// When enabled, the VPN connects/disconnects based on the current network
+// environment (WiFi SSID, network type) instead of a simple on-start toggle.
+type ConnectOnDemandSettings struct {
+	Enabled  bool     `json:"enabled"`
+	Trigger  string   `json:"trigger"`   // "wifi", "mobile", "wifi_mobile"
+	SSIDMode string   `json:"ssid_mode"` // "all", "only", "except"
+	SSIDList []string `json:"ssid_list"`
+}
+
 // AppSettings holds the application settings
 type AppSettings struct {
-	ActiveProtocol     string `json:"active_protocol"`
-	KillSwitchEnabled  bool   `json:"kill_switch_enabled"`
-	AutoConnectOnStart bool   `json:"auto_connect_on_start"`
-	AutostartEnabled   bool   `json:"autostart_enabled"`
-	MinimizeToTray     bool   `json:"minimize_to_tray"`
-	Theme              string `json:"theme"` // dark, light, system
-	DNSOverride        string `json:"dns_override,omitempty"`
-	RoutingMode        string `json:"routing_mode"` // full, split
-	LogLevel           string `json:"log_level"`    // debug, info, warn, error
-	GatewayURL         string `json:"gateway_url,omitempty"`
-	APIKey             string `json:"api_key,omitempty"`
+	ActiveProtocol     string                  `json:"active_protocol"`
+	KillSwitchEnabled  bool                    `json:"kill_switch_enabled"`
+	AutoConnectOnStart bool                    `json:"auto_connect_on_start"` // legacy, kept for backward compat
+	ConnectOnDemand    ConnectOnDemandSettings `json:"connect_on_demand"`
+	AutostartEnabled   bool                    `json:"autostart_enabled"`
+	MinimizeToTray     bool                    `json:"minimize_to_tray"`
+	Theme              string                  `json:"theme"` // dark, light, system
+	DNSOverride        string                  `json:"dns_override,omitempty"`
+	RoutingMode        string                  `json:"routing_mode"` // full, split
+	LogLevel           string                  `json:"log_level"`    // debug, info, warn, error
+	GatewayURL         string                  `json:"gateway_url,omitempty"`
+	APIKey             string                  `json:"api_key,omitempty"`
 }
 
 // LoadSettings reads settings from disk or returns defaults
@@ -43,6 +54,18 @@ func LoadSettings() *AppSettings {
 	if err := json.Unmarshal(data, &settings); err != nil {
 		return defaultSettings()
 	}
+
+	// Migrate legacy auto_connect_on_start to connect_on_demand
+	if settings.AutoConnectOnStart && !settings.ConnectOnDemand.Enabled {
+		settings.ConnectOnDemand = ConnectOnDemandSettings{
+			Enabled:  true,
+			Trigger:  "wifi_mobile",
+			SSIDMode: "all",
+		}
+		// Persist the migration
+		SaveSettings(&settings)
+	}
+
 	return &settings
 }
 

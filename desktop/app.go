@@ -138,15 +138,19 @@ func (a *App) startup(ctx context.Context) {
 		a.startTray()
 	}()
 
-	// Auto-connect on start if enabled
-	if a.settings.AutoConnectOnStart && !a.connected {
-		a.autoConnect.Start(func() {
-			a.Connect(a.activeProtocol)
-		}, func() bool {
-			a.mu.RLock()
-			defer a.mu.RUnlock()
-			return a.connected
-		})
+	// Auto-connect: prefer connect-on-demand if enabled, fall back to legacy
+	connectFn := func() {
+		a.Connect(a.activeProtocol)
+	}
+	isConnectedFn := func() bool {
+		a.mu.RLock()
+		defer a.mu.RUnlock()
+		return a.connected
+	}
+	if a.settings.ConnectOnDemand.Enabled && !a.connected {
+		a.autoConnect.StartWithOnDemand(&a.settings.ConnectOnDemand, connectFn, nil, isConnectedFn)
+	} else if a.settings.AutoConnectOnStart && !a.connected {
+		a.autoConnect.Start(connectFn, isConnectedFn)
 	}
 
 	// Restore kill switch state from settings
@@ -171,6 +175,9 @@ func (a *App) shutdown(ctx context.Context) {
 	default:
 		close(a.stopStats)
 	}
+
+	// Stop auto-connect / network monitor
+	a.autoConnect.Stop()
 
 	// Disconnect tunnel if still connected
 	if a.connected {
@@ -756,6 +763,25 @@ func (a *App) UpdateSettings(settings *AppSettings) error {
 
 	wailsRuntime.EventsEmit(a.ctx, "vpn:settings_changed", settings)
 	return nil
+}
+
+// GetConnectOnDemandStatus returns the current network state and rule evaluation
+// for the connect-on-demand feature. Used by the frontend to display live status.
+func (a *App) GetConnectOnDemandStatus() map[string]interface{} {
+	nm := a.autoConnect.NetworkMonitor()
+	state := nm.CurrentState()
+
+	a.mu.RLock()
+	vpnConnected := a.connected
+	a.mu.RUnlock()
+
+	return map[string]interface{}{
+		"network_type":  state.NetworkType,
+		"ssid":          state.SSID,
+		"rule_match":    state.RuleMatch,
+		"vpn_connected": vpnConnected,
+		"monitoring":    nm.IsRunning(),
+	}
 }
 
 // SetKillSwitch toggles the kill switch
