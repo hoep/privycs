@@ -6,6 +6,10 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ## v0.8.1.106 (2026-04-14) -- Current Release
 
+### Blog: Five Types of VPN Networks
+- New blog post explaining the five VPN network routing concepts: Server Networks (AllowedIPs / split tunnel), Peer Networks (site-to-site routing), Exit Networks (overlay privacy providers), Bypass Networks (server-side exit skip), and Excluded Networks (client-side CIDR subtraction). Includes practical enterprise examples, security comparison table, and Mermaid diagrams with Privycs color scheme.
+- Added Mermaid diagram rendering support to BlogPostPage.vue. Installed `mermaid` npm package and added `renderMermaidDiagrams()` function that finds `language-mermaid` code blocks after markdown parsing and renders them as SVG via `mermaid.render()`. Dark/light theme aware.
+
 ### Feature: WireGuard Excluded Networks (CIDR Subtraction)
 - New "Excluded Networks" feature for WireGuard peers allows excluding specific networks from the VPN tunnel. When a full-tunnel peer has excluded networks configured, the system auto-calculates AllowedIPs by subtracting the excluded CIDRs from `0.0.0.0/0` and `::/0` using binary CIDR arithmetic. Traffic to excluded networks uses the client's local gateway instead of the VPN.
 - Shared CIDR utility (`cidr_utils.go`): `subtractCIDRShared()`, `splitCIDRInHalfShared()`, `subtractMultipleCIDRs()`, and `calculateExcludedAllowedIPs()` -- extracted from IPSec mobile profiles and extended with IPv6 support. Both IPv4 and IPv6 exclusions handled correctly.

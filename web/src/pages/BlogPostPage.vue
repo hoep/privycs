@@ -2,6 +2,7 @@
 import { ref, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { marked } from 'marked'
+import mermaid from 'mermaid'
 import { blogPosts } from '../docs-blog.js'
 import { SunIcon, MoonIcon, ArrowLeftIcon, ClockIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline'
 
@@ -38,6 +39,7 @@ async function loadPost() {
     content.value = marked.parse(lines.slice(startIdx).join('\n'))
     await nextTick()
     addCopyButtonsToBlogPost()
+    renderMermaidDiagrams()
   } catch (e) {
     content.value = '<p>Blog post not found.</p>'
   } finally {
@@ -58,6 +60,37 @@ function copyToClipboard(text) {
   document.execCommand('copy')
   document.body.removeChild(textarea)
   return Promise.resolve()
+}
+
+async function renderMermaidDiagrams() {
+  const article = document.querySelector('article')
+  if (!article) return
+
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: props.isDark ? 'dark' : 'default',
+    securityLevel: 'loose',
+  })
+
+  // Find code blocks with class "language-mermaid"
+  const mermaidBlocks = article.querySelectorAll('code.language-mermaid')
+  for (let i = 0; i < mermaidBlocks.length; i++) {
+    const code = mermaidBlocks[i]
+    const pre = code.parentElement
+    if (!pre || pre.tagName !== 'PRE') continue
+
+    const source = code.textContent
+    const id = `mermaid-blog-${Date.now()}-${i}`
+    try {
+      const { svg } = await mermaid.render(id, source)
+      const container = document.createElement('div')
+      container.className = 'mermaid-container mermaid-rendered my-6'
+      container.innerHTML = svg
+      pre.replaceWith(container)
+    } catch (e) {
+      console.warn('Mermaid render failed:', e)
+    }
+  }
 }
 
 function addCopyButtonsToBlogPost() {

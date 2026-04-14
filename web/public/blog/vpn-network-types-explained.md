@@ -232,40 +232,59 @@ These two concepts sound similar but have fundamentally different security prope
 
 A realistic enterprise setup using all five concepts:
 
-```
-Remote Worker (Alice's Laptop)
-├── WireGuard Full Tunnel to Gateway
-│
-├── Server Networks: (none -- full tunnel, everything through VPN)
-│
-├── Excluded Networks:
-│   └── 192.168.1.0/24 (Home LAN -- printer, NAS)
-│
-├── Exit Network: AT-VIE-MV-001 (Mullvad Vienna)
-│   └── Internet traffic -> Mullvad -> Web
-│
-├── Bypass Networks:
-│   ├── 10.10.10.0/24 (Office LAN)
-│   ├── 10.10.20.0/24 (Office Servers)
-│   └── 10.100.10.0/24 (Management Network)
-│   └── Traffic -> direct from gateway (no Mullvad)
-│
-└── Peer Networks: (none -- Alice is a client, not a router)
+```mermaid
+graph TD
+    subgraph "Remote Worker -- Alice's Laptop"
+        A[Alice's Laptop<br/>WireGuard Full Tunnel] -->|VPN Tunnel| B[Privycs Gateway]
+    end
+
+    subgraph "Excluded Networks<br/>NOT in tunnel"
+        A -.->|Local WiFi| E1[192.168.1.0/24<br/>Home LAN<br/>Printer, NAS]
+    end
+
+    subgraph "Exit Network"
+        B -->|Overlay Tunnel| C[AT-VIE-MV-001<br/>Mullvad Vienna]
+        C -->|Provider Exit| D[Internet<br/>youtube.com, google.com]
+    end
+
+    subgraph "Bypass Networks<br/>In tunnel, skip exit"
+        B -->|Direct Route| F1[10.10.10.0/24<br/>Office LAN]
+        B -->|Direct Route| F2[10.10.20.0/24<br/>Office Servers]
+        B -->|Direct Route| F3[10.100.10.0/24<br/>Management]
+    end
+
+    style A fill:#00cdab,color:#fff
+    style B fill:#1e293b,color:#fff
+    style C fill:#8b5cf6,color:#fff
+    style D fill:#64748b,color:#fff
+    style E1 fill:#ef4444,color:#fff
+    style F1 fill:#3b82f6,color:#fff
+    style F2 fill:#3b82f6,color:#fff
+    style F3 fill:#3b82f6,color:#fff
 ```
 
-```
-Vienna Office Router
-├── WireGuard Split Tunnel to Gateway
-│
-├── Server Networks: 10.20.10.0/24, 10.30.10.0/24
-│   └── Only branch office traffic goes through VPN
-│
-├── Peer Networks: 10.10.10.0/24, 10.10.20.0/24
-│   └── Gateway routes traffic for these to Vienna
-│
-├── Exit Network: (none -- not a shielded client)
-├── Bypass Networks: (none -- not using overlay exit)
-└── Excluded Networks: (none -- split tunnel handles it)
+```mermaid
+graph TD
+    subgraph "Vienna Office Router"
+        R[Vienna Router<br/>WireGuard Split Tunnel] -->|VPN Tunnel| G[Privycs Gateway]
+    end
+
+    subgraph "Server Networks<br/>Reachable through VPN"
+        G -.->|AllowedIPs| S1[10.20.10.0/24<br/>Graz Branch]
+        G -.->|AllowedIPs| S2[10.30.10.0/24<br/>Milan Office]
+    end
+
+    subgraph "Peer Networks<br/>Behind this router"
+        P1[10.10.10.0/24<br/>Vienna Main LAN] -->|Routed by peer| R
+        P2[10.10.20.0/24<br/>Vienna Server LAN] -->|Routed by peer| R
+    end
+
+    style R fill:#00cdab,color:#fff
+    style G fill:#1e293b,color:#fff
+    style S1 fill:#f59e0b,color:#fff
+    style S2 fill:#f59e0b,color:#fff
+    style P1 fill:#10b981,color:#fff
+    style P2 fill:#10b981,color:#fff
 ```
 
 ---
