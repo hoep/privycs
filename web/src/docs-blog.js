@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'vpn-network-types-explained',
+    title: 'Five Types of VPN Networks: Server Networks, Peer Networks, Exit Networks, Bypass Networks, and Excluded Networks',
+    date: '2026-04-14',
+    category: 'Networking',
+    readTime: '15 min',
+    excerpt: 'Not all VPN traffic should be routed the same way. Privycs uses five distinct network routing concepts that control where traffic enters the tunnel, where it exits, and what gets excluded. Understanding the differences is the key to a VPN that works exactly how you need it.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'self-service-config-download',
     title: 'Zero-Touch VPN Setup: How the Desktop Client Downloads Its Own Configs',
     date: '2026-04-13',

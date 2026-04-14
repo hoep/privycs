@@ -1,0 +1,338 @@
+=== Symbol Results ===
+
+Vulnerability #1: GO-2026-4947
+    Unexpected work during chain building in crypto/x509
+  More info: https://pkg.go.dev/vuln/GO-2026-4947
+  Standard library
+    Found in: crypto/x509@go1.25.1
+    Fixed in: crypto/x509@go1.25.9
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls x509.Certificate.Verify
+
+Vulnerability #2: GO-2026-4946
+    Inefficient policy validation in crypto/x509
+  More info: https://pkg.go.dev/vuln/GO-2026-4946
+  Standard library
+    Found in: crypto/x509@go1.25.1
+    Fixed in: crypto/x509@go1.25.9
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls x509.Certificate.Verify
+
+Vulnerability #3: GO-2026-4870
+    Unauthenticated TLS 1.3 KeyUpdate record can cause persistent connection
+    retention and DoS in crypto/tls
+  More info: https://pkg.go.dev/vuln/GO-2026-4870
+  Standard library
+    Found in: crypto/tls@go1.25.1
+    Fixed in: crypto/tls@go1.25.9
+    Example traces found:
+      #1: cmd/gateway/ldap_sync_service.go:143:27: gateway.connectLDAP calls ldap.Conn.StartTLS, which calls tls.Conn.Handshake
+      #2: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls tls.Conn.HandshakeContext
+      #3: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls tls.Conn.Read
+      #4: cmd/agent/main.go:359:14: agent.main calls fmt.Fprintf, which calls tls.Conn.Write
+      #5: cmd/gateway/ldap_sync_service.go:128:27: gateway.connectLDAP calls ldap.DialTLS, which calls tls.DialWithDialer
+      #6: internal/user-service/infrastructure/oauth2/provider.go:356:30: oauth2.OAuth2Service.RevokeToken calls http.Client.Do, which eventually calls tls.Dialer.DialContext
+
+Vulnerability #4: GO-2026-4865
+    JsBraceDepth Context Tracking Bugs (XSS) in html/template
+  More info: https://pkg.go.dev/vuln/GO-2026-4865
+  Standard library
+    Found in: html/template@go1.25.1
+    Fixed in: html/template@go1.25.9
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls template.Error.Error
+      #2: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls template.Template.Execute
+      #3: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls template.Template.ExecuteTemplate
+      #4: pkg/proto/worker/v1/worker.pb.go:5369:47: worker.file_proto_worker_worker_proto_rawDescGZIP calls sync.Once.Do, which eventually calls template.Template.Funcs
+      #5: pkg/proto/worker/v1/worker.pb.go:5369:47: worker.file_proto_worker_worker_proto_rawDescGZIP calls sync.Once.Do, which eventually calls template.Template.Parse
+      #6: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls template.context.String
+
+Vulnerability #5: GO-2026-4603
+    URLs in meta content attribute actions are not escaped in html/template
+  More info: https://pkg.go.dev/vuln/GO-2026-4603
+  Standard library
+    Found in: html/template@go1.25.1
+    Fixed in: html/template@go1.25.8
+    Example traces found:
+      #1: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls template.Template.Execute
+      #2: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls template.Template.ExecuteTemplate
+
+Vulnerability #6: GO-2026-4602
+    FileInfo can escape from a Root in os
+  More info: https://pkg.go.dev/vuln/GO-2026-4602
+  Standard library
+    Found in: os@go1.25.1
+    Fixed in: os@go1.25.8
+    Example traces found:
+      #1: cmd/gateway/agent_binary_download.go:46:16: gateway.Gateway.handleAgentBinaryDownload calls http.ServeFile, which eventually calls os.File.ReadDir
+      #2: cmd/agent/system_metrics_collector.go:12:2: agent.init calls cpu.init, which eventually calls os.File.Readdir
+      #3: internal/vpn-service/infrastructure/config/peer_config_engine.go:269:28: config.PeerConfigEngine.ListPeerConfigs calls os.ReadDir
+
+Vulnerability #7: GO-2026-4601
+    Incorrect parsing of IPv6 host literals in net/url
+  More info: https://pkg.go.dev/vuln/GO-2026-4601
+  Standard library
+    Found in: net/url@go1.25.1
+    Fixed in: net/url@go1.25.8
+    Example traces found:
+      #1: internal/agent/connection/manager.go:83:21: connection.Manager.Connect calls url.Parse
+      #2: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls url.ParseRequestURI
+      #3: internal/user-service/infrastructure/oauth2/provider.go:356:30: oauth2.OAuth2Service.RevokeToken calls http.Client.Do, which eventually calls url.URL.Parse
+
+Vulnerability #8: GO-2026-4559
+    Sending certain HTTP/2 frames can cause a server to panic in
+    golang.org/x/net
+  More info: https://pkg.go.dev/vuln/GO-2026-4559
+  Module: golang.org/x/net
+    Found in: golang.org/x/net@v0.50.0
+    Fixed in: golang.org/x/net@v0.51.0
+    Example traces found:
+      #1: internal/dataretention/interfaces/http/storage_handlers.go:345:29: http.StorageHandler.GetSnapshotConfig calls http2.ConnectionError.Error
+      #2: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.ErrCode.String
+      #3: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.FrameHeader.String
+      #4: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.FrameType.String
+      #5: internal/dataretention/interfaces/http/storage_handlers.go:345:29: http.StorageHandler.GetSnapshotConfig calls http2.GoAwayError.Error
+      #6: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.Setting.String
+      #7: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.SettingID.String
+      #8: internal/dataretention/interfaces/http/storage_handlers.go:345:29: http.StorageHandler.GetSnapshotConfig calls http2.StreamError.Error
+      #9: cmd/agent/main.go:359:14: agent.main calls fmt.Fprintf, which eventually calls http2.bufferedWriterTimeoutWriter.Write
+      #10: cmd/agent/main.go:359:14: agent.main calls fmt.Fprintf, which eventually calls http2.chunkWriter.Write
+      #11: internal/dataretention/interfaces/http/storage_handlers.go:345:29: http.StorageHandler.GetSnapshotConfig calls http2.connError.Error
+      #12: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.duplicatePseudoHeaderError.Error
+      #13: internal/user-service/infrastructure/oauth2/provider.go:360:2: oauth2.OAuth2Service.RevokeToken calls http2.gzipReader.Close
+      #14: internal/user-service/infrastructure/oauth2/provider.go:364:24: oauth2.OAuth2Service.RevokeToken calls io.ReadAll, which calls http2.gzipReader.Read
+      #15: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.headerFieldNameError.Error
+      #16: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.headerFieldValueError.Error
+      #17: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.pseudoHeaderError.Error
+      #18: cmd/agent/main.go:359:14: agent.main calls fmt.Fprintf, which eventually calls http2.stickyErrWriter.Write
+      #19: internal/user-service/infrastructure/oauth2/provider.go:360:2: oauth2.OAuth2Service.RevokeToken calls http2.transportResponseBody.Close
+      #20: internal/user-service/infrastructure/oauth2/provider.go:364:24: oauth2.OAuth2Service.RevokeToken calls io.ReadAll, which calls http2.transportResponseBody.Read
+      #21: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls http2.writeData.String
+
+Vulnerability #9: GO-2026-4479
+    Usage of random nonce generation with AES GCM ciphers risks leaking the
+    authentication key in github.com/pion/dtls
+  More info: https://pkg.go.dev/vuln/GO-2026-4479
+  Module: github.com/pion/dtls/v2
+    Found in: github.com/pion/dtls/v2@v2.2.7
+    Fixed in: N/A
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls alert.Description.String
+      #2: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls alert.Level.String
+      #3: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls alert.init
+      #4: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls ccm.init
+      #5: internal/vpn-service/infrastructure/openvpn/config_templates.go:451:23: openvpn.ConfigTemplates.CreateEasyRSAConfig calls fmt.Sprintf, which eventually calls ciphersuite.ID.String
+      #6: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls ciphersuite.NewTLSEcdheEcdsaWithAes128Ccm
+      #7: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls ciphersuite.NewTLSEcdheEcdsaWithAes128Ccm8
+      #8: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls ciphersuite.NewTLSPskWithAes128Ccm
+      #9: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls ciphersuite.NewTLSPskWithAes128Ccm8
+      #10: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls ciphersuite.NewTLSPskWithAes256Ccm8
+      #11: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls ciphersuite.init
+      #12: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls ciphersuite.init
+      #13: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls clientcertificate.init
+      #14: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls closer.init
+      #15: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which calls dtls.init
+      #16: internal/vpn-service/infrastructure/performance/pool_manager.go:232:27: performance.PoolManager.GetSlice calls sync.Pool.Get, which calls dtls.init
+      #17: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls elliptic.init
+      #18: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls extension.init
+      #19: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls handshake.init
+      #20: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls hash.init
+      #21: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls prf.init
+      #22: internal/dataretention/interfaces/http/storage_handlers.go:345:29: http.StorageHandler.GetSnapshotConfig calls protocol.FatalError.Error
+      #23: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls protocol.FatalError.Temporary
+      #24: internal/user-service/infrastructure/oauth2/provider.go:364:24: oauth2.OAuth2Service.RevokeToken calls io.ReadAll, which eventually calls protocol.FatalError.Timeout
+      #25: internal/overlay-service/infrastructure/persistence/postgres_exit_pool_repository.go:787:21: persistence.PostgresExitPoolRepository.BulkUpdateMemberHealth calls sql.Tx.Commit, which eventually calls protocol.FatalError.Unwrap
+      #26: internal/dataretention/interfaces/http/storage_handlers.go:345:29: http.StorageHandler.GetSnapshotConfig calls protocol.InternalError.Error
+      #27: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls protocol.InternalError.Temporary
+      #28: internal/user-service/infrastructure/oauth2/provider.go:364:24: oauth2.OAuth2Service.RevokeToken calls io.ReadAll, which eventually calls protocol.InternalError.Timeout
+      #29: internal/overlay-service/infrastructure/persistence/postgres_exit_pool_repository.go:787:21: persistence.PostgresExitPoolRepository.BulkUpdateMemberHealth calls sql.Tx.Commit, which eventually calls protocol.InternalError.Unwrap
+      #30: internal/dataretention/interfaces/http/storage_handlers.go:345:29: http.StorageHandler.GetSnapshotConfig calls protocol.TemporaryError.Error
+      #31: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls protocol.TemporaryError.Temporary
+      #32: internal/user-service/infrastructure/oauth2/provider.go:364:24: oauth2.OAuth2Service.RevokeToken calls io.ReadAll, which eventually calls protocol.TemporaryError.Timeout
+      #33: internal/overlay-service/infrastructure/persistence/postgres_exit_pool_repository.go:787:21: persistence.PostgresExitPoolRepository.BulkUpdateMemberHealth calls sql.Tx.Commit, which eventually calls protocol.TemporaryError.Unwrap
+      #34: internal/dataretention/interfaces/http/storage_handlers.go:345:29: http.StorageHandler.GetSnapshotConfig calls protocol.TimeoutError.Error
+      #35: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls protocol.TimeoutError.Temporary
+      #36: internal/user-service/infrastructure/oauth2/provider.go:364:24: oauth2.OAuth2Service.RevokeToken calls io.ReadAll, which eventually calls protocol.TimeoutError.Timeout
+      #37: internal/overlay-service/infrastructure/persistence/postgres_exit_pool_repository.go:787:21: persistence.PostgresExitPoolRepository.BulkUpdateMemberHealth calls sql.Tx.Commit, which eventually calls protocol.TimeoutError.Unwrap
+      #38: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls protocol.init
+      #39: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls recordlayer.init
+      #40: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls signature.init
+      #41: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls signaturehash.init
+      #42: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls types.init
+      #43: cmd/privycs-connect/proxy.go:13:2: privycs.init calls stun.init, which eventually calls util.init
+
+Vulnerability #10: GO-2026-4341
+    Memory exhaustion in query parameter parsing in net/url
+  More info: https://pkg.go.dev/vuln/GO-2026-4341
+  Standard library
+    Found in: net/url@go1.25.1
+    Fixed in: net/url@go1.25.6
+    Example traces found:
+      #1: cmd/gateway/web_access_proxy.go:146:17: gateway.WebAccessProxyHandler.ServeHTTP calls httputil.ReverseProxy.ServeHTTP, which eventually calls url.ParseQuery
+      #2: cmd/gateway/dashboard_bandwidth_api.go:10:27: gateway.Gateway.HandleBandwidthHistory calls url.URL.Query
+
+Vulnerability #11: GO-2026-4340
+    Handshake messages may be processed at the incorrect encryption level in
+    crypto/tls
+  More info: https://pkg.go.dev/vuln/GO-2026-4340
+  Standard library
+    Found in: crypto/tls@go1.25.1
+    Fixed in: crypto/tls@go1.25.6
+    Example traces found:
+      #1: cmd/gateway/ldap_sync_service.go:143:27: gateway.connectLDAP calls ldap.Conn.StartTLS, which calls tls.Conn.Handshake
+      #2: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls tls.Conn.HandshakeContext
+      #3: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls tls.Conn.Read
+      #4: cmd/agent/main.go:359:14: agent.main calls fmt.Fprintf, which calls tls.Conn.Write
+      #5: cmd/gateway/ldap_sync_service.go:128:27: gateway.connectLDAP calls ldap.DialTLS, which calls tls.DialWithDialer
+      #6: internal/user-service/infrastructure/oauth2/provider.go:356:30: oauth2.OAuth2Service.RevokeToken calls http.Client.Do, which eventually calls tls.Dialer.DialContext
+
+Vulnerability #12: GO-2026-4337
+    Unexpected session resumption in crypto/tls
+  More info: https://pkg.go.dev/vuln/GO-2026-4337
+  Standard library
+    Found in: crypto/tls@go1.25.1
+    Fixed in: crypto/tls@go1.25.7
+    Example traces found:
+      #1: cmd/gateway/ldap_sync_service.go:143:27: gateway.connectLDAP calls ldap.Conn.StartTLS, which calls tls.Conn.Handshake
+      #2: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls tls.Conn.HandshakeContext
+      #3: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls tls.Conn.Read
+      #4: cmd/agent/main.go:359:14: agent.main calls fmt.Fprintf, which calls tls.Conn.Write
+      #5: cmd/gateway/ldap_sync_service.go:128:27: gateway.connectLDAP calls ldap.DialTLS, which calls tls.DialWithDialer
+      #6: internal/user-service/infrastructure/oauth2/provider.go:356:30: oauth2.OAuth2Service.RevokeToken calls http.Client.Do, which eventually calls tls.Dialer.DialContext
+
+Vulnerability #13: GO-2025-4175
+    Improper application of excluded DNS name constraints when verifying
+    wildcard names in crypto/x509
+  More info: https://pkg.go.dev/vuln/GO-2025-4175
+  Standard library
+    Found in: crypto/x509@go1.25.1
+    Fixed in: crypto/x509@go1.25.5
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls x509.Certificate.Verify
+
+Vulnerability #14: GO-2025-4155
+    Excessive resource consumption when printing error string for host
+    certificate validation in crypto/x509
+  More info: https://pkg.go.dev/vuln/GO-2025-4155
+  Standard library
+    Found in: crypto/x509@go1.25.1
+    Fixed in: crypto/x509@go1.25.5
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls x509.Certificate.Verify
+      #2: internal/agent/connection/manager.go:92:29: connection.Manager.Connect calls websocket.Dialer.Dial, which eventually calls x509.Certificate.VerifyHostname
+
+Vulnerability #15: GO-2025-4015
+    Excessive CPU consumption in Reader.ReadResponse in net/textproto
+  More info: https://pkg.go.dev/vuln/GO-2025-4015
+  Standard library
+    Found in: net/textproto@go1.25.1
+    Fixed in: net/textproto@go1.25.2
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/monitoring/alert_handlers.go:106:22: monitoring.EmailAlertHandler.sendEmail calls smtp.SendMail, which eventually calls textproto.Reader.ReadResponse
+
+Vulnerability #16: GO-2025-4013
+    Panic when validating certificates with DSA public keys in crypto/x509
+  More info: https://pkg.go.dev/vuln/GO-2025-4013
+  Standard library
+    Found in: crypto/x509@go1.25.1
+    Fixed in: crypto/x509@go1.25.2
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls x509.Certificate.Verify
+
+Vulnerability #17: GO-2025-4012
+    Lack of limit when parsing cookies can cause memory exhaustion in net/http
+  More info: https://pkg.go.dev/vuln/GO-2025-4012
+  Standard library
+    Found in: net/http@go1.25.1
+    Fixed in: net/http@go1.25.2
+    Example traces found:
+      #1: internal/user-service/infrastructure/oauth2/provider.go:356:30: oauth2.OAuth2Service.RevokeToken calls http.Client.Do
+      #2: cmd/privycs-connect/update.go:178:19: privycs.httpGet calls http.Client.Get
+      #3: cmd/privycs-connect/enroll_v2.go:39:26: privycs.RunEnrollV2 calls http.Client.Post
+      #4: cmd/gateway/telegram_notification_service.go:64:36: gateway.TelegramService.SendNotification calls http.Client.PostForm
+      #5: cmd/gateway/geolocation_api.go:425:23: gateway.Gateway.fetchLatestRelease calls http.Get
+      #6: cmd/gateway/system_alerts_generator.go:238:24: gateway.SystemAlertsGenerator.createAlert calls http.Post
+      #7: cmd/gateway/web_access_proxy.go:49:28: gateway.WebAccessProxyHandler.ServeHTTP calls http.Request.Cookie
+      #8: internal/agent/connection/manager.go:92:29: connection.Manager.Connect calls websocket.Dialer.Dial, which eventually calls http.Response.Cookies
+
+Vulnerability #18: GO-2025-4011
+    Parsing DER payload can cause memory exhaustion in encoding/asn1
+  More info: https://pkg.go.dev/vuln/GO-2025-4011
+  Standard library
+    Found in: encoding/asn1@go1.25.1
+    Fixed in: encoding/asn1@go1.25.2
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/openvpn/certificate_authority_ca_loader.go:30:41: openvpn.CertificateAuthority.loadCACertAndKey calls x509.ParsePKCS1PrivateKey, which calls asn1.Unmarshal
+
+Vulnerability #19: GO-2025-4010
+    Insufficient validation of bracketed IPv6 hostnames in net/url
+  More info: https://pkg.go.dev/vuln/GO-2025-4010
+  Standard library
+    Found in: net/url@go1.25.1
+    Fixed in: net/url@go1.25.2
+    Example traces found:
+      #1: internal/agent/connection/manager.go:83:21: connection.Manager.Connect calls url.Parse
+      #2: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls url.ParseRequestURI
+      #3: internal/user-service/infrastructure/oauth2/provider.go:356:30: oauth2.OAuth2Service.RevokeToken calls http.Client.Do, which eventually calls url.URL.Parse
+
+Vulnerability #20: GO-2025-4009
+    Quadratic complexity when parsing some invalid inputs in encoding/pem
+  More info: https://pkg.go.dev/vuln/GO-2025-4009
+  Standard library
+    Found in: encoding/pem@go1.25.1
+    Fixed in: encoding/pem@go1.25.2
+    Example traces found:
+      #1: internal/vpn-service/infrastructure/openvpn/certificate_authority_ca_loader.go:45:28: openvpn.CertificateAuthority.loadCACertificate calls pem.Decode
+
+Vulnerability #21: GO-2025-4008
+    ALPN negotiation error contains attacker controlled information in
+    crypto/tls
+  More info: https://pkg.go.dev/vuln/GO-2025-4008
+  Standard library
+    Found in: crypto/tls@go1.25.1
+    Fixed in: crypto/tls@go1.25.2
+    Example traces found:
+      #1: cmd/gateway/ldap_sync_service.go:143:27: gateway.connectLDAP calls ldap.Conn.StartTLS, which calls tls.Conn.Handshake
+      #2: cmd/doh-proxy/main.go:46:30: doh.main calls http.Server.ListenAndServe, which eventually calls tls.Conn.HandshakeContext
+      #3: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls tls.Conn.Read
+      #4: cmd/agent/main.go:359:14: agent.main calls fmt.Fprintf, which calls tls.Conn.Write
+      #5: cmd/gateway/ldap_sync_service.go:128:27: gateway.connectLDAP calls ldap.DialTLS, which calls tls.DialWithDialer
+      #6: internal/user-service/infrastructure/oauth2/provider.go:356:30: oauth2.OAuth2Service.RevokeToken calls http.Client.Do, which eventually calls tls.Dialer.DialContext
+
+Vulnerability #22: GO-2025-4007
+    Quadratic complexity when checking name constraints in crypto/x509
+  More info: https://pkg.go.dev/vuln/GO-2025-4007
+  Standard library
+    Found in: crypto/x509@go1.25.1
+    Fixed in: crypto/x509@go1.25.3
+    Example traces found:
+      #1: pkg/proto/worker/v1/worker.pb.go:5369:47: worker.file_proto_worker_worker_proto_rawDescGZIP calls sync.Once.Do, which eventually calls x509.CertPool.AppendCertsFromPEM
+      #2: cmd/gateway/passkey_registration.go:73:51: gateway.PasskeyService.FinishRegistration calls webauthn.WebAuthn.FinishRegistration, which eventually calls x509.Certificate.CheckSignature
+      #3: cmd/gateway/passkey_registration.go:73:51: gateway.PasskeyService.FinishRegistration calls webauthn.WebAuthn.FinishRegistration, which eventually calls x509.Certificate.CheckSignatureFrom
+      #4: internal/vpn-service/infrastructure/config/file_manager.go:88:18: config.DefaultFileManager.BackupFile calls io.Copy, which eventually calls x509.Certificate.Verify
+      #5: internal/vpn-service/infrastructure/openvpn/certificate_authority_generation.go:196:48: openvpn.CertificateAuthority.GenerateClientCertificate calls x509.CreateCertificate
+      #6: cmd/agent/openvpn_pki.go:317:44: agent.generateCRL calls x509.CreateRevocationList
+      #7: cmd/gateway/ipsec_pki_crypto.go:352:44: gateway.encodePrivateKeyToPEM calls x509.MarshalECPrivateKey
+      #8: internal/vpn-service/infrastructure/openvpn/certificate_authority_generation.go:217:37: openvpn.CertificateAuthority.GenerateClientCertificate calls x509.MarshalPKCS1PrivateKey
+      #9: cmd/gateway/ipsec_pki_crypto.go:415:32: gateway.generatePKCS12Bundle calls pkcs12.Encoder.Encode, which calls x509.MarshalPKCS8PrivateKey
+      #10: internal/vpn-service/infrastructure/openvpn/certificate_authority_ca_loader.go:50:38: openvpn.CertificateAuthority.loadCACertificate calls x509.ParseCertificate
+      #11: internal/agent/config/config.go:279:34: config.Config.setupTLS calls tls.LoadX509KeyPair, which eventually calls x509.ParseECPrivateKey
+      #12: internal/vpn-service/infrastructure/openvpn/certificate_authority_ca_loader.go:30:41: openvpn.CertificateAuthority.loadCACertAndKey calls x509.ParsePKCS1PrivateKey
+      #13: internal/agent/config/config.go:279:34: config.Config.setupTLS calls tls.LoadX509KeyPair, which eventually calls x509.ParsePKCS8PrivateKey
+      #14: cmd/gateway/passkey_registration.go:73:51: gateway.PasskeyService.FinishRegistration calls webauthn.WebAuthn.FinishRegistration, which eventually calls x509.SystemCertPool
+
+Vulnerability #23: GO-2025-3553
+    Excessive memory allocation during header parsing in
+    github.com/golang-jwt/jwt
+  More info: https://pkg.go.dev/vuln/GO-2025-3553
+  Module: github.com/golang-jwt/jwt/v4
+    Found in: github.com/golang-jwt/jwt/v4@v4.5.1
+    Fixed in: github.com/golang-jwt/jwt/v4@v4.5.2
+    Example traces found:
+      #1: cmd/gateway/enrollment_service.go:447:37: gateway.EnrollmentService.ValidateAgentJWT calls jwt.Parser.ParseUnverified
+
+Your code is affected by 23 vulnerabilities from 3 modules and the Go standard library.
+This scan also found 3 vulnerabilities in packages you import and 3
+vulnerabilities in modules you require, but your code doesn't appear to call
+these vulnerabilities.
+Use '-show verbose' for more details.

@@ -1,0 +1,1724 @@
+[
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion uintptr -> int",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ns_checker_subprocess.go",
+    "line": "177"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion uintptr -> int",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ns_checker_subprocess.go",
+    "line": "172"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uintptr",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ns_checker_subprocess.go",
+    "line": "201"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "485"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "473"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "465"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "465"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "460"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "454"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "454"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "452"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "445"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "445"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "443"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "437"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "437"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "434"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint8",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "356"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint64",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_overlay_rename.go",
+    "line": "368"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint64",
+    "file": "/home/privycs/projects/privycs/cmd/agent/overlay_config.go",
+    "line": "62"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint32",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ipsec_vici_client.go",
+    "line": "345"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint16",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/proxy.go",
+    "line": "494"
+  },
+  {
+    "severity": "HIGH",
+    "details": "integer overflow conversion int -> uint16",
+    "file": "/home/privycs/projects/privycs/cmd/agent/tcp_tunnel_server.go",
+    "line": "242"
+  },
+  {
+    "severity": "HIGH",
+    "details": "TLS InsecureSkipVerify may be set to true.",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/update.go",
+    "line": "175"
+  },
+  {
+    "severity": "HIGH",
+    "details": "TLS InsecureSkipVerify may be set to true.",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/enroll_v2.go",
+    "line": "35"
+  },
+  {
+    "severity": "HIGH",
+    "details": "TLS InsecureSkipVerify may be set to true.",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/enroll.go",
+    "line": "86"
+  },
+  {
+    "severity": "HIGH",
+    "details": "TLS InsecureSkipVerify may be set to true.",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/config.go",
+    "line": "86"
+  },
+  {
+    "severity": "HIGH",
+    "details": "TLS InsecureSkipVerify may be set to true.",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/ldap_sync_service.go",
+    "line": "113"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials: Password in URL",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/config.go",
+    "line": "225-238"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/performance/sysctl_optimizer_profiles.go",
+    "line": "178-226"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/performance/sysctl_optimizer_profiles.go",
+    "line": "99-147"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/performance/sysctl_optimizer_profiles.go",
+    "line": "21-68"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/internal/user-service/infrastructure/oauth2/config.go",
+    "line": "232-241"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/internal/user-service/infrastructure/oauth2/config.go",
+    "line": "214-224"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/internal/user-service/infrastructure/oauth2/config.go",
+    "line": "197-206"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/internal/user-service/infrastructure/oauth2/config.go",
+    "line": "179-189"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/ipsec_mobile_profiles_api.go",
+    "line": "287"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/encryption_management_api.go",
+    "line": "322"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Potential hardcoded credentials",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "21"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/openvpn/certificate_authority_index.go",
+    "line": "74"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/dns/dns_manager_core.go",
+    "line": "294"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_overlay_rename.go",
+    "line": "396"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_overlay.go",
+    "line": "380"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_overlay.go",
+    "line": "374"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_overlay.go",
+    "line": "373"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/timeseries/metrics_collector.go",
+    "line": "216"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/timeseries/metrics_collector.go",
+    "line": "198"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/config_ssh.go",
+    "line": "275"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/config_ssh.go",
+    "line": "262"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/config_ssh.go",
+    "line": "252"
+  },
+  {
+    "severity": "HIGH",
+    "details": "Path traversal via taint analysis",
+    "file": "/home/privycs/projects/privycs/cmd/agent/config_ssh.go",
+    "line": "223"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/systemd/service_manager_operations.go",
+    "line": "142"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/systemd/service_manager_operations.go",
+    "line": "115"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/systemd/service_manager_operations.go",
+    "line": "88"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/systemd/service_manager_operations.go",
+    "line": "61"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/systemd/service_manager_operations.go",
+    "line": "37"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/systemd/service_manager_operations.go",
+    "line": "13"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/system/interface_manager.go",
+    "line": "385"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/system/interface_manager.go",
+    "line": "379"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/performance/sysctl_optimizer_config.go",
+    "line": "78"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/internal/vpn-service/infrastructure/performance/sysctl_optimizer_config.go",
+    "line": "67"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/wireguard_unix.go",
+    "line": "58"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/wireguard_unix.go",
+    "line": "44"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/wireguard_unix.go",
+    "line": "25"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "264"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/killswitch.go",
+    "line": "196"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/killswitch.go",
+    "line": "139"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/helpers.go",
+    "line": "13"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/wireguard_integration.go",
+    "line": "373"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/wireguard_integration.go",
+    "line": "311"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_pki_nginx.go",
+    "line": "323"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_access_nginx.go",
+    "line": "224"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_access_nginx.go",
+    "line": "223"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_access_nginx.go",
+    "line": "203"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_access_nginx.go",
+    "line": "196"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_access_nginx.go",
+    "line": "195"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_access_nginx.go",
+    "line": "188"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_access_nginx.go",
+    "line": "42-53"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/system_metrics_helpers.go",
+    "line": "29"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/system_agent_manager.go",
+    "line": "731"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/openvpn_clients_api.go",
+    "line": "29"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/gateway_backup_api.go",
+    "line": "211"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/gateway_backup_api.go",
+    "line": "181"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/firewall_service.go",
+    "line": "292"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/firewall_service.go",
+    "line": "241"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/firewall_service.go",
+    "line": "232"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/firewall_service.go",
+    "line": "223"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/firewall_service.go",
+    "line": "214"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/firewall_service.go",
+    "line": "201"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "337"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "312-314"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "304"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "253"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "231"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "220"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "210"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "202"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/disk_cleanup_service.go",
+    "line": "168"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/disk_cleanup_service.go",
+    "line": "149"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/disk_cleanup_service.go",
+    "line": "137"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/disk_cleanup_service.go",
+    "line": "126"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/direct_health_checker.go",
+    "line": "323"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/direct_health_checker.go",
+    "line": "259-260"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/direct_health_checker.go",
+    "line": "247-248"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/direct_health_checker.go",
+    "line": "230"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/db_maintenance_api.go",
+    "line": "1322-1323"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/db_maintenance_api.go",
+    "line": "789"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/db_maintenance_api.go",
+    "line": "705"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/dashboard_updates_api.go",
+    "line": "245"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_scheduler.go",
+    "line": "305"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_restore_api.go",
+    "line": "416-420"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_restore_api.go",
+    "line": "414"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_restore_api.go",
+    "line": "178-184"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "368"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "362"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "353"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "352"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "312"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "303"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "168"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "165"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "148"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "137"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "129"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_api.go",
+    "line": "435"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_api.go",
+    "line": "427"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_api.go",
+    "line": "422"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "582-586"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "523-527"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "516-520"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "473-474"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "458-460"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "432"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "352-353"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/vpn_metrics_collector.go",
+    "line": "838"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/updates_summary_collector.go",
+    "line": "158"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/shield_metrics_collector.go",
+    "line": "641"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/shield_metrics_collector.go",
+    "line": "571"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/shield_metrics_collector.go",
+    "line": "536"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/shield_metrics_collector.go",
+    "line": "382"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ns_checker_client.go",
+    "line": "60"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/latency_measurement.go",
+    "line": "157"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/latency_measurement.go",
+    "line": "46"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/wireguard/monitor_utils.go",
+    "line": "10"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/wireguard/monitor_parser.go",
+    "line": "14"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/wireguard/monitor_metrics.go",
+    "line": "516"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/wireguard/monitor_metrics.go",
+    "line": "208"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/wireguard/monitor_metrics.go",
+    "line": "204"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/wireguard/monitor_metrics.go",
+    "line": "152"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/wireguard/config_parser.go",
+    "line": "43"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/vpn/gateway_discovery.go",
+    "line": "293"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/exec_helper.go",
+    "line": "61"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/exec_helper.go",
+    "line": "55"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/exec_helper.go",
+    "line": "43"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_openvpn.go",
+    "line": "46-52"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "282"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "273"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "249"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "240"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "221"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "211"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "111-112"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "105"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "99"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_pki_nginx.go",
+    "line": "340"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "263"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/disk_cleanup_service.go",
+    "line": "214"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_scheduler.go",
+    "line": "374"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_scheduler.go",
+    "line": "262-263"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_scheduler.go",
+    "line": "175"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "94"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_service.go",
+    "line": "87"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_api.go",
+    "line": "192-193"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "445"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "416-417"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "398-400"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "389-391"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_shield_provider_link.go",
+    "line": "369-372"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/agent/suricata_reporter.go",
+    "line": "214"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/agent/suricata_reporter.go",
+    "line": "184"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Subprocess launched with a potential tainted input or cmd arguments",
+    "file": "/home/privycs/projects/privycs/cmd/agent/coredns_manager.go",
+    "line": "258"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string formatting",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/websocket_log_handler.go",
+    "line": "37-42"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string formatting",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/overlay_history_api.go",
+    "line": "241-270"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string formatting",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/openvpn_interfaces_api.go",
+    "line": "813-816"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string formatting",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/ldap_sync_service.go",
+    "line": "399-402"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string formatting",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/audit_log_api.go",
+    "line": "90-99"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_access_repository.go",
+    "line": "320"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/user_management_service_queries.go",
+    "line": "110"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/unified_vpn_repository.go",
+    "line": "636"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/unified_vpn_repository.go",
+    "line": "317"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/unified_vpn_repository.go",
+    "line": "92"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/shield_provider_link_api.go",
+    "line": "300"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/shield_provider_link_api.go",
+    "line": "219"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/service_discovery_repository.go",
+    "line": "200"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/peer_status_manager.go",
+    "line": "650"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/overlay_providers_simplified_api.go",
+    "line": "86"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/openvpn_interfaces_repository_queries.go",
+    "line": "134-135"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/openvpn_clients_repository_queries.go",
+    "line": "142-143"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/openvpn_ca_repository_queries.go",
+    "line": "141-142"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/ipsec_pki_api.go",
+    "line": "673"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/ipsec_pki_api.go",
+    "line": "521"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/ipsec_overlay_api.go",
+    "line": "902"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/ipsec_overlay_api.go",
+    "line": "679"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/ipsec_interfaces_api.go",
+    "line": "1027"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/ipsec_connections_api.go",
+    "line": "614"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/data_retention_routes.go",
+    "line": "187"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/dashboard_bandwidth_api.go",
+    "line": "44-49"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "SQL string concatenation",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/adaptive_security_metrics_repository.go",
+    "line": "131"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/update.go",
+    "line": "110"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/logger.go",
+    "line": "26"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/helpers.go",
+    "line": "40"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/daemon.go",
+    "line": "502"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/config.go",
+    "line": "36"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_access_nginx.go",
+    "line": "106"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/openvpn_clients_api.go",
+    "line": "26"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/exit_recovery_worker.go",
+    "line": "250"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/dashboard_updates_api.go",
+    "line": "232"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/connect_install_api.go",
+    "line": "125"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/connect_install_api.go",
+    "line": "62"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_restore_api.go",
+    "line": "187"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/agent_self_update_service.go",
+    "line": "104"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/agent_self_update_service.go",
+    "line": "74"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/agent_self_update_service.go",
+    "line": "71"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_ovpn_overlay_namespace.go",
+    "line": "1287"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_ovpn_overlay_namespace.go",
+    "line": "1051"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_ovpn_overlay_namespace.go",
+    "line": "693"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_ovpn_overlay_namespace.go",
+    "line": "679"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_ovpn_overlay_namespace.go",
+    "line": "450"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_ovpn_overlay_namespace.go",
+    "line": "407"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_ovpn_overlay_namespace.go",
+    "line": "344"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_overlay_rename.go",
+    "line": "379"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_overlay_rename.go",
+    "line": "339"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_overlay_rename.go",
+    "line": "330"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_pki.go",
+    "line": "343"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_pki.go",
+    "line": "293"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_pki.go",
+    "line": "229"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_pki.go",
+    "line": "221"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_pki.go",
+    "line": "113"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_pki.go",
+    "line": "105"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_client.go",
+    "line": "631"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_client.go",
+    "line": "233"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_client.go",
+    "line": "225"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn.go",
+    "line": "1201"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn.go",
+    "line": "1183"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn.go",
+    "line": "1165"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn.go",
+    "line": "1147"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/suricata_commands_helpers.go",
+    "line": "158"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/shield_metrics_collector.go",
+    "line": "346"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ovpn_overlay_state.go",
+    "line": "304"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ovpn_overlay_startup.go",
+    "line": "404"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ovpn_overlay_health_recovery.go",
+    "line": "614"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ovpn_overlay_config.go",
+    "line": "197"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/openvpn_config_monitor.go",
+    "line": "263"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/ns_checker_subprocess.go",
+    "line": "165"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/timeseries/metrics_collector.go",
+    "line": "216"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/timeseries/metrics_collector.go",
+    "line": "198"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/openvpn/service.go",
+    "line": "365"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/infrastructure/openvpn/manager.go",
+    "line": "414"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/fragmentation_monitor.go",
+    "line": "118"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Potential file inclusion via variable",
+    "file": "/home/privycs/projects/privycs/cmd/agent/agent_self_update.go",
+    "line": "67"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Marshaled struct field \"PrivateKey\" (JSON key \"private_key\") matches secret pattern",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/wireguard_keygen_api.go",
+    "line": "59-62"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Marshaled struct field \"JWTToken\" (JSON key \"connect_token\") matches secret pattern",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/state.go",
+    "line": "92"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Marshaled struct field \"JWTToken\" (JSON key \"connect_token\") matches secret pattern",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/connect_enrollment_v2_api.go",
+    "line": "248"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Marshaled struct field \"JWTToken\" (JSON key \"connect_token\") matches secret pattern",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/connect_enrollment_api.go",
+    "line": "358"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect file permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/update.go",
+    "line": "110"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect file permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/daemon.go",
+    "line": "176"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect directory permissions to be 0750 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/state.go",
+    "line": "75"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect directory permissions to be 0750 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/state.go",
+    "line": "59"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect directory permissions to be 0750 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "199"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect directory permissions to be 0750 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "154"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect directory permissions to be 0750 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "153"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect directory permissions to be 0750 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "152"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect directory permissions to be 0750 or less",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/web_pki_nginx.go",
+    "line": "321"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect directory permissions to be 0750 or less",
+    "file": "/home/privycs/projects/privycs/cmd/agent/websocket_agent_openvpn_client.go",
+    "line": "300"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect directory permissions to be 0750 or less",
+    "file": "/home/privycs/projects/privycs/cmd/agent/coredns_manager.go",
+    "line": "183"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/service_daemon_unix.go",
+    "line": "184"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/service_daemon_unix.go",
+    "line": "130"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/service.go",
+    "line": "74"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "200"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "160"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/privycs-connect/protocol_ipsec.go",
+    "line": "157"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/backup_mount_api.go",
+    "line": "489"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/agent/coredns_corefile_generator.go",
+    "line": "563"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/agent/coredns_corefile_generator.go",
+    "line": "387"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/agent/agent_self_update.go",
+    "line": "138"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Expect WriteFile permissions to be 0600 or less",
+    "file": "/home/privycs/projects/privycs/cmd/agent/agent_self_update.go",
+    "line": "118"
+  },
+  {
+    "severity": "MEDIUM",
+    "details": "Blocklisted import crypto/sha1: weak cryptographic primitive",
+    "file": "/home/privycs/projects/privycs/cmd/gateway/nat_traversal_credential_service.go",
+    "line": "7"
+  }
+]

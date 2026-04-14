@@ -4,7 +4,22 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.102 (2026-04-14) -- Current Release
+## v0.8.1.106 (2026-04-14) -- Current Release
+
+### Feature: WireGuard Excluded Networks (CIDR Subtraction)
+- New "Excluded Networks" feature for WireGuard peers allows excluding specific networks from the VPN tunnel. When a full-tunnel peer has excluded networks configured, the system auto-calculates AllowedIPs by subtracting the excluded CIDRs from `0.0.0.0/0` and `::/0` using binary CIDR arithmetic. Traffic to excluded networks uses the client's local gateway instead of the VPN.
+- Shared CIDR utility (`cidr_utils.go`): `subtractCIDRShared()`, `splitCIDRInHalfShared()`, `subtractMultipleCIDRs()`, and `calculateExcludedAllowedIPs()` -- extracted from IPSec mobile profiles and extended with IPv6 support. Both IPv4 and IPv6 exclusions handled correctly.
+- Config generator (`wireguard_client_config.go`): queries `peer_bypass_networks` table with `network_type = 'excluded'` for the peer. Only applies when AllowedIPs would be `0.0.0.0/0, ::/0` (full tunnel). Split tunnel peers are unaffected.
+- Peer edit modal (`WireGuardPeerEditModal.vue`): ExcludedNetworkSelector component shown when tunnel mode is "Full Tunnel" for all interface roles (server, standard, routing, overlay_clients). Loads existing excluded networks on open, saves via diff-based add/delete on submit.
+- Add Extended Peer modal (`AddExtendedPeerModal.vue`): ExcludedNetworkSelector added, visible for full tunnel mode. Excluded networks saved after peer creation via API. Template application loads excluded_networks from template.
+- Add From Template modal (`AddFromTemplatePeerModal.vue`): applies excluded_networks from template after peer creation.
+- Template editor (`AddSimpleTemplateModal.vue`): ExcludedNetworkSelector in template creation form, included in save payload.
+- Backend templates: new `excluded_networks TEXT[]` column on `peer_templates` table (migration 126). `PeerTemplate` entity and `CreateTemplate`/`UpdateTemplate` use cases updated. All template SQL queries (INSERT, SELECT, UPDATE) include excluded_networks.
+- Reuses existing infrastructure: `peer_bypass_networks` table with `network_type = 'excluded'`, `overlayClientRoutingApi.js` excluded network CRUD functions, `ExcludedNetworkSelector.vue` component. Zero new API endpoints needed.
+
+---
+
+## v0.8.1.102 (2026-04-14)
 
 ### Feature: Connect on Demand (Desktop + Android)
 - Replaced the simple "Auto-connect on start" toggle with a network-aware Connect on Demand system. VPN connects and disconnects automatically based on network conditions with granular control over when the tunnel should be active.

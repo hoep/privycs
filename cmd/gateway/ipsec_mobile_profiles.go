@@ -1828,66 +1828,15 @@ func computeAllowedIPsFromBypass(bypassNetworks []string) string {
 }
 
 // subtractCIDR returns the parts of 'parent' that don't overlap with 'exclude'.
-// Uses binary CIDR splitting: recursively halves the parent until the exclusion
-// is isolated, keeping the non-overlapping halves.
+// Delegates to the shared implementation in cidr_utils.go.
 func subtractCIDR(parent, exclude *net.IPNet) []*net.IPNet {
-	pOnes, _ := parent.Mask.Size()
-	eOnes, _ := exclude.Mask.Size()
-
-	// If exclude is broader than or equal to parent and contains parent's base IP,
-	// the exclusion covers the entire parent range -- discard parent.
-	if eOnes <= pOnes && exclude.Contains(parent.IP) {
-		return nil
-	}
-
-	// If parent doesn't contain exclude's base IP, no overlap -- keep parent.
-	if !parent.Contains(exclude.IP) {
-		return []*net.IPNet{parent}
-	}
-
-	// Exclude is within parent (more specific). Split parent in half and recurse.
-	if pOnes >= 32 {
-		// Can't split a /32 further
-		return nil
-	}
-
-	left, right := splitCIDRInHalf(parent)
-
-	if left.Contains(exclude.IP) {
-		// Exclusion falls in the left half: recurse on left, keep right intact
-		result := subtractCIDR(left, exclude)
-		result = append(result, right)
-		return result
-	}
-	// Exclusion falls in the right half: keep left intact, recurse on right
-	result := []*net.IPNet{left}
-	result = append(result, subtractCIDR(right, exclude)...)
-	return result
+	return subtractCIDRShared(parent, exclude)
 }
 
 // splitCIDRInHalf splits a CIDR range into two equal halves by adding one bit
-// to the prefix length.
-// Example: 10.0.0.0/8 -> (10.0.0.0/9, 10.128.0.0/9)
+// to the prefix length. Delegates to the shared implementation in cidr_utils.go.
 func splitCIDRInHalf(cidr *net.IPNet) (*net.IPNet, *net.IPNet) {
-	ip4 := cidr.IP.To4()
-	ones, bits := cidr.Mask.Size()
-	newOnes := ones + 1
-	newMask := net.CIDRMask(newOnes, bits)
-
-	// Left half: same base IP with tighter mask
-	leftIP := make(net.IP, 4)
-	copy(leftIP, ip4)
-	left := &net.IPNet{IP: leftIP, Mask: newMask}
-
-	// Right half: set the bit at position 'ones' (the new discriminating bit)
-	rightIP := make(net.IP, 4)
-	copy(rightIP, ip4)
-	byteIdx := ones / 8
-	bitIdx := uint(7 - (ones % 8))
-	rightIP[byteIdx] |= 1 << bitIdx
-	right := &net.IPNet{IP: rightIP, Mask: newMask}
-
-	return left, right
+	return splitCIDRInHalfShared(cidr)
 }
 
 // ============================================================================

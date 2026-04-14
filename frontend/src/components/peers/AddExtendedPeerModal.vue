@@ -510,6 +510,12 @@
                     v-model="formData.bypass_networks"
                   />
 
+                  <!-- Excluded Networks (for full tunnel, non-overlay_providers interfaces) -->
+                  <ExcludedNetworkSelector
+                    v-if="formData.tunnel_type === 'full' && !isOverlayProviderInterface"
+                    v-model="formData.excluded_networks"
+                  />
+
                   <!-- Error Message -->
                   <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
                     <div class="flex">
@@ -564,9 +570,10 @@ import { Cog6ToothIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, Exclama
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import { apiRequest } from '@/config/api.js'
-import { addPeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
+import { addPeerBypassNetwork, addPeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
 import { listPeerTemplates } from '@/services/peerTemplatesApi.js'
 
 interface WireguardInterface {
@@ -593,6 +600,8 @@ interface PeerTemplate {
   peer_networks?: string[]
   allowed_ips?: string[]
   persistent_keepalive?: number
+  bypass_networks?: string[]
+  excluded_networks?: string[]
 }
 
 const props = defineProps<{
@@ -628,6 +637,7 @@ const formData = ref({
   server_networks: '',
   peer_networks: '',
   bypass_networks: '',
+  excluded_networks: '',
   // VPN Exit Point fields (overlay_providers)
   provider_country_code: '',
   provider_city: '',
@@ -809,6 +819,7 @@ const resetForm = () => {
     server_networks: '',
     peer_networks: '',
     bypass_networks: '',
+    excluded_networks: '',
     expires_in_hours: 0,
     provider_country_code: '',
     provider_city: '',
@@ -853,6 +864,7 @@ const applyTemplate = (template: PeerTemplate) => {
   if (template.server_networks?.length) formData.value.server_networks = template.server_networks.join(', ')
   if (template.peer_networks?.length) formData.value.peer_networks = template.peer_networks.join(', ')
   if (template.bypass_networks?.length) formData.value.bypass_networks = template.bypass_networks.join(', ')
+  if (template.excluded_networks?.length) formData.value.excluded_networks = template.excluded_networks.join(', ')
   if (template.persistent_keepalive) formData.value.persistent_keepalive = template.persistent_keepalive
 }
 
@@ -1052,14 +1064,14 @@ const savePeer = async () => {
     )
 
     if (response.ok) {
+      const createdPeer = await response.json()
+      const peerId = createdPeer?.id || createdPeer?.peer_id
+
       if (isOverlayClientInterface.value && formData.value.bypass_networks) {
         const bypassNetworks = formData.value.bypass_networks
           .split(',')
           .map((n: string) => n.trim())
           .filter((n: string) => n)
-
-        const createdPeer = await response.json()
-        const peerId = createdPeer?.id || createdPeer?.peer_id
 
         if (peerId && bypassNetworks.length > 0) {
           for (const network of bypassNetworks) {
@@ -1071,6 +1083,22 @@ const savePeer = async () => {
           }
         }
       }
+
+      if (formData.value.excluded_networks && peerId) {
+        const excludedNetworks = formData.value.excluded_networks
+          .split(',')
+          .map((n: string) => n.trim())
+          .filter((n: string) => n)
+
+        for (const network of excludedNetworks) {
+          try {
+            await addPeerExcludedNetwork(peerId, network)
+          } catch (error) {
+            console.error('Failed to add excluded network:', network, error)
+          }
+        }
+      }
+
       emit('created')
     } else {
       const errorData = await response.json()

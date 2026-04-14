@@ -283,6 +283,38 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
+	// Query excluded networks from peer_bypass_networks table (network_type = 'excluded')
+	// These apply to ALL WireGuard peer types when in full tunnel mode.
+	// Excluded networks are subtracted from 0.0.0.0/0,::/0 via CIDR subtraction
+	// to produce precise AllowedIPs that exclude specific networks from the tunnel.
+	if config.AllowedIPs == "0.0.0.0/0, ::/0" {
+		excludedRows, err := db.QueryContext(ctx, `
+			SELECT network::text
+			FROM peer_bypass_networks
+			WHERE peer_id = $1 AND network_type = 'excluded' AND enabled = true
+			ORDER BY network ASC
+		`, peerIDStr)
+		if err != nil {
+			logger.Error("Failed to query excluded networks for peer %s: %v", peerIDStr, err)
+		} else {
+			defer excludedRows.Close()
+			var excludedCIDRs []string
+			for excludedRows.Next() {
+				var network string
+				if err := excludedRows.Scan(&network); err != nil {
+					logger.Error("Failed to scan excluded network: %v", err)
+					continue
+				}
+				excludedCIDRs = append(excludedCIDRs, network)
+			}
+			if len(excludedCIDRs) > 0 {
+				config.AllowedIPs = calculateExcludedAllowedIPs(excludedCIDRs)
+				logger.Info("[ClientConfig] Excluded %d networks from full tunnel AllowedIPs for peer %s: %s",
+					len(excludedCIDRs), config.PeerName, strings.Join(excludedCIDRs, ", "))
+			}
+		}
+	}
+
 	// Determine server endpoint based on agent configuration
 	serverEndpoint := determineEndpoint(publicFQDN, publicIPv4, publicIPv6, endpointPreference)
 	if serverEndpoint == "" {

@@ -201,6 +201,12 @@
                     <p class="mt-1 text-xs text-text-tertiary">Networks accessible through this VPN tunnel</p>
                   </div>
 
+                  <!-- Excluded Networks (for full tunnel, non-overlay_providers) -->
+                  <ExcludedNetworkSelector
+                    v-if="formData.tunnel_type === 'full' && !isOverlayProviderInterface"
+                    v-model="formData.excluded_networks"
+                  />
+
                   <!-- Keepalive -->
                   <div>
                     <label class="block text-sm font-medium text-text">
@@ -278,6 +284,7 @@ import { getInterfaces } from '@/services/interfacesApi'
 import { createPeerTemplate } from '@/services/peerTemplatesApi'
 import { useToast } from '@/composables/useToast'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 
 interface WireguardInterface {
   id: number
@@ -310,7 +317,8 @@ const formData = ref({
   tunnel_type: 'full',
   allowed_ips_pattern: '',
   server_networks: '',
-  persistent_keepalive: 25
+  persistent_keepalive: 25,
+  excluded_networks: ''
 })
 
 // Computed
@@ -318,6 +326,12 @@ const selectedInterfaceName = computed(() => {
   if (!formData.value.interface_id) return ''
   const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
   return iface?.interface_name || ''
+})
+
+const isOverlayProviderInterface = computed(() => {
+  if (!formData.value.interface_id) return false
+  const iface = interfaces.value.find(i => i.id === formData.value.interface_id)
+  return iface?.interface_role === 'overlay_providers'
 })
 
 const keepaliveDescription = computed(() => {
@@ -349,7 +363,8 @@ const resetForm = () => {
     tunnel_type: 'full',
     allowed_ips_pattern: '',
     server_networks: '',
-    persistent_keepalive: 25
+    persistent_keepalive: 25,
+    excluded_networks: ''
   }
   formError.value = ''
 }
@@ -410,6 +425,9 @@ const saveTemplate = async () => {
       serverNetworksArray = parseNetworks(formData.value.allowed_ips_pattern)
     }
 
+    // Parse excluded networks
+    const excludedNetworksArray = parseNetworks(formData.value.excluded_networks)
+
     const templateData = {
       template_name: formData.value.template_name,
       description: formData.value.description || '',
@@ -417,7 +435,8 @@ const saveTemplate = async () => {
       tunnel_type: formData.value.tunnel_type,
       server_networks: serverNetworksArray,
       peer_networks: [] as string[],
-      persistent_keepalive: formData.value.persistent_keepalive
+      persistent_keepalive: formData.value.persistent_keepalive,
+      excluded_networks: excludedNetworksArray
     }
 
     const result = await createPeerTemplate(templateData)

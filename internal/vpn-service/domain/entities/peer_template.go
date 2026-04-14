@@ -36,6 +36,7 @@ type PeerTemplate struct {
 
 	// Overlay Client specific fields (only used when interface_role = 'overlay_clients')
 	BypassNetworks     []string `json:"bypass_networks,omitempty"`      // Networks that bypass VPN exit routing
+	ExcludedNetworks   []string `json:"excluded_networks,omitempty"`    // Networks routed via client local gateway, bypassing VPN tunnel entirely
 	RoutingPolicy      string   `json:"routing_policy,omitempty"`       // manual, geo, lowest_latency, round_robin
 	RoundRobinRegion   string   `json:"round_robin_region,omitempty"`   // europe, americas, asia, oceania, africa, all
 	RoundRobinInterval int      `json:"round_robin_interval,omitempty"` // Rotation interval in seconds (60-86400)
@@ -259,6 +260,8 @@ func (pt *PeerTemplate) Clone() *PeerTemplate {
 	copy(clone.PeerNetworks, pt.PeerNetworks)
 	clone.BypassNetworks = make([]string, len(pt.BypassNetworks))
 	copy(clone.BypassNetworks, pt.BypassNetworks)
+	clone.ExcludedNetworks = make([]string, len(pt.ExcludedNetworks))
+	copy(clone.ExcludedNetworks, pt.ExcludedNetworks)
 	return &clone
 }
 
@@ -306,6 +309,16 @@ func ValidateRoundRobinInterval(interval int) error {
 	if interval < 60 || interval > 86400 {
 		return fmt.Errorf("round robin interval must be between 60 and 86400 seconds, got %d", interval)
 	}
+	return nil
+}
+
+// SetExcludedNetworks sets the excluded networks with validation
+func (pt *PeerTemplate) SetExcludedNetworks(networks []string) error {
+	if err := ValidateNetworks(networks); err != nil {
+		return err
+	}
+	pt.ExcludedNetworks = networks
+	pt.UpdatedAt = time.Now().UTC()
 	return nil
 }
 

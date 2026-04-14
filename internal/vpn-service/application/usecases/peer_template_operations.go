@@ -36,6 +36,7 @@ type CreateTemplateRequest struct {
 
 	// Overlay Client specific fields
 	BypassNetworks     []string `json:"bypass_networks,omitempty"`
+	ExcludedNetworks   []string `json:"excluded_networks,omitempty"`
 	RoutingPolicy      string   `json:"routing_policy,omitempty"`
 	RoundRobinRegion   string   `json:"round_robin_region,omitempty"`
 	RoundRobinInterval int      `json:"round_robin_interval,omitempty"`
@@ -53,6 +54,7 @@ type UpdateTemplateRequest struct {
 
 	// Overlay Client specific fields
 	BypassNetworks     []string `json:"bypass_networks,omitempty"`
+	ExcludedNetworks   []string `json:"excluded_networks,omitempty"`
 	RoutingPolicy      *string  `json:"routing_policy,omitempty"`
 	RoundRobinRegion   *string  `json:"round_robin_region,omitempty"`
 	RoundRobinInterval *int     `json:"round_robin_interval,omitempty"`
@@ -101,6 +103,12 @@ func (uc *PeerTemplateOperationsUseCase) CreateTemplate(ctx context.Context, req
 		}
 	}
 
+	if len(req.ExcludedNetworks) > 0 {
+		if err := template.SetExcludedNetworks(req.ExcludedNetworks); err != nil {
+			return nil, err
+		}
+	}
+
 	if req.RoutingPolicy != "" {
 		if err := template.SetRoutingPolicy(req.RoutingPolicy); err != nil {
 			return nil, err
@@ -131,12 +139,13 @@ func (uc *PeerTemplateOperationsUseCase) CreateTemplate(ctx context.Context, req
 			description,
 			created_by,
 			bypass_networks,
+			excluded_networks,
 			routing_policy,
 			round_robin_region,
 			round_robin_interval,
 			created_at,
 			updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		RETURNING id, created_at, updated_at
 	`
 
@@ -165,6 +174,7 @@ func (uc *PeerTemplateOperationsUseCase) CreateTemplate(ctx context.Context, req
 		template.Description,
 		template.CreatedBy,
 		pq.Array(template.BypassNetworks),
+		pq.Array(template.ExcludedNetworks),
 		routingPolicy,
 		roundRobinRegion,
 		roundRobinInterval,
@@ -196,6 +206,7 @@ func (uc *PeerTemplateOperationsUseCase) GetTemplate(ctx context.Context, id int
 			pt.description,
 			pt.created_by,
 			pt.bypass_networks,
+			pt.excluded_networks,
 			pt.routing_policy,
 			pt.round_robin_region,
 			pt.round_robin_interval,
@@ -210,6 +221,7 @@ func (uc *PeerTemplateOperationsUseCase) GetTemplate(ctx context.Context, id int
 	var serverNetworks pq.StringArray
 	var peerNetworks pq.StringArray
 	var bypassNetworks pq.StringArray
+	var excludedNetworks pq.StringArray
 	var interfaceRole, routingPolicy, roundRobinRegion sql.NullString
 	var roundRobinInterval sql.NullInt64
 
@@ -227,6 +239,7 @@ func (uc *PeerTemplateOperationsUseCase) GetTemplate(ctx context.Context, id int
 		&template.Description,
 		&template.CreatedBy,
 		&bypassNetworks,
+		&excludedNetworks,
 		&routingPolicy,
 		&roundRobinRegion,
 		&roundRobinInterval,
@@ -244,6 +257,7 @@ func (uc *PeerTemplateOperationsUseCase) GetTemplate(ctx context.Context, id int
 	template.ServerNetworks = serverNetworks
 	template.PeerNetworks = peerNetworks
 	template.BypassNetworks = bypassNetworks
+	template.ExcludedNetworks = excludedNetworks
 	if interfaceRole.Valid {
 		template.InterfaceRole = interfaceRole.String
 	}
@@ -277,6 +291,7 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplates(ctx context.Context) ([]*
 			pt.description,
 			pt.created_by,
 			pt.bypass_networks,
+			pt.excluded_networks,
 			pt.routing_policy,
 			pt.round_robin_region,
 			pt.round_robin_interval,
@@ -300,6 +315,7 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplates(ctx context.Context) ([]*
 		var serverNetworks pq.StringArray
 		var peerNetworks pq.StringArray
 		var bypassNetworks pq.StringArray
+		var excludedNetworks pq.StringArray
 		var interfaceRole, routingPolicy, roundRobinRegion sql.NullString
 		var roundRobinInterval sql.NullInt64
 
@@ -317,6 +333,7 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplates(ctx context.Context) ([]*
 			&template.Description,
 			&template.CreatedBy,
 			&bypassNetworks,
+			&excludedNetworks,
 			&routingPolicy,
 			&roundRobinRegion,
 			&roundRobinInterval,
@@ -330,6 +347,7 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplates(ctx context.Context) ([]*
 		template.ServerNetworks = serverNetworks
 		template.PeerNetworks = peerNetworks
 		template.BypassNetworks = bypassNetworks
+		template.ExcludedNetworks = excludedNetworks
 		if interfaceRole.Valid {
 			template.InterfaceRole = interfaceRole.String
 		}
@@ -366,6 +384,7 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplatesByInterface(ctx context.Co
 			pt.description,
 			pt.created_by,
 			pt.bypass_networks,
+			pt.excluded_networks,
 			pt.routing_policy,
 			pt.round_robin_region,
 			pt.round_robin_interval,
@@ -390,6 +409,7 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplatesByInterface(ctx context.Co
 		var serverNetworks pq.StringArray
 		var peerNetworks pq.StringArray
 		var bypassNetworks pq.StringArray
+		var excludedNetworks pq.StringArray
 		var interfaceRole, routingPolicy, roundRobinRegion sql.NullString
 		var roundRobinInterval sql.NullInt64
 
@@ -407,6 +427,7 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplatesByInterface(ctx context.Co
 			&template.Description,
 			&template.CreatedBy,
 			&bypassNetworks,
+			&excludedNetworks,
 			&routingPolicy,
 			&roundRobinRegion,
 			&roundRobinInterval,
@@ -420,6 +441,7 @@ func (uc *PeerTemplateOperationsUseCase) ListTemplatesByInterface(ctx context.Co
 		template.ServerNetworks = serverNetworks
 		template.PeerNetworks = peerNetworks
 		template.BypassNetworks = bypassNetworks
+		template.ExcludedNetworks = excludedNetworks
 		if interfaceRole.Valid {
 			template.InterfaceRole = interfaceRole.String
 		}
@@ -493,6 +515,12 @@ func (uc *PeerTemplateOperationsUseCase) UpdateTemplate(ctx context.Context, id 
 		}
 	}
 
+	if req.ExcludedNetworks != nil {
+		if err := existing.SetExcludedNetworks(req.ExcludedNetworks); err != nil {
+			return nil, err
+		}
+	}
+
 	if req.RoutingPolicy != nil {
 		if err := existing.SetRoutingPolicy(*req.RoutingPolicy); err != nil {
 			return nil, err
@@ -545,11 +573,12 @@ func (uc *PeerTemplateOperationsUseCase) UpdateTemplate(ctx context.Context, id 
 			peer_type = $6,
 			description = $7,
 			bypass_networks = $8,
-			routing_policy = $9,
-			round_robin_region = $10,
-			round_robin_interval = $11,
-			updated_at = $12
-		WHERE id = $13
+			excluded_networks = $9,
+			routing_policy = $10,
+			round_robin_region = $11,
+			round_robin_interval = $12,
+			updated_at = $13
+		WHERE id = $14
 		RETURNING updated_at
 	`
 
@@ -564,6 +593,7 @@ func (uc *PeerTemplateOperationsUseCase) UpdateTemplate(ctx context.Context, id 
 		existing.PeerType,
 		existing.Description,
 		pq.Array(existing.BypassNetworks),
+		pq.Array(existing.ExcludedNetworks),
 		routingPolicy,
 		roundRobinRegion,
 		roundRobinInterval,

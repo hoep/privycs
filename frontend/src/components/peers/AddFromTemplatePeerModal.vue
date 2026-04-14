@@ -291,7 +291,7 @@ import { XMarkIcon, ChevronDownIcon, ChevronRightIcon, DocumentDuplicateIcon, Cl
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import { listPeerTemplates } from '@/services/peerTemplatesApi'
-import { addPeerBypassNetwork } from '@/services/overlayClientRoutingApi.js'
+import { addPeerBypassNetwork, addPeerExcludedNetwork } from '@/services/overlayClientRoutingApi.js'
 
 const props = defineProps({
   open: {
@@ -489,6 +489,18 @@ const createPeer = async () => {
             await addPeerBypassNetwork(peerId, network)
           } catch (err) {
             console.error('Failed to add bypass network:', network, err)
+          }
+        }
+      }
+
+      // Save excluded networks from template
+      const excludedNets = selectedTemplate.value.excluded_networks || []
+      if (peerId && excludedNets.length > 0) {
+        for (const network of excludedNets) {
+          try {
+            await addPeerExcludedNetwork(peerId, network)
+          } catch (err) {
+            console.error('Failed to add excluded network:', network, err)
           }
         }
       }

@@ -283,6 +283,15 @@
             v-model="formData.bypass_networks"
           />
 
+          <!-- Excluded Networks (for full tunnel peers - all interface types) -->
+          <!-- Excluded networks are subtracted from 0.0.0.0/0 via CIDR calculation -->
+          <ExcludedNetworkSelector
+            v-if="formData.tunnel_type === 'full' && !isProviderInterface"
+            v-model="formData.excluded_networks"
+            label="Excluded Networks"
+            helpText="Networks excluded from the VPN tunnel via CIDR subtraction. Traffic for these networks uses the client's local gateway instead of the VPN. Only applies to full tunnel mode."
+          />
+
           <!-- Endpoint (for provider interfaces) -->
           <div v-if="isProviderInterface">
             <label class="block text-sm font-medium text-text mb-1.5">Endpoint</label>
@@ -356,10 +365,11 @@ import {
 } from '@heroicons/vue/24/outline'
 import { CheckIcon } from '@heroicons/vue/20/solid'
 import { apiRequest } from '@/config/api'
-import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork } from '@/services/overlayClientRoutingApi'
+import { listPeerBypassNetworks, addPeerBypassNetwork, deletePeerBypassNetwork, listPeerExcludedNetworks, addPeerExcludedNetwork, deletePeerExcludedNetwork } from '@/services/overlayClientRoutingApi'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps({
@@ -403,7 +413,8 @@ const formData = ref({
   allowed_ips: '',
   endpoint: '',
   persistent_keepalive: 25,
-  bypass_networks: ''
+  bypass_networks: '',
+  excluded_networks: ''
 })
 
 // Computed: Interface role checks
@@ -551,6 +562,18 @@ watch(() => props.open, async (isOpen) => {
           console.warn('Failed to load bypass networks:', err)
         }
       }
+
+      // Load excluded networks for full tunnel peers (all interface types)
+      if (formData.value.tunnel_type === 'full') {
+        try {
+          const excludedData = await listPeerExcludedNetworks(props.peer.id)
+          if (excludedData && excludedData.networks && excludedData.networks.length > 0) {
+            formData.value.excluded_networks = excludedData.networks.map(n => n.network).join(', ')
+          }
+        } catch (err) {
+          console.warn('Failed to load excluded networks:', err)
+        }
+      }
     } catch (err) {
       console.error('Failed to load data:', err)
       formError.value = 'Failed to load peer data'
@@ -674,6 +697,29 @@ const handleSubmit = async () => {
       for (const network of newNetworks) {
         if (!currentNetworks.includes(network)) {
           await addPeerBypassNetwork(props.peer.id, network)
+        }
+      }
+    }
+
+    // Handle excluded networks for full tunnel peers (all interface types)
+    if (formData.value.tunnel_type === 'full') {
+      const currentExcluded = await listPeerExcludedNetworks(props.peer.id)
+      const currentExclNetworks = (currentExcluded?.networks || []).map(n => n.network)
+      const newExclNetworks = formData.value.excluded_networks
+        ? formData.value.excluded_networks.split(',').map(n => n.trim()).filter(n => n)
+        : []
+
+      // Delete removed excluded networks
+      for (const network of currentExclNetworks) {
+        if (!newExclNetworks.includes(network)) {
+          await deletePeerExcludedNetwork(props.peer.id, network)
+        }
+      }
+
+      // Add new excluded networks
+      for (const network of newExclNetworks) {
+        if (!currentExclNetworks.includes(network)) {
+          await addPeerExcludedNetwork(props.peer.id, network)
         }
       }
     }
