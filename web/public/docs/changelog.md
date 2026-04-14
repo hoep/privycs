@@ -4,7 +4,28 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.106 (2026-04-14) -- Current Release
+## v0.8.1.107 (2026-04-14) -- Current Release
+
+### Fix: Internet Access for Non-Overlay VPN Clients (WireGuard, OpenVPN, IPSec)
+- Fixed internet connectivity for non-overlay (non-shielded) VPN clients across all three protocols. Clients could connect to the VPN and reach internal networks, but internet-bound traffic was blocked. Shielded/overlay clients were unaffected.
+- Root cause: the network access control firewall chain blocked traffic to destinations not in the access control matrix. Overlay clients had a bypass rule for their exit tunnel, but non-overlay clients had no equivalent rule for direct internet routing.
+- Agent now automatically ensures FORWARD ACCEPT and MASQUERADE rules for all VPN subnets on every network access sync. Covers WireGuard interfaces (wg*), OpenVPN interfaces (tun*), and IPSec pools (detected via strongSwan pool configuration). Rules are idempotent and added before the access control chain.
+- IPv6 dual-stack: FORWARD and MASQUERADE rules are applied for both IPv4 and IPv6 VPN subnets.
+- IPv6 MASQUERADE in the WireGuard config generator is now always active when an IPv6 address is configured (previously behind an optional flag).
+
+### Fix: OpenVPN Interface Port Conflict
+- Fixed OpenVPN interface ovnMobile1 that failed to start due to a port conflict. Two interfaces were configured on the same listen port and management port. The overlay provider interface (virtual, no physical process needed) was disabled, freeing the ports for the actual server interface.
+- Added cross-protocol port validation when creating new VPN interfaces. The system now checks WireGuard, OpenVPN, and IPSec port tables on the same agent before allowing interface creation, preventing future port collisions.
+
+### Fix: OpenVPN Client Certificate Key Usage
+- Regenerated OpenVPN client certificates with proper X.509 Key Usage and Extended Key Usage extensions required by OpenVPN 2.7+. New certificates include `keyUsage = digitalSignature` and `extendedKeyUsage = clientAuth`. Clients must download a new profile after regeneration.
+
+### Fix: IPSec Mobile Interface Configuration
+- Configured the IPSec mobile interface (ipsMobile1) with a virtual IP pool (10.100.125.0/24), DNS servers, and proper traffic selectors. Previously the interface had no pool configured, preventing clients from obtaining a virtual IP.
+
+---
+
+## v0.8.1.106 (2026-04-14)
 
 ### Blog: Five Types of VPN Networks
 - New blog post explaining the five VPN network routing concepts: Server Networks (AllowedIPs / split tunnel), Peer Networks (site-to-site routing), Exit Networks (overlay privacy providers), Bypass Networks (server-side exit skip), and Excluded Networks (client-side CIDR subtraction). Includes practical enterprise examples, security comparison table, and Mermaid diagrams with Privycs color scheme.

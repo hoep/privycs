@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -99,6 +100,12 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 	// Step 1: Ensure chain exists and is in FORWARD (both IPv4 and IPv6)
 	w.ensureAccessChain()
 
+	// Step 1b: Ensure FORWARD ACCEPT + MASQUERADE for all VPN subnets.
+	// Non-overlay clients need explicit FORWARD rules before PRIVYCS-ACCESS
+	// and MASQUERADE for internet access. Overlay clients get this through
+	// the overlay routing system, but server/standard interfaces do not.
+	w.ensureVPNSubnetForwarding()
+
 	vpnSubnets4 := w.detectVPNSubnets()
 	vpnSubnets6 := w.detectVPNSubnetsIPv6()
 	mgmtIPs := w.detectManagementIPs()
@@ -162,6 +169,17 @@ func (w *WebSocketAgent) buildAccessRuleLines(rules []NetworkAccessRuleAgent, vp
 	if w.hasOverlayVethInterfaces() {
 		ruleLines = append(ruleLines,
 			fmt.Sprintf("-A %s -o v0-+ -j ACCEPT", privycsAccessChain))
+	}
+
+	// Allow internet exit for non-shielded clients: packets forwarded to the
+	// external interface (eth0/ens+) must pass through. Access control governs
+	// internal network access only, not general internet routing.
+	// Without this, the per-client DROP blocks all internet traffic for
+	// non-overlay clients on wgMobile/server/standard interfaces.
+	extIface := detectExternalInterface()
+	if extIface != "" {
+		ruleLines = append(ruleLines,
+			fmt.Sprintf("-A %s -o %s -j ACCEPT", privycsAccessChain, extIface))
 	}
 
 	// Per-client rules
@@ -384,6 +402,190 @@ func (w *WebSocketAgent) detectManagementIPv6s() []string {
 	}
 
 	return ips
+}
+
+// ensureVPNSubnetForwarding adds FORWARD ACCEPT and MASQUERADE rules for all
+// VPN subnets (wg*, tun*, xfrm*) that don't already have them. This ensures
+// non-overlay VPN clients can reach the internet. Overlay clients get these
+// rules from the overlay routing system; non-overlay interfaces need them here.
+// Rules are idempotent: -C checks existence before -I inserts.
+func (w *WebSocketAgent) ensureVPNSubnetForwarding() {
+	extIface := detectExternalInterface()
+	if extIface == "" {
+		extIface = "eth0"
+	}
+
+	// Get all VPN interface addresses (IPv4)
+	addrCmd := execCommand("ip", "-4", "-o", "addr", "show")
+	output, err := addrCmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		ifName := strings.TrimRight(fields[1], ":")
+		// Only VPN interfaces (wg*, tun*) -- skip eth*, lo, veth*, v0-*, v1-*
+		if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "tun") {
+			continue
+		}
+		// Skip overlay provider veth interfaces
+		if strings.HasPrefix(ifName, "v0-") || strings.HasPrefix(ifName, "v1-") {
+			continue
+		}
+
+		cidr := fields[3] // e.g., 10.100.110.254/24
+		parts := strings.Split(cidr, "/")
+		if len(parts) != 2 {
+			continue
+		}
+
+		// Normalize host address to network address (10.100.110.254/24 -> 10.100.110.0/24)
+		_, ipNet, err := net.ParseCIDR(cidr)
+		if err != nil {
+			continue
+		}
+		subnet := ipNet.String() // Proper network CIDR
+
+		// Ensure FORWARD ACCEPT for this VPN subnet (before PRIVYCS-ACCESS)
+		checkCmd := execCommand("iptables", "-C", "FORWARD", "-s", subnet, "-o", extIface, "-j", "ACCEPT")
+		if checkCmd.Run() != nil {
+			insertCmd := execCommand("iptables", "-I", "FORWARD", "1", "-s", subnet, "-o", extIface, "-j", "ACCEPT")
+			if out, err := insertCmd.CombinedOutput(); err != nil {
+				logger.Error("Failed to add FORWARD ACCEPT for %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
+			} else {
+				logger.Info("Added FORWARD ACCEPT for VPN subnet %s -> %s", subnet, extIface)
+			}
+		}
+
+		// Ensure MASQUERADE for this VPN subnet
+		checkNat := execCommand("iptables", "-t", "nat", "-C", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
+		if checkNat.Run() != nil {
+			insertNat := execCommand("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
+			if out, err := insertNat.CombinedOutput(); err != nil {
+				logger.Error("Failed to add MASQUERADE for %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
+			} else {
+				logger.Info("Added MASQUERADE for VPN subnet %s -> %s", subnet, extIface)
+			}
+		}
+	}
+
+	// Same for IPv6
+	addr6Cmd := execCommand("ip", "-6", "-o", "addr", "show", "scope", "global")
+	output6, err := addr6Cmd.Output()
+	if err != nil {
+		return
+	}
+
+	for _, line := range strings.Split(strings.TrimSpace(string(output6)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		ifName := strings.TrimRight(fields[1], ":")
+		if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "tun") {
+			continue
+		}
+		cidr := fields[3]
+		if strings.HasPrefix(cidr, "fe80:") {
+			continue // skip link-local
+		}
+
+		// Normalize to network CIDR
+		_, ipNet6, err := net.ParseCIDR(cidr)
+		if err != nil {
+			continue
+		}
+		cidr = ipNet6.String()
+
+		// IPv6 FORWARD
+		checkCmd := execCommand("ip6tables", "-C", "FORWARD", "-s", cidr, "-o", extIface, "-j", "ACCEPT")
+		if checkCmd.Run() != nil {
+			insertCmd := execCommand("ip6tables", "-I", "FORWARD", "1", "-s", cidr, "-o", extIface, "-j", "ACCEPT")
+			insertCmd.Run()
+		}
+
+		// IPv6 MASQUERADE
+		checkNat := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING", "-s", cidr, "-o", extIface, "-j", "MASQUERADE")
+		if checkNat.Run() != nil {
+			insertNat := execCommand("ip6tables", "-t", "nat", "-A", "POSTROUTING", "-s", cidr, "-o", extIface, "-j", "MASQUERADE")
+			insertNat.Run()
+		}
+	}
+
+	// IPSec pools: strongSwan uses xfrm (no tun/wg interface), so we must
+	// detect pools from swanctl --list-pools and add FORWARD + MASQUERADE
+	w.ensureIPSecPoolForwarding(extIface)
+}
+
+// ensureIPSecPoolForwarding adds FORWARD and MASQUERADE for strongSwan IP pools.
+// IPSec uses xfrm (kernel-level) with no visible tun/wg interface.
+func (w *WebSocketAgent) ensureIPSecPoolForwarding(extIface string) {
+	cmd := execCommand("swanctl", "--list-pools", "--raw")
+	output, err := cmd.Output()
+	if err != nil {
+		return // strongSwan not installed or no pools
+	}
+
+	// Parse pool output: "ipsMobile1-pool 10.100.125.1 0 / 0 / 253"
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+
+		poolIP := fields[1] // e.g., "10.100.125.1"
+		ip := net.ParseIP(poolIP)
+		if ip == nil {
+			continue
+		}
+
+		// Determine subnet (/24 assumption for pool addresses)
+		var subnet string
+		if ip.To4() != nil {
+			// IPv4: mask to /24
+			masked := ip.Mask(net.CIDRMask(24, 32))
+			subnet = masked.String() + "/24"
+		} else {
+			// IPv6: mask to /64
+			masked := ip.Mask(net.CIDRMask(64, 128))
+			subnet = masked.String() + "/64"
+		}
+
+		iptablesCmd := "iptables"
+		if ip.To4() == nil {
+			iptablesCmd = "ip6tables"
+		}
+
+		// FORWARD ACCEPT
+		checkFwd := execCommand(iptablesCmd, "-C", "FORWARD", "-s", subnet, "-o", extIface, "-j", "ACCEPT")
+		if checkFwd.Run() != nil {
+			insertFwd := execCommand(iptablesCmd, "-I", "FORWARD", "1", "-s", subnet, "-o", extIface, "-j", "ACCEPT")
+			if out, err := insertFwd.CombinedOutput(); err != nil {
+				logger.Error("Failed to add FORWARD for IPSec pool %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
+			} else {
+				logger.Info("Added FORWARD ACCEPT for IPSec pool %s -> %s", subnet, extIface)
+			}
+		}
+
+		// MASQUERADE
+		checkNat := execCommand(iptablesCmd, "-t", "nat", "-C", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
+		if checkNat.Run() != nil {
+			insertNat := execCommand(iptablesCmd, "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
+			if out, err := insertNat.CombinedOutput(); err != nil {
+				logger.Error("Failed to add MASQUERADE for IPSec pool %s: %v (%s)", subnet, err, strings.TrimSpace(string(out)))
+			} else {
+				logger.Info("Added MASQUERADE for IPSec pool %s -> %s", subnet, extIface)
+			}
+		}
+	}
 }
 
 // hasOverlayVethInterfaces returns true if any v0-* veth interfaces exist,

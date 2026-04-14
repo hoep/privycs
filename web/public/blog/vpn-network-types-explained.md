@@ -233,25 +233,14 @@ These two concepts sound similar but have fundamentally different security prope
 A realistic enterprise setup using all five concepts:
 
 ```mermaid
-graph TD
-    subgraph "Remote Worker -- Alice's Laptop"
-        A[Alice's Laptop<br/>WireGuard Full Tunnel] -->|VPN Tunnel| B[Privycs Gateway]
-    end
-
-    subgraph "Excluded Networks<br/>NOT in tunnel"
-        A -.->|Local WiFi| E1[192.168.1.0/24<br/>Home LAN<br/>Printer, NAS]
-    end
-
-    subgraph "Exit Network"
-        B -->|Overlay Tunnel| C[AT-VIE-MV-001<br/>Mullvad Vienna]
-        C -->|Provider Exit| D[Internet<br/>youtube.com, google.com]
-    end
-
-    subgraph "Bypass Networks<br/>In tunnel, skip exit"
-        B -->|Direct Route| F1[10.10.10.0/24<br/>Office LAN]
-        B -->|Direct Route| F2[10.10.20.0/24<br/>Office Servers]
-        B -->|Direct Route| F3[10.100.10.0/24<br/>Management]
-    end
+graph LR
+    A[Alice Laptop] -->|WireGuard Tunnel| B[Privycs Gateway]
+    A -.->|Local WiFi| E1[Home LAN 192.168.1.0/24]
+    B -->|Overlay| C[Mullvad Vienna]
+    C --> D[Internet]
+    B -->|Bypass| F1[Office 10.10.10.0/24]
+    B -->|Bypass| F2[Servers 10.10.20.0/24]
+    B -->|Bypass| F3[Mgmt 10.100.10.0/24]
 
     style A fill:#00cdab,color:#fff
     style B fill:#1e293b,color:#fff
@@ -263,21 +252,22 @@ graph TD
     style F3 fill:#3b82f6,color:#fff
 ```
 
+<div style="display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 24px 0;font-size:13px">
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#00cdab;display:inline-block"></span> VPN Client</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#1e293b;display:inline-block"></span> Gateway</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#8b5cf6;display:inline-block"></span> Exit Provider</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#ef4444;display:inline-block"></span> Excluded (no tunnel)</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#3b82f6;display:inline-block"></span> Bypass (in tunnel, skip exit)</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#64748b;display:inline-block"></span> Internet</span>
+</div>
+
 ```mermaid
-graph TD
-    subgraph "Vienna Office Router"
-        R[Vienna Router<br/>WireGuard Split Tunnel] -->|VPN Tunnel| G[Privycs Gateway]
-    end
-
-    subgraph "Server Networks<br/>Reachable through VPN"
-        G -.->|AllowedIPs| S1[10.20.10.0/24<br/>Graz Branch]
-        G -.->|AllowedIPs| S2[10.30.10.0/24<br/>Milan Office]
-    end
-
-    subgraph "Peer Networks<br/>Behind this router"
-        P1[10.10.10.0/24<br/>Vienna Main LAN] -->|Routed by peer| R
-        P2[10.10.20.0/24<br/>Vienna Server LAN] -->|Routed by peer| R
-    end
+graph LR
+    P1[Vienna LAN 10.10.10.0/24] -->|Peer Networks| R[Vienna Router]
+    P2[Vienna Servers 10.10.20.0/24] -->|Peer Networks| R
+    R -->|WireGuard Tunnel| G[Privycs Gateway]
+    G -.->|Server Networks| S1[Graz 10.20.10.0/24]
+    G -.->|Server Networks| S2[Milan 10.30.10.0/24]
 
     style R fill:#00cdab,color:#fff
     style G fill:#1e293b,color:#fff
@@ -286,6 +276,13 @@ graph TD
     style P1 fill:#10b981,color:#fff
     style P2 fill:#10b981,color:#fff
 ```
+
+<div style="display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 24px 0;font-size:13px">
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#00cdab;display:inline-block"></span> Router / Client</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#1e293b;display:inline-block"></span> Gateway</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#f59e0b;display:inline-block"></span> Server Networks (AllowedIPs)</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#10b981;display:inline-block"></span> Peer Networks (behind router)</span>
+</div>
 
 ---
 

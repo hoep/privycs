@@ -181,6 +181,14 @@ func (g *Gateway) HandleCreateUnifiedInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Validate port is not already in use by another interface on the same agent
+	if req.ListenPort > 0 {
+		if err := g.validatePortAvailable(r.Context(), req.AgentID, req.Protocol, 0, req.ListenPort); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+
 	// Dispatch to protocol-specific handler
 	switch req.Protocol {
 	case "wireguard":

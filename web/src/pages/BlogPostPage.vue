@@ -2,7 +2,6 @@
 import { ref, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { marked } from 'marked'
-import mermaid from 'mermaid'
 import { blogPosts } from '../docs-blog.js'
 import { SunIcon, MoonIcon, ArrowLeftIcon, ClockIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline'
 
@@ -36,10 +35,19 @@ async function loadPost() {
     let startIdx = 0
     if (lines[0]?.startsWith('# ')) startIdx = 1
     while (startIdx < lines.length && lines[startIdx]?.trim() === '') startIdx++
-    content.value = marked.parse(lines.slice(startIdx).join('\n'))
+    // Parse markdown normally
+    let html = marked.parse(lines.slice(startIdx).join('\n'))
+    // Replace mermaid code blocks with <div class="mermaid"> for startOnLoad rendering
+    html = html.replace(/<pre><code class="language-mermaid">([\s\S]*?)<\/code><\/pre>/g, (match, encoded) => {
+      const tmp = document.createElement('textarea')
+      tmp.innerHTML = encoded
+      return `<div class="mermaid">${tmp.value}</div>`
+    })
+    content.value = html
     await nextTick()
     addCopyButtonsToBlogPost()
-    renderMermaidDiagrams()
+    // Load mermaid from CDN and render (same approach as the working test page)
+    renderMermaidViaCDN()
   } catch (e) {
     content.value = '<p>Blog post not found.</p>'
   } finally {
@@ -62,35 +70,49 @@ function copyToClipboard(text) {
   return Promise.resolve()
 }
 
-async function renderMermaidDiagrams() {
-  const article = document.querySelector('article')
-  if (!article) return
+function renderMermaidViaCDN() {
+  // Wait 500ms for Vue to fully commit v-html to the DOM
+  setTimeout(() => {
+    const els = document.querySelectorAll('.mermaid')
+    if (!els.length) return
 
-  mermaid.initialize({
-    startOnLoad: false,
-    theme: props.isDark ? 'dark' : 'default',
-    securityLevel: 'loose',
-  })
-
-  // Find code blocks with class "language-mermaid"
-  const mermaidBlocks = article.querySelectorAll('code.language-mermaid')
-  for (let i = 0; i < mermaidBlocks.length; i++) {
-    const code = mermaidBlocks[i]
-    const pre = code.parentElement
-    if (!pre || pre.tagName !== 'PRE') continue
-
-    const source = code.textContent
-    const id = `mermaid-blog-${Date.now()}-${i}`
-    try {
-      const { svg } = await mermaid.render(id, source)
-      const container = document.createElement('div')
-      container.className = 'mermaid-container mermaid-rendered my-6'
-      container.innerHTML = svg
-      pre.replaceWith(container)
-    } catch (e) {
-      console.warn('Mermaid render failed:', e)
+    const isDark = document.documentElement.classList.contains('dark')
+    function doRender() {
+      window.mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'loose',
+        theme: 'base',
+        themeVariables: {
+          primaryColor: isDark ? '#134e4a' : '#ccfbf1',
+          primaryTextColor: isDark ? '#f0fdfa' : '#0f172a',
+          primaryBorderColor: isDark ? '#0d9488' : '#14b8a6',
+          secondaryColor: isDark ? '#1e293b' : '#f1f5f9',
+          secondaryTextColor: isDark ? '#e2e8f0' : '#334155',
+          secondaryBorderColor: isDark ? '#475569' : '#cbd5e1',
+          tertiaryColor: isDark ? '#0f172a' : '#ffffff',
+          lineColor: isDark ? '#64748b' : '#94a3b8',
+          textColor: isDark ? '#e2e8f0' : '#0f172a',
+          mainBkg: isDark ? '#1e293b' : '#ffffff',
+          nodeBorder: isDark ? '#0d9488' : '#14b8a6',
+          clusterBkg: isDark ? '#0f172a' : '#f8fafc',
+          clusterBorder: isDark ? '#334155' : '#e2e8f0',
+          titleColor: isDark ? '#f0fdfa' : '#0f172a',
+          edgeLabelBackground: isDark ? '#1e293b' : '#ffffff',
+          fontSize: '14px',
+        },
+      })
+      window.mermaid.run({ querySelector: '.mermaid' }).catch(() => {})
     }
-  }
+
+    if (window.mermaid) {
+      doRender()
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js'
+    script.onload = doRender
+    document.head.appendChild(script)
+  }, 500)
 }
 
 function addCopyButtonsToBlogPost() {

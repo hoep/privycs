@@ -154,20 +154,22 @@ func (g *InterfaceConfigGenerator) generateServerRolePostUp(iface *entities.VPNI
 	commands = append(commands, "sysctl -w net.ipv6.conf.all.forwarding=1")
 
 	// IPv4 NAT with MASQUERADE for internet routing
+	ipv4Subnet := g.getFirstSubnet(iface.Config.Address)
 	commands = append(commands, fmt.Sprintf("iptables -t nat -A POSTROUTING -s %s -o %s -j MASQUERADE",
-		g.getFirstSubnet(iface.Config.Address), externalIf))
+		ipv4Subnet, externalIf))
+
+	// IPv6 NAT with MASQUERADE (always for dual-stack)
+	ipv6Subnet := g.getFirstIPv6Subnet(iface.Config.Address)
+	if ipv6Subnet != "" {
+		commands = append(commands, fmt.Sprintf("ip6tables -t nat -A POSTROUTING -s %s -o %s -j MASQUERADE",
+			ipv6Subnet, externalIf))
+	}
 
 	// Accept forwarding for VPN traffic (IPv4 + IPv6 dual-stack)
 	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -i %s -j ACCEPT", iface.Name))
 	commands = append(commands, fmt.Sprintf("iptables -A FORWARD -o %s -j ACCEPT", iface.Name))
 	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -i %s -j ACCEPT", iface.Name))
 	commands = append(commands, fmt.Sprintf("ip6tables -A FORWARD -o %s -j ACCEPT", iface.Name))
-
-	// Optional: IPv6 NAT if configured
-	if iface.NATConfig != nil && iface.NATConfig.EnableIPv6NAT {
-		commands = append(commands, fmt.Sprintf("ip6tables -t nat -A POSTROUTING -s %s -o %s -j MASQUERADE",
-			g.getFirstIPv6Subnet(iface.Config.Address), externalIf))
-	}
 
 	return commands
 }
