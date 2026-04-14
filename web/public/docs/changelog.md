@@ -4,7 +4,22 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.107 (2026-04-14) -- Current Release
+## v0.8.1.108 (2026-04-15) -- Current Release
+
+### Fix: DNS Resolution for All VPN Clients (Dual-Stack)
+- Fixed DNS response routing for non-overlay OpenVPN and IPSec clients. DNS queries were sent through the tunnel and resolved by the DNS server, but responses were routed via the wrong interface (default gateway instead of the tunnel interface). Root cause: the DNS response routing table (table 100) was missing routes for OpenVPN tun interfaces and was only populated during the initial DNS sync, before OpenVPN/IPSec interfaces were fully started. Table 100 routes are now also refreshed during every network access sync cycle to catch late-starting interfaces.
+- Added IPv6 routes to DNS response routing table (table 100) for all WireGuard interfaces with global IPv6 addresses. Previously only IPv4 routes were added.
+- Added IPv6 DNS DNAT rules to redirect VPN client DNS queries to dnsmasq's IPv6 listen address. Previously IPv6 DNS was redirected to CoreDNS (port 5353) via per-interface REDIRECT rules, bypassing dnsmasq's domain routing logic. Now all DNS traffic (IPv4 and IPv6) flows through dnsmasq first, which forwards internal VPN domains to CoreDNS and applies domain-based routing rules for external queries.
+
+### Fix: IPv6 IPSec Pool Firewall Rules
+- Added automatic FORWARD ACCEPT and MASQUERADE rules for IPSec IPv6 pools (e.g., fd0a:647e::/112) detected from strongSwan pool configuration. Previously only IPv4 IPSec pools were covered. The pool parser now correctly determines IPv6 prefix length based on pool size (/112 for typical VPN pools, /64 for large pools).
+
+### Fix: IPSec Mobile Interface Configuration
+- Configured ipsMobile1 with virtual IP pool 10.100.125.0/24, DNS servers (10.100.10.150, 10.100.10.8), and proper traffic selectors (remote_ts = dynamic). Previously the interface had no pool, preventing clients from obtaining virtual IPs.
+
+---
+
+## v0.8.1.107 (2026-04-14)
 
 ### Fix: Internet Access for Non-Overlay VPN Clients (WireGuard, OpenVPN, IPSec)
 - Fixed internet connectivity for non-overlay (non-shielded) VPN clients across all three protocols. Clients could connect to the VPN and reach internal networks, but internet-bound traffic was blocked. Shielded/overlay clients were unaffected.

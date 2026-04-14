@@ -106,6 +106,13 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 	// the overlay routing system, but server/standard interfaces do not.
 	w.ensureVPNSubnetForwarding()
 
+	// Step 1c: Ensure routing table 100 has routes for all VPN subnets.
+	// Table 100 is used for DNS response routing (dnsmasq at 10.100.10.150).
+	// Without these routes, DNS responses to VPN clients go via eth0 instead
+	// of the correct tunnel interface. This runs here because OpenVPN/IPSec
+	// interfaces may not be up yet when the DNS/domain sync fires at startup.
+	w.ensureVPNSubnetRoutesInTable100()
+
 	vpnSubnets4 := w.detectVPNSubnets()
 	vpnSubnets6 := w.detectVPNSubnetsIPv6()
 	mgmtIPs := w.detectManagementIPs()
@@ -524,7 +531,7 @@ func (w *WebSocketAgent) ensureVPNSubnetForwarding() {
 // ensureIPSecPoolForwarding adds FORWARD and MASQUERADE for strongSwan IP pools.
 // IPSec uses xfrm (kernel-level) with no visible tun/wg interface.
 func (w *WebSocketAgent) ensureIPSecPoolForwarding(extIface string) {
-	cmd := execCommand("swanctl", "--list-pools", "--raw")
+	cmd := execCommand("swanctl", "--list-pools")
 	output, err := cmd.Output()
 	if err != nil {
 		return // strongSwan not installed or no pools
@@ -547,16 +554,38 @@ func (w *WebSocketAgent) ensureIPSecPoolForwarding(extIface string) {
 			continue
 		}
 
-		// Determine subnet (/24 assumption for pool addresses)
+		// Determine subnet from pool size
 		var subnet string
+		poolSize := 0
+		if len(fields) >= 5 {
+			// Parse "0 / 0 / 253" -> last number is size
+			for i := len(fields) - 1; i >= 0; i-- {
+				if n, err := fmt.Sscanf(fields[i], "%d", &poolSize); n == 1 && err == nil && poolSize > 0 {
+					break
+				}
+			}
+		}
+
 		if ip.To4() != nil {
-			// IPv4: mask to /24
-			masked := ip.Mask(net.CIDRMask(24, 32))
-			subnet = masked.String() + "/24"
+			// IPv4: determine prefix from pool size (253=/24, 14=/28, etc.)
+			prefix := 24 // default
+			if poolSize > 0 && poolSize <= 14 {
+				prefix = 28
+			} else if poolSize <= 30 {
+				prefix = 27
+			} else if poolSize <= 62 {
+				prefix = 26
+			}
+			masked := ip.Mask(net.CIDRMask(prefix, 32))
+			subnet = fmt.Sprintf("%s/%d", masked.String(), prefix)
 		} else {
-			// IPv6: mask to /64
-			masked := ip.Mask(net.CIDRMask(64, 128))
-			subnet = masked.String() + "/64"
+			// IPv6: determine prefix from pool size
+			prefix := 112 // common for IPv6 VPN pools
+			if poolSize > 65534 {
+				prefix = 64
+			}
+			masked := ip.Mask(net.CIDRMask(prefix, 128))
+			subnet = fmt.Sprintf("%s/%d", masked.String(), prefix)
 		}
 
 		iptablesCmd := "iptables"

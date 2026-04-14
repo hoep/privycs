@@ -1721,20 +1721,52 @@ func (w *WebSocketAgent) ensureDNSInterceptionDNAT(subnet, dnsmasqIP string) {
 			}
 		}
 
-		// IPv6 DNAT rule — required for IPv6-only or dual-stack VPN clients
-		// Uses same dnsmasq destination (IPv4) since dnsmasq binds on all interfaces
-		checkCmd6 := execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING",
-			"-p", proto, "--dport", "53",
-			"-j", "DNAT", "--to-destination", dest)
-		if checkCmd6.Run() != nil {
-			addCmd6 := execCommand("ip6tables", "-t", "nat", "-I", "PREROUTING", "1",
+		// IPv6 DNAT rule — required for dual-stack VPN clients
+		// Must use dnsmasq's IPv6 listen address (not IPv4)
+		dnsmasqIPv6 := w.detectDnsmasqIPv6()
+		if dnsmasqIPv6 != "" {
+			dest6 := "[" + dnsmasqIPv6 + "]:53"
+			checkCmd6 := execCommand("ip6tables", "-t", "nat", "-C", "PREROUTING",
 				"-p", proto, "--dport", "53",
-				"-j", "DNAT", "--to-destination", dest)
-			if _, err := addCmd6.CombinedOutput(); err != nil {
-				logger.Debug("IPv6 DNS DNAT skipped (may not have IPv6 NAT support): %v", err)
+				"-j", "DNAT", "--to-destination", dest6)
+			if checkCmd6.Run() != nil {
+				addCmd6 := execCommand("ip6tables", "-t", "nat", "-I", "PREROUTING", "1",
+					"-p", proto, "--dport", "53",
+					"-j", "DNAT", "--to-destination", dest6)
+				if _, err := addCmd6.CombinedOutput(); err != nil {
+					logger.Debug("IPv6 DNS DNAT skipped: %v", err)
+				} else {
+					logger.Info("Added IPv6 DNS DNAT: %s/53 -> %s (dnsmasq)", proto, dest6)
+				}
 			}
 		}
 	}
+}
+
+// detectDnsmasqIPv6 finds the IPv6 address dnsmasq is listening on
+func (w *WebSocketAgent) detectDnsmasqIPv6() string {
+	// Check for global IPv6 on the management interface (eth1 or eth0)
+	cmd := execCommand("ip", "-6", "-o", "addr", "show", "scope", "global")
+	output, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		ifName := strings.TrimRight(fields[1], ":")
+		// Skip VPN interfaces -- only management/public interfaces
+		if strings.HasPrefix(ifName, "wg") || strings.HasPrefix(ifName, "tun") || strings.HasPrefix(ifName, "v0-") || strings.HasPrefix(ifName, "v1-") {
+			continue
+		}
+		addr := strings.Split(fields[3], "/")[0]
+		if addr != "" {
+			return addr
+		}
+	}
+	return ""
 }
 
 // ensureVPNSubnetRoutesInTable100 adds routes for all VPN interface subnets to
@@ -1799,6 +1831,43 @@ func (w *WebSocketAgent) ensureVPNSubnetRoutesInTable100() {
 			}
 		} else {
 			logger.Info("Added table 100 route: %s dev %s (DNS response routing fix)", subnet, ifName)
+		}
+	}
+
+	// Phase 1b: Same for IPv6 VPN subnets
+	addr6Cmd := execCommand("ip", "-6", "-o", "addr", "show", "scope", "global")
+	if output6, err := addr6Cmd.Output(); err == nil {
+		for _, line := range strings.Split(strings.TrimSpace(string(output6)), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 4 {
+				continue
+			}
+			ifName := strings.TrimRight(fields[1], ":")
+			if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "tun") {
+				continue
+			}
+			cidr := fields[3]
+			if strings.HasPrefix(cidr, "fe80:") {
+				continue
+			}
+			_, ipNet, err := net.ParseCIDR(cidr)
+			if err != nil {
+				continue
+			}
+			subnet := ipNet.String()
+			checkCmd := execCommand("ip", "-6", "route", "show", "table", "100", subnet)
+			if checkOutput, err := checkCmd.Output(); err == nil && strings.TrimSpace(string(checkOutput)) != "" {
+				continue
+			}
+			addCmd := execCommand("ip", "-6", "route", "add", subnet, "dev", ifName, "table", "100")
+			if addOutput, err := addCmd.CombinedOutput(); err != nil {
+				if !strings.Contains(string(addOutput), "File exists") {
+					logger.Warning("Failed to add IPv6 table 100 route for %s dev %s: %v (%s)",
+						subnet, ifName, err, strings.TrimSpace(string(addOutput)))
+				}
+			} else {
+				logger.Info("Added IPv6 table 100 route: %s dev %s", subnet, ifName)
+			}
 		}
 	}
 
