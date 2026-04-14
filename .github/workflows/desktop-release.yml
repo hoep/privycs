@@ -1,14 +1,14 @@
-# Privycs VPN Desktop Client Release
-# Builds Wails v2 app for Linux, macOS, and Windows.
-# Only builds when desktop/ files changed. Otherwise copies artifacts
-# from the previous release to save CI minutes.
-name: Desktop App Release
+# DEPRECATED: Desktop app moved to hoep/privycs-vpn repo.
+# Desktop builds now run in privycs-vpn/.github/workflows/desktop-release.yml
+# This workflow is disabled -- trigger conditions will never match.
+name: Desktop App Release (DEPRECATED)
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
+    inputs:
+      note:
+        description: 'Desktop app moved to hoep/privycs-vpn'
+        required: false
 
 permissions:
   contents: write
