@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'openclaw-behind-a-shield',
+    title: 'Put Your OpenClaw Behind a Shield: Why Your AI Agent Needs a VPN',
+    date: '2026-04-16',
+    category: 'Security',
+    readTime: '12 min',
+    excerpt: 'OpenClaw is the most powerful self-hosted AI agent in 2026 -- and the most dangerous if exposed. It executes shell commands, manages files, and holds your API keys. Here is why binding it to a Privycs shielded VPN tunnel is not optional paranoia but basic operational security.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'vpn-network-types-explained',
     title: 'Five Types of VPN Networks: Server Networks, Peer Networks, Exit Networks, Bypass Networks, and Excluded Networks',
     date: '2026-04-14',
