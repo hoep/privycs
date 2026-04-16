@@ -43,18 +43,27 @@ Privycs uses a concept called "shielded clients" -- VPN connections where all tr
 
 Here is the architecture:
 
+```mermaid
+graph LR
+    A[Laptop / Phone] -->|WireGuard Tunnel| B[Privycs Gateway]
+    B -->|VPN Internal 10.x.x.x| C[OpenClaw :3000]
+    H[Internet Scanner] -.-x|No Open Ports| C
+    B ---|Access Control| B
+    B ---|DNS Filtering| B
+    B ---|Audit Logging| B
+
+    style A fill:#00cdab,color:#fff
+    style B fill:#1e293b,color:#fff
+    style C fill:#8b5cf6,color:#fff
+    style H fill:#ef4444,color:#fff
 ```
-Your Laptop / Phone                  Privycs Gateway                    OpenClaw Server
-+------------------+                +------------------+                +------------------+
-| Privycs.Connect  |----WireGuard-->| Shielded Tunnel  |----Internal--->| OpenClaw :3000   |
-| Client           |   (encrypted)  | (overlay network)|   (10.x.x.x)  | bound to VPN IP  |
-+------------------+                +------------------+                +------------------+
-                                           |
-                                    Access Control
-                                    Firewall Rules
-                                    DNS Filtering
-                                    Audit Logging
-```
+
+<div style="display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 24px 0;font-size:13px">
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#00cdab;display:inline-block"></span> Your Device (Privycs.Connect Client)</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#1e293b;display:inline-block"></span> Privycs Gateway (Access Control, DNS Filter, Audit)</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#8b5cf6;display:inline-block"></span> OpenClaw Server (only reachable via VPN)</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#ef4444;display:inline-block"></span> External attacker (blocked)</span>
+</div>
 
 The OpenClaw server runs as a Privycs agent. Its web interface binds to the VPN IP address (e.g., `10.100.113.5`), not `0.0.0.0`. The server's public IP has no open ports for OpenClaw. The only way to reach the management interface is through the Privycs VPN tunnel.
 
