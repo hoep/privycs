@@ -34,10 +34,11 @@ type IPSecInterfaceNetwork struct {
 	RemoteAddrs []string `json:"remote_addrs,omitempty" db:"remote_addrs"`
 	// Address is the server's VPN address in CIDR notation (e.g., "10.100.125.254/24")
 	// Like WireGuard/OpenVPN: defines both the gateway IP and the internal network
-	Address       *string  `json:"address,omitempty" db:"address"`
-	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty" db:"virtual_ip_pool"`
-	PushDNS       []string `json:"push_dns,omitempty" db:"push_dns"`
-	PushRoutes    []string `json:"push_routes,omitempty" db:"push_routes"`
+	Address           *string  `json:"address,omitempty" db:"address"`
+	VirtualIPPool     *string  `json:"virtual_ip_pool,omitempty" db:"virtual_ip_pool"`
+	VirtualIPPoolIPv6 *string  `json:"virtual_ip_pool_ipv6,omitempty" db:"virtual_ip_pool_ipv6"`
+	PushDNS           []string `json:"push_dns,omitempty" db:"push_dns"`
+	PushRoutes        []string `json:"push_routes,omitempty" db:"push_routes"`
 }
 
 // IPSecInterfaceIKE contains IKE/Phase 1 configuration
@@ -350,15 +351,16 @@ type UpdateIPSecInterfaceRequest struct {
 	InterfaceMode *string `json:"interface_mode,omitempty"`
 
 	// Network Configuration
-	ListenPort    *int     `json:"listen_port,omitempty"`
-	LocalID       *string  `json:"local_id,omitempty"`
-	RemoteID      *string  `json:"remote_id,omitempty"`
-	LocalAddrs    []string `json:"local_addrs,omitempty"`
-	RemoteAddrs   []string `json:"remote_addrs,omitempty"`
-	Address       *string  `json:"address,omitempty"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
-	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty"`
-	PushDNS       []string `json:"push_dns,omitempty"`
-	PushRoutes    []string `json:"push_routes,omitempty"`
+	ListenPort        *int     `json:"listen_port,omitempty"`
+	LocalID           *string  `json:"local_id,omitempty"`
+	RemoteID          *string  `json:"remote_id,omitempty"`
+	LocalAddrs        []string `json:"local_addrs,omitempty"`
+	RemoteAddrs       []string `json:"remote_addrs,omitempty"`
+	Address           *string  `json:"address,omitempty"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
+	VirtualIPPool     *string  `json:"virtual_ip_pool,omitempty"`
+	VirtualIPPoolIPv6 *string  `json:"virtual_ip_pool_ipv6,omitempty"`
+	PushDNS           []string `json:"push_dns,omitempty"`
+	PushRoutes        []string `json:"push_routes,omitempty"`
 
 	// IKE Configuration
 	IKEProposals []string `json:"ike_proposals,omitempty"`
@@ -462,22 +464,33 @@ type IPSecInterfaceResponse struct {
 	InterfaceMode string `json:"interface_mode"`
 
 	// Network
-	ListenPort    int      `json:"listen_port"`
-	LocalID       *string  `json:"local_id,omitempty"`
-	RemoteID      *string  `json:"remote_id,omitempty"`
-	LocalAddrs    []string `json:"local_addrs,omitempty"`
-	RemoteAddrs   []string `json:"remote_addrs,omitempty"`
-	Address       *string  `json:"address,omitempty"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
-	VirtualIPPool *string  `json:"virtual_ip_pool,omitempty"`
-	PushDNS       []string `json:"push_dns,omitempty"`
-	PushRoutes    []string `json:"push_routes,omitempty"`
+	ListenPort        int      `json:"listen_port"`
+	LocalID           *string  `json:"local_id,omitempty"`
+	RemoteID          *string  `json:"remote_id,omitempty"`
+	LocalAddrs        []string `json:"local_addrs,omitempty"`
+	RemoteAddrs       []string `json:"remote_addrs,omitempty"`
+	Address           *string  `json:"address,omitempty"` // Server VPN address in CIDR (e.g., "10.100.125.254/24")
+	VirtualIPPool     *string  `json:"virtual_ip_pool,omitempty"`
+	VirtualIPPoolIPv6 *string  `json:"virtual_ip_pool_ipv6,omitempty"`
+	LocalTS           []string `json:"local_ts,omitempty"`
+	RemoteTS          []string `json:"remote_ts,omitempty"`
+	PushDNS           []string `json:"push_dns,omitempty"`
+	PushRoutes        []string `json:"push_routes,omitempty"`
 
 	// IKE
 	IKEVersion   int      `json:"ike_version"`
 	IKEProposals []string `json:"ike_proposals,omitempty"`
+	IKELifetime  *string  `json:"ike_lifetime,omitempty"`
+	DPDDelay     *string  `json:"dpd_delay,omitempty"`
+	DPDTimeout   *string  `json:"dpd_timeout,omitempty"`
 
 	// ESP
 	ESPProposals []string `json:"esp_proposals,omitempty"`
+	ESPLifetime  *string  `json:"esp_lifetime,omitempty"`
+
+	// IKE Options
+	MobIKE *bool `json:"mobike,omitempty"`
+	Encap  *bool `json:"encap,omitempty"`
 
 	// Auth
 	AuthMethod  string `json:"auth_method"`

@@ -154,9 +154,13 @@ client-to-client
 push "redirect-gateway def1 bypass-dhcp"
 {{else if eq .InterfaceRole "overlay"}}# OVERLAY MODE: Chaining configuration
 {{else if eq .InterfaceRole "overlay_clients"}}# OVERLAY CLIENTS: Reduced MTU for double encapsulation (OpenVPN + WireGuard exit)
-tun-mtu 1320
-push "tun-mtu 1320"
+tun-mtu {{if gt .TunMTU 0}}{{.TunMTU}}{{else}}1320{{end}}
+push "tun-mtu {{if gt .TunMTU 0}}{{.TunMTU}}{{else}}1320{{end}}"
 {{else if eq .InterfaceRole "overlay_providers"}}# OVERLAY PROVIDERS: Provider-side tunnel
+{{end}}
+{{if and (ne .InterfaceRole "overlay_clients") (gt .TunMTU 0)}}# Custom MTU configuration
+tun-mtu {{.TunMTU}}
+push "tun-mtu {{.TunMTU}}"
 {{end}}
 
 # PKI and Encryption
@@ -318,6 +322,7 @@ type ConnectionServerConfig struct {
 	KeepaliveTimeout  int
 	MaxClients        int
 	DuplicateCN       bool
+	TunMTU            int // Configurable tunnel MTU (0 = use OpenVPN default)
 }
 
 // LoggingServerConfig holds logging configuration
@@ -582,6 +587,9 @@ func parseConnectionConfig(args map[string]interface{}, data *ServerConfigData) 
 	}
 	if dup, ok := args["duplicate_cn"].(bool); ok {
 		data.DuplicateCN = dup
+	}
+	if mtu, ok := args["tun_mtu"].(float64); ok && int(mtu) > 0 {
+		data.TunMTU = int(mtu)
 	}
 }
 

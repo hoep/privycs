@@ -43,12 +43,12 @@ func (r *OpenVPNInterfacesRepository) Create(ctx context.Context, req *CreateOpe
 			management_address, management_port, management_password_encrypted,
 			client_connect_script, client_disconnect_script, up_script, down_script, learn_address_script,
 			overlay_provider_interface_id, overlay_provider_vpn_type, overlay_routing_policy,
-			autostart, status, created_at, updated_at
+			autostart, tun_mtu, description, status, created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
 			$16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
 			$31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45,
-			$46, $47, $48, $49, $50, $51, $52, 'inactive', NOW(), NOW()
+			$46, $47, $48, $49, $50, $51, $52, $53, $54, 'inactive', NOW(), NOW()
 		)
 		RETURNING id
 	`
@@ -66,7 +66,7 @@ func (r *OpenVPNInterfacesRepository) Create(ctx context.Context, req *CreateOpe
 		req.ManagementAddress, req.ManagementPort, req.ManagementPasswordEncrypted,
 		req.ClientConnectScript, req.ClientDisconnectScript, req.UpScript, req.DownScript, req.LearnAddressScript,
 		req.OverlayProviderInterfaceID, req.OverlayProviderVPNType, req.OverlayRoutingPolicy,
-		req.Autostart,
+		req.Autostart, req.TunMTU, req.Description,
 	).Scan(&id)
 
 	if err != nil {
@@ -93,7 +93,8 @@ func (r *OpenVPNInterfacesRepository) Update(ctx context.Context, id int, req *C
 			client_connect_script = $42, client_disconnect_script = $43, up_script = $44, down_script = $45,
 			learn_address_script = $46,
 			overlay_provider_interface_id = $47, overlay_provider_vpn_type = $48, overlay_routing_policy = $49,
-			autostart = $50, updated_at = NOW()
+			autostart = $50, tun_mtu = $52, description = $53,
+			updated_at = NOW()
 		WHERE id = $51
 	`
 
@@ -112,6 +113,7 @@ func (r *OpenVPNInterfacesRepository) Update(ctx context.Context, id int, req *C
 		req.LearnAddressScript,
 		req.OverlayProviderInterfaceID, req.OverlayProviderVPNType, req.OverlayRoutingPolicy,
 		req.Autostart, id,
+		req.TunMTU, req.Description,
 	)
 
 	if err != nil {
@@ -323,6 +325,7 @@ func (r *OpenVPNInterfacesRepository) scanInterface(row *sql.Row) (*OpenVPNInter
 		&iface.Compress, &iface.LogFile, &iface.LogVerbosity, &iface.StatusFile, &iface.StatusInterval,
 		&iface.ManagementAddress, &iface.ManagementPort, &iface.ManagementPasswordEncrypted,
 		&iface.ClientConnectScript, &iface.ClientDisconnectScript, &iface.UpScript, &iface.DownScript, &iface.LearnAddressScript,
+		&iface.TunMTU, &iface.Description,
 		&iface.ConfigFilePath, &iface.Status, &iface.ProcessID, &iface.Autostart, &iface.SystemdEnabled,
 		&iface.OverlayProviderInterfaceID, &iface.OverlayProviderVPNType, &iface.OverlayRoutingPolicy,
 		&iface.CreatedAt, &iface.UpdatedAt, &iface.CAName, &iface.ClientCount,
@@ -366,6 +369,7 @@ func (r *OpenVPNInterfacesRepository) scanInterfaces(rows *sql.Rows) ([]OpenVPNI
 			&iface.Compress, &iface.LogFile, &iface.LogVerbosity, &iface.StatusFile, &iface.StatusInterval,
 			&iface.ManagementAddress, &iface.ManagementPort, &iface.ManagementPasswordEncrypted,
 			&iface.ClientConnectScript, &iface.ClientDisconnectScript, &iface.UpScript, &iface.DownScript, &iface.LearnAddressScript,
+			&iface.TunMTU, &iface.Description,
 			&iface.ConfigFilePath, &iface.Status, &iface.ProcessID, &iface.Autostart, &iface.SystemdEnabled,
 			&iface.OverlayProviderInterfaceID, &iface.OverlayProviderVPNType, &iface.OverlayRoutingPolicy,
 			&iface.CreatedAt, &iface.UpdatedAt, &iface.CAName, &iface.ClientCount,

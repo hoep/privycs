@@ -525,7 +525,31 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Send update command to agent (async) with all configuration options
+	// Validate IPv6 subnet uniqueness if provided
+	if req.ServerNetworkIPv6 != "" && req.ServerNetworkIPv6 != ptrToString(existing.ServerNetworkIPv6) {
+		if err := g.validateSubnetAvailable(r.Context(), existing.AgentID, "openvpn", id, req.ServerNetworkIPv6); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+	// Validate IPv4 subnet uniqueness if changed
+	if req.ServerNetwork != "" && req.ServerNetwork != ptrToString(existing.ServerNetwork) {
+		if err := g.validateSubnetAvailable(r.Context(), existing.AgentID, "openvpn", id, req.ServerNetwork); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+
+	// Determine effective tun_mtu: use request value if > 0, else existing, else default 1420
+	effectiveTunMTU := existing.TunMTU
+	if req.TunMTU > 0 {
+		effectiveTunMTU = req.TunMTU
+	}
+	if effectiveTunMTU <= 0 {
+		effectiveTunMTU = 1420
+	}
+
+	// Send update command to agent with all configuration options
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent != nil {
 		// Resolve DNS: prepend agent's own CoreDNS IP for internal domain resolution
@@ -537,33 +561,60 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			Timestamp: time.Now(),
 			RequestID: uuid.New().String(),
 			Data: map[string]interface{}{
-				"interface_name":     existing.InterfaceName,
-				"interface_type":     coalesceString(req.InterfaceType, existing.InterfaceType),
-				"interface_role":     coalesceString(req.InterfaceRole, existing.InterfaceRole),
-				"interface_mode":     coalesceString(req.InterfaceMode, existing.InterfaceMode),
-				"listen_port":        coalesceInt(req.ListenPort, existing.ListenPort),
-				"protocol":           coalesceString(req.Protocol, existing.Protocol),
-				"server_network":     coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork)),
-				"push_dns":           resolvedUpdateDNS,
-				"push_routes":        coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
-				"cipher":             coalesceString(req.Cipher, existing.Cipher),
-				"auth_digest":        coalesceString(req.AuthDigest, existing.AuthDigest),
-				"compress":           coalesceString(req.Compress, ptrToString(existing.Compress)),
-				"keepalive_interval": coalesceInt(req.KeepaliveInterval, existing.KeepaliveInterval),
-				"keepalive_timeout":  coalesceInt(req.KeepaliveTimeout, existing.KeepaliveTimeout),
-				"max_clients":        coalesceInt(req.MaxClients, existing.MaxClients),
-				"client_to_client":   coalesceBool(req.ClientToClient, existing.ClientToClient),
-				"log_verbosity":      coalesceInt(req.LogVerbosity, existing.LogVerbosity),
-				"autostart":          coalesceBool(req.Autostart, existing.Autostart),
+				"interface_name":      existing.InterfaceName,
+				"interface_type":      coalesceString(req.InterfaceType, existing.InterfaceType),
+				"interface_role":      coalesceString(req.InterfaceRole, existing.InterfaceRole),
+				"interface_mode":      coalesceString(req.InterfaceMode, existing.InterfaceMode),
+				"listen_port":         coalesceInt(req.ListenPort, existing.ListenPort),
+				"protocol":            coalesceString(req.Protocol, existing.Protocol),
+				"server_network":      coalesceString(req.ServerNetwork, ptrToString(existing.ServerNetwork)),
+				"server_network_ipv6": coalesceString(req.ServerNetworkIPv6, ptrToString(existing.ServerNetworkIPv6)),
+				"push_dns":            resolvedUpdateDNS,
+				"push_routes":         coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
+				"cipher":              coalesceString(req.Cipher, existing.Cipher),
+				"auth_digest":         coalesceString(req.AuthDigest, existing.AuthDigest),
+				"compress":            coalesceString(req.Compress, ptrToString(existing.Compress)),
+				"keepalive_interval":  coalesceInt(req.KeepaliveInterval, existing.KeepaliveInterval),
+				"keepalive_timeout":   coalesceInt(req.KeepaliveTimeout, existing.KeepaliveTimeout),
+				"max_clients":         coalesceInt(req.MaxClients, existing.MaxClients),
+				"client_to_client":    coalesceBool(req.ClientToClient, existing.ClientToClient),
+				"log_verbosity":       coalesceInt(req.LogVerbosity, existing.LogVerbosity),
+				"autostart":           coalesceBool(req.Autostart, existing.Autostart),
+				"tun_mtu":             effectiveTunMTU,
 			},
 		}
 
-		go func() {
-			logger.Info("Sending openvpn_update_interface to agent %s for %s (push_dns: %v)", existing.AgentID, existing.InterfaceName, resolvedUpdateDNS)
-			if err := agent.SendMessage(msg); err != nil {
-				logger.Error("Failed to send update interface command to agent: %v", err)
+		// Detect config-affecting changes that require a restart
+		configChanged := req.ListenPort != existing.ListenPort ||
+			(req.Protocol != "" && req.Protocol != existing.Protocol) ||
+			(req.ServerNetwork != "" && req.ServerNetwork != ptrToString(existing.ServerNetwork)) ||
+			(req.ServerNetworkIPv6 != "" && req.ServerNetworkIPv6 != ptrToString(existing.ServerNetworkIPv6)) ||
+			(req.Cipher != "" && req.Cipher != existing.Cipher) ||
+			(req.AuthDigest != "" && req.AuthDigest != existing.AuthDigest) ||
+			(req.TunMTU > 0 && req.TunMTU != existing.TunMTU)
+
+		if configChanged {
+			// Synchronous send for config changes - wait for agent response
+			logger.Info("Sending openvpn_update_interface to agent %s for %s (config changed, push_dns: %v)", existing.AgentID, existing.InterfaceName, resolvedUpdateDNS)
+			resp, sendErr := g.sendCommandWithTimeout(agent, msg, 30*time.Second)
+			if sendErr != nil {
+				logger.Error("Failed to update OpenVPN interface on agent: %v", sendErr)
+				// Continue with DB update even if agent fails - agent will pick up config on next sync
+			} else if resp != nil && resp.Data != nil {
+				if success, _ := resp.Data["success"].(bool); !success {
+					errMsg, _ := resp.Data["error"].(string)
+					logger.Warning("Agent reported OpenVPN update issue: %s (continuing with DB update)", errMsg)
+				}
 			}
-		}()
+		} else {
+			// DB-only change (description, autostart, keepalive, etc.) - send async
+			logger.Info("Sending openvpn_update_interface to agent %s for %s (minor change, async)", existing.AgentID, existing.InterfaceName)
+			go func() {
+				if err := agent.SendMessage(msg); err != nil {
+					logger.Error("Failed to send update interface command to agent: %v", err)
+				}
+			}()
+		}
 	} else {
 		logger.Warning("Agent %s not connected, skipping openvpn_update_interface for %s", existing.AgentID, existing.InterfaceName)
 	}
@@ -579,6 +630,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		InterfaceType: coalesceString(req.InterfaceType, existing.InterfaceType),
 		InterfaceRole: coalesceString(req.InterfaceRole, existing.InterfaceRole),
 		InterfaceMode: coalesceString(req.InterfaceMode, existing.InterfaceMode),
+		Description:   coalesceString(req.Description, existing.Description),
 
 		// Network configuration
 		OVPNInterfaceNetwork: OVPNInterfaceNetwork{
@@ -588,7 +640,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			DeviceType:        coalesceString(existing.DeviceType, "tun"),
 			Topology:          coalesceString(existing.Topology, "subnet"),
 			ServerNetwork:     coalesceStringPtr(req.ServerNetwork, existing.ServerNetwork),
-			ServerNetworkIPv6: existing.ServerNetworkIPv6,
+			ServerNetworkIPv6: coalesceStringPtr(req.ServerNetworkIPv6, existing.ServerNetworkIPv6),
 			PushRoutes:        coalesceStringSlice(req.PushRoutes, existing.PushRoutes),
 			PushDNS:           coalesceStringSlice(req.PushDNS, existing.PushDNS),
 			PushOptions:       existing.PushOptions,
@@ -629,6 +681,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			DuplicateCN:       coalesceBool(req.DuplicateCN, existing.DuplicateCN),
 			ClientToClient:    coalesceBool(req.ClientToClient, existing.ClientToClient),
 			Compress:          coalesceStringPtrFromString(req.Compress, existing.Compress),
+			TunMTU:            effectiveTunMTU,
 		},
 
 		// Logging
@@ -907,9 +960,16 @@ func convertOpenVPNInterfaceToResponse(iface OpenVPNInterface) OpenVPNInterfaceR
 	if iface.ServerNetwork != nil {
 		resp.ServerNetwork = *iface.ServerNetwork
 	}
+	if iface.ServerNetworkIPv6 != nil {
+		resp.ServerNetworkIPv6 = *iface.ServerNetworkIPv6
+	}
 	if iface.ProcessID != nil {
 		resp.ProcessID = iface.ProcessID
 	}
+
+	// MTU and Description
+	resp.TunMTU = iface.TunMTU
+	resp.Description = iface.Description
 
 	// Network configuration arrays
 	resp.PushRoutes = iface.PushRoutes
@@ -1330,6 +1390,14 @@ func coalesceInt(newVal, existing int) int {
 		return newVal
 	}
 	return existing
+}
+
+// coalesceIntPtr returns the pointer value if non-nil, otherwise the fallback.
+func coalesceIntPtr(ptr *int, fallback int) int {
+	if ptr != nil {
+		return *ptr
+	}
+	return fallback
 }
 
 // coalesceBool returns newVal (since we can't distinguish false from unset)

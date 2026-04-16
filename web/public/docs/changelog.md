@@ -4,7 +4,57 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.108 (2026-04-15) -- Current Release
+## v0.8.1.110 (2026-04-16) -- Current Release
+
+### Feature: Complete VPN Interface Edit System Overhaul
+- Fixed OpenVPN edit modal: `tun_mtu` and `description` were displayed in the form but silently discarded by the backend (fields existed in API types but not in the database). Added DB migration 127 to create the missing columns. Both fields now persist correctly on save.
+- Fixed OpenVPN edit modal: added `server_network_ipv6` field for dual-stack configuration. Previously IPv6 was only configurable during interface creation, not editing.
+- Fixed OpenVPN backend update handler: `server_network_ipv6` is now sent to the agent via WebSocket and correctly coalesced with existing values during updates.
+- Fixed IPSec edit modal: added `virtual_ip_pool_ipv6`, `local_ts`, `remote_ts`, `ike_lifetime`, `esp_lifetime`, `mobike`, and `encap` fields. These were all stored in the database but had no edit UI.
+- Fixed IPSec update handler: the WebSocket message sent to agents now merges request values with existing DB values instead of sending nil for unset optional fields. Previously, updating a single field (e.g., restart_required) would wipe all other fields in the agent config because nil pointer values were passed through without coalescing.
+- Fixed IPSec API response: now includes `virtual_ip_pool_ipv6`, `local_ts`, `remote_ts`, `ike_lifetime`, `esp_lifetime`, `dpd_delay`, `dpd_timeout`, `mobike`, `encap`, and `address` fields that were stored but not returned.
+
+### Feature: Smart Restart Logic (DB-only vs Config Changes)
+- WireGuard: editing description or autostart no longer triggers a full `wg-quick down/up` cycle. The handler compares config-affecting fields (listen_port, mtu, address, dns, hooks) against existing values and skips the agent command when only DB-only fields changed.
+- OpenVPN: config-affecting changes (listen_port, protocol, server_network, cipher, tun_mtu) now trigger a synchronous agent command with 30-second timeout instead of fire-and-forget async. Non-config changes (description, autostart, keepalive) are sent async.
+
+### Feature: Cross-Protocol Subnet Validation
+- New `validateSubnetAvailable()` checks IPv4 and IPv6 subnets across all three protocol tables (WireGuard address, OpenVPN server_network/server_network_ipv6, IPSec virtual_ip_pool/virtual_ip_pool_ipv6) before allowing interface creation or update. Prevents the same subnet from being assigned to multiple interfaces on the same agent.
+
+### Feature: Configurable OpenVPN Tunnel MTU
+- OpenVPN tunnel MTU is now configurable per interface (default 1420) instead of hardcoded. The value is stored in the database, sent to the agent in the update command, and applied in the generated server config. Overlay clients still default to 1320 for double encapsulation if no custom value is set.
+
+### Feature: IPSec Route-Based VPN (xfrmi Interfaces)
+- Switched IPSec from policy-based xfrm to route-based xfrm with xfrmi virtual interfaces. Each IPSec interface gets its own `xfrm-<id>` netdevice with a unique `if_id`. Decapsulated traffic now appears on a real interface instead of being invisible on eth0. This fixes IPv6 MASQUERADE on Proxmox LXC containers where policy-based xfrm packets bypass the netfilter nat POSTROUTING chain entirely.
+- `set_mark_in` is now applied to ALL IPSec child SAs (previously only overlay_clients). Forces fresh FIB lookup after xfrm decapsulation for correct routing and NAT behavior.
+- IPSec pool routes (IPv4 and IPv6) and table 100 DNS response routes now point to the xfrmi interface instead of eth0.
+
+### Feature: IPSec IPv6 Dual-Stack Pool Support
+- IPv6 pool configuration in swanctl now includes DNS servers and DNS domain attributes (IKEv2 attributes 25, 28674, 28675), matching the IPv4 pool. Previously the IPv6 pool had no DNS configuration, so clients could not resolve domains over IPv6.
+- `detectIPSecPoolSubnets()` now detects both IPv4 and IPv6 pools from `swanctl --list-pools` output. Previously only IPv4 pools were detected, causing missing table 100 routes, FORWARD rules, and MASQUERADE rules for IPv6.
+
+### Feature: Hourly Log Rotation Enforcement
+- Agent log rotation handler now creates `/etc/cron.hourly/<service>-logrotate` scripts alongside logrotate config files. The system logrotate cron runs only once daily, which means `maxsize` is only evaluated once per day. With the hourly cron, maxsize is checked every hour, preventing fast-growing logs (e.g., Suricata eve.json at 6+ GB/day) from filling the disk between daily rotations.
+- Cron scripts are automatically removed when a service's log rotation is disabled.
+
+### Feature: Disk Usage Warning on Sites Page
+- Sites view now displays a pulsing red exclamation triangle icon next to agent names when disk usage exceeds 90%. Hover shows the exact percentage (e.g., "Disk usage critical: 95%").
+
+### Fix: OpenVPN Interface List Query (SQL Scan Mismatch)
+- Fixed critical bug where the OpenVPN interface list query returned "expected 63 destination arguments in Scan, not 61" after the tun_mtu/description columns were added to the SELECT query but not to the multi-row scan function. This broke the entire metrics pipeline for all agents since OpenVPN interface loading failed on every metrics cycle.
+
+### Fix: Suricata Log Disk Overflow on agent-privycs-edge2
+- Root cause: Suricata eve.json grew 6+ GB/day, but logrotate only ran once daily via /etc/cron.daily. The maxsize directive was never checked between daily runs. Fixed by adding stats.log to the rotation config (was missing entirely at 1.2 GB), reducing maxsize to 200 MB, and installing hourly cron enforcement.
+
+### Migration: OpenVPN Schema Extension
+- Added `ensureOpenVPNExtendedSchema()` to gateway startup that creates `tun_mtu` and `description` columns via `ALTER TABLE ADD COLUMN IF NOT EXISTS`. Ensures both fresh installs and upgrades have the required columns without depending on manual SQL migration execution.
+
+### Infrastructure: Proxmox LXC IPv6 NAT Requirement
+- Documented that `ip6table_nat` kernel module must be loaded on the Proxmox host for IPv6 NAT to work in LXC containers. Added to persistent modules via `/etc/modules-load.d/ip6table_nat.conf`. Without this module, ip6tables nat rules are accepted but never executed.
+
+---
+
+## v0.8.1.108 (2026-04-15)
 
 ### Fix: DNS Resolution for All VPN Clients (Dual-Stack)
 - Fixed DNS response routing for non-overlay OpenVPN and IPSec clients. DNS queries were sent through the tunnel and resolved by the DNS server, but responses were routed via the wrong interface (default gateway instead of the tunnel interface). Root cause: the DNS response routing table (table 100) was missing routes for OpenVPN tun interfaces and was only populated during the initial DNS sync, before OpenVPN/IPSec interfaces were fully started. Table 100 routes are now also refreshed during every network access sync cycle to catch late-starting interfaces.

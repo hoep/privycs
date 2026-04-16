@@ -24,6 +24,7 @@ const openvpnInterfaceSelectQuery = `
 		oi.compress, oi.log_file, oi.log_verbosity, oi.status_file, oi.status_interval,
 		oi.management_address, oi.management_port, oi.management_password_encrypted,
 		oi.client_connect_script, oi.client_disconnect_script, oi.up_script, oi.down_script, oi.learn_address_script,
+		COALESCE(oi.tun_mtu, 1420) AS tun_mtu, COALESCE(oi.description, '') AS description,
 		oi.config_file_path, oi.status, oi.process_id, oi.autostart, oi.systemd_enabled,
 		oi.overlay_provider_interface_id, oi.overlay_provider_vpn_type, COALESCE(oi.overlay_routing_policy, 'lowest_latency') AS overlay_routing_policy,
 		oi.created_at, oi.updated_at,

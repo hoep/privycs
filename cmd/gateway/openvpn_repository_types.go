@@ -24,6 +24,7 @@ type OVPNInterfaceIdentity struct {
 	InterfaceType string `json:"interface_type"` // server, client, p2p
 	InterfaceRole string `json:"interface_role"` // server, client, routing, overlay, etc.
 	InterfaceMode string `json:"interface_mode"` // server, client, hybrid
+	Description   string `json:"description"`
 }
 
 // OVPNInterfaceNetwork contains network configuration
@@ -75,6 +76,7 @@ type OVPNInterfaceConnection struct {
 	DuplicateCN       bool    `json:"duplicate_cn"`
 	ClientToClient    bool    `json:"client_to_client"`
 	Compress          *string `json:"compress,omitempty"`
+	TunMTU            int     `json:"tun_mtu"`
 }
 
 // OVPNInterfaceLogging contains logging configuration
@@ -156,6 +158,7 @@ type CreateOpenVPNInterfaceRequest struct {
 	InterfaceType string `json:"interface_type"`
 	InterfaceRole string `json:"interface_role"`
 	InterfaceMode string `json:"interface_mode"`
+	Description   string `json:"description"`
 
 	// Embedded configuration components
 	OVPNInterfaceNetwork

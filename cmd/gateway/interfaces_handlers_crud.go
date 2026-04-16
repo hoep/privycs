@@ -26,13 +26,27 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Get existing interface to retrieve agent_id, name, and encrypted private key
+	// Get existing interface to retrieve agent_id, name, encrypted private key, and
+	// existing config-affecting fields for smart restart detection
 	var agentID, interfaceName string
 	var privateKeyEncrypted sql.NullString
+	var existingListenPort, existingMTU, existingFwMark int
+	var existingAddress, existingDNS, existingDescription string
+	var existingAutostart bool
+	var existingPreUp, existingPostUp, existingPreDown, existingPostDown string
 	err := g.dbManager.GetDB().QueryRowContext(r.Context(),
-		"SELECT agent_id, interface_name, private_key_encrypted FROM wireguard_interfaces WHERE id = $1",
+		`SELECT agent_id, interface_name, private_key_encrypted,
+		 COALESCE(listen_port, 0), COALESCE(mtu, 0), COALESCE(fw_mark, 0),
+		 COALESCE(address, ''), COALESCE(dns, ''), COALESCE(description, ''),
+		 COALESCE(autostart, false),
+		 COALESCE(pre_up, ''), COALESCE(post_up, ''), COALESCE(pre_down, ''), COALESCE(post_down, '')
+		 FROM wireguard_interfaces WHERE id = $1`,
 		interfaceID,
-	).Scan(&agentID, &interfaceName, &privateKeyEncrypted)
+	).Scan(&agentID, &interfaceName, &privateKeyEncrypted,
+		&existingListenPort, &existingMTU, &existingFwMark,
+		&existingAddress, &existingDNS, &existingDescription,
+		&existingAutostart,
+		&existingPreUp, &existingPostUp, &existingPreDown, &existingPostDown)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Interface not found", nil)
@@ -68,6 +82,71 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// with endpoints (hybrid mode), but updates don't include peers in the
 	// request body. The existing peers are preserved from DB.
 	// Role+Mode validation is enforced on Create only.
+
+	// Smart restart detection: check if only DB-only fields changed (description, autostart).
+	// If the config-generating fields are identical, we skip the agent restart entirely
+	// and only update the DB. This avoids unnecessary interface downtime.
+	newAddressStr := strings.Join(req.Address, ",")
+	newDNSStr := strings.Join(req.DNS, ",")
+	dbOnlyChange := req.ListenPort == existingListenPort &&
+		req.MTU == existingMTU &&
+		req.FwMark == existingFwMark &&
+		newAddressStr == existingAddress &&
+		newDNSStr == existingDNS &&
+		req.PreUp == existingPreUp &&
+		req.PostUp == existingPostUp &&
+		req.PreDown == existingPreDown &&
+		req.PostDown == existingPostDown
+
+	if dbOnlyChange {
+		logger.Info("WireGuard interface %s: DB-only change detected, skipping agent restart", interfaceName)
+		// Update only DB fields without touching the running interface
+		addressStr := strings.Join(req.Address, ",")
+		dnsStr := strings.Join(req.DNS, ",")
+		var overlayProviderID interface{} = nil
+		if req.OverlayProviderInterfaceID != nil {
+			overlayProviderID = *req.OverlayProviderInterfaceID
+		}
+		updateQuery := `
+			UPDATE wireguard_interfaces SET
+				description = $1, autostart = $2,
+				overlay_routing_policy = COALESCE(NULLIF($3, ''), overlay_routing_policy),
+				overlay_provider_interface_id = COALESCE($4, overlay_provider_interface_id),
+				interface_type = COALESCE(NULLIF($5, ''), interface_type),
+				interface_role = COALESCE(NULLIF($6, ''), interface_role),
+				interface_mode = COALESCE(NULLIF($7, ''), interface_mode),
+				address = $8, dns = $9,
+				updated_at = NOW()
+			WHERE id = $10
+		`
+		_, dbErr := g.dbManager.GetDB().ExecContext(r.Context(), updateQuery,
+			req.Description, req.Autostart,
+			req.OverlayRoutingPolicy, overlayProviderID,
+			req.InterfaceType, req.InterfaceRole, req.InterfaceMode,
+			addressStr, dnsStr, interfaceID,
+		)
+		if dbErr != nil {
+			logger.Warning("Failed to update interface in database: %v", dbErr)
+		}
+
+		userEmail := r.Context().Value("user_email")
+		userID := r.Context().Value("user_id")
+		if userEmail == nil {
+			userEmail = "system"
+		}
+		if userID == nil {
+			userID = "system"
+		}
+		g.LogInterfaceUpdated(userID.(string), userEmail.(string), interfaceID, req.InterfaceName, nil)
+
+		w.Header().Set("Content-Type", "application/json")
+		g.respondJSON(w, map[string]interface{}{
+			"success":   true,
+			"message":   fmt.Sprintf("Interface %s updated (DB only, no restart needed)", req.InterfaceName),
+			"restarted": false,
+		})
+		return
+	}
 
 	// Build updated config with Role+Mode awareness
 	configContent, err := g.buildWireGuardConfigWithRoleMode(r.Context(), req)

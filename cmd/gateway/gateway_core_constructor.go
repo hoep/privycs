@@ -296,6 +296,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run DNS-only exit schema migration
 	ensureDNSOnlyExitSchema(connectionPool.GetDB())
 
+	// Run OpenVPN extended schema migration (tun_mtu, description)
+	ensureOpenVPNExtendedSchema(connectionPool.GetDB())
+
 	// Ensure unified VPN connections view is up-to-date
 	ensureUnifiedVPNConnectionsView(connectionPool.GetDB())
 

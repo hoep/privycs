@@ -604,7 +604,9 @@ func (w *WebSocketAgent) ensureIPSecPoolForwarding(extIface string) {
 			}
 		}
 
-		// MASQUERADE
+		// MASQUERADE with -o extIface. With xfrmi (route-based IPSec), decapsulated
+		// packets arrive on xfrm-N and are forwarded to extIface, so -o eth0 works
+		// reliably for both IPv4 and IPv6.
 		checkNat := execCommand(iptablesCmd, "-t", "nat", "-C", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")
 		if checkNat.Run() != nil {
 			insertNat := execCommand(iptablesCmd, "-t", "nat", "-A", "POSTROUTING", "-s", subnet, "-o", extIface, "-j", "MASQUERADE")

@@ -110,19 +110,33 @@
                   <p class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
                 </div>
 
-                <!-- Server Network -->
-                <div>
-                  <label class="block text-sm font-medium text-text mb-2">
-                    Server Network <span class="text-error-500">*</span>
-                  </label>
-                  <input
-                    v-model="formData.subnet"
-                    type="text"
-                    required
-                    placeholder="10.8.0.254/24"
-                    class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono"
-                  />
-                  <p class="mt-1 text-xs text-text-secondary">Interface IP with CIDR notation</p>
+                <!-- Server Networks -->
+                <div class="grid grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-2">
+                      Server Network IPv4 <span class="text-error-500">*</span>
+                    </label>
+                    <input
+                      v-model="formData.subnet"
+                      type="text"
+                      required
+                      placeholder="10.8.0.254/24"
+                      class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono"
+                    />
+                    <p class="mt-1 text-xs text-text-secondary">IPv4 interface IP with CIDR</p>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-text mb-2">
+                      Server Network IPv6
+                    </label>
+                    <input
+                      v-model="formData.server_network_ipv6"
+                      type="text"
+                      placeholder="fd00:vpn::/64"
+                      class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono"
+                    />
+                    <p class="mt-1 text-xs text-text-secondary">IPv6 network (optional, enables dual-stack)</p>
+                  </div>
                 </div>
 
                 <!-- DNS Servers -->
@@ -444,10 +458,11 @@ const formData = ref({
   protocol: 'udp',
   listen_port: 1194,
   subnet: '',
+  server_network_ipv6: '',
   dns: '',
   push_routes: '',
   // Advanced options
-  tun_mtu: 1500,
+  tun_mtu: 1420,
   description: '',
   autostart: true,
   cipher: 'AES-256-GCM',
@@ -498,10 +513,11 @@ watch(() => props.open, (isOpen) => {
       protocol: iface.protocol || 'udp',
       listen_port: iface.listen_port || 1194,
       subnet: iface.server_network || '',
+      server_network_ipv6: iface.server_network_ipv6 || '',
       dns: Array.isArray(iface.push_dns) ? iface.push_dns.join(', ') : (iface.push_dns || ''),
       push_routes: Array.isArray(iface.push_routes) ? iface.push_routes.join('\n') : (iface.push_routes || ''),
       // Advanced options - read from interface data
-      tun_mtu: iface.tun_mtu || 1500,
+      tun_mtu: iface.tun_mtu || 1420,
       description: iface.description || '',
       autostart: iface.autostart ?? true,
       cipher: iface.cipher || 'AES-256-GCM',
@@ -526,10 +542,11 @@ const handleSubmit = async () => {
       protocol: formData.value.protocol,
       listen_port: parseInt(formData.value.listen_port),
       server_network: formData.value.subnet,
+      server_network_ipv6: formData.value.server_network_ipv6 || '',
       push_dns: formData.value.dns ? formData.value.dns.split(',').map(d => d.trim()).filter(d => d) : [],
       push_routes: formData.value.push_routes ? formData.value.push_routes.split(/[\n,]/).map(r => r.trim()).filter(r => r) : [],
       // Advanced options
-      tun_mtu: formData.value.tun_mtu || 1500,
+      tun_mtu: formData.value.tun_mtu || 1420,
       description: formData.value.description || '',
       autostart: formData.value.autostart,
       cipher: formData.value.cipher || 'AES-256-GCM',

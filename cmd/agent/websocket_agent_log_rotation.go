@@ -108,14 +108,11 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 			logger.Info("CrowdSec log rotation config applied: %s", configFile)
 		}
 	} else if config.CrowdSec != nil && !config.CrowdSec.Enabled {
-		// Remove config if disabled using sudo
+		// Remove config and hourly cron if disabled
 		configFile := filepath.Join(LogrotateDir, "crowdsec")
-		cmd := execCommand("rm", "-f", configFile)
-		if output, err := cmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to remove CrowdSec logrotate config: %v: %s", err, string(output))
-		} else {
-			logger.Info("CrowdSec log rotation config removed (disabled)")
-		}
+		execCommand("rm", "-f", configFile).Run()
+		execCommand("rm", "-f", "/etc/cron.hourly/crowdsec-logrotate").Run()
+		logger.Info("CrowdSec log rotation config removed (disabled)")
 	}
 
 	// Apply Suricata configuration
@@ -130,14 +127,11 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 			logger.Info("Suricata log rotation config applied: %s", configFile)
 		}
 	} else if config.Suricata != nil && !config.Suricata.Enabled {
-		// Remove config if disabled using sudo
+		// Remove config and hourly cron if disabled
 		configFile := filepath.Join(LogrotateDir, "suricata")
-		cmd := execCommand("rm", "-f", configFile)
-		if output, err := cmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to remove Suricata logrotate config: %v: %s", err, string(output))
-		} else {
-			logger.Info("Suricata log rotation config removed (disabled)")
-		}
+		execCommand("rm", "-f", configFile).Run()
+		execCommand("rm", "-f", "/etc/cron.hourly/suricata-logrotate").Run()
+		logger.Info("Suricata log rotation config removed (disabled)")
 	}
 
 	// Apply Privycs agent log configuration (uses copytruncate — no restart needed)
@@ -155,12 +149,9 @@ func (w *WebSocketAgent) handleLogRotationConfigSync(msg *GatewayMessage) {
 		}
 	} else if config.Privycs != nil && !config.Privycs.Enabled {
 		configFile := filepath.Join(LogrotateDir, "privycs-agent")
-		cmd := execCommand("rm", "-f", configFile)
-		if output, err := cmd.CombinedOutput(); err != nil {
-			logger.Warning("Failed to remove Privycs agent logrotate config: %v: %s", err, string(output))
-		} else {
-			logger.Info("Privycs agent log rotation config removed (disabled)")
-		}
+		execCommand("rm", "-f", configFile).Run()
+		execCommand("rm", "-f", "/etc/cron.hourly/privycs-agent-logrotate").Run()
+		logger.Info("Privycs agent log rotation config removed (disabled)")
 	}
 
 	// Send acknowledgment (extended with privycs fields)
@@ -218,7 +209,33 @@ func (w *WebSocketAgent) applyLogRotateConfig(serviceName string, config *LogRot
 		return "", fmt.Errorf("logrotate validation failed: %w", err)
 	}
 
+	// Ensure hourly cron job exists so maxsize is checked frequently.
+	// /etc/cron.daily/logrotate only runs once per day — if a log file grows
+	// faster than maxsize between daily runs, the disk fills up. The hourly
+	// cron triggers logrotate for this service every hour.
+	w.ensureHourlyCron(serviceName, configFile)
+
 	return configFile, nil
+}
+
+// ensureHourlyCron creates /etc/cron.hourly/<service>-logrotate so that maxsize
+// is evaluated every hour instead of only once daily.
+func (w *WebSocketAgent) ensureHourlyCron(serviceName, configFile string) {
+	cronFile := fmt.Sprintf("/etc/cron.hourly/%s-logrotate", serviceName)
+	cronContent := fmt.Sprintf("#!/bin/sh\n/usr/sbin/logrotate %s\n", configFile)
+
+	cmd := execCommand("tee", cronFile)
+	cmd.Stdin = strings.NewReader(cronContent)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to write hourly cron for %s: %v: %s", serviceName, err, strings.TrimSpace(string(output)))
+		return
+	}
+	chmodCmd := execCommand("chmod", "+x", cronFile)
+	if output, err := chmodCmd.CombinedOutput(); err != nil {
+		logger.Warning("Failed to chmod hourly cron for %s: %v: %s", serviceName, err, strings.TrimSpace(string(output)))
+	} else {
+		logger.Info("Hourly logrotate cron installed: %s", cronFile)
+	}
 }
 
 // validateLogRotationConfig validates the log rotation configuration

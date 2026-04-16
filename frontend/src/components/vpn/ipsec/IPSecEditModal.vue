@@ -84,7 +84,7 @@
 
               <!-- Tab Content - Fixed height to prevent modal jumping -->
               <form @submit.prevent="handleSubmit" class="flex-1">
-                <div class="p-6 h-[320px] overflow-y-auto">
+                <div class="p-6 h-[400px] overflow-y-auto">
                   <!-- Tab 1: Identity & Network -->
                   <div v-show="activeTab === 'identity'" class="space-y-5">
                     <!-- Identity Warning Box -->
@@ -177,13 +177,43 @@
                           />
                         </div>
                         <div>
-                          <label class="block text-sm font-medium text-text mb-1.5">Virtual IP Pool</label>
+                          <label class="block text-sm font-medium text-text mb-1.5">Virtual IP Pool (IPv4)</label>
                           <input
                             v-model="formData.virtual_ip_pool"
                             type="text"
                             placeholder="10.100.125.0/24"
-                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm font-mono"
                           />
+                        </div>
+                        <div>
+                          <label class="block text-sm font-medium text-text mb-1.5">Virtual IP Pool (IPv6)</label>
+                          <input
+                            v-model="formData.virtual_ip_pool_ipv6"
+                            type="text"
+                            placeholder="fd0a:647e::/112"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm font-mono"
+                          />
+                          <p class="mt-1 text-xs text-text-tertiary">IPv6 pool for dual-stack (optional)</p>
+                        </div>
+                        <div>
+                          <label class="block text-sm font-medium text-text mb-1.5">Local Traffic Selectors</label>
+                          <input
+                            v-model="formData.local_ts"
+                            type="text"
+                            placeholder="0.0.0.0/0, ::/0"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm font-mono"
+                          />
+                          <p class="mt-1 text-xs text-text-tertiary">Comma-separated CIDR ranges</p>
+                        </div>
+                        <div>
+                          <label class="block text-sm font-medium text-text mb-1.5">Remote Traffic Selectors</label>
+                          <input
+                            v-model="formData.remote_ts"
+                            type="text"
+                            placeholder="dynamic"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm font-mono"
+                          />
+                          <p class="mt-1 text-xs text-text-tertiary">Client-side selectors (dynamic = pool)</p>
                         </div>
                       </div>
                     </div>
@@ -214,6 +244,33 @@
                             class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm font-mono"
                           />
                           <p class="mt-1 text-xs text-text-tertiary">Phase 2 encryption</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Lifetimes -->
+                    <div class="pt-3 border-t border-border">
+                      <h4 class="text-sm font-medium text-text mb-3">SA Lifetimes</h4>
+                      <div class="grid grid-cols-2 gap-4">
+                        <div>
+                          <label class="block text-sm font-medium text-text mb-1.5">IKE Lifetime</label>
+                          <input
+                            v-model="formData.ike_lifetime"
+                            type="text"
+                            placeholder="4h"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                          />
+                          <p class="mt-1 text-xs text-text-tertiary">Phase 1 SA rekey interval (e.g. 4h, 28800s)</p>
+                        </div>
+                        <div>
+                          <label class="block text-sm font-medium text-text mb-1.5">ESP Lifetime</label>
+                          <input
+                            v-model="formData.esp_lifetime"
+                            type="text"
+                            placeholder="1h"
+                            class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                          />
+                          <p class="mt-1 text-xs text-text-tertiary">Phase 2 SA rekey interval (e.g. 1h, 3600s)</p>
                         </div>
                       </div>
                     </div>
@@ -260,6 +317,31 @@
                           class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
                         />
                         <p class="mt-1 text-xs text-text-tertiary">Comma-separated DNS servers pushed to clients</p>
+                      </div>
+                    </div>
+
+                    <!-- IKE Options -->
+                    <div class="pt-3 border-t border-border">
+                      <h4 class="text-sm font-medium text-text mb-3">IKE Options</h4>
+                      <div class="space-y-3">
+                        <label class="flex items-center cursor-pointer">
+                          <input
+                            v-model="formData.mobike"
+                            type="checkbox"
+                            class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
+                          />
+                          <span class="ml-3 text-sm text-text">MOBIKE</span>
+                          <span class="ml-2 text-xs text-text-tertiary">(IKEv2 Mobility and Multihoming)</span>
+                        </label>
+                        <label class="flex items-center cursor-pointer">
+                          <input
+                            v-model="formData.encap"
+                            type="checkbox"
+                            class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
+                          />
+                          <span class="ml-3 text-sm text-text">Force UDP encapsulation</span>
+                          <span class="ml-2 text-xs text-text-tertiary">(NAT-T even without NAT)</span>
+                        </label>
                       </div>
                     </div>
 
@@ -422,11 +504,18 @@ const formData = reactive({
   local_id: '',
   remote_id: '',
   virtual_ip_pool: '',
+  virtual_ip_pool_ipv6: '',
+  local_ts: '',
+  remote_ts: '',
   push_dns_string: '',
   ike_proposals_string: '',
   esp_proposals_string: '',
+  ike_lifetime: '',
+  esp_lifetime: '',
   dpd_delay: '',
   dpd_timeout: '',
+  mobike: true,
+  encap: false,
   autostart: false
 })
 
@@ -452,11 +541,18 @@ watch(() => props.interfaceData, (data) => {
     formData.local_id = data.local_id || ''
     formData.remote_id = data.remote_id || ''
     formData.virtual_ip_pool = data.virtual_ip_pool || ''
+    formData.virtual_ip_pool_ipv6 = data.virtual_ip_pool_ipv6 || ''
+    formData.local_ts = Array.isArray(data.local_ts) ? data.local_ts.join(', ') : (data.local_ts || '')
+    formData.remote_ts = Array.isArray(data.remote_ts) ? data.remote_ts.join(', ') : (data.remote_ts || '')
     formData.push_dns_string = Array.isArray(data.push_dns) ? data.push_dns.join(', ') : ''
     formData.ike_proposals_string = Array.isArray(data.ike_proposals) ? data.ike_proposals.join(', ') : ''
     formData.esp_proposals_string = Array.isArray(data.esp_proposals) ? data.esp_proposals.join(', ') : ''
+    formData.ike_lifetime = data.ike_lifetime || ''
+    formData.esp_lifetime = data.esp_lifetime || ''
     formData.dpd_delay = data.dpd_delay || ''
     formData.dpd_timeout = data.dpd_timeout || ''
+    formData.mobike = data.mobike ?? true
+    formData.encap = data.encap ?? false
     formData.autostart = data.autostart || false
 
     // Store original identity values
@@ -523,8 +619,13 @@ async function handleSubmit() {
       local_id: formData.local_id || null,
       remote_id: formData.remote_id || null,
       virtual_ip_pool: formData.virtual_ip_pool || null,
+      virtual_ip_pool_ipv6: formData.virtual_ip_pool_ipv6 || null,
+      ike_lifetime: formData.ike_lifetime || null,
+      esp_lifetime: formData.esp_lifetime || null,
       dpd_delay: formData.dpd_delay || null,
       dpd_timeout: formData.dpd_timeout || null,
+      mobike: formData.mobike,
+      encap: formData.encap,
       autostart: formData.autostart
     }
 
@@ -540,6 +641,12 @@ async function handleSubmit() {
     }
     if (formData.esp_proposals_string) {
       updateData.esp_proposals = formData.esp_proposals_string.split(',').map(s => s.trim()).filter(Boolean)
+    }
+    if (formData.local_ts) {
+      updateData.local_ts = formData.local_ts.split(',').map(s => s.trim()).filter(Boolean)
+    }
+    if (formData.remote_ts) {
+      updateData.remote_ts = formData.remote_ts.split(',').map(s => s.trim()).filter(Boolean)
     }
 
     if (identityChanged.value) {

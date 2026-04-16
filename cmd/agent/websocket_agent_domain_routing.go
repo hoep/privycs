@@ -1894,13 +1894,23 @@ func (w *WebSocketAgent) ensureVPNSubnetRoutesInTable100() {
 			continue // already handled by interface-based phase
 		}
 
+		// Detect IPv4 vs IPv6 subnet to use correct ip command
+		isV6 := strings.Contains(subnet, ":")
+		ipCmd := "ip"
+		ipFlag := []string{}
+		if isV6 {
+			ipFlag = []string{"-6"}
+		}
+
 		// Check if route already exists
-		checkCmd := execCommand("ip", "route", "show", "table", "100", subnet)
+		checkArgs := append(ipFlag, "route", "show", "table", "100", subnet)
+		checkCmd := execCommand(ipCmd, checkArgs...)
 		if checkOutput, err := checkCmd.Output(); err == nil && strings.TrimSpace(string(checkOutput)) != "" {
 			continue
 		}
 
-		addCmd := execCommand("ip", "route", "add", subnet, "dev", ipsecDev, "table", "100")
+		addArgs := append(ipFlag, "route", "add", subnet, "dev", ipsecDev, "table", "100")
+		addCmd := execCommand(ipCmd, addArgs...)
 		if addOutput, err := addCmd.CombinedOutput(); err != nil {
 			if !strings.Contains(string(addOutput), "File exists") {
 				logger.Warning("Failed to add table 100 route for IPSec %s dev %s: %v (%s)",
@@ -2242,7 +2252,9 @@ func (w *WebSocketAgent) discoverInternalDNSServers() []string {
 	return servers
 }
 
-// detectIPSecPoolSubnets returns only IPSec pool subnets
+// detectIPSecPoolSubnets returns IPSec pool subnets (both IPv4 and IPv6).
+// Parses swanctl --list-pools output to find all pool base addresses and
+// derives the subnet CIDR from the pool size.
 func (w *WebSocketAgent) detectIPSecPoolSubnets() []string {
 	var subnets []string
 	poolCmd := execCommand("swanctl", "--list-pools")
@@ -2257,12 +2269,39 @@ func (w *WebSocketAgent) detectIPSecPoolSubnets() []string {
 				continue
 			}
 			candidate := fields[1]
-			if strings.Count(candidate, ".") == 3 && !strings.Contains(candidate, ":") {
-				octets := strings.Split(candidate, ".")
-				if len(octets) == 4 {
-					subnet := fmt.Sprintf("%s.%s.%s.0/24", octets[0], octets[1], octets[2])
-					subnets = append(subnets, subnet)
+			ip := net.ParseIP(candidate)
+			if ip == nil {
+				continue
+			}
+
+			// Parse pool size from "0 / 0 / 253" format
+			poolSize := 0
+			for i := len(fields) - 1; i >= 0; i-- {
+				if n, pErr := fmt.Sscanf(fields[i], "%d", &poolSize); n == 1 && pErr == nil && poolSize > 0 {
+					break
 				}
+			}
+
+			if ip.To4() != nil {
+				// IPv4
+				prefix := 24
+				if poolSize > 0 && poolSize <= 14 {
+					prefix = 28
+				} else if poolSize <= 30 {
+					prefix = 27
+				} else if poolSize <= 62 {
+					prefix = 26
+				}
+				masked := ip.Mask(net.CIDRMask(prefix, 32))
+				subnets = append(subnets, fmt.Sprintf("%s/%d", masked.String(), prefix))
+			} else {
+				// IPv6 - determine prefix from pool size
+				prefix := 112
+				if poolSize > 65534 {
+					prefix = 64
+				}
+				masked := ip.Mask(net.CIDRMask(prefix, 128))
+				subnets = append(subnets, fmt.Sprintf("%s/%d", masked.String(), prefix))
 			}
 		}
 	}

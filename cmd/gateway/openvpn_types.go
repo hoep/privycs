@@ -64,6 +64,12 @@ type OpenVPNInterfaceResponse struct {
 	// Compression
 	Compress string `json:"compress,omitempty"`
 
+	// MTU Configuration
+	TunMTU int `json:"tun_mtu"`
+
+	// Description
+	Description string `json:"description,omitempty"`
+
 	// Logging Configuration
 	LogFile        string `json:"log_file,omitempty"`
 	LogVerbosity   int    `json:"log_verbosity"`

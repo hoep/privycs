@@ -224,6 +224,32 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Validate subnet uniqueness if VIP pool changed
+	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
+		existingPool := ""
+		if existing.VirtualIPPool != nil {
+			existingPool = *existing.VirtualIPPool
+		}
+		if *req.VirtualIPPool != existingPool {
+			if err := g.validateSubnetAvailable(r.Context(), existing.AgentID, "ipsec", id, *req.VirtualIPPool); err != nil {
+				respondWithError(w, http.StatusConflict, err.Error(), nil)
+				return
+			}
+		}
+	}
+	if req.VirtualIPPoolIPv6 != nil && *req.VirtualIPPoolIPv6 != "" {
+		existingPoolV6 := ""
+		if existing.VirtualIPPoolIPv6 != nil {
+			existingPoolV6 = *existing.VirtualIPPoolIPv6
+		}
+		if *req.VirtualIPPoolIPv6 != existingPoolV6 {
+			if err := g.validateSubnetAvailable(r.Context(), existing.AgentID, "ipsec", id, *req.VirtualIPPoolIPv6); err != nil {
+				respondWithError(w, http.StatusConflict, err.Error(), nil)
+				return
+			}
+		}
+	}
+
 	// Verify agent is connected
 	agent := g.GetAgentByID(existing.AgentID)
 	if agent == nil {
@@ -241,7 +267,72 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		restartRequired = true
 	}
 
-	// Send update command to agent
+	// Merge request values with existing - the agent gets the FULL effective config,
+	// not just the delta. Without this, nil optional fields wipe out existing values.
+	effectivePoolAddrs := ptrToString(existing.VirtualIPPool)
+	if req.VirtualIPPool != nil {
+		effectivePoolAddrs = *req.VirtualIPPool
+	}
+	effectivePoolAddrsIPv6 := ptrToString(existing.VirtualIPPoolIPv6)
+	if req.VirtualIPPoolIPv6 != nil {
+		effectivePoolAddrsIPv6 = *req.VirtualIPPoolIPv6
+	} else if effectivePoolAddrsIPv6 == "" && effectivePoolAddrs != "" {
+		effectivePoolAddrsIPv6 = generateIPv6PoolFromIPv4(effectivePoolAddrs)
+	}
+	effectiveLocalID := ptrToString(existing.LocalID)
+	if req.LocalID != nil {
+		effectiveLocalID = *req.LocalID
+	}
+	effectiveRemoteID := ptrToString(existing.RemoteID)
+	if req.RemoteID != nil {
+		effectiveRemoteID = *req.RemoteID
+	}
+	effectiveDNS := existing.PushDNS
+	if len(req.PushDNS) > 0 {
+		effectiveDNS = req.PushDNS
+	}
+	effectiveIKEProposals := existing.IKEProposals
+	if len(req.IKEProposals) > 0 {
+		effectiveIKEProposals = req.IKEProposals
+	}
+	effectiveESPProposals := existing.ESPProposals
+	if len(req.ESPProposals) > 0 {
+		effectiveESPProposals = req.ESPProposals
+	}
+	effectiveIKELifetime := ptrToString(existing.IKELifetime)
+	if req.IKELifetime != nil {
+		effectiveIKELifetime = *req.IKELifetime
+	}
+	effectiveESPLifetime := ptrToString(existing.ESPLifetime)
+	if req.ESPLifetime != nil {
+		effectiveESPLifetime = *req.ESPLifetime
+	}
+	effectiveDPDDelay := ptrToString(existing.DPDDelay)
+	if req.DPDDelay != nil {
+		effectiveDPDDelay = *req.DPDDelay
+	}
+	effectiveDPDTimeout := ptrToString(existing.DPDTimeout)
+	if req.DPDTimeout != nil {
+		effectiveDPDTimeout = *req.DPDTimeout
+	}
+	effectiveLocalAddrs := existing.LocalAddrs
+	if len(req.LocalAddrs) > 0 {
+		effectiveLocalAddrs = req.LocalAddrs
+	}
+	effectiveRemoteAddrs := existing.RemoteAddrs
+	if len(req.RemoteAddrs) > 0 {
+		effectiveRemoteAddrs = req.RemoteAddrs
+	}
+	effectiveLocalTS := existing.LocalTS
+	if len(req.LocalTS) > 0 {
+		effectiveLocalTS = req.LocalTS
+	}
+	effectiveRemoteTS := existing.RemoteTS
+	if len(req.RemoteTS) > 0 {
+		effectiveRemoteTS = req.RemoteTS
+	}
+
+	// Send update command to agent with FULL effective config (merged req + existing)
 	msg := GatewayMessage{
 		Type:      "ipsec_update_interface",
 		AgentID:   existing.AgentID,
@@ -250,24 +341,24 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		Data: map[string]interface{}{
 			"interface_name":   existing.InterfaceName,
 			"interface_id":     id,
-			"listen_port":      req.ListenPort,
-			"local_id":         req.LocalID,
-			"remote_id":        req.RemoteID,
-			"local_addrs":      req.LocalAddrs,
-			"remote_addrs":     req.RemoteAddrs,
+			"listen_port":      coalesceIntPtr(req.ListenPort, existing.ListenPort),
+			"local_id":         effectiveLocalID,
+			"remote_id":        effectiveRemoteID,
+			"local_addrs":      effectiveLocalAddrs,
+			"remote_addrs":     effectiveRemoteAddrs,
 			"pool_name":        existing.InterfaceName + "-pool",
-			"pool_addrs":       req.VirtualIPPool,
-			"pool_addrs_ipv6":  generateIPv6PoolFromIPv4Ptr(req.VirtualIPPool),
-			"pool_dns":         g.resolveIPSecPoolDNS(r.Context(), req.PushDNS, existing.AgentID),
+			"pool_addrs":       effectivePoolAddrs,
+			"pool_addrs_ipv6":  effectivePoolAddrsIPv6,
+			"pool_dns":         g.resolveIPSecPoolDNS(r.Context(), effectiveDNS, existing.AgentID),
 			"pool_dns_domains": g.resolveIPSecPoolDNSDomains(r.Context()),
-			"ike_proposals":    req.IKEProposals,
-			"ike_lifetime":     req.IKELifetime,
-			"esp_proposals":    req.ESPProposals,
-			"esp_lifetime":     req.ESPLifetime,
-			"local_ts":         req.LocalTS,
-			"remote_ts":        req.RemoteTS,
-			"dpd_delay":        req.DPDDelay,
-			"dpd_timeout":      req.DPDTimeout,
+			"ike_proposals":    effectiveIKEProposals,
+			"ike_lifetime":     effectiveIKELifetime,
+			"esp_proposals":    effectiveESPProposals,
+			"esp_lifetime":     effectiveESPLifetime,
+			"local_ts":         effectiveLocalTS,
+			"remote_ts":        effectiveRemoteTS,
+			"dpd_delay":        effectiveDPDDelay,
+			"dpd_timeout":      effectiveDPDTimeout,
 			"restart_required": restartRequired,
 			"identity_changed": identityChanged,
 		},
@@ -952,7 +1043,7 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 	query := `
 		SELECT i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode,
 		       i.listen_port, i.local_id, i.remote_id, i.local_addrs, i.remote_addrs,
-		       i.virtual_ip_pool, i.push_dns, i.push_routes,
+		       i.virtual_ip_pool, i.virtual_ip_pool_ipv6, i.push_dns, i.push_routes,
 		       i.ike_version, i.ike_proposals, i.ike_lifetime, i.rekey_time, i.dpd_delay, i.dpd_timeout,
 		       i.fragmentation, i.mobike, i.encap, i.send_cert_request, i.send_cert,
 		       i.esp_proposals, i.esp_lifetime, i.local_ts, i.remote_ts, i.start_action, i.close_action,
@@ -1039,7 +1130,7 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 		err := rows.Scan(
 			&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType, &iface.InterfaceRole, &iface.InterfaceMode,
 			&iface.ListenPort, &iface.LocalID, &iface.RemoteID, pq.Array(&iface.LocalAddrs), pq.Array(&iface.RemoteAddrs),
-			&iface.VirtualIPPool, pq.Array(&iface.PushDNS), pq.Array(&iface.PushRoutes),
+			&iface.VirtualIPPool, &iface.VirtualIPPoolIPv6, pq.Array(&iface.PushDNS), pq.Array(&iface.PushRoutes),
 			&iface.IKEVersion, pq.Array(&iface.IKEProposals), &iface.IKELifetime, &iface.RekeyTime, &iface.DPDDelay, &iface.DPDTimeout,
 			&iface.Fragmentation, &iface.MobIKE, &iface.Encap, &iface.SendCertRequest, &iface.SendCert,
 			pq.Array(&iface.ESPProposals), &iface.ESPLifetime, pq.Array(&iface.LocalTS), pq.Array(&iface.RemoteTS), &iface.StartAction, &iface.CloseAction,
@@ -1068,7 +1159,7 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 	query := `
 		SELECT i.id, i.agent_id, i.interface_name, i.interface_type, i.interface_role, i.interface_mode,
 		       i.listen_port, i.local_id, i.remote_id, i.local_addrs, i.remote_addrs,
-		       i.virtual_ip_pool, i.push_dns, i.push_routes,
+		       i.virtual_ip_pool, i.virtual_ip_pool_ipv6, i.push_dns, i.push_routes,
 		       i.ike_version, i.ike_proposals, i.ike_lifetime, i.rekey_time, i.dpd_delay, i.dpd_timeout,
 		       i.fragmentation, i.mobike, i.encap, i.send_cert_request, i.send_cert,
 		       i.esp_proposals, i.esp_lifetime, i.local_ts, i.remote_ts, i.start_action, i.close_action,
@@ -1090,7 +1181,7 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 	err := db.QueryRowContext(ctx, query, id).Scan(
 		&iface.ID, &iface.AgentID, &iface.InterfaceName, &iface.InterfaceType, &iface.InterfaceRole, &iface.InterfaceMode,
 		&iface.ListenPort, &iface.LocalID, &iface.RemoteID, pq.Array(&iface.LocalAddrs), pq.Array(&iface.RemoteAddrs),
-		&iface.VirtualIPPool, pq.Array(&iface.PushDNS), pq.Array(&iface.PushRoutes),
+		&iface.VirtualIPPool, &iface.VirtualIPPoolIPv6, pq.Array(&iface.PushDNS), pq.Array(&iface.PushRoutes),
 		&iface.IKEVersion, pq.Array(&iface.IKEProposals), &iface.IKELifetime, &iface.RekeyTime, &iface.DPDDelay, &iface.DPDTimeout,
 		&iface.Fragmentation, &iface.MobIKE, &iface.Encap, &iface.SendCertRequest, &iface.SendCert,
 		pq.Array(&iface.ESPProposals), &iface.ESPLifetime, pq.Array(&iface.LocalTS), pq.Array(&iface.RemoteTS), &iface.StartAction, &iface.CloseAction,
@@ -1216,6 +1307,7 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 			local_addrs = COALESCE($5, local_addrs),
 			remote_addrs = COALESCE($6, remote_addrs),
 			virtual_ip_pool = COALESCE($7, virtual_ip_pool),
+			virtual_ip_pool_ipv6 = COALESCE($25, virtual_ip_pool_ipv6),
 			push_dns = COALESCE($8, push_dns),
 			push_routes = COALESCE($9, push_routes),
 			ike_proposals = COALESCE($10, ike_proposals),
@@ -1247,6 +1339,7 @@ func (g *Gateway) updateIPSecInterface(ctx context.Context, id int, req *UpdateI
 		req.CAID, req.LocalCertID, req.AuthMethod,
 		req.EAPEnabled,
 		req.MobIKE, req.Encap,
+		req.VirtualIPPoolIPv6,
 	)
 	if err != nil {
 		return nil, err
@@ -1365,12 +1458,22 @@ func convertIPSecInterfaceToResponse(iface IPSecInterface) IPSecInterfaceRespons
 		RemoteID:                   iface.RemoteID,
 		LocalAddrs:                 iface.LocalAddrs,
 		RemoteAddrs:                iface.RemoteAddrs,
+		Address:                    iface.Address,
 		VirtualIPPool:              iface.VirtualIPPool,
+		VirtualIPPoolIPv6:          iface.VirtualIPPoolIPv6,
+		LocalTS:                    iface.LocalTS,
+		RemoteTS:                   iface.RemoteTS,
 		PushDNS:                    iface.PushDNS,
 		PushRoutes:                 iface.PushRoutes,
 		IKEVersion:                 iface.IKEVersion,
 		IKEProposals:               iface.IKEProposals,
+		IKELifetime:                iface.IKELifetime,
+		DPDDelay:                   iface.DPDDelay,
+		DPDTimeout:                 iface.DPDTimeout,
 		ESPProposals:               iface.ESPProposals,
+		ESPLifetime:                iface.ESPLifetime,
+		MobIKE:                     iface.MobIKE,
+		Encap:                      iface.Encap,
 		AuthMethod:                 iface.AuthMethod,
 		CAID:                       iface.CAID,
 		LocalCertID:                iface.LocalCertID,
@@ -1661,6 +1764,14 @@ func (g *Gateway) resolveIPSecPoolDNSDomains(ctx context.Context) []string {
 }
 
 // generateIPv6PoolFromIPv4Ptr is a convenience wrapper for *string pointers.
+// resolveIPv6Pool returns the explicit IPv6 pool if provided, otherwise auto-generates from IPv4.
+func resolveIPv6Pool(explicitIPv6 *string, ipv4Pool *string) string {
+	if explicitIPv6 != nil && *explicitIPv6 != "" {
+		return *explicitIPv6
+	}
+	return generateIPv6PoolFromIPv4Ptr(ipv4Pool)
+}
+
 func generateIPv6PoolFromIPv4Ptr(ipv4Pool *string) string {
 	if ipv4Pool == nil || *ipv4Pool == "" {
 		return ""

@@ -443,6 +443,14 @@
                       <h4 class="text-lg font-semibold text-text">
                         {{ server.name }}
                       </h4>
+                      <!-- Disk Warning Icon (>90%) -->
+                      <span
+                        v-if="typeof getDiskUsagePercent(server) === 'number' && getDiskUsagePercent(server) > 90"
+                        class="inline-flex items-center"
+                        :title="`Disk usage critical: ${getDiskUsagePercent(server)}%`"
+                      >
+                        <ExclamationTriangleIcon class="h-5 w-5 text-error-500 animate-pulse" />
+                      </span>
                       <!-- Local/Remote Badge -->
                       <span
                         :class="[
@@ -725,7 +733,8 @@ import {
   CircleStackIcon,
   KeyIcon,
   ArrowPathIcon,
-  ShieldCheckIcon
+  ShieldCheckIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'
 import { useAgentMetrics } from '@/composables/useAgentMetrics'
 import { useRealtimeMetrics } from '@/composables/useRealtimeMetrics'
