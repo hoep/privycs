@@ -47,21 +47,22 @@ Here is the architecture:
 graph LR
     A[Laptop / Phone] -->|WireGuard Tunnel| B[Privycs Gateway]
     B -->|VPN Internal 10.x.x.x| C[OpenClaw :3000]
+    C -->|Shielded Tunnel| B
+    B -->|NAT / Filtered| D[Internet]
     H[Internet Scanner] -.-x|No Open Ports| C
-    B ---|Access Control| B
-    B ---|DNS Filtering| B
-    B ---|Audit Logging| B
 
     style A fill:#00cdab,color:#fff
     style B fill:#1e293b,color:#fff
     style C fill:#8b5cf6,color:#fff
+    style D fill:#64748b,color:#fff
     style H fill:#ef4444,color:#fff
 ```
 
 <div style="display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 24px 0;font-size:13px">
 <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#00cdab;display:inline-block"></span> Your Device (Privycs.Connect Client)</span>
 <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#1e293b;display:inline-block"></span> Privycs Gateway (Access Control, DNS Filter, Audit)</span>
-<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#8b5cf6;display:inline-block"></span> OpenClaw Server (only reachable via VPN)</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#8b5cf6;display:inline-block"></span> OpenClaw Server (only reachable via VPN, internet via tunnel)</span>
+<span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#64748b;display:inline-block"></span> Internet (via Gateway, DNS-filtered)</span>
 <span style="display:inline-flex;align-items:center;gap:5px"><span style="width:14px;height:14px;border-radius:3px;background:#ef4444;display:inline-block"></span> External attacker (blocked)</span>
 </div>
 
