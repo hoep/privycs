@@ -178,12 +178,18 @@ func (m *OpenVPNLogMonitor) sendFullStatusUpdate() {
 
 	log.Printf("[INFO] agent: OpenVPN periodic sync: sending %d clients to gateway: %v", len(clientList), clientList)
 
+	// Also report the agent's view of each interface's server_network /
+	// server_network_ipv6 so the gateway can backfill DB rows whose
+	// network columns were never populated by older create flows.
+	interfaceNetworks := collectOpenVPNInterfaceNetworkInfos()
+
 	err := m.agent.SendMessage(GatewayMessage{
 		Type: "openvpn_status_sync",
 		Data: map[string]interface{}{
-			"connected_clients": clientList,
-			"client_details":    clientDetails,
-			"timestamp":         time.Now().Unix(),
+			"connected_clients":  clientList,
+			"client_details":     clientDetails,
+			"interface_networks": interfaceNetworks,
+			"timestamp":          time.Now().Unix(),
 		},
 	})
 	if err != nil {

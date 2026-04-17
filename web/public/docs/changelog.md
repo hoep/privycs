@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.116 (2026-04-17) -- Current Release
+## v0.8.1.117 (2026-04-17) -- Current Release
+
+### Fix: OpenVPN server_network missing in edit modal (agent-to-gateway backfill)
+
+**Symptom:** Clicking Edit on an existing OpenVPN interface showed empty values for `server_network` and `server_network_ipv6` even when the interface was running correctly with a real network on the agent. The edit modal's network fields showed defaults and any save operation would persist these empty values unless the user manually re-entered the network, silently wiping the existing IPv6 pool when IPv4 was re-entered alone.
+
+**Root cause (gateway-only, not the agent):** Older Privycs create-flow code paths persisted `openvpn_interfaces` DB rows without populating the `server_network` / `server_network_ipv6` columns. The agent still received the network via the `openvpn_create_interface` WebSocket message, wrote a correct `/etc/openvpn/server/<name>.conf`, and ran the tunnel with the right configuration — the drift was purely between the agent's on-disk config and the gateway's database row. Subsequent UPDATE requests that coalesced missing optional fields with existing DB values preserved the empty string instead of learning the actual value from the agent. The API response uses `omitempty`, so an empty column produced no `server_network` field at all in JSON — which is why the edit modal had nothing to pre-fill.
+
+**The agent had the correct values all along.** The gap was that no existing message flow carried the agent's view of the network back to the gateway. This fix introduces that return channel so the gateway can self-heal from drifted DB state without any manual intervention or migration script.
+
+### Agent changes
+
+- `cmd/agent/openvpn_config_introspection.go` (new): parses OpenVPN server config files from `/etc/openvpn/server/*.conf` to extract the effective `server_network` (from `server` or `ifconfig` + netmask, paired with `topology subnet`) and `server_network_ipv6` (from `server-ipv6`). Uses `execCommand("cat", ...)` because the agent runs as the unprivileged `privycs` user while config files are root-owned mode 0600.
+- `cmd/agent/openvpn_log_monitor.go` (`sendFullStatusUpdate`): includes a new `interface_networks` array in every `openvpn_status_sync` message. Each entry is `{interface_name, server_network, server_network_ipv6}` derived from the on-disk config. Sent periodically alongside connected-client status, so no new message type or cadence is introduced.
+
+### Gateway changes
+
+- `cmd/gateway/openvpn_network_backfill.go` (new): `backfillOpenVPNInterfaceNetworks` fills `server_network` and `server_network_ipv6` columns from an agent-reported snapshot. Only updates rows where the target column is `NULL` or empty — never overwrites a non-empty DB value, so deliberate UI-driven changes remain authoritative.
+- `cmd/gateway/websocket_openvpn_handlers.go` (`handleOpenVPNStatusSync`): reads the new `interface_networks` field from the sync message and invokes the backfill helper. The reconciliation is passive: every status sync cycle cross-checks the DB against the agent's on-disk view, so any row that ever had an empty network column gets healed on the next sync.
+
+### Verification
+
+After restart, the periodic sync from `agent-privycs-dev` (fires roughly every 30 seconds) triggered the backfill on the next cycle. Gateway log:
+
+```
+Backfilled OpenVPN server_network for agent=agent-privycs-dev iface=ovnMobile1       -> 10.100.130.0/24
+Backfilled OpenVPN server_network for agent=agent-privycs-dev iface=ovnShield1       -> 10.100.121.0/24
+Backfilled OpenVPN server_network for agent=agent-privycs-dev iface=ovnVPNProviders1 -> 10.100.122.0/24
+OpenVPN network backfill complete for agent=agent-privycs-dev: 3 field(s) repaired
+```
+
+DB after reconciliation: all three OpenVPN interfaces now carry the correct `server_network` value. The edit modal, which already correctly repopulates from the API response (fixed in v0.8.1.116), now shows the real network data. A later UI save that touches only other fields will preserve the network via the existing coalesce logic.
+
+### Diagnosis answer to "is this a gateway or agent bug"
+
+Gateway. The agent's on-disk config was always correct and the tunnel always ran with the right network. The gateway had stale DB rows and no mechanism to learn the correct values from the agent. Adding that return channel closes the loop.
+
+---
+
+## v0.8.1.116 (2026-04-17)
 
 ### Fix: OpenVPN edit modal pre-fill + port-conflict false positive on update
 

@@ -380,15 +380,25 @@ type OpenVPNClientInfo struct {
 // clients as disconnected if they're no longer in the status file.
 func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMessage) {
 	var syncData struct {
-		ConnectedClients []string            `json:"connected_clients"`
-		ClientDetails    []OpenVPNClientInfo `json:"client_details"`
-		Timestamp        int64               `json:"timestamp"`
+		ConnectedClients  []string                          `json:"connected_clients"`
+		ClientDetails     []OpenVPNClientInfo               `json:"client_details"`
+		InterfaceNetworks []openvpnInterfaceNetworkSnapshot `json:"interface_networks"`
+		Timestamp         int64                             `json:"timestamp"`
 	}
 
 	data, _ := json.Marshal(msg.Data)
 	if err := json.Unmarshal(data, &syncData); err != nil {
 		logger.Error("Failed to unmarshal OpenVPN status sync: %v", err)
 		return
+	}
+
+	// Backfill server_network / server_network_ipv6 from the agent's view
+	// of its own config files. Only fills empty DB columns — never
+	// overwrites a non-empty value. Older Privycs versions created
+	// openvpn_interfaces rows without these fields; this reconciliation
+	// closes that gap over time as agents report their status.
+	if len(syncData.InterfaceNetworks) > 0 {
+		g.backfillOpenVPNInterfaceNetworks(agent.ID, syncData.InterfaceNetworks)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
