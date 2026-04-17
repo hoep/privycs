@@ -430,6 +430,14 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		overlayRoutingPolicy = "manual"
 	}
 
+	// Role-aware default tun_mtu. overlay_clients = OpenVPN-in-WireGuard
+	// (double encapsulation) → 1320 accounts for both wrappers plus safety.
+	// Other roles default to DB column default (1420) when TunMTU is 0.
+	defaultTunMTU := req.TunMTU
+	if defaultTunMTU <= 0 && req.InterfaceRole == "overlay_clients" {
+		defaultTunMTU = 1320
+	}
+
 	dbReq := &CreateOpenVPNInterfaceRequest{
 		AgentID:       req.AgentID,
 		InterfaceName: req.InterfaceName,
@@ -440,6 +448,9 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			Protocol:      req.Protocol,
 			ServerNetwork: serverNetwork,
 			PushDNS:       req.PushDNS,
+		},
+		OVPNInterfaceConnection: OVPNInterfaceConnection{
+			TunMTU: defaultTunMTU,
 		},
 		OVPNInterfacePKI: OVPNInterfacePKI{
 			CAID:               caID,

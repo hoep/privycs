@@ -135,11 +135,17 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleGetInterfaces))))).Methods("GET", "OPTIONS")
 
+	// GET /api/v1/interfaces/{id} — protocol-agnostic unified lookup across
+	// wireguard/openvpn/ipsec tables. Frontend holds only interface_id from
+	// unified connections list and does not know the protocol. The previous
+	// handler queried only wireguard_interfaces and returned 404 for any
+	// OpenVPN or IPSec interface — broke UnifiedConnectionsView routing.
+	// For WG-specific fields (peers etc.) use /api/v1/wireguard/interfaces/{id}.
 	router.HandleFunc("/api/v1/interfaces/{id}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
-					authMiddleware.RequireAdmin(g.HandleGetInterface))))).Methods("GET", "OPTIONS")
+					authMiddleware.RequireAdmin(g.HandleGetInterfaceByID))))).Methods("GET", "OPTIONS")
 
 	router.HandleFunc("/api/v1/interfaces",
 		authMiddleware.CORSMiddleware(

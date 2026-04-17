@@ -173,9 +173,16 @@ async function loadNetworks() {
     const data = await apiRequest('/api/v1/networks', { method: 'GET' })
     const networks = data.networks || []
     const vpnNet = gatewayToNetworkCIDR(props.vpnSubnet)
-    // Filter out IPv6 networks and the client's own VPN tunnel subnet
+    // Filter out the client's own VPN tunnel subnet so users don't exclude
+    // the very network they are about to tunnel through.
+    //
+    // IPv6 is intentionally NOT filtered anymore. Both backends support IPv6
+    // excluded networks: WireGuard's calculateExcludedAllowedIPs splits by
+    // address family and subtracts IPv6 CIDRs from ::/0; the OpenVPN agent
+    // emits push "route-ipv6 <cidr> net_gateway" when the CIDR contains ':'.
+    // The previous IPv6 exclusion was an outdated holdover from before dual-
+    // stack support landed.
     allNetworks.value = networks.filter(n => {
-      if (n.network_cidr && n.network_cidr.includes(':')) return false
       if (vpnNet && n.network_cidr === vpnNet) return false
       return true
     })

@@ -219,8 +219,9 @@ ifconfig-ipv6-pool {{.PoolStartIPv6}}/{{.PoolPrefixIPv6}}
 push "route-ipv6 2000::/3"{{end}}
 {{end}}
 
-{{range .PushRoutes}}push "route {{.}}"
-{{end}}
+{{range .PushRoutes}}{{if containsColon .}}push "route-ipv6 {{.}}"
+{{else}}push "route {{.}}"
+{{end}}{{end}}
 
 {{range .PushDNS}}push "dhcp-option DNS {{.}}"
 {{end}}
@@ -232,8 +233,20 @@ client-to-client
 push "redirect-gateway def1 bypass-dhcp"
 {{else if eq .InterfaceRole "overlay"}}# OVERLAY MODE: Chaining configuration
 {{else if eq .InterfaceRole "overlay_clients"}}# OVERLAY CLIENTS: Reduced MTU for double encapsulation (OpenVPN + WireGuard exit)
+# Default 1320: 1500 (Ethernet) - 60 (WG outer) - 60 (OpenVPN header) - 60 (safety).
+# Use a higher value only if the outer path supports jumbo frames end-to-end.
 tun-mtu {{if gt .TunMTU 0}}{{.TunMTU}}{{else}}1320{{end}}
 push "tun-mtu {{if gt .TunMTU 0}}{{.TunMTU}}{{else}}1320{{end}}"
+# fragment: reassembles large UDP packets at the OpenVPN layer when the outer
+# path can't carry them in one fragment. Required for shielded because the
+# outer WG tunnel silently drops oversized packets with DF=1 set.
+fragment 1300
+push "fragment 1300"
+# mssfix: clamps TCP MSS on outgoing SYN so end-to-end TCP naturally stays
+# under MTU. Prevents PMTU-discovery blackholes which are common behind NAT
+# + firewalls that drop ICMP "Fragmentation Needed".
+mssfix 1260
+push "mssfix 1260"
 {{else if eq .InterfaceRole "overlay_providers"}}# OVERLAY PROVIDERS: Provider-side tunnel
 {{end}}
 {{if and (ne .InterfaceRole "overlay_clients") (gt .TunMTU 0)}}# Custom MTU configuration
@@ -470,7 +483,14 @@ type ClientConfigData struct {
 
 // GenerateServerConfig generates OpenVPN server configuration
 func GenerateServerConfig(data ServerConfigData) (string, error) {
-	tmpl, err := template.New("server").Parse(serverConfigTemplate)
+	// containsColon lets the template distinguish IPv6 routes (which contain
+	// ':' by definition) from IPv4 routes so each is emitted with the right
+	// directive: "push route-ipv6 ..." vs "push route ...". Same push_routes
+	// field accepts either, mixed lists work.
+	funcMap := template.FuncMap{
+		"containsColon": func(s string) bool { return strings.Contains(s, ":") },
+	}
+	tmpl, err := template.New("server").Funcs(funcMap).Parse(serverConfigTemplate)
 	if err != nil {
 		return "", fmt.Errorf("failed to parse template: %v", err)
 	}

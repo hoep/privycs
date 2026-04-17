@@ -4,7 +4,57 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.122 (2026-04-17) -- Current Release
+## v0.8.1.125 (2026-04-17) -- Current Release
+
+### Fixes: excluded networks IPv6 support, unified interface lookup, shielded OpenVPN MTU, IPv6 push-routes in config template, desktop split-off
+
+Incremental release on top of v0.8.1.124. Focus is dual-stack IPv6 across the split-tunnel paths and a round of housekeeping.
+
+**1. Excluded networks: IPv6 selectable in the peer edit modal** — The WireGuard peer and OpenVPN client edit modals use a shared `ExcludedNetworkSelector` component. It contained a hardcoded `includes(':')` filter that silently dropped every IPv6 entry from the picker — users could see IPv4 networks to exclude, IPv6 networks were simply not offered. The backend has supported IPv6 for a long time: `calculateExcludedAllowedIPs` in `cidr_utils.go` already splits excluded CIDRs by address family and subtracts IPv6 from `::/0`; the OpenVPN agent's CCD writer emits `push "route-ipv6 <cidr> net_gateway"` for every CIDR containing `:`. Only the UI filter blocked the whole pipeline. The filter is removed. After adding an IPv6 network in the modal the full auto-sync kicks in: DB INSERT in `peer_bypass_networks` → `triggerExcludedNetworkCCDUpdate` → agent rewrites the CCD with both IPv4 and IPv6 `route ... net_gateway` lines → next client connect pushes those routes. No reconnect required, no manual CCD edit.
+
+**2. Unified interface-by-ID lookup** — `GET /api/v1/interfaces/{id}` used to query only `wireguard_interfaces` and returned HTTP 404 for OpenVPN and IPSec interface IDs. The frontend's unified connections view and the VPN Exit Routing modal both rely on this endpoint with just the bare `interface_id` from the joined list, so clicking the routing icon on an OpenVPN client raised `HTTP 404: Interface not found` and the overlay provider lookup failed. A new handler `HandleGetInterfaceByID` probes all three protocol tables (WG, OpenVPN, IPSec) and returns the first match as a protocol-agnostic JSON with `id`, `protocol`, `interface_role`, `overlay_provider_interface_id`, `server_network_ipv6` etc. The existing protocol-specific routes (`/api/v1/{wireguard|openvpn|ipsec}/interfaces/{id}`) remain available for full detail.
+
+**3. Role-aware MTU default for shielded OpenVPN interfaces** — On `interface_role = overlay_clients` the OpenVPN config generator now emits `tun-mtu 1320`, plus `fragment 1300` and `mssfix 1260`, all three both as server-side directives and via `push` to the client. The 1320 default reflects the double encapsulation (OpenVPN inside WireGuard overlay exit): 1500 − 60 (WG outer) − 60 (OpenVPN header) − 60 (safety margin). The previous 1419 default assumed single-wrap and caused silent packet drops or fragmentation when the outer WG tunnel's path-MTU was tight, surfacing as "network slow even on LAN" reports from shielded clients. `fragment 1300` reassembles oversized UDP at the OpenVPN layer; `mssfix 1260` clamps TCP MSS to prevent PMTU blackholes behind NAT plus firewalls that drop ICMP "Fragmentation Needed". Gateway CREATE handler passes 1320 through to the DB on new `overlay_clients` interfaces so the correct value persists instead of relying on the 1420 column default.
+
+**4. Per-client IPv6 CCD push for existing shielded OpenVPN clients** — Clients on a shielded interface had their IPv4 virtual address pushed (`ifconfig-push`) but no `ifconfig-ipv6-push`, even though the interface carried a dual-stack virtual-IP pool. Windows and Linux clients happily obeyed the pushed `route-ipv6 2000::/3` default and tried to route IPv6 through a tunnel they had no v6 VIP on — every AAAA-resolved request stalled in a 5–10 s IPv6 connect timeout before falling back to IPv4. The v0.8.1.122 per-client IPv6 code was not applied retroactively to pre-existing clients, so this release forces a refresh of every affected CCD through the regular update path. New clients are not affected.
+
+**5. IPv6 push-routes in OpenVPN server config template** — The OpenVPN server config template treated every entry in the interface's `push_routes` array as IPv4, emitting `push "route <cidr>"`. IPv6 entries pasted in that list were silently invalid on the client side. The template now uses a small `containsColon` helper to detect IPv6 CIDRs and emit `push "route-ipv6 <cidr>"` for them; IPv4 and IPv6 entries can be mixed in the same list.
+
+**6. Housekeeping**
+
+- **Desktop client source split-off:** the entire desktop/ tree (Wails + Go backend for the Windows/macOS/Linux VPN client) has moved to its own repository (`privycs-vpn`) and is removed from this repo. The `.github/workflows/desktop-release.yml` GitHub Actions workflow is removed as well; desktop builds and tagged releases now run from the dedicated repo. This repository now focuses exclusively on the gateway, agent, frontend, and CLI tooling.
+- The `frontend/src/components/peers/ExcludedNetworkSelector.vue` comment on the network filter was rewritten to make the rationale explicit so the IPv6 line does not come back the next time someone skims the filter for "obvious" cleanups.
+
+---
+
+## v0.8.1.124 (2026-04-17)
+
+### Fix: IPSec certificate regenerate + deterministic peer-config match on Windows
+
+Two long-standing classes of IPSec failures against Windows IKEv2 clients are eliminated in this release.
+
+**1. Certificate regenerate endpoint and UI button** — New action on the Certificates view lets an admin re-issue a client or server certificate in place: `POST /api/v1/ipsec/certificates/{id}/regenerate`. The handler reads the existing certificate's CommonName, type, SANs and validity window, revokes the old certificate with RFC 5280 reason `superseded`, issues a fresh key pair through the current code path so the new certificate picks up every extension the codebase knows about (Client Authentication EKU, KeyUsage, CRL Distribution Points, IKE Intermediate OID), and deploys it to the agent. Motivation: older gateway code paths issued certificates without the Enhanced Key Usage extension that Windows IKEv2 requires, producing error 13806 "IKE failed to find valid machine certificate" on every connect. Before this endpoint the only remediation was to delete the enclosing IPSec connection (and lose its peer settings); now a single click regenerates just the certificate.
+
+- `cmd/gateway/ipsec_pki_api.go`: `HandleRegenerateIPSecCertificate`, plus `repointIPSecCertReferences` which swaps `remote_cert_id` on connections and `local_cert_id` / `remote_cert_id` on interfaces so the mobile-profile generator stops serving the revoked PKCS#12 bundle after regenerate.
+- `cmd/gateway/ipsec_pki_api.go`: `revokeIPSecCertificate` had a pre-existing SQL bug referencing a non-existent `updated_at` column on `ipsec_certificates`. The function also only set `revoked_at` and never `revoked = true`, so downstream queries that filter on `revoked = false` (e.g. mobile profile generator) did not notice the revocation. Both fixed.
+- `frontend/src/views/vpn/certificates/UnifiedCertificatesView.vue`: refresh-style button next to Revoke on IPSec rows, confirmation dialog warns that the active session will drop and the client must re-download the profile.
+- `frontend/src/services/ipsecApi.js`: `regenerateIPSecCertificate(certId)` wrapper.
+
+**2. Deterministic peer-config selection via `cacerts` on the remote block** — When two or more IPSec interfaces used `remote_addrs = %any` (as all road-warrior configurations do), strongSwan matched incoming IKE sessions to whichever connection loaded alphabetically first. If the client's cert was signed by a different CA than that first connection's server cert, the wrong server certificate was presented to the client and Windows rejected the session with error 13801 "IKE-Auth credentials not acceptable". The swanctl config templates did emit `certs = ...` in the local block via the existing `LocalCerts` field, but `cacerts = ...` was never emitted on the remote block — the field existed on `SwanctlAuth` but was missing from the template.
+
+- `cmd/agent/ipsec_config_generator.go`: template now writes `cacerts = ...` inside both `local {}` and `remote {}` blocks when the corresponding `CACerts` slice is populated.
+- `cmd/agent/ipsec_commands.go`: `IPSecCommandRequest` gains a `RemoteCACerts` field parsed from the `remote_ca_certs` websocket payload and copied to `Remote.CACerts` on the SwanctlAuth struct.
+- `cmd/gateway/ipsec_interfaces_api.go`: `HandleStartIPSecInterface` and `HandleRestartIPSecInterface` emit `remote_ca_certs` alongside the existing `ca_certs` on the outbound command, populated from the same interface-CA resolution path. With `cacerts` on the remote block, strongSwan restricts peer-config matching to clients whose certificate chain anchors in that specific CA — multiple road-warrior interfaces now coexist deterministically regardless of file-load order.
+
+**3. Desktop client: silent IPSec connect on Windows via `rasdial`** — The Windows desktop client v0.9.0.17 had moved from `rasdial` to `rasphone -d` for IPSec connect because `rasdial` kept returning 13801 in the presence of the peer-config ambiguity described above. With that ambiguity fixed server-side, `rasdial` works cleanly — it is CLI-only with no "Connecting..." dialog and a synchronous exit code. v0.9.0.18 reverts the client to `rasdial` for silent connect; the 20-second async poll that `rasphone` required is dropped.
+
+### Operational cleanup
+
+Orphaned IPSec certificates that were left behind from earlier re-issue experiments (multiple typo-variants of the same CN, old server certificate versions, test-only entries) were removed from `ipsec_certificates` via a single bounded DELETE that excluded any row still referenced by `ipsec_connections.remote_cert_id`, `ipsec_interfaces.local_cert_id` or `ipsec_interfaces.remote_cert_id`. Seven certificates remain, all of them actively referenced.
+
+---
+
+## v0.8.1.122 (2026-04-17)
 
 ### Fix: OpenVPN dual-stack per-client IPv6 assignment + assorted cleanups
 

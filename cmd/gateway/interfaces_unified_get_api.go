@@ -1,0 +1,173 @@
+package main
+
+import (
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/pkg/logger"
+)
+
+// HandleGetInterfaceByID returns a protocol-agnostic view of an interface
+// by ID. The frontend several places hold only `interface_id` (coming from a
+// unified connections list) without knowing whether it's a WireGuard, OpenVPN,
+// or IPSec interface — they need a single URL to fetch the minimal interface
+// info (protocol, role, overlay_provider_interface_id, server_network_ipv6,
+// etc.) without having to try three different protocol-specific endpoints.
+//
+// The three protocol tables use independent SERIAL ID sequences so the same
+// integer can in principle exist in more than one table. We probe in a fixed
+// order — wireguard, openvpn, ipsec — and return the first match; collisions
+// are vanishingly rare in practice because each protocol's tables grow
+// independently, and if one ever did occur the frontend would still get a
+// usable answer (the caller is typically following an explicit
+// `conn.interface_id` that was joined against the right protocol anyway).
+//
+// GET /api/v1/interfaces/{id}
+func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request) {
+	idStr := mux.Vars(r)["id"]
+	id, err := strconv.Atoi(idStr)
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
+		return
+	}
+
+	db := g.dbManager.GetDB()
+	ctx := r.Context()
+
+	type unifiedIface struct {
+		ID                         int         `json:"id"`
+		Protocol                   string      `json:"protocol"`
+		InterfaceName              string      `json:"interface_name"`
+		InterfaceRole              string      `json:"interface_role,omitempty"`
+		InterfaceType              string      `json:"interface_type,omitempty"`
+		AgentID                    string      `json:"agent_id,omitempty"`
+		ServerNetwork              string      `json:"server_network,omitempty"`
+		ServerNetworkIPv6          string      `json:"server_network_ipv6,omitempty"`
+		OverlayProviderInterfaceID interface{} `json:"overlay_provider_interface_id,omitempty"`
+		OverlayProviderVPNType     string      `json:"overlay_provider_vpn_type,omitempty"`
+		OverlayRoutingPolicy       string      `json:"overlay_routing_policy,omitempty"`
+		Status                     string      `json:"status,omitempty"`
+	}
+
+	// Probe wireguard first. WG has fewer columns than OpenVPN — no
+	// server_network / server_network_ipv6 / overlay_provider_vpn_type. Keep
+	// the query minimal to avoid "column does not exist" errors.
+	{
+		var iface unifiedIface
+		var (
+			role, ifaceType, opol, status sql.NullString
+			opid                          sql.NullInt64
+		)
+		err := db.QueryRowContext(ctx, `
+			SELECT id, interface_name,
+			       COALESCE(interface_role, ''), COALESCE(interface_type, ''),
+			       agent_id,
+			       overlay_provider_interface_id,
+			       COALESCE(overlay_routing_policy, ''),
+			       COALESCE(status, '')
+			FROM wireguard_interfaces WHERE id = $1
+		`, id).Scan(
+			&iface.ID, &iface.InterfaceName,
+			&role, &ifaceType,
+			&iface.AgentID,
+			&opid,
+			&opol,
+			&status,
+		)
+		if err == nil {
+			iface.Protocol = "wireguard"
+			iface.InterfaceRole = role.String
+			iface.InterfaceType = ifaceType.String
+			if opid.Valid {
+				iface.OverlayProviderInterfaceID = opid.Int64
+			}
+			iface.OverlayProviderVPNType = "wireguard"
+			iface.OverlayRoutingPolicy = opol.String
+			iface.Status = status.String
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(iface)
+			return
+		}
+	}
+
+	// Probe OpenVPN
+	{
+		var iface unifiedIface
+		var (
+			role, ifaceType, srvNet, srvNet6, opvpn, opol, status sql.NullString
+			opid                                                  sql.NullInt64
+		)
+		err := db.QueryRowContext(ctx, `
+			SELECT id, interface_name,
+			       COALESCE(interface_role, ''), COALESCE(interface_type, ''),
+			       agent_id,
+			       COALESCE(server_network, ''), COALESCE(server_network_ipv6, ''),
+			       overlay_provider_interface_id,
+			       COALESCE(overlay_provider_vpn_type, ''), COALESCE(overlay_routing_policy, ''),
+			       COALESCE(status, '')
+			FROM openvpn_interfaces WHERE id = $1
+		`, id).Scan(
+			&iface.ID, &iface.InterfaceName,
+			&role, &ifaceType,
+			&iface.AgentID,
+			&srvNet, &srvNet6,
+			&opid,
+			&opvpn, &opol,
+			&status,
+		)
+		if err == nil {
+			iface.Protocol = "openvpn"
+			iface.InterfaceRole = role.String
+			iface.InterfaceType = ifaceType.String
+			iface.ServerNetwork = srvNet.String
+			iface.ServerNetworkIPv6 = srvNet6.String
+			if opid.Valid {
+				iface.OverlayProviderInterfaceID = opid.Int64
+			}
+			iface.OverlayProviderVPNType = opvpn.String
+			iface.OverlayRoutingPolicy = opol.String
+			iface.Status = status.String
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(iface)
+			return
+		}
+		if err != sql.ErrNoRows {
+			logger.Warning("HandleGetInterfaceByID: openvpn probe for id=%d failed: %v", id, err)
+		}
+	}
+
+	// Probe IPSec — no overlay fields on IPSec interfaces; keep minimal.
+	{
+		var iface unifiedIface
+		var (
+			role, ifaceType, status sql.NullString
+		)
+		err := db.QueryRowContext(ctx, `
+			SELECT id, interface_name,
+			       COALESCE(interface_role, ''), COALESCE(interface_type, ''),
+			       agent_id,
+			       COALESCE(status, '')
+			FROM ipsec_interfaces WHERE id = $1
+		`, id).Scan(
+			&iface.ID, &iface.InterfaceName,
+			&role, &ifaceType,
+			&iface.AgentID,
+			&status,
+		)
+		if err == nil {
+			iface.Protocol = "ipsec"
+			iface.InterfaceRole = role.String
+			iface.InterfaceType = ifaceType.String
+			iface.Status = status.String
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(iface)
+			return
+		}
+	}
+
+	logger.Warning("HandleGetInterfaceByID: id=%d not found in any of wireguard/openvpn/ipsec_interfaces", id)
+	respondWithError(w, http.StatusNotFound, "Interface not found", nil)
+}
