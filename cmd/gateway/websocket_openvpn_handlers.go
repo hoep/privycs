@@ -367,12 +367,13 @@ func (g *Gateway) handleOpenVPNClientStats(agent *AgentConnection, msg GatewayMe
 
 // OpenVPNClientInfo contains detailed client information from agent status sync
 type OpenVPNClientInfo struct {
-	CommonName     string `json:"common_name"`
-	RealAddress    string `json:"real_address"`
-	VirtualAddress string `json:"virtual_address"`
-	BytesReceived  string `json:"bytes_received"`
-	BytesSent      string `json:"bytes_sent"`
-	ConnectedSince string `json:"connected_since"`
+	CommonName         string `json:"common_name"`
+	RealAddress        string `json:"real_address"`
+	VirtualAddress     string `json:"virtual_address"`
+	VirtualAddressIPv6 string `json:"virtual_address_ipv6,omitempty"` // Filled by agent from OpenVPN 2.5+ status column
+	BytesReceived      string `json:"bytes_received"`
+	BytesSent          string `json:"bytes_sent"`
+	ConnectedSince     string `json:"connected_since"`
 }
 
 // handleOpenVPNStatusSync processes periodic status sync from agents
@@ -416,6 +417,30 @@ func (g *Gateway) handleOpenVPNStatusSync(agent *AgentConnection, msg GatewayMes
 	clientDetailsMap := make(map[string]OpenVPNClientInfo)
 	for _, detail := range syncData.ClientDetails {
 		clientDetailsMap[detail.CommonName] = detail
+	}
+
+	// Backfill openvpn_clients.assigned_ipv6 from agent-reported status.
+	// Same self-healing pattern as v0.8.1.117 for server_network: the agent
+	// observes the actual IPv6 assignment in the OpenVPN status file and
+	// reports it back. Gateway only writes the column when currently empty
+	// so a deliberate UI-driven assignment is never overwritten.
+	for _, detail := range syncData.ClientDetails {
+		if detail.CommonName == "" || detail.VirtualAddressIPv6 == "" {
+			continue
+		}
+		res, err := g.dbManager.GetDB().ExecContext(ctx, `
+			UPDATE openvpn_clients
+			SET assigned_ipv6 = $1, updated_at = NOW()
+			WHERE certificate_cn = $2
+			  AND (assigned_ipv6 IS NULL OR assigned_ipv6 = '')
+		`, detail.VirtualAddressIPv6, detail.CommonName)
+		if err != nil {
+			continue
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			logger.Info("Backfilled assigned_ipv6 for OpenVPN client %s -> %s",
+				detail.CommonName, detail.VirtualAddressIPv6)
+		}
 	}
 
 	// Get all OpenVPN interfaces for this agent

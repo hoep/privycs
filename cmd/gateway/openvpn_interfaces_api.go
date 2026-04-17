@@ -392,6 +392,19 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		serverNetwork = &req.ServerNetwork
 	}
 
+	// Auto-generate IPv6 pool from the IPv4 pool if the user did not
+	// supply one. Keeps the IPv4/IPv6 pair deterministic: e.g.
+	// 10.100.130.254/24 -> fd0a:64:82::/112. Identical logic to the
+	// IPSec create handler so both protocols get comparable dual-stack
+	// defaults when the operator only fills in IPv4.
+	if req.ServerNetworkIPv6 == "" && req.ServerNetwork != "" {
+		if derivedV6 := generateIPv6PoolFromIPv4(req.ServerNetwork); derivedV6 != "" {
+			req.ServerNetworkIPv6 = derivedV6
+			logger.Info("Auto-generated OpenVPN IPv6 pool for interface %s: %s -> %s",
+				req.InterfaceName, req.ServerNetwork, derivedV6)
+		}
+	}
+
 	// Convert PKI data to pointers for DB storage
 	var tlsAuthKeyPtr, dhParamsPtr, serverCertPtr, serverKeyPtr *string
 	if tlsAuthKey != "" {

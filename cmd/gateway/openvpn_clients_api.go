@@ -393,6 +393,12 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		// Add assigned IP if present
 		if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
 			ccdData["assigned_ip"] = *dbReq.AssignedIP
+			// Derive matching IPv6 so every dual-stack client gets a unique
+			// ifconfig-ipv6-push. Without this, ifconfig-ipv6-pool hands out
+			// the same pool-start IPv6 to every client.
+			for k, v := range g.buildOpenVPNCCDIPv6Fields(context.Background(), iface.ID, *dbReq.AssignedIP) {
+				ccdData[k] = v
+			}
 		}
 		// Add push routes if present
 		if len(dbReq.PushRoutes) > 0 {
@@ -591,6 +597,9 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			// Add assigned IP if present
 			if dbReq.AssignedIP != nil && *dbReq.AssignedIP != "" {
 				ccdData["assigned_ip"] = *dbReq.AssignedIP
+				for k, v := range g.buildOpenVPNCCDIPv6Fields(context.Background(), iface.ID, *dbReq.AssignedIP) {
+					ccdData[k] = v
+				}
 			}
 			// Send push_routes
 			pushRoutes := strings.Join(dbReq.PushRoutes, ",")

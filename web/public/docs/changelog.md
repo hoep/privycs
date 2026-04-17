@@ -4,7 +4,40 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.121 (2026-04-17) -- Current Release
+## v0.8.1.122 (2026-04-17) -- Current Release
+
+### Fix: OpenVPN dual-stack per-client IPv6 assignment + assorted cleanups
+
+Follow-up release that closes the residual gaps exposed by the v0.8.1.121 IPv6 overlay work and bundles several small operational fixes.
+
+**1. Per-client unique IPv6 via `ifconfig-ipv6-push`** — OpenVPN's `ifconfig-ipv6-pool` was silently handing the same pool-start IPv6 to every connected client because the CCD files had no `ifconfig-ipv6-push` directive (only `ifconfig-push` for IPv4). The server's status file showed every dual-stack client with the identical IPv6 — only one client's return route actually worked at a time.
+
+Fix spans gateway + agent:
+
+- `cmd/gateway/openvpn_ccd_ipv6.go` (new): `buildOpenVPNCCDIPv6Fields` derives a deterministic per-client IPv6 from the IPv4 last-octet mapping (e.g. `10.100.121.2` → `fd47:42:42::2`, `10.100.121.3` → `fd47:42:42::3`). Reads the interface's `server_network_ipv6` from the DB and returns both `assigned_ipv6` and `server_ipv6` so the agent can emit `ifconfig-ipv6-push <client>/<prefix> <server>`. Mapping collapses to empty when the interface has no IPv6 configured, so the function is safe to call from every CCD-update site.
+- Wired into four existing CCD-update call sites: create in `openvpn_clients_api.go`, update in the same file, overlay-routing refresh in `overlay_client_routing_api.go`, and clone/move in `peer_clone_move_openvpn.go`. Each site calls the helper only when `assigned_ip` is present and merges the returned map into the CCD command.
+- `cmd/agent/websocket_agent_openvpn_client.go`: emits `ifconfig-ipv6-push <addr>/<prefix> <server_ipv6>` when the CCD command carries both fields. Validates both values through the same IP-address sanitizer used for IPv4.
+
+**2. OpenVPN server-side auto-generation of IPv6 pool on create** — `cmd/gateway/openvpn_interfaces_api.go` (HandleCreateOpenVPNInterface): when the user supplies an IPv4 `server_network` without an IPv6 equivalent, the handler now auto-generates `server_network_ipv6` using the existing `generateIPv6PoolFromIPv4` helper (same logic IPSec has used since an earlier release). Operators only have to fill in IPv4 for dual-stack to light up.
+
+**3. Client-IPv6 backfill from agent status** — `cmd/gateway/websocket_openvpn_handlers.go` (handleOpenVPNStatusSync): the periodic status sync now reads the `VirtualAddressIPv6` column from the agent's report and backfills `openvpn_clients.assigned_ipv6` when the column is empty. Mirrors the v0.8.1.117 pattern for `server_network` — the agent is the source of truth for runtime state, the gateway DB heals passively.
+
+- `cmd/agent/openvpn_log_monitor.go`: `OpenVPNClientInfo.VirtualAddressIPv6` added and populated from field 4 of the `CLIENT_LIST` status-file row. The parser now requires 8 fields (down from 7 previously) to guard against truncated lines.
+- `cmd/gateway/websocket_openvpn_handlers.go`: matching struct field plus the backfill `UPDATE`.
+
+**4. Frontend IPv6 CIDR validation on the OpenVPN edit modal** — `frontend/src/components/vpn/openvpn/OpenVPNEditModal.vue` adds an `isValidIPv6CIDR` check. Invalid input highlights the field and replaces the helper text with an explicit error explaining the expected `<addr>/<prefix>` form. The server-side `validateSubnetNotLocal` still does the authoritative rejection for public-range overlap; this is a UX layer so operators catch typos before a PUT round-trip.
+
+**5. `go vet` warning cleared** — `cmd/gateway/crowdsec_api_broadcasts_test.go` called `repo.GetExpiredDecisions()` without the required `ctx` argument. Added `context` import and `context.Background()` arg. Pre-commit `go vet` now runs clean.
+
+**6. Stale IPv6 rule cleanup** — Removed leftover `fd47:42:42:1::/64` FORWARD ACCEPT and POSTROUTING MASQUERADE rules from the pre-v0.8.1.120 `server-ipv6` shortcut layout. The new explicit `ifconfig-ipv6` pair puts the tunnel at `fd47:42:42::/64`; the `:1::/64` rules had 619 stale packets counted and are now removed at runtime. Agent will not re-install them since the code path that emitted the shortcut is gone.
+
+### Memory note (developer-facing)
+
+Added an architecture reference memo documenting the cross-protocol IPv6 routing pattern: all three protocols (WireGuard, OpenVPN, IPSec) converge on the same two helpers (`addClientRoutingRuleIPv6`, `ensureNATMasqueradeIPv6`) and the same `xproto_client_<N>` routing table. Future protocols only need to call the helpers with the client's v6 VIP after the v4 rule is installed.
+
+---
+
+## v0.8.1.121 (2026-04-17)
 
 ### Fix: OpenVPN shielded clients no longer leak IPv6 traffic around the overlay exit
 

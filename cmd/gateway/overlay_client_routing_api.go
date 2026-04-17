@@ -1332,6 +1332,9 @@ func (g *Gateway) triggerExcludedNetworkCCDUpdate(ctx context.Context, clientID 
 
 	if assignedIP.Valid && assignedIP.String != "" {
 		ccdData["assigned_ip"] = assignedIP.String
+		for k, v := range g.buildOpenVPNCCDIPv6Fields(ctx, interfaceID, assignedIP.String) {
+			ccdData[k] = v
+		}
 	}
 	if pushRoutesRaw.Valid && pushRoutesRaw.String != "" {
 		ccdData["push_routes"] = pushRoutesRaw.String

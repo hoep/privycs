@@ -137,14 +137,18 @@ func (g *Gateway) processOneOpenVPNClient(
 
 	// 8. Update CCD on target agent
 	if src.PushRoutes != "" || src.AssignedIP != "" || src.IRoute != "" {
-		g.SendCommandAndWait(target.AgentID, "openvpn_update_client_ccd", map[string]interface{}{
+		ccd := map[string]interface{}{
 			"interface_name": target.InterfaceName,
 			"client_name":    src.ClientName,
 			"assigned_ip":    src.AssignedIP,
 			"push_routes":    src.PushRoutes,
 			"iroutes":        src.IRoute,
 			"interface_role": target.InterfaceRole,
-		}, 15*time.Second)
+		}
+		for k, v := range g.buildOpenVPNCCDIPv6Fields(ctx, target.ID, src.AssignedIP) {
+			ccd[k] = v
+		}
+		g.SendCommandAndWait(target.AgentID, "openvpn_update_client_ccd", ccd, 15*time.Second)
 	}
 
 	// 9. If move: remove from source

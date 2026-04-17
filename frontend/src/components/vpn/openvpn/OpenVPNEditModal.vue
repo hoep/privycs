@@ -132,10 +132,12 @@
                     <input
                       v-model="formData.server_network_ipv6"
                       type="text"
-                      placeholder="fd00:vpn::/64"
+                      placeholder="fd00:vpn::1/64"
                       class="w-full rounded-lg border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono"
+                      :class="{'ring-2 ring-error-500': formData.server_network_ipv6 && !isValidIPv6CIDR(formData.server_network_ipv6)}"
                     />
-                    <p class="mt-1 text-xs text-text-secondary">IPv6 network (optional, enables dual-stack)</p>
+                    <p v-if="!formData.server_network_ipv6 || isValidIPv6CIDR(formData.server_network_ipv6)" class="mt-1 text-xs text-text-secondary">Gateway-IP form, e.g. <code>fd00:vpn::1/64</code>. Leave empty to disable IPv6.</p>
+                    <p v-else class="mt-1 text-xs text-error-500">Invalid IPv6 CIDR. Use <code>&lt;addr&gt;/&lt;prefix&gt;</code> with a private-range (<code>fc00::/7</code>) address.</p>
                   </div>
                 </div>
 
@@ -503,6 +505,27 @@ const verbosityOptions = [
 const getProtocolLabel = (val) => protocolOptions.find(o => o.value === val)?.label || val
 const getCompressionLabel = (val) => compressionOptions.find(o => o.value === val)?.label || val
 const getVerbosityLabel = (val) => verbosityOptions.find(o => o.value === val)?.label || val
+
+// Lightweight IPv6 CIDR validator. Accepts any IPv6 address form (gateway-IP
+// form like fd00::1/64, network form fd00::/64, or Privycs-WG max-host form
+// fd00::ffff:ffff:ffff:ffff/64) and requires the prefix be between 8 and
+// 128. Private-range hint (fc00::/7) is a soft suggestion — the validator
+// accepts any valid CIDR, the backend's validateSubnetNotLocal does the
+// hard rejection for overlap with public ranges bound to the gateway's
+// own interfaces.
+const isValidIPv6CIDR = (s) => {
+  if (!s) return true
+  const m = String(s).match(/^([0-9a-fA-F:]+)\/(\d{1,3})$/)
+  if (!m) return false
+  const prefix = parseInt(m[2], 10)
+  if (prefix < 8 || prefix > 128) return false
+  const addr = m[1]
+  // Reject obvious malformations; IPv6 must contain at least one colon.
+  if (!addr.includes(':')) return false
+  // Reject pure IPv4 masquerading as IPv6.
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(addr)) return false
+  return true
+}
 
 // Watch interface data changes to populate the form. Watching interfaceData
 // (not just props.open) ensures the form repopulates when the parent swaps

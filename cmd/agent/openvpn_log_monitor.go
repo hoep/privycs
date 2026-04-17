@@ -266,12 +266,13 @@ func (m *OpenVPNLogMonitor) detectClientChanges(currentClients map[string]OpenVP
 
 // OpenVPNClientInfo contains detailed client information from status file
 type OpenVPNClientInfo struct {
-	CommonName     string `json:"common_name"`
-	RealAddress    string `json:"real_address"`
-	VirtualAddress string `json:"virtual_address"`
-	BytesReceived  string `json:"bytes_received"`
-	BytesSent      string `json:"bytes_sent"`
-	ConnectedSince string `json:"connected_since"`
+	CommonName         string `json:"common_name"`
+	RealAddress        string `json:"real_address"`
+	VirtualAddress     string `json:"virtual_address"`
+	VirtualAddressIPv6 string `json:"virtual_address_ipv6,omitempty"` // OpenVPN 2.5+ status-file column
+	BytesReceived      string `json:"bytes_received"`
+	BytesSent          string `json:"bytes_sent"`
+	ConnectedSince     string `json:"connected_since"`
 }
 
 // getConnectedClientsFromStatus reads a status file and returns list of connected client names
@@ -317,18 +318,19 @@ func (m *OpenVPNLogMonitor) getConnectedClientsWithDetailsFromStatus(statusFile 
 		// CLIENT_LIST format: Common Name,Real Address,Virtual Address,Virtual IPv6 Address,Bytes Received,Bytes Sent,Connected Since,...
 		if inClientList && strings.HasPrefix(line, "CLIENT_LIST,") {
 			fields := strings.Split(line, ",")
-			if len(fields) >= 7 {
+			if len(fields) >= 8 {
 				commonName := fields[1]
-				log.Printf("[DEBUG] agent: Found CLIENT_LIST entry, commonName: %s, realAddr: %s, virtAddr: %s",
-					commonName, fields[2], fields[3])
+				log.Printf("[DEBUG] agent: Found CLIENT_LIST entry, commonName: %s, realAddr: %s, virtAddr: %s, virtV6: %s",
+					commonName, fields[2], fields[3], fields[4])
 				if commonName != "" && commonName != "UNDEF" {
 					clients = append(clients, OpenVPNClientInfo{
-						CommonName:     commonName,
-						RealAddress:    fields[2], // Real Address (IP:port)
-						VirtualAddress: fields[3], // Virtual Address (VPN IP)
-						BytesReceived:  fields[5], // Bytes Received
-						BytesSent:      fields[6], // Bytes Sent
-						ConnectedSince: fields[7], // Connected Since
+						CommonName:         commonName,
+						RealAddress:        fields[2], // Real Address (IP:port)
+						VirtualAddress:     fields[3], // Virtual Address (VPN IP)
+						VirtualAddressIPv6: fields[4], // Virtual IPv6 Address (OpenVPN 2.5+)
+						BytesReceived:      fields[5], // Bytes Received
+						BytesSent:          fields[6], // Bytes Sent
+						ConnectedSince:     fields[7], // Connected Since
 					})
 				}
 			}

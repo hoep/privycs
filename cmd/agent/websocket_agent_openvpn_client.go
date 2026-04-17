@@ -337,6 +337,42 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		}
 	}
 
+	// Assigned IPv6 (ifconfig-ipv6-push) — analogous to ifconfig-push for v4.
+	// Without this every dual-stack client collapses onto the same pool-start
+	// IPv6 (e.g. ::1) because OpenVPN has no per-client IPv6 mapping; the
+	// status file then shows identical Virtual IPv6 Address for every
+	// connected client and only one client's return route works. Server
+	// IPv6 is also required as the second argument (the tunnel peer).
+	//
+	// Both values come from the gateway in the openvpn_client_connect message
+	// as `assigned_ipv6` (e.g. "fd47:42:42::2/64") and `server_ipv6`
+	// (e.g. "fd47:42:42:0:ffff:ffff:ffff:ffff"). Validation is the same
+	// regex used for IPv4 (validateIPAddress accepts both families).
+	if assignedIPv6, ok := args["assigned_ipv6"].(string); ok && assignedIPv6 != "" {
+		// Strip any CIDR suffix from the client address; ifconfig-ipv6-push
+		// expects <addr>/<prefix>, so we rebuild the full form below.
+		addrPart := assignedIPv6
+		prefixPart := "64"
+		if slash := strings.Index(assignedIPv6, "/"); slash != -1 {
+			addrPart = assignedIPv6[:slash]
+			prefixPart = assignedIPv6[slash+1:]
+		}
+		if err := validateIPAddress(addrPart); err != nil {
+			logger.Warning("Skipping invalid assigned_ipv6 for client %s: %v", clientName, err)
+		} else {
+			serverIPv6, _ := args["server_ipv6"].(string)
+			if serverIPv6 == "" {
+				logger.Warning("ifconfig-ipv6-push for client %s: server_ipv6 missing, falling back to link-local peer", clientName)
+				serverIPv6 = "fe80::1"
+			}
+			if err := validateIPAddress(serverIPv6); err != nil {
+				logger.Warning("Skipping ifconfig-ipv6-push for client %s: invalid server_ipv6 %q: %v", clientName, serverIPv6, err)
+			} else {
+				ccdConfig.WriteString(fmt.Sprintf("ifconfig-ipv6-push %s/%s %s\n", addrPart, prefixPart, serverIPv6))
+			}
+		}
+	}
+
 	// Client routes to push (push "route ..." for IPv4, push "route-ipv6 ..." for IPv6)
 	// When custom push_routes are defined, we add push-reset to clear server defaults
 	// (like redirect-gateway) so only the specific routes are applied (split tunneling)

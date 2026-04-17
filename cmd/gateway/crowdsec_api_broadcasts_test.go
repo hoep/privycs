@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"net"
@@ -488,7 +489,7 @@ func TestExpireDecisionsPeriodically_Integration(t *testing.T) {
 
 			// Test the repository layer only (not the broadcast which needs additional mocks)
 			repo := NewCrowdSecRepository(gw.Gateway.dbManager.GetDB)
-			expiredDecisions, err := repo.GetExpiredDecisions()
+			expiredDecisions, err := repo.GetExpiredDecisions(context.Background())
 
 			if tt.expectError {
 				assert.Error(t, err, "Expected error getting expired decisions")
@@ -497,7 +498,7 @@ func TestExpireDecisionsPeriodically_Integration(t *testing.T) {
 				assert.Len(t, expiredDecisions, tt.expectedDecisions, "Expected decision count should match")
 
 				// Execute the expire query
-				err = repo.ExpireDecisions()
+				err = repo.ExpireDecisions(context.Background())
 				assert.NoError(t, err, "Should not error expiring decisions")
 			}
 
