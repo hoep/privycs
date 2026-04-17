@@ -525,16 +525,24 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Validate IPv6 subnet uniqueness if provided
+	// Validate IPv6 subnet overlap + local-interface overlap if changed.
 	if req.ServerNetworkIPv6 != "" && req.ServerNetworkIPv6 != ptrToString(existing.ServerNetworkIPv6) {
 		if err := g.validateSubnetAvailable(r.Context(), existing.AgentID, "openvpn", id, req.ServerNetworkIPv6); err != nil {
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
+		if err := validateSubnetNotLocal(req.ServerNetworkIPv6); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
 	}
-	// Validate IPv4 subnet uniqueness if changed
+	// Validate IPv4 subnet overlap + local-interface overlap if changed.
 	if req.ServerNetwork != "" && req.ServerNetwork != ptrToString(existing.ServerNetwork) {
 		if err := g.validateSubnetAvailable(r.Context(), existing.AgentID, "openvpn", id, req.ServerNetwork); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+		if err := validateSubnetNotLocal(req.ServerNetwork); err != nil {
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}

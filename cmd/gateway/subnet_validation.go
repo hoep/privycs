@@ -8,117 +8,181 @@ import (
 	"github.com/hoep/privycs/pkg/logger"
 )
 
-// validateSubnetAvailable checks that a VPN subnet (IPv4 or IPv6) is not already
-// in use by another interface on the same agent. Checks across all three protocol
-// tables (WireGuard address, OpenVPN server_network/server_network_ipv6, IPSec
-// virtual_ip_pool/virtual_ip_pool_ipv6) to prevent cross-protocol subnet conflicts.
+// validateSubnetAvailable checks that a VPN subnet (IPv4 or IPv6) does not
+// OVERLAP with any subnet already in use by another interface on the same
+// agent. Checks all three protocol tables (WireGuard address, OpenVPN
+// server_network / server_network_ipv6, IPSec virtual_ip_pool /
+// virtual_ip_pool_ipv6) to prevent cross-protocol subnet conflicts.
 //
-// protocol: "wireguard", "openvpn", or "ipsec" (used to identify which table to exclude)
-// excludeID: interface ID to exclude from the check (for updates, 0 for creates)
-// subnet: the CIDR subnet to check (e.g. "10.100.125.0/24" or "fd0a:647e::/112")
+// Overlap means any address in common between the two CIDRs — includes
+// exact match, containment (10.100.0.0/16 vs 10.100.5.0/24), and arbitrary
+// partial overlap. Previous implementation only caught exact string match,
+// which failed to detect e.g. 10.100.130.254/24 vs 10.100.130.0/24 (same
+// network in two different storage formats).
+//
+// protocol: "wireguard", "openvpn", or "ipsec" — identifies which table
+// to exclude by ID for updates.
+// excludeID: interface ID to exclude from the check (for updates, 0 for creates).
+// subnet: the CIDR subnet to check (e.g. "10.100.125.0/24", "10.100.125.254/24",
+// or "fd0a:647e::/112").
 func (g *Gateway) validateSubnetAvailable(ctx context.Context, agentID, protocol string, excludeID int, subnet string) error {
 	if subnet == "" {
 		return nil
 	}
 
-	// Normalize subnet to network address
 	_, targetNet, err := net.ParseCIDR(subnet)
 	if err != nil {
 		return fmt.Errorf("invalid CIDR subnet: %s", subnet)
 	}
-	normalizedSubnet := targetNet.String()
+	isIPv6 := targetNet.IP.To4() == nil
 
 	db := g.dbManager.GetDB()
 
-	// Determine if we're checking IPv4 or IPv6
-	isIPv6 := targetNet.IP.To4() == nil
-
-	// Check WireGuard interfaces (address column contains comma-separated IPs with CIDR)
-	if protocol != "wireguard" || excludeID == 0 {
-		var wgAddresses []string
+	// Check WireGuard interfaces (address column contains comma-separated CIDRs).
+	{
+		excludeIDVal := 0
+		if protocol == "wireguard" {
+			excludeIDVal = excludeID
+		}
 		rows, qErr := db.QueryContext(ctx, `
 			SELECT address FROM wireguard_interfaces
 			WHERE agent_id = $1 AND id != $2 AND address IS NOT NULL AND address != ''
-		`, agentID, excludeID)
+		`, agentID, excludeIDVal)
 		if qErr == nil {
 			defer rows.Close()
 			for rows.Next() {
 				var addr string
-				if rows.Scan(&addr) == nil {
-					wgAddresses = append(wgAddresses, addr)
+				if rows.Scan(&addr) != nil {
+					continue
 				}
-			}
-		}
-		for _, addrList := range wgAddresses {
-			// WireGuard address is comma-separated, each with CIDR
-			for _, a := range splitAndTrim(addrList) {
-				if overlapsSubnet(a, normalizedSubnet) {
-					logger.Warning("Subnet %s overlaps with WireGuard interface address %s on agent %s", normalizedSubnet, a, agentID)
-					return fmt.Errorf("subnet %s overlaps with an existing WireGuard interface on this agent", normalizedSubnet)
+				for _, a := range splitAndTrim(addr) {
+					if subnetsOverlap(a, subnet) {
+						logger.Warning("Subnet %s overlaps with WireGuard interface address %s on agent %s", subnet, a, agentID)
+						return fmt.Errorf("subnet %s overlaps with an existing WireGuard interface (%s) on this agent", subnet, a)
+					}
 				}
 			}
 		}
 	}
 
-	// Check OpenVPN interfaces
+	// Check OpenVPN interfaces.
 	{
-		var column string
+		column := "server_network"
 		if isIPv6 {
 			column = "server_network_ipv6"
-		} else {
-			column = "server_network"
 		}
-		excludeIDVal := excludeID
-		if protocol != "openvpn" {
-			excludeIDVal = 0
+		excludeIDVal := 0
+		if protocol == "openvpn" {
+			excludeIDVal = excludeID
 		}
-		var ovpnConflict int
-		qErr := db.QueryRowContext(ctx, fmt.Sprintf(`
-			SELECT COUNT(*) FROM openvpn_interfaces
-			WHERE agent_id = $1 AND %s IS NOT NULL AND %s::text = $2 AND id != $3
-		`, column, column), agentID, normalizedSubnet, excludeIDVal).Scan(&ovpnConflict)
-		if qErr == nil && ovpnConflict > 0 {
-			logger.Warning("Subnet %s already used by OpenVPN interface on agent %s", normalizedSubnet, agentID)
-			return fmt.Errorf("subnet %s is already in use by an OpenVPN interface on this agent", normalizedSubnet)
+		rows, qErr := db.QueryContext(ctx, fmt.Sprintf(`
+			SELECT id, %s FROM openvpn_interfaces
+			WHERE agent_id = $1 AND %s IS NOT NULL AND %s != '' AND id != $2
+		`, column, column, column), agentID, excludeIDVal)
+		if qErr == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var otherID int
+				var other string
+				if rows.Scan(&otherID, &other) != nil {
+					continue
+				}
+				if subnetsOverlap(other, subnet) {
+					logger.Warning("Subnet %s overlaps with OpenVPN interface %d (%s) on agent %s", subnet, otherID, other, agentID)
+					return fmt.Errorf("subnet %s overlaps with an existing OpenVPN interface (%s) on this agent", subnet, other)
+				}
+			}
 		}
 	}
 
-	// Check IPSec interfaces
+	// Check IPSec interfaces.
 	{
-		var column string
+		column := "virtual_ip_pool"
 		if isIPv6 {
 			column = "virtual_ip_pool_ipv6"
-		} else {
-			column = "virtual_ip_pool"
 		}
-		excludeIDVal := excludeID
-		if protocol != "ipsec" {
-			excludeIDVal = 0
+		excludeIDVal := 0
+		if protocol == "ipsec" {
+			excludeIDVal = excludeID
 		}
-		var ipsecConflict int
-		qErr := db.QueryRowContext(ctx, fmt.Sprintf(`
-			SELECT COUNT(*) FROM ipsec_interfaces
-			WHERE agent_id = $1 AND %s IS NOT NULL AND %s::text = $2 AND id != $3
-		`, column, column), agentID, normalizedSubnet, excludeIDVal).Scan(&ipsecConflict)
-		if qErr == nil && ipsecConflict > 0 {
-			logger.Warning("Subnet %s already used by IPSec interface on agent %s", normalizedSubnet, agentID)
-			return fmt.Errorf("subnet %s is already in use by an IPSec interface on this agent", normalizedSubnet)
+		rows, qErr := db.QueryContext(ctx, fmt.Sprintf(`
+			SELECT id, %s FROM ipsec_interfaces
+			WHERE agent_id = $1 AND %s IS NOT NULL AND %s::text != '' AND id != $2
+		`, column, column, column), agentID, excludeIDVal)
+		if qErr == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var otherID int
+				var other string
+				if rows.Scan(&otherID, &other) != nil {
+					continue
+				}
+				if subnetsOverlap(other, subnet) {
+					logger.Warning("Subnet %s overlaps with IPSec interface %d (%s) on agent %s", subnet, otherID, other, agentID)
+					return fmt.Errorf("subnet %s overlaps with an existing IPSec interface (%s) on this agent", subnet, other)
+				}
+			}
 		}
 	}
 
 	return nil
 }
 
-// overlapsSubnet checks if two CIDR subnets overlap (exact match for simplicity).
-// For full overlap detection, we'd need to check if one contains the other,
-// but exact match is the most common conflict scenario.
-func overlapsSubnet(a, b string) bool {
+// subnetsOverlap returns true if two CIDRs share any common address.
+// Handles IPv4 and IPv6; handles all storage variants (network form
+// 10.0.0.0/24, gateway-IP form 10.0.0.254/24, or any host-in-range form).
+// Both inputs are masked down to their network before comparison, so
+// 10.100.130.254/24 and 10.100.130.0/24 are correctly identified as the
+// same subnet.
+func subnetsOverlap(a, b string) bool {
 	_, netA, errA := net.ParseCIDR(a)
 	_, netB, errB := net.ParseCIDR(b)
 	if errA != nil || errB != nil {
 		return false
 	}
-	return netA.String() == netB.String()
+	// Different address families never overlap.
+	if (netA.IP.To4() == nil) != (netB.IP.To4() == nil) {
+		return false
+	}
+	// Overlap if either network contains the other's starting address.
+	return netA.Contains(netB.IP) || netB.Contains(netA.IP)
+}
+
+// validateSubnetNotLocal rejects a VPN subnet that overlaps with the
+// gateway's own interface addresses. This is a defensive check — OpenVPN
+// or WireGuard would fail to start on the agent side when a tunnel subnet
+// conflicts with a physical interface, but an early rejection in the API
+// produces a cleaner error for the user.
+//
+// Only checks the gateway process's own interfaces, not the agent's.
+// Detecting agent-side conflicts would require the agent to report its
+// interface list; for now we accept the gap because the symptom (OpenVPN
+// refuses to bind) is non-destructive.
+func validateSubnetNotLocal(subnet string) error {
+	if subnet == "" {
+		return nil
+	}
+	_, targetNet, err := net.ParseCIDR(subnet)
+	if err != nil {
+		return nil // format errors surface elsewhere
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil // best-effort check
+	}
+	for _, a := range addrs {
+		ipNet, ok := a.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		if ipNet.IP.IsLoopback() || ipNet.IP.IsLinkLocalUnicast() || ipNet.IP.IsLinkLocalMulticast() {
+			continue
+		}
+		if targetNet.Contains(ipNet.IP) || ipNet.Contains(targetNet.IP) {
+			return fmt.Errorf("subnet %s overlaps with local interface address %s — pick a non-overlapping private range", subnet, ipNet.String())
+		}
+	}
+	return nil
 }
 
 // splitAndTrim splits a comma-separated string and trims whitespace.

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -82,6 +83,24 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 	// with endpoints (hybrid mode), but updates don't include peers in the
 	// request body. The existing peers are preserved from DB.
 	// Role+Mode validation is enforced on Create only.
+
+	// Cross-protocol subnet overlap + local-interface overlap check when
+	// the address changed. Self-exclusion uses interfaceID so keeping the
+	// current address on an interface does not conflict with itself.
+	idInt, _ := strconv.Atoi(interfaceID)
+	newAddrListForValidation := strings.Join(req.Address, ",")
+	if newAddrListForValidation != existingAddress {
+		for _, addr := range req.Address {
+			if err := g.validateSubnetAvailable(r.Context(), agentID, "wireguard", idInt, addr); err != nil {
+				respondWithError(w, http.StatusConflict, err.Error(), nil)
+				return
+			}
+			if err := validateSubnetNotLocal(addr); err != nil {
+				respondWithError(w, http.StatusConflict, err.Error(), nil)
+				return
+			}
+		}
+	}
 
 	// Smart restart detection: check if only DB-only fields changed (description, autostart).
 	// If the config-generating fields are identical, we skip the agent restart entirely

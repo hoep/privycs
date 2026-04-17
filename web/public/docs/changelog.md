@@ -4,7 +4,55 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.117 (2026-04-17) -- Current Release
+## v0.8.1.118 (2026-04-17) -- Current Release
+
+### Fix: OpenVPN server_network stored as gateway-IP form + cross-protocol overlap + local-interface protection
+
+**Symptoms (three related):**
+1. After the v0.8.1.117 agent-to-gateway backfill, the DB stored `server_network` as the masked network address (`10.100.130.0/24`) instead of the Privycs-native gateway-IP form (`10.100.130.254/24`). The edit modal displayed the masked form and saving with it broke the config generator's pool-derivation logic, which expects the gateway IP as input.
+2. Two VPN interfaces on the same agent could be assigned partially-overlapping IP pools (e.g., `10.100.0.0/16` alongside `10.100.5.0/24`) because the subnet-uniqueness check compared normalized strings rather than address ranges.
+3. A VPN pool could be assigned a range that overlapped with the gateway's own local interface addresses (like the Hetzner public range or the eth1 management network), which would silently break routing when the tunnel came up.
+
+**Agent changes**
+
+- `cmd/agent/openvpn_config_introspection.go`: the `ifconfig` parser now preserves the host portion of the gateway IP when combining with the dotted-decimal netmask. A config containing `ifconfig 10.100.130.254 255.255.255.0` now produces `10.100.130.254/24` (Privycs-native form) instead of `10.100.130.0/24`. The `server-ipv6 fd42::/64` directive synthesizes `fd42::1/64` as the gateway-IP form for symmetry with IPv4 — OpenVPN auto-binds the server to `::1` within the pool, so this is the correct effective gateway address. Explicit `ifconfig-ipv6 <local> <remote>` is used verbatim when present.
+- Helper function renamed from `networkAndMaskToCIDR` to `ipAndMaskToHostCIDR` to reflect that the host portion is kept, not masked away. New helper `ipv6NetworkToGatewayCIDR` converts `server-ipv6 NET/PFX` into `<NET>::1/PFX`.
+
+**Gateway changes**
+
+- `cmd/gateway/subnet_validation.go`:
+  - New `subnetsOverlap(a, b)` helper does real CIDR overlap detection using `net.IPNet.Contains()` instead of exact string equality. Handles partial overlap, containment (`/16` containing a `/24`), and different storage formats of the same network (gateway-IP form vs network form).
+  - `validateSubnetAvailable` rewritten to fetch every row from each protocol table and compare via `subnetsOverlap` — catches conflicts the previous exact-match implementation missed.
+  - New `validateSubnetNotLocal(subnet)` helper rejects any CIDR that overlaps with the gateway's own interface addresses (global scope only — loopback and link-local are skipped). Reads `net.InterfaceAddrs()` on each call.
+- `cmd/gateway/openvpn_interfaces_api.go` (HandleUpdateOpenVPNInterface): calls `validateSubnetNotLocal` for both `ServerNetwork` and `ServerNetworkIPv6` whenever they change. Combined with the existing `validateSubnetAvailable`, two different VPN interfaces can no longer claim overlapping ranges and no interface can claim a range that overlaps with a local physical IP.
+- `cmd/gateway/ipsec_interfaces_api.go` (HandleCreateIPSecInterface / HandleUpdateIPSecInterface): same pair of checks added for `VirtualIPPool` and `VirtualIPPoolIPv6`.
+- `cmd/gateway/interfaces_api.go` (HandleCreateInterface): same pair of checks for each address in the WireGuard interface's comma-separated `address` list.
+- `cmd/gateway/interfaces_handlers_crud.go` (HandleUpdateInterface): same pair of checks for WireGuard address changes, with self-exclusion via the interface ID so keeping the current address never triggers a false conflict.
+
+### Verification
+
+```
+POST /api/v1/ipsec/interfaces virtual_ip_pool=10.100.130.0/24  (OpenVPN has 10.100.130.254/24)
+  -> HTTP 409 "subnet 10.100.130.0/24 overlaps with local interface address 10.100.130.254/24"
+
+POST /api/v1/ipsec/interfaces virtual_ip_pool=203.0.113.0/29   (eth0 public range)
+  -> HTTP 409 "subnet 203.0.113.0/29 overlaps with local interface address 203.0.113.7/32"
+
+POST /api/v1/ipsec/interfaces virtual_ip_pool=10.100.150.0/24  (free)
+  -> HTTP 201 Created
+```
+
+### Why this is safer than the IPSec v0.8.1.115 validation
+
+IPSec had a specific failure mode — `start_action = trap` plus a catch-all traffic selector installed a kernel-wide xfrm policy that could drop every outgoing IPv4 packet on the host. That disaster class required dedicated validation (`validateIPSecSanity` in v0.8.1.115). OpenVPN cannot cause the same class of failure — it operates at the userland daemon level with a tun device, not at the kernel xfrm layer — so a bad OpenVPN pool is recoverable by just disabling the interface. The subnet-overlap checks added here are defence in depth: they prevent mis-configurations before they reach the agent, produce clean API error messages, and apply equally to all three VPN protocols.
+
+### IPv6 routing and NAT on OpenVPN interfaces
+
+Answering a diagnostic question raised during this work: when an IPv6 pool is assigned to an OpenVPN interface, the runtime routing / MASQUERADE / forwarding rules are auto-installed by existing agent machinery. `cmd/agent/websocket_agent_network_access.go` (`ensureVPNSubnetForwarding`) scans every `wg*` and `tun*` interface each time the network-access rules are synced and adds IPv6 FORWARD / MASQUERADE for any global-scope IPv6 address found. `ensureVPNSubnetRoutesInTable100` adds the table-100 route for DNS response routing. IPv6 global forwarding is enabled at agent startup via sysctl. The agent does not need a separate code path for OpenVPN IPv6 — the existing `tun*` scan already covers it as soon as the tun device acquires an IPv6 address.
+
+---
+
+## v0.8.1.117 (2026-04-17)
 
 ### Fix: OpenVPN server_network missing in edit modal (agent-to-gateway backfill)
 

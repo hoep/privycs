@@ -409,6 +409,21 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Cross-protocol subnet overlap + local-interface overlap check.
+	// WireGuard accepts multiple address CIDRs per interface; check each
+	// one against all existing interfaces on this agent (WG, OpenVPN, IPSec)
+	// and against the gateway's own interface addresses.
+	for _, addr := range req.Address {
+		if err := g.validateSubnetAvailable(r.Context(), req.AgentID, "wireguard", 0, addr); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+		if err := validateSubnetNotLocal(addr); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+
 	// Set defaults
 	if req.MTU == 0 {
 		req.MTU = 1420

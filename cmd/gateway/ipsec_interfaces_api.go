@@ -190,9 +190,15 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Validate VIP pool subnet uniqueness across WireGuard / OpenVPN / IPSec on this agent.
+	// Validate VIP pool subnet overlap across WireGuard / OpenVPN / IPSec on
+	// this agent, plus overlap with the gateway's local interface addresses.
 	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
 		if err := g.validateSubnetAvailable(r.Context(), req.AgentID, "ipsec", 0, *req.VirtualIPPool); err != nil {
+			logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+		if err := validateSubnetNotLocal(*req.VirtualIPPool); err != nil {
 			logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
@@ -265,7 +271,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// Validate subnet uniqueness if VIP pool changed
+	// Validate subnet overlap + local-interface overlap if VIP pool changed.
 	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
 		existingPool := ""
 		if existing.VirtualIPPool != nil {
@@ -273,6 +279,10 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		}
 		if *req.VirtualIPPool != existingPool {
 			if err := g.validateSubnetAvailable(r.Context(), existing.AgentID, "ipsec", id, *req.VirtualIPPool); err != nil {
+				respondWithError(w, http.StatusConflict, err.Error(), nil)
+				return
+			}
+			if err := validateSubnetNotLocal(*req.VirtualIPPool); err != nil {
 				respondWithError(w, http.StatusConflict, err.Error(), nil)
 				return
 			}
@@ -285,6 +295,10 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		}
 		if *req.VirtualIPPoolIPv6 != existingPoolV6 {
 			if err := g.validateSubnetAvailable(r.Context(), existing.AgentID, "ipsec", id, *req.VirtualIPPoolIPv6); err != nil {
+				respondWithError(w, http.StatusConflict, err.Error(), nil)
+				return
+			}
+			if err := validateSubnetNotLocal(*req.VirtualIPPoolIPv6); err != nil {
 				respondWithError(w, http.StatusConflict, err.Error(), nil)
 				return
 			}
