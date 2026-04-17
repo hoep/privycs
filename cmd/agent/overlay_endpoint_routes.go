@@ -211,6 +211,12 @@ func (m *OverlayStartupManager) ensureEndpointRouteForRunningNamespace(peerName 
 	// Step 4: Ensure IPv6 return routes and FORWARD rules
 	m.ensureNamespaceIPv6Routing(namespace, peerName, peerID)
 
+	// Step 5: Ensure IPv4 return routes for all VPN client subnets.
+	// Without these, reply packets (un-NAT'd to a VPN client IP like 10.100.113.2)
+	// fall back to the namespace default route and get sent out through the exit
+	// tunnel instead of the veth — causing silent drops and 30s TCP timeouts.
+	m.ensureNamespaceIPv4Routing(namespace, vethHostIPNoMask)
+
 	logger.Info("Reboot recovery completed for namespace %s", namespace)
 }
 
@@ -415,6 +421,169 @@ func (m *OverlayStartupManager) ensureNamespaceIPv6Routing(namespace, peerName s
 	}
 }
 
+// findNamespaceVeth1 discovers the `v1-*` veth interface name inside a namespace.
+// WireGuard overlay namespaces use `v1-<peerID>`, OpenVPN overlay namespaces
+// use `v1-ovpn-<exitID>`. Each namespace has exactly one v1-* interface, so
+// scanning is unambiguous and protocol-agnostic.
+func (m *OverlayStartupManager) findNamespaceVeth1(namespace string) string {
+	// #nosec G204 -- namespace name is derived from validated data
+	out, err := execCommand("ip", "netns", "exec", namespace, "ip", "-o", "link", "show").CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		name := strings.TrimSuffix(fields[1], ":")
+		if atIdx := strings.Index(name, "@"); atIdx != -1 {
+			name = name[:atIdx]
+		}
+		if strings.HasPrefix(name, "v1-") {
+			return name
+		}
+	}
+	return ""
+}
+
+// getVethHostIPForNamespace reads the IPv4 address of the host-side veth (v0-*)
+// for a given namespace by pairing its v1-* name (e.g. v1-ovpn-83 → v0-ovpn-83).
+// Returns empty string if the namespace has no v1-* interface or no IP on v0.
+func (m *OverlayStartupManager) getVethHostIPForNamespace(namespace string) string {
+	veth1 := m.findNamespaceVeth1(namespace)
+	if veth1 == "" {
+		return ""
+	}
+	veth0 := "v0-" + strings.TrimPrefix(veth1, "v1-")
+	// #nosec G204 -- veth0 name is derived from discovered v1-* name
+	out, err := execCommand("ip", "-4", "-o", "addr", "show", "dev", veth0).CombinedOutput()
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 4 {
+			parts := strings.Split(fields[3], "/")
+			if len(parts) == 2 {
+				return parts[0]
+			}
+		}
+	}
+	return ""
+}
+
+// ensureNamespaceIPv4Routing adds IPv4 return routes for all VPN client subnets
+// into the namespace, pointing back through the veth to the host.
+//
+// Background: Every overlay namespace (WG exit, OpenVPN exit, or domain-routing
+// target) can receive reply packets whose destination is a VPN client IP (e.g.
+// 10.100.113.2 from wgShield1, after conntrack un-NATs from the namespace's
+// outward-NAT source). Without a specific return route, the namespace falls
+// back to its default route (the overlay tunnel) and sends the reply out
+// instead of handing it back to the veth. This causes silent drops and 30s TCP
+// timeouts — especially when domain routing sends traffic from one peer
+// through an exit not configured as that peer's overlay.
+//
+// Idempotent: `ip route replace`. Protocol-agnostic: discovers v1-* veth name
+// from the namespace itself (v1-<peerID> for WG, v1-ovpn-<exitID> for OpenVPN).
+func (m *OverlayStartupManager) ensureNamespaceIPv4Routing(namespace string, vethHostIPNoMask string) {
+	veth1 := m.findNamespaceVeth1(namespace)
+	if veth1 == "" {
+		logger.Debug("ensureNamespaceIPv4Routing: no v1-* veth found in %s, skipping", namespace)
+		return
+	}
+	if vethHostIPNoMask == "" {
+		// Fallback: discover from the paired host-side veth interface. Allows
+		// callers (e.g. OpenVPN recovery) to call us without recomputing.
+		vethHostIPNoMask = m.getVethHostIPForNamespace(namespace)
+		if vethHostIPNoMask == "" {
+			logger.Debug("ensureNamespaceIPv4Routing: cannot resolve vethHostIP for %s, skipping", namespace)
+			return
+		}
+	}
+
+	vpnSubnets := m.getVPNIPv4Subnets()
+	for _, subnet := range vpnSubnets {
+		// Check if route already points to the veth — skip if correct.
+		checkCmd := execCommand("ip", "netns", "exec", namespace,
+			"ip", "route", "show", subnet)
+		out, _ := checkCmd.Output()
+		if strings.Contains(string(out), "dev "+veth1) {
+			continue
+		}
+
+		// Add or replace the return route.
+		// #nosec G204 -- namespace, subnet, gateway IP, veth name are derived from validated data
+		addCmd := execCommand("ip", "netns", "exec", namespace,
+			"ip", "route", "replace", subnet, "via", vethHostIPNoMask, "dev", veth1)
+		if output, err := addCmd.CombinedOutput(); err != nil {
+			logger.Warning("Failed to add IPv4 return route %s in namespace %s: %v (%s)",
+				subnet, namespace, err, strings.TrimSpace(string(output)))
+		} else {
+			logger.Debug("Added IPv4 return route %s via %s dev %s in namespace %s",
+				subnet, vethHostIPNoMask, veth1, namespace)
+		}
+	}
+}
+
+// getVPNIPv4Subnets returns IPv4 subnets of all VPN client interfaces on this
+// agent: WireGuard (wg*), OpenVPN (tun*), and IPSec VIP pools (via swanctl).
+// These are the subnets overlay namespaces need return routes for.
+//
+// Uses WebSocketAgent.ipToSubnet() to normalize interface IPs to their
+// containing subnet — critical for WireGuard gateway IPs bound as /32
+// (privycs convention), which must be rounded to the conventional /24
+// client subnet.
+func (m *OverlayStartupManager) getVPNIPv4Subnets() []string {
+	if m.agent == nil {
+		return nil
+	}
+	var subnets []string
+	seen := make(map[string]bool)
+
+	// Phase 1: WireGuard / OpenVPN tunnel interfaces in main netns.
+	out, err := execCommand("ip", "-4", "-o", "addr", "show").CombinedOutput()
+	if err == nil {
+		for _, line := range strings.Split(string(out), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 4 {
+				continue
+			}
+			ifName := strings.TrimRight(fields[1], ":")
+			if !strings.HasPrefix(ifName, "wg") && !strings.HasPrefix(ifName, "tun") {
+				continue
+			}
+			parts := strings.Split(fields[3], "/")
+			if len(parts) != 2 {
+				continue
+			}
+			subnet := m.agent.ipToSubnet(parts[0], parts[1])
+			if subnet == "" {
+				continue
+			}
+			if !seen[subnet] {
+				seen[subnet] = true
+				subnets = append(subnets, subnet)
+			}
+		}
+	}
+
+	// Phase 2: IPSec VIP pool subnets (xfrm-based, no tun/wg interface).
+	for _, subnet := range m.agent.detectIPSecPoolSubnets() {
+		ip, _, parseErr := net.ParseCIDR(subnet)
+		if parseErr != nil || ip.To4() == nil {
+			continue
+		}
+		if !seen[subnet] {
+			seen[subnet] = true
+			subnets = append(subnets, subnet)
+		}
+	}
+
+	return subnets
+}
+
 // getVPNIPv6Subnets returns the IPv6 subnets of all WireGuard client interfaces.
 // These are the subnets that need return routes in overlay namespaces.
 func (m *OverlayStartupManager) getVPNIPv6Subnets() []string {
@@ -551,4 +720,65 @@ func (m *OverlayStartupManager) getVethHostIPFromSystem(peerID int) string {
 	}
 
 	return ""
+}
+
+// RefreshAllNamespaceReturnRoutes iterates every running overlay namespace
+// (ns-*) on the host and refreshes its IPv4 + IPv6 return routes for all
+// current VPN client subnets.
+//
+// Called after events that may add/change VPN interfaces (new WireGuard /
+// OpenVPN / IPSec interface created by admin) so existing namespaces learn
+// about the new subnet and can un-NAT replies back through the veth.
+//
+// Idempotent: each per-namespace call skips routes that already point to
+// the correct veth. Cost is proportional to (namespaces × subnets).
+func (m *OverlayStartupManager) RefreshAllNamespaceReturnRoutes() {
+	// List all network namespaces on the host.
+	out, err := execCommand("ip", "-j", "netns", "list").CombinedOutput()
+	if err != nil || len(strings.TrimSpace(string(out))) == 0 {
+		// Fallback: plain text output.
+		out, err = execCommand("ip", "netns", "list").CombinedOutput()
+		if err != nil {
+			logger.Warning("RefreshAllNamespaceReturnRoutes: ip netns list failed: %v", err)
+			return
+		}
+	}
+
+	refreshed := 0
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		// Extract first token as namespace name (handles both "ns-X" and "ns-X (id: N)")
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		ns := fields[0]
+		// JSON output wraps name in quotes/braces — strip.
+		ns = strings.Trim(ns, `"{},`)
+		if !strings.HasPrefix(ns, namespacePrefix) {
+			continue
+		}
+		peerName := strings.TrimPrefix(ns, namespacePrefix)
+
+		peerID := m.getPeerIDFromNamespace(peerName)
+		if peerID == 0 {
+			continue
+		}
+
+		vethHostIP := m.getVethHostIPFromSystem(peerID)
+		if vethHostIP == "" {
+			continue
+		}
+
+		m.ensureNamespaceIPv4Routing(ns, vethHostIP)
+		m.ensureNamespaceIPv6Routing(ns, peerName, peerID)
+		refreshed++
+	}
+
+	if refreshed > 0 {
+		logger.Info("Refreshed VPN return routes in %d overlay namespaces", refreshed)
+	}
 }

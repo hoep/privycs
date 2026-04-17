@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -236,11 +235,6 @@ func (w *WebSocketAgent) ipsecCreateInterfaceCommand(args map[string]interface{}
 	}
 	logger.Info("IPSec: Configuration written to %s", configPath)
 
-	// Ensure xfrmi interface exists for route-based IPSec
-	if req.InterfaceID > 0 {
-		ensureXfrmiInterface(req.InterfaceName, req.InterfaceID, req.PoolAddrs, req.PoolAddrsIPv6)
-	}
-
 	// Load configuration into strongSwan via swanctl
 	if err := loadSwanctlConfig(); err != nil {
 		// Clean up config file on failure
@@ -329,11 +323,6 @@ func (w *WebSocketAgent) ipsecUpdateInterfaceCommand(args map[string]interface{}
 			Success: false,
 			Error:   fmt.Sprintf("failed to write config: %v", err),
 		}
-	}
-
-	// Ensure xfrmi interface exists for route-based IPSec
-	if req.InterfaceID > 0 {
-		ensureXfrmiInterface(req.InterfaceName, req.InterfaceID, req.PoolAddrs, req.PoolAddrsIPv6)
 	}
 
 	// Reload configuration
@@ -1388,22 +1377,14 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		},
 	}
 
-	// Route-based IPSec via xfrmi interfaces. Instead of policy-based xfrm
-	// (where decapsulated packets bypass netfilter nat POSTROUTING for IPv6),
-	// we use xfrmi virtual interfaces. Decapsulated traffic appears on a real
-	// netdevice (xfrm-<name>), traversing the full FORWARD + POSTROUTING chain
-	// so MASQUERADE/SNAT works reliably for both IPv4 and IPv6.
-	// if_id must be unique per interface - we use the DB interface_id.
+	// set_mark_in on ALL child SAs to force kernel reroute after xfrm decapsulation.
+	// xfrm-decapsulated packets carry a cached route (skb->dst) from decapsulation,
+	// causing ip_rcv_finish_core() to skip the FIB lookup entirely. set_mark_in maps
+	// to XFRMA_OUTPUT_MARK in the kernel: when the mask is non-zero, skb_dst_drop()
+	// is called after decapsulation, forcing a fresh FIB lookup.
 	{
 		childName := req.InterfaceName + "-child"
 		if child, ok := conn.Children[childName]; ok {
-			if req.InterfaceID > 0 {
-				ifID := fmt.Sprintf("%d", req.InterfaceID)
-				child.IfIDIn = ifID
-				child.IfIDOut = ifID
-				logger.Info("IPSec: xfrmi if_id=%s on %s (route-based IPSec for IPv6 NAT)", ifID, childName)
-			}
-			// Keep set_mark_in for overlay routing compatibility
 			child.SetMarkIn = "0x1/0xffffffff"
 		}
 	}
@@ -1655,103 +1636,6 @@ func sanitizeConnName(identity string) string {
 		s = s[:len(s)-1]
 	}
 	return s
-}
-
-// loadSwanctlConfig loads all swanctl configurations
-// ensureXfrmiInterface creates/updates the xfrmi virtual interface for route-based IPSec.
-// xfrmi interfaces make decapsulated traffic appear on a real netdevice instead of being
-// "invisible" on eth0. This allows IPv6 MASQUERADE/SNAT to work correctly in nat POSTROUTING,
-// which policy-based xfrm bypasses on Linux (especially in Proxmox LXC containers).
-func ensureXfrmiInterface(interfaceName string, interfaceID int, poolAddrs, poolAddrsIPv6 string) {
-	xfrmiName := fmt.Sprintf("xfrm-%d", interfaceID)
-	ifID := fmt.Sprintf("%d", interfaceID)
-
-	// Find the physical interface for xfrm (IKE endpoint interface)
-	physDev := "eth0"
-	routeCmd := execCommand("ip", "-4", "route", "get", "1.1.1.1")
-	if output, err := routeCmd.Output(); err == nil {
-		for _, field := range strings.Fields(string(output)) {
-			if field == "dev" {
-				continue
-			}
-			// The field after "dev" is the interface name
-			if strings.HasPrefix(field, "eth") || strings.HasPrefix(field, "ens") || strings.HasPrefix(field, "eno") {
-				physDev = field
-				break
-			}
-		}
-	}
-
-	// Check if xfrmi interface already exists
-	checkCmd := execCommand("ip", "link", "show", xfrmiName)
-	if checkCmd.Run() != nil {
-		// Create xfrmi interface
-		createCmd := execCommand("ip", "link", "add", xfrmiName, "type", "xfrm", "dev", physDev, "if_id", ifID)
-		if out, err := createCmd.CombinedOutput(); err != nil {
-			logger.Error("IPSec: Failed to create xfrmi interface %s: %v (%s)", xfrmiName, err, strings.TrimSpace(string(out)))
-			return
-		}
-		logger.Info("IPSec: Created xfrmi interface %s (if_id=%s, dev=%s)", xfrmiName, ifID, physDev)
-	}
-
-	// Bring interface up
-	upCmd := execCommand("ip", "link", "set", xfrmiName, "up")
-	if out, err := upCmd.CombinedOutput(); err != nil {
-		logger.Warning("IPSec: Failed to bring up %s: %v (%s)", xfrmiName, err, strings.TrimSpace(string(out)))
-	}
-
-	// Disable strict reverse path filter on xfrmi (packets arrive with VPN source IPs)
-	rpfCmd := execCommand("sh", "-c", fmt.Sprintf("echo 0 > /proc/sys/net/ipv4/conf/%s/rp_filter", xfrmiName))
-	if err := rpfCmd.Run(); err != nil {
-		logger.Warning("IPSec: Failed to set rp_filter for %s: %v", xfrmiName, err)
-	}
-
-	// Add routes for pool subnets via the xfrmi interface
-	if poolAddrs != "" {
-		_, ipNet, err := net.ParseCIDR(poolAddrs)
-		if err == nil {
-			subnet := ipNet.String()
-			addRoute := execCommand("ip", "route", "replace", subnet, "dev", xfrmiName)
-			if out, err := addRoute.CombinedOutput(); err != nil {
-				if !strings.Contains(string(out), "File exists") {
-					logger.Warning("IPSec: Failed to add route %s dev %s: %v", subnet, xfrmiName, err)
-				}
-			} else {
-				logger.Info("IPSec: Route %s dev %s", subnet, xfrmiName)
-			}
-			// Also add to table 100 for DNS response routing
-			addRoute100 := execCommand("ip", "route", "replace", subnet, "dev", xfrmiName, "table", "100")
-			if out, err := addRoute100.CombinedOutput(); err != nil {
-				if !strings.Contains(string(out), "File exists") {
-					logger.Warning("IPSec: Failed to add table 100 route %s dev %s: %v", subnet, xfrmiName, err)
-				}
-			}
-		}
-	}
-
-	if poolAddrsIPv6 != "" {
-		_, ipNet, err := net.ParseCIDR(poolAddrsIPv6)
-		if err == nil {
-			subnet := ipNet.String()
-			addRoute := execCommand("ip", "-6", "route", "replace", subnet, "dev", xfrmiName)
-			if out, err := addRoute.CombinedOutput(); err != nil {
-				if !strings.Contains(string(out), "File exists") {
-					logger.Warning("IPSec: Failed to add IPv6 route %s dev %s: %v", subnet, xfrmiName, err)
-				}
-			} else {
-				logger.Info("IPSec: IPv6 route %s dev %s", subnet, xfrmiName)
-			}
-			// Table 100 for IPv6 DNS response routing
-			addRoute100 := execCommand("ip", "-6", "route", "replace", subnet, "dev", xfrmiName, "table", "100")
-			if out, err := addRoute100.CombinedOutput(); err != nil {
-				if !strings.Contains(string(out), "File exists") {
-					logger.Warning("IPSec: Failed to add IPv6 table 100 route %s dev %s: %v", subnet, xfrmiName, err)
-				}
-			}
-		}
-	}
-
-	logger.Info("IPSec: xfrmi interface %s ready for %s", xfrmiName, interfaceName)
 }
 
 func loadSwanctlConfig() error {

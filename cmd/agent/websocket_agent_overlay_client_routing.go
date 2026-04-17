@@ -1990,23 +1990,25 @@ func (w *WebSocketAgent) ensureNATMasqueradeIPv6(exitPeerID int, exitNamespace s
 }
 
 // ensureVIPSubnetMasqueradeIPv6 ensures an ip6tables MASQUERADE rule for the given IPv6 VIP.
-// Uses /112 prefix to match the entire IPv6 VIP pool.
+// Derives the actual pool prefix from swanctl instead of hardcoding /112.
 func (w *WebSocketAgent) ensureVIPSubnetMasqueradeIPv6(ipv6VIP string) error {
 	if ipv6VIP == "" {
 		return nil
 	}
 
-	// Derive the /112 subnet from the VIP address
-	// VIP is like "fd0a:6400:7e00::2", subnet is "fd0a:6400:7e00::/112"
 	subnet := w.getIPv6VIPSubnet(ipv6VIP)
 	if subnet == "" {
 		return fmt.Errorf("cannot derive IPv6 subnet from VIP %s", ipv6VIP)
 	}
 
+	// IPv6 xfrm-forwarded packets on Proxmox LXC may not have the output
+	// interface set when traversing nat POSTROUTING. A rule with -o eth0
+	// would miss policy-based xfrm traffic. We need the rule WITHOUT -o
+	// to catch both policy-based and xfrmi-based paths.
 	checkCmd := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING",
 		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
 	if checkCmd.Run() == nil {
-		return nil
+		return nil // already exists without -o
 	}
 
 	addCmd := execCommand("ip6tables", "-t", "nat", "-I", "POSTROUTING", "1",
@@ -2015,18 +2017,54 @@ func (w *WebSocketAgent) ensureVIPSubnetMasqueradeIPv6(ipv6VIP string) error {
 		return fmt.Errorf("ip6tables MASQUERADE for %s failed: %w (%s)", subnet, err, string(output))
 	}
 
-	logger.Info("Added IPv6 VIP subnet MASQUERADE for %s on all interfaces", subnet)
+	logger.Info("Added IPv6 VIP subnet MASQUERADE for %s (no -o for xfrm compat)", subnet)
 	return nil
 }
 
-// getIPv6VIPSubnet derives the /112 subnet from an IPv6 VIP address.
-// Input:  "fd0a:6400:7e00::2" -> "fd0a:6400:7e00::/112"
+// getIPv6VIPSubnet derives the IPv6 subnet from a VIP address by querying
+// the strongSwan pool configuration for the actual prefix length.
+// Falls back to /112 only if the pool cannot be determined.
 func (w *WebSocketAgent) getIPv6VIPSubnet(ipv6VIP string) string {
 	ip := net.ParseIP(ipv6VIP)
 	if ip == nil {
 		return ""
 	}
-	// Zero out the last 16 bits (128 - 112 = 16 host bits)
+
+	// Try to find the actual pool prefix from swanctl --list-pools
+	poolCmd := execCommand("swanctl", "--list-pools")
+	if output, err := poolCmd.Output(); err == nil {
+		for _, line := range strings.Split(string(output), "\n") {
+			fields := strings.Fields(strings.TrimSpace(line))
+			if len(fields) < 2 {
+				continue
+			}
+			poolBase := net.ParseIP(fields[1])
+			if poolBase == nil || poolBase.To4() != nil {
+				continue // skip IPv4 pools
+			}
+			// Check if the VIP belongs to this pool's network
+			// Determine prefix from pool size (last number in "1 / 0 / 2147483646")
+			poolSize := 0
+			for i := len(fields) - 1; i >= 0; i-- {
+				if n, pErr := fmt.Sscanf(fields[i], "%d", &poolSize); n == 1 && pErr == nil && poolSize > 0 {
+					break
+				}
+			}
+			prefix := 112
+			if poolSize > 65534 {
+				prefix = 64
+			}
+			_, poolNet, pErr := net.ParseCIDR(fmt.Sprintf("%s/%d", poolBase.String(), prefix))
+			if pErr != nil {
+				continue
+			}
+			if poolNet.Contains(ip) {
+				return poolNet.String()
+			}
+		}
+	}
+
+	// Fallback: /112 (conservative default for small pools)
 	ip16 := ip.To16()
 	if ip16 == nil {
 		return ""

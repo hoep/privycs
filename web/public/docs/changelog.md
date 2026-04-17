@@ -4,7 +4,47 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.110 (2026-04-16) -- Current Release
+## v0.8.1.111 (2026-04-17) -- Current Release
+
+### Fix: Missing IPv4 return routes in overlay namespaces (30-second TCP hangs)
+
+**Symptom:** Shielded WireGuard and OpenVPN clients (Alice-iPhone-Shielded, Carol-Samsung-Shielded, etc.) experienced 30-second delays loading many websites. The delays were especially visible after the container restart that followed recent IPSec IPv6 experiments. Sites like derstandard.de, industriemagazin.at, profil.at, and various Microsoft Azure endpoints would hang for ~30 seconds before finally loading (or silently timing out). The issue affected both new and existing TCP connections and reproduced from iPhone Safari, Android, and desktop browsers connected through shielded interfaces.
+
+**Root cause:** Overlay namespaces (the per-exit-point network namespaces, e.g. `ns-AT-PH-HOME`, `ns-AT-VIE-MV-102`, `ns-BE-PR-OVN-37`) lacked IPv4 return routes for the VPN client subnets. When a reply packet arrived from the internet and strongSwan/WireGuard/OpenVPN inside the namespace un-NAT'd the destination back to a client IP like `10.100.113.2`, the namespace had no specific route for `10.100.113.0/24`. The packet fell back to the namespace's default route (the overlay tunnel itself) and was sent BACK out through the tunnel instead of returning via the veth pair to the host's main netns. This caused silent drops; the client's TCP stack retransmitted SYNs until the 30-second timeout, after which the kernel gave up. The issue was most visible for domain-routing rules that send one peer's traffic (e.g. iPhone's Microsoft/Azure queries) through a namespace that was not that peer's configured overlay exit (like using Homesite as the Microsoft exit for all peers), but it equally affected direct overlay traffic whenever the namespace's veth return routes were missing or stale.
+
+**Verification (before fix):** Packet capture showed `8` SYN-ACK packets arriving at `AT-PH-HOME` inside `ns-AT-PH-HOME`, but `0` packets reaching `v1-83239` (the veth back to host). The namespace's route table contained only `10.100.10.0/24 via 10.200.32.97 dev v1-83239` (DNS subnet) — no route for `10.100.113.0/24` (wgShield1 client subnet) or any other VPN client subnet. `ip route get 10.100.113.2` in the namespace returned `dev AT-PH-HOME src 192.168.9.140` — meaning reply packets were routed back into the WireGuard tunnel instead of via veth. The working Mullvad namespace `ns-AT-VIE-MV-102` had the correct route `10.100.113.0/24 via 10.200.74.33 dev v1-32927`, proving the fix was already present in some namespaces but missing in others due to inconsistent setup code.
+
+**Fix:** Added a new IPv4 return-route management system in `cmd/agent/overlay_endpoint_routes.go` that mirrors the existing `ensureNamespaceIPv6Routing` logic. The implementation is protocol-agnostic and discovers the veth interface inside each namespace by scanning for any `v1-*` link, which supports both WireGuard (`v1-<peerID>`) and OpenVPN (`v1-ovpn-<exitID>`) naming schemes without hardcoding either.
+
+### Agent changes
+
+- `cmd/agent/overlay_endpoint_routes.go`: added `ensureNamespaceIPv4Routing(namespace, vethHostIP)` which iterates all VPN client subnets on the agent and installs return routes via the namespace's veth. Routes already pointing to the correct veth are skipped; routes missing or misdirected are set via `ip route replace`. Uses `ip route replace` for idempotency so the function can be called repeatedly without side effects.
+- `cmd/agent/overlay_endpoint_routes.go`: added `getVPNIPv4Subnets()` which collects VPN client subnets from three sources: WireGuard interfaces (`wg*`) in the main netns, OpenVPN interfaces (`tun*`) in the main netns, and IPSec VIP pools via `swanctl --list-pools`. The function uses the existing `ipToSubnet()` helper on WebSocketAgent to correctly round `/32` WireGuard gateway IPs (privycs convention for shielded interfaces) to the conventional `/24` client subnet.
+- `cmd/agent/overlay_endpoint_routes.go`: added `findNamespaceVeth1(namespace)` which scans a namespace for its single `v1-*` interface. Unlike the previous approach of calculating the veth name from peerID, this discovers the actual name, working transparently for both WireGuard (`v1-<peerID>`) and OpenVPN (`v1-ovpn-<exitID>`).
+- `cmd/agent/overlay_endpoint_routes.go`: added `getVethHostIPForNamespace(namespace)` which pairs the discovered `v1-*` to its host-side `v0-*` peer and reads the IPv4 address from the host interface. This allows callers (especially the OpenVPN recovery path) to call `ensureNamespaceIPv4Routing` without pre-computing the host veth IP; the function auto-discovers it.
+- `cmd/agent/overlay_endpoint_routes.go`: added `RefreshAllNamespaceReturnRoutes()` which enumerates every `ns-*` network namespace on the host and refreshes both IPv4 and IPv6 return routes. Used for dynamic updates when a new VPN interface is added while the agent is running, so existing namespaces learn about the new subnet without requiring agent restart.
+- `cmd/agent/overlay_endpoint_routes.go`: extended `ensureEndpointRouteForRunningNamespace()` with a new Step 5 that calls `ensureNamespaceIPv4Routing` during reboot recovery for every running WireGuard namespace.
+- `cmd/agent/overlay_startup.go`: extended the WireGuard `startNamespace()` flow with a new Step 11 that calls `ensureNamespaceIPv4Routing` immediately after WireGuard comes up in a fresh namespace.
+- `cmd/agent/ovpn_overlay_startup.go`: extended the OpenVPN `startExit()` flow with a new Step 13 that calls `ensureNamespaceIPv4Routing` (via the shared OverlayStartupManager on WebSocketAgent) after the namespace's NAT MASQUERADE rules are in place.
+- `cmd/agent/ovpn_overlay_startup.go`: extended the OpenVPN startup-sync loop so that already-running OpenVPN exits (detected after agent restart) also get their return routes refreshed — not just newly-started ones. This closes the gap where agent restart would leave old running OpenVPN namespaces without return routes.
+- `cmd/agent/websocket_agent_network_access.go`: added a goroutine-based call to `RefreshAllNamespaceReturnRoutes()` in `applyNetworkAccessRules()`, the handler that runs when the gateway synchronizes network access rules. This is the natural hook for "a new interface was added" events: whenever the gateway sends updated access rules (typically after an interface change), the agent refreshes return routes across all overlay namespaces asynchronously to avoid blocking the sync acknowledgment.
+
+### Coverage verification (after fix)
+
+123 overlay namespaces tested after agent restart with build 1208. All 123 namespaces (both WireGuard-based Mullvad exits and OpenVPN-based Private Internet Access exits) have correct IPv4 return routes for all 7 VPN client subnets on the agent: `10.100.110.0/24` (wgMobile1), `10.100.111.0/24` (wgRouter1), `10.100.113.0/24` (wgShield1), `10.100.120.0/24` (tun0 OpenVPN), `10.100.121.0/24` (tun1 OpenVPN), `10.100.125.0/24` (IPSec ipsMobile1 pool), `10.100.126.0/24` (IPSec ipsShield1 pool). Active packet capture showed SYN-ACK replies flowing correctly through the veth return path with ~45ms RTT instead of 30-second timeouts.
+
+### Unrelated cleanup (rolled in)
+
+- `cmd/agent/ipsec_commands.go`: removed leftover xfrmi-based IPSec experiment code that was reverted in a previous session but whose call sites were still present. The xfrmi approach (route-based IPSec with `XFRMA_OUTPUT_MARK`) was abandoned in favor of policy-based xfrm with `set_mark_in` because xfrmi introduced SA state issues on Proxmox LXC. The `ensureXfrmiInterface` calls in `ipsecCreateInterfaceCommand` and `ipsecUpdateInterfaceCommand` are removed, along with the companion helper code no longer referenced.
+- `cmd/agent/websocket_agent_overlay_client_routing.go`: clarified `ensureVIPSubnetMasqueradeIPv6()` to document why the IPv6 VIP MASQUERADE rule has no `-o eth0` qualifier. On Proxmox LXC, xfrm-decapsulated IPv6 packets may not have the output interface set when traversing nat POSTROUTING, so `-o eth0` would miss policy-based xfrm traffic. The rule intentionally matches all outgoing interfaces.
+
+### Architectural note: domain routing is global, not per-peer
+
+As observed while investigating this bug: domain routing rules (e.g. the "Microsoft 365 / Azure" group routing all Microsoft traffic through Homesite) take effect for ALL peers on the agent, not just the peer who owns the exit. `ip rule` priority 750 (domain routing) beats priority 1000 (per-peer overlay routing), so a domain routing rule globally overrides any peer's configured overlay exit for matching destinations. This is by design (consistent Microsoft/Teams/Outlook origin IP across all peers avoids MFA prompts and session-cookie invalidation), but it means a broken namespace for a domain-routing target affects every peer whose traffic is pulled into that namespace.
+
+---
+
+## v0.8.1.110 (2026-04-16)
 
 ### Feature: Complete VPN Interface Edit System Overhaul
 - Fixed OpenVPN edit modal: `tun_mtu` and `description` were displayed in the form but silently discarded by the backend (fields existed in API types but not in the database). Added DB migration 127 to create the missing columns. Both fields now persist correctly on save.

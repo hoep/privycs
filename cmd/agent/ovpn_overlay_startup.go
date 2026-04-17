@@ -138,6 +138,14 @@ func (m *OvpnOverlayStartupManager) runStartupSequenceInternal(ctx context.Conte
 		if entry, ok := m.state.GetExit(exitName); ok {
 			if IsOpenVPNRunningInNamespace(exitName) {
 				entry.Status = "active"
+				// Refresh IPv4 return routes for already-running OpenVPN exits.
+				// After agent restart the namespace survives but its return
+				// routes may be missing or stale — same concern as the
+				// WireGuard ensureEndpointRouteForRunningNamespace path.
+				// Auto-discovers vethHostIP and v1-* from the namespace.
+				if m.agent != nil && m.agent.overlayStartup != nil {
+					m.agent.overlayStartup.ensureNamespaceIPv4Routing(namespace, "")
+				}
 			} else {
 				entry.Status = "partial"
 			}
@@ -412,6 +420,17 @@ func (m *OvpnOverlayStartupManager) startExit(entry *OvpnOverlayExitEntry) error
 	if cmd.Run() != nil {
 		cmd = execCommand("ip", "netns", "exec", namespace, "iptables", "-t", "nat", "-A", "POSTROUTING", "-o", "tun+", "-j", "MASQUERADE")
 		_ = cmd.Run() // #nosec G204
+	}
+
+	// Step 13: Add IPv4 return routes for all VPN client subnets into the namespace.
+	// Without these, reply packets whose destination was un-NAT'd back to a VPN
+	// client IP (e.g. 10.100.113.2 from wgShield1, when domain routing sends
+	// that peer's traffic through this OpenVPN exit) fall through to the default
+	// route and get sent out via tun0 instead of back via v1-ovpn-<exitID>.
+	// ensureNamespaceIPv4Routing auto-discovers the v1-* veth name from the
+	// namespace, so the same function handles both WG and OpenVPN naming.
+	if m.agent != nil && m.agent.overlayStartup != nil {
+		m.agent.overlayStartup.ensureNamespaceIPv4Routing(namespace, vethHostIPNoMask)
 	}
 
 	logger.Info("Successfully started OpenVPN overlay exit %s in namespace %s", exitName, namespace)

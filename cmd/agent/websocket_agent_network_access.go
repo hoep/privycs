@@ -113,6 +113,15 @@ func (w *WebSocketAgent) applyNetworkAccessRules(rules []NetworkAccessRuleAgent)
 	// interfaces may not be up yet when the DNS/domain sync fires at startup.
 	w.ensureVPNSubnetRoutesInTable100()
 
+	// Step 1d: Refresh IPv4/IPv6 return routes in every overlay namespace so
+	// that existing namespaces learn about newly-added VPN subnets. Without
+	// this, reply packets destined for a new subnet (e.g. a freshly-created
+	// wgShield2 client) fall back to the namespace default route and get
+	// silently dropped. Runs asynchronously to avoid blocking the sync ack.
+	if w.overlayStartup != nil {
+		go w.overlayStartup.RefreshAllNamespaceReturnRoutes()
+	}
+
 	vpnSubnets4 := w.detectVPNSubnets()
 	vpnSubnets6 := w.detectVPNSubnetsIPv6()
 	mgmtIPs := w.detectManagementIPs()

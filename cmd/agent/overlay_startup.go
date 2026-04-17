@@ -472,6 +472,13 @@ func (m *OverlayStartupManager) startNamespace(entry *OverlayNamespaceEntry) err
 		// Don't fail - WG might still work if route was added by config
 	}
 
+	// Step 11: Add IPv4 return routes for all VPN client subnets into the namespace.
+	// Mirrors the IPv6 logic in ensureNamespaceIPv6Routing. Without these,
+	// reply packets whose destination was un-NAT'd back to a VPN client IP
+	// (e.g. 10.100.113.2) follow the namespace default route out through the
+	// exit tunnel instead of returning via the veth — silent drop, 30s TCP hang.
+	m.ensureNamespaceIPv4Routing(namespace, vethHostIPNoMask)
+
 	logger.Info("Successfully started namespace %s with WireGuard", namespace)
 	return nil
 }
