@@ -4,7 +4,43 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.114 (2026-04-17) -- Current Release
+## v0.8.1.115 (2026-04-17) -- Current Release
+
+### Fix: IPSec interface validation (catastrophic configs can no longer be saved)
+
+**Symptom:** Adding an IPv6 pool to an existing IPSec interface via the web UI killed the gateway's entire IPv4 network stack. The agent regenerated the swanctl configuration using stored database values, some of which were catastrophic (remote_addrs pointing to the gateway itself, catch-all traffic selectors, identical local/remote identities). strongSwan installed a kernel xfrm policy matching `0.0.0.0/0 -> 0.0.0.0/0` with `start_action = trap` and no matching SA, which black-holed every outbound IPv4 packet on the host.
+
+**Root cause:** The gateway's IPSec CREATE and UPDATE REST handlers accepted any combination of `remote_addrs`, `local_id`, `remote_id`, `local_ts`, `remote_ts`, and `listen_port` without semantic validation. Input validation was limited to type checks; subnet overlap was only checked for pools that changed; port conflicts were only checked on CREATE; and IPSec's dual-port requirement (UDP 500 for IKE + UDP 4500 for NAT-T) was not enforced. The gateway relied entirely on the agent-side strongSwan/swanctl to reject invalid configurations, but strongSwan accepts many combinations that kernel-level xfrm treats as catch-all drop policies.
+
+### Gateway changes
+
+- `cmd/gateway/ipsec_validation.go`: new file with semantic validation for IPSec interfaces. Three sanity checks:
+  - **Self-loop detection**: rejects `remote_addrs` values that resolve to the gateway itself (own hostname from `os.Hostname()`, `GATEWAY_HOSTNAME` environment variable, `GATEWAY_PUBLIC_IP`, or any global-scope IP bound to a local interface). Loopback addresses (`localhost`, `127.0.0.1`, `::1`) are also rejected. The wildcard `%any` is always allowed (road-warrior pattern).
+  - **Identity collision**: rejects requests where `local_id` and `remote_id` are both set to the same value. With pubkey authentication, peer IDs must be distinguishable or cert validation becomes non-deterministic.
+  - **Catastrophic trap policy**: rejects requests where `remote_ts` contains `0.0.0.0/0` or `::/0` on a roadwarrior / overlay_clients / overlay_providers interface with `start_action = trap`. This combination installs a kernel-wide xfrm policy that intercepts all IPv4 traffic; when no client SA is active, every matching packet is dropped at the xfrm layer. Road-warrior servers must use `remote_ts = ['dynamic']` so the policy is installed per-client lease instead of globally.
+- `cmd/gateway/ipsec_validation.go`: new helper `validateIPSecPortAvailable()` that enforces IPSec's dual-port requirement. Checks both the configured `listen_port` (typically UDP 500) AND the NAT-T / ESP-in-UDP port (always UDP 4500 for strongSwan). Cross-protocol: rejects the configuration if either port collides with an existing WireGuard or OpenVPN interface on the same agent.
+- `cmd/gateway/ipsec_interfaces_api.go` (`HandleCreateIPSecInterface`): calls `validateIPSecSanity()`, `validateSubnetAvailable()` for both IPv4 and IPv6 pools, and `validateIPSecPortAvailable()` before writing to the database. Previously CREATE checked only port and had no subnet check at all for IPSec.
+- `cmd/gateway/ipsec_interfaces_api.go` (`HandleUpdateIPSecInterface`): calls `validateIPSecSanity()` on the EFFECTIVE (post-merge) config — catches cases where UPDATE restores a previously-saved broken config. Also calls `validateIPSecPortAvailable()` when the listen port changes. Previously UPDATE validated only subnet changes for pools.
+
+### Existing catastrophic config corrected
+
+The `ipsMobile1` interface in the live database contained the broken values described above (`remote_addrs = vpn1.example.com`, identical IDs, `local_ts = 0.0.0.0/0` without `::/0`, `remote_ts = 0.0.0.0/0` instead of `dynamic`). The runtime swanctl configuration on the affected agent was repaired, and the database was updated to use the correct road-warrior pattern (`remote_addrs = %any`, distinct `local_id`, `NULL` for `remote_id` / `local_ts` / `remote_ts` so the agent falls back to safe defaults).
+
+### Verification
+
+Five request scenarios were tested against the new handlers:
+
+| Request | Expected | Actual |
+|---------|----------|--------|
+| Create IPSec with `remote_addrs = <own IP>` | reject | 400 Bad Request — "resolves to this gateway (self-loop)" |
+| Create IPSec with `remote_addrs = <own hostname>` | reject | 409 — port conflict caught first (also correct, port 500 was taken) |
+| Create IPSec with `remote_ts = ['0.0.0.0/0']` + roadwarrior | reject | 400 — "installs a catch-all kernel xfrm policy" |
+| Create IPSec with `local_id = remote_id = 'foo'` | reject | 400 — "local_id and remote_id must differ" |
+| Create IPSec with correct road-warrior config | accept | 201 Created |
+
+---
+
+## v0.8.1.114 (2026-04-17)
 
 ### Fix: IPv6 through IPSec overlay exits (TCP hangs, IPv6-only tests failing on iOS)
 

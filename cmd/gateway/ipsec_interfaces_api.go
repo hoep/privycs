@@ -165,6 +165,47 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 		req.ListenPort = 500 // IKE default port
 	}
 
+	// Validate IPSec-specific sanity (self-loop, identity collision, catch-all trap).
+	// Rejects configurations that have been observed to kill the agent host's
+	// IPv4 stack or produce unroutable tunnels.
+	localID := ""
+	if req.LocalID != nil {
+		localID = *req.LocalID
+	}
+	remoteID := ""
+	if req.RemoteID != nil {
+		remoteID = *req.RemoteID
+	}
+	sanity := ipsecSanityInput{
+		InterfaceType: req.InterfaceType,
+		RemoteAddrs:   req.RemoteAddrs,
+		LocalID:       localID,
+		RemoteID:      remoteID,
+		LocalTS:       req.LocalTS,
+		RemoteTS:      req.RemoteTS,
+	}
+	if err := g.validateIPSecSanity(r.Context(), req.AgentID, sanity); err != nil {
+		logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
+
+	// Validate VIP pool subnet uniqueness across WireGuard / OpenVPN / IPSec on this agent.
+	if req.VirtualIPPool != nil && *req.VirtualIPPool != "" {
+		if err := g.validateSubnetAvailable(r.Context(), req.AgentID, "ipsec", 0, *req.VirtualIPPool); err != nil {
+			logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+
+	// Validate IPSec-specific dual-port availability (IKE + NAT-T 4500).
+	if err := g.validateIPSecPortAvailable(r.Context(), req.AgentID, 0, req.ListenPort); err != nil {
+		logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
+		respondWithError(w, http.StatusConflict, err.Error(), nil)
+		return
+	}
+
 	// TODO: Send command to agent to create IPSec interface when strongSwan is available
 	// For now, skip agent command and just create DB entry since strongSwan may not be installed
 	// The actual swanctl configuration will be deployed when the interface is started
@@ -330,6 +371,32 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 	effectiveRemoteTS := existing.RemoteTS
 	if len(req.RemoteTS) > 0 {
 		effectiveRemoteTS = req.RemoteTS
+	}
+
+	// Validate the EFFECTIVE (post-merge) config for IPSec sanity. Catches
+	// cases where UPDATE restores a previously-saved broken config (e.g. the
+	// catch-all trap policy that killed the IPv4 stack on 2026-04-17).
+	sanity := ipsecSanityInput{
+		InterfaceType: existing.InterfaceType,
+		RemoteAddrs:   effectiveRemoteAddrs,
+		LocalID:       effectiveLocalID,
+		RemoteID:      effectiveRemoteID,
+		LocalTS:       effectiveLocalTS,
+		RemoteTS:      effectiveRemoteTS,
+	}
+	if err := g.validateIPSecSanity(r.Context(), existing.AgentID, sanity); err != nil {
+		logIPSecValidationFailure("update", existing.AgentID, existing.InterfaceName, err)
+		respondWithError(w, http.StatusBadRequest, err.Error(), nil)
+		return
+	}
+
+	// Validate dual-port availability on UPDATE (only when listen_port changed).
+	if req.ListenPort != nil && *req.ListenPort != existing.ListenPort {
+		if err := g.validateIPSecPortAvailable(r.Context(), existing.AgentID, id, *req.ListenPort); err != nil {
+			logIPSecValidationFailure("update", existing.AgentID, existing.InterfaceName, err)
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
 	}
 
 	// Send update command to agent with FULL effective config (merged req + existing)
