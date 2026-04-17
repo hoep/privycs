@@ -468,6 +468,17 @@ func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Redirect all foreign-key references from the old cert to the new one.
+	// Critical: the mobile-profile generator prefers an explicitly set
+	// ipsec_connections.remote_cert_id over the "latest non-revoked" fallback.
+	// Without this step a freshly regenerated cert is ignored and clients
+	// continue to download the old (now-revoked) PKCS#12 bundle.
+	if err := g.repointIPSecCertReferences(r.Context(), id, created.ID); err != nil {
+		// Not fatal — we still issued the new cert, but warn loudly so an
+		// admin can rebind manually or regenerate again.
+		logger.Warning("Failed to repoint references from old cert %d to new cert %d: %v", id, created.ID, err)
+	}
+
 	// Deploy new cert to agent (fire-and-forget; agent can fetch on next sync
 	// if the push fails now).
 	if deployErr := g.deployIPSecCertToAgent(ca.AgentID, created.ID, req.CommonName, certPEM, keyPEM); deployErr != nil {
@@ -883,6 +894,36 @@ func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCe
 	}
 
 	return g.getIPSecCertificateByID(ctx, id)
+}
+
+// repointIPSecCertReferences updates every foreign key that pointed at the
+// old certificate so it now points at the regenerated one. Covers:
+//   - ipsec_connections.remote_cert_id
+//   - ipsec_interfaces.local_cert_id
+//   - ipsec_interfaces.remote_cert_id
+//
+// Called from HandleRegenerateIPSecCertificate immediately after the new
+// cert is persisted. If this step is skipped, the mobile-profile generator
+// will keep serving the revoked PKCS#12 because the explicit cert reference
+// on the connection/interface wins over the "latest non-revoked" fallback.
+func (g *Gateway) repointIPSecCertReferences(ctx context.Context, oldID, newID int) error {
+	db := g.dbManager.GetDB()
+
+	updates := []struct {
+		table  string
+		column string
+	}{
+		{"ipsec_connections", "remote_cert_id"},
+		{"ipsec_interfaces", "local_cert_id"},
+		{"ipsec_interfaces", "remote_cert_id"},
+	}
+	for _, u := range updates {
+		query := fmt.Sprintf("UPDATE %s SET %s = $1 WHERE %s = $2", u.table, u.column, u.column)
+		if _, err := db.ExecContext(ctx, query, newID, oldID); err != nil {
+			return fmt.Errorf("repoint %s.%s: %w", u.table, u.column, err)
+		}
+	}
+	return nil
 }
 
 func (g *Gateway) revokeIPSecCertificate(ctx context.Context, id int, reason string) error {

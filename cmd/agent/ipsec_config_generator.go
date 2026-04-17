@@ -749,6 +749,7 @@ connections {
             auth = {{$conn.Local.Auth}}
             {{if $conn.Local.ID}}id = {{$conn.Local.ID}}{{end}}
             {{if $conn.Local.Certs}}certs = {{join $conn.Local.Certs ", "}}{{end}}
+            {{if $conn.Local.CACerts}}cacerts = {{join $conn.Local.CACerts ", "}}{{end}}
         }
         {{end}}
 
@@ -756,6 +757,7 @@ connections {
         remote {
             auth = {{$conn.Remote.Auth}}
             {{if $conn.Remote.ID}}id = {{$conn.Remote.ID}}{{end}}
+            {{if $conn.Remote.CACerts}}cacerts = {{join $conn.Remote.CACerts ", "}}{{end}}
         }
         {{end}}
 

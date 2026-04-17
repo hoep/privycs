@@ -590,6 +590,11 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	}
 	if len(caCerts) > 0 {
 		startData["ca_certs"] = caCerts
+		// Constrain peer-config matching to clients signed by this CA.
+		// Without this, multiple roadwarrior interfaces with remote_addrs=%any
+		// compete and strongSwan picks one alphabetically, which can surface
+		// the wrong server cert to Windows IKEv2 (error 13801).
+		startData["remote_ca_certs"] = caCerts
 	}
 	if existing.VirtualIPPool != nil {
 		startData["pool_name"] = existing.InterfaceName + "-pool"
@@ -849,6 +854,7 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	}
 	if len(caCerts) > 0 {
 		restartData["ca_certs"] = caCerts
+		restartData["remote_ca_certs"] = caCerts
 	}
 	if existing.VirtualIPPool != nil {
 		restartData["pool_name"] = existing.InterfaceName + "-pool"
@@ -2279,6 +2285,11 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	}
 	if len(caCerts) > 0 {
 		startData["ca_certs"] = caCerts
+		// Constrain peer-config matching to clients signed by this CA.
+		// Without this, multiple roadwarrior interfaces with remote_addrs=%any
+		// compete and strongSwan picks one alphabetically, which can surface
+		// the wrong server cert to Windows IKEv2 (error 13801).
+		startData["remote_ca_certs"] = caCerts
 	}
 	if existing.VirtualIPPool != nil {
 		startData["pool_name"] = existing.InterfaceName + "-pool"

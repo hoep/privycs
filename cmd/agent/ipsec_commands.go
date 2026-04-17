@@ -77,12 +77,14 @@ type IPSecCommandRequest struct {
 	DPDTimeout string `json:"dpd_timeout"`
 
 	// Authentication
-	AuthMethod string   `json:"auth_method"` // psk, pubkey, eap-mschapv2, eap-tls
-	LocalID    string   `json:"local_id"`
-	RemoteID   string   `json:"remote_id"`
-	LocalCerts []string `json:"local_certs"` // Certificate files
-	CACerts    []string `json:"ca_certs"`    // CA certificate files
-	PSK        string   `json:"psk"`         // Pre-shared key (encrypted)
+	AuthMethod    string   `json:"auth_method"` // psk, pubkey, eap-mschapv2, eap-tls
+	LocalID       string   `json:"local_id"`
+	RemoteID      string   `json:"remote_id"`
+	LocalCerts    []string `json:"local_certs"`     // Certificate files (local block certs =)
+	CACerts       []string `json:"ca_certs"`        // CA certs in local block (cacerts =)
+	RemoteCACerts []string `json:"remote_ca_certs"` // CA certs in remote block — restricts
+	// peer-config matching to clients signed by these CAs. See buildSwanctlConfigFromRequest.
+	PSK string `json:"psk"` // Pre-shared key (encrypted)
 
 	// Traffic selectors
 	LocalTS  []string `json:"local_ts"`
@@ -468,6 +470,7 @@ func (w *WebSocketAgent) ipsecStartInterfaceCommand(args map[string]interface{})
 				RemoteID:      getStringArg(args, "remote_id", ""),
 				LocalCerts:    getStringSliceArg(args, "local_certs", nil),
 				CACerts:       getStringSliceArg(args, "ca_certs", nil),
+				RemoteCACerts: getStringSliceArg(args, "remote_ca_certs", nil),
 				LocalTS:       getStringSliceArg(args, "local_ts", nil),
 				RemoteTS:      getStringSliceArg(args, "remote_ts", nil),
 				Mode:          getStringArg(args, "mode", "tunnel"),
@@ -1361,6 +1364,14 @@ func buildSwanctlConfigFromRequest(req *IPSecCommandRequest) *SwanctlConfig {
 		Remote: &SwanctlAuth{
 			Auth: req.AuthMethod,
 			ID:   req.RemoteID,
+			// cacerts on the remote block restricts peer-config selection to
+			// clients signed by these CAs. Without it, multiple connections
+			// with remote_addrs=%any compete and strongSwan picks the first
+			// match alphabetically — leading to the wrong server cert being
+			// presented to Windows IKEv2 (error 13801 "IKE-Auth credentials
+			// not acceptable"). With it, only clients from our CA match and
+			// strongSwan deterministically picks the right connection.
+			CACerts: req.RemoteCACerts,
 		},
 		Children: map[string]*SwanctlChild{
 			req.InterfaceName + "-child": {
