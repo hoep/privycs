@@ -832,6 +832,24 @@ export async function revokeIPSecCertificate(certId, data = {}) {
 }
 
 /**
+ * Regenerate a certificate: revoke the existing one and issue a new one
+ * with the same Common Name, type, SANs and validity window but a fresh
+ * key pair and current extensions (EKU, KeyUsage, CRL DP). Use this to
+ * fix IPSec client certs that were issued by older gateway code without
+ * the extensions Windows IKEv2 requires.
+ * @param {string|number} certId - Certificate ID to regenerate
+ * @returns {Promise<Object>} { success, revoked_certificate, new_certificate }
+ */
+export async function regenerateIPSecCertificate(certId) {
+  if (!certId) {
+    throw new Error('Certificate ID is required')
+  }
+  return await apiRequest(`${API_BASE}/certificates/${certId}/regenerate`, {
+    method: 'POST'
+  })
+}
+
+/**
  * Download certificate bundle (cert + key + CA)
  * @param {string} certId - Certificate ID
  * @param {string} [format='pem'] - Format: pem, p12

@@ -121,6 +121,7 @@ func (g *Gateway) registerIPSecRoutes(router *mux.Router, authMiddleware *AuthMi
 	router.Handle("/api/v1/ipsec/ca/{id}/certificates", wrap(g.HandleGetIPSecCertificates)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/ca/{id}/certificates", wrap(g.HandleIssueIPSecCertificate)).Methods("POST", "OPTIONS")
 	router.Handle("/api/v1/ipsec/certificates/{id}", wrap(g.HandleRevokeIPSecCertificate)).Methods("DELETE", "OPTIONS")
+	router.Handle("/api/v1/ipsec/certificates/{id}/regenerate", wrap(g.HandleRegenerateIPSecCertificate)).Methods("POST", "OPTIONS")
 	router.Handle("/api/v1/ipsec/certificates/{id}/download", wrap(g.HandleDownloadIPSecCertificate)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/ipsec/ca/{id}/crl", wrap(g.HandleGetIPSecCRL)).Methods("GET", "OPTIONS")
 }

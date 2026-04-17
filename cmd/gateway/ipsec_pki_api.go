@@ -366,6 +366,126 @@ func (g *Gateway) HandleRevokeIPSecCertificate(w http.ResponseWriter, r *http.Re
 	})
 }
 
+// HandleRegenerateIPSecCertificate revokes the given certificate and issues
+// a new one with the same Common Name, type, Subject Alternative Names and
+// validity window — but a fresh key pair, fresh serial number, and whatever
+// extensions the current code path emits (EKU, KeyUsage, CRL DP, etc.).
+//
+// This exists because IPSec client certs issued by older gateway code may
+// lack the Enhanced Key Usage "Client Authentication" extension that Windows
+// IKEv2 requires. Re-issuing through the current generateIPSecCertKeyPair
+// path fixes those stale certs without forcing the admin to delete and
+// recreate the whole IPSec connection (and lose its Peer-Settings).
+//
+// POST /api/v1/ipsec/certificates/{id}/regenerate
+func (g *Gateway) HandleRegenerateIPSecCertificate(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	id, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid certificate ID", nil)
+		return
+	}
+
+	// Load existing certificate to copy its parameters.
+	existing, err := g.getIPSecCertificateByID(r.Context(), id)
+	if err == sql.ErrNoRows {
+		respondWithError(w, http.StatusNotFound, "Certificate not found", nil)
+		return
+	}
+	if err != nil {
+		logger.Error("Failed to load IPSec cert %d: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve certificate", nil)
+		return
+	}
+
+	// Recover the original validity window in days so the regenerated cert
+	// has the same lifetime (rounded down).
+	validityDays := int(existing.ExpiresAt.Sub(existing.IssuedAt).Hours() / 24)
+	if validityDays <= 0 {
+		validityDays = 365
+	}
+
+	req := CreateIPSecCertificateRequest{
+		CAID:            existing.CAID,
+		CommonName:      existing.CommonName,
+		CertificateType: existing.CertificateType,
+		SubjectAltNames: existing.SubjectAltNames,
+		KeyUsage:        existing.KeyUsage,
+		ExtKeyUsage:     existing.ExtKeyUsage,
+		ValidityDays:    validityDays,
+	}
+
+	// Load CA so we can sign with its key.
+	ca, err := g.getIPSecCAByID(r.Context(), existing.CAID)
+	if err == sql.ErrNoRows {
+		respondWithError(w, http.StatusNotFound, "CA not found", nil)
+		return
+	}
+	if err != nil {
+		logger.Error("Failed to get IPSec CA %d: %v", existing.CAID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve CA", nil)
+		return
+	}
+	if ca.CACertificate == "" || ca.CAKeyEncrypted == "" {
+		respondWithError(w, http.StatusPreconditionFailed, "CA has no certificate data", nil)
+		return
+	}
+
+	// Inherit CRL Distribution Points from CA so the regenerated cert has a
+	// CDP that Windows IKEv2 can use for revocation checks.
+	if len(ca.CRLDistributionPoints) > 0 {
+		req.CRLDistributionPoints = ca.CRLDistributionPoints
+	}
+
+	// Revoke the old cert BEFORE issuing the new one with reason "superseded"
+	// (RFC 5280 code 4). The mobile-profile generator picks the most recent
+	// non-revoked client cert by CA, so clients downloading a fresh .sswan
+	// after this call will get the new cert.
+	if err := g.revokeIPSecCertificate(r.Context(), id, "superseded"); err != nil {
+		logger.Error("Failed to revoke existing IPSec cert %d: %v", id, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to revoke existing certificate", nil)
+		return
+	}
+
+	nextSerial, err := g.getAndIncrementCASerial(r.Context(), existing.CAID)
+	if err != nil {
+		logger.Error("Failed to allocate serial for IPSec cert regen: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to allocate serial number", nil)
+		return
+	}
+
+	certPEM, keyPEM, err := generateIPSecCertKeyPair(ca.CACertificate, ca.CAKeyEncrypted, &req, nextSerial)
+	if err != nil {
+		logger.Error("Failed to generate regenerated IPSec certificate: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to generate certificate", nil)
+		return
+	}
+
+	created, err := g.createIPSecCertificate(r.Context(), &req, certPEM, keyPEM)
+	if err != nil {
+		logger.Error("Failed to store regenerated IPSec certificate: %v", err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to persist certificate", nil)
+		return
+	}
+
+	// Deploy new cert to agent (fire-and-forget; agent can fetch on next sync
+	// if the push fails now).
+	if deployErr := g.deployIPSecCertToAgent(ca.AgentID, created.ID, req.CommonName, certPEM, keyPEM); deployErr != nil {
+		logger.Warning("Failed to deploy regenerated cert to agent (can retry later): %v", deployErr)
+	}
+
+	logger.Info("IPSec cert regenerated: old_id=%d -> new_id=%d CN=%s", id, created.ID, req.CommonName)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	g.respondJSON(w, map[string]interface{}{
+		"success":             true,
+		"message":             "Certificate regenerated",
+		"revoked_certificate": id,
+		"new_certificate":     convertIPSecCertificateToResponse(*created),
+	})
+}
+
 // HandleGetIPSecCRL returns the Certificate Revocation List for a CA.
 // GET /api/v1/ipsec/ca/{id}/crl
 func (g *Gateway) HandleGetIPSecCRL(w http.ResponseWriter, r *http.Request) {
@@ -768,8 +888,13 @@ func (g *Gateway) createIPSecCertificate(ctx context.Context, req *CreateIPSecCe
 func (g *Gateway) revokeIPSecCertificate(ctx context.Context, id int, reason string) error {
 	db := g.dbManager.GetDB()
 
+	// NOTE: ipsec_certificates does not have an updated_at column. Older code
+	// referenced it here and failed silently for callers that discarded errors.
+	// Also set revoked=true (not just revoked_at) so queries that filter on
+	// "revoked = false" (e.g. ipsec_mobile_profiles_api.go) correctly skip
+	// revoked certs.
 	_, err := db.ExecContext(ctx,
-		"UPDATE ipsec_certificates SET revoked_at = NOW(), revocation_reason = $2, updated_at = NOW() WHERE id = $1",
+		"UPDATE ipsec_certificates SET revoked = true, revoked_at = NOW(), revocation_reason = $2 WHERE id = $1",
 		id, reason,
 	)
 	return err

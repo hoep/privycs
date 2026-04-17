@@ -525,6 +525,14 @@
                   <td class="px-4 py-4 whitespace-nowrap text-right">
                     <div class="flex items-center justify-end space-x-2">
                       <button
+                        v-if="!cert.revoked_at && cert.protocol === 'ipsec'"
+                        @click="confirmRegenerateCert(cert)"
+                        class="p-1.5 text-text-secondary hover:text-warning-600 dark:hover:text-warning-400 hover:bg-surface-hover rounded-md transition-colors"
+                        title="Regenerate Certificate (revokes old, issues new with current extensions)"
+                      >
+                        <ArrowPathIcon class="h-5 w-5" />
+                      </button>
+                      <button
                         v-if="!cert.revoked_at"
                         @click="confirmRevokeCert(cert)"
                         class="p-1.5 text-text-secondary hover:text-error-600 dark:hover:text-error-400 hover:bg-surface-hover rounded-md transition-colors"
@@ -1275,6 +1283,7 @@ import {
   DocumentIcon,
   NoSymbolIcon,
   ArrowDownTrayIcon,
+  ArrowPathIcon,
   MagnifyingGlassIcon,
   ShieldCheckIcon,
   KeyIcon,
@@ -1313,7 +1322,8 @@ import {
   getIPSecCRL,
   deleteIPSecCA,
   downloadIPSecCertificate,
-  revokeIPSecCertificate
+  revokeIPSecCertificate,
+  regenerateIPSecCertificate
 } from '@/services/ipsecApi'
 
 const { showToast } = useToast()
@@ -1973,6 +1983,31 @@ const confirmRevokeCert = (cert) => {
       } catch (error) {
         console.error('Failed to revoke certificate:', error)
         showToast(error.message || 'Failed to revoke certificate', 'error')
+      }
+    }
+  }
+  showConfirmDialog.value = true
+}
+
+// Regenerate an IPSec client certificate. This revokes the existing one and
+// issues a fresh cert with the same CN / SANs / validity window but built by
+// the current gateway code path, so it gets all extensions Windows IKEv2
+// requires (Enhanced Key Usage: Client Authentication, CRL DP, KeyUsage).
+// Users need to re-download the .sswan profile after regenerate to pick up
+// the new cert on their device.
+const confirmRegenerateCert = (cert) => {
+  confirmConfig.value = {
+    title: 'Regenerate IPSec Certificate',
+    message: `Regenerate "${cert.common_name}"? The current certificate will be revoked and a fresh one issued with the same identity but current extensions. Any active VPN session using the old certificate will be disconnected, and the user must re-download their .sswan profile to connect again.`,
+    confirmText: 'Regenerate Certificate',
+    onConfirm: async () => {
+      try {
+        await regenerateIPSecCertificate(cert.id)
+        showToast(`Certificate "${cert.common_name}" regenerated — user needs to re-download the profile`, 'success')
+        await loadData()
+      } catch (error) {
+        console.error('Failed to regenerate certificate:', error)
+        showToast(error.message || 'Failed to regenerate certificate', 'error')
       }
     }
   }
