@@ -4,7 +4,48 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.119 (2026-04-17) -- Current Release
+## v0.8.1.120 (2026-04-17) -- Current Release
+
+### Fix: OpenVPN IPv6 server address symmetric to IPv4 (ifconfig-ipv6 + ifconfig-ipv6-pool)
+
+**Symptom:** An OpenVPN interface configured with `server_network_ipv6 = fd47:42:42::ffff:ffff:ffff:ffff/64` (Privycs-WG convention: the gateway IP is the highest host in the /64) ended up with its tun interface bound to `fd47:42:42:1::/64` instead of the configured address. The 4th hextet was shifted from `0000` to `0001`, placing the tunnel on a different /64 than the one stored in the database. Clients like laptop1-shielded saw a nonsensical gateway address.
+
+**Root cause:** The agent's config generator emitted the OpenVPN `server-ipv6 <cidr>` shortcut directive. `server-ipv6` is a convenience wrapper that ignores the host portion of its argument and applies OpenVPN's internal pool-offset layout — it places the server in a sub-pool using the 4th hextet, giving `fd47:42:42:1::/64` regardless of what host bits were in the input. The IPv4 path uses `ifconfig <gw> <mask>` + `ifconfig-pool <start> <end>` — two explicit directives that let any address in the subnet act as the gateway. The IPv6 path had no such symmetry, so the Privycs convention (gateway = highest host in /64) could not be honoured.
+
+**Fix:** Replaced the `server-ipv6` shortcut with the IPv6 analogue of the IPv4 pair: `ifconfig-ipv6 <server-addr>/<prefix> <peer>` + `ifconfig-ipv6-pool <start>/<prefix>`. The stored CIDR is parsed into four values (server address, prefix, peer, pool-start) and emitted across the two directives. Any Privycs-native form is accepted verbatim as the server address — gateway-IP form (`fd47::1/64`), network form (`fd47::/64`), or WG-style max-host form (`fd47:42:42::ffff:ffff:ffff:ffff/64`) — and appears literally on the tunnel.
+
+### Agent changes
+
+- `cmd/agent/openvpn_config_generator.go`:
+  - Added `parseIPv6Network(cidr)` helper that returns `(gatewayIPv6, prefix, peer, poolStart)` from any valid IPv6 CIDR. Preserves host bits when present; synthesises `::1` when the input is pure network form. Pool start always uses `<network>::1`, with automatic bump to `::2` when the server already occupies `::1`.
+  - Extended `NetworkServerConfig` with four IPv6 fields (`GatewayIPv6`, `GatewayIPv6Prefix`, `PeerIPv6`, `PoolStartIPv6`, `PoolPrefixIPv6`) derived at parse time.
+  - Template swap: the single `{{if .ServerNetworkIPv6}}server-ipv6 {{.ServerNetworkIPv6}}{{end}}` line replaced with the two-directive pair.
+  - Argument parser (`parseNetworkConfig`) now derives and logs the effective IPv6 server/peer/pool values when `server_network_ipv6` arrives in an `openvpn_update_interface` message.
+
+### Verification
+
+ovnShield1 with DB `server_network_ipv6 = fd47:42:42::ffff:ffff:ffff:ffff/64` after fix:
+
+```
+# /etc/openvpn/server/ovnShield1.conf
+ifconfig-ipv6 fd47:42:42:0:ffff:ffff:ffff:ffff/64 fd47:42:42::1
+ifconfig-ipv6-pool fd47:42:42::1/64
+```
+
+```
+# ip -6 addr show dev tun1
+inet6 fd47:42:42:0:ffff:ffff:ffff:ffff/64 scope global
+```
+
+Tunnel now carries the exact address Privycs stored. Clients receive their IPv6 addresses from the `::1/64` pool and see `fd47:42:42:0:ffff:ffff:ffff:ffff` as the gateway — consistent with the WireGuard convention (`fd43:43:45:0:ffff:ffff:ffff:ffff` on wgShield1).
+
+### Why the asymmetry existed in the first place
+
+The `server-ipv6` shortcut is convenient when you do not care about the exact server address — OpenVPN documentation recommends it for simple server setups. Privycs has its own address convention inherited from the WireGuard side (gateway = highest host in /64) and needs the explicit-directive pair to express it. IPv4 has always used the explicit pair; IPv6 now matches.
+
+---
+
+## v0.8.1.119 (2026-04-17)
 
 ### Fix: OpenVPN interfaces view bugs — exit-pool modal primary provider, table width, edit modal feature parity
 
