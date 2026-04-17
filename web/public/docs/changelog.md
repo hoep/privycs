@@ -4,7 +4,43 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.115 (2026-04-17) -- Current Release
+## v0.8.1.116 (2026-04-17) -- Current Release
+
+### Fix: OpenVPN edit modal pre-fill + port-conflict false positive on update
+
+**Symptom:** Clicking Edit on an existing OpenVPN interface — in either the unified interfaces view or the dedicated `/vpn/openvpn/interfaces` view — opened the modal with empty form fields instead of the interface's current database values. Additionally, when editing an interface, the client-side and server-side port-conflict checks flagged the interface's current listen port as a conflict — making it impossible to save changes without picking a different port, even when the user only wanted to edit unrelated fields.
+
+**Root cause (three independent issues):**
+
+1. **OpenVPNEditModal.vue watched the wrong prop.** The modal used `watch(() => props.open, ...)` with `{ immediate: true }`. This fires when the modal's open state changes, but if the parent passes updated `interfaceData` after the modal is already open — or loads data asynchronously — the watch does not re-fire and the form remains at stale defaults. IPSecEditModal.vue uses the correct pattern `watch(() => props.interfaceData, ...)`.
+2. **OpenVPNInterfaces.vue (dedicated view) used an inline modal with incomplete pre-fill.** The `openEditModal(iface)` function populated most form fields from the interface data but hardcoded `subnet_ipv6: ''` instead of reading `iface.server_network_ipv6`, so IPv6 pool was silently dropped on every edit.
+3. **Port-conflict checks did not exclude the interface being edited.** Both the client-side `checkPortConflict()` (OpenVPNInterfaces.vue) and the server-side OpenVPN UPDATE handler (`cmd/gateway/openvpn_interfaces_api.go` HandleUpdateOpenVPNInterface) compared the new port against ALL interfaces on the agent without excluding the one being edited. Keeping the current port on an interface triggered a false conflict with itself.
+
+### Frontend changes
+
+- `frontend/src/components/vpn/openvpn/OpenVPNEditModal.vue`: changed the population watch to observe `props.interfaceData` instead of `props.open`, with `immediate: true` and `deep: true`. Matches the working IPSecEditModal pattern. The modal now repopulates whenever the parent swaps the edited interface or finishes an async fetch.
+- `frontend/src/views/vpn/openvpn/OpenVPNInterfaces.vue` (openEditModal): changed the inline pre-fill to read `iface.server_network_ipv6` into `formData.subnet_ipv6` so IPv6 pool edits persist correctly instead of being silently cleared.
+- `frontend/src/views/vpn/openvpn/OpenVPNInterfaces.vue` (checkPortConflict): added `iface.id !== editingInterface.value?.id` to the OpenVPN conflict predicate so the interface being edited is excluded from the check. Create flow is unaffected since `editingInterface` is null. The cross-protocol WireGuard check is left unchanged because a WireGuard interface can never self-conflict with an OpenVPN interface.
+
+### Gateway changes
+
+- `cmd/gateway/openvpn_interfaces_api.go` (HandleUpdateOpenVPNInterface): added explicit `validatePortAvailable()` calls for `listen_port` and `management_port` on UPDATE. Both calls pass the interface's own ID as `excludeID` so the self-exclusion is enforced at the database layer too. The check only runs when the port actually changes (`req.ListenPort != existing.ListenPort`). Previously this validation was missing entirely from UPDATE — ports could collide across interfaces without any server-side check.
+
+### Verification
+
+Tested against the live gateway after deploying 0.8.1.116:
+
+| Scenario | Expected | Actual |
+|----------|----------|--------|
+| PUT ovnMobile1 keeping its current port 1194 | 200 OK | 200 OK |
+| PUT ovnMobile1 with port 1195 (used by ovnShield1) | 409 Conflict | 409 "port 1195 is already in use by an OpenVPN interface" |
+| PUT ovnMobile1 back to 1194 | 200 OK | 200 OK |
+
+The unified view (UnifiedInterfacesView.vue) reuses `OpenVPNEditModal` as a component, so the modal-pre-fill fix applies there without any additional changes.
+
+---
+
+## v0.8.1.115 (2026-04-17)
 
 ### Fix: IPSec interface validation (catastrophic configs can no longer be saved)
 

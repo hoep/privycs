@@ -504,34 +504,34 @@ const getProtocolLabel = (val) => protocolOptions.find(o => o.value === val)?.la
 const getCompressionLabel = (val) => compressionOptions.find(o => o.value === val)?.label || val
 const getVerbosityLabel = (val) => verbosityOptions.find(o => o.value === val)?.label || val
 
-// Watch for modal open to populate form with interface data
-watch(() => props.open, (isOpen) => {
-  if (isOpen && props.interfaceData) {
-    const iface = props.interfaceData
+// Watch interface data changes to populate the form. Watching interfaceData
+// (not just props.open) ensures the form repopulates when the parent swaps
+// the edited interface or loads data asynchronously after the modal opened.
+// Matches the IPSec modal pattern.
+watch(() => props.interfaceData, (iface) => {
+  if (!iface) return
 
-    formData.value = {
-      protocol: iface.protocol || 'udp',
-      listen_port: iface.listen_port || 1194,
-      subnet: iface.server_network || '',
-      server_network_ipv6: iface.server_network_ipv6 || '',
-      dns: Array.isArray(iface.push_dns) ? iface.push_dns.join(', ') : (iface.push_dns || ''),
-      push_routes: Array.isArray(iface.push_routes) ? iface.push_routes.join('\n') : (iface.push_routes || ''),
-      // Advanced options - read from interface data
-      tun_mtu: iface.tun_mtu || 1420,
-      description: iface.description || '',
-      autostart: iface.autostart ?? true,
-      cipher: iface.cipher || 'AES-256-GCM',
-      auth_digest: iface.auth_digest || 'SHA256',
-      compress: iface.compress || 'none',
-      keepalive_interval: iface.keepalive_interval || 10,
-      keepalive_timeout: iface.keepalive_timeout || 120,
-      max_clients: iface.max_clients || 100,
-      client_to_client: iface.client_to_client || false,
-      log_verbosity: iface.log_verbosity ?? 3
-    }
-
+  formData.value = {
+    protocol: iface.protocol || 'udp',
+    listen_port: iface.listen_port || 1194,
+    subnet: iface.server_network || '',
+    server_network_ipv6: iface.server_network_ipv6 || '',
+    dns: Array.isArray(iface.push_dns) ? iface.push_dns.join(', ') : (iface.push_dns || ''),
+    push_routes: Array.isArray(iface.push_routes) ? iface.push_routes.join('\n') : (iface.push_routes || ''),
+    // Advanced options - read from interface data
+    tun_mtu: iface.tun_mtu || 1420,
+    description: iface.description || '',
+    autostart: iface.autostart ?? true,
+    cipher: iface.cipher || 'AES-256-GCM',
+    auth_digest: iface.auth_digest || 'SHA256',
+    compress: iface.compress || 'none',
+    keepalive_interval: iface.keepalive_interval || 10,
+    keepalive_timeout: iface.keepalive_timeout || 120,
+    max_clients: iface.max_clients || 100,
+    client_to_client: iface.client_to_client || false,
+    log_verbosity: iface.log_verbosity ?? 3
   }
-}, { immediate: true })
+}, { immediate: true, deep: true })
 
 const handleSubmit = async () => {
   if (!props.interfaceData?.id) return

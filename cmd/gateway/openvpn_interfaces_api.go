@@ -540,6 +540,31 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 		}
 	}
 
+	// Validate listen_port uniqueness when it actually changes. Passing the
+	// interface's own ID as excludeID prevents the interface from conflicting
+	// with itself — editing an interface and keeping its current port must
+	// never be rejected as a conflict. A conflict is only raised when a
+	// DIFFERENT interface on the same agent already uses the port.
+	if req.ListenPort != 0 && req.ListenPort != existing.ListenPort {
+		if err := g.validatePortAvailable(r.Context(), existing.AgentID, "openvpn", id, req.ListenPort); err != nil {
+			respondWithError(w, http.StatusConflict, err.Error(), nil)
+			return
+		}
+	}
+	// Validate management_port uniqueness on change (same self-exclusion rule).
+	if req.ManagementPort != nil && *req.ManagementPort != 0 {
+		existingMgmtPort := 0
+		if existing.ManagementPort != nil {
+			existingMgmtPort = *existing.ManagementPort
+		}
+		if *req.ManagementPort != existingMgmtPort {
+			if err := g.validatePortAvailable(r.Context(), existing.AgentID, "openvpn", id, *req.ManagementPort); err != nil {
+				respondWithError(w, http.StatusConflict, err.Error(), nil)
+				return
+			}
+		}
+	}
+
 	// Determine effective tun_mtu: use request value if > 0, else existing, else default 1420
 	effectiveTunMTU := existing.TunMTU
 	if req.TunMTU > 0 {

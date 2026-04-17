@@ -1605,15 +1605,21 @@ const getNextFreePort = (basePort, agentId) => {
 }
 
 // Check Port Conflicts
+// When editing, the interface being edited must be excluded from the check —
+// otherwise keeping the current port is incorrectly flagged as a conflict
+// with itself. editingInterface.value is null during create flow.
 const checkPortConflict = () => {
   const port = parseInt(formData.value.listen_port)
+  const editingId = editingInterface.value?.id ?? null
 
-  // Check OpenVPN interfaces
+  // Check OpenVPN interfaces (exclude self on edit)
   const openvpnConflict = interfaces.value.some(iface =>
-    iface.listen_port === port && iface.agent_id === formData.value.agent_id
+    iface.listen_port === port &&
+    iface.agent_id === formData.value.agent_id &&
+    iface.id !== editingId
   )
 
-  // Check WireGuard interfaces
+  // Check WireGuard interfaces (different protocol — never self-match)
   const wireguardConflict = wireguardInterfaces.value.some(iface =>
     iface.listen_port === port && iface.agent_id === formData.value.agent_id
   )
@@ -1872,7 +1878,7 @@ const openEditModal = (iface) => {
     protocol: iface.protocol || 'udp',
     listen_port: String(iface.listen_port),
     subnet: iface.server_network || '',  // Gateway IP/CIDR format
-    subnet_ipv6: '',
+    subnet_ipv6: iface.server_network_ipv6 || '',
     dns: iface.push_dns ? iface.push_dns.join(', ') : '',
     push_routes: iface.push_routes ? iface.push_routes.join('\n') : '',
     ca_id: iface.ca_id || null
