@@ -1991,6 +1991,19 @@ func (w *WebSocketAgent) ensureNATMasqueradeIPv6(exitPeerID int, exitNamespace s
 
 // ensureVIPSubnetMasqueradeIPv6 ensures an ip6tables MASQUERADE rule for the given IPv6 VIP.
 // Derives the actual pool prefix from swanctl instead of hardcoding /112.
+//
+// Two rules are installed (RETURN before MASQUERADE):
+//  1. RETURN when output interface is v0-* (overlay veth). This prevents
+//     pre-MASQUERADE for traffic destined into an overlay namespace. Without
+//     this, packets going to an overlay exit would be rewritten to the main
+//     netns eth0 IPv6 before entering the namespace, causing the namespace's
+//     own MASQUERADE + return-route logic to fail (reply un-NAT'd to the eth0
+//     IPv6 has no specific route in the namespace and falls through to the
+//     overlay tunnel default route — silent drop, 30s TCP hang).
+//  2. MASQUERADE without -o for all other output interfaces. This catches both
+//     policy-based and xfrmi-based IPSec paths on Proxmox LXC, where
+//     xfrm-decapsulated packets may traverse nat POSTROUTING without an
+//     explicit output interface set.
 func (w *WebSocketAgent) ensureVIPSubnetMasqueradeIPv6(ipv6VIP string) error {
 	if ipv6VIP == "" {
 		return nil
@@ -2001,19 +2014,28 @@ func (w *WebSocketAgent) ensureVIPSubnetMasqueradeIPv6(ipv6VIP string) error {
 		return fmt.Errorf("cannot derive IPv6 subnet from VIP %s", ipv6VIP)
 	}
 
-	// IPv6 xfrm-forwarded packets on Proxmox LXC may not have the output
-	// interface set when traversing nat POSTROUTING. A rule with -o eth0
-	// would miss policy-based xfrm traffic. We need the rule WITHOUT -o
-	// to catch both policy-based and xfrmi-based paths.
-	checkCmd := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING",
-		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
-	if checkCmd.Run() == nil {
-		return nil // already exists without -o
+	// Rule 1: RETURN for overlay veth output (v0-*).
+	checkReturn := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING",
+		"-s", subnet, "-o", "v0-+", "-j", "RETURN") // #nosec G204
+	if checkReturn.Run() != nil {
+		addReturn := execCommand("ip6tables", "-t", "nat", "-I", "POSTROUTING", "1",
+			"-s", subnet, "-o", "v0-+", "-j", "RETURN") // #nosec G204
+		if output, err := addReturn.CombinedOutput(); err != nil {
+			return fmt.Errorf("ip6tables RETURN for %s (v0-*) failed: %w (%s)", subnet, err, string(output))
+		}
+		logger.Info("Added IPv6 VIP subnet RETURN for %s on v0-* (skip pre-MASQUERADE into overlay namespaces)", subnet)
 	}
 
-	addCmd := execCommand("ip6tables", "-t", "nat", "-I", "POSTROUTING", "1",
+	// Rule 2: MASQUERADE for everything else.
+	checkMasq := execCommand("ip6tables", "-t", "nat", "-C", "POSTROUTING",
 		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
-	if output, err := addCmd.CombinedOutput(); err != nil {
+	if checkMasq.Run() == nil {
+		return nil
+	}
+
+	addMasq := execCommand("ip6tables", "-t", "nat", "-A", "POSTROUTING",
+		"-s", subnet, "-j", "MASQUERADE") // #nosec G204
+	if output, err := addMasq.CombinedOutput(); err != nil {
 		return fmt.Errorf("ip6tables MASQUERADE for %s failed: %w (%s)", subnet, err, string(output))
 	}
 

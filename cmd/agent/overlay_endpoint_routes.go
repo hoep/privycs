@@ -584,47 +584,67 @@ func (m *OverlayStartupManager) getVPNIPv4Subnets() []string {
 	return subnets
 }
 
-// getVPNIPv6Subnets returns the IPv6 subnets of all WireGuard client interfaces.
-// These are the subnets that need return routes in overlay namespaces.
+// getVPNIPv6Subnets returns IPv6 subnets of all VPN client interfaces on this
+// agent: WireGuard (wg*) interfaces in main netns and IPSec VIP pools (via
+// swanctl). These are the subnets overlay namespaces need return routes for.
+//
+// Mirror of getVPNIPv4Subnets. IPSec has no kernel interface (xfrm-based), so
+// its IPv6 VIP pool must be read from swanctl. Without this, overlay namespaces
+// lack a return route for fd63:43:45::/64 (ipsShield pool), which causes
+// decapsulated reply packets destined for IPSec-assigned client IPv6 addresses
+// to fall back to the namespace default route and get sent out through the
+// overlay tunnel instead of via the veth — silent drop, TCP 30s hang.
 func (m *OverlayStartupManager) getVPNIPv6Subnets() []string {
 	var subnets []string
 	seen := make(map[string]bool)
 
-	// Read IPv6 addresses from WireGuard interfaces (wgShield*, wgMobile*, etc.)
+	// Phase 1: IPv6 addresses from WireGuard interfaces (wgShield*, wgMobile*, etc.)
 	out, err := execCommand("ip", "-6", "addr", "show").CombinedOutput()
-	if err != nil {
-		return nil
+	if err == nil {
+		currentIface := ""
+		for _, line := range strings.Split(string(out), "\n") {
+			line = strings.TrimSpace(line)
+			// Interface header: "123: wgShield1: <...>"
+			if !strings.HasPrefix(line, "inet6") && strings.Contains(line, ": wg") {
+				fields := strings.Fields(line)
+				if len(fields) >= 2 {
+					currentIface = strings.TrimSuffix(fields[1], ":")
+				}
+				continue
+			}
+			// IPv6 address line: "inet6 fd43:43:45::ffff:ffff:ffff:ffff/64 scope global"
+			if strings.HasPrefix(line, "inet6 fd") && strings.Contains(line, "scope global") && currentIface != "" {
+				fields := strings.Fields(line)
+				if len(fields) >= 2 {
+					addr := fields[1]
+					ip, ipNet, err := net.ParseCIDR(addr)
+					if err != nil || ip.To4() != nil {
+						continue
+					}
+					subnet := ipNet.String()
+					if !seen[subnet] {
+						seen[subnet] = true
+						subnets = append(subnets, subnet)
+					}
+				}
+			}
+		}
 	}
 
-	currentIface := ""
-	for _, line := range strings.Split(string(out), "\n") {
-		line = strings.TrimSpace(line)
-		// Interface header: "123: wgShield1: <...>"
-		if !strings.HasPrefix(line, "inet6") && strings.Contains(line, ": wg") {
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				currentIface = strings.TrimSuffix(fields[1], ":")
+	// Phase 2: IPSec IPv6 VIP pool subnets (xfrm-based, no wg/tun interface).
+	if m.agent != nil {
+		for _, subnet := range m.agent.detectIPSecPoolSubnets() {
+			ip, _, parseErr := net.ParseCIDR(subnet)
+			if parseErr != nil || ip.To4() != nil {
+				continue // IPv4 pool subnets are handled by getVPNIPv4Subnets
 			}
-			continue
-		}
-		// IPv6 address line: "inet6 fd43:43:45::ffff:ffff:ffff:ffff/64 scope global"
-		if strings.HasPrefix(line, "inet6 fd") && strings.Contains(line, "scope global") && currentIface != "" {
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				addr := fields[1]
-				// Extract /64 network from the address
-				ip, ipNet, err := net.ParseCIDR(addr)
-				if err != nil || ip.To4() != nil {
-					continue
-				}
-				subnet := ipNet.String()
-				if !seen[subnet] {
-					seen[subnet] = true
-					subnets = append(subnets, subnet)
-				}
+			if !seen[subnet] {
+				seen[subnet] = true
+				subnets = append(subnets, subnet)
 			}
 		}
 	}
+
 	return subnets
 }
 
