@@ -4,7 +4,51 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.120 (2026-04-17) -- Current Release
+## v0.8.1.121 (2026-04-17) -- Current Release
+
+### Fix: OpenVPN shielded clients no longer leak IPv6 traffic around the overlay exit
+
+**Symptom:** OpenVPN interfaces in the `overlay_clients` role were supposed to route their clients' traffic through an overlay exit (e.g. a Mullvad WireGuard namespace). IPv4 worked correctly — clients emerged from the overlay exit's IPv4 address. IPv6, however, fell through to the main network namespace default route and emerged from the Privycs server's public eth0 IPv6 instead of the overlay exit. Any dual-stack website that preferred IPv6 over IPv4 would therefore reveal the Privycs server's location, not the configured overlay exit's — a security leak for shielded connections.
+
+**Root cause:** The cross-protocol routing handler on the agent (`applyCrossProtocolRoutingCommand` in `cmd/agent/websocket_agent_cross_protocol_routing.go`) installed IPv4 source-based routing (`ip rule from <client-v4>`) plus IPv4 MASQUERADE in the overlay namespace when an OpenVPN client connected. It never installed the IPv6 equivalents. WireGuard and IPSec client handlers already call `addClientRoutingRuleIPv6` and `ensureNATMasqueradeIPv6` for their own clients, but OpenVPN had skipped this step since the v4→v6 client mapping was not part of the command's arguments. Result: OpenVPN shielded clients had a complete IPv4 overlay path plus a direct IPv6 path out eth0.
+
+**Fix:** Extended the cross-protocol routing command to install IPv6 source-based routing alongside the existing IPv4 rules whenever a dual-stack OpenVPN client is connected. The client's IPv6 is resolved from the live OpenVPN status file (the `Virtual IPv6 Address` column on CLIENT_LIST rows) by matching the known IPv4 VIP. The helpers `addClientRoutingRuleIPv6` and `ensureNATMasqueradeIPv6` are reused — they already correctly install the `ip -6 rule`, the `ip6tables mangle MARK`, and the namespace MASQUERADE for WireGuard and IPSec paths. The OpenVPN path now uses the same helpers, closing the protocol-parity gap.
+
+### Agent changes
+
+- `cmd/agent/websocket_agent_cross_protocol_routing.go`:
+  - New helper `resolveClientIPv6(clientProtocol, clientID, clientIPv4)`: reads OpenVPN status files under `/var/log/openvpn/` and `/run/openvpn-server/`, matches the `Virtual Address` column against the supplied IPv4, returns the `Virtual IPv6 Address` from the same row. Returns empty for non-OpenVPN protocols (WireGuard / IPSec already handle IPv6 in their own command paths).
+  - Step 2b in `applyCrossProtocolRoutingCommand`: after the IPv4 routing rule is installed, resolve the client's IPv6 and call `addClientRoutingRuleIPv6(clientIPv6, tableNum)` when a mapping is found. Logged at INFO level so the source rule is visible in the agent log.
+  - Step 3b: always call `ensureNATMasqueradeIPv6(exitID, namespace)` so the overlay namespace has an IPv6 POSTROUTING MASQUERADE rule. The helper is idempotent and matches the pattern already used by the WireGuard / IPSec paths.
+
+- `cmd/agent/openvpn_config_generator.go` (from earlier in the release cycle):
+  - Template emits `push "route-ipv6 2000::/3"` whenever `ifconfig-ipv6` is set, so clients route IPv6 through the tunnel instead of their native uplink. The `server-ipv6` shortcut used to push this implicitly; when v0.8.1.120 switched to the explicit `ifconfig-ipv6` + `ifconfig-ipv6-pool` pair for gateway-address flexibility, the implicit push was lost and had to be restored explicitly.
+
+### Verification
+
+With the fix deployed, an OpenVPN shielded client running `curl -6 https://ifconfig.co` returns the IPv6 address of the overlay exit (M247 / Mullvad range), not the Privycs server's eth0 IPv6. Same behaviour as WireGuard and IPSec shielded clients.
+
+Routing inspection from the server:
+
+```
+Before fix:
+  route get <dest> from <openvpn-client-v6>
+  -> via 2001:db8:a:1c61::2 dev eth0   # server's own uplink - LEAK
+
+After fix:
+  route get <dest> from <openvpn-client-v6>
+  -> via fe80::...  dev v0-<exit-peer-id> table xproto_client_<client-id>
+```
+
+Traffic now enters the overlay namespace via the veth, is MASQUERADED inside it, and exits via the Mullvad WireGuard tunnel. Matches the IPv4 path and matches the WireGuard / IPSec behaviour for shielded clients.
+
+### Why this was a protocol-parity bug, not a missing feature
+
+The helpers `addClientRoutingRuleIPv6` and `ensureNATMasqueradeIPv6` were added in previous releases for WireGuard and IPSec, and the routing tables (`xproto_client_<id>`) already received IPv6 default routes during table setup. Only the invocation from the OpenVPN command path was missing. WireGuard and IPSec call the helpers from their own routing handlers with the client's VIP pair already known; OpenVPN needed to resolve the IPv6 from the live status file because the command only carries the IPv4 network. The fix closes that single missing call site.
+
+---
+
+## v0.8.1.120 (2026-04-17)
 
 ### Fix: OpenVPN IPv6 server address symmetric to IPv4 (ifconfig-ipv6 + ifconfig-ipv6-pool)
 

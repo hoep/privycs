@@ -211,7 +211,12 @@ push "topology {{.Topology}}"{{end}}
 {{if ne .InterfaceMode "client"}}{{if .GatewayIP}}ifconfig {{.GatewayIP}} {{.Netmask}}
 ifconfig-pool {{.PoolStart}} {{.PoolEnd}}{{else if .ServerNetwork}}server {{.ServerNetwork}}{{end}}
 {{if .GatewayIPv6}}ifconfig-ipv6 {{.GatewayIPv6}}/{{.GatewayIPv6Prefix}} {{.PeerIPv6}}
-ifconfig-ipv6-pool {{.PoolStartIPv6}}/{{.PoolPrefixIPv6}}{{end}}
+ifconfig-ipv6-pool {{.PoolStartIPv6}}/{{.PoolPrefixIPv6}}
+# Push IPv6 default route to clients so internet-IPv6 goes through the tunnel.
+# server-ipv6 used to add this implicitly; when we switched to the
+# ifconfig-ipv6 + ifconfig-ipv6-pool pair the implicit push disappeared
+# and clients preferred their own native IPv6 instead of the tunnel.
+push "route-ipv6 2000::/3"{{end}}
 {{end}}
 
 {{range .PushRoutes}}push "route {{.}}"

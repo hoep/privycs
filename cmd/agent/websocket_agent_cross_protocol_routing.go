@@ -136,10 +136,40 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to add routing rule: %v (request_id: %s)", err, requestID)}
 	}
 
+	// Step 2b: Same for IPv6 — required for shielded clients that also get
+	// an IPv6 from the interface's pool (dual-stack). Without this, IPv6
+	// traffic falls through to the main netns default route and leaks out
+	// eth0 even though IPv4 is correctly overlay-routed. WireGuard and
+	// IPSec both call addClientRoutingRuleIPv6 from their own command
+	// handlers; OpenVPN previously skipped it because the IPv6 mapping was
+	// not passed in the args.
+	//
+	// For OpenVPN clients we resolve the client's IPv6 from the live
+	// status file (connected clients' VirtAddrV6 column). For WireGuard
+	// and IPSec clients the caller should have wired IPv6 already via
+	// their own routing handler; we still attempt the resolve as a
+	// defensive safety net.
+	if clientIPv6 := w.resolveClientIPv6(clientProtocol, clientIDInt, clientIP); clientIPv6 != "" {
+		if err := w.addClientRoutingRuleIPv6(clientIPv6, tableNum); err != nil {
+			logger.Warning("Failed to add IPv6 routing rule for %s: %v", clientIPv6, err)
+		} else {
+			logger.Info("Cross-protocol IPv6 source rule: from %s/128 -> table %d", clientIPv6, tableNum)
+		}
+	}
+
 	// Step 3: Ensure NAT MASQUERADE is set up in exit namespace
 	if err := w.ensureCrossProtocolNATMasquerade(namespace, exitProtocol, tunnelIP); err != nil {
 		logger.Warning("Failed to setup NAT MASQUERADE: %v", err)
 		// Non-fatal - might already be set up
+	}
+
+	// Step 3b: IPv6 MASQUERADE in the exit namespace. Required whenever the
+	// client is dual-stack so replies from the internet (destined to the
+	// namespace's egress IPv6) can be un-NATed back to the client's VIP.
+	// For WireGuard exits ensureNATMasqueradeIPv6 uses the exit peer ID;
+	// passing the numeric exit ID is correct for all three protocols.
+	if err := w.ensureNATMasqueradeIPv6(exitIDInt, namespace); err != nil {
+		logger.Warning("Failed to setup IPv6 NAT MASQUERADE in %s: %v", namespace, err)
 	}
 
 	// Step 4: Add return route in namespace for client subnet
@@ -704,4 +734,76 @@ func (w *WebSocketAgent) checkRoutingTableEmptyCommand(args map[string]interface
 			"routes":      routes,
 		},
 	}
+}
+
+// resolveClientIPv6 returns the IPv6 VIP currently assigned to a dual-stack
+// VPN client, or "" if none is available or the mapping cannot be resolved.
+//
+// For OpenVPN clients the IPv6 is read from the live status files under
+// /var/log/openvpn/ and /run/openvpn-server/, matching the row whose
+// Virtual Address (IPv4) equals the supplied clientIPv4. The status file
+// format emits a dedicated "Virtual IPv6 Address" column on every
+// CLIENT_LIST line since OpenVPN 2.5.
+//
+// For WireGuard and IPSec the mapping is already handled inside their own
+// routing command handlers (they both call addClientRoutingRuleIPv6
+// directly with the known VIP pair). This function returns "" for those
+// protocols so the caller does not double-apply.
+func (w *WebSocketAgent) resolveClientIPv6(clientProtocol string, clientID int, clientIPv4 string) string {
+	if clientProtocol != "openvpn" {
+		return ""
+	}
+	if clientIPv4 == "" {
+		return ""
+	}
+	// Strip any CIDR suffix.
+	ip4 := clientIPv4
+	if slash := strings.Index(ip4, "/"); slash != -1 {
+		ip4 = ip4[:slash]
+	}
+
+	// Candidate locations for OpenVPN status files. The globbing mirrors
+	// what openvpn_log_monitor.go searches, so we stay consistent with
+	// connected-clients tracking.
+	candidates := []string{
+		"/var/log/openvpn/status.log",
+		"/var/log/openvpn/openvpn-status.log",
+		"/run/openvpn/status.log",
+	}
+	if matches, err := glob("/var/log/openvpn/status-*.log"); err == nil {
+		candidates = append(candidates, matches...)
+	}
+	if matches, err := glob("/var/log/openvpn/*/status.log"); err == nil {
+		candidates = append(candidates, matches...)
+	}
+	if matches, err := glob("/run/openvpn-server/status-*.log"); err == nil {
+		candidates = append(candidates, matches...)
+	}
+
+	for _, path := range candidates {
+		out, err := execCommand("cat", path).Output()
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			if !strings.HasPrefix(line, "CLIENT_LIST,") {
+				continue
+			}
+			// Format: CLIENT_LIST,CommonName,RealAddr,VirtAddr,VirtIPv6,BytesIn,...
+			fields := strings.Split(line, ",")
+			if len(fields) < 5 {
+				continue
+			}
+			if strings.TrimSpace(fields[3]) != ip4 {
+				continue
+			}
+			ip6 := strings.TrimSpace(fields[4])
+			if ip6 == "" {
+				continue
+			}
+			return ip6
+		}
+	}
+	_ = clientID // reserved for future DB lookup
+	return ""
 }
