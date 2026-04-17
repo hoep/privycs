@@ -4,7 +4,42 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.118 (2026-04-17) -- Current Release
+## v0.8.1.119 (2026-04-17) -- Current Release
+
+### Fix: OpenVPN interfaces view bugs — exit-pool modal primary provider, table width, edit modal feature parity
+
+Four related frontend bugs in the dedicated `/vpn/openvpn/interfaces` view and the shared exit-pool configuration modal.
+
+**1. Exit pool configuration modal did not show the primary provider.** When opening the exit-pool modal on an OpenVPN overlay-client interface (e.g. ovnShield1), the "Primary Provider" section displayed "No primary provider configured" even when one was linked. The modal routed the provider-lookup API call by `props.vpnType` (the CLIENT's protocol), not by the client's stored `overlay_provider_vpn_type` field (the PROVIDER's protocol). Because OpenVPN client interfaces typically have WireGuard providers, the modal fetched `/api/v1/openvpn/interfaces/<provider_id>` and received a 404. The helper `getProviderType()` had a parallel bug — it checked `primaryProvider.interface_type === 'openvpn'` but that field never contains literal "openvpn" (OpenVPN stores "server" / "p2p", WireGuard stores "overlay_providers"), so the display always said "WireGuard" even when the provider was OpenVPN. Fix: route the provider lookup and the display label by `interfaceData.overlay_provider_vpn_type`, falling back to `props.vpnType` only when the client record does not record it. Same bug affected `navigateToProvider()` — now uses the correct per-protocol route.
+
+**2. OpenVPN interfaces table too wide.** The dedicated view's 9-column table used `px-6 py-3` padding on every header cell while body cells already used `px-3 py-4`. The mismatch plus the header padding pushed the table beyond its container on typical viewports. Fix: reduced header cell padding to `px-3` across all 9 columns (10 including Actions) so headers and body cells share the same horizontal spacing.
+
+**3. Inline edit modal missing advanced fields.** The dedicated view rendered its own inline edit form containing only 5 fields (`protocol`, `listen_port`, `subnet`, `dns`, `push_routes`). The shared `OpenVPNEditModal.vue` component used by the Unified Interfaces view has all 15 fields including `server_network_ipv6`, `tun_mtu`, `description`, `autostart`, `cipher`, `auth_digest`, `compress`, `keepalive_interval`, `keepalive_timeout`, `max_clients`, `client_to_client`, and `log_verbosity`. Users editing in the dedicated view could not modify any advanced option and IPv6 pool edits were silently dropped. Fix: replaced the entire inline modal markup (172 lines) with the shared `OpenVPNEditModal` component. Both views now share one edit implementation — fixes applied to the component (v0.8.1.116 watch fix, IPv6 pre-fill) reach the dedicated view automatically.
+
+**4. Primary provider bug also affected the dedicated OpenVPN view.** Same root cause as bug 1; resolved by the same fix to `ExitPoolConfigModal.vue` since both views instantiate the same component.
+
+### Frontend changes
+
+- `frontend/src/components/overlay/ExitPoolConfigModal.vue`:
+  - `loadPrimaryProvider()`: route by `interfaceData.overlay_provider_vpn_type` (the provider's protocol, recorded on the client) with fallback to `props.vpnType` for legacy records.
+  - New helper `getProviderVpnType()` centralises the "which protocol is the provider" decision for the label and navigation functions.
+  - `getProviderType()`: returns "OpenVPN" / "WireGuard" / "IPSec" based on the provider's actual protocol instead of a never-matching string comparison on `interface_type`.
+  - `navigateToProvider()`: routes to the provider's protocol-specific interfaces page (`/vpn/openvpn/interfaces/:id`, `/vpn/wireguard/interfaces/:id`, or `/vpn/ipsec/interfaces/:id`) based on the correct protocol.
+- `frontend/src/views/vpn/openvpn/OpenVPNInterfaces.vue`:
+  - Table header padding reduced from `px-6 py-3` to `px-3 py-3` across all 10 columns.
+  - Inline edit modal markup (172 lines) replaced with `<OpenVPNEditModal :open :interface-data @close @updated>` usage. The component handles prefill, validation, PUT, and loading state.
+  - New `onInterfaceUpdated` handler refreshes the interface list and closes the modal after the component emits `updated`.
+  - Imported `OpenVPNEditModal` component.
+
+### Verification
+
+- API response for ovnShield1 (OpenVPN overlay client) includes `overlay_provider_interface_id=2939` and `overlay_provider_vpn_type="wireguard"`. With the fix, the exit-pool modal now fetches `/api/v1/interfaces/2939` (WireGuard) instead of the 404-producing OpenVPN endpoint.
+- The dedicated view's edit modal now opens with the shared component — all 15 form fields pre-fill from the API response, including `server_network_ipv6` and all advanced options.
+- Table width visibly reduced on typical viewports (saves ~60px horizontally across the 10 header cells).
+
+---
+
+## v0.8.1.118 (2026-04-17)
 
 ### Fix: OpenVPN server_network stored as gateway-IP form + cross-protocol overlap + local-interface protection
 

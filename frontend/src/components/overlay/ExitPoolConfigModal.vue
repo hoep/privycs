@@ -278,7 +278,12 @@ const loadInterface = async () => {
   }
 }
 
-// Load primary provider details
+// Load primary provider details.
+// The provider's protocol is stored as `overlay_provider_vpn_type` on the
+// CLIENT interface (not props.vpnType, which is the client's own type).
+// Client and provider can be different protocols — e.g. an OpenVPN shield
+// can have a WireGuard overlay provider — so routing the provider lookup
+// by props.vpnType fetches from the wrong endpoint and yields 404.
 const loadPrimaryProvider = async () => {
   if (!interfaceData.value?.overlay_provider_interface_id) {
     primaryProvider.value = null
@@ -287,14 +292,16 @@ const loadPrimaryProvider = async () => {
 
   primaryProviderLoading.value = true
   try {
-    // Route to correct API endpoint based on VPN type
+    const providerVpnType = interfaceData.value.overlay_provider_vpn_type || props.vpnType
+    const providerId = interfaceData.value.overlay_provider_interface_id
     let providerEndpoint
-    if (props.vpnType === 'openvpn') {
-      providerEndpoint = `/api/v1/openvpn/interfaces/${interfaceData.value.overlay_provider_interface_id}`
-    } else if (props.vpnType === 'ipsec') {
-      providerEndpoint = `/api/v1/ipsec/interfaces/${interfaceData.value.overlay_provider_interface_id}`
+    if (providerVpnType === 'openvpn') {
+      providerEndpoint = `/api/v1/openvpn/interfaces/${providerId}`
+    } else if (providerVpnType === 'ipsec') {
+      providerEndpoint = `/api/v1/ipsec/interfaces/${providerId}`
     } else {
-      providerEndpoint = `/api/v1/interfaces/${interfaceData.value.overlay_provider_interface_id}`
+      // wireguard (or unknown) -> generic interfaces endpoint
+      providerEndpoint = `/api/v1/interfaces/${providerId}`
     }
     const response = await apiRequest(providerEndpoint)
     primaryProvider.value = response
@@ -306,10 +313,23 @@ const loadPrimaryProvider = async () => {
   }
 }
 
-// Helper functions
+// Helper functions.
+// The provider's protocol is reliably known from the client-side field
+// `overlay_provider_vpn_type`. Do not derive it from primaryProvider's
+// `interface_type` field — OpenVPN uses `interface_type` for "server" /
+// "p2p" etc., WireGuard uses "overlay_providers" / "overlay_clients". The
+// value is never literally "openvpn", so the old check always returned
+// "WireGuard" for everything.
+const getProviderVpnType = () => {
+  return interfaceData.value?.overlay_provider_vpn_type || props.vpnType
+}
+
 const getProviderType = () => {
   if (!primaryProvider.value) return ''
-  return primaryProvider.value.interface_type === 'openvpn' ? 'OpenVPN' : 'WireGuard'
+  const t = getProviderVpnType()
+  if (t === 'openvpn') return 'OpenVPN'
+  if (t === 'ipsec') return 'IPSec'
+  return 'WireGuard'
 }
 
 const getTotalExits = () => {
@@ -322,15 +342,18 @@ const getConnectedExits = () => {
   return primaryProvider.value.connected_peers || primaryProvider.value.connected_clients || 0
 }
 
-// Navigate to provider interface
+// Navigate to provider interface — route by the client's recorded
+// overlay_provider_vpn_type, not primaryProvider.interface_type.
 const navigateToProvider = () => {
   if (!primaryProvider.value?.id) return
 
   emit('close')
 
-  const interfaceType = primaryProvider.value.interface_type
-  if (interfaceType === 'openvpn') {
+  const t = getProviderVpnType()
+  if (t === 'openvpn') {
     router.push(`/vpn/openvpn/interfaces/${primaryProvider.value.id}`)
+  } else if (t === 'ipsec') {
+    router.push(`/vpn/ipsec/interfaces/${primaryProvider.value.id}`)
   } else {
     router.push(`/vpn/wireguard/interfaces/${primaryProvider.value.id}`)
   }

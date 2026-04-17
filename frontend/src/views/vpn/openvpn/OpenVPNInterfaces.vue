@@ -252,7 +252,7 @@
           <table class="min-w-full divide-y divide-border">
             <thead class="bg-surface-secondary">
               <tr>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('agent_id')" class="group inline-flex">
                     Agent
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -262,7 +262,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('interface_name')" class="group inline-flex">
                     Interface
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -272,7 +272,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('interface_role')" class="group inline-flex">
                     Role
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -282,7 +282,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('interface_mode')" class="group inline-flex">
                     Mode
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -292,9 +292,9 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Port</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Address</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Port</th>
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">Address</th>
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('client_count')" class="group inline-flex">
                     Clients
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -304,7 +304,7 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
+                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-text-secondary uppercase tracking-wider">
                   <button @click="sortBy('status')" class="group inline-flex">
                     Status
                     <span class="ml-2 flex-none rounded text-text-secondary group-hover:text-text">
@@ -314,8 +314,8 @@
                     </span>
                   </button>
                 </th>
-                <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">Autostart</th>
-                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
+                <th scope="col" class="px-3 py-3 text-center text-xs font-medium text-text-secondary uppercase tracking-wider">Autostart</th>
+                <th scope="col" class="px-3 py-3 text-right text-xs font-medium text-text-secondary uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody class="bg-surface divide-y divide-border">
@@ -1008,179 +1008,18 @@
     </div>
   </div>
 
-  <!-- Edit Interface Modal (reuses same structure as create) -->
-  <div v-if="showEditModal && editingInterface" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-    <div class="bg-surface rounded-lg max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-      <!-- Modal Header -->
-      <div class="sticky top-0 bg-surface px-6 py-4 border-b border-border z-10">
-        <div class="flex items-center justify-between">
-          <div>
-            <h3 class="text-lg font-medium text-text">Edit OpenVPN Interface</h3>
-            <p class="mt-1 text-sm text-text-secondary">{{ editingInterface.interface_name }}</p>
-          </div>
-          <button @click="closeEditModal" class="text-text-secondary hover:text-text">
-            <XMarkIcon class="h-6 w-6" />
-          </button>
-        </div>
-      </div>
-
-      <!-- Edit Form -->
-      <form @submit.prevent="updateInterface" class="p-6 space-y-6">
-        <!-- Protocol -->
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">
-            Protocol <span class="text-error-500">*</span>
-          </label>
-          <Listbox v-model="formData.protocol">
-            <div class="relative">
-              <ListboxButton class="relative w-full cursor-pointer rounded-md bg-surface py-2 pl-3 pr-10 text-left border border-border focus:outline-none focus:ring-2 focus:ring-primary-500">
-                <span class="block truncate text-text">{{ selectedProtocol.label }}</span>
-                <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
-                  <ChevronUpIcon class="h-5 w-5 text-text-tertiary rotate-180" aria-hidden="true" />
-                </span>
-              </ListboxButton>
-              <transition
-                leave-active-class="transition duration-100 ease-in"
-                leave-from-class="opacity-100"
-                leave-to-class="opacity-0"
-              >
-                <ListboxOptions class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
-                  <ListboxOption
-                    v-for="option in protocolOptions"
-                    :key="option.value"
-                    :value="option.value"
-                    v-slot="{ active, selected }"
-                    as="template"
-                  >
-                    <li :class="[active ? 'bg-primary-600 text-white' : 'text-text', 'relative cursor-pointer select-none py-2 pl-3 pr-9']">
-                      <div>
-                        <span :class="[selected ? 'font-semibold' : 'font-normal', 'block truncate']">{{ option.label }}</span>
-                        <span :class="[active ? 'text-primary-200' : 'text-text-secondary', 'text-xs']">{{ option.description }}</span>
-                      </div>
-                    </li>
-                  </ListboxOption>
-                </ListboxOptions>
-              </transition>
-            </div>
-          </Listbox>
-        </div>
-
-        <!-- Listen Port -->
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">
-            Listen Port <span class="text-error-500">*</span>
-          </label>
-          <div class="relative">
-            <input
-              v-model="formData.listen_port"
-              type="text"
-              required
-              placeholder="1194"
-              @blur="validatePort"
-              :class="[
-                'w-full rounded-md border shadow-sm focus:ring-primary-500 pr-8',
-                portConflict || !isPortValid
-                  ? 'border-error-500 focus:border-error-500'
-                  : 'border-border focus:border-primary-500',
-                'bg-surface text-text'
-              ]"
-            />
-            <!-- Tailwind Chevron Increment/Decrement Buttons -->
-            <div class="absolute inset-y-0 right-0 flex flex-col border-l border-border">
-              <button
-                type="button"
-                @click="incrementPort"
-                class="px-2 hover:bg-surface-tertiary flex items-center justify-center flex-1 border-b border-border rounded-tr-md transition-colors"
-              >
-                <ChevronUpIcon class="h-3 w-3 text-text-secondary" />
-              </button>
-              <button
-                type="button"
-                @click="decrementPort"
-                class="px-2 hover:bg-surface-tertiary flex items-center justify-center flex-1 rounded-br-md transition-colors"
-              >
-                <ChevronDownIcon class="h-3 w-3 text-text-secondary" />
-              </button>
-            </div>
-          </div>
-          <p v-if="portConflict" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port {{ formData.listen_port }} is already in use</p>
-          <p v-else-if="!isPortValid" class="mt-1 text-xs text-primary-600 dark:text-primary-400">Port must be between 1-65535</p>
-          <p v-else class="mt-1 text-xs text-text-secondary">Port 1-65535</p>
-        </div>
-
-        <!-- Server Network (IP Range) -->
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">
-            Server Network <span class="text-error-500">*</span>
-          </label>
-          <input
-            v-model="formData.subnet"
-            type="text"
-            required
-            placeholder="10.8.0.254/24"
-            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono"
-          />
-          <p class="mt-1 text-xs text-text-secondary">Interface IP with CIDR notation (e.g., 10.8.0.254/24)</p>
-        </div>
-
-        <!-- DNS Servers -->
-        <div>
-          <label class="block text-sm font-medium text-text mb-2">
-            DNS Servers
-          </label>
-          <input
-            v-model="formData.dns"
-            type="text"
-            placeholder="8.8.8.8, 8.8.4.4"
-            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500"
-          />
-          <p class="mt-1 text-xs text-text-secondary">Comma-separated DNS servers to push to clients</p>
-        </div>
-
-        <!-- Push Routes -->
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <label class="block text-sm font-medium text-text">
-              Push Routes
-            </label>
-            <button
-              type="button"
-              @click.stop="showPushRoutesCalculator = true"
-              class="inline-flex items-center gap-1 text-xs text-primary-600 hover:text-primary-500"
-            >
-              <CalculatorIcon class="h-4 w-4" />
-              Calculator
-            </button>
-          </div>
-          <textarea
-            v-model="formData.push_routes"
-            rows="3"
-            placeholder="route 192.168.1.0 255.255.255.0&#10;route 10.0.0.0 255.0.0.0"
-            class="w-full rounded-md border-border bg-surface text-text shadow-sm focus:border-primary-500 focus:ring-primary-500 font-mono text-sm"
-          ></textarea>
-          <p class="mt-1 text-xs text-text-secondary">Push routes to clients (one per line, format: route &lt;network&gt; &lt;netmask&gt;)</p>
-        </div>
-
-        <!-- Actions -->
-        <div class="flex justify-end space-x-3 pt-4 border-t border-border">
-          <button
-            type="button"
-            @click="closeEditModal"
-            class="px-4 py-2 text-sm font-medium text-text bg-surface border border-border rounded-md hover:bg-surface-tertiary"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            :disabled="creating"
-            class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {{ creating ? 'Saving...' : 'Save Changes' }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
+  <!-- Edit Interface Modal — uses shared OpenVPNEditModal component.
+       The component pre-fills ALL fields from props.interfaceData (including
+       server_network_ipv6, tun_mtu, description, autostart, cipher,
+       auth_digest, compress, keepalive, max_clients, client_to_client,
+       log_verbosity) and handles the PUT request itself. Same component used
+       by the Unified Interfaces view to guarantee feature parity. -->
+  <OpenVPNEditModal
+    :open="showEditModal"
+    :interface-data="editingInterface"
+    @close="closeEditModal"
+    @updated="onInterfaceUpdated"
+  />
 
   <!-- Delete Blocked Modal (when interface has clients) -->
   <TransitionRoot as="template" :show="deleteBlockedModalOpen">
@@ -1296,6 +1135,7 @@ import { useOpenVPNWebSocket } from '@/composables/useOpenVPNWebSocket'
 import MassDeleteIndicator from '@/components/ui/MassDeleteIndicator.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import ExitPoolConfigModal from '@/components/overlay/ExitPoolConfigModal.vue'
+import OpenVPNEditModal from '@/components/vpn/openvpn/OpenVPNEditModal.vue'
 
 const { showConfirm, showAlert } = useDialog()
 const { showToast } = useToast()
@@ -1894,6 +1734,14 @@ const closeEditModal = () => {
   showEditModal.value = false
   editingInterface.value = null
   wizardStep.value = 1
+}
+
+// Called after OpenVPNEditModal successfully PUTs the update. Refresh the
+// list so the row reflects the new values, then close the modal.
+const onInterfaceUpdated = async () => {
+  await loadInterfaces()
+  showEditModal.value = false
+  editingInterface.value = null
 }
 
 // Apply calculated push routes from the calculator modal
