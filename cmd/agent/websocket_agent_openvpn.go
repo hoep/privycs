@@ -760,7 +760,15 @@ func generateOpenVPNServerConfig(configPath string, args map[string]interface{})
 		configData.LogFile = "/var/log/openvpn/openvpn.log"
 	}
 	if configData.StatusFile == "" {
-		configData.StatusFile = "/var/log/openvpn/status.log"
+		// Per-interface status file. Using the shared /var/log/openvpn/status.log
+		// causes all running OpenVPN server instances to clobber each other's
+		// state every 10 s (status-interval) because they all open the same
+		// file -- status sync to the gateway then reports "0 clients" at random
+		// whenever another server's update writes last, which surfaces as
+		// connected clients flapping to "disconnected" in the Privycs UI.
+		// The per-interface filename matches the glob "/var/log/openvpn/status-*.log"
+		// that OpenVPNLogMonitor (cmd/agent/openvpn_log_monitor.go) already scans.
+		configData.StatusFile = "/var/log/openvpn/status-" + configData.InterfaceName + ".log"
 	}
 	if configData.CCDDir == "" {
 		configData.CCDDir = filepath.Join(openVPNServerConfigDir, configData.InterfaceName, "ccd")

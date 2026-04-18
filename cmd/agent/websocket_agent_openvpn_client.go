@@ -116,6 +116,38 @@ func cidrToOpenVPNRoute(cidr string) string {
 	return fmt.Sprintf("%s %s", ipNet.IP.String(), mask)
 }
 
+// routePrefixLength returns the prefix length of a route expressed in either
+// CIDR form ("10.0.0.0/8") or OpenVPN dotted-netmask form ("10.0.0.0 255.0.0.0").
+// Returns -1 when the route cannot be parsed into one of those forms. IPv6
+// prefixes are returned directly; IPv4 covers both CIDR and netmask inputs.
+func routePrefixLength(route string) int {
+	route = strings.TrimSpace(route)
+	if route == "" {
+		return -1
+	}
+	if strings.Contains(route, "/") {
+		if _, ipNet, err := net.ParseCIDR(route); err == nil {
+			ones, _ := ipNet.Mask.Size()
+			return ones
+		}
+		return -1
+	}
+	parts := strings.Fields(route)
+	if len(parts) == 2 {
+		mask := net.ParseIP(parts[1])
+		if mask == nil {
+			return -1
+		}
+		v4 := mask.To4()
+		if v4 == nil {
+			return -1
+		}
+		ones, _ := net.IPv4Mask(v4[0], v4[1], v4[2], v4[3]).Size()
+		return ones
+	}
+	return -1
+}
+
 // ============================================================================
 // TODO-4.2.1: Generate OpenVPN Client Certificate
 // ============================================================================
@@ -285,6 +317,7 @@ func (w *WebSocketAgent) generateOpenVPNClientCertCommand(args map[string]interf
 func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface{}) *CommandResult {
 	clientName, _ := args["client_name"].(string)
 	interfaceName, _ := args["interface_name"].(string)
+	interfaceRole, _ := args["interface_role"].(string)
 
 	if clientName == "" || interfaceName == "" {
 		return &CommandResult{
@@ -442,6 +475,16 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		}
 
 		routes := strings.Split(pushRoutes, ",")
+		// Guard against legacy "complement-of-RFC1918" push_routes (e.g. 0.0.0.0/5,
+		// 8.0.0.0/7, ...) that used to be stored before excluded_networks existed.
+		// In overlay_clients redirect-gateway already pushes 0.0.0.0/1 + 128.0.0.0/1;
+		// stacking wide-prefix routes on top pushes Synology DSM's route-install
+		// pipeline past its limit and breaks IPv4 on the client. Threshold: IPv4
+		// /8 or shorter, IPv6 /16 or shorter. Narrower prefixes (/24 LAN additions,
+		// /64 IPv6 LAN) pass through unchanged.
+		rgwDirective, _ := args["redirect_gateway"].(string)
+		widePrefixGuardActive := interfaceRole == "overlay_clients" && rgwDirective != ""
+		skippedWide := 0
 		for _, route := range routes {
 			route = strings.TrimSpace(route)
 			if route == "" {
@@ -461,6 +504,21 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				logger.Warning("Skipping invalid push route for client %s: %v", clientName, err)
 				continue
 			}
+			if widePrefixGuardActive {
+				prefix := routePrefixLength(routeValue)
+				limit := 8
+				if strings.Contains(routeValue, ":") {
+					limit = 16
+				}
+				if prefix >= 0 && prefix <= limit {
+					skippedWide++
+					if skippedWide <= 3 {
+						logger.Warning("Skipping wide push_route %q on overlay_clients client %s (prefix /%d <= /%d, redundant with redirect-gateway)",
+							routeValue, clientName, prefix, limit)
+					}
+					continue
+				}
+			}
 			// Detect IPv6 by presence of colon
 			if strings.Contains(route, ":") {
 				ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s\"\n", route))
@@ -468,6 +526,10 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				// Convert CIDR notation (e.g., "10.0.0.0/8") to OpenVPN format (e.g., "10.0.0.0 255.0.0.0")
 				ccdConfig.WriteString(fmt.Sprintf("push \"route %s\"\n", cidrToOpenVPNRoute(routeValue)))
 			}
+		}
+		if skippedWide > 0 {
+			logger.Warning("Filtered %d wide push_routes for overlay_clients client %s — redirect-gateway already covers full IPv4/IPv6 space",
+				skippedWide, clientName)
 		}
 	}
 

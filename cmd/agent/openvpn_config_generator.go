@@ -212,11 +212,12 @@ push "topology {{.Topology}}"{{end}}
 ifconfig-pool {{.PoolStart}} {{.PoolEnd}}{{else if .ServerNetwork}}server {{.ServerNetwork}}{{end}}
 {{if .GatewayIPv6}}ifconfig-ipv6 {{.GatewayIPv6}}/{{.GatewayIPv6Prefix}} {{.PeerIPv6}}
 ifconfig-ipv6-pool {{.PoolStartIPv6}}/{{.PoolPrefixIPv6}}
-# Push IPv6 default route to clients so internet-IPv6 goes through the tunnel.
-# server-ipv6 used to add this implicitly; when we switched to the
-# ifconfig-ipv6 + ifconfig-ipv6-pool pair the implicit push disappeared
-# and clients preferred their own native IPv6 instead of the tunnel.
-push "route-ipv6 2000::/3"{{end}}
+# No catch-all IPv6 default route pushed: a push "route-ipv6 2000::/3" here
+# conflicts with per-client route-ipv6 net_gateway carve-outs on OpenVPN 2.5
+# (e.g. Synology DSM) -- the /3 wins when the client cannot resolve
+# net_gateway for IPv6 (common with SLAAC/RA link-local default). Clients
+# that need IPv6 through the tunnel should push specific prefixes via
+# push_routes, not rely on a global /3.{{end}}
 {{end}}
 
 {{range .PushRoutes}}{{if containsColon .}}push "route-ipv6 {{.}}"
@@ -237,11 +238,15 @@ push "redirect-gateway def1 bypass-dhcp"
 # Use a higher value only if the outer path supports jumbo frames end-to-end.
 tun-mtu {{if gt .TunMTU 0}}{{.TunMTU}}{{else}}1320{{end}}
 push "tun-mtu {{if gt .TunMTU 0}}{{.TunMTU}}{{else}}1320{{end}}"
-# fragment: reassembles large UDP packets at the OpenVPN layer when the outer
-# path can't carry them in one fragment. Required for shielded because the
-# outer WG tunnel silently drops oversized packets with DF=1 set.
-fragment 1300
-push "fragment 1300"
+# mtu-disc yes: let kernel do PMTU discovery on the outer UDP socket so large
+# datagrams get IP-fragmented at the outer layer instead of silently dropped.
+# Replaces the previous "fragment 1300 + push fragment 1300" pair, which
+# caused data-channel corruption on OpenVPN 2.5 clients (Synology DSM) when
+# the 2.7 server emitted frag framing the 2.5 client could not parse
+# (symptom: FRAG_IN error flags=0x4500003c: spurious FRAG_WHOLE flags /
+# fragment buffer overflow / FRAG TTL expired, followed by inactivity
+# ping-restart loops). TCP is already MTU-safe via mssfix below.
+mtu-disc yes
 # mssfix: clamps TCP MSS on outgoing SYN so end-to-end TCP naturally stays
 # under MTU. Prevents PMTU-discovery blackholes which are common behind NAT
 # + firewalls that drop ICMP "Fragmentation Needed".
