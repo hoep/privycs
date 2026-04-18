@@ -252,6 +252,37 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		assignedIPv6 = req.AssignedIPIPv6
 	}
 
+	// Reject collisions with other clients on the same interface. Without this
+	// guard two clients can end up with the same ifconfig-push IP in their
+	// CCDs; the second one to connect then kicks the first off the static IP
+	// (or fails outright) and the OpenVPN routing table flaps. The DB has no
+	// UNIQUE(interface_id, assigned_ip) constraint historically, so this is
+	// the only thing standing between user input and a broken CCD pair.
+	if assignedIP != "" {
+		var existingID int
+		var existingName string
+		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
+			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip = $2`,
+			interfaceID, assignedIP).Scan(&existingID, &existingName)
+		if err == nil {
+			respondWithError(w, http.StatusConflict,
+				fmt.Sprintf("Assigned IP %s already used by client %q on this interface", assignedIP, existingName), nil)
+			return
+		}
+	}
+	if assignedIPv6 != "" {
+		var existingID int
+		var existingName string
+		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
+			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip_ipv6 = $2`,
+			interfaceID, assignedIPv6).Scan(&existingID, &existingName)
+		if err == nil {
+			respondWithError(w, http.StatusConflict,
+				fmt.Sprintf("Assigned IPv6 %s already used by client %q on this interface", assignedIPv6, existingName), nil)
+			return
+		}
+	}
+
 	// Determine persistent tunnel setting (default: true for mobile-friendly behavior)
 	persistentTunnel := true
 	if req.PersistentTunnel != nil {
@@ -514,6 +545,34 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	assignedIPv6 := req.StaticIPIPv6
 	if assignedIPv6 == "" {
 		assignedIPv6 = req.AssignedIPIPv6
+	}
+
+	// Reject collisions with OTHER clients on the same interface. Self-IP
+	// updates (same ID keeping its existing IP) are allowed via the `id !=`
+	// guard. See matching block in HandleCreateOpenVPNClient for rationale.
+	if assignedIP != "" {
+		var existingID int
+		var existingName string
+		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
+			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip = $2 AND id != $3`,
+			existing.InterfaceID, assignedIP, existing.ID).Scan(&existingID, &existingName)
+		if err == nil {
+			respondWithError(w, http.StatusConflict,
+				fmt.Sprintf("Assigned IP %s already used by client %q on this interface", assignedIP, existingName), nil)
+			return
+		}
+	}
+	if assignedIPv6 != "" {
+		var existingID int
+		var existingName string
+		err := g.dbManager.GetDB().QueryRowContext(r.Context(),
+			`SELECT id, client_name FROM openvpn_clients WHERE interface_id = $1 AND assigned_ip_ipv6 = $2 AND id != $3`,
+			existing.InterfaceID, assignedIPv6, existing.ID).Scan(&existingID, &existingName)
+		if err == nil {
+			respondWithError(w, http.StatusConflict,
+				fmt.Sprintf("Assigned IPv6 %s already used by client %q on this interface", assignedIPv6, existingName), nil)
+			return
+		}
 	}
 
 	// Determine persistent tunnel setting (keep existing if not specified)

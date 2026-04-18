@@ -4,7 +4,24 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.126 (2026-04-18) -- Current Release
+## v0.8.1.127 (2026-04-18) -- Current Release
+
+### Fixes: OpenVPN client IP-collision guard (handler + DB), desktop asset publishing pulls from privycs-vpn
+
+Defensive release that adds server-side protection against duplicate OpenVPN client IPs and makes the release publish pipeline symmetric across the two repositories.
+
+**1. OpenVPN client IP collision prevention** — The REST handlers for `POST /api/v1/openvpn/clients` (create) and `PUT /api/v1/openvpn/clients/{id}` (update) accepted the user-supplied `assigned_ip` / `assigned_ip_ipv6` / `static_ip` / `static_ip_ipv6` without any collision check, and the `openvpn_clients` table only had a UNIQUE constraint on `(interface_id, client_name)` -- nothing stopped two different clients on the same interface from ending up with the same ifconfig-push IP in their CCDs. Symptom: the second client to connect would either be rejected by the OpenVPN server's MULTI_sva subsystem or silently displace the first client's static IP lease, producing UI-visible "sometimes connected, sometimes not" flap without any clear error message. Field case: a user added a second shielded client and the client allocator handed out the IP that was already claimed by another active client. Two fixes in depth:
+
+- `cmd/gateway/openvpn_clients_api.go`: Create + Update handlers now query `openvpn_clients` for an existing `(interface_id, assigned_ip)` or `(interface_id, assigned_ip_ipv6)` row that is not the current client's own row. If one is found, the request is rejected with `409 Conflict` and a message naming the colliding client (`Assigned IP 10.0.0.2 already used by client "other-client" on this interface`). Same logic for IPv6.
+- `migrations/128_openvpn_clients_unique_ip.sql`: Adds partial UNIQUE indexes on `openvpn_clients (interface_id, assigned_ip) WHERE assigned_ip IS NOT NULL` and the IPv6 equivalent. Partial because many clients legitimately have no static IP and receive one dynamically from `ifconfig-pool` at connect time; those rows hold NULL and do not participate in the uniqueness check. Pre-flight block refuses to apply the migration if duplicates already exist, with a diagnostic that lists the colliding `(interface_id, IP)` pairs so the operator can reassign one of the clients before re-running.
+
+The two fixes are complementary: handler-level validation gives a clean 409 with a helpful message for the common API path, the DB index is defense in depth against direct SQL paths (future migrations, debugging scripts, ad-hoc inserts).
+
+**2. Desktop asset publishing follows the repository split** — Since v0.8.1.125 the desktop VPN client source lives in a separate repository (`privycs-vpn`) with its own release workflow. The Makefile's `publish-github-release` target still downloaded only from `hoep/privycs`, so tagged desktop releases published to GitHub did not propagate to `/var/www/privycs/downloads/` and the website's download page served stale binaries. The target now makes a second `gh release download` pass against `hoep/privycs-vpn` with an explicit `--pattern` list (linux, macOS amd64 + arm64, Windows portable + NSIS installer, each with their `.sha256`) so Android APKs co-hosted on the same release do not get published to the desktop downloads. A `desktop-version.txt` is written next to the existing `version.txt` so the two products can track independent tag cadences. Stale `privycs-vpn-{linux,darwin,windows}-*` assets are removed before the copy so a shrinking platform set (e.g. dropped macOS arm64 at some point) does not leave orphaned files. Files: `Makefile` (help comment updated: "Download latest GitHub release assets from privycs + privycs-vpn").
+
+---
+
+## v0.8.1.126 (2026-04-18)
 
 ### Fixes: shielded OpenVPN compatibility with older DSM clients, per-interface status-file, legacy push_routes guard, IPv6 catch-all removal
 

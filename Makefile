@@ -125,9 +125,9 @@ publish-downloads: ## Copy release binaries to web server and connect-releases d
 		echo "Web server directory /var/www/privycs/downloads/ not found (skipping web publish)"; \
 	fi
 
-publish-github-release: ## Download latest GitHub release assets (including desktop app) and publish to web server
+publish-github-release: ## Download latest GitHub release assets from privycs + privycs-vpn (desktop app) and publish to web server
 	@TAG=$$(gh release list --repo hoep/privycs --limit 1 | awk '{print $$3}'); \
-	echo "Downloading GitHub release $$TAG assets..."; \
+	echo "Downloading GitHub release $$TAG assets from hoep/privycs..."; \
 	rm -rf /tmp/gh-release-download; \
 	mkdir -p /tmp/gh-release-download; \
 	cd /tmp/gh-release-download && gh release download "$$TAG" --repo hoep/privycs --skip-existing; \
@@ -139,10 +139,43 @@ publish-github-release: ## Download latest GitHub release assets (including desk
 		sudo rm -f /var/www/privycs/downloads/privycs-*_*.zip 2>/dev/null; \
 		sudo rm -f /var/www/privycs/downloads/privycs_*_checksums.txt 2>/dev/null; \
 		sudo cp -f /tmp/gh-release-download/* /var/www/privycs/downloads/ 2>/dev/null || true; \
-		sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true; \
-		echo "Published $$(ls /tmp/gh-release-download | wc -l) GitHub release assets to /var/www/privycs/downloads/"; \
+		echo "Published $$(ls /tmp/gh-release-download | wc -l) hoep/privycs assets to /var/www/privycs/downloads/"; \
 	fi; \
-	rm -rf /tmp/gh-release-download
+	rm -rf /tmp/gh-release-download; \
+	echo "Downloading desktop app assets from hoep/privycs-vpn..."; \
+	VPN_TAG=$$(gh release list --repo hoep/privycs-vpn --limit 1 | awk '{print $$3}'); \
+	if [ -z "$$VPN_TAG" ]; then \
+		echo "No release found in hoep/privycs-vpn, skipping desktop app publish"; \
+	else \
+		echo "Desktop app release: $$VPN_TAG"; \
+		rm -rf /tmp/gh-release-download-vpn; \
+		mkdir -p /tmp/gh-release-download-vpn; \
+		cd /tmp/gh-release-download-vpn && \
+			gh release download "$$VPN_TAG" --repo hoep/privycs-vpn \
+				--pattern 'privycs-vpn-linux-amd64' \
+				--pattern 'privycs-vpn-linux-amd64.sha256' \
+				--pattern 'privycs-vpn-linux-amd64.deb' \
+				--pattern 'privycs-vpn-linux-amd64.deb.sha256' \
+				--pattern 'privycs-vpn-darwin-amd64.zip' \
+				--pattern 'privycs-vpn-darwin-amd64.zip.sha256' \
+				--pattern 'privycs-vpn-darwin-arm64.zip' \
+				--pattern 'privycs-vpn-darwin-arm64.zip.sha256' \
+				--pattern 'privycs-vpn-windows-amd64.exe' \
+				--pattern 'privycs-vpn-windows-amd64.exe.sha256' \
+				--pattern 'privycs-vpn-windows-amd64-setup.exe' \
+				--pattern 'privycs-vpn-windows-amd64-setup.exe.sha256' \
+				--skip-existing; \
+		if [ -d /var/www/privycs/downloads ]; then \
+			sudo rm -f /var/www/privycs/downloads/privycs-vpn-linux-* 2>/dev/null; \
+			sudo rm -f /var/www/privycs/downloads/privycs-vpn-darwin-* 2>/dev/null; \
+			sudo rm -f /var/www/privycs/downloads/privycs-vpn-windows-* 2>/dev/null; \
+			sudo cp -f /tmp/gh-release-download-vpn/* /var/www/privycs/downloads/ 2>/dev/null || true; \
+			echo "$$VPN_TAG" | sudo tee /var/www/privycs/downloads/desktop-version.txt >/dev/null 2>/dev/null || true; \
+			echo "Published $$(ls /tmp/gh-release-download-vpn 2>/dev/null | wc -l) desktop app assets to /var/www/privycs/downloads/"; \
+		fi; \
+		rm -rf /tmp/gh-release-download-vpn; \
+	fi; \
+	sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true
 
 # security-scan: moved to bottom of file (unified version)
 
