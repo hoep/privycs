@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	cryptorand "crypto/rand"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -283,8 +284,15 @@ func (g *Gateway) generatePKCS12ForConnection(data *connectionProfileData, encod
 		return nil, "", fmt.Errorf("missing certificate data (cert, key, or CA)")
 	}
 
-	// Generate a password for the PKCS12 bundle
-	password := "privycs-vpn"
+	// Random 12-char password per PKCS#12 bundle. Embedded in the .sswan /
+	// .mobileconfig the client downloads, so the client UI can pre-populate
+	// it for the user (e.g. copy to clipboard before the Android KeyChain
+	// install dialog). A static password here would let anyone who scrapes
+	// one .sswan file decrypt every other user's bundle.
+	password, err := randomPKCS12Password()
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to generate PKCS12 password: %w", err)
+	}
 
 	p12Data, err := generatePKCS12Bundle(data.CACertPEM, data.CertPEM, data.KeyPEM, password, encoding)
 	if err != nil {
@@ -836,4 +844,19 @@ func resolveToIP(host string) string {
 	}
 	// Fall back to first available (IPv6)
 	return ips[0].String()
+}
+
+// randomPKCS12Password returns a 12-char password drawn from a URL-safe
+// alphabet. Avoids characters that behave unpredictably in URL bars,
+// XML/plist attributes, or shell pastes (backticks, quotes, backslashes).
+func randomPKCS12Password() (string, error) {
+	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
+	buf := make([]byte, 12)
+	if _, err := cryptorand.Read(buf); err != nil {
+		return "", err
+	}
+	for i, b := range buf {
+		buf[i] = alphabet[int(b)%len(alphabet)]
+	}
+	return string(buf), nil
 }
