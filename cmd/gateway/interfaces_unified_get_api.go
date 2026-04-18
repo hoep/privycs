@@ -139,29 +139,48 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	// Probe IPSec — no overlay fields on IPSec interfaces; keep minimal.
+	// Probe IPSec. The previous version claimed "no overlay fields on IPSec
+	// interfaces" and returned a minimal DTO, but ipsec_interfaces DOES
+	// carry overlay_provider_interface_id / overlay_provider_vpn_type /
+	// overlay_routing_policy exactly like wireguard_interfaces does.
+	// Returning them matches the contract the overlay UI expects: the
+	// PeerRoutingConfig.vue component reads overlay_provider_interface_id
+	// from this endpoint when the parent didn't pass it as a prop, and
+	// without the field it failed with "Provider interface not found.
+	// Cannot save routing policy." on every IPSec shielded client.
 	{
 		var iface unifiedIface
 		var (
 			role, ifaceType, status sql.NullString
+			opid                    sql.NullInt64
+			opvpn, opolicy          sql.NullString
 		)
 		err := db.QueryRowContext(ctx, `
 			SELECT id, interface_name,
 			       COALESCE(interface_role, ''), COALESCE(interface_type, ''),
 			       agent_id,
-			       COALESCE(status, '')
+			       COALESCE(status, ''),
+			       overlay_provider_interface_id,
+			       COALESCE(overlay_provider_vpn_type, ''),
+			       COALESCE(overlay_routing_policy, '')
 			FROM ipsec_interfaces WHERE id = $1
 		`, id).Scan(
 			&iface.ID, &iface.InterfaceName,
 			&role, &ifaceType,
 			&iface.AgentID,
 			&status,
+			&opid, &opvpn, &opolicy,
 		)
 		if err == nil {
 			iface.Protocol = "ipsec"
 			iface.InterfaceRole = role.String
 			iface.InterfaceType = ifaceType.String
 			iface.Status = status.String
+			if opid.Valid {
+				iface.OverlayProviderInterfaceID = opid.Int64
+			}
+			iface.OverlayProviderVPNType = opvpn.String
+			iface.OverlayRoutingPolicy = opolicy.String
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(iface)
 			return

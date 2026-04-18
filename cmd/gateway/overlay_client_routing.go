@@ -1195,12 +1195,19 @@ func (m *OverlayClientRoutingManager) GetPeerBypassNetworks(
 
 	// IPSec connections use ipsec_bypass_networks table (separate from peer_bypass_networks)
 	if clientType == ClientTypeIPSec {
+		// Bug was binding the variadic `networkType` slice to $2 instead of
+		// the resolved `ntFilter` string - the placeholder compared against
+		// a slice literal never matched a row, so the UI showed an empty
+		// list even after the user added bypass networks. ADD still worked
+		// (it used a separate local `nt` variable), so networks were saved
+		// to ipsec_bypass_networks but invisible in the routing-policy edit
+		// modal.
 		ipsecRows, err := db.QueryContext(ctx, `
 			SELECT network, enabled, COALESCE(network_type, 'bypass')
 			FROM ipsec_bypass_networks
 			WHERE connection_id = $1 AND COALESCE(network_type, 'bypass') = $2
 			ORDER BY priority ASC, created_at ASC
-		`, clientID, networkType)
+		`, clientID, ntFilter)
 		if err == nil {
 			defer ipsecRows.Close()
 			for ipsecRows.Next() {

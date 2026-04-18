@@ -4,7 +4,23 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.127 (2026-04-18) -- Current Release
+## v0.8.1.129 (2026-04-18) -- Current Release
+
+### Fixes: IPSec routing-policy edit end-to-end + random PKCS#12 password per bundle
+
+Three gateway-side fixes that make the IPSec shielded-client experience actually usable for an admin editing routing rules from the web UI, plus a security tightening of how client certificate bundles are generated.
+
+**1. IPSec shielded client routing policy save fails with "Provider interface not found"** -- The web UI's per-peer routing-policy editor (`PeerRoutingConfig.vue`) falls back to reading `overlay_provider_interface_id` from `GET /api/v1/interfaces/{id}` when the parent view did not pass it as a prop. The unified handler (`cmd/gateway/interfaces_unified_get_api.go`) had three branches -- one per protocol -- and the IPSec branch carried a comment claiming "no overlay fields on IPSec interfaces; keep minimal" and returned a six-field DTO. That comment reflected an earlier iteration where IPSec was site-to-site only; since IPSec shielded clients were introduced, `ipsec_interfaces` has the same `overlay_provider_interface_id`, `overlay_provider_vpn_type`, `overlay_routing_policy` columns as `wireguard_interfaces`. The handler's IPSec branch now SELECTs and returns these fields, matching the shape the unified UI expects. Without this fix the save action silently aborted in the browser with `error.value = 'Provider interface not found. Cannot save routing policy.'` on every IPSec shielded connection.
+
+**2. IPSec bypass networks: admin UI shows empty list** -- Same editing context, different bug. `GET /api/v1/overlay/routing/peer/{peerId}/bypass-networks` called `OverlayClientRoutingManager.GetPeerBypassNetworks(ctx, clientID, networkType)`. For WireGuard and OpenVPN peers the code resolved the `networkType` variadic argument into a local `ntFilter` string and bound that to the `$2` SQL placeholder. The IPSec branch accidentally bound the VARIADIC slice itself (`networkType`, a `[]string`) instead of the resolved `ntFilter`, which the PostgreSQL driver serialised as `{"bypass"}` and compared against the scalar `network_type` column -- no row ever matched. The add and delete paths used a different local variable and worked correctly, so the user could add networks and the agent could read them (agent-side strongSwan config generation queries the DB directly), but the admin UI had no way to SEE, re-order, or prune existing entries. Fixed by passing `ntFilter` as intended. Comment added at the patch point so the next reader recognises the variadic-slice foot-gun.
+
+**3. Random PKCS#12 password per bundle** -- Every generated `.sswan` / `.mobileconfig` client profile shipped with the same hardcoded PKCS#12 password (`privycs-vpn`). A single leaked profile therefore gave access to every other user's client certificate bundle, because the same static secret decrypted all of them. Replaced with a per-bundle 12-character password drawn from a URL-safe alphabet via `crypto/rand`. The password is embedded in the profile as before (`local.p12-password` for Android `.sswan`, `PKCS12Password` for iOS `.mobileconfig`, template parameter for Windows `.cmd` and Linux `.sh` setup scripts) so the client UI can pre-populate it before the Android KeyChain install dialog and the Windows Certutil import. Existing profiles need to be re-downloaded to pick up a fresh password. Files: `cmd/gateway/ipsec_mobile_profiles_api.go`.
+
+The first two fixes are complementary: one restores the "can I save a rule at all?" path, the other restores the "can I see what rules exist?" view. Both surfaced testing a shielded client on the mobile side where the user tried to reconfigure the exit policy after noticing traffic was going the wrong way; neither bug affects the agent-side runtime (IPSec clients stay up and apply their existing rules correctly), only the admin UI.
+
+---
+
+## v0.8.1.127 (2026-04-18)
 
 ### Fixes: OpenVPN client IP-collision guard (handler + DB), desktop asset publishing pulls from privycs-vpn
 
