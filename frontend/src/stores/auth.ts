@@ -209,6 +209,20 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Accepts absolute URLs targeting the current host or any subdomain of
+  // its registrable base (e.g. on app.privycs.com both app.privycs.com and
+  // n8n.vpn1.example.com match; evil.com does not). See the comment
+  // inside completeLogin for why we relaxed the old same-origin guard.
+  function isSameBaseDomainRedirect(target: string): boolean {
+    if (!target) return false
+    let u: URL
+    try { u = new URL(target) } catch (_) { return false }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false
+    const parts = window.location.hostname.split('.')
+    const base = parts.length >= 3 ? parts.slice(1).join('.') : window.location.hostname
+    return u.hostname === base || u.hostname.endsWith('.' + base)
+  }
+
   async function completeLogin(response: any) {
     // Check for external redirect FIRST, before setting any reactive state.
     // Setting token.value triggers Vue watchers which can navigate the page away
@@ -223,8 +237,15 @@ export const useAuthStore = defineStore('auth', () => {
       router.push(redirect)
       return
     }
-    // Allow same-origin absolute URLs only
-    if (redirect && redirect.startsWith(window.location.origin)) {
+    // Allow absolute redirects to us or one of our subdomains. The old
+    // same-origin-only guard blocked the cross-subdomain flow that the
+    // web-access reverse proxy uses (n8n.vpn1.example.com ->
+    // app.privycs.com/login?redirect=https%3A%2F%2Fn8n.vpn1.example.com%2F
+    // -> back to the subdomain). Now we accept any hostname ending with
+    // the current host's registrable base - the auth-token cookie already
+    // has Domain=.{base}, so anything in-scope for the cookie is in-scope
+    // for the redirect. Arbitrary external redirects still rejected.
+    if (redirect && isSameBaseDomainRedirect(redirect)) {
       localStorage.setItem('auth-token', response.token)
       if (response.refresh_token) localStorage.setItem('refresh-token', response.refresh_token)
       if (response.user) localStorage.setItem('user', JSON.stringify(response.user))

@@ -122,6 +122,12 @@ func (g *Gateway) registerServiceRoutes(router *mux.Router, authMiddleware *Auth
 		// Web Access (browser-based reverse proxy) API endpoints
 		webAccessRepo := NewWebAccessRepository(g.connectionPool.GetDB())
 		g.webAccessRepo = webAccessRepo
+		// Register with the CSRF middleware so it can skip validation on
+		// proxy traffic - third-party apps (n8n, Grafana, Symcon ...)
+		// have their own CSRF scheme and do not know about our double-
+		// submit cookie, so applying ours to their POST requests was
+		// breaking every form submit in the proxied UI.
+		SetCSRFWebAccessRepo(webAccessRepo)
 		webAccessAPI := NewWebAccessAPIHandler(g, webAccessRepo)
 		webAccessAPI.RegisterWebAccessRoutes(router, authMiddleware)
 		logger.Info("Web Access API endpoints registered")

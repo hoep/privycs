@@ -113,6 +113,33 @@ func formatInt(n int) string {
 
 var csrfTokenStore sync.Map // map[token]expiresAt
 
+// csrfWebAccessRepo is set during gateway bootstrap (registerServiceRoutes).
+// The CSRF middleware uses it to detect requests targeting web-access
+// reverse-proxy subdomains so they can be exempted - their backends are
+// third-party apps with their own CSRF protection, our double-submit
+// scheme does not apply.
+var csrfWebAccessRepo *WebAccessRepository
+
+// SetCSRFWebAccessRepo lets bootstrap code wire the repository into the
+// package-level middleware without making CSRFMiddleware itself a method.
+func SetCSRFWebAccessRepo(r *WebAccessRepository) {
+	csrfWebAccessRepo = r
+}
+
+// csrfIsWebAccessHost returns true if the Host header maps to a known
+// web-access resource. Host with port is normalised by trimming after
+// the last colon (browsers sometimes include :443 on HTTPS redirects).
+func csrfIsWebAccessHost(r *http.Request) bool {
+	if csrfWebAccessRepo == nil {
+		return false
+	}
+	host := r.Host
+	if idx := strings.LastIndex(host, ":"); idx != -1 {
+		host = host[:idx]
+	}
+	return csrfWebAccessRepo.GetResourceByHost(host) != nil
+}
+
 // csrfExemptPrefixes lists URL path prefixes exempt from CSRF validation.
 // These are either public endpoints (login, enrollment) or non-browser endpoints.
 var csrfExemptPrefixes = []string{
@@ -161,6 +188,21 @@ func CSRFMiddleware(next http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
+		}
+
+		// Exempt web-access reverse-proxy traffic. Requests whose Host
+		// header matches a configured web_access_resources subdomain do
+		// not target our own API surface; they are forwarded to a
+		// third-party app (n8n, Grafana, Symcon ...) that ships its own
+		// CSRF protection. Applying our double-submit scheme here breaks
+		// every non-GET method in the proxied app because the external
+		// frontend has no way to know about our csrf-token cookie.
+		// Host is checked against the in-memory WebAccessRepository
+		// cache; a nil cache (gateway bootstrapping) falls through to
+		// the normal CSRF path so mis-route traffic still gets protected.
+		if csrfIsWebAccessHost(r) {
+			next.ServeHTTP(w, r)
+			return
 		}
 
 		// Validate: cookie token must match header token

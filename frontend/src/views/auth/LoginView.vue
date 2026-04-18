@@ -406,33 +406,64 @@ const oauthProviders = ref([])
 const oauthLoading = ref(false)
 const showDisabledModal = ref(false)
 
+// Whether a `?redirect=` URL points at us or one of our subdomains.
+// The open-redirect guard that used to check startsWith(window.location.origin)
+// blocked legitimate cross-subdomain flows: a web-access target like
+// https://n8n.vpn1.example.com/ redirects the unauth visitor to
+// https://app.privycs.com/login?redirect=... , but app.privycs.com is NOT
+// the same origin as n8n.vpn1.example.com, so the guard skipped the
+// post-login redirect and the user was stranded on the app dashboard.
+//
+// We still refuse arbitrary external redirects: the target's hostname must
+// end with the current hostname's registrable base (e.g. privycs.com). The
+// auth-token cookie is already Domain=.{base}, so any hostname ending in
+// that base is inherently in-scope for the same browser principal.
+function isSafeRedirect(target: string): boolean {
+  if (!target) return false
+  let u: URL
+  try {
+    u = new URL(target, window.location.origin)
+  } catch (_) {
+    return false
+  }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return false
+  const base = baseDomain(window.location.hostname)
+  const host = u.hostname
+  return host === base || host.endsWith('.' + base)
+}
+
+function baseDomain(host: string): string {
+  // "app.privycs.com" -> "privycs.com"
+  // "app.vpn.privycs.com" -> "vpn.privycs.com" (matches getCookieDomain on
+  // the backend: the last-two-labels heuristic is approximate but good
+  // enough for the deployments we ship; a public suffix list would be more
+  // rigorous but pulling PSL into the SPA is overkill for a login guard).
+  const parts = host.split('.')
+  if (parts.length >= 3) return parts.slice(1).join('.')
+  return host
+}
+
 // Ensure focus when component mounts (especially after logout)
 onMounted(async () => {
   // If there's an external redirect AND the user is already authenticated (e.g., after
   // Chrome's credential manager reloaded the page following a successful passkey login),
   // redirect immediately. The HttpOnly auth-token cookie was set by the backend.
   const redirect = route.query.redirect as string
-  if (redirect && (redirect.startsWith(window.location.origin))) {
-    // Check if we're authenticated by calling the /auth/status endpoint
-    // (can't read HttpOnly cookie from JS, but we can check localStorage OR cookie via API)
+  if (redirect && isSafeRedirect(redirect)) {
+    // Auto-redirect only when localStorage ALREADY has the token. The
+    // previous logic also auto-redirected when the `/auth/status`
+    // endpoint confirmed a valid HttpOnly cookie but localStorage was
+    // empty - that created an infinite loop: LoginView saw cookie auth
+    // and redirected to /dashboard, but the dashboard navigation guard
+    // checks `localStorage.getItem('auth-token')` which was still empty,
+    // so it bounced back to /login. Dropping the cookie-only auto-
+    // redirect keeps the user on the login form in that edge case; once
+    // they log in explicitly, localStorage gets populated and the
+    // dashboard guard stops rejecting them.
     const hasToken = !!localStorage.getItem('auth-token')
     if (hasToken) {
       window.location.href = redirect
       return
-    }
-    // Also try checking via the auth-token cookie (backend sets it, JS can't read it,
-    // but if the API returns authenticated=true, the cookie is valid)
-    try {
-      const statusResp = await fetch('/api/v1/auth/status', { credentials: 'include' })
-      if (statusResp.ok) {
-        const status = await statusResp.json()
-        if (status.authenticated) {
-          window.location.href = redirect
-          return
-        }
-      }
-    } catch (e) {
-      // Ignore -- continue to login form
     }
   }
 
@@ -509,7 +540,7 @@ const handleSubmit = async () => {
     // If login returned (no MFA needed) and there's an external redirect,
     // the completeLogin in auth store handles it. But as a safety net:
     const redirect = route.query.redirect as string
-    if (redirect && (redirect.startsWith(window.location.origin))) {
+    if (redirect && isSafeRedirect(redirect)) {
       window.location.href = redirect
     }
   } catch (error) {
@@ -523,7 +554,7 @@ const handleMFASubmit = async (payload: { method: string; code: string }) => {
     const mfaResponse = await authStore.verifyMFA(payload.method, payload.code)
     // External redirect check (same pattern as passkey)
     const redirect = route.query.redirect as string
-    if (redirect && (redirect.startsWith(window.location.origin))) {
+    if (redirect && isSafeRedirect(redirect)) {
       window.location.replace(redirect)
     }
   } catch (error) {
@@ -553,15 +584,31 @@ const handleUsernamelessPasskey = async (event) => {
     const response = await passkeyApi.authenticateWithUsernamelessPasskey()
 
     if (response.success) {
-      // External redirect: navigate immediately WITHOUT touching Vue state or localStorage.
-      // The backend sets the HttpOnly auth-token cookie on the passkey/login/finish response.
-      // That cookie (Domain=.privycs.com) is all the proxy needs.
+      // Branching on redirect kind:
+      //
+      // 1. Relative path ("/dashboard"): the in-SPA router guard checks
+      //    localStorage for the auth token; the passkey/login/finish
+      //    response only sets an HttpOnly cookie, so we MUST go through
+      //    loginWithPasskey to populate localStorage before navigating.
+      //    Going straight to window.location.href without the store
+      //    update causes the dashboard guard to bounce back to /login and
+      //    re-prompt the passkey - the user sees "login failed" even
+      //    though the WebAuthn dance succeeded.
+      //
+      // 2. Absolute cross-subdomain URL (https://n8n.vpn1.example.com/):
+      //    the target is a third-party app behind our reverse proxy. The
+      //    proxy reads the HttpOnly auth-token cookie (Domain=.privycs.com),
+      //    so we do NOT need localStorage on the target origin at all.
+      //    window.location.href is the right move - Vue state on the
+      //    source origin is irrelevant to the proxied destination.
       const redirect = route.query.redirect as string
-      if (redirect && (redirect.startsWith(window.location.origin))) {
+      const isRelativeRedirect = typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+      if (redirect && isSafeRedirect(redirect) && !isRelativeRedirect) {
         window.location.href = redirect
         return
       }
-      // Normal internal redirect -- use auth store
+      // Internal path OR no redirect: populate the auth store and let the
+      // router take over. loginWithPasskey writes localStorage + token.value.
       await authStore.loginWithPasskey(response)
     } else {
       throw new Error(response.message || 'Passkey authentication failed')
