@@ -4,7 +4,18 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.133 (2026-04-19) -- Current Release
+## v0.8.1.134 (2026-04-19) -- Current Release
+
+### Peer Clone Between WireGuard Interfaces
+
+Cloning a WireGuard peer from one interface to another previously failed with an unhelpful "1 peer failed" message in the UI. Two gateway-side changes make the flow work and surface clearer diagnostics when it does not:
+
+- `cmd/gateway/peer_clone_move_service.go` now derives `wg_interface_ip` from the source peer's `allowed_ips` (first host-mask entry — /32 for IPv4, /128 for IPv6) when the database column is empty. Legacy peers created before the `wg_interface_ip` column was added carry an empty string in that field even though their allowed_ips correctly lists the host address; the agent's `peer.add` command rejects an empty interface IP with `validation failed: wg_interface_ip is required`, causing the clone to fail even though the necessary information exists on the peer. The fallback runs in the request path only, so no database backfill is required.
+- Deploy-failure log output expanded from a bare `success=false` to a structured warning containing the peer ID, peer name, target agent/interface, sent payload keys, and the full agent-returned error chain (`[PeerCloneMove] Deploy failed: peer=... target=... payload_keys=... err=agent command failed: ...`). The frontend continues to show its generic failure toast; operators now see the root cause in `gateway.log` without needing to add debug instrumentation.
+
+---
+
+## v0.8.1.133 (2026-04-19)
 
 ### Shielded OpenVPN IPv6 Leak Fix (Security)
 

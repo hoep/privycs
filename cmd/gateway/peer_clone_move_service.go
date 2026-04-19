@@ -11,6 +11,17 @@ import (
 	"time"
 )
 
+// mapKeys returns the keys of a map[string]interface{} as a []string,
+// useful for logging "what did we send to the agent" without dumping
+// the full payload (which would include sensitive key material).
+func mapKeys(m map[string]interface{}) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
+}
+
 // PeerCloneMoveRequest represents a request to clone or move peers between interfaces
 type PeerCloneMoveRequest struct {
 	PeerIDs           []int  `json:"peer_ids"`
@@ -159,8 +170,25 @@ func (g *Gateway) processOnePeer(
 		return result
 	}
 
-	// 3. Map IPs from source subnet to target subnet
-	newAllowedIPs, newWgInterfaceIP, ipConflicts := remapPeerIPs(src.AllowedIPs, src.WgInterfaceIP, targetV4Prefix, targetV6Prefix, usedIPs, usedIPv6s)
+	// 3. Map IPs from source subnet to target subnet.
+	// Fallback: older peers (pre-schema-bump) have wg_interface_ip
+	// stored as empty string in the DB even though allowed_ips carries
+	// a /32 or /128 that is effectively the interface IP. remapPeerIPs
+	// expects the interface IP, so derive it from allowed_ips when
+	// missing — takes the first IPv4/IPv6 entry that's a host-mask
+	// (/32 or /128). Without this, the agent rejects peer.add with
+	// "validation failed: wg_interface_ip is required".
+	srcWgInterfaceIP := src.WgInterfaceIP
+	if srcWgInterfaceIP == "" && src.AllowedIPs != "" {
+		for _, part := range strings.Split(src.AllowedIPs, ",") {
+			p := strings.TrimSpace(part)
+			if strings.HasSuffix(p, "/32") || strings.HasSuffix(p, "/128") {
+				srcWgInterfaceIP = p
+				break
+			}
+		}
+	}
+	newAllowedIPs, newWgInterfaceIP, ipConflicts := remapPeerIPs(src.AllowedIPs, srcWgInterfaceIP, targetV4Prefix, targetV6Prefix, usedIPs, usedIPv6s)
 	if len(ipConflicts) > 0 {
 		result.Status = "ip_conflict"
 		result.Error = fmt.Sprintf("IP conflict on target interface: %s", strings.Join(ipConflicts, ", "))
@@ -201,6 +229,15 @@ func (g *Gateway) processOnePeer(
 
 	_, err = g.SendCommandAndWait(target.AgentID, "peer.add", peerAddPayload, 30*time.Second)
 	if err != nil {
+		// Surface the exact agent-returned error in the gateway log
+		// (not just "1 peer failed") so the frontend's generic failure
+		// message isn't the only diagnostic the user sees. The err from
+		// SendCommandAndWait already unwraps agent response.Data.error
+		// into "agent command failed: <message>", so %v here gives us
+		// the full chain: target interface, peer, and agent root cause.
+		logger.Warning("[PeerCloneMove] Deploy failed: peer=%d (%s) target=%s/%s payload_keys=%v err=%v",
+			peerID, src.PeerName, target.AgentID, target.InterfaceName,
+			mapKeys(peerAddPayload), err)
 		result.Status = "error"
 		result.Error = fmt.Sprintf("agent deploy failed: %v", err)
 		return result
