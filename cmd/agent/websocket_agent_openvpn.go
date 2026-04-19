@@ -377,6 +377,20 @@ func (w *WebSocketAgent) startOpenVPNInterfaceCommand(args map[string]interface{
 		}
 	}
 
+	// Give the tun device time to appear so ensureVPNSubnetRoutesInTable100
+	// can detect it. Without this delay, the function runs before systemd
+	// has finished bringing up the interface and the new subnet is missed.
+	time.Sleep(2 * time.Second)
+
+	// Table 100 routing fix: add the new tun interface's subnet to the
+	// DNS-response routing table so replies from dnsmasq at the server's
+	// local IP don't escape via the default route. Without this call,
+	// OpenVPN clients see DNS/ICMP replies to their VIPs vanish (see
+	// `ensureVPNSubnetRoutesInTable100` for the full explanation). This
+	// used to fire only during DNS/domain/network-sync events, which
+	// missed the OpenVPN-server-restart path entirely.
+	w.ensureVPNSubnetRoutesInTable100()
+
 	// Get PID
 	pid := getOpenVPNServicePID(interfaceName)
 
@@ -466,6 +480,13 @@ func (w *WebSocketAgent) restartOpenVPNInterfaceCommand(args map[string]interfac
 
 	// Wait for service to start
 	time.Sleep(2 * time.Second)
+
+	// Table 100 routing fix: re-ensure the tun interface's subnet is in the
+	// DNS-response routing table. A restart can recreate tun<N> with a new
+	// ifindex, and without this call the old stale route pointing at the
+	// now-gone interface would leave DNS/ICMP replies escaping via eth0
+	// (see ensureVPNSubnetRoutesInTable100 for context).
+	w.ensureVPNSubnetRoutesInTable100()
 
 	// Get new PID
 	pid := getOpenVPNServicePID(interfaceName)

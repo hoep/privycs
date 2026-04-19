@@ -435,13 +435,20 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		if len(dbReq.PushRoutes) > 0 {
 			ccdData["push_routes"] = strings.Join(dbReq.PushRoutes, ",")
 		}
-		// For overlay_clients: use interface push_routes if client has none
+		// For overlay_clients: use interface push_routes if client has none.
+		// Include IPv6 catch-all (::/1 + 8000::/1) when the interface has IPv6
+		// configured; without this, dual-stack clients leak IPv6 traffic via
+		// their native LAN instead of the tunnel (security-critical).
 		if iface.InterfaceRole == "overlay_clients" {
 			if _, hasPR := ccdData["push_routes"]; !hasPR {
 				if len(iface.PushRoutes) > 0 {
 					ccdData["push_routes"] = strings.Join(iface.PushRoutes, ",")
 				} else {
-					ccdData["push_routes"] = "0.0.0.0/1,128.0.0.0/1"
+					pushRoutesDefault := "0.0.0.0/1,128.0.0.0/1"
+					if srvV6, ok := ccdData["server_ipv6"].(string); ok && srvV6 != "" {
+						pushRoutesDefault += ",::/1,8000::/1"
+					}
+					ccdData["push_routes"] = pushRoutesDefault
 				}
 			}
 		}
@@ -458,10 +465,16 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 		if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
 			ccdData["redirect_gateway"] = rgw
 		}
-		// For overlay_clients: always push redirect-gateway
+		// For overlay_clients: always push redirect-gateway. When the
+		// interface has IPv6, add the "ipv6" modifier so the client also
+		// installs a tunnel-default for IPv6 (prevents native-WiFi leak).
 		if iface.InterfaceRole == "overlay_clients" {
 			if _, hasRGW := ccdData["redirect_gateway"]; !hasRGW {
-				ccdData["redirect_gateway"] = "redirect-gateway def1 bypass-dhcp"
+				rgw := "redirect-gateway def1 bypass-dhcp"
+				if srvV6, ok := ccdData["server_ipv6"].(string); ok && srvV6 != "" {
+					rgw = "redirect-gateway def1 ipv6 bypass-dhcp"
+				}
+				ccdData["redirect_gateway"] = rgw
 			}
 		}
 		// Pass interface_role for MTU optimization (overlay_clients need reduced MTU)
@@ -665,12 +678,19 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			if pushRoutes != "" {
 				ccdData["push_routes"] = pushRoutes
 			}
-			// For overlay_clients: use interface push_routes if client has none
+			// For overlay_clients: use interface push_routes if client has none.
+			// Include IPv6 catch-all (::/1 + 8000::/1) when the interface has
+			// IPv6 configured — without it, dual-stack clients leak IPv6
+			// traffic via native LAN (security-critical).
 			if iface.InterfaceRole == "overlay_clients" && pushRoutes == "" {
 				if len(iface.PushRoutes) > 0 {
 					ccdData["push_routes"] = strings.Join(iface.PushRoutes, ",")
 				} else {
-					ccdData["push_routes"] = "0.0.0.0/1,128.0.0.0/1"
+					pushRoutesDefault := "0.0.0.0/1,128.0.0.0/1"
+					if srvV6, ok := ccdData["server_ipv6"].(string); ok && srvV6 != "" {
+						pushRoutesDefault += ",::/1,8000::/1"
+					}
+					ccdData["push_routes"] = pushRoutesDefault
 				}
 			}
 			// Always send iroutes (even if empty) so agent can clear them
@@ -684,10 +704,16 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 			if rgw := readRedirectGatewayFromConfig(iface.InterfaceName); rgw != "" {
 				ccdData["redirect_gateway"] = rgw
 			}
-			// For overlay_clients: always push redirect-gateway
+			// For overlay_clients: always push redirect-gateway. When the
+			// interface has IPv6, add the "ipv6" modifier so the client
+			// also installs a tunnel-default for IPv6 (no LAN leak).
 			if iface.InterfaceRole == "overlay_clients" {
 				if _, hasRGW := ccdData["redirect_gateway"]; !hasRGW {
-					ccdData["redirect_gateway"] = "redirect-gateway def1 bypass-dhcp"
+					rgw := "redirect-gateway def1 bypass-dhcp"
+					if srvV6, ok := ccdData["server_ipv6"].(string); ok && srvV6 != "" {
+						rgw = "redirect-gateway def1 ipv6 bypass-dhcp"
+					}
+					ccdData["redirect_gateway"] = rgw
 				}
 			}
 			// Pass interface_role for MTU optimization

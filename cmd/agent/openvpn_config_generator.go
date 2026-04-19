@@ -212,12 +212,13 @@ push "topology {{.Topology}}"{{end}}
 ifconfig-pool {{.PoolStart}} {{.PoolEnd}}{{else if .ServerNetwork}}server {{.ServerNetwork}}{{end}}
 {{if .GatewayIPv6}}ifconfig-ipv6 {{.GatewayIPv6}}/{{.GatewayIPv6Prefix}} {{.PeerIPv6}}
 ifconfig-ipv6-pool {{.PoolStartIPv6}}/{{.PoolPrefixIPv6}}
-# No catch-all IPv6 default route pushed: a push "route-ipv6 2000::/3" here
-# conflicts with per-client route-ipv6 net_gateway carve-outs on OpenVPN 2.5
-# (e.g. Synology DSM) -- the /3 wins when the client cannot resolve
-# net_gateway for IPv6 (common with SLAAC/RA link-local default). Clients
-# that need IPv6 through the tunnel should push specific prefixes via
-# push_routes, not rely on a global /3.{{end}}
+# IPv6 default routing: pushed per-client via ccd/push_routes as the
+# ::/1 + 8000::/1 pair (equivalent of def1 for IPv6). Not pushed server-
+# wide here because routing role (shielded/full-tunnel vs split) varies
+# by client. A global catch-all would clash with per-client carve-outs
+# anyway. route-ipv6 net_gateway is NOT supported by OpenVPN: IPv6 LAN
+# bypass must happen client-side (Privycs Desktop App post-connect
+# adds more-specific routes with the correct physical-interface scope).{{end}}
 {{end}}
 
 {{range .PushRoutes}}{{if containsColon .}}push "route-ipv6 {{.}}"

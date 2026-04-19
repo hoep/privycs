@@ -551,13 +551,27 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				continue
 			}
 			if strings.Contains(network, ":") {
-				// IPv6: use route-ipv6 with CIDR notation
-				ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s net_gateway\"\n", network))
-			} else {
-				// IPv4: convert CIDR to dotted netmask format
-				routeStr := cidrToOpenVPNRoute(network)
-				ccdConfig.WriteString(fmt.Sprintf("push \"route %s net_gateway\"\n", routeStr))
+				// IPv6 excluded networks CANNOT use `net_gateway` — OpenVPN
+				// (since 2.6+) rejects that keyword for route-ipv6 with
+				// "Options error: route-ipv6 parameter gateway 'net_gateway'
+				// must be a valid address". There is no equivalent keyword
+				// for IPv6 in OpenVPN, since the client's native IPv6 default
+				// gateway is typically a link-local (fe80::...) address
+				// that is interface-scoped and cannot be pushed from the
+				// server without knowing the client's interface index.
+				//
+				// Correct handling of IPv6 LAN split-tunnel must happen
+				// client-side (Privycs Desktop App adds a more-specific
+				// route via the physical interface after the tunnel is up).
+				// Here we skip with a warning so older stale configs don't
+				// crash newer OpenVPN clients.
+				logger.Warning("Skipping IPv6 excluded network %s for client %s: OpenVPN does not support net_gateway for route-ipv6; client-side post-connect routing required",
+					network, clientName)
+				continue
 			}
+			// IPv4: convert CIDR to dotted netmask format
+			routeStr := cidrToOpenVPNRoute(network)
+			ccdConfig.WriteString(fmt.Sprintf("push \"route %s net_gateway\"\n", routeStr))
 			addedCount++
 		}
 		logger.Info("Added %d excluded networks (net_gateway) to CCD for client %s", addedCount, clientName)
