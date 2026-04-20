@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.136 (2026-04-20) -- Current Release
+## v0.8.1.137 (2026-04-20) -- Current Release
+
+### IPv6 Bypass Networks Extended to OpenVPN and IPSec Shielded Clients
+
+Follow-up to v0.8.1.136, which fixed IPv6 bypass networks for WireGuard shielded clients. The same defect class was present on two more protocols: OpenVPN shielded clients (which flow through the unified overlay-client command) and strongSwan IPSec connections (which have a dedicated bypass command). Both handlers accepted an IPv6 source address key, but the gateway never populated it, so every IPv6 bypass network was silently dropped by the agent's family-mismatch guard in addBypassNetworkRule. This release closes both remaining paths and makes the v6 bypass feature uniform across all three VPN protocols.
+
+### OpenVPN Shielded Clients
+
+`cmd/gateway/websocket_openvpn_client_connected_handler.go` now fetches `c.assigned_ip_ipv6` alongside the existing interface, client and routing metadata when an OpenVPN client connects on a shielded interface. When the gateway subsequently fires the `update_overlay_client_bypass_networks` command, the stripped v6 address (CIDR suffix removed, caller expects a bare IP) is passed as `client_ipv6`. The agent-side handler `updateOverlayClientBypassNetworksCommand` already understood this field (it was added in v0.8.1.136 for WireGuard), so no agent change was required for OpenVPN — only the missing gateway wiring.
+
+### IPSec Connections
+
+Three independent edits, mirroring the v0.8.1.136 WireGuard fix end-to-end:
+
+- **Agent (cmd/agent/ipsec_overlay_client_routing.go):** `updateIPSecBypassNetworksCommand` now reads `client_virtual_ip_ipv6` from the command args. The network loop dispatches per family — IPv6 networks use the v6 VIP as the ip rule source, IPv4 networks use the v4 VIP. If no v6 VIP was supplied (dual-stack not configured on the connection), v6 networks are logged and skipped rather than silently family-mismatched. `removeBypassRulesForClient` is now also called for the v6 address so stale rules are cleaned up on re-sync.
+
+- **Gateway (cmd/gateway/ipsec_overlay_client_routing_api.go):** Two DB queries (`HandleAssignIPSecConnectionRouting` and `syncIPSecBypassNetworksToAgent`) were extended to select `virtual_ip_ipv6` alongside the existing `virtual_ip` column. The `sendIPSecBypassNetworksToAgent` function gained a `clientIPv6` parameter and emits `client_virtual_ip_ipv6` in the outbound command. The helper strips the CIDR suffix so the address arrives in the same bare-IP form the agent expects for the v4 counterpart.
+
+- **Gateway call sites (cmd/gateway/websocket_ipsec_client_connected_handler.go + cmd/gateway/overlay_client_routing_api.go):** Four existing call sites were updated to pass the client's v6 VIP. The three call sites inside `setupIPSecRoutingViaWireGuardExit`, `setupIPSecRoutingViaIPSecExit` and `setupIPSecRoutingViaOpenVPNExit` already had `clientVirtualIPv6` available as a function parameter — they now forward it through to the bypass sender. The IPSec branch of `triggerClientBypassNetworkUpdate` was extended with a new column scan on `ipsec_connections.virtual_ip_ipv6` and passes the stripped result through.
+
+### Unified Behavior Across All Three Protocols
+
+After this release the bypass-network semantics are identical for WireGuard, OpenVPN and IPSec shielded clients:
+
+1. Gateway reads both v4 and v6 client addresses from the database when a shielded client connects or when bypass-network configuration is updated in the frontend.
+2. Gateway sends the update command to the agent with both addresses in protocol-appropriate fields (`peer_allowed_ip` plus allowed_ips-derived v6 for WireGuard, `client_ip` + `client_ipv6` for OpenVPN, `client_virtual_ip` + `client_virtual_ip_ipv6` for IPSec).
+3. Agent extracts both families from the command, walks the configured networks, and installs each ip rule with the matching-family source. IPv4 networks continue to use the v4 source (unchanged behaviour), IPv6 networks now correctly use the v6 source.
+4. `addBypassNetworkRule` calls `ensureBypassRouteIPv6` (added in v0.8.1.136) which installs a destination-specific route in table 50 via the server's dynamically resolved IPv6 default gateway.
+
+### Verification and Rollout
+
+The v0.8.1.136 WireGuard fix was already verified end-to-end in production with a live shielded peer: kernel route-lookup before the fix resolved to the overlay exit table; after the fix the same lookup resolved to table 50 via eth0, MASQUERADE counters on POSTROUTING incremented, and ICMPv6 echo reached the target. The OpenVPN and IPSec extensions in this release use identical code paths and are activated automatically on the next client reconnect — no database backfill, no manual intervention needed. IPv4 bypass continues to work unchanged.
+
+### Reverted: Client-Side Bypass Comments in .ovpn
+
+A parallel approach that embedded `# PRIVYCS-BYPASS: <cidr>` comments into generated OpenVPN client configs (meant to be parsed by downloader-side Privycs apps so they could install local LAN-bypass routes) was explored in an earlier local change. It has been reverted in this release because the server-side fix obsoletes it: the gateway now routes bypass destinations via its own public interface with proper MASQUERADE, which works transparently for every client type including mobile native VPN apps that can't parse custom comment directives.
+
+---
+
+## v0.8.1.136 (2026-04-20)
 
 ### IPv6 Bypass Networks for Shielded Overlay Clients
 

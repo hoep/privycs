@@ -1202,13 +1202,15 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 	var agentID, interfaceName, clientAllowedIPs string
 
 	if clientType == ClientTypeIPSec {
-		// Get IPSec connection details - use virtual_ip as clientAllowedIPs
+		// Get IPSec connection details - use virtual_ip as clientAllowedIPs,
+		// and virtual_ip_ipv6 so IPv6 bypass rules get the correct source.
+		var clientIPv6Raw sql.NullString
 		err := db.QueryRowContext(ctx, `
-			SELECT ii.agent_id, ii.interface_name, COALESCE(ic.virtual_ip, '')
+			SELECT ii.agent_id, ii.interface_name, COALESCE(ic.virtual_ip, ''), ic.virtual_ip_ipv6
 			FROM ipsec_connections ic
 			JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 			WHERE ic.id = $1
-		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs)
+		`, clientID).Scan(&agentID, &interfaceName, &clientAllowedIPs, &clientIPv6Raw)
 
 		if err != nil {
 			logger.Error("Failed to get IPSec connection details for bypass update: %v", err)
@@ -1217,7 +1219,14 @@ func (g *Gateway) triggerPeerBypassNetworkUpdate(ctx context.Context, clientID i
 
 		// For IPSec, use the dedicated IPSec bypass sync instead
 		if clientAllowedIPs != "" {
-			g.sendIPSecBypassNetworksToAgent(ctx, clientID, clientAllowedIPs, agentID)
+			clientV6 := ""
+			if clientIPv6Raw.Valid {
+				clientV6 = clientIPv6Raw.String
+				if idx := strings.Index(clientV6, "/"); idx != -1 {
+					clientV6 = clientV6[:idx]
+				}
+			}
+			g.sendIPSecBypassNetworksToAgent(ctx, clientID, clientAllowedIPs, clientV6, agentID)
 		}
 		return
 	} else if clientType == ClientTypeOpenVPN {

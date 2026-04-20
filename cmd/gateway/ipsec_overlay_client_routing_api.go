@@ -84,16 +84,19 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 
 	ctx := r.Context()
 
-	// Step 1: Get connection details (virtual_ip, interface, agent)
-	var virtualIP sql.NullString
+	// Step 1: Get connection details (virtual_ip, virtual_ip_ipv6, interface, agent).
+	// virtual_ip_ipv6 is required so IPv6 bypass rules match the client's
+	// dual-stack VIP — sending only IPv4 would cause the agent to silently
+	// drop all v6 bypass networks (family mismatch in ip rule).
+	var virtualIP, virtualIPv6 sql.NullString
 	var interfaceName, agentID string
 	var interfaceRole string
 	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.virtual_ip, ii.interface_name, ii.agent_id, ii.interface_role
+		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name, ii.agent_id, ii.interface_role
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ic.id = $1
-	`, connectionID).Scan(&virtualIP, &interfaceName, &agentID, &interfaceRole)
+	`, connectionID).Scan(&virtualIP, &virtualIPv6, &interfaceName, &agentID, &interfaceRole)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
@@ -200,6 +203,16 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 		}
 	}
 
+	// Strip CIDR from v6 VIP too. Empty string is fine — agent will
+	// simply skip v6 bypass networks when no v6 VIP is present.
+	clientIPv6 := ""
+	if virtualIPv6.Valid {
+		clientIPv6 = virtualIPv6.String
+		if slashIdx := findSlash(clientIPv6); slashIdx != -1 {
+			clientIPv6 = clientIPv6[:slashIdx]
+		}
+	}
+
 	cmd := map[string]interface{}{
 		"command": "setup_ipsec_overlay_client_routing",
 		"args": map[string]interface{}{
@@ -215,7 +228,7 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 	logger.Info("IPSec routing assigned: connection %d -> exit %s (namespace: %s)", connectionID, exitName, nsName)
 
 	// Step 6: Send bypass networks if any exist
-	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, agentID)
+	g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, clientIPv6, agentID)
 
 	g.respondJSON(w, map[string]interface{}{
 		"success":        true,
@@ -505,7 +518,7 @@ func (g *Gateway) HandleDeleteIPSecBypassNetwork(w http.ResponseWriter, r *http.
 // ============================================================================
 
 // sendIPSecBypassNetworksToAgent sends current bypass and excluded networks for a connection to the agent.
-func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connectionID int, clientIP string, agentID string) {
+func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connectionID int, clientIP string, clientIPv6 string, agentID string) {
 	bypassNetworks, err := g.getIPSecNetworksByType(ctx, connectionID, "bypass")
 	if err != nil {
 		bypassNetworks = []string{}
@@ -519,18 +532,23 @@ func (g *Gateway) sendIPSecBypassNetworksToAgent(ctx context.Context, connection
 		return
 	}
 
+	// clientIPv6 is passed so the agent can install bypass rules for
+	// IPv6 destinations with a matching v6 source. Without it the agent
+	// would silently drop any v6 networks because ip rule requires the
+	// source and destination families to match.
 	cmd := map[string]interface{}{
 		"command": "update_ipsec_bypass_networks",
 		"args": map[string]interface{}{
-			"connection_id":     connectionID,
-			"client_virtual_ip": clientIP,
-			"networks":          bypassNetworks,
-			"excluded_networks": excludedNetworks,
+			"connection_id":          connectionID,
+			"client_virtual_ip":      clientIP,
+			"client_virtual_ip_ipv6": clientIPv6,
+			"networks":               bypassNetworks,
+			"excluded_networks":      excludedNetworks,
 		},
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
-	logger.Info("Sent IPSec networks for connection %d: %d bypass, %d excluded", connectionID, len(bypassNetworks), len(excludedNetworks))
+	logger.Info("Sent IPSec networks for connection %d: %d bypass, %d excluded (v4=%s, v6=%s)", connectionID, len(bypassNetworks), len(excludedNetworks), clientIP, clientIPv6)
 }
 
 // getIPSecNetworksByType returns enabled networks of a specific type for a connection.
@@ -558,28 +576,37 @@ func (g *Gateway) getIPSecNetworksByType(ctx context.Context, connectionID int, 
 
 // syncIPSecBypassNetworksToAgent fetches connection info and syncs bypass networks.
 func (g *Gateway) syncIPSecBypassNetworksToAgent(ctx context.Context, connectionID int) {
-	var virtualIP sql.NullString
+	var virtualIP, virtualIPv6 sql.NullString
 	var agentID string
 	var interfaceID int
 	err := g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.virtual_ip, ii.agent_id, ic.interface_id
+		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id, ic.interface_id
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ic.id = $1
-	`, connectionID).Scan(&virtualIP, &agentID, &interfaceID)
+	`, connectionID).Scan(&virtualIP, &virtualIPv6, &agentID, &interfaceID)
 
 	if err != nil {
 		logger.Warning("Failed to get connection info for bypass sync: %v", err)
 		return
 	}
 
-	// Send bypass networks to agent for server-side routing (existing behavior)
+	// Send bypass networks to agent for server-side routing (existing behavior).
+	// Pass both v4 and v6 VIPs so the agent can install rules in the
+	// correct family for each configured bypass network.
 	if virtualIP.Valid && virtualIP.String != "" {
 		clientIP := virtualIP.String
 		if slashIdx := findSlash(clientIP); slashIdx != -1 {
 			clientIP = clientIP[:slashIdx]
 		}
-		g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, agentID)
+		clientIPv6 := ""
+		if virtualIPv6.Valid {
+			clientIPv6 = virtualIPv6.String
+			if slashIdx := findSlash(clientIPv6); slashIdx != -1 {
+				clientIPv6 = clientIPv6[:slashIdx]
+			}
+		}
+		g.sendIPSecBypassNetworksToAgent(ctx, connectionID, clientIP, clientIPv6, agentID)
 	}
 
 	// Trigger swanctl config regeneration with updated TS overrides.

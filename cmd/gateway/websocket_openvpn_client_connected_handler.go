@@ -69,12 +69,15 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	logger.Debug("[OpenVPN] Extracted IP from real_address: '%s' -> '%s'", realAddress, realAddressForDB)
 
-	// 1. Get client and interface details from database
+	// 1. Get client and interface details from database. assigned_ip_ipv6
+	// is needed so we can emit IPv6 bypass rules later (rules must match
+	// the tunnel-assigned source address, not the client's WiFi SLAAC).
 	var clientID, interfaceID int
 	var interfaceRole string
 	var overlayProviderID sql.NullInt64
 	var overlayProviderVPNType sql.NullString
 	var overlayRoutingPolicy string
+	var clientAssignedIPv6 sql.NullString
 
 	err := db.QueryRowContext(ctx, `
 		SELECT
@@ -83,13 +86,15 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 			i.interface_role,
 			i.overlay_provider_interface_id,
 			i.overlay_provider_vpn_type,
-			COALESCE(i.overlay_routing_policy, 'lowest_latency')
+			COALESCE(i.overlay_routing_policy, 'lowest_latency'),
+			c.assigned_ip_ipv6::text
 		FROM openvpn_clients c
 		JOIN openvpn_interfaces i ON c.interface_id = i.id
 		WHERE i.interface_name = $1 AND i.agent_id = $2 AND c.certificate_cn = $3
 	`, interfaceName, agentID, commonName).Scan(
 		&clientID, &interfaceID, &interfaceRole,
 		&overlayProviderID, &overlayProviderVPNType, &overlayRoutingPolicy,
+		&clientAssignedIPv6,
 	)
 
 	if err != nil {
@@ -229,6 +234,15 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 
 	bypassNetworks := g.getOpenVPNClientBypassNetworks(bypassCtx, clientID, interfaceID)
 	if len(bypassNetworks) > 0 {
+		// Strip CIDR suffix from assigned_ip_ipv6 if present; addBypassNetworkRule
+		// will re-append /128 itself.
+		clientIPv6 := ""
+		if clientAssignedIPv6.Valid {
+			clientIPv6 = clientAssignedIPv6.String
+			if idx := strings.Index(clientIPv6, "/"); idx != -1 {
+				clientIPv6 = clientIPv6[:idx]
+			}
+		}
 		bypassCmd := map[string]interface{}{
 			"command": "update_overlay_client_bypass_networks",
 			"args": map[string]interface{}{
@@ -236,6 +250,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 				"client_protocol": "openvpn",
 				"interface_name":  interfaceName,
 				"client_ip":       virtualAddress,
+				"client_ipv6":     clientIPv6,
 				"networks":        bypassNetworks,
 			},
 		}

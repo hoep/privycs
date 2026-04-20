@@ -361,13 +361,21 @@ func (w *WebSocketAgent) removeIPRulesForTable(tableNum int) {
 //
 // Required args:
 //   - connection_id (float64): IPSec connection ID
-//   - client_virtual_ip (string): Client VIP for ip rule matching
+//   - client_virtual_ip (string): Client VIP for ip rule matching (IPv4)
 //   - networks ([]string): CIDR networks to bypass VPN
+//
+// Optional args:
+//   - client_virtual_ip_ipv6 (string): Client IPv6 VIP. Required so that
+//     IPv6 bypass networks can match an ip rule source of the correct
+//     family — a v4 source + v6 destination is silently dropped by
+//     addBypassNetworkRule (same bug class that was fixed for WireGuard
+//     and OpenVPN shielded clients in v0.8.1.136).
 func (w *WebSocketAgent) updateIPSecBypassNetworksCommand(args map[string]interface{}) *CommandResult {
 	startTime := time.Now()
 
 	connectionID, _ := args["connection_id"].(float64)
 	clientVirtualIP, _ := args["client_virtual_ip"].(string)
+	clientVirtualIPv6, _ := args["client_virtual_ip_ipv6"].(string)
 
 	// Parse networks array
 	networksRaw, _ := args["networks"].([]interface{})
@@ -388,12 +396,17 @@ func (w *WebSocketAgent) updateIPSecBypassNetworksCommand(args map[string]interf
 	connectionIDInt := int(connectionID)
 	tableNum := ipsecOverlayClientTableBase + connectionIDInt
 
-	logger.Info("Updating IPSec bypass networks: connection=%d, ip=%s, networks=%d",
-		connectionIDInt, clientVirtualIP, len(networks))
+	logger.Info("Updating IPSec bypass networks: connection=%d, ip=%s, ipv6=%s, networks=%d",
+		connectionIDInt, clientVirtualIP, clientVirtualIPv6, len(networks))
 
-	// Remove existing bypass rules for this client
+	// Remove existing bypass rules for this client (both families)
 	if err := w.removeBypassRulesForClient(clientVirtualIP); err != nil {
 		logger.Warning("Failed to remove existing bypass rules for %s: %v", clientVirtualIP, err)
+	}
+	if clientVirtualIPv6 != "" {
+		if err := w.removeBypassRulesForClient(clientVirtualIPv6); err != nil {
+			logger.Warning("Failed to remove existing IPv6 bypass rules for %s: %v", clientVirtualIPv6, err)
+		}
 	}
 
 	// Ensure bypass routing table exists
@@ -401,11 +414,20 @@ func (w *WebSocketAgent) updateIPSecBypassNetworksCommand(args map[string]interf
 		logger.Warning("Failed to ensure bypass routing table: %v", err)
 	}
 
-	// Add bypass rules for each network
+	// Add bypass rules for each network, dispatching IPv6 networks through
+	// the v6 source and IPv4 networks through the v4 source.
 	addedNetworks := []string{}
 	failedNetworks := []string{}
 	for _, network := range networks {
-		if err := w.addBypassNetworkRule(clientVirtualIP, network, tableNum); err != nil {
+		srcIP := clientVirtualIP
+		if strings.Contains(network, ":") {
+			if clientVirtualIPv6 == "" {
+				logger.Debug("Skipping IPv6 bypass network %s: connection has no IPv6 VIP", network)
+				continue
+			}
+			srcIP = clientVirtualIPv6
+		}
+		if err := w.addBypassNetworkRule(srcIP, network, tableNum); err != nil {
 			logger.Warning("Failed to add IPSec bypass rule for %s: %v", network, err)
 			failedNetworks = append(failedNetworks, network)
 		} else {
