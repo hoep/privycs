@@ -1104,16 +1104,37 @@ func (w *WebSocketAgent) updatePeerBypassNetworksCommand(args map[string]interfa
 		}
 	}
 
-	// Remove existing bypass rules for this client
+	// Also pull the client's IPv6 address from allowed_ips so IPv6
+	// bypass networks can be installed with a v6 source (mandatory
+	// because ip rule requires matching family between source and
+	// destination — mismatched v4 source + v6 network is silently
+	// dropped by addBypassNetworkRule).
+	clientIPv6 := extractClientIPv6(peerAllowedIP)
+
+	// Remove existing bypass rules for this client (both families)
 	if err := w.removeBypassRulesForClient(clientIP); err != nil {
 		logger.Warning("Failed to remove existing bypass rules: %v", err)
 	}
+	if clientIPv6 != "" {
+		if err := w.removeBypassRulesForClient(clientIPv6); err != nil {
+			logger.Warning("Failed to remove existing IPv6 bypass rules: %v", err)
+		}
+	}
 
-	// Add bypass rules for each network
+	// Add bypass rules for each network, routing v6 networks through
+	// the v6 source and v4 networks through the v4 source.
 	tableNum := overlayClientTableBase + peerIDInt
 	addedNetworks := []string{}
 	for _, network := range networks {
-		if err := w.addBypassNetworkRule(clientIP, network, tableNum); err != nil {
+		srcIP := clientIP
+		if strings.Contains(network, ":") {
+			if clientIPv6 == "" {
+				logger.Debug("Skipping IPv6 bypass network %s: peer has no IPv6 address", network)
+				continue
+			}
+			srcIP = clientIPv6
+		}
+		if err := w.addBypassNetworkRule(srcIP, network, tableNum); err != nil {
 			logger.Warning("Failed to add bypass rule for %s: %v", network, err)
 		} else {
 			addedNetworks = append(addedNetworks, network)
@@ -1147,6 +1168,7 @@ func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[strin
 	clientProtocol, _ := args["client_protocol"].(string)
 	interfaceName, _ := args["interface_name"].(string)
 	clientIP, _ := args["client_ip"].(string)
+	clientIPv6, _ := args["client_ipv6"].(string)
 
 	// Parse networks array
 	networksRaw, _ := args["networks"].([]interface{})
@@ -1167,12 +1189,17 @@ func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[strin
 
 	clientIDInt := int(clientID)
 
-	logger.Info("Updating overlay client bypass networks: client=%d, protocol=%s, interface=%s, ip=%s, networks=%d",
-		clientIDInt, clientProtocol, interfaceName, clientIP, len(networks))
+	logger.Info("Updating overlay client bypass networks: client=%d, protocol=%s, interface=%s, ip=%s, ipv6=%s, networks=%d",
+		clientIDInt, clientProtocol, interfaceName, clientIP, clientIPv6, len(networks))
 
-	// Remove existing bypass rules for this client
+	// Remove existing bypass rules for this client (both families).
 	if err := w.removeBypassRulesForClient(clientIP); err != nil {
 		logger.Warning("Failed to remove existing bypass rules for client %s: %v", clientIP, err)
+	}
+	if clientIPv6 != "" {
+		if err := w.removeBypassRulesForClient(clientIPv6); err != nil {
+			logger.Warning("Failed to remove existing IPv6 bypass rules for client %s: %v", clientIPv6, err)
+		}
 	}
 
 	// Calculate table number based on protocol and client ID
@@ -1186,11 +1213,22 @@ func (w *WebSocketAgent) updateOverlayClientBypassNetworksCommand(args map[strin
 		tableNum = overlayClientTableBase + clientIDInt
 	}
 
-	// Add bypass rules for each network
+	// Add bypass rules for each network, selecting the correct client-IP
+	// family for the destination. Skip IPv6 networks if no client_ipv6
+	// was supplied (gateway hasn't populated it, or client is IPv4-only).
 	addedNetworks := []string{}
 	failedNetworks := []string{}
 	for _, network := range networks {
-		if err := w.addBypassNetworkRule(clientIP, network, tableNum); err != nil {
+		isNetV6 := strings.Contains(network, ":")
+		srcIP := clientIP
+		if isNetV6 {
+			if clientIPv6 == "" {
+				logger.Debug("Skipping IPv6 bypass network %s: no client_ipv6 supplied", network)
+				continue
+			}
+			srcIP = clientIPv6
+		}
+		if err := w.addBypassNetworkRule(srcIP, network, tableNum); err != nil {
 			logger.Warning("Failed to add bypass rule for %s: %v", network, err)
 			failedNetworks = append(failedNetworks, network)
 		} else {
@@ -1233,6 +1271,38 @@ func extractClientIP(allowedIPs string) string {
 		}
 		// Validate it's a reasonable IP
 		if strings.Count(ip, ".") == 3 {
+			return ip
+		}
+	}
+	return ""
+}
+
+// extractClientIPv6 extracts the first non-link-local IPv6 address from
+// allowed_ips string (e.g. "10.100.113.4/32,fd43:43:45::4/128" -> "fd43:43:45::4").
+// Returns empty string if no IPv6 address is present. Required so that
+// IPv6 bypass rules can use the client's v6 source — an IPv4 source would
+// make the ip rule a family mismatch and addBypassNetworkRule() would
+// silently drop the v6 network (seen on wgShield1 shielded peers whose
+// DB has v6 bypass nets configured but no v6 ip rules appeared at runtime).
+func extractClientIPv6(allowedIPs string) string {
+	if allowedIPs == "" {
+		return ""
+	}
+	for _, ip := range strings.Split(allowedIPs, ",") {
+		ip = strings.TrimSpace(ip)
+		if !strings.Contains(ip, ":") {
+			continue
+		}
+		// Remove CIDR notation
+		if idx := strings.Index(ip, "/"); idx != -1 {
+			ip = ip[:idx]
+		}
+		// Skip link-local addresses — they're not valid bypass sources
+		if strings.HasPrefix(strings.ToLower(ip), "fe80:") {
+			continue
+		}
+		// Sanity check: must parse as IP
+		if parsed := net.ParseIP(ip); parsed != nil && parsed.To4() == nil {
 			return ip
 		}
 	}
@@ -1593,18 +1663,46 @@ func (w *WebSocketAgent) ensureBypassRoutingTable() error {
 //
 // Solution: Periodically sync routes from routing interfaces to table 50.
 func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
+	// Sync BOTH IPv4 and IPv6 wgRouter* routes to the bypass table.
+	// Without the IPv6 branch, traffic from a client (with a tunnel-IPv6
+	// source) destined to an IPv6 LAN prefix reachable via wgRouter1
+	// would hit the bypass-rule -> table 50 -> no IPv6 route in table 50
+	// -> fall through to main (which also has no specific route because
+	// the remote WG peer's AllowedIPs might not include it) -> default
+	// eth0 -> internet -> Fritz!Box drops external. By pulling IPv6
+	// wgRouter* routes from the main table into table 50 we mirror the
+	// IPv4 pattern and the rule-based routing works the same way.
+	w.syncRoutingInterfaceRoutesFamily("4")
+	w.syncRoutingInterfaceRoutesFamily("6")
+}
+
+// syncRoutingInterfaceRoutesFamily copies every route that traverses a
+// wgRouter* interface from the main table into the bypass table for
+// the given family ("4" or "6"). Extracted from the old all-in-one
+// function so the IPv4/IPv6 paths don't duplicate logic.
+func (w *WebSocketAgent) syncRoutingInterfaceRoutesFamily(family string) {
 	bypassTable := strconv.Itoa(bypassRoutingTable)
 
 	// Get all routes from main table that go through wgRouter interfaces
-	mainRoutesCmd := execCommand("ip", "route", "show", "table", "main")
+	var mainRoutesCmd *exec.Cmd
+	if family == "6" {
+		mainRoutesCmd = execCommand("ip", "-6", "route", "show", "table", "main")
+	} else {
+		mainRoutesCmd = execCommand("ip", "route", "show", "table", "main")
+	}
 	mainOutput, err := mainRoutesCmd.Output()
 	if err != nil {
-		logger.Warning("Failed to get main routing table for sync: %v", err)
+		logger.Warning("Failed to get main routing table (v%s) for sync: %v", family, err)
 		return
 	}
 
 	// Get existing routes in bypass table to avoid duplicates
-	bypassRoutesCmd := execCommand("ip", "route", "show", "table", bypassTable)
+	var bypassRoutesCmd *exec.Cmd
+	if family == "6" {
+		bypassRoutesCmd = execCommand("ip", "-6", "route", "show", "table", bypassTable)
+	} else {
+		bypassRoutesCmd = execCommand("ip", "route", "show", "table", bypassTable)
+	}
 	bypassOutput, _ := bypassRoutesCmd.Output()
 	existingRoutes := make(map[string]bool)
 	for _, line := range strings.Split(string(bypassOutput), "\n") {
@@ -1648,8 +1746,13 @@ func (w *WebSocketAgent) syncRoutingInterfaceRoutesToBypassTable() {
 			continue
 		}
 
-		// Add this route to bypass table
-		addRouteCmd := execCommand("ip", "route", "add", "table", bypassTable) // #nosec G204
+		// Add this route to bypass table (respecting family).
+		var addRouteCmd *exec.Cmd
+		if family == "6" {
+			addRouteCmd = execCommand("ip", "-6", "route", "add", "table", bypassTable) // #nosec G204
+		} else {
+			addRouteCmd = execCommand("ip", "route", "add", "table", bypassTable) // #nosec G204
+		}
 		addRouteCmd.Args = append(addRouteCmd.Args, parts...)
 		if output, err := addRouteCmd.CombinedOutput(); err != nil {
 			// Ignore "File exists" errors
@@ -1757,13 +1860,119 @@ func (w *WebSocketAgent) addBypassNetworkRule(clientIP, network string, clientTa
 		// Check if rule already exists
 		if strings.Contains(string(output), "File exists") {
 			logger.Debug("Bypass rule already exists: from %s to %s", clientIP, network)
-			return nil
+		} else {
+			return fmt.Errorf("ip rule add bypass failed: %w (%s)", err, string(output))
 		}
-		return fmt.Errorf("ip rule add bypass failed: %w (%s)", err, string(output))
+	} else {
+		logger.Debug("Added bypass rule: from %s to %s lookup table %s priority %s (ipv6=%v)", clientIP, network, bypassTable, priority, isNetworkIPv6)
 	}
 
-	logger.Debug("Added bypass rule: from %s to %s lookup table %s priority %s (ipv6=%v)", clientIP, network, bypassTable, priority, isNetworkIPv6)
+	// For IPv6 bypass destinations: Table 50 must contain a matching route,
+	// otherwise the kernel's rule-list fallthrough lands on the next per-client
+	// rule (priority 1000 "from <clientV6> lookup xproto_client_*" /
+	// overlay_client_*) and the packet is wrongly sent through the overlay
+	// exit instead of being bypassed via eth0. IPv4 bypass works today because
+	// ensureBypassRoutingTable() copies local main-table routes into table 50;
+	// IPv6 has no equivalent copy for public destinations. Add the destination
+	// explicitly here, resolved to the current default IPv6 gateway.
+	// Protocol/interface agnostic - applies to WG (shielded + non-shielded),
+	// OpenVPN (tun*) and IPSec (xfrm) bypass rules alike.
+	if isNetworkIPv6 {
+		if err := ensureBypassRouteIPv6(network); err != nil {
+			logger.Warning("Bypass route for %s in table %s not installed: %v (rule kept, route may be missing)", network, bypassTable, err)
+		}
+	}
+
 	return nil
+}
+
+// ensureBypassRouteIPv6 installs a route for the given IPv6 destination
+// network into the bypass routing table via the system's default IPv6
+// gateway. Idempotent: returns nil if the route already exists.
+//
+// Why this exists:
+//   - addBypassNetworkRule() sets up "from <clientV6>/128 to <network>
+//     lookup 50 priority 500"
+//   - Table 50 (bypass) contains only local / wgRouter* routes — no IPv6
+//     default and no entries for public v6 destinations
+//   - If the destination isn't in table 50, the kernel's rule-list walker
+//     moves to the NEXT rule for that source, which for shielded clients
+//     is priority 1000 "from <clientV6> lookup overlay_client_*/xproto_*"
+//   - That per-client table has a v6 default via the overlay exit, so the
+//     packet is wrongly routed through the exit namespace instead of
+//     bypassed directly via eth0
+//
+// Adding a destination-specific route into table 50 ensures the lookup
+// succeeds, letting the existing ip6tables MASQUERADE POSTROUTING rules
+// on eth0 source-NAT the packet out the server's public v6.
+//
+// Non-breaking: the function only adds routes that don't exist; it never
+// removes or modifies routes. IPv4 bypass behavior is untouched.
+func ensureBypassRouteIPv6(network string) error {
+	bypassTable := strconv.Itoa(bypassRoutingTable)
+
+	// Skip if route already present in table 50 for this exact destination.
+	checkCmd := execCommand("ip", "-6", "route", "show", network, "table", bypassTable) // #nosec G204
+	if out, err := checkCmd.Output(); err == nil && len(strings.TrimSpace(string(out))) > 0 {
+		logger.Debug("Bypass IPv6 route for %s already present in table %s", network, bypassTable)
+		return nil
+	}
+
+	// Resolve the system's IPv6 default gateway dynamically.
+	// No hardcoded values — must work regardless of hosting provider.
+	gateway, outDev, err := getDefaultIPv6Gateway()
+	if err != nil {
+		return fmt.Errorf("default IPv6 gateway unresolved: %w", err)
+	}
+	if gateway == "" || outDev == "" {
+		return fmt.Errorf("default IPv6 gateway empty (gw=%q, dev=%q)", gateway, outDev)
+	}
+
+	addCmd := execCommand("ip", "-6", "route", "add", network,
+		"via", gateway, "dev", outDev, "table", bypassTable) // #nosec G204
+	if output, err := addCmd.CombinedOutput(); err != nil {
+		if strings.Contains(string(output), "File exists") {
+			return nil
+		}
+		return fmt.Errorf("ip -6 route add %s via %s dev %s table %s failed: %w (%s)",
+			network, gateway, outDev, bypassTable, err, strings.TrimSpace(string(output)))
+	}
+
+	logger.Info("Added IPv6 bypass route: %s via %s dev %s table %s", network, gateway, outDev, bypassTable)
+	return nil
+}
+
+// getDefaultIPv6Gateway parses `ip -6 route show default` and returns the
+// gateway IP and outbound device of the first (lowest-metric) default
+// route. Returns error if no default route is configured.
+func getDefaultIPv6Gateway() (gateway string, outDev string, err error) {
+	cmd := execCommand("ip", "-6", "route", "show", "default") // #nosec G204
+	output, err := cmd.Output()
+	if err != nil {
+		return "", "", fmt.Errorf("ip -6 route show default failed: %w", err)
+	}
+
+	// Example output: "default via 2001:db8:a:1c61::2 dev eth0 metric 1024 pref medium"
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "default") {
+			continue
+		}
+		fields := strings.Fields(line)
+		for i := 0; i < len(fields)-1; i++ {
+			switch fields[i] {
+			case "via":
+				gateway = fields[i+1]
+			case "dev":
+				outDev = fields[i+1]
+			}
+		}
+		if gateway != "" && outDev != "" {
+			return gateway, outDev, nil
+		}
+	}
+
+	return "", "", fmt.Errorf("no IPv6 default route found")
 }
 
 // ============================================================================

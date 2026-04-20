@@ -4,7 +4,31 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.134 (2026-04-19) -- Current Release
+## v0.8.1.136 (2026-04-20) -- Current Release
+
+### IPv6 Bypass Networks for Shielded Overlay Clients
+
+Bypass networks (split-tunnel destinations that skip the overlay exit and go directly via the server's eth0) were only honoured for IPv4 on shielded WireGuard and OpenVPN clients. IPv6 destinations configured as bypass via the frontend silently went through the overlay exit instead of the server's public IPv6, which either produced a timeout (overlay exit without native IPv6 connectivity) or routed from a third-party egress IP that did not match the destination's access list. Three independent defects had to be fixed to close the path end-to-end:
+
+- **Gateway sent only the IPv4 peer address in the bypass command.** `cmd/gateway/overlay_client_routing_api.go` resolved the peer's interface IP via `COALESCE(cp.wg_interface_ip, cp.allowed_ips)`, which preferred the single-family `wg_interface_ip` column (populated with the v4 address on shielded peers) and therefore never included the v6 VIP when both families were available. The query was split into two columns: `wg_interface_ip` is still used for the single-IP routing-setup command to preserve existing v4 behaviour, and the full `allowed_ips` string (carrying both v4 and v6 host addresses) is now passed separately to the bypass command. A new local `bypassPeerAllowedIP` fallback keeps the legacy behaviour when `allowed_ips` is NULL.
+- **Agent dropped every IPv6 bypass network.** `updatePeerBypassNetworksCommand` in `cmd/agent/websocket_agent_overlay_client_routing.go` extracted only the first IPv4 address from `peer_allowed_ip` via `extractClientIP`. Every configured v6 bypass network was then fed to `addBypassNetworkRule` with an IPv4 source; the function's `isNetworkIPv6 != isClientIPv6` guard is correct (an ip rule cannot mix families) and silently returned, so the v6 rule never materialised. Added a second extractor `extractClientIPv6` that walks the comma-separated `allowed_ips`, skips link-local prefixes, and parses each candidate with `net.ParseIP`. The handler now dispatches v6 networks through the v6 source and v4 networks through the v4 source. If the peer has no v6 address (v4-only client), v6 networks are logged and skipped rather than attempted and silently dropped. `removeBypassRulesForClient` is now also called for the v6 address so stale v6 rules are cleaned up during a bypass-networks update.
+- **Bypass routing table had no v6 routes for public destinations.** Even with the rule in place, the policy-routing walker dropped into `overlay_client_<peerID>` (priority 1000, source-only match, v6 default via exit namespace) whenever the bypass table lookup returned `no route`. Table 50 was populated for IPv4 from local main-table entries by `ensureBypassRoutingTable`, but had no equivalent initialisation for public v6 destinations and consequently no matching route. Added `ensureBypassRouteIPv6` and `getDefaultIPv6Gateway` in the same agent file: after every successful v6 rule installation the helper installs a destination-specific route in table 50 via the system's current IPv6 default gateway, dynamically resolved from `ip -6 route show default` so no host or provider-specific values are hardcoded. The helper is idempotent (returns early if the destination is already in the table, ignores `File exists` from the add), failure is non-fatal (the rule is kept, a warning is logged), and IPv4 bypass behaviour is untouched because all new logic sits behind `if isNetworkIPv6`.
+
+### Coverage and Compatibility
+
+The fix is protocol-agnostic: every handler that installs bypass rules — the WireGuard overlay-client command, the WireGuard round-robin rotation path, the OpenVPN overlay-client command, the IPSec bypass command, and the Shield-provider link command — funnels through `addBypassNetworkRule`, so shielded and non-shielded WireGuard clients, OpenVPN clients (including tun0/tun1 exits) and strongSwan IPSec clients all benefit from the same fix. MASQUERADE, FORWARD ACCEPT and PRIVYCS-ACCESS chain entries were already correct in the install-time setup; the previous failure mode was never an iptables / ip6tables issue but a routing / rule-extraction issue.
+
+### Verification
+
+End-to-end traffic was verified on a shielded WireGuard client with a configured v6 bypass network. Before the fix, `ip -6 route get <dst> from <clientV6> iif wgShield1` resolved to the overlay exit table. After the fix (and after the peer reconnected, which triggers the gateway sync), the same lookup resolved to `table 50 dev eth0 via <default-v6-gw>`, MASQUERADE on `POSTROUTING` incremented on eth0, and ICMPv6 echo to the target returned successfully. Non-bypass v6 destinations continue to resolve to the overlay-client table, confirming that the change is additive and does not affect overlay routing.
+
+### Operational Notes
+
+No manual intervention required on an already-running system: the gateway re-issues `update_peer_bypass_networks` on every peer reconnect, and the agent's startup / reconnect sequence installs rules and table-50 routes from scratch. Table 50 v6 routes are not persisted across kernel reboots by design — they are re-created on the next bypass-rule installation. IPv4 bypass continues to work unchanged; peers that were already using IPv4 bypass see no change in behaviour.
+
+---
+
+## v0.8.1.134 (2026-04-19)
 
 ### Peer Clone Between WireGuard Interfaces
 

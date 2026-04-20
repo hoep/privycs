@@ -892,31 +892,57 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 		return
 	}
 
-	// Get interface, peer details for the routing command
+	// Get interface, peer details for the routing command.
+	// We need BOTH the single wg_interface_ip (for the IPv4-only routing
+	// setup command) AND the full allowed_ips string (so bypass network
+	// commands carry the client's v6 address too — otherwise the agent
+	// can't install IPv6 bypass rules because v4/v6 family mismatch
+	// silently drops them).
 	var interfaceName string
 	var exitNamespace string
-	var peerAllowedIP string
+	var wgInterfaceIP, allowedIPs sql.NullString
 
 	err = g.dbManager.GetDB().QueryRowContext(ctx, `
 		SELECT
 			i.interface_name,
 			COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name)),
-			COALESCE(cp.wg_interface_ip, cp.allowed_ips)
+			cp.wg_interface_ip,
+			cp.allowed_ips
 		FROM wireguard_interfaces i
 		JOIN wireguard_peers cp ON cp.interface_id = i.id
 		JOIN wireguard_peers ep ON ep.id = $1
 		WHERE cp.id = $2
-	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &peerAllowedIP)
+	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &wgInterfaceIP, &allowedIPs)
 
 	if err != nil {
 		logger.Error("Failed to get routing details: %v", err)
 		return
 	}
 
-	// Extract client IP from wg_interface_ip (remove /32 suffix)
+	// For the single-IPv4 routing-setup command prefer wg_interface_ip,
+	// fall back to allowed_ips (matches the previous COALESCE behavior).
+	peerAllowedIP := wgInterfaceIP.String
+	if peerAllowedIP == "" {
+		peerAllowedIP = allowedIPs.String
+	}
+
+	// Extract client IPv4 for the setup command (strip /32 suffix, take
+	// only the v4 segment if the string has both families).
 	clientIP := peerAllowedIP
+	if commaIdx := strings.Index(clientIP, ","); commaIdx != -1 {
+		clientIP = clientIP[:commaIdx]
+	}
 	if idx := strings.Index(clientIP, "/"); idx != -1 {
 		clientIP = clientIP[:idx]
+	}
+
+	// For the bypass-networks command we want the full allowed_ips string
+	// so the agent sees both v4 and v6 client addresses and can install
+	// bypass rules in both families. Fall back to whatever we resolved
+	// above when allowed_ips is NULL.
+	bypassPeerAllowedIP := allowedIPs.String
+	if bypassPeerAllowedIP == "" {
+		bypassPeerAllowedIP = peerAllowedIP
 	}
 
 	// Send WebSocket command to agent for routing setup
@@ -943,7 +969,7 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 			"args": map[string]interface{}{
 				"peer_id":         clientPeerID,
 				"interface_name":  interfaceName,
-				"peer_allowed_ip": peerAllowedIP,
+				"peer_allowed_ip": bypassPeerAllowedIP,
 				"networks":        cleanNetworks,
 			},
 		}
