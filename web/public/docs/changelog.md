@@ -4,7 +4,37 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.137 (2026-04-20) -- Current Release
+## v0.8.1.139 (2026-04-21) -- Current Release
+
+### Production-Readiness Hardening — Iteration 1 (Zero-Risk Pack)
+
+Three targeted fixes against findings from the recent production-readiness audit, plus accompanying documentation that lays out the rollout plan for the remaining findings. Each change in this release is scoped strictly to failure paths or internal consistency — no observable change for any workflow that already succeeds today. The primary constraint driving the release shape is: no change may break existing features or functionality.
+
+### Gateway: Fatal Exit on Startup Configuration Failure
+
+Previously a failure in `LoadConfig()` or `NewGateway()` was only logged, after which execution continued and dereferenced a nil pointer on the next line — producing a misleading runtime panic stack trace that pointed at the follow-up line rather than the real cause. A duplicated log statement in the `createGateway` helper confirmed the area had not seen close review. Both functions now fail fast with a single clear message and `os.Exit(1)`. The happy path is untouched bit-for-bit; operators whose deployments currently start successfully see no change, operators who hit a misconfigured startup see a clean fatal exit instead of a confusing panic trace. Affects `cmd/gateway/main.go`.
+
+### Gateway: Data-Race Fix on Connected-Agent Map Read
+
+`HandleConnectGetGateways` read the shared `g.agents` map from an HTTP handler goroutine without holding `g.agentsMutex`, while the WebSocket connect and disconnect handlers write to that same map from other goroutines under the mutex. Under concurrent load Go's runtime would detect the violation and crash the process with `fatal error: concurrent map read and map write` with no recovery path. The handler now builds a lightweight snapshot of currently-connected agent IDs once under `RLock` before iterating the database rows, and consults the local snapshot inside the loop. Response shape unchanged, locking cost negligible, matches the established pattern in `agent_manager.go`. Affects `cmd/gateway/connect_enrollment_v2_api.go`.
+
+### Gateway: Subnet-Validation Refactor Reduces Connection-Pool Pressure
+
+`validateSubnetAvailable` previously stacked three `defer rows.Close()` calls inside three nested scopes of the same function, meaning all three `*sql.Rows` handles and their three database connections stayed checked out of the pool until the outer function returned. Each per-protocol overlap check (WireGuard, OpenVPN, IPSec) is now a separate method whose defer fires at method-return, so only one rows handle is live at a time. Queries, comparison logic, error messages, short-circuit behaviour and iteration order are identical; the observable change is purely a lower connection-pool footprint under concurrent validation load. Affects `cmd/gateway/subnet_validation.go`.
+
+### Documentation: Zero-Break Rollout Plan and Legacy-Token Retirement Record
+
+`docs/Production_ready.md` gained an Appendix A that replaces the earlier simple sprint table with a risk-grouped five-iteration rollout plan. The no-break constraint is encoded into the plan via a log-first deploy pattern: every tightening change is deployed first as a `WOULD-REJECT` or `WOULD-500` warning that logs but does not alter behaviour, and only flips to enforcement after production telemetry confirms that no legitimate integration is affected. The plan spans ten calendar weeks but only about three weeks of active engineering time; the remainder is observation windows.
+
+A new Architecture Decision Record `docs/adr/ADR-007-retire-legacy-agent-tokens.md` documents the structured disposition of one finding that cannot be fixed in a single commit: the gateway's legacy `agent-token-` prefix authentication path. The ADR lays out a four-phase migration — inventory, agent dual-mode release with automatic re-enrollment over two to four weeks, gateway `WOULD-REJECT` logging phase, and a scheduled maintenance-window cut-over that finally removes the legacy branch. The agent's hardcoded TLS-skip flag will become config-driven with a default of `false` as part of the same migration. The ADR index `docs/adr/README.md` was updated to list the new record.
+
+### Verification
+
+`make gateway` build #2164 passes with no new vet warnings. Each fix was verified to be atomic, self-contained, and individually revertible — commit hashes in the release history make selective rollback trivial should any regression appear in staging or production.
+
+---
+
+## v0.8.1.137 (2026-04-20)
 
 ### IPv6 Bypass Networks Extended to OpenVPN and IPSec Shielded Clients
 
