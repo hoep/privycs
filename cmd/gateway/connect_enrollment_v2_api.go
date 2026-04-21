@@ -461,6 +461,21 @@ func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Reques
 	}
 	defer rows.Close()
 
+	// Snapshot the set of currently connected agent IDs under the map
+	// lock. Reading g.agents without holding g.agentsMutex races with
+	// the WebSocket connect / disconnect handlers that write the map
+	// from different goroutines — Go's runtime would detect the
+	// concurrent map access and crash the process with
+	// "fatal error: concurrent map read and map write". The snapshot
+	// pattern (read everything under lock, then iterate freely) is the
+	// same approach used in agent_manager.go:242-249.
+	g.agentsMutex.RLock()
+	connectedAgents := make(map[string]struct{}, len(g.agents))
+	for id := range g.agents {
+		connectedAgents[id] = struct{}{}
+	}
+	g.agentsMutex.RUnlock()
+
 	var gateways []ConnectGatewayInfo
 	for rows.Next() {
 		var gw ConnectGatewayInfo
@@ -468,7 +483,7 @@ func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Reques
 			continue
 		}
 		gw.Protocols = g.detectAvailableProtocols(ctx, gw.AgentID)
-		_, gw.IsConnected = g.agents[gw.AgentID]
+		_, gw.IsConnected = connectedAgents[gw.AgentID]
 		gateways = append(gateways, gw)
 	}
 
