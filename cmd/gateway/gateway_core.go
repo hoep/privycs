@@ -101,6 +101,15 @@ func (g *Gateway) startBackgroundServices() {
 	peerExpiryWorker := NewPeerExpiryWorker(g)
 	go peerExpiryWorker.Start()
 
+	// Start OverlayCleanupWorker — ADR-008 Phase A log-only
+	// reconciliation of kernel-level overlay-client routing
+	// artefacts against DB state. Kill-switch via
+	// PRIVYCS_OVERLAY_CLEANUP_WORKER_ENABLED env var. No cleanup
+	// commands are sent in this phase; only WOULD-CLEANUP markers
+	// are logged for later promotion to enforcement.
+	overlayCleanupWorker := NewOverlayCleanupWorker(g)
+	go overlayCleanupWorker.Start()
+
 	// Start service discovery health check scheduler
 	if g.serviceHealthScheduler != nil {
 		g.serviceHealthScheduler.Start()

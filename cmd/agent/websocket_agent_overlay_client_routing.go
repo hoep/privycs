@@ -2450,3 +2450,318 @@ func (w *WebSocketAgent) removeIPv6RulesForTable(tableNum int) {
 		}
 	}
 }
+
+// ============================================================================
+// OVERLAY CLIENT ROUTING INVENTORY (ADR-008)
+// ============================================================================
+//
+// listOverlayClientRoutingCommand enumerates the kernel-level overlay-client
+// routing artefacts the agent currently holds. Read-only — this is the
+// observation side of the cleanup-worker design in ADR-008. The agent never
+// accesses the gateway database; it reports only what it can see locally
+// via `ip rule` and `ip route`. The gateway worker then diffs this report
+// against its own DB-derived expected set and decides which entries are
+// orphans. This preserves the single-responsibility split: gateway owns
+// DB, agent owns system integration.
+//
+// The returned payload has three top-level keys:
+//   - ip_rules     — priority-1000 rules (the per-client source-based
+//                    rules installed by setup_overlay_client_routing and
+//                    apply_cross_protocol_routing). Both IPv4 and IPv6.
+//                    Each entry captures the source IP (or fwmark) and
+//                    the target table name.
+//   - tables       — every `overlay_client_<N>` / `xproto_client_<N>`
+//                    table present in the kernel, with a one-line summary
+//                    of its contents (we return the default route plus
+//                    one representative on-link route so the gateway can
+//                    sanity-check the exit-namespace veth pointer).
+//   - collected_at — agent-local timestamp for staleness accounting on
+//                    the gateway side.
+
+func (w *WebSocketAgent) listOverlayClientRoutingCommand(args map[string]interface{}) *CommandResult {
+	_ = args // no input arguments
+
+	startTime := time.Now()
+	result := map[string]interface{}{
+		"collected_at": startTime.UTC().Format(time.RFC3339),
+	}
+
+	// Collect IPv4 + IPv6 priority-1000 rules.
+	ipRules := []map[string]interface{}{}
+	for _, family := range []string{"4", "6"} {
+		var cmd *exec.Cmd
+		if family == "6" {
+			cmd = execCommand("ip", "-6", "rule", "list")
+		} else {
+			cmd = execCommand("ip", "rule", "list")
+		}
+		out, err := cmd.Output()
+		if err != nil {
+			logger.Debug("list_overlay_client_routing: failed to list ip rules (family=%s): %v", family, err)
+			continue
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			line = strings.TrimSpace(line)
+			// We only care about priority 1000 entries that lookup a
+			// per-client table. Priority 500 (bypass) and 999 (fwmark)
+			// are unrelated and stay out of this report.
+			if !strings.HasPrefix(line, strconv.Itoa(overlayClientRulePriority)+":") {
+				continue
+			}
+			if !strings.Contains(line, "overlay_client_") && !strings.Contains(line, "xproto_client_") {
+				continue
+			}
+			entry := parseRulePriority1000(line, family)
+			if entry != nil {
+				ipRules = append(ipRules, entry)
+			}
+		}
+	}
+	result["ip_rules"] = ipRules
+
+	// Collect overlay_client_* / xproto_client_* tables. The kernel keeps
+	// only named tables it has actually written to; after a flush the
+	// kernel drops the table entry even though /etc/iproute2/rt_tables
+	// may still carry the alias. We enumerate from `ip route show table all`
+	// which reflects only live tables, then query each by name.
+	tables := map[string]map[string]interface{}{}
+	for _, family := range []string{"4", "6"} {
+		var cmd *exec.Cmd
+		if family == "6" {
+			cmd = execCommand("ip", "-6", "route", "show", "table", "all")
+		} else {
+			cmd = execCommand("ip", "route", "show", "table", "all")
+		}
+		out, err := cmd.Output()
+		if err != nil {
+			logger.Debug("list_overlay_client_routing: failed to list routes (family=%s): %v", family, err)
+			continue
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			line = strings.TrimSpace(line)
+			idx := strings.Index(line, "table ")
+			if idx < 0 {
+				continue
+			}
+			tableName := strings.Fields(line[idx+len("table "):])[0]
+			if !strings.HasPrefix(tableName, "overlay_client_") && !strings.HasPrefix(tableName, "xproto_client_") {
+				continue
+			}
+			if _, exists := tables[tableName]; exists {
+				continue
+			}
+			// Query the table body so the gateway can see what the
+			// default route currently points at (useful to distinguish
+			// stale from current tables that share the same name).
+			var bodyCmd *exec.Cmd
+			if family == "6" {
+				bodyCmd = execCommand("ip", "-6", "route", "show", "table", tableName)
+			} else {
+				bodyCmd = execCommand("ip", "route", "show", "table", tableName)
+			}
+			bodyOut, _ := bodyCmd.Output()
+			body := strings.TrimSpace(string(bodyOut))
+			tables[tableName] = map[string]interface{}{
+				"name":    tableName,
+				"family":  "ipv" + family,
+				"body":    body,
+				"default": extractDefaultRouteLine(body),
+			}
+		}
+	}
+	tableList := make([]map[string]interface{}, 0, len(tables))
+	for _, t := range tables {
+		tableList = append(tableList, t)
+	}
+	result["tables"] = tableList
+
+	executionMs := time.Since(startTime).Milliseconds()
+	result["execution_time_ms"] = executionMs
+
+	logger.Debug("list_overlay_client_routing: returned %d rules + %d tables in %dms",
+		len(ipRules), len(tables), executionMs)
+
+	return &CommandResult{
+		Success: true,
+		Result:  result,
+	}
+}
+
+// parseRulePriority1000 pulls the source / fwmark identifier and the
+// target table name out of one `ip rule list` line. Returns nil if the
+// line is not a shape we understand, so the caller can skip it.
+//
+// Shapes we accept (examples):
+//
+//	1000:	from 10.100.113.4 lookup overlay_client_18961
+//	1000:	from fd43:43:45::4 lookup overlay_client_18961
+//	1000:	from all fwmark 0x4a11 lookup overlay_client_18961
+func parseRulePriority1000(line, family string) map[string]interface{} {
+	// Strip the priority prefix and any leading tab/space so the rest
+	// of the parser can ignore it.
+	colonIdx := strings.Index(line, ":")
+	if colonIdx < 0 {
+		return nil
+	}
+	rest := strings.TrimSpace(line[colonIdx+1:])
+
+	fields := strings.Fields(rest)
+	entry := map[string]interface{}{
+		"family":   "ipv" + family,
+		"raw_line": line,
+	}
+
+	for i := 0; i < len(fields); i++ {
+		switch fields[i] {
+		case "from":
+			if i+1 < len(fields) {
+				entry["source"] = fields[i+1]
+			}
+		case "fwmark":
+			if i+1 < len(fields) {
+				entry["fwmark"] = fields[i+1]
+			}
+		case "lookup":
+			if i+1 < len(fields) {
+				entry["table"] = fields[i+1]
+			}
+		}
+	}
+
+	if _, ok := entry["table"]; !ok {
+		return nil
+	}
+	return entry
+}
+
+// extractDefaultRouteLine returns the "default via ..." line from a
+// routing-table body if present, or empty. Used by the gateway worker
+// to verify the exit-namespace pointer without parsing the full body.
+func extractDefaultRouteLine(body string) string {
+	for _, line := range strings.Split(body, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "default ") {
+			return line
+		}
+	}
+	return ""
+}
+
+// ============================================================================
+// ORPHAN ROUTING ARTEFACT REMOVAL (ADR-008 enforcement)
+// ============================================================================
+//
+// removeOrphanRoutingArtefactsCommand is the enforcement counterpart to
+// listOverlayClientRoutingCommand. The gateway's OverlayCleanupWorker
+// decides which artefacts are orphans (peers/clients that no longer
+// exist in the DB or have been disconnected past the grace period) and
+// asks the agent to remove them by table name.
+//
+// Design notes:
+//   - Indexed by table name, NOT by peer_id. True orphans have lost
+//     their peer/client row, so peer_id is meaningless. The existing
+//     removeOverlayClientRoutingCommand requires client_peer_id and
+//     cannot serve this case.
+//   - Accepts an optional "source_ip" so we can also drop the ip rule
+//     that referenced the table. The worker supplies this when it has
+//     one; when it does not (the rule was already gone), the flush of
+//     the table still completes cleanly.
+//   - Safety: only acts on tables whose name starts with
+//     "overlay_client_" or "xproto_client_". Any other name is rejected
+//     so a misaddressed command cannot flush, e.g., "main" or "local".
+//   - Idempotent: runs flush for IPv4 and IPv6 families; "nothing to
+//     flush" is treated as success.
+//
+// Required args:
+//   - table_name (string): target routing table, must start with
+//     "overlay_client_" or "xproto_client_"
+//
+// Optional args:
+//   - source_ip (string): if present, the agent also deletes the
+//     priority-1000 ip rule with this source that points at the table
+//   - protocol (string): "wireguard" or "openvpn", for logging only
+
+func (w *WebSocketAgent) removeOrphanRoutingArtefactsCommand(args map[string]interface{}) *CommandResult {
+	tableName, _ := args["table_name"].(string)
+	sourceIP, _ := args["source_ip"].(string)
+	protocol, _ := args["protocol"].(string)
+
+	if tableName == "" {
+		return &CommandResult{Success: false, Error: "table_name required"}
+	}
+	// Whitelist enforcement: only our own per-client table naming shapes
+	// are accepted. Prevents accidental damage to main/local/default
+	// tables via a crafted or miswired command.
+	if !strings.HasPrefix(tableName, "overlay_client_") && !strings.HasPrefix(tableName, "xproto_client_") {
+		return &CommandResult{Success: false, Error: fmt.Sprintf("table_name %q is not an overlay-client table", tableName)}
+	}
+
+	startTime := time.Now()
+	report := map[string]interface{}{
+		"table_name": tableName,
+		"protocol":   protocol,
+		"source_ip":  sourceIP,
+	}
+
+	// Flush routing table for both address families. A table the kernel
+	// never materialised is not an error: "Error: Cannot find device"-
+	// style messages surface as command failures on some kernels, others
+	// return silently. We swallow the error and record whether output
+	// was produced for audit purposes.
+	for _, family := range []string{"4", "6"} {
+		var cmd *exec.Cmd
+		if family == "6" {
+			cmd = execCommand("ip", "-6", "route", "flush", "table", tableName) // #nosec G204
+		} else {
+			cmd = execCommand("ip", "route", "flush", "table", tableName) // #nosec G204
+		}
+		if output, err := cmd.CombinedOutput(); err != nil {
+			report["flush_ipv"+family+"_err"] = fmt.Sprintf("%v (%s)", err, strings.TrimSpace(string(output)))
+		}
+	}
+
+	// If the worker passed a source IP, also delete the priority-1000
+	// rule. Family is inferred from the presence of a colon. The rule
+	// may already be gone (partial-cleanup case from before this fix
+	// shipped) — errors here are logged but do not fail the command,
+	// because the primary goal (stop the table from holding stale
+	// routes) has already succeeded above.
+	if sourceIP != "" {
+		priority := strconv.Itoa(overlayClientRulePriority)
+		isV6 := strings.Contains(sourceIP, ":")
+
+		var delCmd *exec.Cmd
+		if isV6 {
+			delCmd = execCommand("ip", "-6", "rule", "del",
+				"from", sourceIP+"/128",
+				"lookup", tableName,
+				"priority", priority) // #nosec G204
+		} else {
+			delCmd = execCommand("ip", "rule", "del",
+				"from", sourceIP+"/32",
+				"lookup", tableName,
+				"priority", priority) // #nosec G204
+		}
+		if output, err := delCmd.CombinedOutput(); err != nil {
+			// "File not found" / "rule does not exist" is expected on
+			// the partial-cleanup path — log at debug, not error.
+			msg := strings.TrimSpace(string(output))
+			if strings.Contains(msg, "No such") || strings.Contains(msg, "does not exist") {
+				logger.Debug("orphan cleanup: rule for %s/%s already absent", sourceIP, tableName)
+			} else {
+				report["rule_del_err"] = fmt.Sprintf("%v (%s)", err, msg)
+				logger.Warning("orphan cleanup: ip rule del failed for %s -> %s: %v (%s)",
+					sourceIP, tableName, err, msg)
+			}
+		}
+	}
+
+	report["execution_time_ms"] = time.Since(startTime).Milliseconds()
+	logger.Info("Orphan routing cleanup: table=%s source_ip=%s protocol=%s done in %dms",
+		tableName, sourceIP, protocol, time.Since(startTime).Milliseconds())
+
+	return &CommandResult{
+		Success: true,
+		Result:  report,
+	}
+}

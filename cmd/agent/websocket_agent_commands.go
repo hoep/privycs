@@ -187,6 +187,19 @@ func (w *WebSocketAgent) executeCommand(command string, args map[string]interfac
 		return w.removeOverlayClientRoutingCommand(args)
 	case "get_overlay_client_routing_status":
 		return w.getOverlayClientRoutingStatusCommand(args)
+	case "list_overlay_client_routing":
+		// Read-only inventory of kernel-level overlay-client routing
+		// artefacts. Used by the Gateway cleanup worker (ADR-008) to
+		// diff kernel state against DB state. Agent performs no DB
+		// access of its own — only `ip rule` and `ip route` queries
+		// against the local kernel.
+		return w.listOverlayClientRoutingCommand(args)
+	case "remove_orphan_routing_artefacts":
+		// Enforcement counterpart to list_overlay_client_routing. The
+		// Gateway cleanup worker (ADR-008) sends this after diffing
+		// kernel state against DB state. Indexed by table_name, not
+		// peer_id, because true orphans have lost their peer row.
+		return w.removeOrphanRoutingArtefactsCommand(args)
 	case "sync_bypass_routing_table":
 		return w.syncBypassRoutingTableCommand(args)
 	// Round-Robin Rotation Command (automatic exit rotation for round-robin policy)
