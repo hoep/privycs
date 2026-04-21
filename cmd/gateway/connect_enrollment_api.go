@@ -443,6 +443,17 @@ func (g *Gateway) allocateNextPeerIP(ctx context.Context, interfaceID int, addre
 		}
 	}
 
+	// Production-readiness finding P1-5 (Iteration 3 Phase A, log-only):
+	// A partial-read error during iteration would cause findNextFreeIPv4
+	// to pick an address that is actually in use by a peer we failed to
+	// enumerate, producing a subtle IP collision during enrollment. The
+	// WOULD-500 marker observes whether rows.Err() ever fires; Phase B
+	// will promote to a hard error return.
+	if err := rows.Err(); err != nil {
+		logger.Warning("WOULD-500[P1-5]: enrollment IP scan rows.Err()=%v after scanning %d used IPs — Phase A observation",
+			err, len(usedIPs))
+	}
+
 	nextIP := findNextFreeIPv4(interfaceIP, usedIPs)
 	if nextIP == "" {
 		return "", fmt.Errorf("no free IP addresses available in subnet")

@@ -68,6 +68,27 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	exitNamespace, _ := args["exit_namespace"].(string)
 	// serverInterfaceID from args - reserved for future use
 
+	// Production-readiness finding P1-2 (Iteration 3 Phase A, log-only):
+	// clientInterface and exitNamespace flow from WebSocket command args
+	// directly into execCommand("wg", ...) and execCommand("ip", "netns",
+	// "exec", ...). exec.Command with argument slices already protects
+	// against classical shell injection via metacharacters, but a crafted
+	// "--flag"-shaped value could still be interpreted as an option to
+	// the wg or ip binary. These WOULD-REJECT markers let us observe
+	// whether any legitimate caller ever sends a shape that the
+	// validateShellIdentifier regex would reject, before Phase B flips
+	// the logic to hard rejection. Current behaviour is unchanged.
+	if clientInterface != "" {
+		if err := validateShellIdentifier(clientInterface); err != nil {
+			logger.Warning("WOULD-REJECT[P1-2]: setup_overlay_client_routing client_interface=%q err=%v — Phase A observation", clientInterface, err)
+		}
+	}
+	if exitNamespace != "" {
+		if err := validateShellIdentifier(exitNamespace); err != nil {
+			logger.Warning("WOULD-REJECT[P1-2]: setup_overlay_client_routing exit_namespace=%q err=%v — Phase A observation", exitNamespace, err)
+		}
+	}
+
 	if clientPeerID == 0 {
 		return &CommandResult{Success: false, Error: "client_peer_id required"}
 	}

@@ -431,8 +431,24 @@ func (g *Gateway) HandleConnectEnrollQR(w http.ResponseWriter, r *http.Request) 
 func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	// Auth: either connect JWT or standard auth
+	// Auth: either connect JWT or standard auth.
+	//
+	// Production-readiness finding P0-1 (Iteration 3 Phase A, log-only):
+	// The previous code only reached the Bearer-validation branch when
+	// the header was present; a request with no Authorization header
+	// at all fell through the whole if-block unauthenticated and still
+	// received the full gateway list. This block now logs a
+	// WOULD-REJECT marker for every request that would be refused
+	// once Phase B flips to enforcement, WITHOUT changing the
+	// current response — deployments keep working exactly as before
+	// while telemetry accumulates on whether any legitimate caller
+	// reaches this endpoint without a token.
 	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		logger.Warning("WOULD-REJECT[P0-1]: unauth request from %s ua=%q path=%s — Phase A observation, current behaviour unchanged",
+			r.RemoteAddr, r.Header.Get("User-Agent"), r.URL.Path)
+		// FALLTHROUGH — behaviour unchanged in Phase A
+	}
 	if strings.HasPrefix(authHeader, "Bearer ") {
 		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
 		_, err := g.ValidateConnectClientJWT(ctx, tokenStr)
@@ -485,6 +501,17 @@ func (g *Gateway) HandleConnectGetGateways(w http.ResponseWriter, r *http.Reques
 		gw.Protocols = g.detectAvailableProtocols(ctx, gw.AgentID)
 		_, gw.IsConnected = connectedAgents[gw.AgentID]
 		gateways = append(gateways, gw)
+	}
+
+	// Production-readiness finding P1-5 (Iteration 3 Phase A, log-only):
+	// A partial-read error during rows.Next() iteration was previously
+	// silently swallowed and the handler returned whatever it had
+	// accumulated with HTTP 200. WOULD-500 marker lets us observe
+	// whether rows.Err() ever fires under real load. Phase B will
+	// promote this to an actual 500 response.
+	if err := rows.Err(); err != nil {
+		logger.Warning("WOULD-500[P1-5]: HandleConnectGetGateways rows.Err()=%v after returning %d gateways — Phase A observation",
+			err, len(gateways))
 	}
 
 	if gateways == nil {
