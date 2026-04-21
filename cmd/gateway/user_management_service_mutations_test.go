@@ -437,7 +437,7 @@ func TestToggleUserActive(t *testing.T) {
 				tt.setupMock(mock, tt.userID, tt.newStatus)
 			}
 
-			status, err := service.ToggleUserActive(tt.userID, tt.currentUserID)
+			status, err := service.ToggleUserActive(context.Background(), tt.userID, tt.currentUserID)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -742,7 +742,7 @@ func TestLogAuditEvent(t *testing.T) {
 		WithArgs("user123", "user_created", "Created new user", "", "System").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	service.LogAuditEvent("user123", "user_created", "Created new user")
+	service.LogAuditEvent(context.Background(), "user123", "user_created", "Created new user")
 
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
@@ -812,7 +812,7 @@ func TestGenerateUserID(t *testing.T) {
 
 			tt.setupMock(mock, tt.expectedPrefix)
 
-			userID := service.generateUserID(tt.firstName, tt.lastName)
+			userID := service.generateUserID(context.Background(), tt.firstName, tt.lastName)
 
 			assert.Equal(t, tt.expectedPrefix, userID)
 			assert.NoError(t, mock.ExpectationsWereMet())
