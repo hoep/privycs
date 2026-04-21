@@ -4,7 +4,41 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.143 (2026-04-21) -- Current Release
+## v0.8.1.146 (2026-04-22) -- Current Release
+
+### Domain-Routing UI Improvements
+
+The exit point selector in Connectivity / Domain Routing now shows every
+configured exit with a small status dot indicating whether it is
+currently connected. Previously the dropdown filtered out exits that
+were disconnected or configured as DNS-only, which caused the routing
+rules table to display an unresolved "exit #NNNN" fallback label for
+any existing group that referenced one of those exits. Both the
+dropdown and the routing-rules table now resolve the exit by name and
+render a green dot for connected, red for disconnected.
+
+Protocol icons in the routing-rules table are now the official brand
+marks used elsewhere in the platform (WireGuard red, OpenVPN orange)
+for visual consistency across the app.
+
+### Faster Feedback on Routing-Rule Tests
+
+Clicking the test button on a routing group now immediately shows the
+full list of checks it will run, rather than a generic "Initializing"
+placeholder. The check list is populated locally from the group's
+rules and is updated with live results as each check completes. A
+first-time test against a group whose upstream resolvers are slow
+still takes as long as it did before, but the user now sees the plan
+and live progress instead of an empty dialog.
+
+### Internal
+
+No changes to the data plane or the platform's routing behaviour —
+these are presentation-layer and observability improvements only.
+
+---
+
+## v0.8.1.143 (2026-04-21)
 
 ### Overlay-Client Routing Cleanup Worker
 

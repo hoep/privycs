@@ -68,6 +68,21 @@ type UnifiedExitSelection struct {
 	SelectionReason string `json:"selection_reason"`
 	IsActive        bool   `json:"is_active"`
 	HealthStatus    string `json:"health_status"`
+
+	// Live connection state, used by UI dropdowns to render a
+	// connected/disconnected dot next to each exit. Writes from the
+	// respective protocol-specific query: wireguard_peers.is_connected
+	// for WireGuard, openvpn_overlay_exits.is_active /
+	// ipsec_overlay_exits equivalents where available. This is
+	// separate from IsActive (an admin toggle / DB flag) and from
+	// HealthStatus (periodic health probe). True means the peer
+	// currently has an active handshake / tunnel.
+	IsConnected bool `json:"is_connected"`
+
+	// DNSOnly indicates the exit is configured for DNS-routing use
+	// only, not for payload traffic. Reported in the dropdown so an
+	// operator can pick it knowingly for DNS-interception groups.
+	DNSOnly bool `json:"dns_only,omitempty"`
 }
 
 // UnifiedRoutingPolicy extends the base routing policy
@@ -463,7 +478,12 @@ func (e *UnifiedRoutingEngine) getOpenVPNExitDetails(ctx context.Context, exitID
 	return &exit, nil
 }
 
-// getHealthyWireGuardExits retrieves all healthy WireGuard exits for an agent
+// getHealthyWireGuardExits retrieves all healthy WireGuard exits for an agent.
+// Used by the auto-selection code paths (round-robin worker,
+// lowest-latency selector) which must never pick a disconnected or
+// dns-only peer. For the UI-dropdown use case where disconnected and
+// dns-only peers must still be shown with a status indicator, use
+// getAllWireGuardExitsForUI instead.
 func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
 	db := e.getDB()
 
@@ -505,6 +525,75 @@ func (e *UnifiedRoutingEngine) getHealthyWireGuardExits(ctx context.Context, age
 		if err := rows.Scan(
 			&exit.ExitID, &exit.ExitName, &country, &city,
 			&latencyMs, &healthStatus, &exit.ProviderID, &mtu,
+		); err != nil {
+			continue
+		}
+
+		exit.Protocol = ExitProtocolWireGuard
+		exit.CountryCode = country.String
+		exit.City = city.String
+		exit.LatencyMs = latencyMs.Float64
+		exit.HealthStatus = healthStatus.String
+		exit.IsActive = true
+		exit.IsConnected = true // this query pre-filters on is_connected=true
+		exit.Namespace = fmt.Sprintf("ns-%s", exit.ExitName)
+		exit.OverlayMTU = int(mtu.Int64)
+
+		exits = append(exits, &exit)
+	}
+
+	return exits, nil
+}
+
+// getAllWireGuardExitsForUI retrieves every WireGuard overlay-provider
+// peer for an agent, regardless of connection state or dns_only flag.
+// Designed for the domain-routing Frontend's exit dropdown, which must
+// display every peer an admin might have already selected so the UI can
+// resolve the name and render a live connected/disconnected indicator.
+//
+// Scope boundary: this function is UI-only. Any auto-selection code
+// path (round-robin worker, lowest-latency selector, geo policy) must
+// keep calling getHealthyWireGuardExits instead so a disconnected or
+// dns-only peer is never automatically bound as an exit.
+func (e *UnifiedRoutingEngine) getAllWireGuardExitsForUI(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
+	db := e.getDB()
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			p.id,
+			p.peer_name,
+			COALESCE(p.provider_country_code, p.country_code),
+			p.provider_city,
+			p.latency_ms,
+			p.health_status,
+			p.interface_id,
+			COALESCE(i.mtu, 1420),
+			COALESCE(p.is_connected, false),
+			COALESCE(p.dns_only, false)
+		FROM wireguard_peers p
+		JOIN wireguard_interfaces i ON p.interface_id = i.id
+		WHERE i.agent_id = $1
+		  AND i.interface_role = 'overlay_providers'
+		ORDER BY p.peer_name ASC
+	`, agentID)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var exits []*UnifiedExitSelection
+	for rows.Next() {
+		var exit UnifiedExitSelection
+		var country, city sql.NullString
+		var latencyMs sql.NullFloat64
+		var healthStatus sql.NullString
+		var mtu sql.NullInt64
+
+		if err := rows.Scan(
+			&exit.ExitID, &exit.ExitName, &country, &city,
+			&latencyMs, &healthStatus, &exit.ProviderID, &mtu,
+			&exit.IsConnected, &exit.DNSOnly,
 		); err != nil {
 			continue
 		}
@@ -579,6 +668,81 @@ func (e *UnifiedRoutingEngine) getHealthyOpenVPNExits(ctx context.Context, agent
 		exit.LatencyMs = float64(latencyMs.Int64)
 		exit.HealthStatus = healthStatus.String
 		exit.IsActive = true
+		exit.IsConnected = true // pre-filtered on is_active=true AND health in healthy/degraded
+		exit.Namespace = namespace.String
+		exit.VethHost = vethHost.String
+		exit.VethNs = vethNs.String
+		exit.VethSubnet = vethSubnet.String
+		exit.TunnelIP = tunnelIP.String
+
+		exits = append(exits, &exit)
+	}
+
+	return exits, nil
+}
+
+// getAllOpenVPNExitsForUI — UI-facing counterpart to
+// getHealthyOpenVPNExits. See comment on getAllWireGuardExitsForUI for
+// the scope boundary; the same rule applies: do not call this from any
+// auto-selection code path.
+func (e *UnifiedRoutingEngine) getAllOpenVPNExitsForUI(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
+	db := e.getDB()
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT
+			e.id,
+			e.exit_name,
+			e.country_code,
+			e.city,
+			e.latency_ms,
+			e.health_status,
+			e.provider_id,
+			e.namespace,
+			e.veth_host,
+			e.veth_namespace,
+			e.veth_subnet,
+			e.tunnel_ip,
+			COALESCE(e.is_active, false),
+			COALESCE(e.dns_only, false)
+		FROM openvpn_overlay_exits e
+		JOIN openvpn_overlay_providers p ON e.provider_id = p.id
+		WHERE p.agent_id = $1
+		ORDER BY e.exit_name ASC
+	`, agentID)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var exits []*UnifiedExitSelection
+	for rows.Next() {
+		var exit UnifiedExitSelection
+		var country, city sql.NullString
+		var latencyMs sql.NullInt64
+		var healthStatus sql.NullString
+		var namespace, vethHost, vethNs, vethSubnet, tunnelIP sql.NullString
+		var isActive bool
+
+		if err := rows.Scan(
+			&exit.ExitID, &exit.ExitName, &country, &city,
+			&latencyMs, &healthStatus, &exit.ProviderID,
+			&namespace, &vethHost, &vethNs, &vethSubnet, &tunnelIP,
+			&isActive, &exit.DNSOnly,
+		); err != nil {
+			continue
+		}
+
+		exit.Protocol = ExitProtocolOpenVPN
+		exit.CountryCode = country.String
+		exit.City = city.String
+		exit.LatencyMs = float64(latencyMs.Int64)
+		exit.HealthStatus = healthStatus.String
+		exit.IsActive = isActive
+		// OpenVPN overlay exits expose is_active as their live-state
+		// indicator (no separate is_connected). Map it to IsConnected
+		// for consistent UI rendering across protocols.
+		exit.IsConnected = isActive
 		exit.Namespace = namespace.String
 		exit.VethHost = vethHost.String
 		exit.VethNs = vethNs.String
@@ -1329,11 +1493,105 @@ func (e *UnifiedRoutingEngine) getHealthyIPSecExits(ctx context.Context, agentID
 		exit.CountryCode = country.String
 		exit.City = city.String
 		exit.LatencyMs = float64(latencyMs.Int64)
+		exit.IsConnected = true // pre-filtered on is_active=true AND health in healthy/degraded
 		exit.Namespace = namespace.String
 		exit.VethHost = vethHost.String
 		exit.VethNs = vethNs.String
 
 		exits = append(exits, &exit)
+	}
+
+	return exits, nil
+}
+
+// getAllIPSecExitsForUI — UI-facing counterpart to getHealthyIPSecExits.
+// Same scope boundary as the other getAll*ForUI functions: do not call
+// from any auto-selection path. IPSec overlays have no dns_only concept
+// today; the DNSOnly field is left at its zero value.
+func (e *UnifiedRoutingEngine) getAllIPSecExitsForUI(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
+	db := e.getDB()
+
+	query := `
+		SELECT e.id, e.exit_name, e.provider_id, e.country_code, e.city,
+		       e.latency_ms, e.network_namespace, e.veth_host_ip, e.veth_ns_ip,
+		       COALESCE(e.is_active, false), e.health_status
+		FROM ipsec_overlay_exits e
+		JOIN ipsec_overlay_providers p ON e.provider_id = p.id
+		WHERE p.agent_id = $1
+		ORDER BY e.exit_name ASC
+	`
+
+	rows, err := db.QueryContext(ctx, query, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query IPSec exits: %w", err)
+	}
+	defer rows.Close()
+
+	var exits []*UnifiedExitSelection
+	for rows.Next() {
+		var (
+			exit      UnifiedExitSelection
+			country   sql.NullString
+			city      sql.NullString
+			latencyMs sql.NullInt64
+			namespace sql.NullString
+			vethHost  sql.NullString
+			vethNs    sql.NullString
+		)
+
+		err := rows.Scan(
+			&exit.ExitID, &exit.ExitName, &exit.ProviderID, &country, &city,
+			&latencyMs, &namespace, &vethHost, &vethNs,
+			&exit.IsActive, &exit.HealthStatus,
+		)
+		if err != nil {
+			logger.Warning("[IPSec] Failed to scan exit row for UI: %v", err)
+			continue
+		}
+
+		exit.Protocol = ExitProtocolIPSec
+		exit.CountryCode = country.String
+		exit.City = city.String
+		exit.LatencyMs = float64(latencyMs.Int64)
+		exit.IsConnected = exit.IsActive
+		exit.Namespace = namespace.String
+		exit.VethHost = vethHost.String
+		exit.VethNs = vethNs.String
+
+		exits = append(exits, &exit)
+	}
+
+	return exits, nil
+}
+
+// GetAllExitsForUI returns every overlay exit configured on the agent
+// across WireGuard, OpenVPN and IPSec — regardless of connection state,
+// health, or dns_only flag. Exclusively for UI dropdowns that need to
+// render each exit with its own live-status indicator. Auto-selection
+// paths must continue to use GetAllAvailableExits which aggregates only
+// healthy-and-connected exits.
+func (e *UnifiedRoutingEngine) GetAllExitsForUI(ctx context.Context, agentID string) ([]*UnifiedExitSelection, error) {
+	var exits []*UnifiedExitSelection
+
+	wgExits, err := e.getAllWireGuardExitsForUI(ctx, agentID)
+	if err != nil {
+		logger.Warning("GetAllExitsForUI: WireGuard enumeration failed for agent %s: %v", agentID, err)
+	} else {
+		exits = append(exits, wgExits...)
+	}
+
+	ovpnExits, err := e.getAllOpenVPNExitsForUI(ctx, agentID)
+	if err != nil {
+		logger.Warning("GetAllExitsForUI: OpenVPN enumeration failed for agent %s: %v", agentID, err)
+	} else {
+		exits = append(exits, ovpnExits...)
+	}
+
+	ipsecExits, err := e.getAllIPSecExitsForUI(ctx, agentID)
+	if err != nil {
+		logger.Warning("GetAllExitsForUI: IPSec enumeration failed for agent %s: %v", agentID, err)
+	} else {
+		exits = append(exits, ipsecExits...)
 	}
 
 	return exits, nil

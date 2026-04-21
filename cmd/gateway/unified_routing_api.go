@@ -42,9 +42,16 @@ func (g *Gateway) RegisterUnifiedRoutingRoutes(router *mux.Router, authMiddlewar
 	router.HandleFunc("/api/v1/unified-routing/select",
 		authChain(g.HandleUnifiedRoutingSelect)).Methods(http.MethodPost, http.MethodOptions)
 
-	// Get all available exits for an agent
+	// Get all available exits for an agent (auto-selection: filters out
+	// disconnected, unhealthy, and dns-only).
 	router.HandleFunc("/api/v1/unified-routing/agents/{agent_id}/exits",
 		authChain(g.HandleGetUnifiedExits)).Methods(http.MethodGet, http.MethodOptions)
+
+	// Get every configured exit for UI rendering (includes disconnected,
+	// degraded, and dns-only peers so the UI can display them with a
+	// status indicator).
+	router.HandleFunc("/api/v1/unified-routing/agents/{agent_id}/exits-ui",
+		authChain(g.HandleGetUnifiedExitsForUI)).Methods(http.MethodGet, http.MethodOptions)
 
 	// Get exits by protocol
 	router.HandleFunc("/api/v1/unified-routing/agents/{agent_id}/exits/{protocol}",
@@ -174,6 +181,38 @@ func (g *Gateway) HandleGetUnifiedExits(w http.ResponseWriter, r *http.Request) 
 	defer cancel()
 
 	exits, err := engine.GetAllAvailableExits(ctx, agentID)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, err.Error(), nil)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true,
+		"exits":   exits,
+		"count":   len(exits),
+	})
+}
+
+// HandleGetUnifiedExitsForUI returns every configured exit for an agent
+// including currently-disconnected, degraded, and dns-only entries. The
+// Frontend domain-routing dropdown consumes this endpoint so the UI can
+// resolve the name and render a live connected/disconnected indicator
+// for any exit an existing routing group might reference.
+func (g *Gateway) HandleGetUnifiedExitsForUI(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	agentID := vars["agent_id"]
+
+	if agentID == "" {
+		respondWithError(w, http.StatusBadRequest, "agent_id is required", nil)
+		return
+	}
+
+	engine := NewUnifiedRoutingEngine(g.dbManager.GetDB)
+
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+
+	exits, err := engine.GetAllExitsForUI(ctx, agentID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, err.Error(), nil)
 		return

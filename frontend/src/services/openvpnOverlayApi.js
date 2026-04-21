@@ -253,15 +253,35 @@ export const renameExit = async (exitId, newExitName) => {
 // ============================================================================
 
 /**
- * Get all available exits (WireGuard + OpenVPN) for an agent
+ * Get all available exits (WireGuard + OpenVPN) for an agent.
+ * Filters out disconnected, unhealthy and dns-only exits. Use this for
+ * auto-selection flows; for UI dropdowns that must render every entry,
+ * use getUnifiedExitsForUI instead.
  * @param {string} agentId - Agent ID (required)
- * @returns {Promise} List of unified exits
+ * @returns {Promise} List of unified exits (auto-selection-safe)
  */
 export const getUnifiedExits = async (agentId) => {
   if (!agentId) {
     throw new Error('agent_id is required')
   }
   return await apiRequest(`/api/v1/unified-routing/agents/${agentId}/exits`, {
+    method: 'GET'
+  })
+}
+
+/**
+ * Get every configured overlay exit for an agent including currently-
+ * disconnected, degraded, or dns-only ones. UI-only: so a dropdown can
+ * resolve the name of any exit an existing routing group references
+ * and render a live connected/disconnected dot.
+ * @param {string} agentId - Agent ID (required)
+ * @returns {Promise} List of every configured exit (includes offline)
+ */
+export const getUnifiedExitsForUI = async (agentId) => {
+  if (!agentId) {
+    throw new Error('agent_id is required')
+  }
+  return await apiRequest(`/api/v1/unified-routing/agents/${agentId}/exits-ui`, {
     method: 'GET'
   })
 }
@@ -379,6 +399,7 @@ export default {
 
   // Unified Routing (require agentId)
   getUnifiedExits,
+  getUnifiedExitsForUI,
   getExitsByProtocol,
   getExitSummary,
   selectExit,

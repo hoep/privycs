@@ -352,7 +352,12 @@
                                   {{ formatRouteThrough(group) }}
                                 </span>
                                 <template v-if="resolveExit(group)">
-                                  <span :class="['inline-block w-1.5 h-1.5 rounded-full flex-shrink-0', resolveExit(group).health_status === 'healthy' ? 'bg-success-500' : resolveExit(group).health_status === 'degraded' ? 'bg-yellow-500' : 'bg-red-500']" :title="resolveExit(group).health_status"></span>
+                                  <!-- Live connected/disconnected dot.
+                                       Uses is_connected from the new
+                                       UI-endpoint response; falls back
+                                       to health_status for exits whose
+                                       connection state is not reported. -->
+                                  <span :class="['inline-block w-1.5 h-1.5 rounded-full flex-shrink-0', exitDotClass(resolveExit(group))]" :title="exitDotTitle(resolveExit(group))"></span>
                                 </template>
                               </div>
                               <div v-if="resolveExit(group)" class="flex items-center gap-1 mt-0.5 text-xs text-text-tertiary">
@@ -729,8 +734,9 @@
                               <div class="py-1">
                                 <MenuItem v-for="exit in availableExits" :key="`${exit.protocol}-${exit.exit_id}`" v-slot="{ active }">
                                   <button @click="ruleForm.exitSelection = `${exit.protocol}:${exit.exit_id}`"
-                                    :class="[active ? 'bg-surface-hover' : '', ruleForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'text-primary-600 font-medium' : 'text-text', 'block w-full px-3 py-2 text-sm text-left']">
-                                    {{ formatExitLabel(exit) }}
+                                    :class="[active ? 'bg-surface-hover' : '', ruleForm.exitSelection === `${exit.protocol}:${exit.exit_id}` ? 'text-primary-600 font-medium' : 'text-text', 'flex items-center gap-x-2 w-full px-3 py-2 text-sm text-left']">
+                                    <span :class="['inline-block w-2 h-2 rounded-full flex-shrink-0', exitDotClass(exit)]" :title="exitDotTitle(exit)"></span>
+                                    <span class="truncate">{{ formatExitLabel(exit) }}</span>
                                   </button>
                                 </MenuItem>
                               </div>
@@ -1083,7 +1089,7 @@ import { apiRequest } from '@/config/api'
 import { useToast } from '@/composables/useToast'
 import { useWebSocket } from '@/composables/useWebSocket'
 import domainRoutingApi from '@/services/domainRoutingApi'
-import { getUnifiedExits } from '@/services/openvpnOverlayApi'
+import { getUnifiedExits, getUnifiedExitsForUI } from '@/services/openvpnOverlayApi'
 
 const { addToast } = useToast()
 const { on: wsOn } = useWebSocket()
@@ -1312,7 +1318,11 @@ const loadExits = async (agentId) => {
     return
   }
   try {
-    const response = await getUnifiedExits(agentId)
+    // Use the UI-specific endpoint so the dropdown can show
+    // disconnected / dns-only exits alongside healthy ones with a
+    // status indicator instead of silently dropping them (which led
+    // to "undefined exit point" labels in tables).
+    const response = await getUnifiedExitsForUI(agentId)
     availableExits.value = response.exits || response || []
   } catch (err) {
     console.error('Failed to load exits:', err)
@@ -1321,10 +1331,15 @@ const loadExits = async (agentId) => {
 }
 
 const loadAllExits = async () => {
+  // Global lookup used by the routing-groups table to resolve every
+  // referenced exit by protocol+id. The UI endpoint is used here too
+  // so an offline / dns-only exit that a group still references can
+  // still be rendered with its name and a red dot, not as
+  // "wireguard exit #NNNN".
   const map = {}
   await Promise.all(agents.value.map(async (agent) => {
     try {
-      const response = await getUnifiedExits(agent.id)
+      const response = await getUnifiedExitsForUI(agent.id)
       const exits = response.exits || response || []
       for (const exit of exits) {
         map[`${exit.protocol}:${exit.exit_id}`] = exit
@@ -1452,6 +1467,48 @@ const enqueueResult = (index, check) => {
   }
 }
 
+// Build a best-effort local preview of the check plan that the agent
+// would produce for a given group. Used to populate the test modal
+// immediately on open so the user never sees an empty "Initializing..."
+// panel while the agent warms up DNS caches etc. The real server-side
+// plan arrives via WebSocket a moment later and replaces this list.
+//
+// Keep in rough sync with cmd/agent/websocket_agent_domain_routing.go
+// handleDomainRoutingTest which caps samples at 3 per family.
+const buildLocalCheckPlan = (group) => {
+  const rules = Array.isArray(group.rules) ? group.rules : []
+  const cidrs = rules.filter(r => r.rule_type === 'cidr' || r.rule_type === 'ip_range')
+  const domains = rules.filter(r => r.rule_type !== 'cidr' && r.rule_type !== 'ip_range')
+
+  const cidrCount = Math.min(cidrs.length, 3)
+  const domainCount = Math.min(domains.length, 3)
+
+  const plan = []
+  plan.push({ label: 'Routing table', status: 'running', result: null })
+
+  for (let i = 0; i < cidrCount; i++) {
+    const src = cidrs[i]
+    const label = src && src.domain_pattern
+      ? `IP rule for ${src.domain_pattern}`
+      : `IP rule (${i + 1}/${cidrCount})`
+    plan.push({ label, status: 'pending', result: null })
+  }
+
+  for (let i = 0; i < domainCount; i++) {
+    const src = domains[i]
+    const label = src && src.domain_pattern
+      ? `DNS resolve ${src.domain_pattern}`
+      : `DNS resolve (${i + 1}/${domainCount})`
+    plan.push({ label, status: 'pending', result: null })
+  }
+
+  plan.push({ label: 'Exit gateway reachable', status: 'pending', result: null })
+  plan.push({ label: 'dnsmasq ipset', status: 'pending', result: null })
+  plan.push({ label: 'Traceroute verification', status: 'pending', result: null })
+
+  return plan
+}
+
 const runTestGroup = async (group) => {
   testingGroupId.value = group.id
   testGroupName.value = group.group_name
@@ -1463,7 +1520,21 @@ const runTestGroup = async (group) => {
 
   showTestModal.value = true
 
-  // Listen for the plan (all checks upfront as pending)
+  // Pre-seed the check list with a deterministic plan derived from the
+  // group's own rules. On a cold agent the first DNS resolve can take
+  // several seconds, and the server-side plan broadcast may not reach
+  // the frontend before the user notices the modal is "Initializing..."
+  // with no content. Seeding locally means the user sees the check
+  // structure from millisecond zero; the incoming WebSocket plan (if
+  // and when it arrives) overwrites this list with the authoritative
+  // server-side labels. The shape mirrors handleDomainRoutingTest in
+  // cmd/agent/websocket_agent_domain_routing.go:2520-2540 — keep the
+  // two in rough sync so the overlay transition is smooth.
+  testChecks.value = buildLocalCheckPlan(group)
+
+  // Listen for the plan (all checks upfront as pending). Replaces the
+  // locally seeded plan with the server's authoritative version so the
+  // labels include concrete domain / CIDR values.
   const unsubPlan = wsOn('domain_routing_test_plan', (data) => {
     if (data.group_id === group.id && data.checks) {
       testChecks.value = data.checks.map((c, i) => ({
@@ -1813,6 +1884,38 @@ const formatRouteThrough = (group) => {
   const exit = resolveExit(group)
   if (exit) return exit.exit_name
   return `${group.exit_protocol} exit #${group.exit_id}`
+}
+
+// Status-dot helpers. Returns 'connected' | 'disconnected' | 'unknown'
+// depending on the exit object's live state. Used by both the dropdown
+// entries and the routing-groups table.
+const exitConnectionState = (exit) => {
+  if (!exit) return 'unknown'
+  if (exit.is_connected === true) return 'connected'
+  if (exit.is_connected === false) return 'disconnected'
+  return 'unknown'
+}
+
+// Status-dot color classes for the Tailwind circle in templates.
+const exitDotClass = (exit) => {
+  switch (exitConnectionState(exit)) {
+    case 'connected':
+      return 'bg-green-500'
+    case 'disconnected':
+      return 'bg-red-500'
+    default:
+      return 'bg-gray-400'
+  }
+}
+
+// Human-readable tooltip for the status dot — shown on hover.
+const exitDotTitle = (exit) => {
+  if (!exit) return 'Exit not found'
+  const state = exitConnectionState(exit)
+  const parts = [state === 'connected' ? 'Connected' : state === 'disconnected' ? 'Disconnected' : 'Status unknown']
+  if (exit.dns_only) parts.push('DNS-only')
+  if (exit.health_status && exit.health_status !== 'healthy') parts.push(`health: ${exit.health_status}`)
+  return parts.join(' · ')
 }
 
 const formatExitLabel = (exit) => {
