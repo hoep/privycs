@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.140 (2026-04-21) -- Current Release
+## v0.8.1.141 (2026-04-21) -- Current Release
+
+### Production-Readiness Hardening — Observation Phase
+
+Added internal telemetry markers on three administrative code paths so that
+the platform can gather production data before the next round of hardening.
+This release is intentionally behaviour-preserving — no API responses,
+command results or HTTP status codes change. The instrumentation simply
+records when tighter validation rules, planned for a future release, would
+have refused a request that is currently accepted.
+
+Operators see the new log entries prefixed with `WOULD-REJECT` and
+`WOULD-500` in the gateway log. The log format is designed to be trivially
+filterable by existing log-aggregation tooling. If a counter remains low
+during the observation window the corresponding rule can be enabled in the
+next release; if it is unexpectedly high, the source is investigated before
+any enforcement change ships.
+
+No customer-facing features change. Existing integrations continue to work
+without modification.
+
+---
+
+## v0.8.1.140 (2026-04-21)
 
 ### Production-Readiness Hardening — Iteration 2 (Low-Risk with Preconditions)
 
