@@ -4,7 +4,35 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.139 (2026-04-21) -- Current Release
+## v0.8.1.140 (2026-04-21) -- Current Release
+
+### Production-Readiness Hardening — Iteration 2 (Low-Risk with Preconditions)
+
+Two further findings from the production-readiness audit are addressed in this release, plus a partial restoration of the test-suite build. Each code change is guarded by either a measured precondition or a hardcoded-literal-only call-site review, so no happy-path workflow changes behaviour.
+
+### Gateway: Database Connection Pool Raised to 50 with Environment Override
+
+Previous `MaxOpenConns` default of 25 was too conservative for the target load profile. The original review recommended raising to 100, but that value was rejected after a field check confirmed the Postgres default `max_connections` ceiling of 100 — a Gateway pool of 100 would have starved `pg_cron`, admin sessions, and backup jobs. A doubling to 50 was selected instead, which against the measured ceiling reserves roughly 40% headroom for non-Gateway clients at peak Gateway saturation. Deployments that have tuned Postgres to 200+ and deployed PgBouncer can raise the Gateway pool further by setting `PRIVYCS_DB_MAX_OPEN_CONNS` in the environment — no code or config-file change needed. The new helper `resolveMaxOpenConns()` reads the environment variable, validates it parses as a positive integer, falls back to the default on unset or malformed input, and logs a warning in the malformed case. Both `GetDefaultDatabaseConfig` and the YAML-loaded `extractDatabaseConfig` now route through the same helper. Post-restart `pg_stat_activity` shows 8 Gateway connections, well under the new cap. Affects `cmd/gateway/connection_pool_manager.go` and `cmd/gateway/gateway_core_utils.go`.
+
+### Gateway: assertValidIdentifier Converted to Recoverable Error Return
+
+The SQL-identifier safety helper previously panicked the entire Gateway process whenever its regex check failed. Current call sites pass only hardcoded string literals from in-tree slices, so the panic has never actually been triggered in production — the review flagged it as a latent hazard, not a live bug. The new `checkValidIdentifier` returns an error instead, and six call sites across `cmd/gateway/maintenance_helpers.go` and `cmd/gateway/interface_migration_service.go` were updated to log the error and fall through to a graceful degraded state (critical-tier status, empty time range, skipped column, default port — whichever is appropriate for the call site) rather than crash the process. The underlying regex is unchanged; this is purely a refactor of the failure mode.
+
+### Test Suite: Context.Context Argument Restoration (Partial)
+
+A broader pattern was discovered during the new-test drafting for P2-1: four existing test files across the Gateway package had call sites with stale method signatures dating from an earlier context.Context migration. The updated signatures landed in production code some time ago, but the tests were never updated, leaving `go vet` unable to complete a clean pass on the Gateway package and `go test` unable to build the test binary at all. CLAUDE.md's "Common Gotchas" section has referenced this as a known issue for months. Four files restored in this release: `dashboard_service_test.go`, `smtp_config_test.go`, `template_engine_test.go`, and `user_management_service_mutations_test.go`. Additional test files still have stale signatures; those will be addressed in a dedicated test-maintenance sprint. No test logic was changed in any of the four restored files — only the missing `context.Background()` first arguments and matching imports were added.
+
+### Verification
+
+`make gateway` build #2167 clean. Stack stopped and restarted with the new binary in Iteration-2 sequence. Post-restart the Gateway reports version 0.8.1.139 running (next release bump in this tag brings it to 0.8.1.140), 8 Postgres connections in use under the new pool ceiling, normal peer-traffic-metrics flow, and no panics or `invalid SQL identifier` log entries in the `checkTierStatus` / `getTableTimeRange` / migration paths. The four patched test files pass through the pre-commit hook cleanly; the full `go test ./cmd/gateway/...` remains blocked by the additional stale test files and will clear after the test-maintenance sprint completes.
+
+### Rollout Position
+
+Completion of Iteration 2 of the five-iteration rollout plan in `docs/Production_ready.md` Appendix A. Iterations 3 (observation-phase fixes for P0-1, P1-2, P1-5) and 4 (coordinated P0-2 legacy-token migration per ADR-007) remain ahead. A short test-maintenance sprint will be interleaved before Iteration 3 so that every further behavioural change can be guarded by a passing test suite.
+
+---
+
+## v0.8.1.139 (2026-04-21)
 
 ### Production-Readiness Hardening — Iteration 1 (Zero-Risk Pack)
 
