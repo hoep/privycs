@@ -15,10 +15,22 @@ import (
 // Only allows alphanumeric, underscore, and dot (for schema-qualified names).
 var validSQLIdentifier = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_.]*$`)
 
-func assertValidIdentifier(name string) {
+// checkValidIdentifier returns nil if the given name passes the SQL
+// identifier pattern, or an error otherwise. Replaces the previous
+// assertValidIdentifier which panicked on a mismatch — panicking
+// inside an HTTP request path crashes the entire gateway process if
+// a future caller ever passes a DB-derived or user-influenced value,
+// which is an outsized consequence for an input-validation miss. The
+// current callers (analyzeAllTables and checkTierStatus) pass only
+// hardcoded string literals, so this migration is a pure
+// defence-in-depth improvement: same behaviour for legitimate callers
+// today, but a recoverable error instead of a process crash for any
+// future miswire.
+func checkValidIdentifier(name string) error {
 	if !validSQLIdentifier.MatchString(name) {
-		panic(fmt.Sprintf("SECURITY: invalid SQL identifier rejected: %q", name))
+		return fmt.Errorf("invalid SQL identifier: %q", name)
 	}
+	return nil
 }
 
 // checkTierStatus checks the health of a specific aggregation tier
@@ -31,8 +43,14 @@ func (g *Gateway) checkTierStatus(ctx context.Context, db *sql.DB, tierName, sou
 		Status:           "unknown",
 	}
 
-	// Get last aggregation time
-	assertValidIdentifier(targetTable)
+	// Get last aggregation time. Identifier check fails closed to
+	// "critical" rather than panicking the process.
+	if err := checkValidIdentifier(targetTable); err != nil {
+		logger.Error("[Maintenance] checkTierStatus rejected invalid target table %q: %v", targetTable, err)
+		tier.Status = "critical"
+		tier.TimeSinceLastRun = "invalid configuration"
+		return tier
+	}
 	var lastAgg sql.NullTime
 	err := db.QueryRowContext(ctx, fmt.Sprintf("SELECT MAX(time) FROM %s", targetTable)).Scan(&lastAgg)
 	if err != nil || !lastAgg.Valid {
@@ -276,8 +294,14 @@ func getTableTimeRange(ctx context.Context, db *sql.DB, tableName string) (time.
 	var firstTime, lastTime sql.NullTime
 	timeColumn := getTimeColumnForTable(tableName)
 
-	assertValidIdentifier(tableName)
-	assertValidIdentifier(timeColumn)
+	if err := checkValidIdentifier(tableName); err != nil {
+		logger.Error("[Maintenance] getTableTimeRange rejected invalid table %q: %v", tableName, err)
+		return time.Time{}, time.Time{}
+	}
+	if err := checkValidIdentifier(timeColumn); err != nil {
+		logger.Error("[Maintenance] getTableTimeRange rejected invalid time column %q: %v", timeColumn, err)
+		return time.Time{}, time.Time{}
+	}
 	err := db.QueryRowContext(ctx, fmt.Sprintf("SELECT MIN(%s), MAX(%s) FROM %s", timeColumn, timeColumn, tableName)).Scan(&firstTime, &lastTime)
 	if err != nil || !firstTime.Valid || !lastTime.Valid {
 		return time.Time{}, time.Time{}

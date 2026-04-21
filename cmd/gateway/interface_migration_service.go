@@ -194,7 +194,10 @@ func (ms *MigrationService) executeMigration(job *MigrationJob, req MigrationReq
 			if sourceRole == "overlay_providers" {
 				ms.updateJobProgress(job.ID, 88, "Updating client interface references...")
 				for _, table := range []string{"wireguard_interfaces", "openvpn_interfaces", "ipsec_interfaces"} {
-					assertValidIdentifier(table)
+					if err := checkValidIdentifier(table); err != nil {
+						logger.Error("[MigrationService] skipping invalid table %q: %v", table, err)
+						continue
+					}
 					db.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET overlay_provider_interface_id = $1
 						WHERE overlay_provider_interface_id = $2`, table), targetID, req.InterfaceID)
 				}
@@ -507,7 +510,10 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 		if srcName != "" && srcName != targetName {
 			// Replace interface name (e.g. wgMobile1 -> wgMobile2)
 			for _, col := range []string{"post_up", "post_down", "pre_down", "pre_up"} {
-				assertValidIdentifier(col)
+				if err := checkValidIdentifier(col); err != nil {
+					logger.Error("[MigrationService] skipping invalid column %q: %v", col, err)
+					continue
+				}
 				db.ExecContext(ctx, fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
 					srcName, targetName, targetInterfaceID)
 			}
@@ -527,7 +533,10 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 					oldSubnetCIDR := oldV4Prefix + "0/24"
 					newSubnetCIDR := newV4Prefix + "0/24"
 					for _, col := range []string{"post_up", "post_down", "pre_down"} {
-						assertValidIdentifier(col)
+						if err := checkValidIdentifier(col); err != nil {
+							logger.Error("[MigrationService] skipping invalid column %q: %v", col, err)
+							continue
+						}
 						db.ExecContext(ctx, fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(REPLACE(%s, $1, $2), $3, $4) WHERE id = $5`, col, col),
 							oldSubnetCIDR, newSubnetCIDR, oldV4Prefix, newV4Prefix, targetInterfaceID)
 					}
@@ -547,7 +556,10 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 				}
 				if oldV6Prefix != "" && newV6Prefix != "" && oldV6Prefix != newV6Prefix {
 					for _, col := range []string{"post_up", "post_down", "pre_down"} {
-						assertValidIdentifier(col)
+						if err := checkValidIdentifier(col); err != nil {
+							logger.Error("[MigrationService] skipping invalid column %q: %v", col, err)
+							continue
+						}
 						db.ExecContext(ctx, fmt.Sprintf(`UPDATE wireguard_interfaces SET %s = REPLACE(%s, $1, $2) WHERE id = $3`, col, col),
 							oldV6Prefix, newV6Prefix, targetInterfaceID)
 					}
@@ -1774,7 +1786,13 @@ func (ms *MigrationService) rollbackWireguard(ctx context.Context, db *sql.DB, r
 }
 
 func (ms *MigrationService) resolveTargetPort(ctx context.Context, db *sql.DB, req MigrationRequest, table string) int {
-	assertValidIdentifier(table)
+	if err := checkValidIdentifier(table); err != nil {
+		logger.Error("[MigrationService] resolveTargetPort rejected invalid table %q: %v — falling back to override/default", table, err)
+		if req.PortOverride > 0 {
+			return req.PortOverride
+		}
+		return 51820 // WireGuard default
+	}
 	if req.PortOverride > 0 {
 		return req.PortOverride
 	}
