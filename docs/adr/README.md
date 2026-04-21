@@ -22,6 +22,7 @@ A good ADR answers three questions for a reader encountering the relevant code a
 | [004](ADR-004-openvpn-post-quantum-oqs.md) | OpenVPN Post-Quantum TLS via OQS-Provider | Proposed | Quantum resistance |
 | [005](ADR-005-openvpn-tls-stealth-profile.md) | OpenVPN-over-TLS-443 as the Platform Stealth Profile | Proposed | Stealth / DPI evasion |
 | [006](ADR-006-wireguard-stealth-wrapper.md) | WireGuard Stealth Wrapper (Shadowsocks-2022 via sing-box) | Proposed | Stealth / DPI evasion |
+| [007](ADR-007-retire-legacy-agent-tokens.md) | Retire Legacy agent-token Authentication | Proposed | Security / auth hardening |
 
 ## Status Values
 

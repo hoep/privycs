@@ -487,3 +487,111 @@ Im Rahmen der P0/P1-Fixes diese konsistenten kleineren Verbesserungen mitnehmen:
 **Erstellt von:** go-code-reviewer subagent, reviewed und strukturiert durch Claude Code
 **Format:** Production-Readiness Audit v1.0
 **Next Review:** Nach P0-Fixes, oder alle 6 Monate
+
+---
+
+## Appendix A — Zero-Break Rollout Plan
+
+**Primär-Anforderung:** Keine Änderung darf bestehende Features oder Funktionalität brechen. Dieser Appendix ersetzt die simple Sprint-Tabelle aus der Review durch einen risiko-gruppierten Iterations-Plan.
+
+### A.1 Break-Risiko-Matrix
+
+Die 12 Findings werden nach tatsächlichem Break-Risiko statt nach Priorität gruppiert:
+
+| Finding | Was sich ändert | Break-Risiko |
+|---|---|---|
+| P0-3 (nil-deref) | Nur Fehler-Pfad (Panic → sauberer Exit) | **Null** |
+| P2-3 (duplicate log) | Eine Log-Zeile weg | **Null** |
+| P2-1 (add tests) | Nur neue Test-Files | **Null** |
+| P1-1 (data race fix) | RLock-Wrapper addiert | **Null** |
+| P1-4 (defer refactor) | Sub-Funktionen extrahieren | **Null** |
+| P1-3 (DB pool) | Default 25 → 100 | **Niedrig** — Postgres-Capacity verifizieren |
+| P2-2 (assertValidIdentifier panic) | Panic → Error-Return | **Niedrig** — nur Literale als Caller |
+| P1-2 (arg validation) | Reject auf invalid names | **Mittel** — Legacy-Interface-Namen? |
+| P1-5 (rows.Err check) | Partial-read → 500 | **Mittel** — Latenter Bug wird sichtbar |
+| P0-1 (unauth endpoint) | Request ohne Token → 401 | **Mittel** — Unauth-Clients? |
+| P0-2 (legacy agent-token) | Legacy-Agents disconnected bis re-enrolled | **Hoch** — Breaking-Change für Agents |
+| P2-4 (Context-Timeouts, Rate-Limit) | Slow-Queries abgebrochen | **Mittel** — Legit slow ops? |
+
+### A.2 Iterations-Plan
+
+#### Iteration 1 — Zero-Risk-Pack (Woche 1)
+
+Drei Commits, alle mit Break-Risiko Null, sofort deploybar:
+
+1. `fix: exit fatal on startup config/gateway failure instead of panic` (P0-3 + P2-3)
+2. `fix: add RLock around g.agents map read in connect_enrollment_v2` (P1-1)
+3. `refactor: split checkSubnetOverlap into per-family helpers` (P1-4)
+
+Pre-merge-Check: `go test -race ./...`. Parallel beginnen: Tests für `websocket_auth_handler.go`, `connect_enrollment_v2_api.go`, `websocket_agent_overlay_client_routing.go` schreiben (P2-1).
+
+#### Iteration 2 — Low-Risk mit Vorbedingungen (Woche 2)
+
+- **P1-3** (DB pool): Zuerst `SELECT setting FROM pg_settings WHERE name='max_connections'` auf allen Prod-Postgres prüfen. Nur wenn ≥ 200, den Pool auf 100 anheben. Via Env-Var überschreibbar.
+- **P2-2** (assertValidIdentifier): Error-Return statt Panic, mechanischer Call-Site-Update.
+
+#### Iteration 3 — Observation-Phase-Fixes (Wochen 3–6)
+
+Jeder Check zuerst als **Warning-Log**, nicht als Reject:
+
+**Phase A (Woche 3):** Log-only deploy
+
+```go
+if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+    logger.Warning("WOULD-REJECT: unauth request from %s ua=%q path=%s",
+        r.RemoteAddr, r.Header.Get("User-Agent"), r.URL.Path)
+    // FALLTHROUGH — behaviour unchanged
+}
+```
+
+Gleiche Technik für P1-2 (`WOULD-REJECT: clientInterface=%q invalid`) und P1-5 (`WOULD-500: rows.Err() returned %v`).
+
+**Phase B (Woche 5–6):** Enforcement-Flip nach Observation
+
+- Dashboard-Query auf alle `WOULD-*` Marker
+- Bei 0 Treffern für legitime Quellen: Warnung → Reject flippen, ein Commit pro Finding
+- Bei Treffern: Whitelist-Eintrag oder Code-Fix für die legitime Quelle bevor Flip
+
+#### Iteration 4 — Coordinated Breaking-Change P0-2 (Wochen 5–9)
+
+1. **ADR-007** schreiben: "Retire Legacy agent-token Authentication"
+2. **Inventory**: `SELECT agent_id, last_seen FROM agents WHERE authentication_method='legacy-token'`
+3. **Agent-Dual-Mode**: Agent-Code mit JWT-Enrollment-Primär + Legacy-Fallback + periodischem Auto-Re-Enrollment (2–4 Wochen)
+4. **Gateway-Observation**: `WOULD-REJECT legacy-token from agent=X` für 2 Wochen
+5. **Maintenance-Window**: Runbook + manuelle Re-Enrollment
+6. **Gateway-Flip**: Legacy-Prefix-Check entfernen
+
+#### Iteration 5 — Mini-Hardening (Woche 10)
+
+- **Request-ID-Middleware**: additiv, sofort
+- **Structured Logging**: laufend als Gelegenheit
+- **Context-Timeouts**: initial 30 s, engern nach Metriken
+- **Rate-Limiting**: Log-only Phase → Enforcement mit hohem Limit
+
+### A.3 Absicherungs-Mechanismen pro Iteration
+
+- **Atomische Commits** (ein Fix = ein Commit) für selektives Revert
+- `go test -race ./...` vor jedem Commit
+- **Feature-Flag via Env-Var** für Behavior-Changes, Instant-Rollback ohne Redeploy
+- **Staging-Deploy + 24–48 h Observation** bevor Prod
+- **Rollback-Runbook** pro Fix dokumentiert
+
+### A.4 Kalenderzeit-Plan
+
+| Kalenderwoche | Arbeit |
+|---|---|
+| Woche 1 | Iteration 1 (Zero-Risk), Tests parallel beginnen |
+| Woche 2 | Iteration 2 (Low-Risk nach Postgres-Audit) |
+| Woche 3 | Iteration 3 Phase A (Log-only) deployed |
+| Woche 4–5 | Observation Iteration 3 |
+| Woche 5 | Iteration 4 Start: ADR-007, Agent-Dual-Mode |
+| Woche 6 | Iteration 3 Phase B (Enforcement), falls Logs sauber |
+| Woche 6–8 | Iteration 4 Observation-Phase |
+| Woche 9 | Iteration 4 Enforcement + Maintenance-Window |
+| Woche 10 | Iteration 5 (Mini-Hardening) |
+
+**Gesamt:** ~10 Wochen Kalenderzeit, davon ~3 Wochen aktive Engineering-Zeit + 7 Wochen Observation / Maintenance.
+
+### A.5 Leitprinzip
+
+Der Trick für "kein Funktionalitäts-Break" ist die **Log-First-Deploy-Phase**. Jede Verhaltensverschärfung wird zuerst als Warnung geloggt. Produktions-Telemetrie zeigt objektiv, ob legitime Integrationen betroffen wären, bevor eine Enforcement-Runde geht. Kostet 1–2 Wochen Kalenderzeit pro Fix, ist aber die einzige verlässliche Methode wenn unklar ist, welche Legacy-Integrationen das Verhalten einfordern.
