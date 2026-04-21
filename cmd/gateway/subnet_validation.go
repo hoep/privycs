@@ -36,95 +36,124 @@ func (g *Gateway) validateSubnetAvailable(ctx context.Context, agentID, protocol
 	}
 	isIPv6 := targetNet.IP.To4() == nil
 
-	db := g.dbManager.GetDB()
+	// Each per-protocol check runs in its own helper so that the
+	// defer rows.Close() fires as the helper returns, rather than
+	// keeping three *sql.Rows handles (and three DB connections)
+	// alive concurrently until this function exits. Previous layout
+	// stacked three defers in the same scope, compounding pool pressure
+	// under load.
+	if err := g.checkSubnetAgainstWireguard(ctx, agentID, protocol, excludeID, subnet); err != nil {
+		return err
+	}
+	if err := g.checkSubnetAgainstOpenvpn(ctx, agentID, protocol, excludeID, subnet, isIPv6); err != nil {
+		return err
+	}
+	if err := g.checkSubnetAgainstIpsec(ctx, agentID, protocol, excludeID, subnet, isIPv6); err != nil {
+		return err
+	}
 
-	// Check WireGuard interfaces (address column contains comma-separated CIDRs).
-	{
-		excludeIDVal := 0
-		if protocol == "wireguard" {
-			excludeIDVal = excludeID
+	return nil
+}
+
+// checkSubnetAgainstWireguard looks for CIDR overlap against existing
+// wireguard_interfaces rows for the same agent. The address column
+// may contain a comma-separated list of CIDRs (dual-stack).
+func (g *Gateway) checkSubnetAgainstWireguard(ctx context.Context, agentID, protocol string, excludeID int, subnet string) error {
+	excludeIDVal := 0
+	if protocol == "wireguard" {
+		excludeIDVal = excludeID
+	}
+	rows, qErr := g.dbManager.GetDB().QueryContext(ctx, `
+		SELECT address FROM wireguard_interfaces
+		WHERE agent_id = $1 AND id != $2 AND address IS NOT NULL AND address != ''
+	`, agentID, excludeIDVal)
+	if qErr != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var addr string
+		if rows.Scan(&addr) != nil {
+			continue
 		}
-		rows, qErr := db.QueryContext(ctx, `
-			SELECT address FROM wireguard_interfaces
-			WHERE agent_id = $1 AND id != $2 AND address IS NOT NULL AND address != ''
-		`, agentID, excludeIDVal)
-		if qErr == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var addr string
-				if rows.Scan(&addr) != nil {
-					continue
-				}
-				for _, a := range splitAndTrim(addr) {
-					if subnetsOverlap(a, subnet) {
-						logger.Warning("Subnet %s overlaps with WireGuard interface address %s on agent %s", subnet, a, agentID)
-						return fmt.Errorf("subnet %s overlaps with an existing WireGuard interface (%s) on this agent", subnet, a)
-					}
-				}
+		for _, a := range splitAndTrim(addr) {
+			if subnetsOverlap(a, subnet) {
+				logger.Warning("Subnet %s overlaps with WireGuard interface address %s on agent %s", subnet, a, agentID)
+				return fmt.Errorf("subnet %s overlaps with an existing WireGuard interface (%s) on this agent", subnet, a)
 			}
 		}
 	}
+	return nil
+}
 
-	// Check OpenVPN interfaces.
-	{
-		column := "server_network"
-		if isIPv6 {
-			column = "server_network_ipv6"
+// checkSubnetAgainstOpenvpn looks for CIDR overlap against existing
+// openvpn_interfaces rows for the same agent. Selects v4 or v6
+// server-network column depending on the incoming subnet family.
+func (g *Gateway) checkSubnetAgainstOpenvpn(ctx context.Context, agentID, protocol string, excludeID int, subnet string, isIPv6 bool) error {
+	column := "server_network"
+	if isIPv6 {
+		column = "server_network_ipv6"
+	}
+	excludeIDVal := 0
+	if protocol == "openvpn" {
+		excludeIDVal = excludeID
+	}
+	rows, qErr := g.dbManager.GetDB().QueryContext(ctx, fmt.Sprintf(`
+		SELECT id, %s FROM openvpn_interfaces
+		WHERE agent_id = $1 AND %s IS NOT NULL AND %s != '' AND id != $2
+	`, column, column, column), agentID, excludeIDVal)
+	if qErr != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var otherID int
+		var other string
+		if rows.Scan(&otherID, &other) != nil {
+			continue
 		}
-		excludeIDVal := 0
-		if protocol == "openvpn" {
-			excludeIDVal = excludeID
-		}
-		rows, qErr := db.QueryContext(ctx, fmt.Sprintf(`
-			SELECT id, %s FROM openvpn_interfaces
-			WHERE agent_id = $1 AND %s IS NOT NULL AND %s != '' AND id != $2
-		`, column, column, column), agentID, excludeIDVal)
-		if qErr == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var otherID int
-				var other string
-				if rows.Scan(&otherID, &other) != nil {
-					continue
-				}
-				if subnetsOverlap(other, subnet) {
-					logger.Warning("Subnet %s overlaps with OpenVPN interface %d (%s) on agent %s", subnet, otherID, other, agentID)
-					return fmt.Errorf("subnet %s overlaps with an existing OpenVPN interface (%s) on this agent", subnet, other)
-				}
-			}
+		if subnetsOverlap(other, subnet) {
+			logger.Warning("Subnet %s overlaps with OpenVPN interface %d (%s) on agent %s", subnet, otherID, other, agentID)
+			return fmt.Errorf("subnet %s overlaps with an existing OpenVPN interface (%s) on this agent", subnet, other)
 		}
 	}
+	return nil
+}
 
-	// Check IPSec interfaces.
-	{
-		column := "virtual_ip_pool"
-		if isIPv6 {
-			column = "virtual_ip_pool_ipv6"
+// checkSubnetAgainstIpsec looks for CIDR overlap against existing
+// ipsec_interfaces rows for the same agent. Selects v4 or v6
+// virtual-ip-pool column depending on the incoming subnet family.
+func (g *Gateway) checkSubnetAgainstIpsec(ctx context.Context, agentID, protocol string, excludeID int, subnet string, isIPv6 bool) error {
+	column := "virtual_ip_pool"
+	if isIPv6 {
+		column = "virtual_ip_pool_ipv6"
+	}
+	excludeIDVal := 0
+	if protocol == "ipsec" {
+		excludeIDVal = excludeID
+	}
+	rows, qErr := g.dbManager.GetDB().QueryContext(ctx, fmt.Sprintf(`
+		SELECT id, %s FROM ipsec_interfaces
+		WHERE agent_id = $1 AND %s IS NOT NULL AND %s::text != '' AND id != $2
+	`, column, column, column), agentID, excludeIDVal)
+	if qErr != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var otherID int
+		var other string
+		if rows.Scan(&otherID, &other) != nil {
+			continue
 		}
-		excludeIDVal := 0
-		if protocol == "ipsec" {
-			excludeIDVal = excludeID
-		}
-		rows, qErr := db.QueryContext(ctx, fmt.Sprintf(`
-			SELECT id, %s FROM ipsec_interfaces
-			WHERE agent_id = $1 AND %s IS NOT NULL AND %s::text != '' AND id != $2
-		`, column, column, column), agentID, excludeIDVal)
-		if qErr == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var otherID int
-				var other string
-				if rows.Scan(&otherID, &other) != nil {
-					continue
-				}
-				if subnetsOverlap(other, subnet) {
-					logger.Warning("Subnet %s overlaps with IPSec interface %d (%s) on agent %s", subnet, otherID, other, agentID)
-					return fmt.Errorf("subnet %s overlaps with an existing IPSec interface (%s) on this agent", subnet, other)
-				}
-			}
+		if subnetsOverlap(other, subnet) {
+			logger.Warning("Subnet %s overlaps with IPSec interface %d (%s) on agent %s", subnet, otherID, other, agentID)
+			return fmt.Errorf("subnet %s overlaps with an existing IPSec interface (%s) on this agent", subnet, other)
 		}
 	}
-
 	return nil
 }
 
