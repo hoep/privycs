@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -70,7 +71,7 @@ func TestGetEmailTemplates_Success_NoCategory(t *testing.T) {
 	mock.ExpectQuery("SELECT id, template_key, name").
 		WillReturnRows(rows)
 
-	templates, err := service.GetEmailTemplates("")
+	templates, err := service.GetEmailTemplates(context.Background(), "")
 
 	assert.NoError(t, err)
 	assert.Len(t, templates, 1)
@@ -110,7 +111,7 @@ func TestGetEmailTemplates_Success_WithCategory(t *testing.T) {
 		WithArgs("security").
 		WillReturnRows(rows)
 
-	templates, err := service.GetEmailTemplates("security")
+	templates, err := service.GetEmailTemplates(context.Background(), "security")
 
 	assert.NoError(t, err)
 	assert.Len(t, templates, 1)
@@ -129,7 +130,7 @@ func TestGetEmailTemplates_QueryError(t *testing.T) {
 	mock.ExpectQuery("SELECT id, template_key, name").
 		WillReturnError(fmt.Errorf("database connection failed"))
 
-	templates, err := service.GetEmailTemplates("")
+	templates, err := service.GetEmailTemplates(context.Background(), "")
 
 	assert.Error(t, err)
 	assert.Nil(t, templates)
@@ -155,7 +156,7 @@ func TestGetEmailTemplates_ScanError(t *testing.T) {
 	mock.ExpectQuery("SELECT id, template_key, name").
 		WillReturnRows(rows)
 
-	templates, err := service.GetEmailTemplates("")
+	templates, err := service.GetEmailTemplates(context.Background(), "")
 
 	assert.Error(t, err)
 	assert.Nil(t, templates)
@@ -187,7 +188,7 @@ func TestGetEmailTemplates_InvalidJSON(t *testing.T) {
 	mock.ExpectQuery("SELECT id, template_key, name").
 		WillReturnRows(rows)
 
-	templates, err := service.GetEmailTemplates("")
+	templates, err := service.GetEmailTemplates(context.Background(), "")
 
 	assert.NoError(t, err)
 	assert.Len(t, templates, 1)
@@ -229,7 +230,7 @@ func TestRenderEmailTemplate_Success(t *testing.T) {
 		"email":    "john@example.com",
 	}
 
-	email, err := service.RenderEmailTemplate("welcome-email", variables)
+	email, err := service.RenderEmailTemplate(context.Background(), "welcome-email", variables)
 
 	assert.NoError(t, err)
 	require.NotNil(t, email)
@@ -258,7 +259,7 @@ func TestRenderEmailTemplate_TemplateNotFound(t *testing.T) {
 		"username": "johndoe",
 	}
 
-	email, err := service.RenderEmailTemplate("non-existent", variables)
+	email, err := service.RenderEmailTemplate(context.Background(), "non-existent", variables)
 
 	assert.Error(t, err)
 	assert.Nil(t, email)
@@ -282,7 +283,7 @@ func TestRenderEmailTemplate_QueryError(t *testing.T) {
 		"username": "johndoe",
 	}
 
-	email, err := service.RenderEmailTemplate("test-template", variables)
+	email, err := service.RenderEmailTemplate(context.Background(), "test-template", variables)
 
 	assert.Error(t, err)
 	assert.Nil(t, email)
@@ -319,7 +320,7 @@ func TestRenderEmailTemplate_MissingRequiredVariable(t *testing.T) {
 		"email":    "john@example.com",
 	}
 
-	email, err := service.RenderEmailTemplate("test-template", variables)
+	email, err := service.RenderEmailTemplate(context.Background(), "test-template", variables)
 
 	assert.Error(t, err)
 	assert.Nil(t, email)
@@ -352,7 +353,7 @@ func TestRenderEmailTemplate_InvalidRequiredVariablesJSON(t *testing.T) {
 		"username": "johndoe",
 	}
 
-	email, err := service.RenderEmailTemplate("test-template", variables)
+	email, err := service.RenderEmailTemplate(context.Background(), "test-template", variables)
 
 	assert.Error(t, err)
 	assert.Nil(t, email)
@@ -385,7 +386,7 @@ func TestRenderEmailTemplate_SubjectRenderError(t *testing.T) {
 
 	variables := map[string]interface{}{}
 
-	email, err := service.RenderEmailTemplate("test-template", variables)
+	email, err := service.RenderEmailTemplate(context.Background(), "test-template", variables)
 
 	assert.Error(t, err)
 	assert.Nil(t, email)
@@ -421,7 +422,7 @@ func TestRenderEmailTemplate_HTMLRenderError(t *testing.T) {
 		"user": nil,
 	}
 
-	email, err := service.RenderEmailTemplate("test-template", variables)
+	email, err := service.RenderEmailTemplate(context.Background(), "test-template", variables)
 
 	assert.Error(t, err)
 	assert.Nil(t, email)
@@ -457,7 +458,7 @@ func TestRenderEmailTemplate_TextRenderError(t *testing.T) {
 		"user": nil,
 	}
 
-	email, err := service.RenderEmailTemplate("test-template", variables)
+	email, err := service.RenderEmailTemplate(context.Background(), "test-template", variables)
 
 	assert.Error(t, err)
 	assert.Nil(t, email)
@@ -490,7 +491,7 @@ func TestRenderEmailTemplate_NoTextContent(t *testing.T) {
 
 	variables := map[string]interface{}{}
 
-	email, err := service.RenderEmailTemplate("test-template", variables)
+	email, err := service.RenderEmailTemplate(context.Background(), "test-template", variables)
 
 	assert.NoError(t, err)
 	require.NotNil(t, email)

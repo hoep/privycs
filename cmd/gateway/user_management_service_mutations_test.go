@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"testing"
@@ -163,7 +164,7 @@ func TestUpdateUser(t *testing.T) {
 
 			tt.setupMock(mock, tt.userID, tt.req)
 
-			err := service.UpdateUser(tt.userID, tt.req)
+			err := service.UpdateUser(context.Background(), tt.userID, tt.req)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -263,7 +264,7 @@ func TestUpdateUserRole(t *testing.T) {
 
 			tt.setupMock(mock, tt.userID, tt.role)
 
-			err := service.UpdateUserRole(tt.userID, tt.role, tt.currentUserID)
+			err := service.UpdateUserRole(context.Background(), tt.userID, tt.role, tt.currentUserID)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -351,7 +352,7 @@ func TestUpdateSessionTimeoutForRoleChange(t *testing.T) {
 
 			tt.setupMock(mock, tt.userID, tt.expectedTimeout)
 
-			err := service.updateSessionTimeoutForRoleChange(tt.userID, tt.role)
+			err := service.updateSessionTimeoutForRoleChange(context.Background(), tt.userID, tt.role)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -534,7 +535,7 @@ func TestDeleteUser(t *testing.T) {
 
 			tt.setupMock(mock, tt.userID)
 
-			err := service.DeleteUser(tt.userID, tt.currentUserID)
+			err := service.DeleteUser(context.Background(), tt.userID, tt.currentUserID)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -706,7 +707,7 @@ func TestCreateUser(t *testing.T) {
 
 			tt.setupMock(mock, tt.req)
 
-			user, err := service.CreateUser(tt.req)
+			user, err := service.CreateUser(context.Background(), tt.req)
 
 			if tt.expectError {
 				assert.Error(t, err)

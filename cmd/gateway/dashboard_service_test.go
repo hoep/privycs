@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"sync"
@@ -107,7 +108,7 @@ func TestGetDashboardStats(t *testing.T) {
 
 			tt.setupAgents(g)
 
-			stats := g.GetDashboardStats()
+			stats := g.GetDashboardStats(context.Background())
 
 			assert.Equal(t, tt.expectAgents, stats["active_agents"])
 			assert.Equal(t, tt.expectAgents, stats["total_servers"])
@@ -206,7 +207,7 @@ func TestGetServerList(t *testing.T) {
 			tt.setupDB(mock)
 			tt.setupAgents(g)
 
-			servers := g.GetServerList()
+			servers := g.GetServerList(context.Background())
 
 			assert.Equal(t, tt.expectCount, len(servers))
 			assert.NoError(t, mock.ExpectationsWereMet())
@@ -318,7 +319,7 @@ func TestGetConfiguredAgentsFromDB(t *testing.T) {
 				tt.setupAgents(g)
 			}
 
-			agents := g.getConfiguredAgentsFromDB()
+			agents := g.getConfiguredAgentsFromDB(context.Background())
 
 			assert.Equal(t, tt.expectCount, len(agents))
 
@@ -530,7 +531,7 @@ func TestGetAgentHealthStatus(t *testing.T) {
 				}}
 			}
 
-			result := g.getAgentHealthStatus(tt.agentID)
+			result := g.getAgentHealthStatus(context.Background(), tt.agentID)
 
 			if tt.expectNil {
 				assert.Nil(t, result)
@@ -658,7 +659,7 @@ func TestGetNetworkInterfaces(t *testing.T) {
 				}}
 			}
 
-			interfaces := g.GetNetworkInterfaces()
+			interfaces := g.GetNetworkInterfaces(context.Background())
 
 			assert.Equal(t, tt.expectCount, len(interfaces))
 
@@ -893,7 +894,7 @@ func TestDashboardServiceJSONMarshaling(t *testing.T) {
 
 	g.agents["agent1"] = &AgentConnection{ID: "agent1"}
 
-	stats := g.GetDashboardStats()
+	stats := g.GetDashboardStats(context.Background())
 
 	jsonData, err := json.Marshal(stats)
 	require.NoError(t, err)

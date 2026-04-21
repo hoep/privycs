@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"testing"
@@ -111,7 +112,7 @@ func TestGetSMTPConfigurations(t *testing.T) {
 				connectionPool: &ConnectionPoolManager{currentDB: db},
 			}
 
-			configs, err := service.GetSMTPConfigurations()
+			configs, err := service.GetSMTPConfigurations(context.Background())
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -242,7 +243,7 @@ func TestGetSMTPConfiguration(t *testing.T) {
 				connectionPool: &ConnectionPoolManager{currentDB: db},
 			}
 
-			config, err := service.GetSMTPConfiguration(tt.configID)
+			config, err := service.GetSMTPConfiguration(context.Background(), tt.configID)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -380,7 +381,7 @@ func TestCreateSMTPConfiguration(t *testing.T) {
 				},
 			}
 
-			err = service.CreateSMTPConfiguration(tt.config, tt.userID)
+			err = service.CreateSMTPConfiguration(context.Background(), tt.config, tt.userID)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -539,7 +540,7 @@ func TestUpdateSMTPConfiguration(t *testing.T) {
 				connectionPool: &ConnectionPoolManager{currentDB: db},
 			}
 
-			err = service.UpdateSMTPConfiguration(tt.configID, tt.updates, tt.userID)
+			err = service.UpdateSMTPConfiguration(context.Background(), tt.configID, tt.updates, tt.userID)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -647,7 +648,7 @@ func TestDeleteSMTPConfiguration(t *testing.T) {
 				connectionPool: &ConnectionPoolManager{currentDB: db},
 			}
 
-			err = service.DeleteSMTPConfiguration(tt.configID)
+			err = service.DeleteSMTPConfiguration(context.Background(), tt.configID)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -711,7 +712,7 @@ func TestTestSMTPConfiguration(t *testing.T) {
 				connectionPool: &ConnectionPoolManager{currentDB: db},
 			}
 
-			err = service.TestSMTPConfiguration(tt.configID)
+			err = service.TestSMTPConfiguration(context.Background(), tt.configID)
 
 			if tt.expectError {
 				assert.Error(t, err)
@@ -850,7 +851,7 @@ func TestSMTPConfigurationDefaults(t *testing.T) {
 				},
 			}
 
-			err = service.CreateSMTPConfiguration(tt.input, "test-user")
+			err = service.CreateSMTPConfiguration(context.Background(), tt.input, "test-user")
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.expectedPort, tt.input.SMTPPort)
@@ -947,7 +948,7 @@ func TestSMTPConfigurationNullableFields(t *testing.T) {
 				connectionPool: &ConnectionPoolManager{currentDB: db},
 			}
 
-			configs, err := service.GetSMTPConfigurations()
+			configs, err := service.GetSMTPConfigurations(context.Background())
 			require.NoError(t, err)
 			require.Len(t, configs, 1)
 
