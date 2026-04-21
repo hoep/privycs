@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.141 (2026-04-21) -- Current Release
+## v0.8.1.142 (2026-04-21) -- Current Release
+
+### Request-ID Header for Incident Debugging
+
+Every HTTP response from the gateway now carries an `X-Request-ID` header
+containing a short unique identifier. If the caller or an upstream proxy
+supplies an `X-Request-ID` on the request, that value is honoured and
+echoed back unchanged; otherwise the gateway generates a fresh one. The
+same identifier is carried in the request's server-side context so
+downstream handlers can include it in structured log output.
+
+**Operational benefit:** A single identifier lets an operator grep log
+entries that belong to one request, even across goroutine and handler
+boundaries. Previously this correlation had to be reconstructed from
+timestamps plus remote address, which is unreliable under concurrent
+load or with client-side connection reuse.
+
+No API-response shape or behaviour changes. Clients that do not care
+about the header can continue to ignore it.
+
+---
+
+## v0.8.1.141 (2026-04-21)
 
 ### Production-Readiness Hardening — Observation Phase
 
