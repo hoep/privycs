@@ -137,10 +137,10 @@ func extractDatabaseConfigFromURL(databaseURL string) (*DatabaseConfig, error) {
 		Username:        username,
 		Password:        password,
 		SSLMode:         sslMode,
-		MaxConnections:  25,
+		MaxConnections:  resolveMaxOpenConns(),
 		ConnectTimeout:  10 * time.Second,
-		MaxIdleConns:    5,
-		MaxOpenConns:    25,
+		MaxIdleConns:    resolveMaxOpenConns() / 5, // ~20% idle baseline
+		MaxOpenConns:    resolveMaxOpenConns(),
 		ConnMaxLifetime: time.Hour,
 	}
 

@@ -6,11 +6,37 @@ import (
 	"fmt"
 	"github.com/hoep/privycs/pkg/logger"
 	"net/url"
+	"os"
+	"strconv"
 	"sync"
 	"time"
 
 	_ "github.com/lib/pq"
 )
+
+// defaultMaxOpenConns is the default upper bound on concurrent DB
+// connections opened by the gateway process. Doubled from the old
+// baseline of 25 to 50, chosen conservatively so a single privycs
+// gateway cannot saturate a default-configured Postgres instance
+// (max_connections=100) and leaves headroom for pg_cron, admin psql
+// sessions, and backup jobs. For deployments that have tuned Postgres
+// max_connections to 200 or more (plus PgBouncer in front), set the
+// PRIVYCS_DB_MAX_OPEN_CONNS environment variable to a larger value.
+const defaultMaxOpenConns = 50
+
+// resolveMaxOpenConns reads PRIVYCS_DB_MAX_OPEN_CONNS from the
+// environment and falls back to the compile-time default when unset
+// or malformed. Kept as a helper so unit tests can exercise it and
+// so the env-var contract is documented in one place.
+func resolveMaxOpenConns() int {
+	if v := os.Getenv("PRIVYCS_DB_MAX_OPEN_CONNS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			return n
+		}
+		logger.Warning("PRIVYCS_DB_MAX_OPEN_CONNS is not a positive integer (got %q) — falling back to default %d", v, defaultMaxOpenConns)
+	}
+	return defaultMaxOpenConns
+}
 
 // ConnectionPoolManager manages database connection pools with hot-swap capability
 type ConnectionPoolManager struct {
@@ -378,8 +404,12 @@ func (cpm *ConnectionPoolManager) Close() error {
 	return nil
 }
 
-// GetDefaultDatabaseConfig returns default database configuration
+// GetDefaultDatabaseConfig returns default database configuration.
+// MaxOpenConns and MaxIdleConns are resolved via resolveMaxOpenConns()
+// so the PRIVYCS_DB_MAX_OPEN_CONNS env var can override the
+// compile-time default without recompilation.
 func GetDefaultDatabaseConfig() DatabaseConfig {
+	maxOpen := resolveMaxOpenConns()
 	return DatabaseConfig{
 		Host:            "localhost",
 		Port:            5432,
@@ -387,10 +417,10 @@ func GetDefaultDatabaseConfig() DatabaseConfig {
 		Username:        "privycs",
 		Password:        "",
 		SSLMode:         "disable",
-		MaxConnections:  25,
+		MaxConnections:  maxOpen,
 		ConnectTimeout:  30 * time.Second,
-		MaxIdleConns:    10,
-		MaxOpenConns:    25,
+		MaxIdleConns:    maxOpen / 5, // ~20% idle baseline
+		MaxOpenConns:    maxOpen,
 		ConnMaxLifetime: time.Hour,
 	}
 }
