@@ -40,7 +40,12 @@ func main() {
 func loadAndInitialize() *GatewayConfig {
 	config, err := LoadConfig()
 	if err != nil {
-		logger.Error("Failed to load configuration: %v", err)
+		// Previously the error was only logged and execution continued,
+		// which dereferenced the nil config on the next line and caused
+		// a silent panic instead of a clear fatal exit. Now we fail fast
+		// with a human-readable message before any logger is set up.
+		fmt.Fprintf(os.Stderr, "fatal: failed to load configuration: %v\n", err)
+		os.Exit(1)
 	}
 
 	logLevel := logger.ParseLogLevel(config.LogLevel)
@@ -64,8 +69,12 @@ func loadAndInitialize() *GatewayConfig {
 func createGateway(config *GatewayConfig) *Gateway {
 	gateway, err := NewGateway(config)
 	if err != nil {
+		// Previously the error was logged twice (copy-paste artefact) and
+		// execution continued with a nil *Gateway, causing a silent panic
+		// in startGatewayAndWorkers on the first method call. Now we fail
+		// fast with a clear fatal exit.
 		logger.Error("Failed to create gateway: %v", err)
-		logger.Error("Failed to create gateway: %v", err)
+		os.Exit(1)
 	}
 	return gateway
 }
