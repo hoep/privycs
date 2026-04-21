@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.142 (2026-04-21) -- Current Release
+## v0.8.1.143 (2026-04-21) -- Current Release
+
+### Overlay-Client Routing Cleanup Worker
+
+Added a periodic background worker that keeps the kernel-level routing
+state on each VPN server in sync with the platform's own view of which
+clients should have routing active. Artefacts belonging to clients that
+have been disconnected for more than 10 minutes, or whose records have
+been removed from the platform, are now cleaned up automatically every
+5 minutes. IPSec connections retain their existing protocol-level
+grace-period teardown and are not affected by the new worker.
+
+No customer-facing behaviour changes. A client that reconnects after
+its routing state was cleaned up has its routing rebuilt automatically
+by the normal connect handler.
+
+Operations reference: `docs/OVERLAY_CLEANUP_WORKER.md`. A full-disable
+kill switch is available via the `PRIVYCS_OVERLAY_CLEANUP_WORKER_ENABLED`
+environment variable.
+
+---
+
+## v0.8.1.142 (2026-04-21)
 
 ### Request-ID Header for Incident Debugging
 

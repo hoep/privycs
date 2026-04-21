@@ -85,7 +85,7 @@ func (w *OverlayCleanupWorker) Start() {
 		close(w.doneChan)
 		return
 	}
-	logger.Info("[OverlayCleanupWorker] Started (phase A log-only, interval=%v, grace=%v)",
+	logger.Info("[OverlayCleanupWorker] Started (enforce mode, interval=%v, grace=%v)",
 		w.interval, w.grace)
 
 	// First scan after a short delay so startup-time reconnect waves
