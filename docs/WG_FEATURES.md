@@ -1003,34 +1003,11 @@ WEBRTC_PROTECTION:
 
 ---
 
-#### 13.2 Traffic Obfuscation (wg-amnezia) ⭐⭐⭐
+#### 13.2 Traffic Obfuscation — REJECTED (wg-amnezia)
 
-**Problem:**
-- Deep Packet Inspection (DPI) detects WireGuard
-- VPN blocking in restrictive countries
-- Corporate firewall blocks VPN
+**Status:** Rejected for production use. See [ADR-001](adr/ADR-001-reject-amneziawg.md).
 
-**Solution:**
-```yaml
-OBFUSCATION:
-  wg_amnezia:
-    modes:
-      - "jc: Junk traffic padding"
-      - "jh: Header modification"
-      - "jm: MTU manipulation"
-
-    implementation:
-      - "wg-amnezia binary integration"
-      - "Per-interface obfuscation settings"
-      - "Performance impact monitoring"
-
-  https_masquerading:
-    - "Tunnel looks like HTTPS traffic"
-    - "TLS handshake simulation"
-    - "HTTP/2 framing"
-```
-
-**Implementation Effort:** 7-10 Tage
+**Summary:** AmneziaWG was evaluated as a DPI-evasion option but failed enterprise production criteria (no independent security audit, single-maintainer fork, out-of-tree kernel module, geopolitical maintainer risk). The stealth path forward for DPI-blocked networks is OpenVPN-over-TLS as a protocol fallback, already supported by the platform.
 
 ---
 

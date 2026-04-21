@@ -32,7 +32,6 @@ Dieses Dokument definiert das **zwei-dimensionale Interface-Modell** für Privyc
 3. **Overlay Role** - Multi-Hop Privacy Chains
    - Linked Interface Pairs für Multi-Hop
    - Selektives NAT je nach Position (Entry/Bridge/Exit)
-   - Optional: wg-amnezia Obfuscation
 
 #### Dimension 2: Interface Mode (Technical Connectivity)
 
@@ -612,7 +611,6 @@ OVERLAY_NETWORK:
     - "NAT hole punching (future)"
     - "DERP relay server support (future)"
     - "Custom Go client for single-NIC devices (future)"
-    - "wg-amnezia obfuscation (optional, future)"
 
   design_notes:
     - "Detailed design wird später entwickelt"
@@ -1852,26 +1850,11 @@ OVERLAY_NETWORK_FEATURES:
     - "Automatic relay selection"
 ```
 
-### 7.2 wg-amnezia Obfuscation (Phase 7+)
+### 7.2 Traffic Obfuscation — REJECTED
 
-**Konzept:**
-- Packet obfuscation to bypass DPI
-- Custom header modifications
-- Optional für sensible Umgebungen
+**Status:** Rejected for production. See [ADR-001: Reject AmneziaWG](adr/ADR-001-reject-amneziawg.md).
 
-**Implementation:**
-```yaml
-WG_AMNEZIA_INTEGRATION:
-  obfuscation_modes:
-    - "jc-junk" # Add junk traffic
-    - "jh-header" # Modify packet headers
-    - "jm-mtu" # Custom MTU handling
-
-  configuration:
-    - "Enable via interface settings"
-    - "Configurable obfuscation parameters"
-    - "Per-interface basis"
-```
+AmneziaWG was considered as the DPI-evasion layer but failed enterprise criteria (no independent security audit, single-maintainer fork, out-of-tree kernel module, geopolitical maintainer risk). The platform relies on OpenVPN-over-TLS as the stealth protocol fallback for DPI-blocked networks.
 
 ### 7.3 Custom Go Client (Phase 8+)
 
@@ -2512,7 +2495,6 @@ Das Interface Types Konzept erfüllt **ALLE CLAUDE.md Anforderungen**:
 **Zukunftssicher:**
 - Erweiterbar für Overlay Networks
 - Vorbereitet für Mesh-Capability
-- Optional wg-amnezia Integration
 - Custom Go Client möglich
 
 ### Sofortige Nächste Schritte:

@@ -1609,89 +1609,11 @@ func (h *VPNAPIHandler) ReportWebRTCLeak(w http.ResponseWriter, r *http.Request)
 }
 ```
 
-### 13.2 Traffic Obfuscation (wg-amnezia)
+### 13.2 Traffic Obfuscation — REJECTED
 
-**Problem Statement:**
-- WireGuard traffic is easily detectable by DPI (Deep Packet Inspection)
-- Some countries/ISPs block WireGuard traffic
-- No built-in obfuscation in standard WireGuard
+**Status:** Rejected for production use. See [ADR-001: Reject AmneziaWG](adr/ADR-001-reject-amneziawg.md).
 
-**Solution:** Integrate wg-amnezia fork with traffic obfuscation
-
-```yaml
-TRAFFIC_OBFUSCATION:
-  wg_amnezia_features:
-    - "Junk packet injection (random padding)"
-    - "Handshake packet size randomization"
-    - "Timing obfuscation"
-    - "Header modification"
-
-  configuration:
-    jc: 3-10        # Junk packet count
-    jmin: 50        # Minimum junk size
-    jmax: 1000      # Maximum junk size
-    s1: 0           # Init packet magic header
-    s2: 0           # Response packet magic header
-    h1: 1           # Handshake init packet junk
-    h2: 2           # Handshake response packet junk
-    h3: 3           # Cookie reply packet junk
-    h4: 4           # Transport data packet junk
-```
-
-**Implementation:**
-
-```go
-// internal/vpn-service/domain/entities/obfuscation_config.go
-package entities
-
-type ObfuscationConfig struct {
-    Enabled bool `json:"enabled"`
-
-    // Junk packet configuration
-    JunkPacketCount    int `json:"junk_packet_count"`     // Jc: 3-10
-    JunkPacketMinSize  int `json:"junk_packet_min_size"`  // Jmin: 50
-    JunkPacketMaxSize  int `json:"junk_packet_max_size"`  // Jmax: 1000
-
-    // Packet header magic
-    InitPacketMagic     uint32 `json:"init_packet_magic"`      // S1
-    ResponsePacketMagic uint32 `json:"response_packet_magic"`  // S2
-
-    // Handshake junk
-    HandshakeInitJunk     int `json:"handshake_init_junk"`      // H1
-    HandshakeResponseJunk int `json:"handshake_response_junk"`  // H2
-    CookieReplyJunk       int `json:"cookie_reply_junk"`        // H3
-    TransportDataJunk     int `json:"transport_data_junk"`      // H4
-}
-
-func (oc *ObfuscationConfig) ToWireGuardConfig() string {
-    if !oc.Enabled {
-        return ""
-    }
-
-    return fmt.Sprintf(`
-# AmneziaWG Obfuscation Settings
-Jc = %d
-Jmin = %d
-Jmax = %d
-S1 = %d
-S2 = %d
-H1 = %d
-H2 = %d
-H3 = %d
-H4 = %d
-`,
-        oc.JunkPacketCount,
-        oc.JunkPacketMinSize,
-        oc.JunkPacketMaxSize,
-        oc.InitPacketMagic,
-        oc.ResponsePacketMagic,
-        oc.HandshakeInitJunk,
-        oc.HandshakeResponseJunk,
-        oc.CookieReplyJunk,
-        oc.TransportDataJunk,
-    )
-}
-```
+**Summary:** AmneziaWG was evaluated as the DPI-evasion layer for environments where WireGuard traffic is actively blocked. It failed enterprise production criteria on four counts: no independent security audit of the cryptographic or obfuscation modifications, single-maintainer fork without upstream-merge path, out-of-tree kernel module requiring DKMS rebuild per kernel upgrade, and geopolitical maintainer risk. The stealth path for DPI-blocked networks is the already-shipped OpenVPN-over-TLS protocol profile, which provides comparable DPI evasion with a fully audited protocol stack.
 
 ### 13.3 Port Forwarding
 
