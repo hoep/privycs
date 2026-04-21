@@ -1,6 +1,6 @@
 # ADR-008: Overlay-Client Routing Cleanup Worker
 
-**Status:** Proposed (discussion phase)
+**Status:** Accepted
 **Date:** 2026-04-21
 **Deciders:** Privycs Engineering
 **Related:** Commit bb378b45 (Iteration 3 Phase A), ADR-007 (parallel-running legacy-agent-token retirement — independent track)
@@ -71,6 +71,35 @@ Introduce a periodic cleanup worker that runs in the **gateway** process (not th
 - [ ] Safety: cleanup runs only for agents that have responded to a heartbeat within the past N minutes, to avoid trying to clean up state on an agent that is in the process of reconnecting with a different view
 - [ ] Idempotency: multiple runs of the worker against the same stale entry must be safe — the agent's remove command already logs-and-continues if the rule is already gone
 - [ ] Order-of-operations: rule first, then table (so a brief race window cannot leave a rule pointing at a flushed table)
+
+## Reconnect behaviour — verified 2026-04-21
+
+Post-acceptance question: does routing get correctly rebuilt when a
+client cleaned up by the worker later reconnects? **Yes, for all
+three protocols** — verified by code trace:
+
+- WireGuard: `cmd/gateway/websocket_peer_connected_handler.go:279`
+  and `:388` call `triggerRoutingUpdate`, which sends
+  `setup_overlay_client_routing` followed by
+  `update_peer_bypass_networks` on every peer-connect handshake.
+  The agent's `setup_overlay_client_routing` handler recreates the
+  routing table if it is missing.
+- OpenVPN: `cmd/gateway/websocket_openvpn_client_connected_handler.go:194`
+  and `:535` build `apply_cross_protocol_routing` via the unified
+  routing engine. `cmd/agent/websocket_agent_cross_protocol_routing.go`
+  handles it and calls `setupCrossProtocolRoutingTable`, which
+  creates the `xproto_client_<N>` table and its default route
+  fresh. `update_overlay_client_bypass_networks` follows.
+- IPSec: existing grace-period + re-setup via
+  `setup_ipsec_overlay_client_routing` on next IKE SA.
+
+Remaining impact window: the few packets between the reconnect
+handshake arriving at the gateway and the setup command completing
+on the agent will miss overlay routing (fall through to main
+table → wrong egress or blocked). This is the same blind-spot a
+first connect has today; the cleanup worker does not introduce a
+new class of issue, only one more instance of an existing one.
+That is a tolerable cost for the orphan cleanup.
 
 ## Open Questions
 
