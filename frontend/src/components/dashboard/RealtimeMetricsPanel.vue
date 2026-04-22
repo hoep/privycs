@@ -87,7 +87,7 @@
           <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div class="flex items-center space-x-3">
-              <div class="p-3 bg-warning-600 rounded-xl">
+              <div :class="['p-3 rounded-xl', hasPendingUpdates ? 'bg-warning-600' : 'bg-primary-600']">
                 <ArrowPathIcon class="w-6 h-6 text-white" />
               </div>
               <span class="text-lg font-semibold text-text">Updates</span>
@@ -1099,6 +1099,15 @@ watch(isConnected, (connected) => {
 
 const updatesSummary = ref<any>(null)
 const updatesLoading = ref(false)
+
+const hasPendingUpdates = computed(() => {
+  const s = updatesSummary.value
+  if (!s) return false
+  if ((s.total_system ?? 0) > 0) return true
+  if ((s.total_security ?? 0) > 0) return true
+  return Array.isArray(s.systems)
+    && s.systems.some((sys: any) => sys?.agent_update_available === true)
+})
 
 async function fetchUpdatesSummary(forceRefresh = false) {
   updatesLoading.value = true

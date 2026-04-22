@@ -4,7 +4,26 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.150 (2026-04-22) -- Current Release
+## v0.8.1.152 (2026-04-22) -- Current Release
+
+### Dashboard Updates Card Status Colour
+
+The Updates tile on the main dashboard now reflects whether any updates
+are actually pending. Previously the icon used a fixed warning colour
+regardless of state, which suggested that action was required even on
+systems that were fully up to date.
+
+The tile icon is now green when there are no outstanding system
+packages, no stale security rulesets, and no agents running an older
+binary version. It turns amber as soon as any of those conditions
+become true on any connected system. The per-system rows, totals, and
+status dots are unchanged.
+
+No data-plane or backend changes. Presentation only.
+
+---
+
+## v0.8.1.150 (2026-04-22)
 
 ### iPhone Tap-Event Regression Fix
 
