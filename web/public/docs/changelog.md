@@ -4,7 +4,53 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.153 (2026-04-22) -- Current Release
+## v0.8.1.155 (2026-04-22) -- Current Release
+
+### Device Posture Robustness
+
+Hardens the device posture pipeline so transient load on busy hosts --
+Proxmox nodes in particular -- no longer produces false non-compliance
+reports.
+
+Previously the agent ran each system probe (systemctl, iptables, lsblk,
+...) without a per-call timeout. On a busy host these calls can take
+several seconds to return, and any exec error collapsed into a
+"service inactive" reading. A single slow collection was then enough
+to flip compliance status and trigger enforcement actions.
+
+This release reworks collection and evaluation end to end:
+
+- Every probe now runs under its own context timeout and in parallel,
+  so the total collection time is bounded by the slowest single probe
+  rather than the sum of all probes.
+- Probes distinguish between "authoritatively false" (service inactive,
+  binary missing) and "could not determine" (timeout, exec failure).
+  Only the former counts against a policy; the latter is reported as
+  a gap, not a violation.
+- When the 1-minute load average on the host is high, probe timeouts
+  are automatically widened so slow but healthy systems can still
+  respond.
+- When more than half of a report's probes error out, the report is
+  flagged as degraded. The gateway records the degraded state but
+  does not flip compliance status or trigger enforcement based on it.
+- Compliance status now only transitions from compliant to
+  non-compliant after several consecutive non-compliant reports,
+  suppressing short-lived flaps. Recovery in the other direction is
+  immediate.
+- A grace period around agent reconnects and a cooldown between
+  enforcement actions further prevent noisy re-enforcement loops.
+
+The result is that the compliance dashboard and notifications now
+reflect sustained posture issues only, not momentary collection
+problems. Detection of real, ongoing non-compliance is delayed by at
+most a few collection cycles in exchange for dramatically fewer
+false alarms.
+
+No schema changes visible to clients. No API surface changes.
+
+---
+
+## v0.8.1.153 (2026-04-22)
 
 ### Design-Token Cleanup Across the Frontend
 
