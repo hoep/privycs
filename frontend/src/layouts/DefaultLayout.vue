@@ -237,7 +237,6 @@ onMounted(() => {
   onUnmounted(() => {
     window.removeEventListener('resize', checkMobile)
     window.removeEventListener('keydown', handleEscape)
-    document.body.classList.remove('overflow-hidden')
     if (unsubscribeAlertCount) {
       unsubscribeAlertCount()
     }
@@ -269,12 +268,4 @@ const handleEscape = (event: KeyboardEvent) => {
     sidebarCollapsed.value = true
   }
 }
-
-// Body-scroll lock while the mobile drawer is open. Without this the
-// page scrolls under the drawer when the user swipes on the backdrop,
-// which feels broken. Toggles `overflow-hidden` on <body>.
-watch([isMobile, sidebarCollapsed], ([mobile, collapsed]) => {
-  const drawerOpen = mobile && !collapsed
-  document.body.classList.toggle('overflow-hidden', drawerOpen)
-})
 </script>
