@@ -47,8 +47,9 @@
           </div>
         </div>
 
-        <!-- Quick Stats Bar -->
-        <div v-if="!loading" class="grid grid-cols-4 gap-4 mt-6">
+        <!-- Quick Stats Bar. Collapses to 2 columns below md: so IPv4/IPv6/
+             FQDN values have room to render without clipping on phones. -->
+        <div v-if="!loading" class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
           <div class="bg-surface-secondary rounded-lg p-4">
             <p class="text-xs text-text-tertiary mb-1">Public IPv4</p>
             <p class="text-sm font-semibold text-text">

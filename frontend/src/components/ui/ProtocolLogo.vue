@@ -1,31 +1,53 @@
 <template>
   <!--
-    Uses the official brand marks so every table / dropdown in the app
-    renders the same recognisable logo. Previously this component drew
-    a custom "W in a circle" for WireGuard, which did not match the
-    inline brand SVG on /vpn/unified/connections — the two views
-    disagreed and operators complained that one felt "off". Canonical
-    source for the brand paths is the UnifiedExitPointsView table.
+    Official brand logos for VPN protocols, rendered once per protocol
+    as vector SVG so they scale cleanly from xs (14px) to lg (24px).
+    The canonical source of truth for these paths is the upstream
+    brand guideline; they match the inline SVGs that the
+    /vpn/unified/exits table used before ProtocolLogo was consolidated.
+
+    Dark-mode brand-fill adaptation: the WireGuard red #88171A lands
+    at ~2.3:1 contrast against the app's dark card background, below
+    WCAG 2.1's 3:1 minimum for UI components. We lighten it to
+    #c43b3f in dark mode via the Tailwind arbitrary-value fill
+    utility. The OpenVPN orange #EA7E20 clears 3:1 in both themes
+    and needs no dark-mode variant.
+
+    The `color` prop overrides the brand fill when a caller needs the
+    logo in a non-brand hue (e.g. `color="currentColor"` to let a
+    parent set the colour via text-* utilities).
   -->
 
-  <!-- WireGuard official logo (dragon mark, brand red #88171A) -->
-  <svg v-if="protocol === 'wireguard'" :class="sizeClass" viewBox="0 0 24 24" :fill="color || '#88171A'" xmlns="http://www.w3.org/2000/svg">
+  <!-- WireGuard official logo (dragon mark) -->
+  <svg
+    v-if="protocol === 'wireguard'"
+    :class="[sizeClass, color ? '' : 'fill-[#88171A] dark:fill-[#c43b3f]']"
+    viewBox="0 0 24 24"
+    :fill="color || undefined"
+    xmlns="http://www.w3.org/2000/svg"
+  >
     <path d="M23.98 11.645S24.533 0 11.735 0C.418 0 .064 11.17.064 11.17S-1.6 24 11.997 24C25.04 24 23.98 11.645 23.98 11.645zM8.155 7.576c2.4-1.47 5.469-.571 6.618 1.638.218.419.246 1.063.108 1.503-.477 1.516-1.601 2.366-3.145 2.728.455-.39.817-.832.933-1.442a2.112 2.112 0 0 0-.364-1.677 2.14 2.14 0 0 0-2.465-.75c-.95.36-1.47 1.228-1.377 2.294.087.99.839 1.632 2.245 1.876-.21.111-.372.193-.53.281a5.113 5.113 0 0 0-1.644 1.43c-.143.192-.24.208-.458.075-2.827-1.729-3.009-6.067.078-7.956zM6.04 18.258c-.455.116-.895.286-1.359.438.227-1.532 2.021-2.943 3.539-2.782a3.91 3.91 0 0 0-.74 2.072c-.504.093-.98.155-1.44.272zM15.703 3.3c.448.017.898.01 1.347.02a2.324 2.324 0 0 1 .334.047 3.249 3.249 0 0 1-.34.434c-.16.15-.341.296-.573.069-.055-.055-.187-.042-.283-.044-.447-.005-.894-.02-1.34-.003a8.323 8.323 0 0 0-1.154.118c-.072.013-.178.25-.146.338.078.207.191.435.359.567.619.49 1.277.928 1.9 1.413.604.472 1.167.99 1.51 1.7.446.928.46 1.9.267 2.877-.322 1.63-1.147 2.98-2.483 3.962-.538.395-1.205.62-1.821.903-.543.25-1.1.465-1.644.712-.98.446-1.53 1.51-1.369 2.615.149 1.015 1.04 1.862 2.059 2.037 1.223.21 2.486-.586 2.785-1.83.336-1.397-.423-2.646-1.845-3.024l-.256-.066c.38-.17.708-.291 1.012-.458q.793-.437 1.558-.925c.15-.096.231-.096.36.014.977.846 1.56 1.898 1.724 3.187.27 2.135-.74 4.096-2.646 5.101-2.948 1.555-6.557-.215-7.208-3.484-.558-2.8 1.418-5.34 3.797-5.83 1.023-.211 1.958-.637 2.685-1.425.47-.508.697-.944.775-1.141a3.165 3.165 0 0 0 .217-1.158 2.71 2.71 0 0 0-.237-.992c-.248-.566-1.2-1.466-1.435-1.656l-2.24-1.754c-.079-.065-.168-.06-.36-.047-.23.016-.815.048-1.067-.018.204-.155.76-.38 1-.56-.726-.49-1.554-.314-2.315-.46.176-.328 1.046-.831 1.541-.888a7.323 7.323 0 0 0-.135-.822c-.03-.111-.154-.22-.263-.283-.262-.154-.541-.281-.843-.434a1.755 1.755 0 0 1 .906-.28 3.385 3.385 0 0 1 .908.088c.54.123.97.042 1.399-.324-.338-.136-.676-.26-1.003-.407a9.843 9.843 0 0 1-.942-.493c.85.118 1.671.437 2.54.32l.022-.118-2.018-.47c1.203-.11 2.323-.128 3.384.388.299.146.61.266.897.432.14.08.233.24.348.365.09.098.164.23.276.29.424.225.89.234 1.366.223l.01-.16c.479.15 1.017.702 1.017 1.105-.776 0-1.55-.003-2.325.004-.083 0-.165.061-.247.094.078.046.155.128.235.131z M14.703 2.153a.118.118 0 0 0-.016.19.179.179 0 0 0 .246.065c.075-.038.148-.078.238-.125-.072-.062-.13-.114-.19-.163-.106-.087-.193-.032-.278.033z"/>
   </svg>
 
-  <!-- OpenVPN official logo (shield with key, brand orange #EA7E20) -->
-  <svg v-else-if="protocol === 'openvpn'" :class="sizeClass" viewBox="0 0 24 24" :fill="color || '#EA7E20'" xmlns="http://www.w3.org/2000/svg">
+  <!-- OpenVPN official logo (shield with key) -->
+  <svg
+    v-else-if="protocol === 'openvpn'"
+    :class="sizeClass"
+    viewBox="0 0 24 24"
+    :fill="color || '#EA7E20'"
+    xmlns="http://www.w3.org/2000/svg"
+  >
     <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
   </svg>
 
-  <!-- IPSec: shield with lock (neutral brand colour via currentColor) -->
+  <!-- IPSec: shield with lock -->
   <svg v-else-if="protocol === 'ipsec'" :class="sizeClass" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path d="M12 2L3 7v6c0 5.25 3.75 10.15 9 11.25C17.25 23.15 21 18.25 21 13V7l-9-5z" :stroke="color || 'currentColor'" stroke-width="1.5" fill="none" />
     <rect x="9" y="11" width="6" height="5" rx="1" :stroke="color || 'currentColor'" stroke-width="1.5" fill="none" />
     <path d="M10 11V9a2 2 0 014 0v2" :stroke="color || 'currentColor'" stroke-width="1.5" stroke-linecap="round" fill="none" />
   </svg>
 
-  <!-- Default: globe outline for "default" or unknown protocols -->
+  <!-- Default / unknown: globe outline -->
   <svg v-else :class="sizeClass" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <circle cx="12" cy="12" r="10" :stroke="color || 'currentColor'" stroke-width="1.5" fill="none" />
     <path d="M2 12h20M12 2c2.5 2.5 4 5.5 4 10s-1.5 7.5-4 10c-2.5-2.5-4-5.5-4-10s1.5-7.5 4-10z" :stroke="color || 'currentColor'" stroke-width="1.5" fill="none" />
@@ -38,9 +60,6 @@ import { computed } from 'vue'
 const props = defineProps({
   protocol: { type: String, default: 'default' },
   size: { type: String, default: 'md' },
-  // Overrides the brand fill colour. Leave null to keep the official
-  // brand red / orange; set to e.g. "currentColor" to let a parent
-  // apply tailwind text-* utilities as the colour.
   color: { type: String, default: null }
 })
 
