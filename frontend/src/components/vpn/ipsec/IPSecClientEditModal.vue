@@ -130,7 +130,7 @@
                   <button
                     type="submit"
                     :disabled="saving"
-                    class="px-4 py-2 text-sm font-medium text-white bg-proto-ipsec-600 rounded-lg hover:bg-proto-ipsec-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    class="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
                     {{ saving ? 'Saving...' : 'Save Changes' }}
                   </button>

@@ -132,7 +132,7 @@
         <div class="flex justify-end mb-6">
           <button
             @click="showAddProviderModal = true"
-            class="inline-flex items-center gap-x-1.5 rounded-md bg-proto-openvpn-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-openvpn-500"
+            class="inline-flex items-center gap-x-1.5 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
           >
             <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
             Add Provider
@@ -442,7 +442,7 @@
             </div>
             <button
               @click="openAddClientModal"
-              class="inline-flex items-center rounded-md bg-proto-ipsec-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-ipsec-500"
+              class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
             >
               <PlusIcon class="h-4 w-4 mr-1.5" />
               Add Client
@@ -459,7 +459,7 @@
             <p class="mt-1 text-sm text-text-secondary">Add a client connection to get started with mobile device provisioning.</p>
             <button
               @click="openAddClientModal"
-              class="mt-4 inline-flex items-center rounded-md bg-proto-ipsec-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-ipsec-500"
+              class="mt-4 inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700"
             >
               <PlusIcon class="h-4 w-4 mr-1.5" />
               Add Client
@@ -720,7 +720,7 @@
                 </div>
 
                 <div class="mt-6 sm:flex sm:flex-row-reverse gap-3">
-                  <button type="button" @click="createProvider" :disabled="creatingProvider" class="inline-flex w-full justify-center rounded-md bg-proto-openvpn-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-openvpn-500 sm:w-auto disabled:opacity-50">
+                  <button type="button" @click="createProvider" :disabled="creatingProvider" class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:w-auto disabled:opacity-50">
                     {{ creatingProvider ? 'Creating...' : 'Create Provider' }}
                   </button>
                   <button type="button" @click="showAddProviderModal = false" class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto">
@@ -868,7 +868,7 @@
                 </div>
 
                 <div class="mt-6 sm:flex sm:flex-row-reverse gap-3">
-                  <button type="button" @click="createClientConnection" :disabled="creatingClient || !newClient.interface_id || !newClient.connection_name" class="inline-flex w-full justify-center rounded-md bg-proto-ipsec-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-ipsec-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed">
+                  <button type="button" @click="createClientConnection" :disabled="creatingClient || !newClient.interface_id || !newClient.connection_name" class="inline-flex w-full justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed">
                     {{ creatingClient ? 'Creating...' : 'Create Client' }}
                   </button>
                   <button type="button" @click="showAddClientModal = false" class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto">
@@ -930,7 +930,7 @@
                   <button type="button" @click="showEditClientModal = false" class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
                     Cancel
                   </button>
-                  <button type="button" @click="saveClientEdit" :disabled="savingClient" class="rounded-md bg-proto-ipsec-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-ipsec-500 disabled:opacity-50">
+                  <button type="button" @click="saveClientEdit" :disabled="savingClient" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:opacity-50">
                     {{ savingClient ? 'Saving...' : 'Save' }}
                   </button>
                 </div>
