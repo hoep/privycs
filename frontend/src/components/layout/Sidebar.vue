@@ -1015,9 +1015,14 @@ const formatNetChange = (value: number): string => {
   return value > 0 ? `+${value}` : value.toString()
 }
 
-// Handle navigation click
+// Handle navigation click. On mobile the sidebar is a fixed overlay
+// drawer, so after the user picks a destination we emit a toggle up to
+// the layout to close the drawer. Desktop leaves the sidebar open.
 const handleNavClick = (to: string) => {
   router.push(to)
+  if (props.isMobile && !props.collapsed) {
+    emit('toggle')
+  }
 }
 
 // Load counts on mount and when auth status changes

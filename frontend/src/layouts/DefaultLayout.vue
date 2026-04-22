@@ -211,6 +211,7 @@ const { on } = useWebSocket()
 onMounted(() => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
+  window.addEventListener('keydown', handleEscape)
 
   // Load sidebar preference on desktop only
   if (!isMobile.value) {
@@ -235,6 +236,8 @@ onMounted(() => {
   // Cleanup WebSocket subscription
   onUnmounted(() => {
     window.removeEventListener('resize', checkMobile)
+    window.removeEventListener('keydown', handleEscape)
+    document.body.classList.remove('overflow-hidden')
     if (unsubscribeAlertCount) {
       unsubscribeAlertCount()
     }
@@ -248,5 +251,30 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
   } else {
     securityAlertsCount.value = 0
   }
+})
+
+// Close the mobile drawer automatically on any route change. Sidebar
+// already closes itself on a direct nav click, but this covers cases
+// where navigation happens through router-link, back-button, submenu
+// children, external handlers, etc. Desktop is unaffected.
+watch(() => route.fullPath, () => {
+  if (isMobile.value && !sidebarCollapsed.value) {
+    sidebarCollapsed.value = true
+  }
+})
+
+// Escape key closes the mobile drawer. Standard dialog affordance.
+const handleEscape = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && isMobile.value && !sidebarCollapsed.value) {
+    sidebarCollapsed.value = true
+  }
+}
+
+// Body-scroll lock while the mobile drawer is open. Without this the
+// page scrolls under the drawer when the user swipes on the backdrop,
+// which feels broken. Toggles `overflow-hidden` on <body>.
+watch([isMobile, sidebarCollapsed], ([mobile, collapsed]) => {
+  const drawerOpen = mobile && !collapsed
+  document.body.classList.toggle('overflow-hidden', drawerOpen)
 })
 </script>

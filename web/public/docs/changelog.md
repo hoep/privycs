@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.146 (2026-04-22) -- Current Release
+## v0.8.1.148 (2026-04-22) -- Current Release
+
+### Mobile and Dark-Mode UI Polish
+
+A small round of interface refinements based on a frontend-wide review.
+No functional changes to the platform -- these are presentation-layer
+improvements aimed at usability on phones and accessibility in dark
+mode.
+
+- The primary navigation sidebar now closes automatically on mobile
+  after you tap a destination, instead of staying open and covering
+  most of the page. The drawer also closes on the Escape key and
+  locks page scroll while it is open.
+- The Sites overview quick-stats grid now collapses to two columns on
+  phones so the IPv4 / IPv6 / FQDN values have room to render without
+  clipping.
+- The search input on the Exit Points view now expands to fill the
+  row on narrow screens instead of sitting at a fixed width.
+- The WireGuard brand red used in the Exit Points and Dashboard
+  overview tiles now lightens slightly in dark mode so the logo meets
+  the WCAG 2.1 AA contrast minimum against dark backgrounds.
+- The inline WireGuard and OpenVPN logos on the Dashboard and Exit
+  Points views now use the same shared logo component as the rest of
+  the app, eliminating a handful of slightly off-brand copies.
+
+---
+
+## v0.8.1.146 (2026-04-22)
 
 ### Domain-Routing UI Improvements
 
