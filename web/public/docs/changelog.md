@@ -4,7 +4,30 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.148 (2026-04-22) -- Current Release
+## v0.8.1.150 (2026-04-22) -- Current Release
+
+### iPhone Tap-Event Regression Fix
+
+Fixes a regression introduced in v0.8.1.148 where tapping cards and
+buttons on several pages (most visibly the Dashboard and VPN overview
+Quick Action cards) stopped responding on iPhone, while the same
+elements continued to work on iPad and on desktop.
+
+The cause was a body-scroll lock added alongside the new mobile
+sidebar drawer: it applied an overflow-hidden state to the document
+body while the drawer was open, which triggered a known iOS Safari
+behaviour where tap events on nested elements inside scrollable
+containers stop registering. iPad in landscape was unaffected
+because its wider viewport does not engage the mobile drawer code
+path at all. Removing the body-scroll lock restores tap behaviour
+without affecting the drawer itself -- the drawer continues to auto-
+close on navigation and on the Escape key as introduced in v0.8.1.148.
+
+No other changes. No functional or data-plane changes.
+
+---
+
+## v0.8.1.148 (2026-04-22)
 
 ### Mobile and Dark-Mode UI Polish
 
