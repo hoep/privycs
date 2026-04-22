@@ -243,6 +243,8 @@ func (c *PostureCollector) collectPosture() map[string]interface{} {
 		{"days_since_last_update", func(ctx context.Context) checkResult { return c.probeDaysSinceLastUpdate(ctx) }},
 		{"ssh_root_login_disabled", func(ctx context.Context) checkResult { return c.probeSSHRootLoginDisabled(ctx) }},
 		{"crowdsec_decision_count", func(ctx context.Context) checkResult { return c.probeCrowdSecDecisionCount(ctx) }},
+		// Migration 044
+		{"ssh_bouncer_active", func(ctx context.Context) checkResult { return c.probeSSHBouncerActive(ctx) }},
 	}
 
 	type labelled struct {
@@ -939,6 +941,33 @@ func (c *PostureCollector) probeSSHRootLoginDisabled(ctx context.Context) checkR
 	// sshd -T always emits permitrootlogin; reaching here means the output
 	// was unparseable.
 	return checkResult{Error: "exec_error"}
+}
+
+// probeSSHBouncerActive verifies the full CrowdSec SSH protection chain:
+// the firewall-bouncer service is running, the sshd collection is installed,
+// and the sshd-logs parser is enabled. All three are required for SSH
+// brute-force detection and enforcement to actually work end to end. A chain
+// with only the firewall-bouncer running but no sshd parser would not react
+// to SSH attacks at all, which is the subtle failure mode this check catches.
+//
+// File-stat is used instead of `cscli collections list` to avoid the cscli
+// round trip (~100-500ms) and its sudo requirement. cscli itself just reads
+// these config files, so stat is equivalent.
+func (c *PostureCollector) probeSSHBouncerActive(ctx context.Context) checkResult {
+	bouncer := c.probeServiceActive(ctx, "crowdsec-firewall-bouncer")
+	if bouncer.Error != "" {
+		return checkResult{Error: bouncer.Error}
+	}
+	if bouncer.Value != "true" {
+		return checkResult{Value: "false"}
+	}
+	if _, err := os.Stat("/etc/crowdsec/collections/sshd.yaml"); err != nil {
+		return checkResult{Value: "false"}
+	}
+	if _, err := os.Stat("/etc/crowdsec/parsers/s01-parse/sshd-logs.yaml"); err != nil {
+		return checkResult{Value: "false"}
+	}
+	return checkResult{Value: "true"}
 }
 
 // probeCrowdSecDecisionCount returns the number of active CrowdSec decisions

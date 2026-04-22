@@ -694,6 +694,7 @@ const checkTypeOptions = [
   { value: 'time_synced', label: 'Time Synchronised (NTP)', icon: ClockIcon },
   { value: 'disk_free_percent_root', label: 'Disk Free % on /', icon: CircleStackIcon },
   { value: 'crowdsec_decision_count', label: 'CrowdSec Active Decisions (count)', icon: BoltIcon },
+  { value: 'ssh_bouncer_active', label: 'SSH Bouncer Chain Active', icon: KeyIcon },
   // System identity
   { value: 'os_version', label: 'OS Version', icon: CpuChipIcon },
   { value: 'os_name', label: 'OS Name', icon: DevicePhoneMobileIcon },

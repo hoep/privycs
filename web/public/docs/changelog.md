@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.156 (2026-04-22) -- Current Release
+## v0.8.1.157 (2026-04-22) -- Current Release
+
+### SSH Bouncer Chain Posture Check
+
+Adds a dedicated posture check that confirms the full CrowdSec SSH
+protection chain is active on each agent. The check returns compliant
+only when all three required components are in place at once:
+
+- The CrowdSec firewall bouncer service is running, so banned source
+  addresses are actually dropped at the iptables layer.
+- The sshd collection is installed, so SSH-specific scenarios are
+  available to the detection engine.
+- The sshd-logs parser is enabled, so journal entries from the SSH
+  daemon are actually being fed into that engine.
+
+A host that has CrowdSec running but is missing either of the sshd
+pieces looks healthy from a basic service check, while in fact no
+SSH attacks would ever be detected. This new check surfaces that
+gap explicitly.
+
+The check is file-stat based and does not invoke cscli, so it is
+fast and does not require sudo. It is disabled by default;
+administrators opt in by adding a rule referencing it to their
+existing posture policies.
+
+---
+
+## v0.8.1.156 (2026-04-22)
 
 ### Ten Additional Device Posture Criteria
 
