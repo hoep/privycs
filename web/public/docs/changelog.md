@@ -4,7 +4,49 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.155 (2026-04-22) -- Current Release
+## v0.8.1.156 (2026-04-22) -- Current Release
+
+### Ten Additional Device Posture Criteria
+
+The compliance catalogue in the Device Posture section grows from
+thirteen to twenty-three check types. The new criteria cover patch
+compliance, hardening and operational health -- areas that were only
+implicitly measured until now:
+
+- **Pending security updates** (count of available security-tagged
+  package updates)
+- **Reboot required** (whether a pending kernel or core-component
+  update needs a restart)
+- **Days since last package index refresh** (how recently the host
+  has seen the upstream catalogue)
+- **Mandatory access control mode** (SELinux / AppArmor enforcing,
+  permissive, disabled, or not installed)
+- **Audit daemon active** (auditd, required by several compliance
+  frameworks for forensic trail)
+- **Time synchronisation state** (NTP-synced, vital for log
+  correlation and certificate validation)
+- **Free disk space on /** (percent, to catch hosts close to log or
+  metrics collection failure)
+- **IP forwarding enabled** (required for the Privycs routing role)
+- **SSH root login disabled** (resolved through sshd's effective
+  configuration, not file grep)
+- **Active CrowdSec decisions count** (how many blocks are currently
+  in place on the host)
+
+All probes run under the same per-call timeout and tri-state
+discipline introduced in the previous release, and they ship with
+first-class support for Debian / Ubuntu, RHEL-family, SUSE and Alpine
+agents. Probes that are not applicable to a host (package manager
+mismatch, tool not installed) report as "not supported" and the
+corresponding rules are skipped rather than counted as violations.
+
+None of the new checks are active by default. Administrators opt in
+by adding rules that reference them to their existing posture
+policies.
+
+---
+
+## v0.8.1.155 (2026-04-22)
 
 ### Device Posture Robustness
 

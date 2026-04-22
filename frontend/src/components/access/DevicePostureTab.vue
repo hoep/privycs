@@ -536,7 +536,14 @@ import {
   SignalIcon,
   ServerStackIcon,
   ArrowPathIcon,
-  CommandLineIcon
+  CommandLineIcon,
+  ClockIcon,
+  CircleStackIcon,
+  BoltIcon,
+  GlobeAltIcon,
+  KeyIcon,
+  DocumentMagnifyingGlassIcon,
+  ExclamationCircleIcon
 } from '@heroicons/vue/24/outline'
 import {
   listPolicies, createPolicy, updatePolicy, deletePolicy,
@@ -663,15 +670,31 @@ const actionOptions = [
 ]
 
 const checkTypeOptions = [
+  // Security services
   { value: 'firewall_enabled', label: 'Firewall Enabled', icon: FireIcon },
   { value: 'disk_encryption', label: 'Disk Encryption', icon: LockClosedIcon },
   { value: 'antivirus_active', label: 'Antivirus Active', icon: ShieldCheckIcon },
   { value: 'crowdsec_enabled', label: 'CrowdSec Enabled', icon: ShieldExclamationIcon },
   { value: 'suricata_enabled', label: 'Suricata Enabled', icon: SignalIcon },
+  { value: 'auditd_enabled', label: 'Audit Daemon Active', icon: DocumentMagnifyingGlassIcon },
+  // Installed VPN tooling
   { value: 'wireguard_installed', label: 'WireGuard Installed', icon: ServerStackIcon },
   { value: 'openvpn_installed', label: 'OpenVPN Installed', icon: ServerStackIcon },
   { value: 'strongswan_installed', label: 'strongSwan Installed', icon: LockClosedIcon },
+  // Patch + update compliance
   { value: 'auto_updates_enabled', label: 'Auto Updates Enabled', icon: ArrowPathIcon },
+  { value: 'security_updates_pending', label: 'Pending Security Updates (count)', icon: ExclamationCircleIcon },
+  { value: 'reboot_required', label: 'Reboot Required', icon: ArrowPathIcon },
+  { value: 'days_since_last_update', label: 'Days Since Last Update', icon: ClockIcon },
+  // Hardening
+  { value: 'mac_mode', label: 'SELinux / AppArmor Mode', icon: ShieldCheckIcon },
+  { value: 'ssh_root_login_disabled', label: 'SSH Root Login Disabled', icon: KeyIcon },
+  // Network + runtime
+  { value: 'ip_forwarding_enabled', label: 'IP Forwarding Enabled', icon: GlobeAltIcon },
+  { value: 'time_synced', label: 'Time Synchronised (NTP)', icon: ClockIcon },
+  { value: 'disk_free_percent_root', label: 'Disk Free % on /', icon: CircleStackIcon },
+  { value: 'crowdsec_decision_count', label: 'CrowdSec Active Decisions (count)', icon: BoltIcon },
+  // System identity
   { value: 'os_version', label: 'OS Version', icon: CpuChipIcon },
   { value: 'os_name', label: 'OS Name', icon: DevicePhoneMobileIcon },
   { value: 'kernel_version', label: 'Kernel Version', icon: CommandLineIcon },

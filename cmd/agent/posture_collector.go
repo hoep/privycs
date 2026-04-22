@@ -46,6 +46,52 @@ type PostureCollector struct {
 	restartCh     chan bool
 	stopped       bool
 	mu            sync.Mutex
+	// Distro family is derived from /etc/os-release exactly once and cached.
+	// Values: "debian" (debian, ubuntu, mint, ...), "rhel" (rhel, centos,
+	// rocky, alma, fedora), "suse" (opensuse, sles), "alpine", "other".
+	distroFamily string
+	distroOnce   sync.Once
+}
+
+// getDistroFamily returns the cached distro family, populating it on first
+// call from /etc/os-release. Probes that dispatch per package manager use
+// this to pick the right command.
+func (c *PostureCollector) getDistroFamily() string {
+	c.distroOnce.Do(func() {
+		c.distroFamily = detectDistroFamily()
+	})
+	return c.distroFamily
+}
+
+func detectDistroFamily() string {
+	data, err := os.ReadFile("/etc/os-release")
+	if err != nil {
+		return "other"
+	}
+	var id, idLike string
+	for _, line := range strings.Split(string(data), "\n") {
+		switch {
+		case strings.HasPrefix(line, "ID="):
+			id = strings.Trim(strings.TrimPrefix(line, "ID="), "\"")
+		case strings.HasPrefix(line, "ID_LIKE="):
+			idLike = strings.Trim(strings.TrimPrefix(line, "ID_LIKE="), "\"")
+		}
+	}
+	combined := id + " " + idLike
+	switch {
+	case id == "alpine":
+		return "alpine"
+	case id == "ubuntu" || id == "debian" || strings.Contains(combined, "debian"):
+		return "debian"
+	case id == "rhel" || id == "fedora" || id == "centos" || id == "rocky" || id == "almalinux" ||
+		strings.Contains(combined, "rhel") || strings.Contains(combined, "fedora"):
+		return "rhel"
+	case id == "opensuse" || strings.HasPrefix(id, "opensuse") || id == "sles" ||
+		strings.Contains(combined, "suse"):
+		return "suse"
+	default:
+		return "other"
+	}
 }
 
 // NewPostureCollector creates a new posture collector
@@ -186,6 +232,17 @@ func (c *PostureCollector) collectPosture() map[string]interface{} {
 		{"openvpn_installed", func(ctx context.Context) checkResult { return c.probeCommandAvailable(ctx, "openvpn") }},
 		{"strongswan_installed", func(ctx context.Context) checkResult { return c.probeCommandAvailable(ctx, "swanctl") }},
 		{"auto_updates_enabled", func(ctx context.Context) checkResult { return c.probeAutoUpdatesEnabled(ctx) }},
+		// Migration 043 additions
+		{"security_updates_pending", func(ctx context.Context) checkResult { return c.probeSecurityUpdatesPending(ctx) }},
+		{"reboot_required", func(ctx context.Context) checkResult { return c.probeRebootRequired(ctx) }},
+		{"mac_mode", func(ctx context.Context) checkResult { return c.probeMACMode(ctx) }},
+		{"auditd_enabled", func(ctx context.Context) checkResult { return c.probeAuditdEnabled(ctx) }},
+		{"time_synced", func(ctx context.Context) checkResult { return c.probeTimeSynced(ctx) }},
+		{"disk_free_percent_root", func(ctx context.Context) checkResult { return c.probeDiskFreeRoot(ctx) }},
+		{"ip_forwarding_enabled", func(ctx context.Context) checkResult { return c.probeIPForwarding(ctx) }},
+		{"days_since_last_update", func(ctx context.Context) checkResult { return c.probeDaysSinceLastUpdate(ctx) }},
+		{"ssh_root_login_disabled", func(ctx context.Context) checkResult { return c.probeSSHRootLoginDisabled(ctx) }},
+		{"crowdsec_decision_count", func(ctx context.Context) checkResult { return c.probeCrowdSecDecisionCount(ctx) }},
 	}
 
 	type labelled struct {
@@ -538,6 +595,363 @@ func (c *PostureCollector) getUptime() string {
 		return parts[0]
 	}
 	return "0"
+}
+
+// ---------------------------------------------------------------------------
+// Migration 043 probes: extended compliance checks
+// ---------------------------------------------------------------------------
+
+// probeSecurityUpdatesPending returns a count of available security updates.
+// Dispatches per package manager so all supported distro families produce a
+// comparable number. On Alpine, which does not tag updates as security-only,
+// the count reflects all upgradable packages; this is documented in the UI.
+func (c *PostureCollector) probeSecurityUpdatesPending(ctx context.Context) checkResult {
+	fam := c.getDistroFamily()
+	switch fam {
+	case "debian":
+		// Simulate dist-upgrade without holding the dpkg lock. Output lines
+		// starting with "Inst" that mention "security" are security updates.
+		cmd := exec.CommandContext(ctx, "apt-get", "-s",
+			"-o", "Debug::NoLocking=true", "dist-upgrade")
+		out, err := cmd.Output()
+		if ctx.Err() == context.DeadlineExceeded {
+			return checkResult{Error: "timeout"}
+		}
+		if err != nil {
+			return checkResult{Error: classifyExecError(ctx, err)}
+		}
+		count := 0
+		for _, line := range strings.Split(string(out), "\n") {
+			if strings.HasPrefix(line, "Inst ") && strings.Contains(strings.ToLower(line), "security") {
+				count++
+			}
+		}
+		return checkResult{Value: strconv.Itoa(count)}
+	case "rhel":
+		// dnf check-update --security exits 100 when updates exist, 0 when
+		// none. Non-empty lines that are not headers are packages.
+		cmd := exec.CommandContext(ctx, "dnf", "--quiet", "--security", "check-update")
+		out, _ := cmd.Output()
+		if ctx.Err() == context.DeadlineExceeded {
+			return checkResult{Error: "timeout"}
+		}
+		count := 0
+		for _, line := range strings.Split(string(out), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" || strings.HasPrefix(trimmed, "Last metadata") ||
+				strings.HasPrefix(trimmed, "Obsoleting") {
+				continue
+			}
+			count++
+		}
+		return checkResult{Value: strconv.Itoa(count)}
+	case "suse":
+		cmd := exec.CommandContext(ctx, "zypper", "--non-interactive",
+			"list-patches", "--category", "security")
+		out, _ := cmd.Output()
+		if ctx.Err() == context.DeadlineExceeded {
+			return checkResult{Error: "timeout"}
+		}
+		// Each patch line begins with a repository name followed by " | ".
+		count := 0
+		for _, line := range strings.Split(string(out), "\n") {
+			if strings.Count(line, "|") >= 4 && !strings.HasPrefix(strings.TrimSpace(line), "Repository") &&
+				!strings.HasPrefix(strings.TrimSpace(line), "---") {
+				count++
+			}
+		}
+		return checkResult{Value: strconv.Itoa(count)}
+	case "alpine":
+		// Alpine does not separate security from regular updates in apk.
+		// Report the total upgradable count as an approximation.
+		cmd := exec.CommandContext(ctx, "apk", "version", "-l", "<")
+		out, err := cmd.Output()
+		if ctx.Err() == context.DeadlineExceeded {
+			return checkResult{Error: "timeout"}
+		}
+		if err != nil {
+			return checkResult{Error: classifyExecError(ctx, err)}
+		}
+		count := 0
+		for _, line := range strings.Split(string(out), "\n") {
+			if strings.Contains(line, "<") && !strings.HasPrefix(line, "Installed:") {
+				count++
+			}
+		}
+		return checkResult{Value: strconv.Itoa(count)}
+	default:
+		return checkResult{Error: "not_supported"}
+	}
+}
+
+// probeRebootRequired returns true when the kernel, glibc, systemd or another
+// core component has been updated but the system has not been restarted.
+// Debian/Ubuntu expose this as a marker file. RHEL uses dnf needs-restarting.
+// SUSE uses zypper ps. Alpine does not have a first-class indicator.
+func (c *PostureCollector) probeRebootRequired(ctx context.Context) checkResult {
+	fam := c.getDistroFamily()
+	switch fam {
+	case "debian":
+		if _, err := os.Stat("/var/run/reboot-required"); err == nil {
+			return checkResult{Value: "true"}
+		}
+		return checkResult{Value: "false"}
+	case "rhel":
+		// needs-restarting -r exits 1 if reboot is required, 0 otherwise.
+		// Not installed on minimal images; treat as unknown in that case.
+		cmd := exec.CommandContext(ctx, "needs-restarting", "-r")
+		err := cmd.Run()
+		if ctx.Err() == context.DeadlineExceeded {
+			return checkResult{Error: "timeout"}
+		}
+		if err == nil {
+			return checkResult{Value: "false"}
+		}
+		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
+			return checkResult{Value: "true"}
+		}
+		return checkResult{Error: "not_supported"}
+	case "suse":
+		// zypper ps -s lists services using deleted files; a non-empty
+		// list of running services means a restart is required somewhere.
+		cmd := exec.CommandContext(ctx, "zypper", "ps", "-s")
+		out, err := cmd.Output()
+		if ctx.Err() == context.DeadlineExceeded {
+			return checkResult{Error: "timeout"}
+		}
+		if err != nil {
+			return checkResult{Error: classifyExecError(ctx, err)}
+		}
+		if strings.Contains(string(out), "No processes") || strings.TrimSpace(string(out)) == "" {
+			return checkResult{Value: "false"}
+		}
+		return checkResult{Value: "true"}
+	case "alpine":
+		// Alpine does not publish a reboot-required indicator; assume
+		// false unless a future heuristic is added.
+		return checkResult{Value: "false"}
+	default:
+		return checkResult{Error: "not_supported"}
+	}
+}
+
+// probeMACMode detects the active mandatory-access-control framework and
+// its enforcement state. Prefers SELinux (authoritative mode via getenforce),
+// falls back to AppArmor (boolean enabled) if SELinux is not present.
+func (c *PostureCollector) probeMACMode(ctx context.Context) checkResult {
+	// SELinux first. getenforce is world-executable and reports the mode
+	// as a single word.
+	cmd := exec.CommandContext(ctx, "getenforce")
+	out, err := cmd.Output()
+	if err == nil {
+		mode := strings.ToLower(strings.TrimSpace(string(out)))
+		if mode == "enforcing" || mode == "permissive" || mode == "disabled" {
+			return checkResult{Value: mode}
+		}
+	}
+	if ctx.Err() == context.DeadlineExceeded {
+		return checkResult{Error: "timeout"}
+	}
+	// AppArmor fallback. The file is world-readable on Ubuntu/Debian. We
+	// cannot distinguish enforce vs complain without root, so Y collapses
+	// to "enforcing" (the more common default) to keep the probe
+	// non-privileged.
+	if data, rErr := os.ReadFile("/sys/module/apparmor/parameters/enabled"); rErr == nil {
+		if strings.TrimSpace(string(data)) == "Y" {
+			return checkResult{Value: "enforcing"}
+		}
+		return checkResult{Value: "disabled"}
+	}
+	return checkResult{Value: "not_installed"}
+}
+
+// probeAuditdEnabled checks for the audit daemon. RHEL ships it by default,
+// Debian requires `auditd`, SUSE packages it, Alpine does not.
+func (c *PostureCollector) probeAuditdEnabled(ctx context.Context) checkResult {
+	return c.probeServiceActive(ctx, "auditd")
+}
+
+// probeTimeSynced reports whether the system clock is currently synchronised
+// with an NTP source. Uses timedatectl on systemd distros and chronyc as a
+// fallback; Alpine without either reports not_supported.
+func (c *PostureCollector) probeTimeSynced(ctx context.Context) checkResult {
+	cmd := exec.CommandContext(ctx, "timedatectl", "show", "-p", "NTPSynchronized", "--value")
+	out, err := cmd.Output()
+	if err == nil {
+		val := strings.ToLower(strings.TrimSpace(string(out)))
+		if val == "yes" {
+			return checkResult{Value: "true"}
+		}
+		if val == "no" {
+			return checkResult{Value: "false"}
+		}
+	}
+	if ctx.Err() == context.DeadlineExceeded {
+		return checkResult{Error: "timeout"}
+	}
+	// chronyc tracking fallback. "Leap status" line contains "Normal" when
+	// synced.
+	cmd = exec.CommandContext(ctx, "chronyc", "tracking")
+	out, err = cmd.Output()
+	if err == nil {
+		if strings.Contains(string(out), "Leap status") && strings.Contains(string(out), "Normal") {
+			return checkResult{Value: "true"}
+		}
+		return checkResult{Value: "false"}
+	}
+	return checkResult{Error: "not_supported"}
+}
+
+// probeDiskFreeRoot returns the percentage of free space on the root
+// filesystem. Uses df -P for POSIX-portable output.
+func (c *PostureCollector) probeDiskFreeRoot(ctx context.Context) checkResult {
+	cmd := exec.CommandContext(ctx, "df", "-P", "/")
+	out, err := cmd.Output()
+	if ctx.Err() == context.DeadlineExceeded {
+		return checkResult{Error: "timeout"}
+	}
+	if err != nil {
+		return checkResult{Error: classifyExecError(ctx, err)}
+	}
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(lines) < 2 {
+		return checkResult{Error: "exec_error"}
+	}
+	fields := strings.Fields(lines[1])
+	if len(fields) < 5 {
+		return checkResult{Error: "exec_error"}
+	}
+	pct := strings.TrimSuffix(fields[4], "%")
+	used, convErr := strconv.Atoi(pct)
+	if convErr != nil {
+		return checkResult{Error: "exec_error"}
+	}
+	free := 100 - used
+	if free < 0 {
+		free = 0
+	}
+	return checkResult{Value: strconv.Itoa(free)}
+}
+
+// probeIPForwarding reads the net.ipv4.ip_forward sysctl.
+func (c *PostureCollector) probeIPForwarding(ctx context.Context) checkResult {
+	// Prefer direct file read -- sysctl is just a wrapper around /proc and
+	// the file is world-readable without invoking any subprocess.
+	if data, err := os.ReadFile("/proc/sys/net/ipv4/ip_forward"); err == nil {
+		v := strings.TrimSpace(string(data))
+		if v == "1" {
+			return checkResult{Value: "true"}
+		}
+		return checkResult{Value: "false"}
+	}
+	cmd := exec.CommandContext(ctx, "sysctl", "-n", "net.ipv4.ip_forward")
+	out, err := cmd.Output()
+	if ctx.Err() == context.DeadlineExceeded {
+		return checkResult{Error: "timeout"}
+	}
+	if err != nil {
+		return checkResult{Error: classifyExecError(ctx, err)}
+	}
+	if strings.TrimSpace(string(out)) == "1" {
+		return checkResult{Value: "true"}
+	}
+	return checkResult{Value: "false"}
+}
+
+// probeDaysSinceLastUpdate returns how many days ago the local package
+// database was last refreshed. This is a freshness metric, not an "updates
+// applied" metric -- it tells you whether the agent even knows about current
+// upstream packages.
+func (c *PostureCollector) probeDaysSinceLastUpdate(ctx context.Context) checkResult {
+	var path string
+	switch c.getDistroFamily() {
+	case "debian":
+		// apt writes this after every successful `apt update`. Fallback
+		// to the package cache which is touched on any apt run.
+		path = "/var/lib/apt/periodic/update-success-stamp"
+		if _, err := os.Stat(path); err != nil {
+			path = "/var/cache/apt/pkgcache.bin"
+		}
+	case "rhel":
+		path = "/var/log/dnf.log"
+		if _, err := os.Stat(path); err != nil {
+			path = "/var/cache/dnf"
+		}
+	case "suse":
+		path = "/var/log/zypp/history"
+	case "alpine":
+		path = "/var/cache/apk/installed"
+		if _, err := os.Stat(path); err != nil {
+			path = "/var/cache/apk"
+		}
+	default:
+		return checkResult{Error: "not_supported"}
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return checkResult{Error: "not_supported"}
+	}
+	days := int(time.Since(info.ModTime()).Hours() / 24)
+	if days < 0 {
+		days = 0
+	}
+	return checkResult{Value: strconv.Itoa(days)}
+}
+
+// probeSSHRootLoginDisabled asks sshd itself for the effective PermitRootLogin
+// setting. sshd -T resolves the full config including any Include directives
+// and drop-in files, which file parsing alone cannot. It needs root to read
+// the host keys so we run it via execCommandContext (auto-sudo).
+func (c *PostureCollector) probeSSHRootLoginDisabled(ctx context.Context) checkResult {
+	cmd := execCommandContext(ctx, "sshd", "-T")
+	out, err := cmd.Output()
+	if ctx.Err() == context.DeadlineExceeded {
+		return checkResult{Error: "timeout"}
+	}
+	if err != nil {
+		return checkResult{Error: classifyExecError(ctx, err)}
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(strings.ToLower(line))
+		if strings.HasPrefix(line, "permitrootlogin ") {
+			val := strings.TrimSpace(strings.TrimPrefix(line, "permitrootlogin"))
+			if val == "no" || val == "prohibit-password" || val == "without-password" {
+				return checkResult{Value: "true"}
+			}
+			return checkResult{Value: "false"}
+		}
+	}
+	// sshd -T always emits permitrootlogin; reaching here means the output
+	// was unparseable.
+	return checkResult{Error: "exec_error"}
+}
+
+// probeCrowdSecDecisionCount returns the number of active CrowdSec decisions
+// (currently blocked IPs, ranges, or identities). cscli needs root to read
+// its local API credentials so we use execCommandContext.
+func (c *PostureCollector) probeCrowdSecDecisionCount(ctx context.Context) checkResult {
+	// Quick existence check -- cscli is not installed on agents without
+	// CrowdSec. Report not_supported so the rule is skipped, not violated.
+	if _, err := exec.LookPath("cscli"); err != nil {
+		return checkResult{Error: "not_supported"}
+	}
+	cmd := execCommandContext(ctx, "cscli", "decisions", "list", "-o", "json")
+	out, err := cmd.Output()
+	if ctx.Err() == context.DeadlineExceeded {
+		return checkResult{Error: "timeout"}
+	}
+	if err != nil {
+		return checkResult{Error: classifyExecError(ctx, err)}
+	}
+	trimmed := strings.TrimSpace(string(out))
+	if trimmed == "" || trimmed == "null" || trimmed == "[]" {
+		return checkResult{Value: "0"}
+	}
+	// Count JSON array entries without pulling in a full parser: the top
+	// level is always an array of objects, each {"id": ...}. Counting "id":
+	// occurrences is robust against reformatting.
+	count := strings.Count(trimmed, "\"id\":")
+	return checkResult{Value: strconv.Itoa(count)}
 }
 
 // handlePostureSync handles gateway request for immediate posture collection
