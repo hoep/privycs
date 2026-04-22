@@ -58,7 +58,7 @@
               :class="search && !matchesSearch(peer) ? 'hidden' : ''">
               <input type="checkbox" :value="makePeerTarget(iface, peer)" v-model="selectedTargets"
                 class="rounded border-border text-primary-600 focus:ring-primary-500" />
-              <span class="w-2 h-2 rounded-full flex-shrink-0" :class="peer.is_connected ? 'bg-success-500' : 'bg-gray-400'" />
+              <span class="w-2 h-2 rounded-full flex-shrink-0" :class="peer.is_connected ? 'bg-success-500' : 'bg-border-secondary'" />
               <span class="text-sm text-text truncate">{{ peer.name }}</span>
             </label>
           </div>

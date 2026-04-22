@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -195,7 +195,7 @@
                 <button
                   type="button"
                   @click="$emit('close')"
-                  class="px-4 py-2 text-sm font-medium text-text card hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors"
+                  class="px-4 py-2 text-sm font-medium text-text card hover:bg-surface-secondary focus:outline-none focus:ring-2 focus:ring-info-500 dark:focus:ring-info-400 transition-colors"
                 >
                   Cancel
                 </button>
@@ -204,7 +204,7 @@
                   @click="handleConfirm"
                   :disabled="!selectedExitPoint || submitting"
                   :class="[
-                    'px-4 py-2 text-sm font-medium text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-blue-400 transition-colors',
+                    'px-4 py-2 text-sm font-medium text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-info-500 dark:focus:ring-info-400 transition-colors',
                     !selectedExitPoint || submitting
                       ? 'bg-surface-tertiary cursor-not-allowed'
                       : 'bg-primary-600 hover:bg-primary-700 dark:bg-info-500 dark:hover:bg-primary-600'

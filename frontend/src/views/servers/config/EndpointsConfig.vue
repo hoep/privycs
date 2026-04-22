@@ -161,7 +161,7 @@
     <TransitionRoot as="template" :show="showDNSMismatchModal">
       <Dialog as="div" class="relative z-50" @close="showDNSMismatchModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -204,7 +204,7 @@
                   <button
                     type="button"
                     @click="updateFromDNS"
-                    class="inline-flex w-full justify-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:col-start-2"
+                    class="inline-flex w-full justify-center rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info-600 sm:col-start-2"
                   >
                     Update from DNS
                   </button>

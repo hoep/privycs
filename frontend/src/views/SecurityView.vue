@@ -981,9 +981,9 @@
                   <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Current</p>
                   <p class="text-2xl font-bold text-secondary-700 dark:text-secondary-300">{{ currentBans }}</p>
                 </div>
-                <div class="flex-1 bg-pink-50 dark:bg-pink-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-pink-600 dark:text-pink-400 font-medium">Average</p>
-                  <p class="text-2xl font-bold text-pink-700 dark:text-pink-300">{{ averageBans }}</p>
+                <div class="flex-1 bg-error-50 dark:bg-error-900/20 rounded-lg px-4 py-3 text-center">
+                  <p class="text-xs text-error-600 dark:text-error-400 font-medium">Average</p>
+                  <p class="text-2xl font-bold text-error-700 dark:text-error-300">{{ averageBans }}</p>
                 </div>
                 <div class="flex-1 bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 text-center">
                   <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Peak</p>
@@ -1121,9 +1121,9 @@
                   <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Current</p>
                   <p class="text-2xl font-bold text-secondary-700 dark:text-secondary-300">{{ currentBans }}</p>
                 </div>
-                <div class="flex-1 bg-pink-50 dark:bg-pink-900/20 rounded-lg px-4 py-3 text-center">
-                  <p class="text-xs text-pink-600 dark:text-pink-400 font-medium">Average</p>
-                  <p class="text-2xl font-bold text-pink-700 dark:text-pink-300">{{ averageBans }}</p>
+                <div class="flex-1 bg-error-50 dark:bg-error-900/20 rounded-lg px-4 py-3 text-center">
+                  <p class="text-xs text-error-600 dark:text-error-400 font-medium">Average</p>
+                  <p class="text-2xl font-bold text-error-700 dark:text-error-300">{{ averageBans }}</p>
                 </div>
                 <div class="flex-1 bg-primary-50 dark:bg-primary-900/20 rounded-lg px-4 py-3 text-center">
                   <p class="text-xs text-primary-600 dark:text-primary-400 font-medium">Peak</p>
@@ -1413,7 +1413,7 @@
                       <span class="text-sm text-text-secondary">{{ scenario.count }} bans</span>
                     </div>
                     <div class="w-full bg-surface-tertiary rounded-full h-2">
-                      <div class="bg-gradient-to-r from-error-500 to-pink-500 h-2 rounded-full transition-all duration-500"
+                      <div class="bg-gradient-to-r from-error-500 to-error-500 h-2 rounded-full transition-all duration-500"
                            :style="{ width: scenario.percentage + '%' }"></div>
                     </div>
                   </div>
@@ -1909,7 +1909,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -2164,7 +2164,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">

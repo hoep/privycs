@@ -93,6 +93,58 @@
   --color-info-900: 30 58 138;
   --color-info-950: 23 37 84;
 
+  /* Protocol brand: WireGuard (emerald palette, #059669 @ 600) */
+  --color-proto-wireguard-50: 236 253 245;
+  --color-proto-wireguard-100: 209 250 229;
+  --color-proto-wireguard-200: 167 243 208;
+  --color-proto-wireguard-300: 110 231 183;
+  --color-proto-wireguard-400: 52 211 153;
+  --color-proto-wireguard-500: 16 185 129;
+  --color-proto-wireguard-600: 5 150 105;
+  --color-proto-wireguard-700: 4 120 87;
+  --color-proto-wireguard-800: 6 95 70;
+  --color-proto-wireguard-900: 6 78 59;
+  --color-proto-wireguard-950: 2 44 34;
+
+  /* Protocol brand: OpenVPN (orange palette, #EA580C @ 600) */
+  --color-proto-openvpn-50: 255 247 237;
+  --color-proto-openvpn-100: 255 237 213;
+  --color-proto-openvpn-200: 254 215 170;
+  --color-proto-openvpn-300: 253 186 116;
+  --color-proto-openvpn-400: 251 146 60;
+  --color-proto-openvpn-500: 249 115 22;
+  --color-proto-openvpn-600: 234 88 12;
+  --color-proto-openvpn-700: 194 65 12;
+  --color-proto-openvpn-800: 154 52 18;
+  --color-proto-openvpn-900: 124 45 18;
+  --color-proto-openvpn-950: 67 20 7;
+
+  /* Protocol brand: IPSec (violet palette, #7C3AED @ 600) */
+  --color-proto-ipsec-50: 245 243 255;
+  --color-proto-ipsec-100: 237 233 254;
+  --color-proto-ipsec-200: 221 214 254;
+  --color-proto-ipsec-300: 196 181 253;
+  --color-proto-ipsec-400: 167 139 250;
+  --color-proto-ipsec-500: 139 92 246;
+  --color-proto-ipsec-600: 124 58 237;
+  --color-proto-ipsec-700: 109 40 217;
+  --color-proto-ipsec-800: 91 33 182;
+  --color-proto-ipsec-900: 76 29 149;
+  --color-proto-ipsec-950: 46 16 101;
+
+  /* Protocol brand: Generic / fallback (slate palette, #475569 @ 600) */
+  --color-proto-generic-50: 248 250 252;
+  --color-proto-generic-100: 241 245 249;
+  --color-proto-generic-200: 226 232 240;
+  --color-proto-generic-300: 203 213 225;
+  --color-proto-generic-400: 148 163 184;
+  --color-proto-generic-500: 100 116 139;
+  --color-proto-generic-600: 71 85 105;
+  --color-proto-generic-700: 51 65 85;
+  --color-proto-generic-800: 30 41 59;
+  --color-proto-generic-900: 15 23 42;
+  --color-proto-generic-950: 2 6 23;
+
   /* Light Theme Colors - Tailwind CSS Standard Gray Palette */
   /* Source: https://tailwindcss.com/docs/colors */
   --color-background: 249 250 251; /* gray-50 #f9fafb */
@@ -129,13 +181,27 @@
   --text-5xl: 3rem;
 }
 
-/* Dark Theme - Text colors only (background colors controlled by uiTheme.js) */
+/* Dark Theme - Text, surface, background and border overrides */
 /* Source: https://tailwindcss.com/docs/colors */
 .dark {
   --color-text: 243 244 246; /* gray-100 #f3f4f6 */
   --color-text-secondary: 209 213 219; /* gray-300 #d1d5db */
   --color-text-tertiary: 156 163 175; /* gray-400 #9ca3af */
   --color-text-inverse: 17 24 39; /* gray-900 #111827 */
+
+  --color-background: 17 24 39; /* gray-900 */
+  --color-background-secondary: 31 41 55; /* gray-800 */
+  --color-background-tertiary: 55 65 81; /* gray-700 */
+
+  --color-surface: 31 41 55; /* gray-800 - matches --ui-card */
+  --color-surface-secondary: 17 24 39; /* gray-900 - matches --ui-subcard */
+  --color-surface-tertiary: 31 41 55; /* gray-800 - darker tile bg */
+  --color-surface-hover: 55 65 81; /* gray-700 */
+
+  --color-muted: 55 65 81; /* gray-700 */
+
+  --color-border: 75 85 99; /* gray-600 - matches --ui-border */
+  --color-border-secondary: 55 65 81; /* gray-700 - matches --ui-border-light */
 }
 
 /* =================================================================

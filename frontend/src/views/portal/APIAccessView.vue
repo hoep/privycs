@@ -11,7 +11,7 @@
       </p>
 
       <!-- Token display -->
-      <div class="bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4 mb-6">
+      <div class="bg-surface-secondary dark:bg-surface-tertiary/50 rounded-lg p-4 mb-6">
         <label class="text-xs font-medium text-text-tertiary block mb-2 text-left">Bearer Token</label>
         <div class="flex items-center gap-2">
           <input :value="token" readonly
@@ -23,7 +23,7 @@
         </div>
       </div>
 
-      <div class="text-left bg-gray-50 dark:bg-gray-800/50 rounded-lg p-4 mb-6">
+      <div class="text-left bg-surface-secondary dark:bg-surface-tertiary/50 rounded-lg p-4 mb-6">
         <label class="text-xs font-medium text-text-tertiary block mb-2">Example Usage</label>
         <pre class="text-xs font-mono text-text-secondary overflow-x-auto">curl -H "Authorization: Bearer $TOKEN" \
   https://your-server/api/v1/agents/status</pre>

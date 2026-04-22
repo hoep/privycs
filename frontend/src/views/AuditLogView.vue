@@ -299,7 +299,7 @@
     <!-- Detail Modal -->
     <TransitionRoot :show="!!selectedEvent" as="template">
       <Dialog @close="selectedEvent = null" class="relative z-50">
-        <div class="fixed inset-0 bg-black/30" />
+        <div class="fixed inset-0 bg-overlay" />
         <div class="fixed inset-0 flex items-center justify-center p-4">
           <DialogPanel class="w-full max-w-lg bg-surface rounded-xl border border-border shadow-xl p-6">
             <DialogTitle class="text-lg font-semibold text-text mb-4">Event Details</DialogTitle>

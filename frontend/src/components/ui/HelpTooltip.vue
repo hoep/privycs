@@ -31,13 +31,13 @@
           <div class="relative">
             <!-- Arrow -->
             <div
-              class="absolute w-2 h-2 bg-surface-tertiary dark:bg-gray-800 transform rotate-45 border-border dark:border-gray-700"
+              class="absolute w-2 h-2 bg-surface-tertiary dark:bg-surface-tertiary transform rotate-45 border-border dark:border-surface-hover"
               :class="arrowClasses"
             ></div>
 
             <!-- Tooltip Content -->
-            <div class="relative bg-surface-tertiary dark:bg-gray-800 border border-border dark:border-gray-700 rounded-lg shadow-xl px-3 py-2 max-w-xs">
-              <p class="text-xs text-text dark:text-gray-200 leading-relaxed">{{ text }}</p>
+            <div class="relative bg-surface-tertiary dark:bg-surface-tertiary border border-border dark:border-surface-hover rounded-lg shadow-xl px-3 py-2 max-w-xs">
+              <p class="text-xs text-text dark:text-text-tertiary leading-relaxed">{{ text }}</p>
             </div>
           </div>
         </div>

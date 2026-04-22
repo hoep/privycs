@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+        <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
       </TransitionChild>
 
       <div class="fixed inset-0 overflow-y-auto">
@@ -38,7 +38,7 @@
 
               <!-- Loading State -->
               <div v-if="loading" class="flex items-center justify-center py-12">
-                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-proto-ipsec-600"></div>
                 <span class="ml-3 text-text-secondary">Loading client data...</span>
               </div>
 
@@ -57,7 +57,7 @@
                   <input
                     v-model="formData.connection_name"
                     type="text"
-                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background sm:text-sm"
+                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background sm:text-sm"
                     placeholder="e.g., Alices-iPhone"
                   />
                 </div>
@@ -76,7 +76,7 @@
                     v-model="formData.remote_address"
                     type="text"
                     placeholder="%any (dynamic IP)"
-                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background font-mono sm:text-sm"
+                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background font-mono sm:text-sm"
                   />
                   <p class="mt-1 text-xs text-text-secondary">Use %any for mobile clients with dynamic IPs.</p>
                 </div>
@@ -88,7 +88,7 @@
                     v-model="formData.remote_id"
                     type="text"
                     placeholder="e.g., client@vpn.example.com or CN from certificate"
-                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background sm:text-sm"
+                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background sm:text-sm"
                   />
                   <p class="mt-1 text-xs text-text-secondary">The identity the client uses to authenticate (often the certificate CN).</p>
                 </div>
@@ -98,7 +98,7 @@
                   <label class="block text-sm font-medium text-text mb-1">Client Certificate</label>
                   <select
                     v-model="formData.remote_cert_id"
-                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background sm:text-sm"
+                    class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background sm:text-sm"
                   >
                     <option :value="null">Auto-detect (latest client cert)</option>
                     <option v-for="cert in availableCerts" :key="cert.id" :value="cert.id">
@@ -130,7 +130,7 @@
                   <button
                     type="submit"
                     :disabled="saving"
-                    class="px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    class="px-4 py-2 text-sm font-medium text-white bg-proto-ipsec-600 rounded-lg hover:bg-proto-ipsec-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                   >
                     {{ saving ? 'Saving...' : 'Save Changes' }}
                   </button>

@@ -187,7 +187,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -424,7 +424,7 @@
                                 v-if="providerForm.provider_type && providerForm.provider_type !== 'custom'"
                                 @click="applyDefaultColors"
                                 type="button"
-                                class="inline-flex items-center px-3 py-1.5 border border-border dark:border-border shadow-sm text-xs font-medium rounded-md text-text-secondary dark:text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                                class="inline-flex items-center px-3 py-1.5 border border-border dark:border-border shadow-sm text-xs font-medium rounded-md text-text-secondary dark:text-text-secondary bg-surface hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-info-500"
                               >
                                 <svg class="h-4 w-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -630,7 +630,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">

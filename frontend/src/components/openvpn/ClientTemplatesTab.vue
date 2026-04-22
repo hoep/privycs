@@ -402,7 +402,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -535,10 +535,10 @@ const formatClientType = (type) => {
 const getClientTypeBadgeClass = (type) => {
   const classes = {
     'standard': 'bg-surface-secondary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary ring-border',
-    'site-to-site': 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400 ring-purple-600/20',
-    'mobile': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-400 ring-cyan-600/20',
-    'server': 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400 ring-orange-600/20',
-    'router': 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400 ring-pink-600/20'
+    'site-to-site': 'bg-proto-ipsec-100 text-proto-ipsec-800 dark:bg-proto-ipsec-900/30 dark:text-proto-ipsec-400 ring-proto-ipsec-600/20',
+    'mobile': 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-400 ring-info-600/20',
+    'server': 'bg-proto-openvpn-100 text-proto-openvpn-800 dark:bg-proto-openvpn-900/30 dark:text-proto-openvpn-400 ring-proto-openvpn-600/20',
+    'router': 'bg-error-100 text-error-800 dark:bg-error-900/30 dark:text-error-400 ring-error-600/20'
   }
   return classes[type] || classes['standard']
 }

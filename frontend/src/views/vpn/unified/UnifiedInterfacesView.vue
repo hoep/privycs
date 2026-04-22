@@ -892,7 +892,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 dark:bg-black/70 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay dark:bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -1107,7 +1107,7 @@ const getProtocolBadgeClass = (protocol) => {
     case 'ipsec':
       return 'bg-info-50 text-info-700 ring-info-600/20 dark:bg-info-900/20 dark:text-info-400'
     default:
-      return 'bg-gray-50 text-gray-700 ring-gray-600/20 dark:bg-gray-900/20 dark:text-gray-400'
+      return 'bg-surface-secondary text-text-secondary ring-border/20 dark:bg-surface-secondary/20 dark:text-text-tertiary'
   }
 }
 

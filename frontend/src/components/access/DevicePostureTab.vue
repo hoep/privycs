@@ -313,7 +313,7 @@
     <!-- Policy Add/Edit Modal -->
     <div v-if="showPolicyModal" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
-        <div class="fixed inset-0 bg-black bg-opacity-50" @click="showPolicyModal = false"></div>
+        <div class="fixed inset-0 bg-overlay" @click="showPolicyModal = false"></div>
         <div class="relative card rounded-xl shadow-xl w-full max-w-lg p-6">
           <h3 class="text-lg font-semibold text-text mb-4">{{ editingPolicy ? 'Edit Policy' : 'Add Policy' }}</h3>
 
@@ -467,7 +467,7 @@
     <!-- Report Detail Modal -->
     <div v-if="showDetailModal && selectedReport" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
-        <div class="fixed inset-0 bg-black bg-opacity-50" @click="showDetailModal = false"></div>
+        <div class="fixed inset-0 bg-overlay" @click="showDetailModal = false"></div>
         <div class="relative card rounded-xl shadow-xl w-full max-w-lg p-6 max-h-[80vh] overflow-y-auto">
           <h3 class="text-lg font-semibold text-text mb-4">
             Posture Report: {{ selectedReport.hostname }}

@@ -841,7 +841,7 @@
     <div v-if="showProviderModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
       <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
         <!-- Background overlay -->
-        <div class="fixed inset-0 bg-black/50 transition-opacity" aria-hidden="true" @click="showProviderModal = false"></div>
+        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="showProviderModal = false"></div>
 
         <!-- Center modal -->
         <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
@@ -1088,7 +1088,7 @@
               <p class="text-sm text-primary-700 dark:text-primary-300 mb-3">
                 Configure this redirect URI in your OAuth provider settings:
               </p>
-              <div class="bg-surface rounded border border-blue-300 dark:border-blue-700 p-2">
+              <div class="bg-surface rounded border border-info-300 dark:border-info-700 p-2">
                 <code class="text-sm text-text break-all">
                   {{ window.location.origin }}/api/v1/oauth/callback/{{ providerForm.id || '{provider_id}' }}
                 </code>

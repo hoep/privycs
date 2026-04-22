@@ -330,7 +330,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -699,7 +699,7 @@ const getProviderButtonClass = (provider) => {
 
     case 'github':
       // GitHub brand guidelines - dark button for light mode, lighter for dark mode
-      return 'border-gray-800 dark:border-gray-500 text-white dark:text-gray-100 bg-gray-900 dark:bg-gray-700 hover:bg-gray-800 dark:hover:bg-gray-600 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2'
+      return 'border-text dark:border-border-secondary text-white dark:text-text-inverse bg-text dark:bg-surface-hover hover:bg-text-secondary dark:hover:bg-text-tertiary focus:ring-2 focus:ring-border focus:ring-offset-2'
 
     case 'gitlab':
       // GitLab brand guidelines - warning/red accent
@@ -711,7 +711,7 @@ const getProviderButtonClass = (provider) => {
 
     case 'apple':
       // Apple brand guidelines - black button for light mode, white for dark mode
-      return 'border-gray-900 dark:border-gray-300 text-white dark:text-gray-900 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2'
+      return 'border-text dark:border-border-secondary text-white dark:text-text bg-text dark:bg-white hover:bg-text-secondary dark:hover:bg-surface-tertiary focus:ring-2 focus:ring-border focus:ring-offset-2'
 
     case 'authentik':
       // Authentik brand - warning accent

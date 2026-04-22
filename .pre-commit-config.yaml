@@ -49,3 +49,11 @@ repos:
         files: '\.go$'
         args: ['-c', 'command -v gosec >/dev/null && gosec -quiet -severity=high ./... || echo "gosec not found, skipping security check"']
         pass_filenames: false
+
+      - id: frontend-theme-tokens
+        name: Frontend Theme Token Check
+        entry: ./frontend/scripts/check-theme-tokens.sh
+        language: script
+        files: '^frontend/src/.*\.(vue|ts|js)$'
+        pass_filenames: false
+        args: ['--strict']

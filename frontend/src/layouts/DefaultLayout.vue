@@ -4,7 +4,7 @@
     <div
       v-if="!sidebarCollapsed && isMobile && !hideSidebar"
       @click="toggleSidebar"
-      class="fixed inset-0 bg-black bg-opacity-50 z-20 lg:hidden"
+      class="fixed inset-0 bg-overlay z-20 lg:hidden"
     ></div>
 
     <!-- Sidebar (hidden for portal/api routes) -->

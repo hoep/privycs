@@ -360,7 +360,7 @@
     <!-- Grant Access Modal - Enhanced with Headless UI -->
     <div v-if="showGrantModal" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-screen items-center justify-center p-4">
-        <div class="fixed inset-0 bg-black bg-opacity-50" @click="closeGrantModal"></div>
+        <div class="fixed inset-0 bg-overlay" @click="closeGrantModal"></div>
         <div class="relative modal rounded-lg p-6 w-full max-w-md shadow-xl">
           <h3 class="text-lg font-semibold text-text mb-4">Grant Network Access</h3>
 

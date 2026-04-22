@@ -425,7 +425,7 @@
                     </span>
                   </td>
                   <td class="whitespace-nowrap px-3 py-4 text-sm text-text">
-                    <span class="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <span class="inline-flex items-center rounded-md bg-surface-tertiary dark:bg-surface-tertiary px-2 py-1 text-xs font-medium text-text-secondary dark:text-text-tertiary">
                       IKEv{{ iface.ike_version || 2 }}
                     </span>
                   </td>
@@ -624,7 +624,7 @@
                 <span :class="getTypeBadgeClass(iface.interface_type)" class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset">
                   {{ getTypeDisplayName(iface.interface_type) }}
                 </span>
-                <span class="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span class="inline-flex items-center rounded-md bg-surface-tertiary dark:bg-surface-tertiary px-2 py-1 text-xs font-medium text-text-secondary dark:text-text-tertiary">
                   IKEv{{ iface.ike_version || 2 }}
                 </span>
                 <span class="text-text-secondary">{{ iface.connected_clients || 0 }}/{{ iface.child_sa_count || 0 }} clients</span>
@@ -728,7 +728,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-border bg-opacity-75 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">

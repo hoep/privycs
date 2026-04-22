@@ -189,7 +189,7 @@
     </div>
 
     <!-- Drift Details Modal -->
-    <div v-if="selectedDrift" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" @click.self="selectedDrift = null">
+    <div v-if="selectedDrift" class="fixed inset-0 bg-overlay flex items-center justify-center z-50" @click.self="selectedDrift = null">
       <div class="bg-surface rounded-xl shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <div class="p-6">
           <!-- Modal Header -->

@@ -89,7 +89,7 @@
                       v-if="peer.status === 'active'"
                       class="inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium text-success-700 dark:text-success-300 ring-1 ring-inset ring-success-600/20 dark:ring-success-300/30"
                     >
-                      <svg class="h-1.5 w-1.5 fill-green-500 dark:fill-green-400" viewBox="0 0 6 6">
+                      <svg class="h-1.5 w-1.5 fill-success-500 dark:fill-success-400" viewBox="0 0 6 6">
                         <circle cx="3" cy="3" r="3" />
                       </svg>
                       Active
@@ -98,7 +98,7 @@
                       v-else-if="peer.status === 'created'"
                       class="inline-flex items-center gap-x-1.5 rounded-md px-2 py-1 text-xs font-medium text-warning-700 dark:text-warning-300 ring-1 ring-inset ring-warning-600/20 dark:ring-warning-300/30"
                     >
-                      <svg class="h-1.5 w-1.5 fill-yellow-500 dark:fill-yellow-400" viewBox="0 0 6 6">
+                      <svg class="h-1.5 w-1.5 fill-warning-500 dark:fill-warning-400" viewBox="0 0 6 6">
                         <circle cx="3" cy="3" r="3" />
                       </svg>
                       Created
@@ -233,7 +233,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">

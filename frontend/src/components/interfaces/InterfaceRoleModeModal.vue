@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -115,7 +115,7 @@
                         :class="[
                           'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                           errors.interfaceName
-                            ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
+                            ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-error-300 dark:placeholder-error-500 focus:border-error-500'
                             : 'border-border bg-surface text-text focus:border-primary-500'
                         ]"
                         placeholder="wg0"
@@ -217,7 +217,7 @@
                           <div class="mt-2 flex items-center gap-2">
                             <span
                               v-if="role.natBehavior === 'always'"
-                              class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-green-600/20 dark:ring-green-500/20"
+                              class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-success-700 dark:text-success-400 ring-1 ring-inset ring-success-600/20 dark:ring-success-500/20"
                             >
                               <CheckCircleIcon class="h-3 w-3 mr-1" />
                               Always NAT
@@ -231,7 +231,7 @@
                             </span>
                             <span
                               v-else-if="role.natBehavior === 'selective'"
-                              class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-400 ring-1 ring-inset ring-blue-600/20 dark:ring-blue-500/20"
+                              class="inline-flex items-center rounded-md bg-primary-50 dark:bg-primary-900/20 px-2 py-1 text-xs font-medium text-info-700 dark:text-info-400 ring-1 ring-inset ring-info-600/20 dark:ring-info-500/20"
                             >
                               <AdjustmentsHorizontalIcon class="h-3 w-3 mr-1" />
                               Selective NAT
@@ -339,7 +339,7 @@
                         </div>
                         <span
                           class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset"
-                          :class="natEnabled ? 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-green-600/20 dark:ring-green-500/20' : 'bg-surface-secondary text-text-secondary ring-border'"
+                          :class="natEnabled ? 'bg-primary-50 dark:bg-primary-900/20 text-success-700 dark:text-success-400 ring-success-600/20 dark:ring-success-500/20' : 'bg-surface-secondary text-text-secondary ring-border'"
                         >
                           {{ natEnabled ? 'Enabled' : 'Disabled' }}
                         </span>
@@ -417,7 +417,7 @@
                       :class="[
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.address
-                          ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
+                          ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-error-300 dark:placeholder-error-500 focus:border-error-500'
                           : 'border-border bg-surface text-text focus:border-primary-500'
                       ]"
                       placeholder="10.8.0.1/24"
@@ -443,7 +443,7 @@
                       :class="[
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.ipv6Address
-                          ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
+                          ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-error-300 dark:placeholder-error-500 focus:border-error-500'
                           : 'border-border bg-surface text-text focus:border-primary-500'
                       ]"
                       placeholder="fd00:cafe::/64"
@@ -469,7 +469,7 @@
                       :class="[
                         'mt-1 block w-full rounded-md shadow-sm focus:ring-primary-500 sm:text-sm',
                         errors.dns
-                          ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-red-300 dark:placeholder-red-500 focus:border-error-500'
+                          ? 'border-error-300 dark:border-error-600 text-error-900 dark:text-error-300 placeholder-error-300 dark:placeholder-error-500 focus:border-error-500'
                           : 'border-border bg-surface text-text focus:border-primary-500'
                       ]"
                       placeholder="1.1.1.1, 8.8.8.8"

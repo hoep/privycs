@@ -421,7 +421,7 @@
               @click="config.upstream_forward_enabled = !config.upstream_forward_enabled"
               type="button"
               :class="[
-                config.upstream_forward_enabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
+                config.upstream_forward_enabled ? 'bg-primary-600' : 'bg-surface-hover dark:bg-surface-hover',
                 'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2'
               ]"
               role="switch"

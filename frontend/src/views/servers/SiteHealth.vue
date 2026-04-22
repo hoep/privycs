@@ -242,7 +242,7 @@
     </div>
 
     <!-- Loading State -->
-    <div v-if="isLoading" class="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+    <div v-if="isLoading" class="fixed inset-0 bg-overlay flex items-center justify-center z-50">
       <div class="bg-surface rounded-lg p-6 shadow-xl">
         <div class="flex items-center space-x-3">
           <svg class="animate-spin h-6 w-6 text-primary-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

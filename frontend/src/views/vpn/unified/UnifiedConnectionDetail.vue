@@ -299,7 +299,7 @@ watch([protocol, connectionId], () => {
             </div>
             <p class="text-xs text-text-secondary truncate">Connection state</p>
           </div>
-          <div class="h-1" :class="connection.is_connected ? 'bg-success-500' : 'bg-gray-400 dark:bg-gray-600'"></div>
+          <div class="h-1" :class="connection.is_connected ? 'bg-success-500' : 'bg-border-secondary dark:bg-border'"></div>
         </div>
 
         <!-- Session Duration -->

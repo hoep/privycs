@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+        <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -238,7 +238,7 @@
                         <Switch
                           v-model="fullTunnel"
                           :class="[
-                            fullTunnel ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700',
+                            fullTunnel ? 'bg-primary-600' : 'bg-surface-hover dark:bg-surface-hover',
                             'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
                           ]"
                         >
@@ -307,7 +307,7 @@
                                 <div class="flex items-center">
                                   <span
                                     :class="[
-                                      checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-gray-800 border-border',
+                                      checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
                                       'h-4 w-4 rounded-full border flex items-center justify-center'
                                     ]"
                                   >
@@ -329,7 +329,7 @@
                                 <div class="flex items-center">
                                   <span
                                     :class="[
-                                      checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-gray-800 border-border',
+                                      checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
                                       'h-4 w-4 rounded-full border flex items-center justify-center'
                                     ]"
                                   >

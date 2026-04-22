@@ -157,14 +157,14 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ totalDomains }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                    <GlobeAltIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                  <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                    <GlobeAltIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-text-secondary truncate">Domain patterns configured</p>
             </div>
-            <div class="h-1 bg-blue-500"></div>
+            <div class="h-1 bg-info-500"></div>
           </div>
 
           <div class="card relative overflow-hidden rounded-xl shadow-sm hover:shadow-md transition-shadow">
@@ -175,14 +175,14 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ activeExits }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-violet-100 dark:bg-violet-900/30 rounded-lg">
-                    <ArrowsRightLeftIcon class="h-7 w-7 text-violet-600 dark:text-violet-400" />
+                  <div class="p-2.5 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg">
+                    <ArrowsRightLeftIcon class="h-7 w-7 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-text-secondary truncate">Unique exit points in use</p>
             </div>
-            <div class="h-1 bg-violet-500"></div>
+            <div class="h-1 bg-proto-ipsec-500"></div>
           </div>
         </div>
 
@@ -324,8 +324,8 @@
                             <button @click="toggleExpand(group.id)" class="flex-shrink-0">
                               <ChevronRightIcon :class="['w-4 h-4 text-text-tertiary transition-transform', expandedGroups[group.id] ? 'rotate-90' : '']" />
                             </button>
-                            <div :class="['w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0', group.enabled ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-gray-100 dark:bg-gray-800']">
-                              <component :is="getServiceIcon(group)" :class="['w-5 h-5', group.enabled ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400']" />
+                            <div :class="['w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0', group.enabled ? 'bg-primary-100 dark:bg-primary-900/30' : 'bg-surface-tertiary dark:bg-surface-tertiary']">
+                              <component :is="getServiceIcon(group)" :class="['w-5 h-5', group.enabled ? 'text-primary-600 dark:text-primary-400' : 'text-text-tertiary']" />
                             </div>
                             <span class="text-sm font-medium text-text truncate">{{ group.group_name }}</span>
                           </div>
@@ -338,9 +338,9 @@
                         </td>
                         <td class="px-6 py-4">
                           <div class="flex items-center gap-1 flex-wrap">
-                            <span v-if="group.dns_intercept_enabled !== false" class="inline-flex items-center rounded-full bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300" title="DNS Interception">DNS</span>
-                            <span v-if="group.auto_resolve_enabled !== false" class="inline-flex items-center rounded-full bg-green-50 dark:bg-green-900/20 px-2 py-0.5 text-xs font-medium text-green-700 dark:text-green-300" title="Auto DNS Resolution">Resolve</span>
-                            <span v-if="group.conntrack_discovery_enabled" class="inline-flex items-center rounded-full bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300" title="Conntrack Discovery">CT</span>
+                            <span v-if="group.dns_intercept_enabled !== false" class="inline-flex items-center rounded-full bg-info-50 dark:bg-info-900/20 px-2 py-0.5 text-xs font-medium text-info-700 dark:text-info-300" title="DNS Interception">DNS</span>
+                            <span v-if="group.auto_resolve_enabled !== false" class="inline-flex items-center rounded-full bg-success-50 dark:bg-success-900/20 px-2 py-0.5 text-xs font-medium text-success-700 dark:text-success-300" title="Auto DNS Resolution">Resolve</span>
+                            <span v-if="group.conntrack_discovery_enabled" class="inline-flex items-center rounded-full bg-warning-50 dark:bg-warning-900/20 px-2 py-0.5 text-xs font-medium text-warning-700 dark:text-warning-300" title="Conntrack Discovery">CT</span>
                           </div>
                         </td>
                         <td class="px-6 py-4">
@@ -379,7 +379,7 @@
                           <Switch
                             :model-value="group.enabled"
                             @update:model-value="toggleGroup(group)"
-                            :class="[group.enabled ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
+                            :class="[group.enabled ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
                           >
                             <span :class="[group.enabled ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
                           </Switch>
@@ -413,7 +413,7 @@
                             <div class="flex flex-wrap gap-1.5 mb-2">
                               <span v-for="rule in (group.rules || [])" :key="rule.id" class="inline-flex items-center gap-x-1 rounded-full bg-background px-2.5 py-1 text-xs font-mono text-text ring-1 ring-inset ring-border group/chip">
                                 {{ rule.domain_pattern }}
-                                <button @click="removeDomainRule(rule.id)" class="opacity-0 group-hover/chip:opacity-100 -mr-0.5 ml-0.5 text-red-400 hover:text-red-600 transition-opacity">
+                                <button @click="removeDomainRule(rule.id)" class="opacity-0 group-hover/chip:opacity-100 -mr-0.5 ml-0.5 text-error-400 hover:text-error-600 transition-opacity">
                                   <XMarkIcon class="w-3 h-3" />
                                 </button>
                               </span>
@@ -557,10 +557,10 @@
                           </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                          <span v-if="tmpl.is_builtin" class="inline-flex items-center rounded-full bg-blue-50 dark:bg-blue-900/20 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300 ring-1 ring-inset ring-blue-200 dark:ring-blue-800">
+                          <span v-if="tmpl.is_builtin" class="inline-flex items-center rounded-full bg-info-50 dark:bg-info-900/20 px-2.5 py-0.5 text-xs font-medium text-info-700 dark:text-info-300 ring-1 ring-inset ring-info-200 dark:ring-info-800">
                             Built-in
                           </span>
-                          <span v-else class="inline-flex items-center rounded-full bg-gray-50 dark:bg-gray-800 px-2.5 py-0.5 text-xs font-medium text-text-secondary ring-1 ring-inset ring-border">
+                          <span v-else class="inline-flex items-center rounded-full bg-surface-secondary dark:bg-surface-tertiary px-2.5 py-0.5 text-xs font-medium text-text-secondary ring-1 ring-inset ring-border">
                             Custom
                           </span>
                         </td>
@@ -583,7 +583,7 @@
                             <div class="flex flex-wrap gap-1.5 mb-2">
                               <span v-for="domain in (tmpl.domains || [])" :key="domain.id" class="inline-flex items-center gap-x-1 rounded-full bg-background px-2.5 py-1 text-xs font-mono text-text ring-1 ring-inset ring-border group/chip">
                                 {{ domain.domain_pattern }}
-                                <button @click="removeTemplateDomainEntry(domain.id)" class="opacity-0 group-hover/chip:opacity-100 -mr-0.5 ml-0.5 text-red-400 hover:text-red-600 transition-opacity">
+                                <button @click="removeTemplateDomainEntry(domain.id)" class="opacity-0 group-hover/chip:opacity-100 -mr-0.5 ml-0.5 text-error-400 hover:text-error-600 transition-opacity">
                                   <XMarkIcon class="w-3 h-3" />
                                 </button>
                               </span>
@@ -625,7 +625,7 @@
     <TransitionRoot :show="showRuleModal" as="template">
       <Dialog as="div" class="relative z-50" @close="showRuleModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
@@ -771,7 +771,7 @@
                           <Switch
                             :model-value="ruleForm.dnsInterceptEnabled"
                             @update:model-value="ruleForm.dnsInterceptEnabled = $event"
-                            :class="[ruleForm.dnsInterceptEnabled ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
+                            :class="[ruleForm.dnsInterceptEnabled ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
                           >
                             <span :class="[ruleForm.dnsInterceptEnabled ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
                           </Switch>
@@ -784,7 +784,7 @@
                           <Switch
                             :model-value="ruleForm.autoResolveEnabled"
                             @update:model-value="ruleForm.autoResolveEnabled = $event"
-                            :class="[ruleForm.autoResolveEnabled ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
+                            :class="[ruleForm.autoResolveEnabled ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
                           >
                             <span :class="[ruleForm.autoResolveEnabled ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
                           </Switch>
@@ -797,7 +797,7 @@
                           <Switch
                             :model-value="ruleForm.conntrackDiscoveryEnabled"
                             @update:model-value="ruleForm.conntrackDiscoveryEnabled = $event"
-                            :class="[ruleForm.conntrackDiscoveryEnabled ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
+                            :class="[ruleForm.conntrackDiscoveryEnabled ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border', 'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out']"
                           >
                             <span :class="[ruleForm.conntrackDiscoveryEnabled ? 'translate-x-4' : 'translate-x-0', 'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out']" />
                           </Switch>
@@ -826,7 +826,7 @@
     <TransitionRoot :show="showTemplateModal" as="template">
       <Dialog as="div" class="relative z-50" @close="showTemplateModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
@@ -915,7 +915,7 @@
     <TransitionRoot :show="showDeleteModal" as="template">
       <Dialog as="div" class="relative z-50" @close="showDeleteModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
@@ -923,8 +923,8 @@
               <DialogPanel class="modal relative transform overflow-hidden rounded-lg bg-surface border border-border shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md">
                 <div class="p-6">
                   <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-                      <ExclamationTriangleIcon class="w-6 h-6 text-red-600" />
+                    <div class="w-10 h-10 rounded-full bg-error-100 dark:bg-error-900/30 flex items-center justify-center">
+                      <ExclamationTriangleIcon class="w-6 h-6 text-error-600" />
                     </div>
                     <div>
                       <DialogTitle class="text-lg font-semibold text-text">{{ deleteType === 'group' ? 'Delete Routing Rule' : 'Delete Template' }}</DialogTitle>
@@ -938,7 +938,7 @@
                 </div>
                 <div class="bg-surface-secondary px-6 py-3 flex justify-end space-x-3 border-t border-border">
                   <button @click="showDeleteModal = false" class="rounded-md px-3 py-2 text-sm font-medium text-text-secondary hover:text-text">Cancel</button>
-                  <button @click="executeDelete()" class="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500">Delete</button>
+                  <button @click="executeDelete()" class="rounded-md bg-error-600 px-4 py-2 text-sm font-semibold text-white hover:bg-error-500">Delete</button>
                 </div>
               </DialogPanel>
             </TransitionChild>
@@ -952,7 +952,7 @@
     <TransitionRoot :show="showTestModal" as="template">
       <Dialog as="div" class="relative z-50" @close="showTestModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
         <div class="fixed inset-0 z-50 overflow-y-auto">
           <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
@@ -965,11 +965,11 @@
                       <div :class="[
                         'w-10 h-10 rounded-full flex items-center justify-center',
                         !testRunning && testCompletedCount > 0
-                          ? (testAllPassed ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30')
+                          ? (testAllPassed ? 'bg-success-100 dark:bg-success-900/30' : 'bg-error-100 dark:bg-error-900/30')
                           : 'bg-primary-100 dark:bg-primary-900/30'
                       ]">
-                        <CheckCircleIcon v-if="!testRunning && testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-green-600" />
-                        <XCircleIcon v-else-if="!testRunning && !testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-red-600" />
+                        <CheckCircleIcon v-if="!testRunning && testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-success-600" />
+                        <XCircleIcon v-else-if="!testRunning && !testAllPassed && testCompletedCount > 0" class="w-6 h-6 text-error-600" />
                         <BeakerIcon v-else class="w-6 h-6 text-primary-600" />
                       </div>
                       <div>
@@ -998,18 +998,18 @@
                     <div v-for="(check, idx) in testChecks" :key="idx"
                       :class="[
                         'flex items-start gap-3 px-3 py-2.5 rounded-lg transition-all duration-200',
-                        check.status === 'done' && check.result?.status === 'warning' ? 'bg-amber-50/50 dark:bg-amber-900/10' :
-                        check.status === 'done' && check.result?.passed ? 'bg-green-50/50 dark:bg-green-900/10' :
-                        check.status === 'done' ? 'bg-red-50/50 dark:bg-red-900/10' :
+                        check.status === 'done' && check.result?.status === 'warning' ? 'bg-warning-50/50 dark:bg-warning-900/10' :
+                        check.status === 'done' && check.result?.passed ? 'bg-success-50/50 dark:bg-success-900/10' :
+                        check.status === 'done' ? 'bg-error-50/50 dark:bg-error-900/10' :
                         check.status === 'running' ? 'bg-primary-50/50 dark:bg-primary-900/10 ring-1 ring-primary-200 dark:ring-primary-800' :
                         'bg-surface-secondary/30'
                       ]">
                       <!-- Status icon -->
                       <div class="flex-shrink-0 mt-0.5">
                         <template v-if="check.status === 'done'">
-                          <CheckCircleIcon v-if="check.result?.passed && check.result?.status !== 'warning'" class="w-5 h-5 text-green-500" />
-                          <ExclamationTriangleIcon v-else-if="check.result?.status === 'warning'" class="w-5 h-5 text-amber-500" />
-                          <XCircleIcon v-else class="w-5 h-5 text-red-500" />
+                          <CheckCircleIcon v-if="check.result?.passed && check.result?.status !== 'warning'" class="w-5 h-5 text-success-500" />
+                          <ExclamationTriangleIcon v-else-if="check.result?.status === 'warning'" class="w-5 h-5 text-warning-500" />
+                          <XCircleIcon v-else class="w-5 h-5 text-error-500" />
                         </template>
                         <ArrowPathIcon v-else-if="check.status === 'running'" class="w-5 h-5 text-primary-500 animate-spin" />
                         <div v-else class="w-5 h-5 rounded-full border-2 border-border"></div>
@@ -1028,9 +1028,9 @@
                       <div v-if="check.status === 'done'" class="flex-shrink-0">
                         <span :class="[
                           'inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium',
-                          check.result?.status === 'warning' ? 'text-amber-600 dark:text-amber-400' :
-                          check.result?.passed ? 'text-green-600 dark:text-green-400' :
-                          'text-red-600 dark:text-red-400'
+                          check.result?.status === 'warning' ? 'text-warning-600 dark:text-warning-400' :
+                          check.result?.passed ? 'text-success-600 dark:text-success-400' :
+                          'text-error-600 dark:text-error-400'
                         ]">
                           {{ check.result?.status === 'warning' ? 'warn' : check.result?.passed ? 'ok' : 'fail' }}
                         </span>
@@ -1851,20 +1851,20 @@ const getTemplateIcon = (tmpl) => {
 
 const protocolLogoColor = (protocol) => {
   switch (protocol) {
-    case 'wireguard': return 'text-teal-600 dark:text-teal-400'
-    case 'openvpn': return 'text-orange-600 dark:text-orange-400'
-    case 'ipsec': return 'text-purple-600 dark:text-purple-400'
+    case 'wireguard': return 'text-primary-600 dark:text-primary-400'
+    case 'openvpn': return 'text-proto-openvpn-600 dark:text-proto-openvpn-400'
+    case 'ipsec': return 'text-proto-ipsec-600 dark:text-proto-ipsec-400'
     default: return 'text-text-tertiary'
   }
 }
 
 const protocolBadgeClass = (protocol) => {
   switch (protocol) {
-    case 'wireguard': return 'bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-300 ring-teal-200 dark:ring-teal-800'
-    case 'openvpn': return 'bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300 ring-orange-200 dark:ring-orange-800'
-    case 'ipsec': return 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 ring-purple-200 dark:ring-purple-800'
-    case 'default': return 'bg-gray-50 dark:bg-gray-800 text-text-secondary ring-border'
-    default: return 'bg-gray-50 dark:bg-gray-800 text-text-secondary ring-border'
+    case 'wireguard': return 'bg-primary-50 dark:bg-primary-900/20 text-primary-700 dark:text-primary-300 ring-primary-200 dark:ring-primary-800'
+    case 'openvpn': return 'bg-proto-openvpn-50 dark:bg-proto-openvpn-900/20 text-proto-openvpn-700 dark:text-proto-openvpn-300 ring-proto-openvpn-200 dark:ring-proto-openvpn-800'
+    case 'ipsec': return 'bg-proto-ipsec-50 dark:bg-proto-ipsec-900/20 text-proto-ipsec-700 dark:text-proto-ipsec-300 ring-proto-ipsec-200 dark:ring-proto-ipsec-800'
+    case 'default': return 'bg-surface-secondary dark:bg-surface-tertiary text-text-secondary ring-border'
+    default: return 'bg-surface-secondary dark:bg-surface-tertiary text-text-secondary ring-border'
   }
 }
 
@@ -1900,11 +1900,11 @@ const exitConnectionState = (exit) => {
 const exitDotClass = (exit) => {
   switch (exitConnectionState(exit)) {
     case 'connected':
-      return 'bg-green-500'
+      return 'bg-success-500'
     case 'disconnected':
-      return 'bg-red-500'
+      return 'bg-error-500'
     default:
-      return 'bg-gray-400'
+      return 'bg-border-secondary'
   }
 }
 

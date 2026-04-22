@@ -16,7 +16,7 @@
 
     <!-- Active Clients -->
     <div class="card p-4 flex items-center gap-4">
-      <div class="p-2.5 rounded-lg bg-emerald-600">
+      <div class="p-2.5 rounded-lg bg-proto-wireguard-600">
         <UsersIcon class="h-6 w-6 text-white" />
       </div>
       <div class="flex-1 min-w-0">
@@ -30,7 +30,7 @@
 
     <!-- Bandwidth -->
     <div class="card p-4 flex items-center gap-4">
-      <div class="p-2.5 rounded-lg bg-blue-600">
+      <div class="p-2.5 rounded-lg bg-info-600">
         <ArrowsRightLeftIcon class="h-6 w-6 text-white" />
       </div>
       <div class="flex-1 min-w-0">
@@ -44,7 +44,7 @@
 
     <!-- Security -->
     <div class="card p-4 flex items-center gap-4">
-      <div class="p-2.5 rounded-lg" :class="securityAlerts > 0 ? 'bg-amber-600' : 'bg-emerald-600'">
+      <div class="p-2.5 rounded-lg" :class="securityAlerts > 0 ? 'bg-warning-600' : 'bg-proto-wireguard-600'">
         <ShieldCheckIcon class="h-6 w-6 text-white" />
       </div>
       <div class="flex-1 min-w-0">
@@ -159,9 +159,9 @@ const healthPercent = computed(() => {
 
 const healthBgClass = computed(() => {
   const v = healthPercent.value
-  if (v > 80) return 'bg-emerald-600'
-  if (v > 50) return 'bg-amber-500'
-  return 'bg-red-600'
+  if (v > 80) return 'bg-proto-wireguard-600'
+  if (v > 50) return 'bg-warning-500'
+  return 'bg-error-600'
 })
 
 // --- Watchers to push history ---

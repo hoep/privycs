@@ -152,7 +152,7 @@ const selectedLevelLabel = computed(() => {
 
 const levelDotClass = computed(() => {
   const opt = logLevels.find(l => l.value === config.value.level)
-  return opt ? opt.dot : 'bg-blue-500'
+  return opt ? opt.dot : 'bg-info-500'
 })
 
 async function save() {

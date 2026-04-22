@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -51,7 +51,7 @@
                           :step="5"
                           placeholder="Enter minutes (5-1440)"
                           size="md"
-                          :input-class="validationError ? 'ring-red-300 dark:ring-red-500 focus:ring-red-500' : ''"
+                          :input-class="validationError ? 'ring-error-300 dark:ring-error-500 focus:ring-error-500' : ''"
                         />
                       </div>
 

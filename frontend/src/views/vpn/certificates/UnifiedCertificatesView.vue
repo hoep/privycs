@@ -49,9 +49,9 @@
                 <p class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Certificate Authorities</p>
                 <p class="mt-3 text-3xl font-bold text-text tabular-nums leading-tight">{{ stats.totalCAs }}</p>
                 <div class="mt-2 flex items-center space-x-2 text-xs">
-                  <span class="text-orange-500">{{ stats.openVPNCAs }} OpenVPN</span>
+                  <span class="text-proto-openvpn-500">{{ stats.openVPNCAs }} OpenVPN</span>
                   <span class="text-text-secondary">|</span>
-                  <span class="text-blue-500">{{ stats.ipsecCAs }} IPSec</span>
+                  <span class="text-info-500">{{ stats.ipsecCAs }} IPSec</span>
                 </div>
               </div>
               <div class="flex-shrink-0 ml-4">
@@ -595,7 +595,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -644,14 +644,14 @@
                         @click="caForm.protocol = 'openvpn'"
                         :class="[
                           caForm.protocol === 'openvpn'
-                            ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20'
-                            : 'border-border hover:border-orange-300 dark:hover:border-orange-700',
+                            ? 'border-proto-openvpn-500 bg-proto-openvpn-50 dark:bg-proto-openvpn-900/20'
+                            : 'border-border hover:border-proto-openvpn-300 dark:hover:border-proto-openvpn-700',
                           'relative flex items-center justify-center p-4 rounded-lg border-2 transition-colors'
                         ]"
                       >
                         <div class="text-center">
-                          <div class="w-10 h-10 mx-auto mb-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg flex items-center justify-center">
-                            <KeyIcon class="h-6 w-6 text-orange-600 dark:text-orange-400" />
+                          <div class="w-10 h-10 mx-auto mb-2 bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30 rounded-lg flex items-center justify-center">
+                            <KeyIcon class="h-6 w-6 text-proto-openvpn-600 dark:text-proto-openvpn-400" />
                           </div>
                           <span class="text-sm font-medium text-text">OpenVPN</span>
                         </div>
@@ -661,14 +661,14 @@
                         @click="caForm.protocol = 'ipsec'"
                         :class="[
                           caForm.protocol === 'ipsec'
-                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                            : 'border-border hover:border-blue-300 dark:hover:border-blue-700',
+                            ? 'border-info-500 bg-info-50 dark:bg-info-900/20'
+                            : 'border-border hover:border-info-300 dark:hover:border-info-700',
                           'relative flex items-center justify-center p-4 rounded-lg border-2 transition-colors'
                         ]"
                       >
                         <div class="text-center">
-                          <div class="w-10 h-10 mx-auto mb-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                            <ShieldCheckIcon class="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                          <div class="w-10 h-10 mx-auto mb-2 bg-info-100 dark:bg-info-900/30 rounded-lg flex items-center justify-center">
+                            <ShieldCheckIcon class="h-6 w-6 text-info-600 dark:text-info-400" />
                           </div>
                           <span class="text-sm font-medium text-text">IPSec/IKEv2</span>
                         </div>
@@ -810,7 +810,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -935,7 +935,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
@@ -955,7 +955,7 @@
                   <div class="flex items-center space-x-3">
                     <div :class="[
                       'w-10 h-10 rounded-lg flex items-center justify-center',
-                      detailCA?.protocol === 'openvpn' ? 'bg-orange-100 dark:bg-orange-900/30' : 'bg-info-100 dark:bg-info-900/30'
+                      detailCA?.protocol === 'openvpn' ? 'bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30' : 'bg-info-100 dark:bg-info-900/30'
                     ]">
                       <svg v-if="detailCA?.protocol === 'openvpn'" class="w-6 h-6" viewBox="0 0 24 24" fill="#EA7E20">
                         <path d="M12 .357C5.385.357 0 5.69 0 12.254c0 4.36 2.358 8.153 5.896 10.204l.77-5.076a7.046 7.046 0 01-1.846-4.719c0-3.897 3.18-7.076 7.13-7.076 3.948 0 7.126 3.18 7.126 7.076 0 1.847-.717 3.488-1.846 4.77L18 22.51c3.59-2.05 6-5.899 6-10.258C24 5.69 18.615.357 12 .357zm-.05 8.157a3.786 3.786 0 00-3.796 3.795 3.738 3.738 0 002.461 3.54L9.13 23.643h5.64l-1.435-7.795c1.385-.564 2.41-1.898 2.41-3.54a3.786 3.786 0 00-3.795-3.794z"/>
@@ -1212,7 +1212,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 transition-opacity" />
+          <div class="fixed inset-0 bg-overlay transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 w-screen overflow-y-auto">

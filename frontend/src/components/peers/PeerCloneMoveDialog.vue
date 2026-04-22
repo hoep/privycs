@@ -2,7 +2,7 @@
   <TransitionRoot as="template" :show="isOpen">
     <Dialog as="div" class="relative z-50" @close="close">
       <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm transition-opacity" />
+        <div class="fixed inset-0 bg-overlay backdrop-blur-sm transition-opacity" />
       </TransitionChild>
       <div class="fixed inset-0 z-50 overflow-y-auto">
         <div class="flex min-h-full items-center justify-center p-4">
@@ -125,7 +125,7 @@
                   <Switch
                     v-model="allowReassign"
                     :class="[
-                      allowReassign ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600',
+                      allowReassign ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border',
                       'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800'
                     ]"
                   >
@@ -287,7 +287,7 @@
                       'inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
                       targetInterfaceId
                         ? 'bg-primary-600 text-white hover:bg-primary-700 shadow-sm'
-                        : 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500 cursor-not-allowed'
+                        : 'bg-surface-hover dark:bg-surface-hover text-text-tertiary dark:text-text-tertiary cursor-not-allowed'
                     ]"
                   >
                     Preview

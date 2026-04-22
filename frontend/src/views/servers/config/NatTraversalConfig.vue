@@ -43,7 +43,7 @@
         <div class="px-6 py-4 border-b border-border bg-surface-secondary/50 rounded-t-xl">
           <div class="flex items-center justify-between">
             <div class="flex items-center space-x-3">
-              <div class="p-2 bg-teal-600 rounded-lg">
+              <div class="p-2 bg-primary-600 rounded-lg">
                 <SignalIcon class="h-5 w-5 text-white" />
               </div>
               <div>
@@ -56,7 +56,7 @@
             <Menu as="div" class="relative">
               <MenuButton
                 :disabled="availableInterfaces.length === 0"
-                class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-teal-600 rounded-lg shadow-sm hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 dark:focus:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                class="inline-flex items-center px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg shadow-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-surface disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <PlusIcon class="h-4 w-4 mr-1.5" />
                 Add Tunnel
@@ -98,13 +98,13 @@
                               v-model.number="newTunnelPorts[iface.id]"
                               min="1"
                               max="65535"
-                              class="w-20 px-2 py-1 text-xs font-mono bg-surface border border-border rounded text-text focus:ring-1 focus:ring-teal-500 focus:border-teal-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                              class="w-20 px-2 py-1 text-xs font-mono bg-surface border border-border rounded text-text focus:ring-1 focus:ring-primary-500 focus:border-primary-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                               @click.stop
                               @keydown.stop
                             />
                             <button
                               @click.stop="addTunnel(iface, close)"
-                              class="px-2 py-1 text-xs font-medium text-white bg-teal-600 rounded hover:bg-teal-700 transition-colors"
+                              class="px-2 py-1 text-xs font-medium text-white bg-primary-600 rounded hover:bg-primary-700 transition-colors"
                             >
                               Add
                             </button>
@@ -139,8 +139,8 @@
                 <Switch
                   :model-value="tunnel.enabled"
                   @update:model-value="toggleTunnel(tunnel, $event)"
-                  :class="tunnel.enabled ? 'bg-teal-600' : 'bg-surface-tertiary'"
-                  class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-teal-600 focus:ring-offset-2 dark:focus:ring-offset-surface"
+                  :class="tunnel.enabled ? 'bg-primary-600' : 'bg-surface-tertiary'"
+                  class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 dark:focus:ring-offset-surface"
                 >
                   <span
                     :class="tunnel.enabled ? 'translate-x-4' : 'translate-x-0'"
@@ -179,7 +179,7 @@
                     @keydown.enter="$event.target.blur()"
                     min="1"
                     max="65535"
-                    class="w-24 px-2.5 py-1.5 text-sm font-mono bg-surface border border-border rounded-lg text-text text-center focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    class="w-24 px-2.5 py-1.5 text-sm font-mono bg-surface border border-border rounded-lg text-text text-center focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </div>
 
@@ -228,7 +228,7 @@
           <span
             class="inline-flex items-center px-2.5 py-1 rounded-md font-medium"
             :class="activeTunnelCount > 0
-              ? 'bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 ring-1 ring-teal-500/30'
+              ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 ring-1 ring-primary-500/30'
               : 'bg-surface-tertiary text-text-tertiary line-through'"
           >
             4. TCP Tunnel

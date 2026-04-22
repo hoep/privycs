@@ -3,7 +3,7 @@
   <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
     <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
       <!-- Background overlay -->
-      <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="handleClose"></div>
+      <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="handleClose"></div>
       <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
 
       <!-- Modal Panel - EXACT match to PeersView.vue -->

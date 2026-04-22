@@ -1,6 +1,6 @@
 <template>
   <div v-if="open" class="fixed inset-0 z-50 overflow-y-auto" role="dialog">
-    <div class="fixed inset-0 bg-black bg-opacity-50" @click="$emit('close')"></div>
+    <div class="fixed inset-0 bg-overlay" @click="$emit('close')"></div>
     <div class="flex min-h-full items-center justify-center p-4">
       <div class="relative w-full max-w-2xl transform rounded-lg bg-surface shadow-xl border border-border">
         <!-- Header -->

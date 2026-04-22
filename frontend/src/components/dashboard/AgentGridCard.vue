@@ -2,13 +2,13 @@
   <div class="card">
     <div class="px-5 py-4 border-b border-border">
       <div class="flex items-center gap-2">
-        <ServerStackIcon class="h-5 w-5 text-emerald-500" />
+        <ServerStackIcon class="h-5 w-5 text-proto-wireguard-500" />
         <h3 class="text-sm font-semibold text-text">Sites</h3>
       </div>
     </div>
 
     <div v-if="loading" class="flex items-center justify-center py-8">
-      <div class="h-6 w-6 animate-spin rounded-full border-2 border-emerald-500 border-r-transparent"></div>
+      <div class="h-6 w-6 animate-spin rounded-full border-2 border-proto-wireguard-500 border-r-transparent"></div>
     </div>
 
     <div v-else-if="agents.length === 0" class="text-center py-8">
@@ -26,7 +26,7 @@
         <div class="flex items-center gap-2 mb-2">
           <span
             class="h-2 w-2 rounded-full"
-            :class="agent.status === 'connected' ? 'bg-emerald-500' : 'bg-red-500'"
+            :class="agent.status === 'connected' ? 'bg-proto-wireguard-500' : 'bg-error-500'"
           />
           <span class="text-sm font-medium text-text truncate">{{ agent.id }}</span>
         </div>

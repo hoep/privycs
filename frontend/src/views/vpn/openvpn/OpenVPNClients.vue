@@ -403,7 +403,7 @@
             {{ selectedClients.length }} client{{ selectedClients.length !== 1 ? 's' : '' }} selected
           </span>
           <div class="flex items-center space-x-2">
-            <button @click="bulkDeleteClients" :disabled="bulkDeleting" class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-md disabled:opacity-50">
+            <button @click="bulkDeleteClients" :disabled="bulkDeleting" class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-error-600 hover:bg-error-700 rounded-md disabled:opacity-50">
               {{ bulkDeleting ? 'Deleting...' : 'Delete Selected' }}
             </button>
             <button @click="selectedClients = []" class="px-3 py-1.5 text-sm text-text-secondary hover:text-text">Clear</button>
@@ -1183,7 +1183,7 @@
                 leave-from="opacity-100"
                 leave-to="opacity-0"
               >
-                <div class="fixed inset-0 bg-black/50 transition-opacity" />
+                <div class="fixed inset-0 bg-overlay transition-opacity" />
               </TransitionChild>
 
               <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -1694,7 +1694,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">
@@ -2163,7 +2163,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">
@@ -2426,7 +2426,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">
@@ -2490,7 +2490,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/80 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">
@@ -4804,7 +4804,7 @@ const formatEventSummary = (entry) => {
 const getLatencyColorClass = (latencyMs) => {
   if (!latencyMs || latencyMs <= 0) return 'text-text-tertiary'
   if (latencyMs < 50) return 'text-success-600 dark:text-success-400'
-  if (latencyMs < 100) return 'text-yellow-600 dark:text-yellow-400'
+  if (latencyMs < 100) return 'text-warning-600 dark:text-warning-400'
   if (latencyMs < 200) return 'text-warning-600 dark:text-warning-400'
   return 'text-error-600 dark:text-error-400'
 }
@@ -4813,7 +4813,7 @@ const getLatencyColorClass = (latencyMs) => {
 const getLatencyBarClass = (latencyMs) => {
   if (!latencyMs || latencyMs <= 0) return 'bg-text-tertiary'
   if (latencyMs < 50) return 'bg-success-500'
-  if (latencyMs < 100) return 'bg-yellow-500'
+  if (latencyMs < 100) return 'bg-warning-500'
   if (latencyMs < 200) return 'bg-warning-500'
   return 'bg-error-500'
 }
@@ -4951,7 +4951,7 @@ const executeBulkDeleteExitPoints = async () => {
 const getLatencyClass = (latencyMs) => {
   if (!latencyMs || latencyMs <= 0) return 'text-text-tertiary'
   if (latencyMs < 50) return 'text-success-600 dark:text-success-400'
-  if (latencyMs < 100) return 'text-yellow-600 dark:text-yellow-400'
+  if (latencyMs < 100) return 'text-warning-600 dark:text-warning-400'
   if (latencyMs < 200) return 'text-warning-600 dark:text-warning-400'
   return 'text-error-600 dark:text-error-400'
 }

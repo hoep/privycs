@@ -1,6 +1,6 @@
 <template>
   <!-- Compact OAuth Status Overlay -->
-  <div class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="fixed inset-0 bg-overlay backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-surface rounded-lg shadow-xl border border-border max-w-sm w-full mx-auto">
 
       <!-- Loading State -->

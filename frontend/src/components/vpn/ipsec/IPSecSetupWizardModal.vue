@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -1202,13 +1202,13 @@ const isSelectedOverlayParent = (provider) => {
 const getVpnTypeBadgeClass = (vpnType) => {
   switch (vpnType) {
     case 'wireguard':
-      return 'bg-purple-600'
+      return 'bg-proto-ipsec-600'
     case 'openvpn':
-      return 'bg-orange-600'
+      return 'bg-proto-openvpn-600'
     case 'ipsec':
       return 'bg-info-600'
     default:
-      return 'bg-gray-600'
+      return 'bg-text-tertiary'
   }
 }
 

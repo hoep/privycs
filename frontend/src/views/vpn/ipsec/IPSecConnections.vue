@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-violet-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-proto-ipsec-600 rounded-lg flex items-center justify-center">
                 <LockClosedIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -49,14 +49,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.total }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-violet-100 dark:bg-violet-900/30 rounded-lg">
-                  <LockClosedIcon class="h-7 w-7 text-violet-600 dark:text-violet-400" />
+                <div class="p-2.5 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg">
+                  <LockClosedIcon class="h-7 w-7 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">All ESP tunnels</p>
           </div>
-          <div class="h-1 bg-violet-500"></div>
+          <div class="h-1 bg-proto-ipsec-500"></div>
         </div>
 
         <!-- Installed -->
@@ -87,14 +87,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(stats.bytesIn) }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                  <ArrowDownIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                  <ArrowDownIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Received bytes</p>
           </div>
-          <div class="h-1 bg-blue-500"></div>
+          <div class="h-1 bg-info-500"></div>
         </div>
 
         <!-- Data Out -->
@@ -106,14 +106,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ formatBytes(stats.bytesOut) }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                  <ArrowUpIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                  <ArrowUpIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Sent bytes</p>
           </div>
-          <div class="h-1 bg-green-500"></div>
+          <div class="h-1 bg-success-500"></div>
         </div>
       </div>
 
@@ -126,7 +126,7 @@
               @click="viewMode = 'table'"
               :class="[
                 viewMode === 'table'
-                  ? 'bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-400'
+                  ? 'bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 text-proto-ipsec-700 dark:text-proto-ipsec-400'
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
@@ -138,7 +138,7 @@
               @click="viewMode = 'cards'"
               :class="[
                 viewMode === 'cards'
-                  ? 'bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-400'
+                  ? 'bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 text-proto-ipsec-700 dark:text-proto-ipsec-400'
                   : 'text-text-secondary hover:text-text',
                 'rounded-md px-3 py-2 text-sm font-medium'
               ]"
@@ -155,7 +155,7 @@
               type="text"
               v-model="filters.search"
               placeholder="Search connections..."
-              class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-violet-600 sm:text-sm sm:leading-6 bg-background"
+              class="block w-64 rounded-lg border-0 py-2 pl-10 pr-3 text-text ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 sm:text-sm sm:leading-6 bg-background"
             />
           </div>
 
@@ -231,7 +231,7 @@
         </div>
 
         <div v-if="loading" class="p-12 text-center">
-          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-violet-600 border-r-transparent"></div>
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-proto-ipsec-600 border-r-transparent"></div>
           <p class="mt-4 text-sm text-text-secondary">Loading connections...</p>
         </div>
 
@@ -258,7 +258,7 @@
               <tr v-for="conn in filteredConnections" :key="conn.id" class="hover:bg-surface-secondary transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
-                    <LockClosedIcon class="h-5 w-5 text-violet-500 mr-2" />
+                    <LockClosedIcon class="h-5 w-5 text-proto-ipsec-500 mr-2" />
                     <div>
                       <p class="text-sm font-medium text-text">{{ conn.name }}</p>
                       <p class="text-xs text-text-secondary">SPI: {{ conn.spi_in?.slice(0, 8) }}...</p>
@@ -269,7 +269,7 @@
                   <span class="text-sm text-text">{{ conn.interface_name }}</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <span class="inline-flex items-center rounded-md bg-surface-tertiary dark:bg-surface-tertiary px-2 py-1 text-xs font-medium text-text-secondary dark:text-text-tertiary">
                     {{ conn.mode || 'tunnel' }}
                   </span>
                 </td>
@@ -281,11 +281,11 @@
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="text-xs">
-                    <p class="text-blue-600 dark:text-blue-400">
+                    <p class="text-info-600 dark:text-info-400">
                       <ArrowDownIcon class="h-3 w-3 inline mr-1" />
                       {{ formatBytes(conn.bytes_in) }}
                     </p>
-                    <p class="text-green-600 dark:text-green-400">
+                    <p class="text-success-600 dark:text-success-400">
                       <ArrowUpIcon class="h-3 w-3 inline mr-1" />
                       {{ formatBytes(conn.bytes_out) }}
                     </p>
@@ -301,7 +301,7 @@
                   <div class="flex items-center justify-end space-x-2">
                     <router-link
                       :to="`/vpn/ipsec/connections/${conn.id}`"
-                      class="text-violet-600 hover:text-violet-900 dark:text-violet-400 dark:hover:text-violet-300"
+                      class="text-proto-ipsec-600 hover:text-proto-ipsec-900 dark:text-proto-ipsec-400 dark:hover:text-proto-ipsec-300"
                       title="View Details"
                     >
                       <EyeIcon class="h-5 w-5" />
@@ -331,7 +331,7 @@
       <!-- Card View -->
       <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <div v-if="loading" class="col-span-full p-12 text-center">
-          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-violet-600 border-r-transparent"></div>
+          <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-proto-ipsec-600 border-r-transparent"></div>
           <p class="mt-4 text-sm text-text-secondary">Loading connections...</p>
         </div>
 
@@ -350,8 +350,8 @@
           <div class="p-6">
             <div class="flex items-start justify-between mb-4">
               <div class="flex items-center">
-                <div class="w-10 h-10 bg-violet-100 dark:bg-violet-900/30 rounded-lg flex items-center justify-center">
-                  <LockClosedIcon class="w-6 h-6 text-violet-600 dark:text-violet-400" />
+                <div class="w-10 h-10 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg flex items-center justify-center">
+                  <LockClosedIcon class="w-6 h-6 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
                 </div>
                 <div class="ml-3">
                   <h3 class="text-lg font-semibold text-text">{{ conn.name }}</h3>
@@ -367,7 +367,7 @@
             <div class="space-y-3">
               <div class="flex justify-between text-sm">
                 <span class="text-text-secondary">Mode</span>
-                <span class="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span class="inline-flex items-center rounded-md bg-surface-tertiary dark:bg-surface-tertiary px-2 py-1 text-xs font-medium text-text-secondary dark:text-text-tertiary">
                   {{ conn.mode || 'tunnel' }}
                 </span>
               </div>
@@ -376,19 +376,19 @@
                 <span class="text-text">{{ conn.protocol || 'ESP' }}</span>
               </div>
               <div class="grid grid-cols-2 gap-2 text-sm">
-                <div class="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-2">
-                  <p class="text-xs text-blue-600 dark:text-blue-400 flex items-center">
+                <div class="bg-info-50 dark:bg-info-900/20 rounded-lg p-2">
+                  <p class="text-xs text-info-600 dark:text-info-400 flex items-center">
                     <ArrowDownIcon class="h-3 w-3 mr-1" />
                     Received
                   </p>
-                  <p class="text-sm font-semibold text-blue-700 dark:text-blue-300">{{ formatBytes(conn.bytes_in) }}</p>
+                  <p class="text-sm font-semibold text-info-700 dark:text-info-300">{{ formatBytes(conn.bytes_in) }}</p>
                 </div>
-                <div class="bg-green-50 dark:bg-green-900/20 rounded-lg p-2">
-                  <p class="text-xs text-green-600 dark:text-green-400 flex items-center">
+                <div class="bg-success-50 dark:bg-success-900/20 rounded-lg p-2">
+                  <p class="text-xs text-success-600 dark:text-success-400 flex items-center">
                     <ArrowUpIcon class="h-3 w-3 mr-1" />
                     Sent
                   </p>
-                  <p class="text-sm font-semibold text-green-700 dark:text-green-300">{{ formatBytes(conn.bytes_out) }}</p>
+                  <p class="text-sm font-semibold text-success-700 dark:text-success-300">{{ formatBytes(conn.bytes_out) }}</p>
                 </div>
               </div>
             </div>
@@ -396,7 +396,7 @@
             <div class="mt-6 flex items-center justify-end border-t border-border pt-4 space-x-2">
               <router-link
                 :to="`/vpn/ipsec/connections/${conn.id}`"
-                class="inline-flex items-center rounded-md bg-violet-100 dark:bg-violet-900/30 px-2.5 py-1.5 text-xs font-medium text-violet-700 dark:text-violet-400 hover:bg-violet-200"
+                class="inline-flex items-center rounded-md bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 px-2.5 py-1.5 text-xs font-medium text-proto-ipsec-700 dark:text-proto-ipsec-400 hover:bg-proto-ipsec-200"
               >
                 <EyeIcon class="h-4 w-4 mr-1" />
                 Details

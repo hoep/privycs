@@ -630,7 +630,7 @@
     </div>
 
     <!-- Create Interface Modal -->
-    <div v-if="showCreateModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div v-if="showCreateModal" class="fixed inset-0 bg-overlay flex items-center justify-center z-50 p-4">
       <div class="bg-surface rounded-lg max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <!-- Modal Header -->
         <div class="sticky top-0 bg-surface px-6 py-4 border-b border-border z-10">

@@ -140,8 +140,8 @@
                     </div>
 
                     <!-- Microsoft 365 Section -->
-                    <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-gradient-to-r from-blue-500/10 to-orange-500/10 flex items-center">
-                      <svg class="h-3.5 w-3.5 mr-1.5 text-blue-500" viewBox="0 0 24 24" fill="currentColor">
+                    <div class="px-3 py-1.5 text-xs font-semibold text-text-tertiary uppercase tracking-wide bg-gradient-to-r from-info-500/10 to-proto-openvpn-500/10 flex items-center">
+                      <svg class="h-3.5 w-3.5 mr-1.5 text-info-500" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M11.5 2.5v9h-9v-9h9zm1 0h9v9h-9v-9zm-1 10v9h-9v-9h9zm1 0h9v9h-9v-9z"/>
                       </svg>
                       Microsoft 365
@@ -153,7 +153,7 @@
                           :class="[active ? 'bg-surface-tertiary text-text' : 'text-text', 'flex flex-col items-start px-4 py-2 text-sm w-full text-left']"
                         >
                           <span class="flex items-center">
-                            <CloudIcon :class="[active ? 'text-blue-500' : 'text-blue-400', 'mr-2 h-4 w-4']" />
+                            <CloudIcon :class="[active ? 'text-info-500' : 'text-info-400', 'mr-2 h-4 w-4']" />
                             <span class="font-medium">{{ preset.label }}</span>
                           </span>
                           <span class="text-xs text-text-tertiary mt-0.5 ml-6">{{ preset.desc }}</span>
@@ -386,8 +386,8 @@
             </div>
 
             <!-- Info Banner -->
-            <div class="mb-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-md">
-              <p class="text-xs text-amber-700 dark:text-amber-300 flex items-start">
+            <div class="mb-4 p-3 bg-warning-500/10 border border-warning-500/20 rounded-md">
+              <p class="text-xs text-warning-700 dark:text-warning-300 flex items-start">
                 <ExclamationCircleIcon class="h-4 w-4 mr-1.5 flex-shrink-0 mt-0.5" />
                 <span>
                   <strong>M365 Conditional Access:</strong> Use full tunnel (AllowedIPs = 0.0.0.0/0) with these scripts to bypass specific IPs. M365 will see your real IP.
@@ -402,7 +402,7 @@
                   @click="policyRoutingPlatform = 'linux'"
                   :class="[
                     policyRoutingPlatform === 'linux'
-                      ? 'border-green-500 text-green-600 dark:text-green-400'
+                      ? 'border-success-500 text-success-600 dark:text-success-400'
                       : 'border-transparent text-text-secondary hover:text-text hover:border-border',
                     'flex items-center whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-colors'
                   ]"
@@ -416,7 +416,7 @@
                   @click="policyRoutingPlatform = 'windows'"
                   :class="[
                     policyRoutingPlatform === 'windows'
-                      ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                      ? 'border-info-500 text-info-600 dark:text-info-400'
                       : 'border-transparent text-text-secondary hover:text-text hover:border-border',
                     'flex items-center whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-colors'
                   ]"
@@ -430,7 +430,7 @@
                   @click="policyRoutingPlatform = 'macos'"
                   :class="[
                     policyRoutingPlatform === 'macos'
-                      ? 'border-gray-500 text-gray-600 dark:text-gray-400'
+                      ? 'border-border-secondary text-text-secondary dark:text-text-tertiary'
                       : 'border-transparent text-text-secondary hover:text-text hover:border-border',
                     'flex items-center whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-colors'
                   ]"
@@ -456,8 +456,8 @@
                   Copy
                 </button>
               </div>
-              <div class="min-h-[200px] max-h-[350px] overflow-y-auto rounded-md border border-border bg-gray-900 p-3 font-mono text-xs">
-                <pre class="text-green-400 whitespace-pre-wrap">{{ linuxPolicyConfig }}</pre>
+              <div class="min-h-[200px] max-h-[350px] overflow-y-auto rounded-md border border-border bg-text p-3 font-mono text-xs">
+                <pre class="text-success-400 whitespace-pre-wrap">{{ linuxPolicyConfig }}</pre>
               </div>
             </div>
 
@@ -477,8 +477,8 @@
                       Copy
                     </button>
                   </div>
-                  <div class="min-h-[150px] max-h-[250px] overflow-y-auto rounded-md border border-border bg-gray-900 p-3 font-mono text-xs">
-                    <pre class="text-blue-400 whitespace-pre-wrap">{{ windowsAddRoutesScript }}</pre>
+                  <div class="min-h-[150px] max-h-[250px] overflow-y-auto rounded-md border border-border bg-text p-3 font-mono text-xs">
+                    <pre class="text-info-400 whitespace-pre-wrap">{{ windowsAddRoutesScript }}</pre>
                   </div>
                 </div>
                 <!-- Remove Routes Script -->
@@ -494,8 +494,8 @@
                       Copy
                     </button>
                   </div>
-                  <div class="min-h-[100px] max-h-[200px] overflow-y-auto rounded-md border border-border bg-gray-900 p-3 font-mono text-xs">
-                    <pre class="text-blue-400 whitespace-pre-wrap">{{ windowsRemoveRoutesScript }}</pre>
+                  <div class="min-h-[100px] max-h-[200px] overflow-y-auto rounded-md border border-border bg-text p-3 font-mono text-xs">
+                    <pre class="text-info-400 whitespace-pre-wrap">{{ windowsRemoveRoutesScript }}</pre>
                   </div>
                 </div>
               </div>
@@ -514,8 +514,8 @@
                   Copy
                 </button>
               </div>
-              <div class="min-h-[200px] max-h-[350px] overflow-y-auto rounded-md border border-border bg-gray-900 p-3 font-mono text-xs">
-                <pre class="text-gray-300 whitespace-pre-wrap">{{ macosPolicyConfig }}</pre>
+              <div class="min-h-[200px] max-h-[350px] overflow-y-auto rounded-md border border-border bg-text p-3 font-mono text-xs">
+                <pre class="text-text-tertiary whitespace-pre-wrap">{{ macosPolicyConfig }}</pre>
               </div>
             </div>
 
@@ -544,7 +544,7 @@
                     <td class="px-3 py-2 text-sm">
                       <span
                         class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
-                        :class="network.version === 4 ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-200' : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-200'"
+                        :class="network.version === 4 ? 'bg-info-100 text-info-800 dark:bg-info-900/30 dark:text-info-200' : 'bg-proto-ipsec-100 text-proto-ipsec-800 dark:bg-proto-ipsec-900/30 dark:text-proto-ipsec-200'"
                       >
                         IPv{{ network.version }}
                       </span>
@@ -644,7 +644,7 @@ const cloudProviders = [
     name: 'Microsoft 365',
     description: 'Exchange, Teams, SharePoint, OneDrive',
     icon: CloudIcon,
-    color: 'text-blue-500',
+    color: 'text-info-500',
     endpoint: '/api/v1/tools/m365-endpoints',
     services: [
       { value: 'all', label: 'All Services' },
@@ -661,7 +661,7 @@ const cloudProviders = [
     name: 'Amazon AWS',
     description: 'EC2, S3, CloudFront, Lambda',
     icon: ServerStackIcon,
-    color: 'text-orange-500',
+    color: 'text-proto-openvpn-500',
     endpoint: '/api/v1/tools/cloud-ips/aws',
     services: [
       { value: 'all', label: 'All AWS Services' },
@@ -679,7 +679,7 @@ const cloudProviders = [
     name: 'Google',
     description: 'GCP, YouTube, Google Services',
     icon: GlobeAltIcon,
-    color: 'text-red-500',
+    color: 'text-error-500',
     endpoint: '/api/v1/tools/cloud-ips/google',
     services: [
       { value: 'all', label: 'All Google Services (YouTube, etc.)' },
@@ -691,7 +691,7 @@ const cloudProviders = [
     name: 'Cloudflare',
     description: 'CDN, DNS, DDoS Protection',
     icon: CloudIcon,
-    color: 'text-orange-400',
+    color: 'text-proto-openvpn-400',
     endpoint: '/api/v1/tools/cloud-ips/cloudflare',
     services: []
   },
@@ -700,7 +700,7 @@ const cloudProviders = [
     name: 'GitHub',
     description: 'Git, Actions, Pages, Copilot',
     icon: ServerStackIcon,
-    color: 'text-gray-500',
+    color: 'text-text-tertiary',
     endpoint: '/api/v1/tools/cloud-ips/github',
     services: []
   },
@@ -709,7 +709,7 @@ const cloudProviders = [
     name: 'Zoom',
     description: 'Video Conferencing',
     icon: CloudIcon,
-    color: 'text-blue-400',
+    color: 'text-info-400',
     endpoint: '/api/v1/tools/cloud-ips/zoom',
     services: []
   },
@@ -718,7 +718,7 @@ const cloudProviders = [
     name: 'Netflix',
     description: 'Streaming (Open Connect CDN)',
     icon: CloudIcon,
-    color: 'text-red-600',
+    color: 'text-error-600',
     endpoint: '/api/v1/tools/cloud-ips/netflix',
     services: []
   },
@@ -727,7 +727,7 @@ const cloudProviders = [
     name: 'Fastly CDN',
     description: 'CDN for streaming services',
     icon: ServerStackIcon,
-    color: 'text-red-400',
+    color: 'text-error-400',
     endpoint: '/api/v1/tools/cloud-ips/fastly',
     services: []
   },
@@ -736,7 +736,7 @@ const cloudProviders = [
     name: 'Akamai CDN',
     description: 'CDN for Disney+, HBO, etc.',
     icon: ServerStackIcon,
-    color: 'text-cyan-500',
+    color: 'text-info-500',
     endpoint: '/api/v1/tools/cloud-ips/akamai',
     services: []
   },
@@ -745,7 +745,7 @@ const cloudProviders = [
     name: 'Apple',
     description: 'Apple TV+, iCloud, App Store',
     icon: CloudIcon,
-    color: 'text-gray-400',
+    color: 'text-text-tertiary',
     endpoint: '/api/v1/tools/cloud-ips/apple',
     services: []
   }

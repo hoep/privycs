@@ -14,10 +14,10 @@
       </div>
       <!-- Overlay badges -->
       <div v-if="hasData" class="absolute top-3 left-3 flex gap-2">
-        <span class="px-2 py-1 rounded-md text-xs font-medium bg-black/40 text-white backdrop-blur-sm">
+        <span class="px-2 py-1 rounded-md text-xs font-medium bg-overlay text-white backdrop-blur-sm">
           {{ sites.length }} Sites
         </span>
-        <span class="px-2 py-1 rounded-md text-xs font-medium bg-black/40 text-white backdrop-blur-sm">
+        <span class="px-2 py-1 rounded-md text-xs font-medium bg-overlay text-white backdrop-blur-sm">
           {{ totalClients }} Clients
         </span>
       </div>

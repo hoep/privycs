@@ -625,7 +625,7 @@
     <!-- Edit User Modal -->
     <div v-if="showEditModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
       <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
-        <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="showEditModal = false"></div>
+        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="showEditModal = false"></div>
 
         <!-- This element is to trick the browser into centering the modal contents. -->
         <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
@@ -1167,11 +1167,11 @@
                           </div>
                           <div class="max-h-80 overflow-y-auto py-1">
                             <MenuItem v-slot="{ active }">
-                              <button @click="reassignDevice(device, '')" :class="[active ? 'bg-red-50 dark:bg-red-900/10' : '', 'flex items-center gap-3 px-5 py-3.5 text-sm w-full text-left']">
-                                <span class="flex items-center justify-center size-9 rounded-full bg-red-100 dark:bg-red-900/30">
-                                  <XCircleIcon class="size-4 text-red-500" aria-hidden="true" />
+                              <button @click="reassignDevice(device, '')" :class="[active ? 'bg-error-50 dark:bg-error-900/10' : '', 'flex items-center gap-3 px-5 py-3.5 text-sm w-full text-left']">
+                                <span class="flex items-center justify-center size-9 rounded-full bg-error-100 dark:bg-error-900/30">
+                                  <XCircleIcon class="size-4 text-error-500" aria-hidden="true" />
                                 </span>
-                                <span class="font-medium text-red-600 dark:text-red-400">Remove assignment</span>
+                                <span class="font-medium text-error-600 dark:text-error-400">Remove assignment</span>
                               </button>
                             </MenuItem>
                             <div class="mx-3 my-1 border-t border-border"></div>
@@ -1397,7 +1397,7 @@
     <!-- Add User Modal -->
     <div v-if="showAddUserModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
       <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0" style="overflow: visible;">
-        <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" aria-hidden="true" @click="showAddUserModal = false"></div>
+        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="showAddUserModal = false"></div>
 
         <!-- This element is to trick the browser into centering the modal contents. -->
         <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
@@ -1586,7 +1586,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/75 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -1712,7 +1712,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/75 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -1828,7 +1828,7 @@
   <!-- Delete Group Confirmation Modal -->
   <div v-if="showDeleteGroupModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
     <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0">
-      <div class="fixed inset-0 bg-black/75 transition-opacity" aria-hidden="true" @click="cancelDeleteGroup"></div>
+      <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="cancelDeleteGroup"></div>
 
       <!-- This element is to trick the browser into centering the modal contents. -->
       <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>

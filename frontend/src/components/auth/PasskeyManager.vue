@@ -97,7 +97,7 @@
     </ul>
 
     <!-- Add Passkey Modal -->
-    <div v-if="showAddPasskey" class="fixed inset-0 z-50 bg-black/50 dark:bg-black/70 backdrop-blur-sm">
+    <div v-if="showAddPasskey" class="fixed inset-0 z-50 bg-overlay dark:bg-overlay backdrop-blur-sm">
       <div class="flex items-center justify-center min-h-screen p-4">
         <div class="bg-surface dark:bg-surface rounded-xl shadow-xl border border-border dark:border-border p-6 max-w-md w-full">
           <div class="flex items-start mb-6">
@@ -173,7 +173,7 @@
     <!-- Delete Confirmation Modal -->
     <div v-if="passkeyToDelete" class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 bg-black/50 dark:bg-black/70 backdrop-blur-sm transition-opacity" @click="passkeyToDelete = null"></div>
+        <div class="fixed inset-0 bg-overlay dark:bg-overlay backdrop-blur-sm transition-opacity" @click="passkeyToDelete = null"></div>
 
         <div class="inline-block align-bottom bg-surface dark:bg-surface rounded-lg text-left overflow-hidden shadow-xl border border-border dark:border-border transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
           <div class="bg-surface dark:bg-surface px-4 pt-5 pb-4 sm:p-6 sm:pb-4">

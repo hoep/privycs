@@ -31,12 +31,12 @@
     <!-- Content -->
     <div class="p-6">
       <div v-if="loading" class="text-center py-8">
-        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-amber-500 border-r-transparent"></div>
+        <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-warning-500 border-r-transparent"></div>
         <p class="mt-2 text-sm text-text-secondary">Loading events...</p>
       </div>
 
       <div v-else-if="filteredEvents.length === 0" class="text-center py-12">
-        <CheckCircleIcon class="mx-auto h-12 w-12 text-emerald-500" />
+        <CheckCircleIcon class="mx-auto h-12 w-12 text-proto-wireguard-500" />
         <h3 class="mt-4 text-sm font-medium text-text">No security events</h3>
         <p class="mt-2 text-sm text-text-secondary">
           No threats detected in the selected time range

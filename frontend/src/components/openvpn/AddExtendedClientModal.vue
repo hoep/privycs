@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -67,7 +67,7 @@
                               :class="[active ? 'bg-[#EA7E20] text-white' : 'text-text', 'relative cursor-default select-none py-2 pl-3 pr-9 w-full text-left']"
                             >
                               <span class="block truncate font-medium">{{ template.template_name }}</span>
-                              <span class="block truncate text-xs" :class="active ? 'text-orange-200' : 'text-text-secondary'">
+                              <span class="block truncate text-xs" :class="active ? 'text-proto-openvpn-200' : 'text-text-secondary'">
                                 {{ template.interface_name || 'Any Interface' }} - {{ template.tunnel_type === 'full' ? 'Full Tunnel' : 'Split Tunnel' }}
                               </span>
                             </button>

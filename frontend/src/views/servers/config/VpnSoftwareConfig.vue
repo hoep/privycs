@@ -298,7 +298,7 @@
           <XMarkIcon class="h-5 w-5" />
         </button>
       </div>
-      <div class="bg-gray-900 p-4 font-mono text-sm text-green-400 max-h-80 overflow-y-auto whitespace-pre-wrap">
+      <div class="bg-text p-4 font-mono text-sm text-success-400 max-h-80 overflow-y-auto whitespace-pre-wrap">
         {{ terminalOutput }}
       </div>
     </div>
@@ -335,8 +335,8 @@ const StatusBadge = {
       'px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap',
       status === 'installed' || status === 'running' ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400' :
       status === 'stopped' ? 'bg-warning-100 text-warning-700 dark:bg-warning-900/30 dark:text-warning-400' :
-      status === 'not_installed' ? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400' :
-      'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-500'
+      status === 'not_installed' ? 'bg-surface-tertiary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary' :
+      'bg-surface-tertiary text-text-tertiary dark:bg-surface-tertiary dark:text-text-tertiary'
     ]">
       {{ status === 'installed' ? 'Installed' :
          status === 'not_installed' ? 'Not Installed' :
@@ -359,7 +359,7 @@ const StatusPill = {
       'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium',
       active
         ? 'bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400'
-        : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+        : 'bg-surface-tertiary text-text-secondary dark:bg-surface-tertiary dark:text-text-tertiary'
     ]">
       {{ active ? activeText : inactiveText }}
     </span>

@@ -189,7 +189,7 @@
           enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100"
           leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/30 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
         <div class="fixed inset-0 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">
@@ -245,7 +245,7 @@
           enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100"
           leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/30 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
         <div class="fixed inset-0 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">

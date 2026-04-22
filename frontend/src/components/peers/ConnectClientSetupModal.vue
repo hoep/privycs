@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/50 transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-50 overflow-y-auto">
@@ -29,7 +29,7 @@
               <div class="flex items-start justify-between mb-6">
                 <div class="flex items-center space-x-3">
                   <div class="flex-shrink-0">
-                    <div class="w-10 h-10 rounded-lg bg-teal-600 flex items-center justify-center">
+                    <div class="w-10 h-10 rounded-lg bg-primary-600 flex items-center justify-center">
                       <CommandLineIcon class="w-6 h-6 text-white" />
                     </div>
                   </div>
@@ -52,7 +52,7 @@
 
               <!-- Loading State -->
               <div v-if="loading" class="flex items-center justify-center py-12">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
               </div>
 
               <!-- Error State -->
@@ -71,7 +71,7 @@
                       @click="activeTab = tab.id"
                       :class="[
                         activeTab === tab.id
-                          ? 'border-teal-500 text-teal-600 dark:text-teal-400'
+                          ? 'border-primary-500 text-primary-600 dark:text-primary-400'
                           : 'border-transparent text-text-tertiary hover:text-text-secondary hover:border-border',
                         'flex items-center gap-2 whitespace-nowrap border-b-2 py-3 px-1 text-sm font-medium transition-colors'
                       ]"
@@ -166,7 +166,7 @@
                       <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
                       <span class="inline-flex items-center px-2 py-1 rounded-md bg-warning-100 dark:bg-warning-900/30 text-warning-700 dark:text-warning-300 font-medium">3. TURN Relay</span>
                       <ArrowRightIcon class="w-3 h-3 text-text-tertiary" />
-                      <span class="inline-flex items-center px-2 py-1 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">4. TCP Tunnel</span>
+                      <span class="inline-flex items-center px-2 py-1 rounded-md bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 text-proto-ipsec-700 dark:text-proto-ipsec-300 font-medium">4. TCP Tunnel</span>
                     </div>
                   </div>
                 </div>
@@ -197,7 +197,7 @@
                         :href="platform.url"
                         target="_blank"
                         rel="noopener"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 rounded-md hover:bg-teal-100 dark:hover:bg-teal-900/40 transition-colors"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-md hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-colors"
                       >
                         <ArrowDownTrayIcon class="w-4 h-4" />
                         Download
@@ -234,7 +234,7 @@ sudo mv privycs-connect-* /usr/local/bin/privycs-connect</pre>
                     <div class="flex items-center justify-end gap-3 mt-4">
                       <button
                         @click="downloadConf"
-                        class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-teal-600 border border-transparent rounded-md hover:bg-teal-700 transition-colors"
+                        class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-primary-600 border border-transparent rounded-md hover:bg-primary-700 transition-colors"
                       >
                         <ArrowDownTrayIcon class="-ml-1 mr-2 h-4 w-4" />
                         Download .conf

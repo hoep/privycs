@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+        <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -155,7 +155,7 @@
                             <div class="flex-shrink-0">
                               <span
                                 :class="[
-                                  checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-gray-800 border-border',
+                                  checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
                                   'h-4 w-4 rounded-full border flex items-center justify-center'
                                 ]"
                               >
@@ -179,7 +179,7 @@
                             <div class="flex-shrink-0">
                               <span
                                 :class="[
-                                  checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-gray-800 border-border',
+                                  checked ? 'bg-primary-600 border-transparent' : 'bg-white dark:bg-surface-tertiary border-border',
                                   'h-4 w-4 rounded-full border flex items-center justify-center'
                                 ]"
                               >

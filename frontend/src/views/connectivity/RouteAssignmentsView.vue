@@ -393,7 +393,7 @@
           leave-from="opacity-100"
           leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/30" />
+          <div class="fixed inset-0 bg-overlay" />
         </TransitionChild>
 
         <div class="fixed inset-0 overflow-y-auto">

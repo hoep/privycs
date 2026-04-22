@@ -6,7 +6,7 @@
         <div class="flex items-center justify-between">
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-3">
-              <div class="w-10 h-10 bg-orange-600 rounded-lg flex items-center justify-center">
+              <div class="w-10 h-10 bg-proto-openvpn-600 rounded-lg flex items-center justify-center">
                 <GlobeAltIcon class="w-6 h-6 text-white" />
               </div>
               <div>
@@ -37,7 +37,7 @@
             @click="activeTab = 'providers'"
             :class="[
               activeTab === 'providers'
-                ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                ? 'border-proto-openvpn-500 text-proto-openvpn-600 dark:text-proto-openvpn-400'
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border',
               'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm'
             ]"
@@ -48,7 +48,7 @@
             @click="activeTab = 'exits'"
             :class="[
               activeTab === 'exits'
-                ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                ? 'border-proto-openvpn-500 text-proto-openvpn-600 dark:text-proto-openvpn-400'
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border',
               'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm'
             ]"
@@ -59,7 +59,7 @@
             @click="activeTab = 'clients'"
             :class="[
               activeTab === 'clients'
-                ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                ? 'border-proto-openvpn-500 text-proto-openvpn-600 dark:text-proto-openvpn-400'
                 : 'border-transparent text-text-secondary hover:text-text hover:border-border',
               'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm'
             ]"
@@ -81,14 +81,14 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ providers.length }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-                    <BuildingOfficeIcon class="h-7 w-7 text-orange-600 dark:text-orange-400" />
+                  <div class="p-2.5 bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30 rounded-lg">
+                    <BuildingOfficeIcon class="h-7 w-7 text-proto-openvpn-600 dark:text-proto-openvpn-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-text-secondary truncate">Configured VPN providers</p>
             </div>
-            <div class="h-1 bg-orange-500"></div>
+            <div class="h-1 bg-proto-openvpn-500"></div>
           </div>
 
           <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -117,14 +117,14 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exits.length }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-violet-100 dark:bg-violet-900/30 rounded-lg">
-                    <GlobeAltIcon class="h-7 w-7 text-violet-600 dark:text-violet-400" />
+                  <div class="p-2.5 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg">
+                    <GlobeAltIcon class="h-7 w-7 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-text-secondary truncate">Configured exit nodes</p>
             </div>
-            <div class="h-1 bg-violet-500"></div>
+            <div class="h-1 bg-proto-ipsec-500"></div>
           </div>
         </div>
 
@@ -132,7 +132,7 @@
         <div class="flex justify-end mb-6">
           <button
             @click="showAddProviderModal = true"
-            class="inline-flex items-center gap-x-1.5 rounded-md bg-orange-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-500"
+            class="inline-flex items-center gap-x-1.5 rounded-md bg-proto-openvpn-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-openvpn-500"
           >
             <PlusIcon class="-ml-0.5 h-5 w-5" aria-hidden="true" />
             Add Provider
@@ -147,7 +147,7 @@
           </div>
 
           <div v-if="loadingProviders" class="p-12 text-center">
-            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-orange-600 border-r-transparent"></div>
+            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-proto-openvpn-600 border-r-transparent"></div>
           </div>
 
           <div v-else-if="providers.length === 0" class="p-12 text-center">
@@ -160,8 +160,8 @@
             <div v-for="provider in providers" :key="provider.id" class="p-6 hover:bg-surface-secondary transition-colors">
               <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-4">
-                  <div class="w-12 h-12 bg-orange-100 dark:bg-orange-900/30 rounded-lg flex items-center justify-center">
-                    <StrongSwanIcon class="w-6 h-6 text-orange-600 dark:text-orange-400" />
+                  <div class="w-12 h-12 bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30 rounded-lg flex items-center justify-center">
+                    <StrongSwanIcon class="w-6 h-6 text-proto-openvpn-600 dark:text-proto-openvpn-400" />
                   </div>
                   <div>
                     <h4 class="text-lg font-semibold text-text">{{ provider.name }}</h4>
@@ -250,14 +250,14 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ exits.filter(e => e.health_status === 'healthy').length }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-green-100 dark:bg-green-900/30 rounded-lg">
-                    <HeartIcon class="h-7 w-7 text-green-600 dark:text-green-400" />
+                  <div class="p-2.5 bg-success-100 dark:bg-success-900/30 rounded-lg">
+                    <HeartIcon class="h-7 w-7 text-success-600 dark:text-success-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-text-secondary truncate">Passing health checks</p>
             </div>
-            <div class="h-1 bg-green-500"></div>
+            <div class="h-1 bg-success-500"></div>
           </div>
 
           <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -315,13 +315,13 @@
                   <div :class="[
                     exit.health_status === 'healthy' ? 'bg-success-100 dark:bg-success-900/30' :
                     exit.health_status === 'offline' ? 'bg-danger-100 dark:bg-danger-900/30' :
-                    'bg-gray-100 dark:bg-gray-800',
+                    'bg-surface-tertiary dark:bg-surface-tertiary',
                     'w-12 h-12 rounded-lg flex items-center justify-center'
                   ]">
                     <GlobeAltIcon :class="[
                       exit.health_status === 'healthy' ? 'text-success-600 dark:text-success-400' :
                       exit.health_status === 'offline' ? 'text-danger-600 dark:text-danger-400' :
-                      'text-gray-600 dark:text-gray-400',
+                      'text-text-secondary dark:text-text-tertiary',
                       'w-6 h-6'
                     ]" />
                   </div>
@@ -386,14 +386,14 @@
                   <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ clientConnections.length }}</p>
                 </div>
                 <div class="flex-shrink-0 ml-4">
-                  <div class="p-2.5 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                    <DevicePhoneMobileIcon class="h-7 w-7 text-purple-600 dark:text-purple-400" />
+                  <div class="p-2.5 bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 rounded-lg">
+                    <DevicePhoneMobileIcon class="h-7 w-7 text-proto-ipsec-600 dark:text-proto-ipsec-400" />
                   </div>
                 </div>
               </div>
               <p class="text-xs text-text-secondary truncate">IPSec client connections</p>
             </div>
-            <div class="h-1 bg-purple-500"></div>
+            <div class="h-1 bg-proto-ipsec-500"></div>
           </div>
 
           <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -442,7 +442,7 @@
             </div>
             <button
               @click="openAddClientModal"
-              class="inline-flex items-center rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
+              class="inline-flex items-center rounded-md bg-proto-ipsec-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-ipsec-500"
             >
               <PlusIcon class="h-4 w-4 mr-1.5" />
               Add Client
@@ -450,7 +450,7 @@
           </div>
 
           <div v-if="loadingClients" class="p-12 text-center">
-            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-purple-600 border-r-transparent"></div>
+            <div class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-proto-ipsec-600 border-r-transparent"></div>
           </div>
 
           <div v-else-if="clientConnections.length === 0" class="p-12 text-center">
@@ -459,7 +459,7 @@
             <p class="mt-1 text-sm text-text-secondary">Add a client connection to get started with mobile device provisioning.</p>
             <button
               @click="openAddClientModal"
-              class="mt-4 inline-flex items-center rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500"
+              class="mt-4 inline-flex items-center rounded-md bg-proto-ipsec-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-ipsec-500"
             >
               <PlusIcon class="h-4 w-4 mr-1.5" />
               Add Client
@@ -503,7 +503,7 @@
                   <div class="flex items-center space-x-2">
                     <select
                       v-model="conn.selectedExitId"
-                      class="block rounded-lg border-0 py-1.5 px-2 text-xs text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background"
+                      class="block rounded-lg border-0 py-1.5 px-2 text-xs text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background"
                     >
                       <option value="">Select exit...</option>
                       <option v-for="exit in healthyExits" :key="exit.id" :value="exit.id">
@@ -514,7 +514,7 @@
                       v-if="!conn.routing_assigned"
                       @click="assignRouting(conn)"
                       :disabled="!conn.selectedExitId"
-                      class="inline-flex items-center rounded-md bg-purple-100 dark:bg-purple-900/30 px-2.5 py-1.5 text-xs font-medium text-purple-700 dark:text-purple-400 hover:bg-purple-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                      class="inline-flex items-center rounded-md bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30 px-2.5 py-1.5 text-xs font-medium text-proto-ipsec-700 dark:text-proto-ipsec-400 hover:bg-proto-ipsec-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <ArrowsRightLeftIcon class="h-4 w-4 mr-1" />
                       Route
@@ -575,7 +575,7 @@
                   <p class="text-xs font-medium text-text-secondary uppercase">Bypass Networks (Split Tunneling)</p>
                   <button
                     @click="showBypassInput(conn)"
-                    class="text-xs text-purple-600 dark:text-purple-400 hover:underline"
+                    class="text-xs text-proto-ipsec-600 dark:text-proto-ipsec-400 hover:underline"
                   >
                     + Add Network
                   </button>
@@ -585,7 +585,7 @@
                     v-model="conn.newBypassNetwork"
                     type="text"
                     placeholder="e.g. 192.168.1.0/24"
-                    class="block w-48 rounded-lg border-0 py-1 px-2 text-xs text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background font-mono"
+                    class="block w-48 rounded-lg border-0 py-1 px-2 text-xs text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background font-mono"
                     @keyup.enter="addBypassNetwork(conn)"
                   />
                   <button
@@ -666,7 +666,7 @@
     <TransitionRoot as="template" :show="showAddProviderModal">
       <Dialog as="div" class="relative z-50" @close="showAddProviderModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-border bg-opacity-75 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -674,8 +674,8 @@
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-900/30">
-                    <BuildingOfficeIcon class="h-6 w-6 text-orange-600" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-proto-openvpn-100 dark:bg-proto-openvpn-900/30">
+                    <BuildingOfficeIcon class="h-6 w-6 text-proto-openvpn-600" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">Add IPSec Provider</DialogTitle>
@@ -685,11 +685,11 @@
                 <div class="mt-6 space-y-4">
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Provider Name</label>
-                    <input v-model="newProvider.name" type="text" placeholder="e.g., Mullvad IPSec" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-orange-600 bg-background" />
+                    <input v-model="newProvider.name" type="text" placeholder="e.g., Mullvad IPSec" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background" />
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Provider Type</label>
-                    <select v-model="newProvider.provider_type" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-orange-600 bg-background">
+                    <select v-model="newProvider.provider_type" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background">
                       <option value="mullvad">Mullvad</option>
                       <option value="nordvpn">NordVPN</option>
                       <option value="custom">Custom</option>
@@ -697,7 +697,7 @@
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Auth Method</label>
-                    <select v-model="newProvider.auth_method" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-orange-600 bg-background">
+                    <select v-model="newProvider.auth_method" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background">
                       <option value="psk">Pre-Shared Key</option>
                       <option value="pubkey">Certificate</option>
                       <option value="eap-mschapv2">EAP-MSCHAPv2</option>
@@ -705,22 +705,22 @@
                   </div>
                   <div v-if="newProvider.auth_method === 'psk'">
                     <label class="block text-sm font-medium text-text mb-1">Pre-Shared Key</label>
-                    <input v-model="newProvider.psk" type="password" placeholder="Enter PSK" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-orange-600 bg-background font-mono" />
+                    <input v-model="newProvider.psk" type="password" placeholder="Enter PSK" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background font-mono" />
                   </div>
                   <div v-if="newProvider.auth_method === 'eap-mschapv2'" class="space-y-4">
                     <div>
                       <label class="block text-sm font-medium text-text mb-1">Username</label>
-                      <input v-model="newProvider.username" type="text" placeholder="VPN username" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-orange-600 bg-background" />
+                      <input v-model="newProvider.username" type="text" placeholder="VPN username" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background" />
                     </div>
                     <div>
                       <label class="block text-sm font-medium text-text mb-1">Password</label>
-                      <input v-model="newProvider.password" type="password" placeholder="VPN password" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-orange-600 bg-background" />
+                      <input v-model="newProvider.password" type="password" placeholder="VPN password" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-openvpn-600 bg-background" />
                     </div>
                   </div>
                 </div>
 
                 <div class="mt-6 sm:flex sm:flex-row-reverse gap-3">
-                  <button type="button" @click="createProvider" :disabled="creatingProvider" class="inline-flex w-full justify-center rounded-md bg-orange-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-500 sm:w-auto disabled:opacity-50">
+                  <button type="button" @click="createProvider" :disabled="creatingProvider" class="inline-flex w-full justify-center rounded-md bg-proto-openvpn-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-openvpn-500 sm:w-auto disabled:opacity-50">
                     {{ creatingProvider ? 'Creating...' : 'Create Provider' }}
                   </button>
                   <button type="button" @click="showAddProviderModal = false" class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto">
@@ -738,7 +738,7 @@
     <TransitionRoot as="template" :show="showAddExitModal">
       <Dialog as="div" class="relative z-50" @close="showAddExitModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-border bg-opacity-75 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -808,7 +808,7 @@
     <TransitionRoot as="template" :show="showAddClientModal">
       <Dialog as="div" class="relative z-50" @close="showAddClientModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" />
+          <div class="fixed inset-0 bg-border bg-opacity-75 transition-opacity" />
         </TransitionChild>
 
         <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -816,8 +816,8 @@
             <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" enter-to="opacity-100 translate-y-0 sm:scale-100" leave="ease-in duration-200" leave-from="opacity-100 translate-y-0 sm:scale-100" leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
               <DialogPanel class="relative transform overflow-hidden rounded-lg bg-surface px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6">
                 <div>
-                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-purple-100 dark:bg-purple-900/30">
-                    <DevicePhoneMobileIcon class="h-6 w-6 text-purple-600" aria-hidden="true" />
+                  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-proto-ipsec-100 dark:bg-proto-ipsec-900/30">
+                    <DevicePhoneMobileIcon class="h-6 w-6 text-proto-ipsec-600" aria-hidden="true" />
                   </div>
                   <div class="mt-3 text-center sm:mt-5">
                     <DialogTitle as="h3" class="text-base font-semibold leading-6 text-text">Add Client Connection</DialogTitle>
@@ -828,7 +828,7 @@
                 <div class="mt-6 space-y-4">
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Interface</label>
-                    <select v-model="newClient.interface_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background">
+                    <select v-model="newClient.interface_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background">
                       <option value="">Select interface...</option>
                       <option v-for="iface in clientInterfaces" :key="iface.id" :value="iface.id">
                         {{ iface.interface_name }} ({{ iface.agent_id }})
@@ -838,7 +838,7 @@
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Connection Name</label>
-                    <input v-model="newClient.connection_name" type="text" placeholder="e.g., iphone-max, android-work" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background" />
+                    <input v-model="newClient.connection_name" type="text" placeholder="e.g., iphone-max, android-work" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background" />
                   </div>
                   <PeerTypeSelector
                     v-model="newClient.device_type"
@@ -847,17 +847,17 @@
                   />
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Remote Address</label>
-                    <input v-model="newClient.remote_address" type="text" placeholder="%any (dynamic IP)" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background font-mono" />
+                    <input v-model="newClient.remote_address" type="text" placeholder="%any (dynamic IP)" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background font-mono" />
                     <p class="mt-1 text-xs text-text-secondary">Use %any for mobile clients with dynamic IPs.</p>
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Remote ID (Client Identity)</label>
-                    <input v-model="newClient.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background" />
+                    <input v-model="newClient.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background" />
                     <p class="mt-1 text-xs text-text-secondary">The identity the client uses to authenticate (often the certificate CN).</p>
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Client Certificate (optional)</label>
-                    <select v-model="newClient.remote_cert_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background">
+                    <select v-model="newClient.remote_cert_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background">
                       <option :value="null">Auto-detect (latest client cert)</option>
                       <option v-for="cert in availableCerts" :key="cert.id" :value="cert.id">
                         {{ cert.common_name }} ({{ cert.certificate_type }})
@@ -868,7 +868,7 @@
                 </div>
 
                 <div class="mt-6 sm:flex sm:flex-row-reverse gap-3">
-                  <button type="button" @click="createClientConnection" :disabled="creatingClient || !newClient.interface_id || !newClient.connection_name" class="inline-flex w-full justify-center rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed">
+                  <button type="button" @click="createClientConnection" :disabled="creatingClient || !newClient.interface_id || !newClient.connection_name" class="inline-flex w-full justify-center rounded-md bg-proto-ipsec-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-ipsec-500 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed">
                     {{ creatingClient ? 'Creating...' : 'Create Client' }}
                   </button>
                   <button type="button" @click="showAddClientModal = false" class="mt-3 inline-flex w-full justify-center rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary sm:mt-0 sm:w-auto">
@@ -886,7 +886,7 @@
     <TransitionRoot appear :show="showEditClientModal" as="template">
       <Dialog as="div" class="relative z-50" @close="showEditClientModal = false">
         <TransitionChild as="template" enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100" leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0">
-          <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
         <div class="fixed inset-0 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">
@@ -898,7 +898,7 @@
                 <div class="p-6 space-y-4">
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Connection Name</label>
-                    <input v-model="editClientData.connection_name" type="text" placeholder="e.g., Alices-iPhone" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background" />
+                    <input v-model="editClientData.connection_name" type="text" placeholder="e.g., Alices-iPhone" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background" />
                   </div>
                   <PeerTypeSelector
                     v-model="editClientData.device_type"
@@ -907,17 +907,17 @@
                   />
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Remote Address</label>
-                    <input v-model="editClientData.remote_address" type="text" placeholder="%any (dynamic IP)" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background font-mono" />
+                    <input v-model="editClientData.remote_address" type="text" placeholder="%any (dynamic IP)" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background font-mono" />
                     <p class="mt-1 text-xs text-text-secondary">Use %any for mobile clients with dynamic IPs.</p>
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Remote ID (Client Identity)</label>
-                    <input v-model="editClientData.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background" />
+                    <input v-model="editClientData.remote_id" type="text" placeholder="e.g., client@vpn.example.com or CN from certificate" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background" />
                     <p class="mt-1 text-xs text-text-secondary">The identity the client uses to authenticate (often the certificate CN).</p>
                   </div>
                   <div>
                     <label class="block text-sm font-medium text-text mb-1">Client Certificate</label>
-                    <select v-model="editClientData.remote_cert_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-purple-600 bg-background">
+                    <select v-model="editClientData.remote_cert_id" class="block w-full rounded-lg border-0 py-2 px-3 text-text ring-1 ring-inset ring-border focus:ring-2 focus:ring-inset focus:ring-proto-ipsec-600 bg-background">
                       <option :value="null">Auto-detect (latest client cert)</option>
                       <option v-for="cert in availableCerts" :key="cert.id" :value="cert.id">
                         {{ cert.common_name }} ({{ cert.certificate_type }})
@@ -930,7 +930,7 @@
                   <button type="button" @click="showEditClientModal = false" class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
                     Cancel
                   </button>
-                  <button type="button" @click="saveClientEdit" :disabled="savingClient" class="rounded-md bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-500 disabled:opacity-50">
+                  <button type="button" @click="saveClientEdit" :disabled="savingClient" class="rounded-md bg-proto-ipsec-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-proto-ipsec-500 disabled:opacity-50">
                     {{ savingClient ? 'Saving...' : 'Save' }}
                   </button>
                 </div>
@@ -1570,7 +1570,7 @@ function getHealthBadgeClass(status) {
     healthy: 'bg-success-100 text-success-800 dark:bg-success-900/30 dark:text-success-400',
     offline: 'bg-danger-100 text-danger-800 dark:bg-danger-900/30 dark:text-danger-400',
     unhealthy: 'bg-warning-100 text-warning-800 dark:bg-warning-900/30 dark:text-warning-400',
-    unknown: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400'
+    unknown: 'bg-surface-tertiary text-text dark:bg-surface-tertiary dark:text-text-tertiary'
   }
   return classes[status] || classes.unknown
 }
@@ -1580,7 +1580,7 @@ function getHealthDotClass(status) {
     healthy: 'bg-success-500',
     offline: 'bg-danger-500',
     unhealthy: 'bg-warning-500',
-    unknown: 'bg-gray-400'
+    unknown: 'bg-border-secondary'
   }
   return classes[status] || classes.unknown
 }

@@ -262,7 +262,7 @@
       >
         <div
           v-if="showThemeModal"
-          class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50"
+          class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-overlay"
           @click="handleBackdropClick"
         >
           <div
@@ -378,7 +378,7 @@
       >
         <div
           v-if="showDeleteConfirm"
-          class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50"
+          class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-overlay"
           @click.self="showDeleteConfirm = false"
         >
         <div class="card shadow-2xl w-full max-w-sm">

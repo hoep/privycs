@@ -56,14 +56,14 @@
                 <p class="mt-3 text-4xl font-bold text-text tabular-nums leading-tight">{{ stats.active }}</p>
               </div>
               <div class="flex-shrink-0 ml-4">
-                <div class="p-2.5 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                  <CheckCircleIcon class="h-7 w-7 text-blue-600 dark:text-blue-400" />
+                <div class="p-2.5 bg-info-100 dark:bg-info-900/30 rounded-lg">
+                  <CheckCircleIcon class="h-7 w-7 text-info-600 dark:text-info-400" />
                 </div>
               </div>
             </div>
             <p class="text-xs text-text-secondary truncate">Currently enabled</p>
           </div>
-          <div class="h-1 bg-blue-500"></div>
+          <div class="h-1 bg-info-500"></div>
         </div>
 
         <div class="relative overflow-hidden card hover:shadow-md transition-shadow">
@@ -279,7 +279,7 @@
           enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100"
           leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/30 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
         <div class="fixed inset-0 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">
@@ -511,7 +511,7 @@
           enter="ease-out duration-300" enter-from="opacity-0" enter-to="opacity-100"
           leave="ease-in duration-200" leave-from="opacity-100" leave-to="opacity-0"
         >
-          <div class="fixed inset-0 bg-black/30 backdrop-blur-sm" />
+          <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
         </TransitionChild>
         <div class="fixed inset-0 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4">

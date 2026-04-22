@@ -19,7 +19,7 @@
             class="bg-surface border border-border rounded-xl p-5 flex items-center justify-between">
             <div class="flex items-center gap-4">
               <div class="w-3 h-3 rounded-full flex-shrink-0"
-                :class="device.is_connected ? 'bg-success-500' : 'bg-gray-400'" />
+                :class="device.is_connected ? 'bg-success-500' : 'bg-border-secondary'" />
               <div>
                 <p class="font-semibold text-text">{{ device.name || 'Unnamed Device' }}</p>
                 <p class="text-sm text-text-tertiary">
@@ -50,7 +50,7 @@
         <!-- Delete Confirmation -->
         <TransitionRoot :show="showDeleteConfirm" as="template">
           <Dialog @close="showDeleteConfirm = false" class="relative z-50">
-            <div class="fixed inset-0 bg-black/30" />
+            <div class="fixed inset-0 bg-overlay" />
             <div class="fixed inset-0 flex items-center justify-center p-4">
               <DialogPanel class="w-full max-w-md bg-surface rounded-xl border border-border shadow-xl p-6">
                 <DialogTitle class="text-lg font-semibold text-text">Remove Device</DialogTitle>

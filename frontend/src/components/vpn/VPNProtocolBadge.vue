@@ -118,9 +118,9 @@ const protocolConfig = computed(() => {
     l2tp: {
       label: 'L2TP',
       colorClasses: {
-        default: 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 ring-gray-700/10',
-        outline: 'bg-transparent text-gray-700 dark:text-gray-300 ring-gray-700 dark:ring-gray-300',
-        solid: 'bg-gray-600 text-white ring-0'
+        default: 'bg-surface-tertiary dark:bg-surface-tertiary text-text-secondary dark:text-text-tertiary ring-border/10',
+        outline: 'bg-transparent text-text-secondary dark:text-text-tertiary ring-border dark:ring-border-secondary',
+        solid: 'bg-text-tertiary text-white ring-0'
       }
     }
   }

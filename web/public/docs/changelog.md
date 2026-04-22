@@ -4,7 +4,43 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.152 (2026-04-22) -- Current Release
+## v0.8.1.153 (2026-04-22) -- Current Release
+
+### Design-Token Cleanup Across the Frontend
+
+A broad presentation-layer refactor that moves the interface onto a
+single, consistent colour-token system. Previously many screens used
+raw colour values scattered directly across components, which meant
+the dark-mode polish, brand consistency, and overall visual uniformity
+drifted over time as features were added.
+
+The cleanup introduces four families of semantic tokens and migrates
+every affected screen to use them:
+
+- **Protocol identity** (WireGuard, OpenVPN, IPSec, generic) now comes
+  from named brand tokens. Pages that display multiple protocols side
+  by side -- connections, exit points, overlay providers, interfaces,
+  certificates -- present each protocol with the same identity colour
+  everywhere it appears.
+- **Status colours** (success, warning, error, info) are now the only
+  source for health indicators, progress bars, toggle states, and
+  alert badges.
+- **Surface and border tokens** now carry full dark-mode values, so
+  cards, tiles, modals and toggle backgrounds adapt consistently when
+  you switch theme, instead of relying on per-component overrides.
+- **Modal backdrops** now use a single overlay token driven by the
+  active UI theme. This also fixes a pre-existing issue in a few
+  account settings dialogs that previously opened without any
+  dimming layer at all.
+
+No functional changes. No API, data, or backend modifications. This
+is pure presentation work aimed at making future UI contributions
+consistent by default, and the build now blocks any new code that
+reintroduces raw colour values into the frontend.
+
+---
+
+## v0.8.1.152 (2026-04-22)
 
 ### Dashboard Updates Card Status Colour
 

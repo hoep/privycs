@@ -223,7 +223,7 @@ const statusColor = computed(() => {
 <template>
   <TransitionRoot :show="isOpen" as="template">
     <Dialog @close="close" class="relative z-50">
-      <div class="fixed inset-0 bg-black/30 backdrop-blur-sm" />
+      <div class="fixed inset-0 bg-overlay backdrop-blur-sm" />
       <div class="fixed inset-0 flex items-center justify-center p-4">
         <DialogPanel class="w-full max-w-2xl bg-surface rounded-2xl border border-border shadow-xl">
           <!-- Header -->
@@ -339,7 +339,7 @@ const statusColor = computed(() => {
                     <p class="text-xs text-text-tertiary">Generate new key pair (all peers need update)</p>
                   </div>
                   <Switch v-model="regenerateKeys"
-                    :class="regenerateKeys ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'"
+                    :class="regenerateKeys ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border'"
                     class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors">
                     <span :class="regenerateKeys ? 'translate-x-6' : 'translate-x-1'"
                       class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
@@ -352,7 +352,7 @@ const statusColor = computed(() => {
                     <p class="text-xs text-text-tertiary">Copy all exit nodes and namespaces</p>
                   </div>
                   <Switch v-model="includeOverlay"
-                    :class="includeOverlay ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'"
+                    :class="includeOverlay ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border'"
                     class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors">
                     <span :class="includeOverlay ? 'translate-x-6' : 'translate-x-1'"
                       class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
@@ -406,7 +406,7 @@ const statusColor = computed(() => {
                     <p class="text-xs text-text-tertiary">Copy connect client credentials</p>
                   </div>
                   <Switch v-model="includeConnect"
-                    :class="includeConnect ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'"
+                    :class="includeConnect ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border'"
                     class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors">
                     <span :class="includeConnect ? 'translate-x-6' : 'translate-x-1'"
                       class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
@@ -419,7 +419,7 @@ const statusColor = computed(() => {
                     <p class="text-xs text-text-tertiary">Copy enrollment tokens for new devices</p>
                   </div>
                   <Switch v-model="includeTokens"
-                    :class="includeTokens ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'"
+                    :class="includeTokens ? 'bg-primary-600' : 'bg-border-secondary dark:bg-border'"
                     class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors">
                     <span :class="includeTokens ? 'translate-x-6' : 'translate-x-1'"
                       class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform" />
@@ -522,7 +522,7 @@ const statusColor = computed(() => {
                   <span class="font-medium" :class="statusColor">{{ job.status }}</span>
                   <span class="text-text-tertiary">{{ progressPercent }}%</span>
                 </div>
-                <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
+                <div class="w-full bg-surface-hover dark:bg-surface-hover rounded-full h-2.5">
                   <div class="h-2.5 rounded-full transition-all duration-500"
                     :class="job.status === 'failed' ? 'bg-error-500' : job.status === 'completed' ? 'bg-success-500' : 'bg-primary-600'"
                     :style="{ width: progressPercent + '%' }" />
