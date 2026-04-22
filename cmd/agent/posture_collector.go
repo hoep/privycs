@@ -468,14 +468,29 @@ func (c *PostureCollector) probeDiskEncryption(ctx context.Context) checkResult 
 // probeAntivirus returns a composite result encoding both whether any
 // supported AV is active and which one. The encoding is "active|name" so the
 // caller can unpack it into two report keys with a single probe.
+//
+// The list covers the common Linux AV agents operators deploy for compliance.
+// CrowdSec is intentionally NOT in this list: it is a behavioural IPS, not an
+// antivirus, and it already has its own check_type (crowdsec_enabled).
+// Similarly Suricata has its own check_type.
 func (c *PostureCollector) probeAntivirus(ctx context.Context) checkResult {
 	services := []struct {
 		unit string
 		name string
 	}{
+		// Open source
 		{"clamav-daemon", "ClamAV"},
 		{"clamav-freshclam", "ClamAV"},
-		{"crowdsec", "CrowdSec"},
+		// Enterprise AV / EDR
+		{"mdatp", "Microsoft Defender"},
+		{"falcon-sensor", "CrowdStrike Falcon"},
+		{"sav-protect", "Sophos"},
+		{"sophos-spl-update", "Sophos"},
+		{"esets_daemon", "ESET"},
+		{"kesl", "Kaspersky"},
+		{"bdsec", "Bitdefender"},
+		{"ds_agent", "Trend Micro"},
+		{"s1agent", "SentinelOne"},
 	}
 	var active []string
 	var firstErr string
