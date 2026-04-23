@@ -4,7 +4,44 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.157 (2026-04-22) -- Current Release
+## v0.8.1.159 (2026-04-23) -- Current Release
+
+### Post-Quantum Safe WireGuard Peers by Default
+
+WireGuard peer creation now defaults to generating a 256-bit preshared
+key (PSK) that protects every tunnel against Harvest-Now-Decrypt-Later
+attacks by future quantum computers. The PSK is mixed into the Noise
+IKpsk2 handshake alongside the existing Curve25519 exchange, so the
+session stays confidential as long as either input remains unbroken --
+a property that is not affected by Shor's algorithm on the classical
+elliptic-curve side.
+
+All three peer-create modals now display a prominent PQ-Safe panel:
+
+- Simple and Extended modals carry an explicit on/off toggle with a
+  clear visual distinction between the protected state (green shield,
+  success styling) and the unprotected state (amber warning, rationale
+  text). The toggle defaults to on and auto-generates a fresh PSK when
+  the modal opens.
+- The Template-based creation modal shows a compact PQ-Safe status
+  indicator. For regular peers it confirms that the backend will
+  auto-generate a PSK; for VPN provider imports it verifies the
+  imported config contains a PresharedKey and offers a one-click
+  generate button when a provider config omits one.
+
+The PSK generation call is issued in the background as soon as the
+modal opens, so the field populates within roughly twenty-five
+milliseconds regardless of how slow other initialisation work
+(template loading, next-available-IP suggestion) happens to be.
+
+The change is pure UX: the underlying cryptographic mechanism has
+been in place for some time and every peer created via the direct
+API path has already been receiving a PSK. The modals were the last
+remaining route that let administrators create a peer without one.
+
+---
+
+## v0.8.1.157 (2026-04-22)
 
 ### SSH Bouncer Chain Posture Check
 

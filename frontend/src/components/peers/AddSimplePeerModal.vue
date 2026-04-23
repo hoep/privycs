@@ -406,32 +406,72 @@
                       </div>
                     </div>
 
-                    <!-- Preshared Key -->
-                    <div>
-                      <div class="flex items-center justify-between">
-                        <label class="block text-sm font-medium text-text">
-                          Preshared Key <span class="text-xs text-text-tertiary">(Optional - Extra Security)</span>
-                        </label>
+                    <!-- Post-Quantum Secure Toggle + PSK -->
+                    <div
+                      class="rounded-lg border p-4 transition-colors"
+                      :class="pqSafeEnabled
+                        ? 'border-success-500/30 bg-success-50 dark:bg-success-900/10'
+                        : 'border-warning-500/40 bg-warning-50 dark:bg-warning-900/10'"
+                    >
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-3 flex-1 min-w-0">
+                          <ShieldCheckIcon v-if="pqSafeEnabled" class="h-5 w-5 text-success-600 dark:text-success-400 mt-0.5 flex-shrink-0" />
+                          <ExclamationTriangleIcon v-else class="h-5 w-5 text-warning-600 dark:text-warning-400 mt-0.5 flex-shrink-0" />
+                          <div class="min-w-0">
+                            <label class="block text-sm font-semibold text-text">
+                              Post-Quantum Secure (PQ-Safe)
+                            </label>
+                            <p v-if="pqSafeEnabled" class="mt-1 text-xs text-success-700 dark:text-success-300">
+                              A 256-bit preshared key protects this tunnel against "Harvest Now, Decrypt Later" attacks. Traffic recorded today stays confidential even if Curve25519 is broken by future quantum computers.
+                            </p>
+                            <p v-else class="mt-1 text-xs text-warning-700 dark:text-warning-300">
+                              Without a PSK, traffic recorded today could be decrypted by a future quantum attacker. Only disable for compatibility with legacy clients that do not support the PresharedKey field.
+                            </p>
+                          </div>
+                        </div>
                         <button
                           type="button"
-                          @click="generatePresharedKey"
-                          class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
+                          @click="togglePqSafe"
+                          :class="[
+                            pqSafeEnabled ? 'bg-success-600' : 'bg-surface-tertiary',
+                            'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2'
+                          ]"
+                          role="switch"
+                          :aria-checked="pqSafeEnabled"
                         >
-                          <KeyIcon class="h-4 w-4" />
-                          Generate PSK
+                          <span
+                            :class="[
+                              pqSafeEnabled ? 'translate-x-5' : 'translate-x-0',
+                              'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                            ]"
+                          />
                         </button>
                       </div>
-                      <div class="mt-1">
-                        <textarea
-                          v-model="formData.preshared_key"
-                          rows="2"
-                          class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                          placeholder="Optional preshared key for post-quantum security"
-                        ></textarea>
+
+                      <!-- PSK field (only when PQ-Safe is enabled) -->
+                      <div v-if="pqSafeEnabled" class="mt-3 pt-3 border-t border-success-500/20 dark:border-success-500/20">
+                        <div class="flex items-center justify-between">
+                          <label class="block text-xs font-medium text-text-secondary">
+                            Preshared Key <span class="text-text-tertiary">(auto-generated, 256-bit)</span>
+                          </label>
+                          <button
+                            type="button"
+                            @click="generatePresharedKey"
+                            class="inline-flex items-center gap-1 rounded-md bg-primary-600 px-2 py-1 text-xs font-semibold text-white hover:bg-primary-500 transition-colors"
+                          >
+                            <KeyIcon class="h-3 w-3" />
+                            Regenerate
+                          </button>
+                        </div>
+                        <div class="mt-1">
+                          <textarea
+                            v-model="formData.preshared_key"
+                            rows="2"
+                            class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none text-xs font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                            placeholder="PSK will be auto-generated when PQ-Safe is enabled"
+                          ></textarea>
+                        </div>
                       </div>
-                      <p class="mt-1 text-xs text-text-tertiary">
-                        Adds an additional layer of symmetric encryption
-                      </p>
                     </div>
                   </div>
 
@@ -574,7 +614,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot, Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
-import { BoltIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon, ArrowUpTrayIcon } from '@heroicons/vue/24/outline'
+import { BoltIcon, ChevronDownIcon, KeyIcon, ClipboardDocumentIcon, ExclamationCircleIcon, SparklesIcon, ArrowUpTrayIcon, ShieldCheckIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
@@ -667,6 +707,12 @@ const handleConfigDrop = (event: DragEvent) => {
 }
 const generatedPrivateKey = ref('')
 const showAllowedIpsGenerator = ref(false)
+
+// Post-Quantum Safe toggle state (default ON)
+// When enabled, the peer is created with an auto-generated 256-bit PSK that
+// protects the WireGuard session against Harvest-Now-Decrypt-Later attacks
+// via the Noise IKpsk2 handshake's PSK mixing step.
+const pqSafeEnabled = ref(true)
 
 // Template state
 interface PeerTemplate {
@@ -806,8 +852,10 @@ watch(() => props.open, async (isOpen) => {
     if (props.defaultInterfaceId) {
       formData.value.interface_id = String(props.defaultInterfaceId)
     }
+    // PSK generation is fast and independent — fire-and-forget so the field
+    // populates quickly even when other init calls are slow
+    ensurePQSafeKey()
     await loadTemplates()
-    // Trigger IP suggestion if interface was pre-filled
     if (formData.value.interface_id) {
       await suggestNextAvailableIP(parseInt(formData.value.interface_id))
     }
@@ -820,6 +868,7 @@ onMounted(async () => {
     if (props.defaultInterfaceId) {
       formData.value.interface_id = String(props.defaultInterfaceId)
     }
+    ensurePQSafeKey()
     await loadTemplates()
     if (formData.value.interface_id) {
       await suggestNextAvailableIP(parseInt(formData.value.interface_id))
@@ -915,6 +964,7 @@ const resetForm = () => {
   generatedPrivateKey.value = ''
   formError.value = ''
   selectedTemplate.value = null
+  pqSafeEnabled.value = true
 }
 
 const selectInterface = (iface: WireguardInterface) => {
@@ -1058,6 +1108,23 @@ const generatePresharedKey = async () => {
   } catch (error) {
     console.error('PSK generation failed:', error)
     formError.value = 'Failed to generate preshared key'
+  }
+}
+
+// Toggle PQ-Safe mode: enabling auto-generates a PSK, disabling clears it
+const togglePqSafe = async () => {
+  pqSafeEnabled.value = !pqSafeEnabled.value
+  if (pqSafeEnabled.value && !formData.value.preshared_key) {
+    await generatePresharedKey()
+  } else if (!pqSafeEnabled.value) {
+    formData.value.preshared_key = ''
+  }
+}
+
+// Ensure a PSK is present whenever PQ-Safe is active and none is set yet
+const ensurePQSafeKey = async () => {
+  if (pqSafeEnabled.value && !formData.value.preshared_key) {
+    await generatePresharedKey()
   }
 }
 

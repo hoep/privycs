@@ -165,6 +165,46 @@
                   </div>
                 </div>
 
+                <!-- PQ-Safe Status Panel -->
+                <div
+                  class="rounded-lg border p-3 transition-colors"
+                  :class="isPqSafe
+                    ? 'border-success-500/30 bg-success-50 dark:bg-success-900/10'
+                    : 'border-warning-500/40 bg-warning-50 dark:bg-warning-900/10'"
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-2 flex-1 min-w-0">
+                      <ShieldCheckIcon v-if="isPqSafe" class="h-4 w-4 text-success-600 dark:text-success-400 mt-0.5 flex-shrink-0" />
+                      <ExclamationTriangleIcon v-else class="h-4 w-4 text-warning-600 dark:text-warning-400 mt-0.5 flex-shrink-0" />
+                      <div class="min-w-0">
+                        <p class="text-xs font-semibold" :class="isPqSafe ? 'text-success-800 dark:text-success-200' : 'text-warning-800 dark:text-warning-200'">
+                          {{ isPqSafe ? 'Post-Quantum Secure' : 'PQ-Safety not confirmed' }}
+                        </p>
+                        <p class="mt-0.5 text-xs" :class="isPqSafe ? 'text-success-700 dark:text-success-300' : 'text-warning-700 dark:text-warning-300'">
+                          <span v-if="isOverlayProviderInterface && formData.preshared_key">
+                            256-bit PSK from imported config protects this tunnel against "Harvest Now, Decrypt Later" attacks.
+                          </span>
+                          <span v-else-if="isOverlayProviderInterface">
+                            Imported config has no PresharedKey. Without a PSK, traffic recorded today could be decrypted by future quantum computers.
+                          </span>
+                          <span v-else>
+                            A 256-bit preshared key will be auto-generated server-side, protecting this tunnel against future quantum attacks.
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      v-if="isOverlayProviderInterface && !formData.preshared_key"
+                      type="button"
+                      @click="generatePresharedKey"
+                      class="inline-flex items-center gap-1 rounded-md bg-warning-600 px-2 py-1 text-xs font-semibold text-white hover:bg-warning-500 transition-colors flex-shrink-0"
+                    >
+                      <KeyIcon class="h-3 w-3" />
+                      Generate PSK
+                    </button>
+                  </div>
+                </div>
+
                 <!-- Access Duration -->
                 <div>
                   <!-- VPN Provider Config (overlay_providers only) -->
@@ -287,7 +327,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild, Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
-import { XMarkIcon, ChevronDownIcon, ChevronRightIcon, DocumentDuplicateIcon, CloudArrowUpIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
+import { XMarkIcon, ChevronDownIcon, ChevronRightIcon, DocumentDuplicateIcon, CloudArrowUpIcon, CheckCircleIcon, ShieldCheckIcon, ExclamationTriangleIcon, KeyIcon } from '@heroicons/vue/24/outline'
 import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import { listPeerTemplates } from '@/services/peerTemplatesApi'
@@ -534,6 +574,30 @@ const resetForm = () => {
     preshared_key: '',
     wg_interface_ip: '',
     wg_interface_ipv6: '',
+  }
+}
+
+// PQ-Safe status: true when a PSK will protect the tunnel against quantum attacks.
+// For non-overlay peers the backend auto-generates a PSK → always safe.
+// For overlay_providers the PSK must come from the imported config or be generated manually.
+const isPqSafe = computed(() => {
+  if (!isOverlayProviderInterface.value) return true
+  return !!formData.value.preshared_key
+})
+
+// Manually generate a PSK for overlay_provider imports that didn't bring one
+const generatePresharedKey = async () => {
+  try {
+    const response = await apiRequest('/api/v1/wireguard/generate-psk', { method: 'POST' })
+    if (response.preshared_key) {
+      formData.value.preshared_key = response.preshared_key
+      showToast('Preshared key generated — tunnel is now PQ-Safe', 'success')
+    } else {
+      showToast('Failed to generate preshared key', 'error')
+    }
+  } catch (error) {
+    console.error('PSK generation failed:', error)
+    showToast('Failed to generate preshared key', 'error')
   }
 }
 
