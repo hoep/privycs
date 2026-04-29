@@ -146,6 +146,34 @@ Per-App VPN works across all three protocols: WireGuard, OpenVPN, and IPSec. For
 
 > Android 7+ requirement: Per-App VPN uses Android's `VpnService.Builder.addAllowedApplication` / `addDisallowedApplication`, which requires Android 7.0 (API 24) or higher. All Android 8+ devices are supported.
 
+### DNS Override
+
+Override the DNS resolvers used while the VPN is connected. Set under **Settings → DNS Override** as a comma- or space-separated list of IPs (e.g. `1.1.1.1, 9.9.9.9`). Empty value means the VPN config's own DNS line wins.
+
+When configured, the override replaces both:
+
+- the `DNS = ...` line a WireGuard config carries
+- the DNS server an OpenVPN gateway pushes via `dhcp-option DNS`
+- the DNS server in an IPSec strongSwan profile (`.sswan` `dns-servers` field)
+
+**Why use it:** route lookups via your preferred resolver (e.g. NextDNS, AdGuard DNS, Quad9, your own Pi-hole), regardless of what the VPN provider configured. Useful for blocking ads/trackers at the resolver, enforcing DNSSEC, or preventing DNS leaks to the provider's logger.
+
+**Per-protocol mechanics on Android:**
+
+| Protocol | Implementation |
+|----------|----------------|
+| **WireGuard** | Config text patch before the GoBackend parser sees it: existing `DNS = ...` line in `[Interface]` is replaced; if absent, a new line is inserted. The patched config drives `VpnService.Builder.addDnsServer()` via the upstream config-parser code path. |
+| **OpenVPN** | Config text patch: `pull-filter ignore "dhcp-option DNS"` plus one `dhcp-option DNS <ip>` directive per override server are prepended. ics-openvpn's parser recognises both directives and sets `mDns1` / `mDns2` on the profile from the override instead of the server's pushed value. |
+| **IPSec/IKEv2** | strongSwan path: `IpSecTunnel.connect()` accepts an optional `dnsOverrideServers` parameter, populated from Settings, and forwards it to `VpnProfile.setDnsServers()`. The CharonVpnService propagates it through to the kernel via `VpnService.Builder.addDnsServer()` instead of the `.sswan` profile's value. |
+
+The override applies uniformly across single connections AND pool members. Switching pool members during rotation does NOT reset the DNS override — the same override applies to whichever member is currently active.
+
+**Verifying the override is in effect:** run a DNS lookup app (e.g. `Termux` with `nslookup something.com`, or any DNS test app from the Play Store) while connected. The reported DNS-server should match your override IP. If it shows the VPN provider's IP instead, the override field is empty (check Settings → DNS Override).
+
+**No-op edge case:** if your VPN config has no `DNS = ...` line (WireGuard) and the server pushes no DNS (OpenVPN), the override is what you get — no fallback to system DNS. Set the override explicitly OR add a `DNS = ...` line to the imported config to cover both paths.
+
+**Cross-platform parity:** the same Settings field exists on the Desktop Client. Linux desktop also supports IPSec DNS override (via privileged helper rewriting `/etc/resolv.conf`); macOS and Windows desktop IPSec do NOT — the OS NetworkExtension / `rasdial` paths there don't expose per-tunnel DNS APIs. Android has the cleanest implementation because `VpnService.Builder.addDnsServer()` is the canonical API for all three protocols.
+
 ### Connection Pools
 
 A Connection Pool is a collection of VPN configs (members) the app rotates between by policy. Instead of "I'm connected to *server-fr-3*", you say "I'm connected to *Europe Pool*" and the app picks — and re-picks on a schedule — the actual server.
