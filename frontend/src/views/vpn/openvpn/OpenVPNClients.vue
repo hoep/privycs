@@ -2398,21 +2398,24 @@
                     </button>
                   </div>
                 </form>
+
+                <!-- Client Push Routes Calculator — child of Edit Modal's
+                     DialogPanel so the parent's outside-click check recognises
+                     clicks inside the calculator as "inside" and doesn't fire
+                     @close (which would unmount both modals). -->
+                <AllowedIpsGeneratorModal
+                  :open="showClientPushRoutesCalculator"
+                  mode="openvpn"
+                  @close="showClientPushRoutesCalculator = false"
+                  @apply="applyClientPushRoutes"
+                  @apply-excluded="applyClientExcludedNetworks"
+                />
               </DialogPanel>
             </TransitionChild>
           </div>
         </div>
       </Dialog>
     </TransitionRoot>
-
-    <!-- Client Push Routes Calculator Modal (outside Edit Modal, uses handleEditDialogClose pattern) -->
-    <AllowedIpsGeneratorModal
-      :open="showClientPushRoutesCalculator"
-      mode="openvpn"
-      @close="showClientPushRoutesCalculator = false"
-      @apply="applyClientPushRoutes"
-      @apply-excluded="applyClientExcludedNetworks"
-    />
 
     <!-- Delete Confirmation Modal -->
     <TransitionRoot appear :show="showDeleteModal" as="template">

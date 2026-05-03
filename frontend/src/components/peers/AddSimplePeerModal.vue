@@ -594,21 +594,22 @@
                   </button>
                 </div>
               </form>
+
+              <!-- Allowed IPs Generator — child of DialogPanel so parent's
+                   outside-click check recognises clicks inside as "inside". -->
+              <AllowedIpsGeneratorModal
+                :open="showAllowedIpsGenerator"
+                :initial-allowed-ips="formData.allowed_ips"
+                tunnel-type="full"
+                @close="showAllowedIpsGenerator = false"
+                @apply="handleAllowedIpsGenerated"
+              />
             </DialogPanel>
           </TransitionChild>
         </div>
       </div>
     </Dialog>
   </TransitionRoot>
-
-  <!-- Allowed IPs Generator Modal -->
-  <AllowedIpsGeneratorModal
-    :open="showAllowedIpsGenerator"
-    :initial-allowed-ips="formData.allowed_ips"
-    tunnel-type="full"
-    @close="showAllowedIpsGenerator = false"
-    @apply="handleAllowedIpsGenerated"
-  />
 </template>
 
 <script setup lang="ts">
@@ -1197,8 +1198,13 @@ const savePeer = async () => {
         : null,
       tunnel_type: formData.value.tunnel_type,
       persistent_keepalive: 25,
-      // Store private key encrypted if generated
-      private_key_encrypted: generatedPrivateKey.value || null,
+      // Send the plaintext private key under the JSON key the backend
+      // expects (`private_key` — the backend encrypts with the agent key
+      // before storing). Earlier code sent this under `private_key_encrypted`
+      // which the AddPeerRequest struct silently dropped, leaving the DB
+      // column empty and breaking config download for every peer created
+      // through this modal.
+      private_key: generatedPrivateKey.value || null,
       // For overlay_clients split-tunnel: the "Allowed IPs" field value becomes server_networks
       server_networks: isSplitTunnelOverlayClient ? formData.value.allowed_ips : null
     }

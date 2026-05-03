@@ -589,21 +589,27 @@
                   </button>
                 </div>
               </form>
+
+              <!-- Allowed IPs Generator Modal — rendered as a CHILD of this
+                   DialogPanel (not a sibling of the outer Dialog) so HeadlessUI's
+                   parent.panel.contains(target) check returns true for clicks
+                   inside the generator. Without this nesting, clicking inside
+                   the generator (e.g., a defined-network button) is interpreted
+                   as an "outside click" by the parent Dialog, triggering @close
+                   and unmounting both modals. -->
+              <AllowedIpsGeneratorModal
+                :open="showAllowedIpsGenerator"
+                :initial-allowed-ips="formData.allowed_ips"
+                tunnel-type="full"
+                @close="showAllowedIpsGenerator = false"
+                @apply="handleAllowedIpsGenerated"
+              />
             </DialogPanel>
           </TransitionChild>
         </div>
       </div>
     </Dialog>
   </TransitionRoot>
-
-  <!-- Allowed IPs Generator Modal -->
-  <AllowedIpsGeneratorModal
-    :open="showAllowedIpsGenerator"
-    :initial-allowed-ips="formData.allowed_ips"
-    tunnel-type="full"
-    @close="showAllowedIpsGenerator = false"
-    @apply="handleAllowedIpsGenerated"
-  />
 </template>
 
 <script setup lang="ts">
@@ -1107,7 +1113,11 @@ const savePeer = async () => {
         ? new Date(Date.now() + formData.value.expires_in_hours * 3600000).toISOString()
         : null,
       tunnel_type: formData.value.tunnel_type,
-      private_key_encrypted: generatedPrivateKey.value || null,
+      // Backend's AddPeerRequest expects JSON field `private_key` (plaintext;
+      // it encrypts with the agent key before storing). Sending it under
+      // `private_key_encrypted` silently dropped the key, leaving the DB
+      // column empty and breaking config download.
+      private_key: generatedPrivateKey.value || null,
       server_networks: isSplitTunnelOverlayClient ? formData.value.allowed_ips : (formData.value.server_networks || null),
       peer_networks: formData.value.peer_networks || null
     }

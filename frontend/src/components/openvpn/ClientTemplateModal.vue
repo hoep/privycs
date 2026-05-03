@@ -388,21 +388,22 @@
                   </button>
                 </div>
               </form>
+
+              <!-- Push Routes Calculator — child of DialogPanel so parent's
+                   outside-click check recognises clicks inside as "inside". -->
+              <AllowedIpsGeneratorModal
+                :open="showCalculator"
+                mode="openvpn"
+                @close="showCalculator = false"
+                @apply="applyCalculatorRoutes"
+                @apply-excluded="applyCalculatorExcluded"
+              />
             </DialogPanel>
           </TransitionChild>
         </div>
       </div>
     </Dialog>
   </TransitionRoot>
-
-  <!-- Push Routes Calculator Modal -->
-  <AllowedIpsGeneratorModal
-    :open="showCalculator"
-    mode="openvpn"
-    @close="showCalculator = false"
-    @apply="applyCalculatorRoutes"
-    @apply-excluded="applyCalculatorExcluded"
-  />
 </template>
 
 <script setup>

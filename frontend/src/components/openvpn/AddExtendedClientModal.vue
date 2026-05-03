@@ -428,21 +428,24 @@
                   </button>
                 </div>
               </form>
+
+              <!-- Push Routes Calculator Modal — rendered as a CHILD of this
+                   DialogPanel (not a sibling of the outer Dialog) so HeadlessUI's
+                   parent.panel.contains(target) check returns true for clicks
+                   inside the calculator. -->
+              <AllowedIpsGeneratorModal
+                :open="showCalculator"
+                mode="openvpn"
+                @close="showCalculator = false"
+                @apply="applyCalculatorRoutes"
+                @apply-excluded="applyCalculatorExcluded"
+              />
             </DialogPanel>
           </TransitionChild>
         </div>
       </div>
     </Dialog>
   </TransitionRoot>
-
-  <!-- Push Routes Calculator Modal -->
-  <AllowedIpsGeneratorModal
-    :open="showCalculator"
-    mode="openvpn"
-    @close="showCalculator = false"
-    @apply="applyCalculatorRoutes"
-    @apply-excluded="applyCalculatorExcluded"
-  />
 </template>
 
 <script setup lang="ts">

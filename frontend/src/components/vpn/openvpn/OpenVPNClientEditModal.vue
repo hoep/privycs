@@ -287,21 +287,23 @@
                   </button>
                 </div>
               </form>
+
+              <!-- Push Routes Calculator Modal — child of DialogPanel so the parent's
+                   panel.contains() recognises clicks inside the calculator and
+                   doesn't fire @close (which would unmount both modals). -->
+              <AllowedIpsGeneratorModal
+                :open="showCalculator"
+                mode="openvpn"
+                @close="showCalculator = false"
+                @apply="applyCalculatorRoutes"
+                @apply-excluded="applyCalculatorExcluded"
+              />
             </DialogPanel>
           </TransitionChild>
         </div>
       </div>
     </Dialog>
   </TransitionRoot>
-
-  <!-- Push Routes Calculator Modal -->
-  <AllowedIpsGeneratorModal
-    :open="showCalculator"
-    mode="openvpn"
-    @close="showCalculator = false"
-    @apply="applyCalculatorRoutes"
-    @apply-excluded="applyCalculatorExcluded"
-  />
 </template>
 
 <script setup>

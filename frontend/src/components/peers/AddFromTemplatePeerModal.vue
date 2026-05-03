@@ -481,7 +481,11 @@ const createPeer = async () => {
       peer_name: formData.value.peer_name || null,
       peer_type: isOverlayProviderInterface.value ? 'vpn_exit' : (selectedTemplate.value.peer_type || 'other'),
       public_key: publicKey,
-      private_key_encrypted: isOverlayProviderInterface.value ? null : privateKey,
+      // Backend's AddPeerRequest expects JSON field `private_key` (plaintext;
+      // gateway encrypts with agent key before storing). Sending it under
+      // `private_key_encrypted` silently dropped the key, leaving the DB
+      // column empty and breaking config download for every template-created peer.
+      private_key: isOverlayProviderInterface.value ? null : privateKey,
       tunnel_type: selectedTemplate.value.tunnel_type || 'full',
       allowed_ips: isOverlayProviderInterface.value
         ? ['0.0.0.0/0', '::/0']

@@ -10,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="fixed inset-0 bg-black bg-opacity-60 transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -24,10 +24,7 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel
-              ref="dialogPanelRef"
-              class="modal relative transform px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6"
-            >
+            <DialogPanel class="modal relative transform px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
               <div>
                 <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
                   <CalculatorIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
@@ -223,32 +220,12 @@
                       <GlobeAltIcon class="h-3.5 w-3.5" />
                       Add from Defined Networks
                     </span>
-                    <!-- Defensive event isolation: container catches mousedown/
-                         pointerdown/click before they bubble to the parent
-                         Dialog's outside-click detection. v0.8.1.161 attempt
-                         used only @click.stop on the buttons but the parent
-                         WireGuard "Add From Template" Dialog still closed when
-                         a defined-network was clicked (Issues #5 + #7).
-                         Hypothesis: HeadlessUI's outside-click logic uses
-                         pointerdown not click, so .stop on @click is too late
-                         — the parent dialog's close fires before Vue's click
-                         modifier can run. Stopping at the container level for
-                         BOTH pointerdown AND mousedown blocks every relevant
-                         pointer event, regardless of which one HeadlessUI
-                         listens for in this version. -->
-                    <div
-                      class="flex flex-wrap gap-1.5"
-                      @pointerdown.stop
-                      @mousedown.stop
-                      @click.stop
-                    >
+                    <div class="flex flex-wrap gap-1.5">
                       <button
                         v-for="net in definedNetworks"
                         :key="net.id"
                         type="button"
-                        @click.stop="toggleDefinedNetwork(net)"
-                        @mousedown.stop
-                        @pointerdown.stop
+                        @click="toggleDefinedNetwork(net)"
                         :class="[
                           'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono transition-colors',
                           selectedDefinedNetworks.includes(net.network_cidr)
@@ -375,7 +352,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon, ClipboardDocumentIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
@@ -450,67 +427,6 @@ const toggleDefinedNetwork = (net: {network_cidr: string}) => {
     }
   }
 }
-
-// === Outer-Dialog isolation ===
-// Why this exists: HeadlessUI v1.7's nested-Dialog stack only activates
-// when the inner Dialog is rendered as a CHILD (in Vue's component tree)
-// of the outer Dialog. AllowedIpsGeneratorModal is rendered as a SIBLING
-// of the parent template-modal in 9 different parents — so HeadlessUI's
-// inject(DialogContext) returns null for the inner, the stack never
-// registers, and the outer's outside-click (a document-level listener)
-// fires on every click that isn't physically inside the outer's panel.
-// Clicks on inner-modal content (defined-network buttons etc.) trigger
-// the outer's @close → both modals close. v0.8.1.161 (@click.stop) and
-// v0.8.1.162 (@pointerdown.stop @mousedown.stop) failed because the
-// outer's listener is at document level (capture phase) — Vue's
-// per-element .stop runs too late in the bubble phase.
-//
-// Fix: install our OWN document-level listener at capture phase that
-// fires BEFORE HeadlessUI's listener. If the click target is inside our
-// DialogPanel, call stopImmediatePropagation() to prevent any other
-// listener (including HeadlessUI's) from running. This isolates the
-// inner modal at the document level instead of relying on per-element
-// modifiers — the right scope for the bug.
-const dialogPanelRef = ref<any>(null)
-const captureClicksOutsideDialog = (e: PointerEvent | MouseEvent) => {
-  // HeadlessUI's <DialogPanel> exposes its underlying DOM element via
-  // .el (component-level expose). When passed a Vue template ref, the
-  // ref captures the COMPONENT INSTANCE, not the raw HTMLElement —
-  // so we drill into .$el / .el to get the actual DOM node before
-  // calling .contains() on it.
-  const panel: HTMLElement | null = dialogPanelRef.value?.$el || dialogPanelRef.value?.el || null
-  if (!panel) return
-  if (e.target instanceof Node && panel.contains(e.target)) {
-    // Click is inside our modal — stop the outer Dialog's outside-click
-    // listener from receiving it. .stopImmediatePropagation() is the key:
-    // .stopPropagation() only blocks bubble-phase, but document listeners
-    // can be at either phase, and stopImmediatePropagation halts everything
-    // in the current phase.
-    e.stopImmediatePropagation()
-  }
-}
-
-watch(() => props.open, (isOpen) => {
-  // Add the listener when our modal opens, remove when it closes.
-  // Capture phase + true so we fire before HeadlessUI's bubble-phase listener.
-  if (isOpen) {
-    document.addEventListener('pointerdown', captureClicksOutsideDialog, true)
-    document.addEventListener('mousedown', captureClicksOutsideDialog, true)
-    document.addEventListener('click', captureClicksOutsideDialog, true)
-  } else {
-    document.removeEventListener('pointerdown', captureClicksOutsideDialog, true)
-    document.removeEventListener('mousedown', captureClicksOutsideDialog, true)
-    document.removeEventListener('click', captureClicksOutsideDialog, true)
-  }
-})
-
-// Belt-and-suspenders: ensure listener is removed if the component
-// unmounts while open (e.g., Vue route change while modal visible).
-onUnmounted(() => {
-  document.removeEventListener('pointerdown', captureClicksOutsideDialog, true)
-  document.removeEventListener('mousedown', captureClicksOutsideDialog, true)
-  document.removeEventListener('click', captureClicksOutsideDialog, true)
-})
 
 // Watch for modal open to initialize values
 watch(() => props.open, (isOpen) => {

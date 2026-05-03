@@ -30,9 +30,19 @@ type SystemMetricsChecker struct {
 	// External connectivity test providers
 	latencyProviders []LatencyProvider
 
-	// CPU tracking for accurate measurements (like top/htop/Proxmox)
-	lastCPUStats cpuStats
-	cpuStatsMu   sync.Mutex
+	// CPU tracking for accurate measurements (like top/htop/Proxmox).
+	// Why: getCPUUsagePercent is called from multiple independent tickers
+	// (the internal 5s checker AND every browser client's 2s ticker). Each
+	// call to /proc/stat updates lastCPUStats. When two calls land within
+	// ~50ms (which happens whenever ticker phases align), the second call
+	// gets a tiny delta window where any brief goroutine burst inflates
+	// the percentage to 90-100%. Caching the result with a minimum sample
+	// interval gives a stable, honest measurement regardless of how many
+	// callers there are or how their phases interfere.
+	lastCPUStats     cpuStats
+	cpuStatsMu       sync.Mutex
+	cachedCPUPercent float64
+	lastCPUSampleAt  time.Time
 }
 
 // cpuStats holds CPU time values from /proc/stat
@@ -563,41 +573,56 @@ func getCPUStatsFromProc() cpuStats {
 	return cpuStats{}
 }
 
+// minCPUSampleInterval is the minimum window between /proc/stat samples
+// for a meaningful CPU% calculation. Smaller windows are noise-dominated
+// because a single jiffy of activity translates to large percentage swings.
+// 1 second matches what top/htop/Proxmox use as their default refresh.
+const minCPUSampleInterval = 1 * time.Second
+
 // getCPUUsagePercent calculates CPU usage percentage from /proc/stat
-// This method matches how top, htop, and Proxmox calculate CPU usage
+// This method matches how top, htop, and Proxmox calculate CPU usage.
+// Calls within minCPUSampleInterval of the previous sample return the
+// cached value to prevent multiple concurrent callers (the internal
+// 5s ticker plus N browser-client 2s tickers) from racing on /proc/stat
+// and producing tiny delta windows that exaggerate the percentage.
 func (c *SystemMetricsChecker) getCPUUsagePercent() float64 {
 	c.cpuStatsMu.Lock()
 	defer c.cpuStatsMu.Unlock()
 
+	now := time.Now()
+
+	// Serve cached value if the previous sample is recent enough
+	if !c.lastCPUSampleAt.IsZero() && now.Sub(c.lastCPUSampleAt) < minCPUSampleInterval {
+		return c.cachedCPUPercent
+	}
+
 	current := getCPUStatsFromProc()
 
-	// If we don't have a previous sample, just store current and return 0
+	// First-ever sample: store baseline, no usage to report yet
 	if c.lastCPUStats.total == 0 {
 		c.lastCPUStats = current
+		c.lastCPUSampleAt = now
 		return 0
 	}
 
-	// Calculate deltas
 	totalDelta := current.total - c.lastCPUStats.total
 	busyDelta := current.busy - c.lastCPUStats.busy
 
-	// Store current for next calculation
 	c.lastCPUStats = current
+	c.lastCPUSampleAt = now
 
-	// Avoid division by zero
 	if totalDelta == 0 {
-		return 0
+		return c.cachedCPUPercent
 	}
 
-	// Calculate percentage (busy time / total time * 100)
 	cpuPercent := float64(busyDelta) / float64(totalDelta) * 100.0
 
-	// Clamp to 0-100 range
 	if cpuPercent < 0 {
 		cpuPercent = 0
 	} else if cpuPercent > 100 {
 		cpuPercent = 100
 	}
 
+	c.cachedCPUPercent = cpuPercent
 	return cpuPercent
 }

@@ -4,7 +4,66 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.165 (2026-05-03) -- Current Release
+## v0.8.1.170 (2026-05-03) -- Current Release
+
+### Nested Modal Close Cascade — Structural Fix Across All Parent Modals (Issues #5 & #7C)
+
+After v0.8.1.168 fixed the structure in two parent modals, testing revealed the same bug existed in seven additional parents. All used the same copy-pasted pattern: render the generator modal as a sibling of the parent's `<Dialog>` block instead of as a child of the parent's `<DialogPanel>`. HeadlessUI's `panel.contains(target)` outside-click check returned `false` for clicks inside the (sibling) generator, the parent fired `@close`, and both modals unmounted.
+
+Earlier attempts (v0.8.1.161 / 162 / 163 / 165) tried `.stop` modifiers, document-level capture-phase listeners, and Teleport wrappers in the generator child. None worked because the bug was structural in the parents, not behavioural in the child. The structural fix is to move the generator inside its parent's `<DialogPanel>` so the parent's panel DOM-contains the generator's panel.
+
+**Fixed parents (this release v0.8.1.170):**
+
+- `frontend/src/components/vpn/openvpn/OpenVPNClientEditModal.vue` (Edit Connection Push Routes flow — user-reported)
+- `frontend/src/views/vpn/openvpn/OpenVPNClients.vue` (Edit modal Push Routes Calculator)
+- `frontend/src/components/peers/AddSimplePeerModal.vue`
+- `frontend/src/components/peers/AddSimpleTemplateModal.vue`
+- `frontend/src/components/openvpn/ClientTemplateModal.vue`
+
+**Already fixed in v0.8.1.168:**
+
+- `frontend/src/components/peers/AddExtendedPeerModal.vue`
+- `frontend/src/components/openvpn/AddExtendedClientModal.vue`
+
+`PeersView.vue` and `OpenVPNInterfaces.vue` also embed the generator as a sibling, but the generator's trigger lives on the page itself (no parent Dialog), so no cascade can occur there. Left as-is.
+
+`AllowedIpsGeneratorModal.vue` itself is at byte-identical v0.8.1.150 state — none of the defensive code from v0.8.1.161-165 attempts is present.
+
+### WireGuard Peer Private Key Silent JSON Drop — Data-Loss Fix
+
+Three peer-creation modals sent the generated private key under JSON key `private_key_encrypted`, but the backend's `AddPeerRequest` struct in `cmd/gateway/interfaces_peers_api.go` declares the field as `PrivateKey string \`json:"private_key"\``. Go's `encoding/json` silently drops unknown JSON fields, so `req.PrivateKey` stayed empty, the encryption-and-store branch in `HandleAddPeerToInterface` was skipped, and the DB column `private_key_encrypted` was left at length 0.
+
+Result: every peer created through these modals could not have its config downloaded later — the gateway returned `"private key not available - peer uses client-generated key"` because there was nothing to decrypt. Public key (44 chars) and preshared key (96 chars encrypted) were stored correctly because their JSON keys matched.
+
+Fixed by renaming the JSON property from `private_key_encrypted` to `private_key` in all three modals:
+
+- `frontend/src/components/peers/AddSimplePeerModal.vue`
+- `frontend/src/components/peers/AddExtendedPeerModal.vue`
+- `frontend/src/components/peers/AddFromTemplatePeerModal.vue`
+
+Existing peers created before this fix still have an empty private key in the database. They must be deleted and recreated through the fixed flow, or have a private key imported via the existing "Import Private Key" UI.
+
+### Gateway CPU Sampling — Cache to Defuse Multi-Caller Race
+
+`SystemMetricsChecker.getCPUUsagePercent` is invoked from the internal 5-second metrics ticker AND from every connected browser client's 2-second ticker. Each call reads `/proc/stat` and overwrites `lastCPUStats` with the new sample. When two callers fire within milliseconds (which is unavoidable when ticker phases align), the second call sees a tiny delta window where a single jiffy of activity inflates the percentage to 90-100%.
+
+Fixed by adding a 1-second minimum sample interval. Calls within that window return the cached `cpuPercent` instead of recomputing. All callers see the same stable value regardless of how many tickers are running. Matches what `top` and `htop` use as their default refresh window.
+
+Note: when the system genuinely is at 90%+ CPU (verified by `top` and direct `/proc/stat` measurement), the dashboard correctly reports 90%+. The cache fix only addresses the race-window inflation, not display normalisation against external views like Proxmox host-side gauges.
+
+---
+
+## v0.8.1.168 (2026-05-03)
+
+### Nested Modal Close Cascade — Initial Structural Fix (Issues #5 & #7C, partial)
+
+Moved `<AllowedIpsGeneratorModal />` from outside `</Dialog>` to inside `</DialogPanel>` in `AddExtendedPeerModal.vue` and `AddExtendedClientModal.vue`. Five other parent modals still had the sibling pattern; v0.8.1.170 covers those.
+
+The `AllowedIpsGeneratorModal.vue` file itself was reverted to its byte-identical v0.8.1.150 content; the defensive `.stop` modifiers and document-level listeners from v0.8.1.161 / 162 / 163 / 165 attempts proved unnecessary once the parent structure was correct.
+
+---
+
+## v0.8.1.165 (2026-05-03)
 
 ### Allowed-IPs Generator Modal — Document-Level Capture-Phase Click Isolation (Issues #5 & #7C)
 

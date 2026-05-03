@@ -256,22 +256,23 @@
                   </button>
                 </div>
               </form>
+
+              <!-- Allowed IPs Generator — child of DialogPanel so parent's
+                   outside-click check recognises clicks inside as "inside". -->
+              <AllowedIpsGeneratorModal
+                :open="showAllowedIpsGenerator"
+                :initial-allowed-ips="formData.allowed_ips_pattern"
+                :tunnel-type="formData.tunnel_type"
+                :server-network="formData.server_networks"
+                @close="showAllowedIpsGenerator = false"
+                @apply="handleAllowedIpsGenerated"
+              />
             </DialogPanel>
           </TransitionChild>
         </div>
       </div>
     </Dialog>
   </TransitionRoot>
-
-  <!-- Allowed IPs Generator Modal -->
-  <AllowedIpsGeneratorModal
-    :open="showAllowedIpsGenerator"
-    :initial-allowed-ips="formData.allowed_ips_pattern"
-    :tunnel-type="formData.tunnel_type"
-    :server-network="formData.server_networks"
-    @close="showAllowedIpsGenerator = false"
-    @apply="handleAllowedIpsGenerated"
-  />
 </template>
 
 <script setup lang="ts">
