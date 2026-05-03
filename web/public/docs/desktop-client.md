@@ -326,9 +326,44 @@ The active Pool ID and active member persist across app restarts — when you re
 
 If your imported Pool was created with a pre-v0.9.11.9 client, the country fields on each member may be empty. The client backfills them in the background using the bundled GeoLite2 database; a toast shows "Loading exit-point countries 142 / 600" while it works. No re-import needed.
 
+### Per-Pool Split Tunnel (Bypass)
+
+Each Connection Pool can carry a **bypass-CIDR list** that excludes specific IP ranges from the tunnel for the duration of any pool member's connection. Open the pool's **Edit settings** modal (gear icon on the pool card) and find the **Split tunnel (bypass)** section.
+
+Two inputs:
+
+- **Exclude private networks** toggle — adds the standard private-network CIDRs in one click: RFC1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), IPv4 link-local (`169.254.0.0/16`), IPv6 ULA (`fc00::/7`), and IPv6 link-local (`fe80::/10`).
+- **Custom bypass CIDRs** textarea — one CIDR per line, IPv4 and IPv6 mixed freely. Plain IPs are accepted as `/32` (v4) or `/128` (v6) for convenience. The hint below the textarea counts valid lines and lists invalid ones with a sample.
+
+**Per-protocol mechanics:**
+
+| Protocol | Implementation |
+|----------|----------------|
+| **WireGuard** | `AllowedIPs` is rewritten as the COMPLEMENT of the bypass set against the original AllowedIPs. So `0.0.0.0/0` minus `10.0.0.0/8` expands to ~13 IPv4 ranges covering everything outside `10/8`. Same algorithm `wg-quick` uses for its `exclude` syntax. If the original AllowedIPs is NOT full-tunnel (no `0.0.0.0/0` and no `::/0`), the bypass is silently disabled with a log warning — layering bypass over an already-narrowed AllowedIPs would unpredictably re-route the provider's specific routes. |
+| **OpenVPN** | `route X.X.X.X mask Y.Y.Y.Y net_gateway` (IPv4) and `route-ipv6 X::/n net_gateway_ipv6` (IPv6) directives are prepended to the config so the bypass CIDRs land on the local default gateway. Plus `pull-filter ignore "route X"` lines drop any matching server-pushed routes which would otherwise compete with our bypass. |
+| **IPSec/IKEv2** | Not supported. IPSec traffic selectors are negotiated with the server during IKE_AUTH; client-side narrowing isn't reliable across providers. The patcher logs a warning and leaves IPSec pool members untouched. |
+
+**Examples:**
+
+| Use case | Bypass CIDRs to enter | Effect |
+|---|---|---|
+| Keep your home LAN reachable while connected | toggle "Exclude private networks" on | All RFC1918 + IPv6 ULA traffic routes via your local network instead of the VPN. Lets you reach `192.168.x.x` printers, `10.0.x.x` NAS, `fe80::...` neighbours. |
+| Bypass one specific service (e.g. local mail server) | `192.0.2.50` *(plain IP, becomes /32)* | DNS lookups to that IP go through the VPN; packets to it skip the tunnel. Useful when a service geo-blocks your VPN exit. |
+| Keep two corporate /16 networks direct | `10.10.0.0/16`<br>`10.20.0.0/16` | Only those two ranges bypass the tunnel; everything else (including the rest of `10/8`) still tunnels. Useful with multiple LAN segments. |
+| Bypass IPv6 only | `2001:db8::/32` | IPv6 traffic to that range is direct, all other IPv6 + all IPv4 still tunneled. |
+| Combo: home LAN + a public DNS | toggle "Exclude private networks" on<br>and add `1.1.1.1` | Cloudflare DNS at `1.1.1.1` resolves direct (so the VPN's DNS-leak protection doesn't intercept it) and your LAN is reachable. |
+
+**Pool-aware preserve-on-rotation:** When the pool rotates to a new member (Round-Robin), the bypass set is re-applied to the new member's config automatically. You don't have to re-edit anything; rotation honours the per-pool setting.
+
+**Pre-warm interaction:** A pool with split tunnel active bypasses the desktop's pre-warm shortcut (where the next-rotation `.conf` is written 60 s ahead). The pre-write does not include the bypass patch, so we re-do the write at rotation time. Cost: ~1 s extra rotation latency vs the alternative of leaking full-tunnel routes for the bypass CIDRs.
+
+**Verifying the bypass works:** With the bypass active and `1.1.1.1/32` in the list, `curl https://1.1.1.1/cdn-cgi/trace` should show `ip=<your-home-IP>`, while `curl https://example.com/cdn-cgi/trace` (non-bypass) shows `ip=<vpn-exit-IP>`.
+
 ### CIDR Split Tunnel (Routing Mode)
 
-Desktop supports **route-based** split tunnel (per-CIDR) via **Settings → Routing Mode → Split**. When enabled, only the CIDR prefixes you add to the routing table pass through the VPN; all other traffic bypasses. This differs from the Android client's **Per-App VPN** (per-package list) — use CIDR split tunnel when you want to route specific subnets like `10.0.0.0/8` through the VPN but leave all public traffic on the direct network.
+Desktop also supports a **global** route-based split tunnel via **Settings → Routing Mode → Split** — older, app-wide setting that applies regardless of which connection or pool is active. When enabled, only the CIDR prefixes you add to the routing table pass through the VPN; all other traffic bypasses. This is the **inverse** of the per-pool bypass: instead of "tunnel everything except these CIDRs", it's "tunnel ONLY these CIDRs".
+
+Use the per-pool bypass when you want different bypass sets per pool. Use the global Routing Mode when you want one app-wide rule that applies across single connections AND pools.
 
 Per-app split tunnel is not yet available on desktop — the platform mechanisms to filter by process are less uniform than Android's `VpnService.Builder`.
 

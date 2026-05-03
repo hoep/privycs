@@ -692,7 +692,12 @@ func (g *Gateway) HandleBulkDeleteUnifiedConnections(w http.ResponseWriter, r *h
 				"interface_name": conn.InterfaceName,
 				"interface_id":   conn.InterfaceID,
 			}
-			cmdErr = g.sendUnifiedVPNCommand(conn.AgentID, "ipsec_delete_connection", cmdData)
+			// Command name aligned with the agent's dispatcher
+			// (websocket_agent_connection.go:367 registers "ipsec_remove_connection").
+			// Pre-fix this sent "ipsec_delete_connection" which the agent
+			// did not handle → fell into the default-error branch → 500
+			// to the user. Issue #4: "IPSec Client cannot be deleted".
+			cmdErr = g.sendUnifiedVPNCommand(conn.AgentID, "ipsec_remove_connection", cmdData)
 
 		default:
 			results = append(results, result{Protocol: connRef.Protocol, ID: connRef.ID, Success: false, Error: "unsupported protocol"})

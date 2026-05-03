@@ -1739,7 +1739,18 @@ func terminateConnection(ike string, child string, force bool) error {
 	cmd := execCommand("swanctl", cmdArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("swanctl --terminate failed: %v - %s", err, string(output))
+		// "no matching SAs to terminate found" is harmless: the SA isn't
+		// up so the terminate goal is already achieved. Pre-fix this
+		// returned a 500 to the gateway and blocked the subsequent delete
+		// for any IPSec client that wasn't currently connected (Issue #4).
+		// strings.Contains-match is the right shape because swanctl's
+		// stderr formatting varies across versions and the substring is
+		// stable.
+		out := string(output)
+		if strings.Contains(out, "no matching SAs to terminate found") {
+			return nil
+		}
+		return fmt.Errorf("swanctl --terminate failed: %v - %s", err, out)
 	}
 
 	return nil

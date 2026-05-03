@@ -401,7 +401,19 @@ func (r *OpenVPNClientsRepository) scanClient(row *sql.Row) (*OpenVPNClient, err
 	)
 
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("OpenVPN client not found")
+		// Return sql.ErrNoRows unwrapped so HandleGetOpenVPNClient's
+		// `if err == sql.ErrNoRows` check fires and maps to HTTP 404.
+		// Pre-fix this returned a wrapped fmt.Errorf("OpenVPN client not
+		// found") which the handler couldn't distinguish from real DB
+		// errors → mapped to 500 → frontend's repeated polling kept
+		// hitting the same 500 in a loop. Issue #6 root cause.
+		//
+		// Also note: this query uses INNER JOIN openvpn_interfaces, so
+		// an orphan client (interface deleted but client_row still in DB)
+		// returns 0 rows here too → 404 even though the row exists. That
+		// is a separate DB-integrity concern; the FK should cascade-delete
+		// or the integrity check should run at startup. Not in scope here.
+		return nil, sql.ErrNoRows
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to scan client: %w", err)

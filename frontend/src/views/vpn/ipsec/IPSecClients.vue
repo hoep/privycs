@@ -982,6 +982,29 @@
       @close="showAddExtendedModal = false"
       @created="handleConnectionCreated"
     />
+
+    <!-- Confirmation modals replacing native window.confirm() — issue #4
+         requested IPSec parity with the WireGuard/OpenVPN delete UX which
+         already uses HeadlessUI dialogs. Reusing the existing
+         ConfirmationModal component (was unused in the codebase prior). -->
+    <ConfirmationModal
+      :is-open="bulkConfirmOpen"
+      title="Delete IPSec connections"
+      :message="`Delete ${selectedClients.length} IPSec connection${selectedClients.length === 1 ? '' : 's'}? This cannot be undone.`"
+      confirm-text="Delete"
+      variant="danger"
+      @confirm="confirmBulkDelete"
+      @cancel="bulkConfirmOpen = false"
+    />
+    <ConfirmationModal
+      :is-open="terminateConfirmOpen"
+      title="Terminate connection"
+      :message="`Terminate connection &quot;${connectionToTerminate?.connection_name || ''}&quot;? The IPSec SA will be torn down immediately.`"
+      confirm-text="Terminate"
+      variant="danger"
+      @confirm="confirmTerminate"
+      @cancel="terminateConfirmOpen = false"
+    />
   </div>
 
 </template>
@@ -1027,6 +1050,7 @@ import { useGeolocation } from '@/composables/useGeolocation'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import AddSimpleIPSecConnectionModal from '@/components/ipsec/AddSimpleIPSecConnectionModal.vue'
 import AddExtendedIPSecConnectionModal from '@/components/ipsec/AddExtendedIPSecConnectionModal.vue'
+import ConfirmationModal from '@/components/ui/ConfirmationModal.vue'
 
 const toast = useToast()
 const { batchLookupIPs, geolocationAvailable } = useGeolocation()
@@ -1081,8 +1105,19 @@ function toggleSelectAllClients() {
   else selectedClients.value = paginatedClients.value.map(c => c.id)
 }
 
-async function bulkDeleteClients() {
-  if (!confirm(`Delete ${selectedClients.value.length} IPSec connection(s)?`)) return
+// Bulk-delete confirmation state. The actual delete logic lives in
+// confirmBulkDelete() so the modal can drive it via @confirm; clicking
+// the bulk-delete button just opens the modal. Pre-fix this used native
+// window.confirm() — replaced for parity with WG/OpenVPN UX (issue #4).
+const bulkConfirmOpen = ref(false)
+
+function bulkDeleteClients() {
+  if (selectedClients.value.length === 0) return
+  bulkConfirmOpen.value = true
+}
+
+async function confirmBulkDelete() {
+  bulkConfirmOpen.value = false
   bulkDeleting.value = true
   try {
     const { apiRequest } = await import('@/config/api')
@@ -1095,7 +1130,7 @@ async function bulkDeleteClients() {
     selectedClients.value = []
     await loadConnections()
   } catch (e) {
-    alert('Bulk delete failed: ' + (e.message || e))
+    toast.error('Bulk delete failed: ' + (e.message || e))
   } finally {
     bulkDeleting.value = false
   }
@@ -1470,8 +1505,22 @@ async function fetchInterfaces() {
   }
 }
 
-async function terminateConnection(conn) {
-  if (!confirm(`Terminate connection "${conn.connection_name}"?`)) return
+// Terminate confirmation state. Same modal-driven pattern as bulkDelete.
+// connectionToTerminate is the conn record being acted on; the modal
+// reads its connection_name for the prompt and the confirm handler
+// uses the cached id.
+const terminateConfirmOpen = ref(false)
+const connectionToTerminate = ref(null)
+
+function terminateConnection(conn) {
+  connectionToTerminate.value = conn
+  terminateConfirmOpen.value = true
+}
+
+async function confirmTerminate() {
+  const conn = connectionToTerminate.value
+  terminateConfirmOpen.value = false
+  if (!conn) return
 
   try {
     await terminateIPSecConnection(conn.id)
@@ -1480,6 +1529,8 @@ async function terminateConnection(conn) {
   } catch (error) {
     console.error('Failed to terminate connection:', error)
     toast.error(`Failed to terminate connection: ${error.message}`)
+  } finally {
+    connectionToTerminate.value = null
   }
 }
 

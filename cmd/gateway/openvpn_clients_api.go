@@ -139,6 +139,49 @@ func (g *Gateway) HandleGetOpenVPNClient(w http.ResponseWriter, r *http.Request)
 	g.respondJSON(w, response)
 }
 
+// HandleGetOpenVPNInterfaceClients returns all clients for a given interface.
+// GET /api/v1/openvpn/interfaces/{id}/clients
+//
+// Pre-fix this route had only a POST handler (HandleCreateOpenVPNClient) registered;
+// frontend AddExtendedClientModal called GET on the same path to fetch existing
+// clients for next-free-IP suggestion, got 404, silently caught, defaulted
+// usedIPs to empty, and suggested .2 every time — which then collided with
+// already-allocated IPs. Wrapping HandleGetOpenVPNClients with a forced
+// interface filter is the minimal fix that fits the existing repo API.
+func (g *Gateway) HandleGetOpenVPNInterfaceClients(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	interfaceID, err := strconv.Atoi(vars["id"])
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid interface ID", nil)
+		return
+	}
+
+	repo := NewOpenVPNClientsRepository(g.dbManager.GetDB())
+	filters := &OpenVPNClientListFilters{
+		InterfaceID: &interfaceID,
+		Limit:       1000, // single-interface client lists are bounded; high cap to avoid pagination round-trip
+	}
+	clients, total, err := repo.GetAll(r.Context(), filters)
+	if err != nil {
+		logger.Error("Failed to get OpenVPN clients for interface %d: %v", interfaceID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to retrieve clients", nil)
+		return
+	}
+
+	response := make([]OpenVPNClientResponse, 0, len(clients))
+	for _, client := range clients {
+		response = append(response, convertOpenVPNClientToResponse(client))
+	}
+
+	g.enrichOpenVPNMtuWarnings(r.Context(), response)
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, map[string]interface{}{
+		"clients": response,
+		"total":   total,
+	})
+}
+
 // HandleCreateOpenVPNClient creates a new OpenVPN client.
 // POST /api/v1/openvpn/interfaces/{id}/clients
 // This handler:

@@ -257,6 +257,39 @@ Tap a pool to see:
 
 Both modes coexist: you can have several single connections AND multiple pools registered at the same time. The Connect-screen dropdown lets you switch between them.
 
+### Per-Pool Split Tunnel (Bypass)
+
+Each pool can carry a **bypass-CIDR list** that excludes specific IP ranges from the tunnel for the duration of any pool member's connection. Open the pool from the **Configs** tab → tap the pencil icon on the pool card → find the **Split tunnel (bypass)** section in the bottom sheet.
+
+Two inputs:
+
+- **Exclude private networks** checkbox — adds the standard private-network CIDRs in one tap: RFC1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), IPv4 link-local (`169.254.0.0/16`), IPv6 ULA (`fc00::/7`), and IPv6 link-local (`fe80::/10`).
+- **Custom bypass CIDRs** textarea — one CIDR per line, IPv4 and IPv6 mixed freely. Plain IPs accepted as `/32` (v4) or `/128` (v6). The supporting text below counts valid lines and lists invalid ones with a sample.
+
+**Per-protocol mechanics on Android:**
+
+| Protocol | Implementation |
+|----------|----------------|
+| **WireGuard** | `AllowedIPs` is rewritten as the COMPLEMENT of the bypass set against the original AllowedIPs. The patched config drives `VpnService.Builder.addRoute()` via the upstream config-parser code path. If the original AllowedIPs is NOT full-tunnel (no `0.0.0.0/0` and no `::/0`), the bypass is disabled with a log warning so already-narrowed routes aren't unpredictably re-layered. |
+| **OpenVPN** | `route X.X.X.X mask Y.Y.Y.Y net_gateway` and `route-ipv6 X::/n net_gateway_ipv6` directives prepended to the config. Plus `pull-filter ignore "route X"` lines drop matching server-pushed routes. ics-openvpn's parser recognises both directives. |
+| **IPSec/IKEv2** | Not supported. IPSec traffic selectors require server-side cooperation that no commercial VPN provider exposes per-tunnel. The injector logs a warning and leaves IPSec pool members untouched. |
+
+**Examples:**
+
+| Use case | Bypass CIDRs to enter | Effect |
+|---|---|---|
+| Keep your home LAN reachable while connected | check "Exclude private networks" | All RFC1918 + IPv6 ULA traffic routes via your local network instead of the VPN. Cast to your TV, reach your `192.168.x.x` router admin page, share files with `10.0.x.x` NAS. |
+| Bypass one specific service | `203.0.113.42` *(plain IP, becomes /32)* | DNS lookups to that IP still go through the VPN; the actual packets to it skip the tunnel. Useful when an app's backend geo-blocks your exit IP. |
+| Keep work VPN subnets direct | `10.10.0.0/16`<br>`172.20.0.0/12` | Both ranges bypass the tunnel; the rest of `10/8` and `172/8` still tunnels (so private addresses you AREN'T using on those subnets remain protected). |
+| Bypass IPv6-only services | `2001:db8::/32`<br>`2620:fe::/48` | IPv6 traffic to those ranges is direct; all IPv4 still tunneled. |
+| Combo for a streaming app + LAN | check "Exclude private networks"<br>add `198.51.100.0/24` (the streamer's CIDR) | Streamer traffic and LAN traffic bypass; everything else uses the VPN. |
+
+**Pool-aware preserve-on-rotation:** Round-Robin rotates to a new member every interval. The bypass set is re-applied to the new member's config automatically — no re-editing needed. The setting lives on the Pool, not the Member.
+
+**Settings field vs per-pool field:** Android Settings does **not** have a global split-tunnel field — only per-pool. If you want the same bypass list across multiple pools, copy-paste the CIDRs into each pool's edit sheet. (The desktop client has a separate global Routing Mode for that purpose; Android intentionally keeps split tunnel per-pool to match the per-pool DNS Override design.)
+
+**Verifying the bypass works:** with `1.1.1.1/32` in the bypass list and the pool active, run `curl https://1.1.1.1/cdn-cgi/trace` in Termux: the `ip=` line should match your phone's mobile or home IP, **not** the VPN exit. A regular site like `curl https://example.com/cdn-cgi/trace` should still show the VPN exit IP. The split is working when the two outputs differ.
+
 ### Home-Screen Widget
 
 A 4×3 home-screen widget mirrors the Connect screen layout with live status:

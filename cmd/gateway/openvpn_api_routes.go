@@ -47,6 +47,7 @@ func (g *Gateway) registerOpenVPNRoutes(router *mux.Router, authMiddleware *Auth
 	// ========================================================================
 	router.Handle("/api/v1/openvpn/clients", wrap(g.HandleGetOpenVPNClients)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/openvpn/clients/{id}", wrap(g.HandleGetOpenVPNClient)).Methods("GET", "OPTIONS")
+	router.Handle("/api/v1/openvpn/interfaces/{id}/clients", wrap(g.HandleGetOpenVPNInterfaceClients)).Methods("GET", "OPTIONS")
 	router.Handle("/api/v1/openvpn/interfaces/{id}/clients", wrap(g.HandleCreateOpenVPNClient)).Methods("POST", "OPTIONS")
 	router.Handle("/api/v1/openvpn/clients/{id}", wrap(g.HandleUpdateOpenVPNClient)).Methods("PUT", "OPTIONS")
 	router.Handle("/api/v1/openvpn/clients/{id}", wrap(g.HandleDeleteOpenVPNClient)).Methods("DELETE", "OPTIONS")

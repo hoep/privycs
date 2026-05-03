@@ -4,7 +4,38 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.134 (2026-04-19) -- Current Release
+## v0.8.1.161 (2026-05-03) -- Current Release
+
+### IPSec Client Deletion No Longer Fails on Disconnected Clients (Issue #4)
+
+Deleting an IPSec client whose SA was not currently up returned `HTTP 500: Connection termination failed: failed to terminate: swanctl --terminate failed: exit status 1 - terminate failed: no matching SAs to terminate found`. Two backend bugs combined to produce this:
+
+- The gateway's unified-delete handler dispatched the `ipsec_delete_connection` command to the agent, but the agent's WebSocket dispatcher (`cmd/agent/websocket_agent_connection.go`) only registers `ipsec_remove_connection`. The unknown command fell through to the default error branch and the agent surfaced an error, which the gateway returned as 500. Aligned the gateway's command name to `ipsec_remove_connection`.
+- Even with the right command, `terminateConnection` in `cmd/agent/ipsec_commands.go` returned every non-zero exit from `swanctl --terminate` as a fatal error. The "no matching SAs to terminate found" output is harmless — the SA wasn't up, so the terminate goal is already achieved. Now classified as success (substring match on stderr; the message is stable across swanctl versions).
+
+### IPSec Client Delete Confirmation Uses Tailwind Modal (Issue #4)
+
+`frontend/src/views/vpn/ipsec/IPSecClients.vue` previously used the native `window.confirm()` browser dialog for both single-client terminate and bulk-delete. WireGuard and OpenVPN client deletion already used a HeadlessUI Tailwind modal. Replaced both confirm sites with the existing-but-unused `frontend/src/components/ui/ConfirmationModal.vue` component (`isOpen / title / message / confirmText / variant=danger` API + `@confirm/@cancel` events). UX now consistent across all three protocols.
+
+### OpenVPN Add-From-Template "Next Free IP" Suggestion Fixed (Issue #7)
+
+`AddExtendedClientModal` fetched existing clients via `GET /api/v1/openvpn/interfaces/{id}/clients` to compute the next-free IP suggestion. The route was registered for `POST` only (create-client) — `GET` returned 404, the modal silently caught the error, the used-IPs set stayed empty (just the server's `.1`), and `.2` was suggested every time. If `.2` was already taken, the user got an IP collision on submit. Added `HandleGetOpenVPNInterfaceClients` (`cmd/gateway/openvpn_clients_api.go`) and registered the GET route in `cmd/gateway/openvpn_api_routes.go`; reuses the existing `OpenVPNClientListFilters.InterfaceID` filter on the repo. The modal's existing fetch + parse logic (which already handled both `array` and `{clients: []}` response shapes) now sees real data.
+
+### OpenVPN Client Lookup Returns 404 Instead of 500 (Issue #6)
+
+`HandleGetOpenVPNClient` was correctly mapping `sql.ErrNoRows` to HTTP 404, but the underlying `scanClient` in `cmd/gateway/openvpn_clients_repository.go` wrapped `sql.ErrNoRows` into a generic `fmt.Errorf("OpenVPN client not found")`. The handler's `if err == sql.ErrNoRows` check therefore never fired, and every "not found" surfaced as 500. Vue watchers in `UnifiedConnectionsView` re-trigger fetches on every state change, so a single missing client produced a stream of 500s in the console. `scanClient` now returns `sql.ErrNoRows` unwrapped so the handler's existing branch works as intended.
+
+### Allowed-IPs Generator + Push-Routes Calculator: Defined-Network Buttons (Issues #5 and #7)
+
+Clicking a "defined network" button inside the WireGuard AllowedIPs Generator (Issue #5) or the OpenVPN Push Routes Calculator (Issue #7) silently closed BOTH the inner picker AND the parent template-add modal — no allowed_ips/push_routes were generated. Both flows reuse the same `frontend/src/components/peers/AllowedIpsGeneratorModal.vue`. The defined-network buttons (line 224-239) used `@click="toggleDefinedNetwork(net)"` without `.stop`. Adjacent buttons in the same component already had `@click.stop`; the asymmetry pointed to an oversight rather than a deliberate omission. Added the modifier; the fix propagates automatically to all 9 importers of this component.
+
+### Save-Peer Modal No Longer Throws False-Positive Error (Issue #6)
+
+`AddExtendedPeerModal.vue` checked `response.ok` and called `await response.json()` on the result of `apiRequest()`. `apiRequest` returns the parsed body (not a `Response` object), so `.ok` was undefined → fell into the else branch → second `.json()` call threw `TypeError: be.json is not a function`. The peer was actually created server-side (the POST itself succeeded), but the user saw a misleading error toast. The twin component `AddSimplePeerModal.vue` has the correct shape with an explicit `// apiRequest returns parsed JSON directly` comment; aligned `AddExtendedPeerModal` to the same pattern (`if (response && response.success !== false)` with field-level access via `response?.id || response?.peer_id || response?.peer?.id`).
+
+---
+
+## v0.8.1.134 (2026-04-19)
 
 ### Peer Clone Between WireGuard Interfaces
 

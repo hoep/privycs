@@ -15,6 +15,7 @@ export const adminNav = [
             { slug: 'agent-guide', title: 'Agent Guide', file: 'agent-guide.md' },
             { slug: 'connect-guide', title: 'Privycs Connect Guide', file: 'connect-guide.md' },
             { slug: 'desktop-client', title: 'Desktop VPN Client', file: 'desktop-client.md' },
+            { slug: 'android-client', title: 'Android VPN Client', file: 'android-client.md' },
             { slug: 'proxmox-guide', title: 'Proxmox Deployment', file: 'proxmox-guide.md' },
         ]
     },

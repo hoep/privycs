@@ -225,7 +225,7 @@
                         v-for="net in definedNetworks"
                         :key="net.id"
                         type="button"
-                        @click="toggleDefinedNetwork(net)"
+                        @click.stop="toggleDefinedNetwork(net)"
                         :class="[
                           'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono transition-colors',
                           selectedDefinedNetworks.includes(net.network_cidr)

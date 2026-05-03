@@ -1123,6 +1123,18 @@ const savePeer = async () => {
       }
     }
 
+    // apiRequest returns parsed JSON directly (not a Response object) and
+    // throws on HTTP errors — so we get the success-payload here on resolve
+    // and never need to call .ok / .json() ourselves. Pre-fix this code
+    // checked `response.ok` and `await response.json()` as if it were a
+    // raw fetch Response; both are undefined on the parsed object, so
+    // `.ok` was falsy → fell into the else branch → `await response.json()`
+    // threw "TypeError: be.json is not a function" (be = response after
+    // minification). The peer was actually created server-side because the
+    // POST itself succeeded — the user just saw a misleading error toast.
+    // AddSimplePeerModal.vue's twin already had the correct shape with
+    // an explicit `// apiRequest returns parsed JSON directly` comment;
+    // this commit aligns AddExtendedPeerModal to the same pattern.
     const response = await apiRequest(
       `/api/v1/interfaces/${formData.value.interface_id}/peers`,
       {
@@ -1132,9 +1144,8 @@ const savePeer = async () => {
       }
     )
 
-    if (response.ok) {
-      const createdPeer = await response.json()
-      const peerId = createdPeer?.id || createdPeer?.peer_id
+    if (response && response.success !== false) {
+      const peerId = response?.id || response?.peer_id || response?.peer?.id
 
       if (isOverlayClientInterface.value && formData.value.bypass_networks) {
         const bypassNetworks = formData.value.bypass_networks
@@ -1170,8 +1181,7 @@ const savePeer = async () => {
 
       emit('created')
     } else {
-      const errorData = await response.json()
-      formError.value = errorData.error || 'Failed to create peer'
+      formError.value = response?.error || response?.message || 'Failed to create peer'
     }
   } catch (error) {
     console.error('Save peer failed:', error)

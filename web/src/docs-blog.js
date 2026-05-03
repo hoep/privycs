@@ -1,6 +1,24 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'split-tunnel',
+    title: 'Some Traffic Deserves to Skip the Tunnel: Per-Pool Split Tunnel in the Privycs Clients',
+    date: '2026-04-29',
+    category: 'Product',
+    readTime: '12 min',
+    excerpt: 'Full-tunnel VPN is the right default for most traffic, but a few CIDR-shaped holes in the default — your home LAN, a geo-blocked banking site, a captive portal range — make the user-experience rough. Per-pool split tunnel adds a bypass list to each Connection Pool: a few user-typed CIDRs plus a "private networks" toggle, and the patcher rewrites WireGuard AllowedIPs as the complement of the bypass set. Here is why we picked this shape, the IPv4+IPv6 set-subtraction algorithm, and why IPSec cannot play.',
+    image: '/privycs-2.png',
+  },
+  {
+    slug: 'connection-pools',
+    title: 'From 600 Configs to One Click: Connection Pools in the Privycs Desktop Client',
+    date: '2026-04-27',
+    category: 'Product',
+    readTime: '14 min',
+    excerpt: 'A typical commercial VPN archive holds 600 individual server configs. Importing them one at a time defeats the point. Connection Pools collapse the whole archive into one virtual connection with three rotation policies, pre-warm probes, slot alternation, and three-layer recovery against dead servers. Here is how it all works under the hood.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'openclaw-behind-a-shield',
     title: 'Put Your OpenClaw Behind a Shield: Why Your AI Agent Needs a VPN',
     date: '2026-04-16',
