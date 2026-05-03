@@ -1,6 +1,21 @@
 <template>
+  <!-- Teleport the inner-modal tree to body. v0.8.1.161+162 attempts
+       at @click.stop / @pointerdown.stop on the buttons did not stop
+       the parent template-Dialog from closing because the inner
+       Dialog rendered as a sibling of the outer's DialogPanel in the
+       DOM tree (as="div" inline render). HeadlessUI's outside-click
+       detection on the OUTER Dialog evaluated containment via
+       outerPanel.contains(clickTarget) — for a button rendered in an
+       inner sibling tree that returns false, so the outer's @close
+       fired. Teleporting the entire inner Dialog markup to body level
+       moves it out of the outer's render context entirely; the OUTER
+       Dialog's containment check then never sees the inner panel and
+       can't misclassify clicks on it as outside-clicks. Plus DialogOverlay
+       is now used (instead of a plain <div>) so HeadlessUI knows
+       which element is the overlay vs. the panel. -->
+  <Teleport to="body">
   <TransitionRoot as="template" :show="open">
-    <Dialog as="div" class="relative z-[60]" @close="handleClose">
+    <Dialog class="relative z-[60]" @close="handleClose">
       <TransitionChild
         as="template"
         enter="ease-out duration-300"
@@ -10,7 +25,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <div class="fixed inset-0 bg-overlay transition-opacity" />
+        <DialogOverlay class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -369,11 +384,12 @@
       </div>
     </Dialog>
   </TransitionRoot>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
-import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { Dialog, DialogPanel, DialogOverlay, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon, ClipboardDocumentIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'

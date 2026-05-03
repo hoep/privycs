@@ -569,6 +569,28 @@ func (g *Gateway) HandleDeleteUnifiedConnection(w http.ResponseWriter, r *http.R
 			return
 		}
 
+	case "ipsec":
+		// IPSec route was missing entirely from the dispatch. v0.8.1.162
+		// frontend started routing IPSec deletes here (correct, via
+		// unifiedVpnApi.deleteConnection); backend then 400'd with
+		// "unsupported protocol" because this case did not exist.
+		// Command name aligned with the agent's dispatcher
+		// (websocket_agent_connection.go:367 registers
+		// "ipsec_remove_connection") — same alignment as
+		// HandleBulkDeleteUnifiedConnections at line 695, which means
+		// bulk-delete already worked for IPSec but single-delete didn't.
+		cmdData := map[string]interface{}{
+			"connection_id":  id,
+			"interface_name": conn.InterfaceName,
+			"interface_id":   conn.InterfaceID,
+		}
+
+		if err := g.sendUnifiedVPNCommand(conn.AgentID, "ipsec_remove_connection", cmdData); err != nil {
+			logger.Error("HandleDeleteUnifiedConnection sendCommand: %v", err)
+			respondWithError(w, http.StatusInternalServerError, "failed to send command to agent", nil)
+			return
+		}
+
 	default:
 		respondWithError(w, http.StatusBadRequest, "unsupported protocol", nil)
 		return

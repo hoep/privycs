@@ -4,7 +4,27 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.162 (2026-05-03) -- Current Release
+## v0.8.1.163 (2026-05-03) -- Current Release
+
+### IPSec Delete via Unified View — Backend Was Missing the IPSec Case (Issues #4 & #6)
+
+`v0.8.1.162` re-routed the frontend's `executeDelete` to call `unifiedVpnApi.deleteConnection(protocol, id)` → `DELETE /api/v1/vpn/connections/{protocol}/{id}`. The backend handler `HandleDeleteUnifiedConnection` then 400'd with `"unsupported protocol"` because it had `case "wireguard"` and `case "openvpn"` but **no `case "ipsec"`** at all. IPSec fell into the default-error branch.
+
+Historical note: this dispatch hole has existed since the original Unified VPN feature commit `60bf4cd2` (Jan 10, 2026, v0.7.4.1) which explicitly stubbed `case "ipsec": http.Error("not yet implemented")` — and never got filled in even after IPSec edit-modals were added to the unified view in commit `74a5ef71` (Feb 17). Anyone trying to delete an IPSec connection from the unified view in the last 3.5 months hit this — but the previous frontend bug (routing IPSec to the OpenVPN endpoint) masked it as a 404 instead of surfacing the unimplemented backend case.
+
+Added `case "ipsec":` that sends `ipsec_remove_connection` to the agent (matches the agent's WebSocket dispatcher registration and the bulk-delete handler's command name).
+
+### Allowed-IPs Generator Modal — Teleport to Body + DialogOverlay (Issues #5 & #7C)
+
+The v0.8.1.161 (`@click.stop`) and v0.8.1.162 (`@pointerdown.stop @mousedown.stop`) attempts both failed because the architectural problem was deeper: the inner Dialog rendered as `as="div"` inline in the parent Dialog's render context, with a plain `<div class="bg-overlay">` instead of `<DialogOverlay>`. HeadlessUI's outside-click detection on the OUTER Dialog evaluated containment via `outerPanel.contains(clickTarget)` — the inner DialogPanel was a SIBLING of the outer DialogPanel in the DOM tree, so clicks on inner-modal content registered as outside-clicks for the outer modal, regardless of any per-button event-stop modifiers.
+
+Fix: wrap the entire inner Dialog in `<Teleport to="body">` so its DOM tree lives at body level (totally outside the outer Dialog's render context), and use HeadlessUI's `<DialogOverlay>` component for the overlay div so the outside-click logic correctly identifies it as the overlay layer rather than mis-classifying the entire surface.
+
+Historical note: the modal was created in commit `508dab21` with `as="div"` and a plain overlay-div from the start, and the defined-network selector that triggered the click pattern was added in commit `6eb93e12` (March 27) — about 5 weeks of dormant bug before being hit.
+
+---
+
+## v0.8.1.162 (2026-05-03)
 
 ### IPSec Delete via Unified View Was Routed to OpenVPN API (Issues #4 & #6)
 
