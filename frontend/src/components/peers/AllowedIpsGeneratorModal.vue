@@ -220,12 +220,32 @@
                       <GlobeAltIcon class="h-3.5 w-3.5" />
                       Add from Defined Networks
                     </span>
-                    <div class="flex flex-wrap gap-1.5">
+                    <!-- Defensive event isolation: container catches mousedown/
+                         pointerdown/click before they bubble to the parent
+                         Dialog's outside-click detection. v0.8.1.161 attempt
+                         used only @click.stop on the buttons but the parent
+                         WireGuard "Add From Template" Dialog still closed when
+                         a defined-network was clicked (Issues #5 + #7).
+                         Hypothesis: HeadlessUI's outside-click logic uses
+                         pointerdown not click, so .stop on @click is too late
+                         — the parent dialog's close fires before Vue's click
+                         modifier can run. Stopping at the container level for
+                         BOTH pointerdown AND mousedown blocks every relevant
+                         pointer event, regardless of which one HeadlessUI
+                         listens for in this version. -->
+                    <div
+                      class="flex flex-wrap gap-1.5"
+                      @pointerdown.stop
+                      @mousedown.stop
+                      @click.stop
+                    >
                       <button
                         v-for="net in definedNetworks"
                         :key="net.id"
                         type="button"
                         @click.stop="toggleDefinedNetwork(net)"
+                        @mousedown.stop
+                        @pointerdown.stop
                         :class="[
                           'inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono transition-colors',
                           selectedDefinedNetworks.includes(net.network_cidr)

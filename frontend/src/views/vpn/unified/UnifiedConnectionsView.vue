@@ -3098,21 +3098,50 @@ const executeDelete = async () => {
   const conn = connectionToDelete.value
 
   try {
+    // Protocol-correct dispatch. Pre-fix this was an if-else with
+    // wireguard explicit and EVERYTHING ELSE routed to the OpenVPN
+    // delete API — IPSec connections fell into the OpenVPN branch and
+    // produced 404 ("HTTP 404: Client not found") because no openvpn
+    // client with the IPSec connection's id ever existed. The unified
+    // view had a connection #8 of protocol=ipsec; the deleteOpenVPNClient
+    // call hit /api/v1/openvpn/clients/8 which legitimately doesn't
+    // exist. Issue #4 (IPSec client cannot be deleted) and Issue #6
+    // (Add Connection unified view error chain).
+    //
+    // Use unifiedVpnApi.deleteConnection(protocol, id) which routes
+    // to /api/v1/vpn/connections/{protocol}/{id} — the gateway's
+    // unified-delete handler dispatches to the right protocol-specific
+    // command on the agent (wg peer-delete / openvpn client-delete /
+    // ipsec_remove_connection). One source of truth for delete-routing.
     if (conn.protocol === 'wireguard') {
-      // Use WireGuard-specific delete API which handles interface restart
+      // WireGuard keeps its dedicated path because it also restarts the
+      // interface — the unified delete does not currently do that.
       await deleteWireguardPeer(conn.id)
     } else {
-      // Use OpenVPN-specific delete API
-      await deleteOpenVPNClient(conn.id)
+      await unifiedVpnApi.deleteConnection(conn.protocol, conn.id)
     }
 
     showToast(`${conn.connection_name} deleted successfully`, 'success')
     closeDeleteModal()
 
-    // Wait for backend to process before refreshing
+    // Wait for backend to process before refreshing.
     setTimeout(fetchConnections, 1500)
   } catch (err) {
     console.error('Failed to delete connection:', err)
+    // 404 means the connection was already gone from the DB — the UI
+    // showed a stale row. Treat as soft-success: drop the row from the
+    // local cache and refresh the list, no error toast. Avoids the
+    // dead-end loop where the user keeps clicking delete on an entry
+    // that no longer exists. User-reported on v0.8.1.161: deleting a
+    // since-removed client kept producing the same 404 toast forever.
+    const status = err?.status || err?.response?.status
+    if (status === 404) {
+      showToast(`${conn.connection_name} was already removed; refreshing list`, 'info')
+      closeDeleteModal()
+      connections.value = connections.value.filter(c => !(c.protocol === conn.protocol && c.id === conn.id))
+      setTimeout(fetchConnections, 500)
+      return
+    }
     showToast(`Failed to delete ${conn.connection_name}: ${err.response?.data?.message || err.message}`, 'error')
     deleteLoading.value = false
   }

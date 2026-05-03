@@ -4,7 +4,25 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.161 (2026-05-03) -- Current Release
+## v0.8.1.162 (2026-05-03) -- Current Release
+
+### IPSec Delete via Unified View Was Routed to OpenVPN API (Issues #4 & #6)
+
+`UnifiedConnectionsView.executeDelete` had an `if wireguard ... else openvpn` dispatch that routed every non-WireGuard protocol — including IPSec — through the OpenVPN delete endpoint. With an IPSec connection at id=8, the call hit `DELETE /api/v1/openvpn/clients/8` which legitimately returns 404 because no OpenVPN client with that id exists; the user saw "Failed to delete connection: HTTP 404: Client not found" forever and the connection never went away. Re-routed to `unifiedVpnApi.deleteConnection(protocol, id)` which dispatches to `/api/v1/vpn/connections/{protocol}/{id}` — the gateway's unified-delete handler then runs the right protocol-specific command on the agent (`peer-delete` / `openvpn_delete_client` / `ipsec_remove_connection`). Single source of truth for delete-routing.
+
+Plus: 404 responses on delete are now treated as soft-success — the row is dropped from the local cache, list refetched, and a friendly "was already removed" toast shown. Pre-fix the user was stuck in a loop clicking delete on a stale UI entry that no longer existed server-side; the same 404 toast fired every time.
+
+### OpenVPN Add-From-Template "Next Free IP" Looked Up the Wrong Field (Issue #7)
+
+The v0.8.1.161 fix added the `GET /api/v1/openvpn/interfaces/{id}/clients` endpoint so the Add-Extended-Client modal could fetch existing clients for next-free-IP suggestion — but the modal then read `client.static_ip || client.virtual_address` from each row. The endpoint's response (`convertOpenVPNClientToResponse` in `cmd/gateway/openvpn_interfaces_api.go`) emits `assigned_ip` and `virtual_address`, not `static_ip`. Every client's IP came back empty, the used-IPs set stayed at just `.1` (the server), the next-free loop suggested `.2` every time, and the create endpoint then 409-Conflicted if `.2` was already allocated to another client. Field-name precedence updated to `assigned_ip → virtual_address → static_ip` (the third as a historical-alias fallback).
+
+### Allowed-IPs Generator: Defensive Pointer-Event Stop on Defined-Network Buttons (Issues #5 & #7)
+
+The v0.8.1.161 fix added `@click.stop` to the defined-network buttons inside `AllowedIpsGeneratorModal.vue` to prevent click-bubble closing the parent template Dialog. Symptom persisted in production. Root cause: HeadlessUI's outside-click detection for the parent Dialog uses `pointerdown`/`mousedown`, which fire BEFORE Vue can apply the click-modifier — so `.stop` on `@click` was too late, the parent's outside-click had already triggered. Added `@pointerdown.stop` and `@mousedown.stop` at both the container `<div>` and each button level to block every relevant pointer event upstream of the parent Dialog's listener.
+
+---
+
+## v0.8.1.161 (2026-05-03)
 
 ### IPSec Client Deletion No Longer Fails on Disconnected Clients (Issue #4)
 

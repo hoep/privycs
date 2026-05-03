@@ -696,13 +696,31 @@ const suggestNextAvailableIP = async (interfaceId: string) => {
     const usedIPs = new Set<number>()
     usedIPs.add(1) // .1 is typically the server
 
-    // Fetch existing OpenVPN clients to find used IPs
+    // Fetch existing OpenVPN clients to find used IPs.
+    // Field-name precedence (in this order, FIRST non-empty wins):
+    //   assigned_ip   — what convertOpenVPNClientToResponse emits for
+    //                   the configured static IP on the row (the
+    //                   field that actually appears in this endpoint's
+    //                   response shape; lives in OpenVPNClientResponse.AssignedIP)
+    //   virtual_address — the runtime push (only set while the client
+    //                   is connected; falls back to the configured IP otherwise)
+    //   static_ip     — historical alias from older response shapes;
+    //                   kept as last-resort fallback so any cached
+    //                   payload from a third-party caller still works
+    //
+    // Pre-fix this list was `client.static_ip || client.virtual_address`
+    // — `static_ip` is NOT what the gateway returns, so every client's
+    // IP came back empty, the usedIPs set stayed at just `.1` (server),
+    // and the next-free loop suggested `.2` every time, then the create
+    // endpoint returned 409 Conflict if `.2` was already allocated.
+    // User-reported in Issue #7 as the residual bug after v0.8.1.161
+    // added the GET endpoint.
     try {
       const clients = await apiRequest(`/api/v1/openvpn/interfaces/${interfaceId}/clients`)
       if (clients) {
         const clientList = Array.isArray(clients) ? clients : (clients?.clients || [])
         clientList.forEach((client: any) => {
-          const ip = client.static_ip || client.virtual_address || ''
+          const ip = client.assigned_ip || client.virtual_address || client.static_ip || ''
           const m = ip.match(new RegExp(`^${networkPrefix.replace(/\./g, '\\.')}\\.(\\d+)`))
           if (m) usedIPs.add(parseInt(m[1]))
         })
