@@ -4,7 +4,19 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.164 (2026-05-03) -- Current Release
+## v0.8.1.165 (2026-05-03) -- Current Release
+
+### Allowed-IPs Generator Modal — Document-Level Capture-Phase Click Isolation (Issues #5 & #7C)
+
+Three previous attempts (v0.8.1.161 `@click.stop`, v0.8.1.162 `@pointerdown.stop @mousedown.stop`, v0.8.1.163 Teleport+DialogOverlay) all failed because they targeted the wrong layer. The architectural truth: HeadlessUI v1.7's nested-Dialog stack only activates when the inner Dialog is rendered as a CHILD in Vue's COMPONENT TREE of the outer Dialog. `AllowedIpsGeneratorModal` is rendered as a SIBLING of the parent template-modal in 9 different parents — `inject(DialogContext)` returns null for the inner, the stack never registers, and the outer's outside-click (a document-level listener) fires on every click that isn't physically inside the outer's panel. Per-element `.stop` modifiers run in bubble phase, AFTER HeadlessUI's document-level listener at capture phase already received the event.
+
+Final fix: the inner modal installs its own `pointerdown / mousedown / click` listeners at `document` level **with `capture: true`** when the modal opens. These fire BEFORE HeadlessUI's listener. If the click target is inside our `DialogPanel` (verified via `panel.contains(e.target)` after drilling into the HeadlessUI panel component's `.$el` or `.el`), call `e.stopImmediatePropagation()` to halt all subsequent listeners in the current phase — including HeadlessUI's outer-Dialog outside-click. Listener installed in a `watch(props.open)` and removed in `onUnmounted` for safety against route-change unmounts. The Teleport+DialogOverlay attempts from v0.8.1.163 are reverted; they didn't help and added complexity.
+
+This isolates the inner modal at the document level instead of relying on per-element propagation modifiers — the right scope for the bug. Same fix automatically benefits all 9 parent components that use `AllowedIpsGeneratorModal`.
+
+---
+
+## v0.8.1.164 (2026-05-03)
 
 ### IPSec Delete: Agent Required `child_name`, Gateway Sent `connection_id` (Issues #4 & #6)
 

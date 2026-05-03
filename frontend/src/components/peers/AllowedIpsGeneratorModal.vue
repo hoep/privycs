@@ -1,21 +1,6 @@
 <template>
-  <!-- Teleport the inner-modal tree to body. v0.8.1.161+162 attempts
-       at @click.stop / @pointerdown.stop on the buttons did not stop
-       the parent template-Dialog from closing because the inner
-       Dialog rendered as a sibling of the outer's DialogPanel in the
-       DOM tree (as="div" inline render). HeadlessUI's outside-click
-       detection on the OUTER Dialog evaluated containment via
-       outerPanel.contains(clickTarget) — for a button rendered in an
-       inner sibling tree that returns false, so the outer's @close
-       fired. Teleporting the entire inner Dialog markup to body level
-       moves it out of the outer's render context entirely; the OUTER
-       Dialog's containment check then never sees the inner panel and
-       can't misclassify clicks on it as outside-clicks. Plus DialogOverlay
-       is now used (instead of a plain <div>) so HeadlessUI knows
-       which element is the overlay vs. the panel. -->
-  <Teleport to="body">
   <TransitionRoot as="template" :show="open">
-    <Dialog class="relative z-[60]" @close="handleClose">
+    <Dialog as="div" class="relative z-[60]" @close="handleClose">
       <TransitionChild
         as="template"
         enter="ease-out duration-300"
@@ -25,7 +10,7 @@
         leave-from="opacity-100"
         leave-to="opacity-0"
       >
-        <DialogOverlay class="fixed inset-0 bg-overlay transition-opacity" />
+        <div class="fixed inset-0 bg-overlay transition-opacity" />
       </TransitionChild>
 
       <div class="fixed inset-0 z-10 overflow-y-auto">
@@ -39,7 +24,10 @@
             leave-from="opacity-100 translate-y-0 sm:scale-100"
             leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
           >
-            <DialogPanel class="modal relative transform px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6">
+            <DialogPanel
+              ref="dialogPanelRef"
+              class="modal relative transform px-4 pb-4 pt-5 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl sm:p-6"
+            >
               <div>
                 <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-500/10">
                   <CalculatorIcon class="h-6 w-6 text-primary-600" aria-hidden="true" />
@@ -384,12 +372,11 @@
       </div>
     </Dialog>
   </TransitionRoot>
-  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
-import { Dialog, DialogPanel, DialogOverlay, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { ExclamationCircleIcon, CheckCircleIcon, PlusIcon, ArrowDownTrayIcon, ClipboardDocumentIcon, GlobeAltIcon } from '@heroicons/vue/24/outline'
 import { apiRequest } from '@/config/api'
 import { CalculatorIcon } from '@heroicons/vue/24/solid'
@@ -463,6 +450,67 @@ const toggleDefinedNetwork = (net: {network_cidr: string}) => {
     }
   }
 }
+
+// === Outer-Dialog isolation ===
+// Why this exists: HeadlessUI v1.7's nested-Dialog stack only activates
+// when the inner Dialog is rendered as a CHILD (in Vue's component tree)
+// of the outer Dialog. AllowedIpsGeneratorModal is rendered as a SIBLING
+// of the parent template-modal in 9 different parents — so HeadlessUI's
+// inject(DialogContext) returns null for the inner, the stack never
+// registers, and the outer's outside-click (a document-level listener)
+// fires on every click that isn't physically inside the outer's panel.
+// Clicks on inner-modal content (defined-network buttons etc.) trigger
+// the outer's @close → both modals close. v0.8.1.161 (@click.stop) and
+// v0.8.1.162 (@pointerdown.stop @mousedown.stop) failed because the
+// outer's listener is at document level (capture phase) — Vue's
+// per-element .stop runs too late in the bubble phase.
+//
+// Fix: install our OWN document-level listener at capture phase that
+// fires BEFORE HeadlessUI's listener. If the click target is inside our
+// DialogPanel, call stopImmediatePropagation() to prevent any other
+// listener (including HeadlessUI's) from running. This isolates the
+// inner modal at the document level instead of relying on per-element
+// modifiers — the right scope for the bug.
+const dialogPanelRef = ref<any>(null)
+const captureClicksOutsideDialog = (e: PointerEvent | MouseEvent) => {
+  // HeadlessUI's <DialogPanel> exposes its underlying DOM element via
+  // .el (component-level expose). When passed a Vue template ref, the
+  // ref captures the COMPONENT INSTANCE, not the raw HTMLElement —
+  // so we drill into .$el / .el to get the actual DOM node before
+  // calling .contains() on it.
+  const panel: HTMLElement | null = dialogPanelRef.value?.$el || dialogPanelRef.value?.el || null
+  if (!panel) return
+  if (e.target instanceof Node && panel.contains(e.target)) {
+    // Click is inside our modal — stop the outer Dialog's outside-click
+    // listener from receiving it. .stopImmediatePropagation() is the key:
+    // .stopPropagation() only blocks bubble-phase, but document listeners
+    // can be at either phase, and stopImmediatePropagation halts everything
+    // in the current phase.
+    e.stopImmediatePropagation()
+  }
+}
+
+watch(() => props.open, (isOpen) => {
+  // Add the listener when our modal opens, remove when it closes.
+  // Capture phase + true so we fire before HeadlessUI's bubble-phase listener.
+  if (isOpen) {
+    document.addEventListener('pointerdown', captureClicksOutsideDialog, true)
+    document.addEventListener('mousedown', captureClicksOutsideDialog, true)
+    document.addEventListener('click', captureClicksOutsideDialog, true)
+  } else {
+    document.removeEventListener('pointerdown', captureClicksOutsideDialog, true)
+    document.removeEventListener('mousedown', captureClicksOutsideDialog, true)
+    document.removeEventListener('click', captureClicksOutsideDialog, true)
+  }
+})
+
+// Belt-and-suspenders: ensure listener is removed if the component
+// unmounts while open (e.g., Vue route change while modal visible).
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', captureClicksOutsideDialog, true)
+  document.removeEventListener('mousedown', captureClicksOutsideDialog, true)
+  document.removeEventListener('click', captureClicksOutsideDialog, true)
+})
 
 // Watch for modal open to initialize values
 watch(() => props.open, (isOpen) => {
