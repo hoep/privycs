@@ -4,7 +4,19 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.163 (2026-05-03) -- Current Release
+## v0.8.1.164 (2026-05-03) -- Current Release
+
+### IPSec Delete: Agent Required `child_name`, Gateway Sent `connection_id` (Issues #4 & #6)
+
+`v0.8.1.163` filled in the missing `case "ipsec":` in `HandleDeleteUnifiedConnection` and dispatched `ipsec_remove_connection` to the agent. Backend then returned 500 with `agent error: interface_name and child_name are required`. The agent's handler at `cmd/agent/ipsec_commands.go:901` reads `args["child_name"]` (the swanctl child SA identifier — what the DB stores as `connection_name`); the gateway's `cmdData` was sending `connection_id` + `interface_id` which the agent ignored.
+
+Aligned the cmdData payload to send `interface_name + child_name` (mapping `child_name` from `conn.ConnectionName`). Plus added the missing DB-row delete after agent SA-teardown — the IPSec agent path only tears down the SA; the gateway side is responsible for the `ipsec_connections` table cleanup, which neither single-delete nor bulk-delete was doing previously. Without this, the just-deleted IPSec connection re-appeared on the next list fetch (because the unified view query reads from `ipsec_connections` directly).
+
+Both `HandleDeleteUnifiedConnection` (single) and `HandleBulkDeleteUnifiedConnections` (bulk) had the same wrong cmdData shape — fixed in both.
+
+---
+
+## v0.8.1.163 (2026-05-03)
 
 ### IPSec Delete via Unified View — Backend Was Missing the IPSec Case (Issues #4 & #6)
 
