@@ -478,9 +478,49 @@ Add a compliance check rule to an existing posture policy.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `check_type` | string | Type of check, e.g. `firewall_enabled`, `os_version`, `disk_encrypted` |
-| `operator` | string | Comparison operator, e.g. `equals`, `greater_than`, `contains` |
-| `expected_value` | string | Expected value for the check |
+| `check_type` | string | Identifier of the probe to evaluate. See the table below for accepted values. |
+| `operator` | string | Comparison operator: `equals`, `not_equals`, `gte`, `lte`, `contains`, `regex` |
+| `expected_value` | string | Value the probe result is compared against |
+
+### Supported `check_type` values
+
+The Postgres `posture_policy_rules.check_type` constraint accepts the
+following identifiers. Sending any other value returns a 400 with a
+constraint-violation error.
+
+**Baseline checks**
+
+`firewall_enabled`, `disk_encryption`, `antivirus_active`,
+`crowdsec_enabled`, `ssh_bouncer_active`, `suricata_enabled`,
+`wireguard_installed`, `openvpn_installed`, `strongswan_installed`,
+`auto_updates_enabled`, `os_version`, `os_name`, `kernel_version`,
+`client_version`.
+
+**Patch compliance & hardening (extended catalogue)**
+
+`security_updates_pending` (int), `reboot_required` (bool),
+`mac_mode` (str: `enforcing` / `complain` / `disabled` /
+`not_installed`), `auditd_enabled` (bool), `time_synced` (bool),
+`disk_free_percent_root` (int), `ip_forwarding_enabled` (bool),
+`days_since_last_update` (int), `ssh_root_login_disabled` (bool),
+`crowdsec_decision_count` (int).
+
+The extended probes use a tri-state result: an authoritative `true`
+or `false` value, or "could not determine". The latter is reported
+as a skipped rule instead of a violation, so policies don't false-fire
+on systems where a probe can't run (e.g. `getenforce` not installed,
+unsupported distro, or a tool that hasn't been deployed yet). For full
+semantics of every check see the [Device Posture & Flows](compliance.md)
+guide.
+
+**`antivirus_active` semantics**
+
+The antivirus probe matches signature-based AV / EDR daemons only —
+ClamAV plus the standard enterprise list (Microsoft Defender for
+Endpoint, CrowdStrike Falcon, Sophos, ESET, Kaspersky, Bitdefender,
+Trend Micro Deep Security, SentinelOne). Behavioural IDS/IPS tools
+(CrowdSec, Suricata) deliberately fall outside the probe — they have
+their own dedicated `crowdsec_enabled` and `suricata_enabled` checks.
 
 ```bash
 curl -X POST "YOUR_API_URL/api/v1/posture/policies/1/rules" \

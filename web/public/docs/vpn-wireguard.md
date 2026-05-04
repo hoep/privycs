@@ -129,7 +129,7 @@ Click **Add Peer** > **Add Simple**. This is the fastest way to add a client.
 | **Assigned User** | Link peer to a user account | No | For access control and tracking |
 | **Access Duration** | Time-limited access | No | Options: Permanent, 1h, 4h, 8h, 24h, 7d, 30d. Peer expires after duration |
 | **Public Key** | WireGuard public key | Yes | Click "Generate Key Pair" to create one, or paste an existing key |
-| **Preshared Key** | Additional symmetric encryption | No | Click "Generate" for post-quantum security enhancement |
+| **Preshared Key (PQ-Safe)** | Post-quantum-resistant tunnel protection | Auto | Generated automatically when the modal opens; toggle off only for compatibility with legacy clients that cannot honour the PSK |
 | **Peer IP (IPv4)** | Client's tunnel IP | Yes | Auto-suggested as next available IP from the interface subnet |
 | **Peer IP (IPv6)** | Client's IPv6 tunnel IP | No | Auto-suggested if interface has IPv6 |
 | **Tunnel Type** | Full or Split tunnel | No | Only shown for overlay_clients interfaces. Full = all traffic through VPN. Split = only specific networks |
@@ -152,6 +152,60 @@ Additional fields beyond Simple mode:
 ### Add from Template
 
 Click **Add Peer** > **Add from Template** to start with a saved configuration. Templates pre-fill allowed IPs, tunnel type, keepalive, and other settings. You can override any field before creating.
+
+---
+
+## Post-Quantum Safe Peers (Default)
+
+Privycs creates every WireGuard peer with a 256-bit preshared key (PSK) by
+default. The PSK is mixed into the Noise IKpsk2 handshake alongside the
+existing X25519 elliptic-curve exchange, so the session stays confidential
+as long as **either** input remains unbroken — a property that is not
+affected by Shor's algorithm against the classical curve. This is the
+recommended Harvest-Now-Decrypt-Later defence for traffic that may need
+to remain confidential into the post-quantum era.
+
+### What you see in the UI
+
+All three peer-create modals expose the PSK in slightly different ways:
+
+- **Add Simple** and **Add Manually** show a prominent **PQ-Safe**
+  panel with a toggle. The protected state shows a green shield and
+  success styling; turning the toggle off switches the panel to an
+  amber warning explaining the consequence. Default is **on**, with
+  a fresh PSK generated when the modal opens.
+- **Add from Template** shows a compact **PQ-Safe status indicator**.
+  For regular peers it confirms that the backend will auto-generate a
+  PSK on creation. For VPN-provider imports it parses the imported
+  config: if the file already carries a `PresharedKey =` line, the
+  status reads "PSK present"; if the provider's config omits one, a
+  one-click **Generate** button appears so the imported peer still
+  ships PQ-Safe.
+
+PSK generation is dispatched in the background as soon as the modal
+opens, so the field populates within roughly 25 ms regardless of how
+slow other initialisation work happens to be (template loading, next-
+available-IP suggestion, etc.).
+
+### When to turn it off
+
+The toggle exists only for compatibility — most modern WireGuard clients
+honour PSKs, but a small minority of pre-1.0 implementations or vendor
+forks may not. If you need to inter-operate with such a client, switch
+the toggle off, but be aware that the peer becomes harvestable: an
+attacker recording the session today can decrypt it once a sufficiently
+large quantum computer becomes available.
+
+If you turn it off in error, edit the peer and re-generate the PSK; both
+sides will reconnect on the next handshake.
+
+### Existing peers created before v0.8.1.159
+
+Peers that pre-date the default-on behaviour may have been created
+without a PSK. Open the peer in the edit dialog to see the current
+state. The PSK can be added retroactively by re-creating the peer
+config (export & re-import on the client) — the public/private keypair
+stays the same, only the symmetric PSK changes.
 
 ---
 

@@ -55,12 +55,15 @@ At the top of the Device Posture tab, three stat cards show:
 
 ### Check Types
 
+#### Baseline Checks
+
 | Check Type | What it verifies | Typical Expected Value |
 |-----------|-----------------|----------------------|
 | `firewall_enabled` | Host firewall is active (iptables rules exist) | `true` |
 | `disk_encryption` | Full disk encryption is enabled | `true` |
-| `antivirus_active` | Antivirus service is running (ClamAV, CrowdSec) | `true` |
-| `crowdsec_enabled` | CrowdSec is installed and running | `true` |
+| `antivirus_active` | A signature-based antivirus or EDR daemon is running | `true` |
+| `crowdsec_enabled` | CrowdSec daemon is installed and running | `true` |
+| `ssh_bouncer_active` | Full CrowdSec SSH protection chain wired up end-to-end | `true` |
 | `suricata_enabled` | Suricata is installed and running | `true` |
 | `wireguard_installed` | WireGuard tools are installed | `true` |
 | `openvpn_installed` | OpenVPN is installed | `true` |
@@ -70,6 +73,68 @@ At the top of the Device Posture tab, three stat cards show:
 | `os_name` | Operating system name | `Ubuntu` (with `equals`) |
 | `kernel_version` | Linux kernel version | `5.15` (with `gte` operator) |
 | `client_version` | Privycs agent version | `0.7.6` (with `gte` operator) |
+
+#### Patch Compliance & Hardening (extended catalogue)
+
+These checks were added to give administrators finer control over patch
+discipline, mandatory access control, time discipline, disk pressure and
+SSH hardening. None of them are auto-enabled — the rule constraint accepts
+the new types but no policy is created for you. Define policies that
+reference them when you want them enforced.
+
+| Check Type | What it verifies | Typical Expected Value |
+|-----------|-----------------|----------------------|
+| `security_updates_pending` | Count of security package updates available (apt / dnf / zypper / apk) | `0` (with `lte`) |
+| `reboot_required` | `/var/run/reboot-required` on Debian, `needs-restarting` on RHEL, `zypper ps` on SUSE | `false` |
+| `mac_mode` | SELinux `getenforce` result, with AppArmor fallback | `enforcing` (with `equals`) |
+| `auditd_enabled` | `auditd` service is active | `true` |
+| `time_synced` | NTP synchronisation status (`timedatectl` with `chronyc` fallback) | `true` |
+| `disk_free_percent_root` | Free space on root filesystem | `15` (with `gte` operator) |
+| `ip_forwarding_enabled` | `net.ipv4.ip_forward` sysctl | `true` for gateways, `false` for endpoints |
+| `days_since_last_update` | Days since last successful package cache refresh | `7` (with `lte`) |
+| `ssh_root_login_disabled` | `sshd_config` disallows root password login | `true` |
+| `crowdsec_decision_count` | Number of currently active CrowdSec decisions (blocked IPs) | `0` (with `equals` — alert when triggered) |
+
+All extended probes follow a tri-state discipline: they distinguish
+"authoritatively false" from "could not determine". Missing data, an
+unsupported distribution, or a probe that can't run (e.g. `getenforce`
+not installed) produce a skipped rule rather than a false violation.
+
+#### What `antivirus_active` actually checks
+
+The probe was tightened to count only signature-based AV / EDR daemons
+and excludes behavioural IDS/IPS tools (CrowdSec and Suricata have their
+own dedicated check types). The following daemons are recognised:
+
+- ClamAV (`clamav-daemon` / `clamd`)
+- Microsoft Defender for Endpoint (`mdatp`)
+- CrowdStrike Falcon (`falcon-sensor`)
+- Sophos (`sav-protect`, `sophos-spl-update`)
+- ESET (`esets_daemon`)
+- Kaspersky Endpoint Security (`kesl`)
+- Bitdefender (`bdsec`)
+- Trend Micro Deep Security (`ds_agent`)
+- SentinelOne (`s1agent`)
+
+If you previously had `antivirus_active=true` solely because CrowdSec was
+installed, switch the rule to `crowdsec_enabled=true` to avoid a false
+positive on agents that have no signature-based AV.
+
+#### `ssh_bouncer_active` — what end-to-end means
+
+`crowdsec_enabled` only confirms the CrowdSec daemon is alive. That
+state is compatible with a half-broken SSH protection chain where the
+bouncer service is down or the SSH parser is missing — the daemon runs
+but no SSH scenarios fire. `ssh_bouncer_active` returns `true` only
+when all three components are in place:
+
+1. The `crowdsec-firewall-bouncer` (or `cs-firewall-bouncer`) service is active.
+2. The `sshd` collection is installed (`/etc/crowdsec/collections/sshd.yaml`).
+3. The `sshd-logs` parser is enabled (`/etc/crowdsec/parsers/s01-parse/sshd-logs.yaml`).
+
+Use this check when SSH brute-force protection is the actual goal; use
+`crowdsec_enabled` alone only when a CrowdSec daemon's *presence* is
+sufficient (e.g. for inventory purposes).
 
 ### Operators Explained
 
@@ -239,3 +304,40 @@ This policy blocks VPN traffic from sites that don't have both CrowdSec and Suri
 | kernel_version | gte | 5.15 |
 
 This policy quarantines sites running outdated Ubuntu versions or kernels.
+
+### Example 4: Patch Discipline & Hardening
+
+**Policy**: "Patch & Hardening"
+**Action**: Warn
+**Priority**: 20
+
+| Check Type | Operator | Value |
+|-----------|----------|-------|
+| security_updates_pending | lte | 0 |
+| reboot_required | equals | false |
+| time_synced | equals | true |
+| mac_mode | equals | enforcing |
+| ssh_root_login_disabled | equals | true |
+| disk_free_percent_root | gte | 15 |
+
+A practical baseline that surfaces unattended-upgrade gaps, kernels that
+are installed but not active, clock skew, missing mandatory access
+control, weak SSH config, and disk pressure — all without blocking
+traffic. Pair it with a higher-priority `Block` policy for the most
+critical of these once you trust the data.
+
+### Example 5: SSH Brute-Force Protection Required
+
+**Policy**: "SSH Hardened"
+**Action**: Block
+**Priority**: 60
+
+| Check Type | Operator | Value |
+|-----------|----------|-------|
+| ssh_bouncer_active | equals | true |
+| ssh_root_login_disabled | equals | true |
+
+Blocks VPN traffic from sites where the CrowdSec SSH protection chain
+isn't fully wired up *and* where root password login is still allowed.
+`ssh_bouncer_active` is stricter than `crowdsec_enabled` — see the
+explanation above.
