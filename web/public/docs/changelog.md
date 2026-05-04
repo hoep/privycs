@@ -4,7 +4,147 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.159 (2026-04-23) -- Current Release
+## v0.8.1.172 (2026-05-04) -- Current Release
+
+### Audit Log User Column Layout
+
+The audit log table grew past its column header when an event row
+carried a long email address, pushing the layout sideways. The User
+cell is now hard-capped at a fixed width and shows a smart
+abbreviation in the form `localpart...@domain` for emails (the
+domain stays intact, only the local part is shortened). Non-email
+identifiers fall back to a length cap with a trailing ellipsis. The
+full original value is preserved in a hover tooltip on the cell so
+nothing is lost.
+
+### Per-Peer Lookup Endpoint
+
+Editing a single exit point in the unified VPN view used to fetch
+the entire peer list to find one row. The gateway now exposes a
+`GET /api/v1/peers/{id}` endpoint that returns one peer with the
+same field shape as the list endpoint, and the unified view uses it
+to skip the O(N) scan on every edit click. No behaviour change for
+end users; the saving is a single round-trip per edit.
+
+### Unified View IPSec Edit Hand-Off
+
+The IPSec branch of the unified exit-point click handler used to
+log a console warning and do nothing. It now navigates to the IPSec
+clients page with a deep-link query parameter that scrolls the
+matching row into view and rings it for four seconds so the user
+can confirm which connection they landed on. Mirrors the
+established WireGuard interface deep-link pattern. IPSec connections
+keep their own dedicated page because the field shape, API surface
+and life-cycle differ enough that a unified edit modal would be a
+copy that drifts.
+
+### Status Pill in Shared Peer Edit Modal
+
+Restored the quick-glance pill the previous minimal unified modal
+exposed at the top of the dialog: a single row showing
+Connected/Disconnected with a country flag chip on the right when
+the peer's geolocation is known. Renders only when those fields are
+populated, so editors opened from contexts that don't compute the
+country show no empty chip.
+
+---
+
+## v0.8.1.171 (2026-05-04)
+
+### Unified Exit-Point Edit Dialog Uses the Shared Modal
+
+The exit-point edit dialog under the unified VPN view was a
+stripped-down inline copy of the protocol-specific peer edit
+dialog. The two surfaces drifted: the unified row showed a DNS
+badge based on the dns_only flag, but the unified edit dialog
+never copied that flag into its form, so the toggle was always off
+when the dialog opened. Saving from the unified dialog would then
+silently flip the flag back to false on the next save.
+
+The unified view now opens the same WireGuard peer edit modal as
+the protocol-specific page, fetching the full peer record so the
+shared modal sees every field it needs (peer type, user assignment,
+allowed IPs, peer/server networks, persistent keepalive, interface
+role, dns_only, and the rest). Both surfaces now stay in lockstep
+with the row badge and expose a dedicated DNS Only toggle. Net
+code shrink because the inline duplicate is gone.
+
+---
+
+## v0.8.1.170 (2026-05-03)
+
+### Nested Modal Close Cascade Fixed Across All Affected Modals
+
+A long-running issue where a nested action modal (allowed-IPs
+generator on WireGuard peer modals, push-routes calculator on
+OpenVPN client modals) would close the parent dialog when the user
+clicked Apply or Cancel inside the child has been resolved
+structurally. The bug was that the nested modal was rendered as a
+sibling of the parent dialog rather than a child of its panel, so
+the parent's outside-click detection saw clicks inside the child as
+"outside" and dismissed both. The fix is moving the nested modal
+inside its parent's dialog panel so the DOM containment check
+returns the right answer.
+
+The structural fix has now been applied across all seven affected
+parents -- WireGuard peer add (Simple, Extended, Add-from-Template,
+Simple-Template), OpenVPN client add (Extended, Template) and the
+peer/client edit dialogs. Earlier patches in the v0.8.1.162 through
+v0.8.1.165 range tried defensive workarounds (event modifiers,
+document-level capture-phase listeners, Teleport wrappers) that
+never reached the root cause; those defensive paths have been
+removed.
+
+### WireGuard Peer Private Key No Longer Silently Dropped
+
+Peers created through the Add-from-Template flow on the unified
+view received an empty private key in the database, which broke
+config download and config display ("Private Key Not Stored"
+message). The frontend was sending the field under the wrong key
+name -- the backend expects `private_key` (plaintext, encrypted on
+the server before storage) and the frontend was sending it under
+`private_key_encrypted`. Go's JSON decoder silently drops unknown
+fields, so the request looked successful but the column stayed
+empty. Three peer-create modals were affected; all are now using
+the correct field name. Existing peers created during the broken
+window can be repaired via the Import Private Key flow or recreated.
+
+### Gateway CPU Display Race Window Cached
+
+Concurrent metric collectors could each take a fresh `/proc/stat`
+sample within milliseconds of each other and end up dividing busy
+ticks by a tiny delta window, producing inflated CPU percentages on
+the dashboard even when the actual system load was moderate. The
+gateway now serves a cached CPU percentage to any caller that asks
+within one second of the last sample, eliminating the race window.
+Note that on a genuinely overloaded gateway VM the percentage will
+still be high; the cache only fixes the artificial inflation, not
+real load.
+
+---
+
+## v0.8.1.161 (2026-05-03)
+
+### IPSec Connection Delete and OpenVPN Template Stability
+
+Several issues with IPSec connection deletion in the unified view
+have been resolved. The unified delete handler missed a case branch
+for the `ipsec` protocol, the agent's terminate-connection routine
+treated "no matching SAs" responses from swanctl as fatal errors
+when they actually mean the SA is already gone, and the frontend
+used a native `confirm()` dialog that didn't match the rest of the
+app. All three are fixed: protocol routing in the unified delete,
+soft-success handling on already-terminated SAs, and a themed
+confirmation dialog.
+
+The Add-from-Template flow for OpenVPN clients now correctly
+populates routing fields, save toasts no longer fire twice, and
+nested action modals (push-routes calculator) close cleanly without
+dismissing the parent.
+
+---
+
+## v0.8.1.159 (2026-04-23)
 
 ### Post-Quantum Safe WireGuard Peers by Default
 
