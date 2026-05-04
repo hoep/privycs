@@ -1,6 +1,15 @@
 // Blog posts for Privycs landing page
 export const blogPosts = [
   {
+    slug: 'post-quantum-crypto-vpn',
+    title: 'Post-Quantum Safety in a VPN: What It Actually Means, and How Privycs Gets There Today',
+    date: '2026-05-04',
+    category: 'Security',
+    readTime: '22 min',
+    excerpt: 'Shor\'s algorithm broke classical key agreement in 1994 — what changed is the engineering timeline. With NIST\'s 2024 PQC standards (FIPS 203/204/205) now published and Harvest-Now-Decrypt-Later collection an active threat, every VPN deployment carrying long-lived secrets needs a defensible answer. This article walks through the threat model, the two architectural patterns for PQ-safe tunnels (hybrid PQ-KEM, symmetric PSK mixing), and shows precisely how Privycs achieves PQ safety today across WireGuard, IPSec, and OpenVPN — with citations to every primary source.',
+    image: '/privycs-2.png',
+  },
+  {
     slug: 'split-tunnel',
     title: 'Some Traffic Deserves to Skip the Tunnel: Per-Pool Split Tunnel in the Privycs Clients',
     date: '2026-04-29',
