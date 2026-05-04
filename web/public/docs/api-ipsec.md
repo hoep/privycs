@@ -73,6 +73,7 @@ Creates a new IPSec/IKEv2 interface on the specified agent.
 | `auth_method` | string | Auth method: `pubkey`, `psk`, `eap`, `eap-tls`, `eap-mschapv2` |
 | `ike_proposals` | string[] | IKE proposals (e.g. `["aes256-sha256-modp2048"]`) |
 | `esp_proposals` | string[] | ESP proposals (e.g. `["aes256gcm16"]`) |
+| `pq_safe` | bool | Optional. When `true`, the gateway generates a 256-bit RFC 8784 PPK and configures `ppk_required = yes` on every IKE_AUTH for this interface. Defaults to `false`. Compatible only with strongSwan ≥ 5.9.6 on both ends — iOS NEVPN and Windows IKEv2 do not support PPK and will fail to connect to a PQ-Safe interface. See the [IPSec Guide](vpn-ipsec.md#post-quantum-safe-connections-rfc-8784-ppk) for details. |
 
 ```bash
 curl -s -X POST "YOUR_API_URL/api/v1/ipsec/interfaces" \
@@ -87,6 +88,25 @@ curl -s -X POST "YOUR_API_URL/api/v1/ipsec/interfaces" \
     "esp_proposals": ["aes256gcm16"]
   }'
 ```
+
+For a PQ-Safe strongSwan-to-strongSwan interface, set `pq_safe: true`:
+
+```bash
+curl -s -X POST "YOUR_API_URL/api/v1/ipsec/interfaces" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "agent_id": "YOUR_AGENT_ID",
+    "interface_name": "ipsec-s2s",
+    "interface_type": "site-to-site",
+    "auth_method": "pubkey",
+    "ike_proposals": ["aes256gcm16-sha384-ecp384"],
+    "esp_proposals": ["aes256gcm16-sha384"],
+    "pq_safe": true
+  }'
+```
+
+The response includes `pq_safe`, `ppk_id` (public identifier sent in PPK_IDENTITY notify), and **never** the cleartext PPK secret. The encrypted secret is internal to the gateway and is decrypted server-side only at swanctl push time.
 
 ```php
 <?php

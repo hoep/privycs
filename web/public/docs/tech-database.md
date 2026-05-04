@@ -47,6 +47,7 @@ aggregation-pipeline
 - `openvpn_exit_pool` -- Exit pool for overlay load distribution
 
 **IPSec:**
+- `ipsec_interfaces` -- core interface row; **pq_safe** (BOOLEAN, default false), **ppk_id** (VARCHAR(64)), **ppk_secret_encrypted** (TEXT)
 - `ipsec_connections` -- id, name, local_subnets, remote_subnets, authentication, status
 - `ipsec_templates` -- Reusable connection templates
 - `ipsec_eap_users` -- EAP authentication credentials
@@ -65,6 +66,27 @@ latency, round-robin, failover) so DNS-only exits stay out of the
 overlay-routing rotation. They remain reachable for DNS routing
 policies. The same flag is exposed by the unified-view API and the
 shared peer-edit modal as a single toggle.
+
+#### `ipsec_interfaces.pq_safe` and the PPK columns
+
+The `pq_safe` BOOLEAN flag, plus `ppk_id` (public RFC 8784 PPK
+identifier) and `ppk_secret_encrypted` (AES-256-GCM-encrypted
+256-bit secret), implement post-quantum protection for IPSec on a
+per-interface basis. When `pq_safe = true`, the gateway generates
+the PPK on interface create and persists both columns; the secret
+is decrypted server-side only at swanctl push time and shipped to
+the agent over the encrypted WebSocket channel. The agent renders
+a `ppk` secret block plus `ppk_id` and `ppk_required = yes`
+attributes in `swanctl.conf`, and strongSwan mixes the PPK into
+the IKE_AUTH key derivation alongside the classical (EC)DH
+agreement. See [Post-Quantum Safe Connections (RFC 8784 PPK)](vpn-ipsec.md#post-quantum-safe-connections-rfc-8784-ppk)
+for the threat model and operational details.
+
+The encryption key for `ppk_secret_encrypted` is the gateway
+master key — the same key used for `wireguard_peers.private_key_encrypted`.
+Restoring a backup on a gateway with a different master key
+requires recreating PQ-Safe interfaces; the encrypted secrets
+cannot be decrypted with a new key.
 
 ### Timeseries Table Structure
 
@@ -241,4 +263,5 @@ All timeseries tables use composite primary keys `(time, agent_id, ...)` and sec
 | 087-106 | IPSec tables, certificates, EAP, peer networks |
 | 107-110 | Domain routing rules, templates, layer options |
 | 111-123 | DNS providers, enrollment, NAT traversal, TCP tunnels, connect enrollment |
-| 124+ | Fixes and enhancements |
+| 124-129 | Fixes, OpenVPN client uniqueness, China ecosystem domain-routing templates |
+| 130 | IPSec post-quantum safe via RFC 8784 PPK (`ipsec_interfaces.pq_safe`, `ppk_id`, `ppk_secret_encrypted`) |
