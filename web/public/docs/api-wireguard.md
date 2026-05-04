@@ -344,9 +344,12 @@ Adds a new peer to a WireGuard interface.
 |---|---|---|
 | `peer_name` | string | Display name for the peer |
 | `public_key` | string | WireGuard public key (44-character base64) |
+| `private_key` | string | Optional: peer private key (plaintext on the wire, encrypted server-side before storage). If omitted, the peer is created without one and the admin must import it later for client-config download to work. |
+| `preshared_key` | string | Optional: 256-bit base64 PSK. **Default behaviour is PQ-Safe**: if the field is omitted *and* the request comes from one of the create modals, the gateway auto-generates a fresh PSK. API consumers that want a PSK must either send one or generate one and pass it explicitly. |
 | `wg_interface_ip` | string | IP address assigned to the peer (e.g. `10.0.0.2/32`) |
 | `tunnel_type` | string | Tunnel type: `full` or `split` |
 | `persistent_keepalive` | integer | Keepalive interval in seconds (25 recommended for NAT) |
+| `dns_only` | bool | Optional: flag this peer as DNS-Only so it is excluded from overlay-routing auto-selection. Defaults to `false`. See the [Unified VPN API](api-vpn-unified.md#dns_only-field) for the cross-protocol semantics. |
 
 ```bash
 curl -s -X POST "YOUR_API_URL/api/v1/interfaces/{id}/peers" \
@@ -487,6 +490,85 @@ const response = await fetch('YOUR_API_URL/api/v1/wireguard/keypair', {
 const data = await response.json();
 // Returns: { private_key: "base64...", public_key: "base64..." }
 console.log(data);
+```
+
+---
+
+## Get Peer by ID
+
+Returns a single peer with the same field shape as the list endpoint
+(`GET /api/v1/peers`). Lets clients fetch one row without scanning the
+full list — useful when an edit dialog already knows the peer ID.
+
+**`GET /api/v1/peers/{id}`** &mdash; Requires Admin
+
+```bash
+curl -s -X GET "YOUR_API_URL/api/v1/peers/42" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```json
+{
+  "id": 42,
+  "peer_name": "laptop-alice",
+  "peer_type": "laptop",
+  "public_key": "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789+abc=",
+  "allowed_ips": ["10.0.0.2/32"],
+  "wg_interface_ip": "10.0.0.2/32",
+  "peer_networks": "",
+  "server_networks": "",
+  "endpoint": "",
+  "persistent_keepalive": 25,
+  "user_id": null,
+  "interface_id": 7,
+  "interface_name": "wg-overlay",
+  "interface_role": "overlay_clients",
+  "agent_id": "agent_a1b2c3",
+  "is_connected": true,
+  "last_handshake_time": "2026-05-04T07:54:11Z",
+  "transfer_rx": 18234121,
+  "transfer_tx": 9214083,
+  "latency_ms": 12,
+  "health_status": "healthy",
+  "expires_at": null,
+  "dns_only": false,
+  "created_at": "2026-04-22T08:14:00Z",
+  "updated_at": "2026-05-04T07:55:11Z"
+}
+```
+
+Returns `404` if the peer does not exist or `400` if the path
+parameter is not a positive integer.
+
+---
+
+## Update Peer
+
+Updates peer metadata. The endpoint never updates cryptographic keys
+(`public_key`, `preshared_key_encrypted`, private key) for security
+reasons — to rotate keys, delete and recreate the peer.
+
+**`PUT /api/v1/peers/{id}`** &mdash; Requires Admin
+
+| Field | Type | Description |
+|---|---|---|
+| `peer_name` | string | New display name. **Note**: peers of type `vpn_exit` cannot be renamed via this endpoint — use `PUT /api/v1/peers/{id}/rename` instead, which routes the rename through the agent for namespace and config-file consistency. |
+| `peer_type` | string | One of `mobile`, `laptop`, `desktop`, `server`, `router`, `iot`, `vpn_exit`, `connect_client`, `other` |
+| `allowed_ips` | array | New AllowedIPs list |
+| `peer_networks` | string | Comma-separated networks |
+| `server_networks` | string | Comma-separated networks |
+| `endpoint` | string | New endpoint host:port |
+| `persistent_keepalive` | int | New keepalive interval |
+| `user_id` | string | Assigned user ID, or null to unassign |
+| `expires_at` | RFC3339 | New expiry; must be at least 15 minutes in the future |
+| `clear_expiry` | bool | Set to true to make the peer permanent (clears `expires_at`) |
+| `dns_only` | bool | Toggle DNS-Only flag. The endpoint takes a fast path when this is the *only* field sent — useful for the unified-view edit dialog. |
+
+```bash
+curl -s -X PUT "YOUR_API_URL/api/v1/peers/42" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"dns_only": true}'
 ```
 
 ---

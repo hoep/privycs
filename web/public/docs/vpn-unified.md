@@ -115,12 +115,60 @@ Each connection shows:
 
 Navigate to **VPN** > **Unified** > **Exit Points** for all overlay exit points across WireGuard, OpenVPN, and IPSec.
 
-Shows:
-- Exit name and protocol
-- Country/location
-- Health status (healthy/unhealthy)
-- Connected clients
-- Traffic throughput
+Each row shows:
+
+- Exit name and protocol logo (WireGuard, OpenVPN, IPSec / strongSwan)
+- Country flag and city / region
+- Health status (healthy / degraded / unhealthy / offline) with a coloured dot
+- Endpoint (host:port)
+- Latency in milliseconds for connected and healthy exits
+- Optional **DNS** badge — see DNS-Only flag below
+- Edit affordance per protocol — see Edit Dialog Behaviour below
+
+### DNS-Only Flag
+
+An exit can be flagged **DNS Only** to remove it from the standard
+overlay-routing pool (geo, latency, round-robin, failover) while
+keeping it usable for DNS routing policies. When the flag is on, a
+small `DNS` badge appears next to the exit name in the row, and the
+flag is shown as a toggle inside the edit dialog.
+
+This is useful when you have an exit point that is reachable but
+should not carry general traffic — for example, a DNS-resolution
+node, a maintenance endpoint, or an exit you've explicitly retired
+from the rotation but still want to query. Toggle DNS Only on:
+
+1. From the row's edit button, **or** by clicking an exit on the geo map.
+2. Flip the **DNS Only** toggle in the modal's policy section.
+3. Save. The badge appears on the row immediately and the routing
+   engine excludes the exit from auto-selection on the next refresh.
+
+Backend support: `wireguard_peers.dns_only` and
+`openvpn_overlay_exits.dns_only` are both filtered to `false` in the
+auto-selection queries (geo, latency, round-robin, failover and
+the cross-protocol cleanup worker). IPSec exits do not currently
+expose the flag at the unified-view level — see Edit Dialog
+Behaviour below for the rationale.
+
+### Edit Dialog Behaviour
+
+Clicking the pencil icon on an exit row routes to the right edit
+surface for the protocol. The aim is feature-parity between the
+unified view and the protocol-specific page so admins don't lose
+fields when they edit from the dashboard.
+
+| Protocol | What opens | Notes |
+|---|---|---|
+| **WireGuard** | The same shared peer-edit modal used by `/vpn/wireguard/peers/exitpoints` | Full field set including peer name, type, user assignment, tunnel mode, IPs, networks, keepalive, DNS Only toggle, and a Connected/Disconnected status pill with country chip at the top of the dialog |
+| **OpenVPN** | The Add/Edit Exit modal from the OpenVPN section, opened in edit mode | Same dialog the protocol-specific page uses — no degraded copy |
+| **IPSec** | Deep-link to the IPSec clients page | The unified view navigates to `/vpn/ipsec/clients/exitpoints?highlight=<id>`. The IPSec page scrolls the row into view and rings it for four seconds so you can confirm which connection you landed on before editing |
+
+The IPSec deep-link is deliberate: IPSec connections live behind a
+different API surface, have a different field shape, and don't share
+the `dns_only` column on the unified view. Embedding a stripped-down
+IPSec edit modal in the unified view would create a duplicate that
+drifts. The deep link keeps the IPSec page as the single source of
+truth for IPSec management.
 
 ---
 

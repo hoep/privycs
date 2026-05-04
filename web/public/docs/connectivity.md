@@ -99,6 +99,9 @@ Route traffic to different VPN exits based on the destination domain. This is po
 2. The agent resolves the domain pattern to IP addresses
 3. IP-based routing rules are applied in the kernel
 4. DNS resolution refreshes every 60 seconds to handle CDN IP changes
+5. **Learned IPs** are persisted across agent restarts so an agent that
+   reboots restores its routing rules immediately, without waiting for
+   the next DNS refresh cycle to repopulate them
 
 ### Creating a Domain Routing Rule
 
@@ -111,12 +114,54 @@ Route traffic to different VPN exits based on the destination domain. This is po
 | **Action** | What to do | Route (send through VPN), Block (drop), Redirect |
 | **Enabled** | Active toggle | Disable without deleting |
 
+### Built-in Templates
+
+To save you from typing dozens of patterns by hand, the page ships
+with curated templates for popular ecosystems. Click **Add from
+Template** in the top bar of the Domain Routing page to pick one:
+
+| Template | Coverage |
+|---|---|
+| **Streaming — Global** | Netflix, Hulu, Disney+, Prime Video, HBO Max, Paramount+, Peacock |
+| **Streaming — China** | Bilibili, iQiyi, Youku, Tencent Video, Mango TV |
+| **Social & Messaging — Global** | Facebook, Instagram, X (Twitter), WhatsApp, Telegram |
+| **Social & Messaging — China** | Weibo (`*.weibo.com`, `*.weibo.cn`), Weixin / WeChat (`*.weixin.qq.com`, `*.wechat.com`), QQ |
+| **Payments — China** | Alipay (`*.alipay.com`, `*.alipayobjects.com`, `*.alipaylog.com`), UnionPay |
+| **E-Commerce — China** | Taobao (`*.taobao.com`, `*.tmall.com`, `*.alicdn.com`), JD, Pinduoduo |
+| **Banking & Finance — EU** | Common EU banking and brokerage domains |
+| **Cloud & Productivity** | Google Workspace, Microsoft 365, AWS Console, GCP Console |
+
+The China templates are particularly useful when an exit point in
+mainland China is required for app login flows that geofence on
+client IP — Alipay, WeChat, Weibo and Taobao all enforce this in at
+least some flows. Selecting the template populates the rules table
+with the domain patterns; you still pick the target interface.
+
 ### Testing Domain Routing
 
 Before deploying, you can test your rules:
+
 1. Click **Test** on the domain routing page
 2. The system resolves domains and shows which exit each would route through
 3. Results stream in real-time with pass/fail status
+
+The test view has been polished for mobile in v0.8.1.146; on small
+screens result rows stack vertically and the action buttons collapse
+into an overflow menu so the page stays usable on a phone.
+
+### IPv6 and DNS Hardening
+
+Domain routing handles IPv4 and IPv6 destinations through the same
+rule set. The IPv6 path uses `ip6tables` DNAT rules and a parallel
+set of `ip -6 rule` entries; if a domain resolves to both A and AAAA
+records, both routes are installed.
+
+The agent also installs **DNS firewall protection** alongside the
+routing rules so the gateway's resolver does not become an open
+recursive resolver on the public internet. INPUT chain rules accept
+queries from `127.0.0.0/8` and `10.0.0.0/8` and drop everything
+else. The protection is re-applied on every domain-routing sync, so
+manual iptables flushes are restored automatically.
 
 ---
 

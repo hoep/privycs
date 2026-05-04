@@ -246,6 +246,75 @@ becomes unhealthy, clients are immediately rerouted to a healthy alternative.
 
 ---
 
+## Overlay-Client Routing Cleanup Worker
+
+When a client peer is removed from the gateway database, the agent
+keeps a small set of routing artefacts on the host (a per-client
+routing rule, a per-client routing table, and any iptables MASQUERADE
+entries created when that client was active). Without explicit
+cleanup these artefacts accumulate on long-running agents — they
+never break anything, but they show up as orphan entries when an
+operator inspects `ip rule` or `ip route`.
+
+The gateway runs a cleanup worker that reconciles agent-side
+routing state against the database every five minutes. The worker
+is implemented per ADR-008 and is on by default in v0.8.1.143 and
+later.
+
+### What it does
+
+1. For every connected agent, the worker compares the routing rules
+   the agent reports against the live `wireguard_peers` and OpenVPN
+   client tables.
+2. Any routing rule or table that the agent owns but the database
+   no longer has a peer for is flagged as an orphan.
+3. The worker sends the agent a typed cleanup command for each
+   orphan. The command is name-prefix-whitelisted on the agent side:
+   only `overlay_client_*` and `xproto_client_*` artefacts are
+   actually removed. Any other rule or table — including main,
+   local, default, and IPSec-specific tables — is rejected by the
+   agent regardless of what the gateway sends.
+
+### Operational properties
+
+- **Connected-agents only.** The worker skips any agent whose
+  WebSocket channel is down at tick time, so the cleanup pace
+  follows agent availability and never targets stale state from a
+  rebooting host.
+- **IPSec artefacts are filtered out.** Orphan detection consults
+  the `ipsec_connections` table separately so the existing
+  IPSec-specific grace-period teardown remains the only path that
+  removes IPSec state.
+- **Reconnect-safe.** A peer that gets cleaned up after an
+  intentional removal can simply reconnect — its routing rebuilds
+  automatically on the next handshake. The cleanup is therefore
+  recoverable; you don't need to run any restore step if you remove
+  a peer by mistake.
+
+### Disabling the worker
+
+Set the environment variable
+`PRIVYCS_OVERLAY_CLEANUP_WORKER_ENABLED=false` on the gateway host
+and restart the gateway. The worker logs a "disabled by env var"
+line on startup; without the flag, the start-up line reads
+`Started (enforce mode, interval=5m0s, grace=10m0s)`.
+
+The kill switch is intended for one-off diagnostic windows where an
+operator wants to inspect orphan growth before letting the worker
+clear it. There is no scenario in which the worker is harmful
+during normal operation — leaving it on is the supported state.
+
+### What you'll see in logs
+
+The first reconciliation tick after a clean restart prints
+`overlay-cleanup: 0 orphans across N agents`. When the worker
+removes orphans, each removal is logged with the agent ID, the
+artefact type, and the matched name prefix. Operators inspecting
+historical state should look for the worker's enforcement count
+in the gateway log to understand churn.
+
+---
+
 ## Cloning Overlay Interfaces Across Agents
 
 You can clone an overlay_clients interface (e.g., wgShield1) from one agent to another to create a redundant shield setup on a different server.

@@ -375,12 +375,25 @@ The `method` field indicates how the deletion was performed:
 
 ### List Exit Points
 
-Returns all available VPN exit points for overlay routing.
+Returns all available VPN exit points for overlay routing across
+WireGuard, OpenVPN, and IPSec.
 
 **`GET /api/v1/vpn/exits`** &mdash; Requires Authentication
 
+**Query parameters**
+
+| Parameter | Type | Description |
+|---|---|---|
+| `protocol` | string | Filter by protocol: `wireguard`, `openvpn`, `ipsec` |
+| `interface_id` | int | Filter by direct interface |
+| `health_status` | string | Filter by health: `healthy`, `degraded`, `unhealthy`, `offline` |
+| `country_code` | string | Two-letter country code (e.g. `DE`, `US`) |
+| `search` | string | Free-text match against `exit_name`, `city`, `country_code` |
+| `page` | int | Pagination, default `1` |
+| `page_size` | int | Page size, default `20`, capped at `500` |
+
 ```bash
-curl -s -X GET "YOUR_API_URL/api/v1/vpn/exits" \
+curl -s -X GET "YOUR_API_URL/api/v1/vpn/exits?protocol=wireguard" \
   -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
@@ -388,19 +401,45 @@ curl -s -X GET "YOUR_API_URL/api/v1/vpn/exits" \
 {
   "exits": [
     {
-      "id": "exit_aa11bb",
-      "name": "Frankfurt DE",
-      "country": "DE",
-      "city": "Frankfurt",
+      "id": 42,
+      "exit_name": "fra-edge-01",
       "protocol": "wireguard",
-      "interface_id": "intf_e8f901",
-      "status": "active",
-      "current_load": 23,
-      "max_capacity": 100
+      "country_code": "DE",
+      "city": "Frankfurt",
+      "endpoint": "203.0.113.10:51820",
+      "health_status": "healthy",
+      "is_connected": true,
+      "latency_ms": 12,
+      "interface_id": 7,
+      "interface_name": "wg-overlay",
+      "agent_id": "agent_a1b2c3",
+      "dns_only": false,
+      "created_at": "2026-04-22T08:14:00Z",
+      "updated_at": "2026-05-04T07:55:11Z"
     }
-  ]
+  ],
+  "total": 1,
+  "page": 1,
+  "page_size": 20,
+  "total_pages": 1
 }
 ```
+
+#### `dns_only` field
+
+When `true`, the exit is excluded from the standard overlay-routing
+selection paths (geo, latency, round-robin, failover, and the
+cross-protocol cleanup worker) and remains available only for DNS
+routing policies. The unified view renders a small `DNS` badge on
+exit rows where `dns_only` is true. WireGuard and OpenVPN exits both
+expose the field; IPSec rows currently report `false` (the
+`unified_provider_exits` view hardcodes the value pending an IPSec
+schema decision).
+
+To flip the flag for a WireGuard exit, send
+`PUT /api/v1/peers/{id}` with `{"dns_only": true}`. For OpenVPN
+exits, see the [OpenVPN API](api-openvpn.md). The unified-view edit
+button routes to the right surface for each protocol.
 
 ---
 
