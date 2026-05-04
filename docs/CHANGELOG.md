@@ -4,7 +4,36 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.170 (2026-05-03) -- Current Release
+## v0.8.1.171 (2026-05-04) -- Current Release
+
+### Unified Exit-Point Edit Dialog — Shared Modal Across Both Views
+
+The exit-point edit dialog under `/vpn/unified/exits` was a stripped-down inline copy of the protocol-specific peer edit dialog. The two surfaces drifted: the unified row showed a `DNS` badge based on `dns_only`, but the unified edit dialog never copied `dns_only` into its form object, so the toggle was always off when the dialog opened. Saving from the unified dialog would then silently flip the flag back to `false` on the next save.
+
+Replaced the inline minimal modal in `frontend/src/views/vpn/unified/UnifiedExitPointsView.vue` with the shared `WireGuardPeerEditModal.vue` component used by `/vpn/wireguard/peers/exitpoints`. The unified view now fetches the full peer record from `GET /api/v1/peers` when the user clicks edit, so the shared modal sees the same field shape PeersView gives it (peer_type, user_id, allowed_ips, peer/server_networks, persistent_keepalive, interface_role, dns_only, etc.).
+
+**DNS Only toggle parity:**
+- Added `dns_only` field, populator and toggle UI to `WireGuardPeerEditModal.vue` (just above Persistent Keepalive); included in PUT payload.
+- Added the same toggle to the inline edit modal in `PeersView.vue` so the protocol-specific view also exposes the flag, with `peer.dns_only` populated on `openEditModal`.
+- Both surfaces now stay in lockstep with the row badge in the unified exit-point list.
+
+**Side effects:**
+- `UnifiedExitPointsView` chunk shrunk from 100.28 kB to 96.39 kB (removed inline modal markup + chained imports).
+- `UnifiedConnectionsView` chunk shrunk from 297.15 kB to 276.41 kB (collateral tree-shake).
+- Opening the unified edit dialog now incurs one extra `GET /api/v1/peers` round-trip; acceptable for current fleet sizes.
+
+**Files modified:**
+- `frontend/src/components/peers/WireGuardPeerEditModal.vue` — added `dns_only` field, toggle UI and PUT payload entry.
+- `frontend/src/views/vpn/unified/UnifiedExitPointsView.vue` — replaced inline minimal modal with shared component, fetch full peer on edit.
+- `frontend/src/views/PeersView.vue` — added DNS Only toggle (edit-mode only), wired `dns_only` through formData/populator/payload.
+
+**Known boundaries:**
+- IPSec exits in the unified view still have no edit affordance (separate design question; the `unified_provider_exits` view hardcodes `false AS dns_only` for IPSec rows).
+- Add-mode does not expose the toggle; new peers default to `dns_only=false` (DB default).
+
+---
+
+## v0.8.1.170 (2026-05-03)
 
 ### Nested Modal Close Cascade — Structural Fix Across All Parent Modals (Issues #5 & #7C)
 

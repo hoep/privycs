@@ -304,6 +304,23 @@
             <p class="mt-1 text-xs text-text-secondary">VPN provider server endpoint (hostname:port or IP:port)</p>
           </div>
 
+          <!-- DNS Only flag (overlay routing exclusion) -->
+          <!-- Visible everywhere so the unified exit-point modal and the
+               protocol-specific peer modal stay in lockstep. The toggle
+               must mirror the DNS badge rendered in exit-point lists. -->
+          <div class="flex items-start gap-3 p-3 rounded-md bg-surface-secondary">
+            <input
+              id="wg-edit-dns-only-toggle"
+              v-model="formData.dns_only"
+              type="checkbox"
+              class="mt-0.5 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
+            />
+            <div>
+              <label for="wg-edit-dns-only-toggle" class="text-sm font-medium text-text cursor-pointer">DNS Only</label>
+              <p class="text-xs text-text-tertiary">Exclude this exit from standard overlay routing (geo, latency, round-robin, failover). It will still be available for DNS routing policies.</p>
+            </div>
+          </div>
+
           <!-- Persistent Keepalive -->
           <div>
             <label class="block text-sm font-medium text-text mb-1.5">Persistent Keepalive (seconds)</label>
@@ -414,7 +431,11 @@ const formData = ref({
   endpoint: '',
   persistent_keepalive: 25,
   bypass_networks: '',
-  excluded_networks: ''
+  excluded_networks: '',
+  // dns_only flags an exit/peer as participating only in DNS routing policies,
+  // excluded from overlay routing (geo, latency, round-robin, failover).
+  // Required for parity with the row badge in UnifiedExitPointsView.
+  dns_only: false
 })
 
 // Computed: Interface role checks
@@ -548,7 +569,9 @@ watch(() => props.open, async (isOpen) => {
         allowed_ips: clientAllowedIps,
         endpoint: props.peer.endpoint || '',
         persistent_keepalive: props.peer.persistent_keepalive || 25,
-        bypass_networks: ''
+        bypass_networks: '',
+        excluded_networks: '',
+        dns_only: props.peer.dns_only === true
       }
 
       // Load bypass networks for overlay_clients
@@ -642,7 +665,8 @@ const handleSubmit = async () => {
       peer_type: formData.value.peer_type,
       user_id: formData.value.user_id || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
-      allowed_ips: allowedIps
+      allowed_ips: allowedIps,
+      dns_only: formData.value.dns_only === true
     }
 
     // Add endpoint for provider interfaces

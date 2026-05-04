@@ -1110,87 +1110,19 @@
       :is-visible="tooltipVisible"
     />
 
-    <!-- WireGuard Exit Point Edit Modal -->
-    <div v-if="showWgEditModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="wg-modal-title" role="dialog" aria-modal="true">
-      <div class="flex min-h-screen items-end justify-center px-4 pb-20 pt-4 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 bg-overlay transition-opacity" aria-hidden="true" @click="closeWgEditModal"></div>
-        <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
-        <div class="relative inline-block transform rounded-lg bg-surface px-4 pb-4 pt-5 text-left align-bottom shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg sm:p-6 sm:align-middle">
-          <div class="absolute right-0 top-0 pr-4 pt-4">
-            <button type="button" @click="closeWgEditModal" class="rounded-md bg-surface text-text-secondary hover:text-text focus:outline-none">
-              <XMarkIcon class="h-6 w-6" />
-            </button>
-          </div>
-          <div>
-            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
-              <PencilIcon class="h-6 w-6 text-primary-600" />
-            </div>
-            <div class="mt-3 text-center sm:mt-5">
-              <h3 class="text-base font-semibold leading-6 text-text" id="wg-modal-title">
-                Edit WireGuard Exit Point
-              </h3>
-              <p class="mt-2 text-sm text-text-secondary">
-                Update configuration for {{ editingWgPeer?.peer_name || 'exit point' }}
-              </p>
-            </div>
-          </div>
-
-          <form @submit.prevent="saveWgPeer" class="mt-5 sm:mt-6 space-y-4">
-            <!-- Status indicator -->
-            <div class="flex items-center gap-2 p-3 rounded-md" :class="editingWgPeer?.is_connected ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20'">
-              <span class="flex h-2 w-2 rounded-full" :class="editingWgPeer?.is_connected ? 'bg-success-500' : 'bg-error-500'"></span>
-              <span class="text-sm font-medium" :class="editingWgPeer?.is_connected ? 'text-success-700 dark:text-success-300' : 'text-error-700 dark:text-error-300'">
-                {{ editingWgPeer?.is_connected ? 'Connected' : 'Disconnected' }}
-              </span>
-              <span v-if="editingWgPeer?.country_code" class="ml-auto text-xs text-text-secondary">
-                {{ editingWgPeer.country_code }}
-              </span>
-            </div>
-
-            <!-- Read-only info -->
-            <div class="space-y-2 text-sm">
-              <div class="flex justify-between">
-                <span class="text-text-secondary">Endpoint</span>
-                <span class="font-mono text-text">{{ editingWgPeer?.endpoint || '-' }}</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-text-secondary">Allowed IPs</span>
-                <span class="font-mono text-text">{{ editingWgPeer?.allowed_ips || '-' }}</span>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-3 p-3 rounded-md bg-surface-secondary">
-              <input
-                id="dns-only-toggle"
-                v-model="wgFormData.dns_only"
-                type="checkbox"
-                class="h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
-              />
-              <div>
-                <label for="dns-only-toggle" class="text-sm font-medium text-text cursor-pointer">DNS Only</label>
-                <p class="text-xs text-text-tertiary">Exclude from standard overlay routing. Only used for DNS routing policies.</p>
-              </div>
-            </div>
-
-            <div class="mt-5 sm:mt-6 flex gap-3">
-              <button
-                type="button"
-                @click="closeWgEditModal"
-                class="flex-1 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                class="flex-1 rounded-md bg-primary-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-500"
-              >
-                Save Changes
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+    <!-- WireGuard Exit Point Edit Modal — shared with /vpn/wireguard/peers/exitpoints
+         so the unified view and the protocol-specific view present an
+         identical surface (fields, validations, payload). The peer object
+         is loaded fresh from /api/v1/peers in openWgEditModal so the modal
+         has every field it expects (peer_type, user_id, allowed_ips,
+         server/peer networks, dns_only, etc.). -->
+    <WireGuardPeerEditModal
+      :open="showWgEditModal"
+      :peer="editingWgPeer"
+      :interface-role="editingWgInterfaceRole"
+      @close="closeWgEditModal"
+      @updated="handleWgPeerUpdated"
+    />
 
     <!-- OpenVPN Exit Point Edit Modal -->
     <AddExitModal
@@ -1270,6 +1202,7 @@ import {
 import StrongSwanIcon from '@/components/icons/StrongSwanIcon.vue'
 import ProtocolLogo from '@/components/ui/ProtocolLogo.vue'
 import AddSimplePeerModal from '@/components/peers/AddSimplePeerModal.vue'
+import WireGuardPeerEditModal from '@/components/peers/WireGuardPeerEditModal.vue'
 import AddIPSecExitModal from '@/components/ipsec/AddIPSecExitModal.vue'
 import { formatDistanceToNow, parseISO, format } from 'date-fns'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
@@ -1282,15 +1215,14 @@ import * as overlayApi from '@/services/overlayApi'
 const router = useRouter()
 const { showToast } = useToast()
 
-// Edit modal state for WireGuard
+// Edit modal state for WireGuard.
+// editingWgPeer holds the FULL peer record fetched from /api/v1/peers so the
+// shared WireGuardPeerEditModal sees the same field shape PeersView gives it.
+// editingWgInterfaceRole is forwarded to the modal so role-aware sections
+// (overlay_clients vs overlay_providers vs routing) render correctly.
 const showWgEditModal = ref(false)
 const editingWgPeer = ref(null)
-const wgFormData = reactive({
-  peer_name: '',
-  endpoint: '',
-  allowed_ips: '',
-  dns_only: false
-})
+const editingWgInterfaceRole = ref('')
 
 // Edit modal state for OpenVPN
 const showOvpnEditModal = ref(false)
@@ -1660,11 +1592,14 @@ const handleExitPointClick = (item) => {
   }
 }
 
-// Open WireGuard peer edit modal
+// Open WireGuard peer edit modal.
+// We fetch the full peer record from /api/v1/peers (same source PeersView uses)
+// so the shared WireGuardPeerEditModal receives a peer object with all the
+// fields it needs: peer_type, user_id, allowed_ips, peer_networks,
+// server_networks, persistent_keepalive, interface_role, dns_only, etc.
 const openWgEditModal = async (item) => {
   try {
-
-    // Extract peer ID from various possible formats
+    // Extract numeric peer ID from various item shapes (table row, geo node, etc.)
     let peerId = item.original_id
     if (!peerId && typeof item.id === 'string') {
       const match = item.id.match(/(?:peer|wg)-(\d+)/)
@@ -1673,42 +1608,26 @@ const openWgEditModal = async (item) => {
     if (!peerId && typeof item.id === 'number') {
       peerId = item.id
     }
-
-
-    // Try to find matching exit from already loaded exits array
-    const matchingExit = exits.value.find(e =>
-      e.protocol === 'wireguard' && (e.id === peerId || e.peer_id === peerId)
-    )
-
-    if (matchingExit) {
-      editingWgPeer.value = {
-        id: matchingExit.id || matchingExit.peer_id || peerId,
-        peer_name: matchingExit.exit_name || matchingExit.peer_name || item.name || '',
-        allowed_ips: matchingExit.allowed_ips || '',
-        public_key: matchingExit.public_key || '',
-        endpoint: matchingExit.endpoint || item.endpoint || '',
-        is_connected: matchingExit.is_connected,
-        health_status: matchingExit.health_status,
-        country_code: matchingExit.country_code || item.geoData?.country_code || ''
-      }
-    } else {
-      // Fallback to geo-graph data
-      editingWgPeer.value = {
-        id: peerId,
-        peer_name: item.name || item.peer_name || '',
-        allowed_ips: item.allowed_ips || '',
-        public_key: item.public_key || '',
-        endpoint: item.endpoint || '',
-        is_connected: item.is_connected,
-        health_status: item.health_status,
-        country_code: item.geoData?.country_code || ''
-      }
+    if (!peerId) {
+      console.warn('[UnifiedExitPointsView] Could not determine peer ID for', item)
+      showToast('Failed to identify peer', 'error')
+      return
     }
 
-    wgFormData.peer_name = editingWgPeer.value.peer_name
-    wgFormData.endpoint = editingWgPeer.value.endpoint
-    wgFormData.allowed_ips = editingWgPeer.value.allowed_ips
-    wgFormData.dns_only = editingWgPeer.value.dns_only || false
+    // Fetch the full peer list and locate this peer. There is no per-peer GET
+    // endpoint, but the list endpoint returns every field the modal needs.
+    const response = await apiRequest('/api/v1/peers')
+    const peerList = Array.isArray(response) ? response : (response?.peers || [])
+    const fullPeer = peerList.find(p => p.id === peerId)
+
+    if (!fullPeer) {
+      console.warn('[UnifiedExitPointsView] Peer not found in /api/v1/peers:', peerId)
+      showToast('Peer not found', 'error')
+      return
+    }
+
+    editingWgPeer.value = fullPeer
+    editingWgInterfaceRole.value = fullPeer.interface_role || ''
     showWgEditModal.value = true
   } catch (err) {
     console.error('[UnifiedExitPointsView] Failed to open edit modal:', err)
@@ -1716,32 +1635,18 @@ const openWgEditModal = async (item) => {
   }
 }
 
-// Save WireGuard peer changes
-const saveWgPeer = async () => {
-  if (!editingWgPeer.value) return
-
-  try {
-    await apiRequest(`/api/v1/peers/${editingWgPeer.value.id}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        dns_only: wgFormData.dns_only
-      })
-    })
-
-    showToast('Exit point updated successfully', 'success')
-    showWgEditModal.value = false
-    editingWgPeer.value = null
-    fetchExitPoints()
-  } catch (err) {
-    console.error('[UnifiedExitPointsView] Failed to update peer:', err)
-    showToast('Failed to update exit point', 'error')
-  }
+// Shared modal emits 'updated' after a successful PUT and shows its own
+// success toast — we just need to refresh the exit-point list so the badge
+// (and any sorted/filtered position) reflects the new dns_only state.
+const handleWgPeerUpdated = () => {
+  fetchExitPoints()
 }
 
 // Close WireGuard edit modal
 const closeWgEditModal = () => {
   showWgEditModal.value = false
   editingWgPeer.value = null
+  editingWgInterfaceRole.value = ''
 }
 
 // Open OpenVPN exit edit modal

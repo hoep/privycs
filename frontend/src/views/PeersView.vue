@@ -2319,6 +2319,23 @@
                 <p class="mt-1 text-xs text-text-tertiary">Recommended: 25 for NAT traversal</p>
               </div>
 
+              <!-- DNS Only flag (overlay routing exclusion) -->
+              <!-- Mirrors the toggle in WireGuardPeerEditModal so both edit
+                   surfaces can flip the flag and stay in sync with the
+                   exit-point row badges. -->
+              <div v-if="modalMode === 'edit'" class="flex items-start gap-3 p-3 rounded-md bg-surface-secondary">
+                <input
+                  id="peers-edit-dns-only-toggle"
+                  v-model="formData.dns_only"
+                  type="checkbox"
+                  class="mt-0.5 h-4 w-4 rounded border-border text-primary-600 focus:ring-primary-500"
+                />
+                <div>
+                  <label for="peers-edit-dns-only-toggle" class="text-sm font-medium text-text cursor-pointer">DNS Only</label>
+                  <p class="text-xs text-text-tertiary">Exclude this exit from standard overlay routing (geo, latency, round-robin, failover). It will still be available for DNS routing policies.</p>
+                </div>
+              </div>
+
               <!-- Error Message -->
               <div v-if="formError" class="rounded-md bg-primary-50 dark:bg-primary-900/20 p-4">
                 <div class="flex">
@@ -2791,7 +2808,11 @@ const formData = ref({
   bypass_networks: '',
   routing_policy: null,
   round_robin_region: null,
-  round_robin_interval: null
+  round_robin_interval: null,
+  // dns_only mirrors the badge in /vpn/unified/exits — peers flagged here
+  // are excluded from overlay routing (geo, latency, round-robin, failover)
+  // and only used for DNS routing policies.
+  dns_only: false
 })
 
 // Peer name validation constants
@@ -3843,7 +3864,8 @@ const openAddModal = () => {
     bypass_networks: '',
     routing_policy: null,
     round_robin_region: null,
-    round_robin_interval: null
+    round_robin_interval: null,
+    dns_only: false
   }
 
   modalOpen.value = true
@@ -4326,7 +4348,8 @@ const openEditModal = async (peer: Peer) => {
     persistent_keepalive: peer.persistent_keepalive || 0,
     preshared_key: '', // Not editable through UI for security
     user_id: peer.user_id || '',
-    bypass_networks: ''
+    bypass_networks: '',
+    dns_only: peer.dns_only === true
   }
 
   // Load bypass networks for overlay_clients interfaces
@@ -4565,6 +4588,12 @@ const savePeer = async () => {
       endpoint: formData.value.endpoint?.trim() || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
       user_id: formData.value.user_id || null
+    }
+
+    // Only ship dns_only on edit — the add path doesn't expose the toggle
+    // and the backend treats absence as "no change".
+    if (modalMode.value === 'edit') {
+      peerData.dns_only = formData.value.dns_only === true
     }
 
     // Add VPN Exit Networks fields (for overlay_clients peers)
