@@ -14,7 +14,7 @@ For the threat-model background, the standards (NIST FIPS 203/204/205, RFC 8784,
 |---|---|---|
 | **WireGuard** | **Yes — on by default since v0.8.1.159** | All Privycs clients on Linux, macOS, Windows, Android. iOS pending. |
 | **IPSec / IKEv2** | Opt-in toggle per interface (since v0.8.1.173) | strongSwan-to-strongSwan only. iOS native VPN, macOS native VPN, Windows native IKEv2 cannot speak the PPK extension. |
-| **OpenVPN** | No | Roadmap: tls-crypt-v2 → OpenSSL 3.x with `oqs-provider` for hybrid PQ-KEM in TLS. |
+| **OpenVPN** | No | Roadmap: tls-crypt-v2, then OpenSSL 3.x with `oqs-provider` for hybrid PQ-KEM in TLS. |
 
 For tunnels carrying long-lived sensitive data today, **use WireGuard**. It is the only protocol on Privycs where every shipped client can negotiate PQ-Safe sessions with no operator opt-in.
 
@@ -24,7 +24,7 @@ For tunnels carrying long-lived sensitive data today, **use WireGuard**. It is t
 
 The risk being defended against is **Harvest-Now-Decrypt-Later (HNDL)**: a passive adversary records encrypted traffic today, stores it, and decrypts it years from now after a cryptographically-relevant quantum computer (CRQC) becomes available.
 
-Symmetric cryptography (AES-256, ChaCha20) survives the quantum transition with no algorithm change — Grover's algorithm halves the effective key length and AES-256 is already at the post-quantum target. The only thing a CRQC breaks in a VPN handshake is the **classical public-key key agreement** (Curve25519 ECDH for WireGuard, ECP384/ECP256/MODP2048 Diffie-Hellman for IPSec, ECDHE for OpenVPN's TLS).
+Symmetric cryptography (AES-256, ChaCha20) survives the quantum transition with no algorithm change — Grover's algorithm halves the effective key length and AES-256 is already at the post-quantum target. The only thing a CRQC breaks in a VPN handshake is the **classical public-key key agreement** (Curve25519 ECDH for WireGuard, ECP384 / ECP256 / MODP2048 Diffie-Hellman for IPSec, ECDHE for OpenVPN's TLS).
 
 **Privycs's defence** is to mix a high-entropy symmetric secret into the session-key derivation alongside the classical key agreement. The session key becomes a function of both. Quantum-breaking the classical half then reveals nothing about the symmetric half, so the session stays confidential as long as either input is intact. This is the "Pattern 2" defence in the blog article — a strictly weaker guarantee than full hybrid post-quantum KEM, but achievable today with no new cryptographic primitives in the protocol.
 
@@ -38,93 +38,71 @@ What this defence **does not** protect against:
 
 ## The Cross-Client Compatibility Matrix
 
-Read the matrix as: "for tunnel <ROW> using protocol <COLUMN>, is the session post-quantum-safe?"
+Read each cell as: "for this client running this protocol, is the session post-quantum-safe?" Status labels:
+
+- **PQ-Safe** — Pattern 2 PSK/PPK mixing active, HNDL-resistant.
+- **Classical** — no PQ defence; an HNDL adversary can decrypt later.
+- **Verify** — situational; capability is theoretically present, but the specific Privycs deployment configuration must be verified before relying on it.
+- **n/a** — the client does not support this protocol at all.
 
 ### Privycs Servers (Backend)
 
 | Component | WireGuard PSK | IPSec PPK | OpenVPN |
-|---|:---:|:---:|:---:|
-| **Privycs Gateway** | ✅ | ✅ | ❌ |
-| **Privycs Agent** | ✅ | ✅ | ❌ |
-| **Site-to-Site (gateway↔agent)** | ✅ default | ✅ if opt-in toggle on | ❌ |
-| **Site-to-Site (agent↔agent)** | ✅ default | ✅ if both ends are strongSwan and toggle on | ❌ |
+|---|---|---|---|
+| Privycs Gateway | PQ-Safe | PQ-Safe | Classical |
+| Privycs Agent | PQ-Safe | PQ-Safe | Classical |
+| Site-to-Site (gateway↔agent) | PQ-Safe (default) | PQ-Safe (toggle on) | Classical |
+| Site-to-Site (agent↔agent) | PQ-Safe (default) | PQ-Safe (both ends strongSwan + toggle on) | Classical |
 
 ### Privycs Connect (server-side daemon, headless)
 
-The Privycs Connect daemon shells out to OS-level VPN tools (`wg-quick` for WireGuard, `swanctl` for IPSec on Linux, system VPN APIs on macOS/Windows).
+The Privycs Connect daemon shells out to OS-level VPN tools (`wg-quick` for WireGuard, `swanctl` for IPSec on Linux, system VPN APIs on macOS / Windows).
 
 | Platform | WireGuard PSK | IPSec PPK | OpenVPN |
-|---|:---:|:---:|:---:|
-| **Connect on Linux** | ✅ via `wg-quick` (honours `PresharedKey =`) | ✅ via `swanctl` (honours `ppk` secret block + `ppk_id`) | ❌ |
-| **Connect on macOS** | ✅ via `wg-quick` (Homebrew wireguard-tools) | ❌ — no strongSwan, falls back to NEVPN | ❌ |
-| **Connect on Windows** | ✅ via `wg-quick` / wireguard-windows | ❌ — uses `rasdial`/`Add-VpnConnection`, Microsoft's IKEv2 stack lacks PPK | ❌ |
+|---|---|---|---|
+| Connect on Linux | PQ-Safe (`wg-quick` honours `PresharedKey =`) | PQ-Safe (`swanctl` honours `ppk` block + `ppk_id`) | Classical |
+| Connect on macOS | PQ-Safe (`wg-quick` from Homebrew) | Classical (no strongSwan, falls back to NEVPN) | Classical |
+| Connect on Windows | PQ-Safe (wireguard-windows) | Classical (uses `rasdial` / `Add-VpnConnection`, Microsoft IKEv2 lacks PPK) | Classical |
 
-### Privycs VPN Desktop App (interactive client, Wails-based)
+### Privycs VPN Desktop App (Wails-based interactive client)
 
 | Platform | WireGuard PSK | IPSec PPK | OpenVPN |
-|---|:---:|:---:|:---:|
-| **Desktop on Linux** | ✅ writes `PresharedKey =` to `.conf` | ✅ writes `ppk` directives via swanctl backend | ❌ |
-| **Desktop on macOS** | ✅ via wireguard-tools helper | ❌ — uses NEVPN stack, no PPK | ❌ |
-| **Desktop on Windows** | ✅ via wireguard-windows | ❌ — uses `rasdial`, no PPK | ❌ |
+|---|---|---|---|
+| Desktop on Linux | PQ-Safe (writes `PresharedKey =` to `.conf`) | PQ-Safe (writes `ppk` directives via swanctl backend) | Classical |
+| Desktop on macOS | PQ-Safe (wireguard-tools helper) | Classical (NEVPN stack, no PPK) | Classical |
+| Desktop on Windows | PQ-Safe (wireguard-windows) | Classical (`rasdial`, no PPK) | Classical |
 
 ### Privycs VPN Mobile
 
 | Platform | WireGuard PSK | IPSec PPK | OpenVPN |
-|---|:---:|:---:|:---:|
-| **Privycs VPN Android** | ✅ writes `PresharedKey =` to WG config | ⚠ `strongswan-android` library bundles libcharon (PPK-capable), but VpnProfile API exposure of the PPK fields needs verification — treat as *unverified* until tested in production | ❌ |
-| **Privycs VPN iOS** | ⚠ iOS client not yet shipped — when built, will use Apple's `WireGuardKit` which natively supports PSK | ❌ — Apple's `NEVPNProtocolIKEv2` does not implement RFC 8784 | ❌ |
+|---|---|---|---|
+| Privycs VPN Android | PQ-Safe (writes `PresharedKey =` to WG config) | Verify (`strongswan-android` library bundles libcharon, which is PPK-capable; the `VpnProfile` API exposure of PPK fields needs verification in production) | Classical |
+| Privycs VPN iOS | Verify (iOS client not yet shipped — when built, will use Apple's `WireGuardKit` which natively supports PSK) | Classical (Apple's `NEVPNProtocolIKEv2` does not implement RFC 8784) | Classical |
 
-### Third-Party Native VPN Clients (when used to connect to Privycs)
+### Third-Party Native VPN Clients
 
-Operators occasionally point Apple/Microsoft built-in VPN clients at a Privycs IPSec interface. These are NOT Privycs-controlled clients and inherit the OS limitations.
+Operators occasionally point Apple / Microsoft built-in VPN clients at a Privycs IPSec interface. These are not Privycs-controlled clients and inherit the OS limitations.
 
 | Client | WireGuard PSK | IPSec PPK | OpenVPN |
-|---|:---:|:---:|:---:|
-| **iOS / iPadOS native VPN (NEVPNProtocolIKEv2)** | n/a (no built-in WG) | ❌ — Apple does not implement RFC 8784 | n/a |
-| **macOS native VPN** | n/a | ❌ — same NEVPN stack as iOS | n/a |
-| **Windows native IKEv2 VPN** | n/a | ❌ — Microsoft does not implement RFC 8784 | n/a |
-| **Linux strongSwan ≥ 5.9.6 (manual)** | n/a | ✅ if `swanctl.conf` carries the PPK directives | n/a |
-| **Android strongSwan app (Play Store)** | n/a | ✅ libcharon honours PPK | n/a |
-| **WireGuard official apps (Apple/Android/Windows)** | ✅ | n/a | n/a |
-
-### Legend
-
-- ✅ = post-quantum-safe (Pattern 2 PSK/PPK mixing active)
-- ❌ = classical only — vulnerable to Harvest-Now-Decrypt-Later
-- ⚠ = situational; needs verification in your specific deployment
-- n/a = the client does not support this protocol at all
+|---|---|---|---|
+| iOS / iPadOS native VPN (NEVPNProtocolIKEv2) | n/a (no built-in WG) | Classical (Apple does not implement RFC 8784) | n/a |
+| macOS native VPN | n/a | Classical (same NEVPN stack as iOS) | n/a |
+| Windows native IKEv2 VPN | n/a | Classical (Microsoft does not implement RFC 8784) | n/a |
+| Linux strongSwan ≥ 5.9.6 (manual swanctl.conf) | n/a | PQ-Safe (when `swanctl.conf` carries the PPK directives) | n/a |
+| Android strongSwan app (Play Store) | n/a | PQ-Safe (libcharon honours PPK) | n/a |
+| WireGuard official apps (iOS / Android / Windows / macOS) | PQ-Safe | n/a | n/a |
 
 ---
 
-## Decision Tree: "How do I get a PQ-Safe tunnel for client X?"
+## Decision Tree: "Which Protocol Gives PQ-Safety for Client X?"
 
-```
-Question 1: What client is the user running?
-  ├─ Privycs VPN Desktop (Linux / macOS / Windows)
-  │   └─ Use WireGuard (PQ-Safe by default).
-  │      IPSec is PQ-Safe only on Desktop-Linux.
-  ├─ Privycs VPN Android
-  │   └─ Use WireGuard (PQ-Safe by default).
-  │      IPSec via the bundled strongSwan-android may also work,
-  │      but verify ppk_id is actually in the VpnProfile.
-  ├─ Privycs VPN iOS  (when shipped)
-  │   └─ Use WireGuard. iOS NEVPN cannot do IPSec PPK.
-  ├─ Privycs Connect daemon on a server
-  │   └─ Linux server: WireGuard or IPSec, both PQ-Safe.
-  │      macOS/Windows server: WireGuard only.
-  └─ A native OS VPN (iOS, macOS, Windows IKEv2)
-      └─ This client cannot get IPSec PQ-Safety.
-         Switch to WireGuard if the user's device supports it,
-         or accept classical-only IPSec for that connection.
+The diagram below summarises the per-client recommendation. The recurring answer is "use WireGuard" because it is the only protocol where the PQ-Safe defence reaches every shipped client without configuration.
 
-Question 2: Does the tunnel carry long-lived sensitive data?
-  ├─ Yes (years of confidentiality required)
-  │   └─ Use WireGuard. PQ-Safe by default, end-to-end across
-  │      every Privycs client. Nothing more to configure.
-  └─ No (short-lived, low-sensitivity)
-      └─ Any protocol is fine. The HNDL threat doesn't apply
-         to traffic that is uninteresting in 10 years.
+```mermaid
+pq-safety-decision-tree
 ```
+
+For the cell-level answer, see the matrix above. For the cryptographic reasoning behind the recommendation, see the [blog article](/blog/post-quantum-crypto-vpn).
 
 ---
 
@@ -138,12 +116,12 @@ What Privycs implements ourselves — the layers around the upstream cryptograph
 
 | Component | File | Responsibility |
 |---|---|---|
-| **256-bit secret generation** | `cmd/gateway/ipsec_ppk_helpers.go` | Reads `crypto/rand` for the 256-bit PPK secret + a 96-bit identifier prefix |
-| **At-rest encryption (master-key)** | `cmd/gateway/agent_key_manager.go` | AES-256-GCM with the gateway master key; same scheme used for WireGuard private keys |
-| **Distribution to agent** | `cmd/gateway/ipsec_interfaces_api.go` `HandleStartIPSecInterface` | Decrypts server-side just before the WSS push to the agent; cleartext never persisted |
-| **swanctl.conf rendering** | `cmd/agent/ipsec_config_generator.go` | Writes `ppk { id = ...; secret = 0x... }` plus `ppk_id` and `ppk_required = yes` on local/remote auth |
-| **Three IPSec UI surfaces** | `frontend/src/views/vpn/ipsec/AddIPSecInterface.vue`, `frontend/src/components/vpn/ipsec/IPSecSetupWizardModal.vue`, `frontend/src/components/vpn/ipsec/IPSecExpertModeModal.vue` | Toggle, default-off, strongSwan-only warning |
-| **Three WireGuard UI surfaces** | `frontend/src/components/peers/Add{Simple,Extended,FromTemplate}PeerModal.vue` | Toggle, default-on, auto-generates PSK |
+| 256-bit secret generation | `cmd/gateway/ipsec_ppk_helpers.go` | Reads `crypto/rand` for the 256-bit PPK secret + a 96-bit identifier prefix |
+| At-rest encryption (master-key) | `cmd/gateway/agent_key_manager.go` | AES-256-GCM with the gateway master key; same scheme used for WireGuard private keys |
+| Distribution to agent | `cmd/gateway/ipsec_interfaces_api.go` `HandleStartIPSecInterface` | Decrypts server-side just before the WSS push to the agent; cleartext never persisted |
+| swanctl.conf rendering | `cmd/agent/ipsec_config_generator.go` | Writes `ppk { id = ...; secret = 0x... }` plus `ppk_id` and `ppk_required = yes` on local / remote auth |
+| Three IPSec UI surfaces | `frontend/src/views/vpn/ipsec/AddIPSecInterface.vue`, `frontend/src/components/vpn/ipsec/IPSecSetupWizardModal.vue`, `frontend/src/components/vpn/ipsec/IPSecExpertModeModal.vue` | Toggle, default-off, strongSwan-only warning |
+| Three WireGuard UI surfaces | `frontend/src/components/peers/Add{Simple,Extended,FromTemplate}PeerModal.vue` | Toggle, default-on, auto-generates PSK |
 
 ### Upstream (Cryptographic Primitives)
 
@@ -151,46 +129,18 @@ What Privycs relies on but does not implement:
 
 | Mechanism | Upstream | Where it runs |
 |---|---|---|
-| **Noise IKpsk2 PSK mixing** (WireGuard) | [Donenfeld 2017, §5.4.4](https://www.wireguard.com/papers/wireguard.pdf) | Linux kernel WireGuard module / `wireguard-go` / `WireGuardKit` (iOS/macOS) / `wireguard-android` |
-| **RFC 8784 PPK mixing** (IKEv2) | [RFC 8784, June 2020](https://datatracker.ietf.org/doc/html/rfc8784) | strongSwan ≥ 5.9.6 (`libcharon`) |
+| Noise IKpsk2 PSK mixing (WireGuard) | [Donenfeld 2017, §5.4.4](https://www.wireguard.com/papers/wireguard.pdf) | Linux kernel WireGuard module / `wireguard-go` / `WireGuardKit` (iOS / macOS) / `wireguard-android` |
+| RFC 8784 PPK mixing (IKEv2) | [RFC 8784, June 2020](https://datatracker.ietf.org/doc/html/rfc8784) | strongSwan ≥ 5.9.6 (`libcharon`) |
 
 This is intentional. Rolling your own cryptographic primitive is the fastest way to a CVE; we use IETF-standardised mixing functions implemented by audited upstream projects.
 
-### Distribution Path (PPK example)
+### Distribution Path: PPK Secret End-to-End
 
-For one IPSec interface that has PQ-Safe enabled:
+The diagram below traces a single PPK secret from the operator's click in the UI to the actual IKE_AUTH exchange on the wire. The cleartext PPK exists in three places only — gateway memory between decrypt and WSS send, agent memory between WSS receive and `swanctl.conf` render, and `swanctl.conf` on agent disk while the interface is active. It is never logged, never returned via API to the frontend, and never serialised into a database backup in cleartext.
 
+```mermaid
+pq-safety-ppk-distribution
 ```
-1. Operator clicks "PQ-Safe" toggle in AddIPSecInterface (or Wizard / Expert) and saves.
-
-2. Gateway:
-   - generateIPSecPPK() returns id="ppk-<96-bit-hex>" + 64-char hex secret
-   - AgentKeyManager.EncryptKey(secret) → AES-256-GCM ciphertext (base64)
-   - INSERT ipsec_interfaces (..., pq_safe=true, ppk_id=<id>,
-                                  ppk_secret_encrypted=<base64>)
-
-3. Operator clicks "Start Interface".
-
-4. Gateway:
-   - DecryptWithAnyAgentKey(<base64>) → cleartext hex
-   - WSS message ipsec_start_interface { ppk_id, ppk_secret, ... }
-     traveling over already-encrypted WebSocket (TLS 1.3)
-
-5. Agent:
-   - buildSwanctlConfigFromRequest() sees PPKID + PPKSecret
-   - writeSecret() writes ppk-N { id = ppk-<...>; secret = 0x<hex> }
-   - writeAuth() writes ppk_id = ppk-<...>; ppk_required = yes
-                  on both local and remote auth blocks
-   - swanctl --load-all reloads → strongSwan re-renders the SAs
-
-6. On the wire (next IKE_AUTH exchange):
-   - Initiator sends PPK_IDENTITY notify with ppk_id
-   - Responder looks up matching secret in its secrets block
-   - Both sides mix PPK into SK_d (skeyseed) per RFC 8784 §3
-   - Resulting SK_pi/SK_pr/SK_ei/SK_er depend on (EC)DH ⊕ PPK
-```
-
-The cleartext PPK exists in three places only: gateway memory between decrypt and WSS send, agent memory between WSS receive and `swanctl.conf` render, and `swanctl.conf` on agent disk while the interface is active. It is never logged, never returned via API to the frontend, and never serialised into a DB backup in cleartext.
 
 ---
 
@@ -200,7 +150,7 @@ The cleartext PPK exists in three places only: gateway memory between decrypt an
 
 The PPK secret is encrypted with the gateway master key. Rotating that key requires re-encrypting every `ppk_secret_encrypted` row. Treat master-key rotation the same way you treat backup-encryption-key rotation: scheduled, audited, with a planned re-encryption pass.
 
-If the master key is ever rotated **without** re-encrypting the existing PPK rows, those interfaces will fall back to classical-only at start time (the decrypt fails, the gateway logs a warning, and `pq_safe=true` becomes a stale flag with no PPK push). The agent then renders a swanctl.conf without the `ppk_id` and `ppk_required` lines — strongSwan will negotiate a non-PQ session.
+If the master key is ever rotated **without** re-encrypting the existing PPK rows, those interfaces will fall back to classical-only at start time (the decrypt fails, the gateway logs a warning, and `pq_safe = true` becomes a stale flag with no PPK push). The agent then renders a swanctl.conf without the `ppk_id` and `ppk_required` lines — strongSwan will negotiate a non-PQ session.
 
 This is a deliberate degraded-mode choice: a broken master key shouldn't refuse to start interfaces, just fall back. Watch for `IPSec interface X: PPK decrypt failed (...) — falling back to classical-only start` in the gateway log.
 
@@ -249,21 +199,21 @@ GROUP BY i.interface_name
 ORDER BY classical_peers DESC;
 ```
 
-`classical_peers > 0` means at least one peer on that interface was created before v0.8.1.159 or had its PSK explicitly turned off. Open the peer in the edit dialog and toggle PQ-Safe on to retroactively add a PSK; the public/private keypair stays the same, so existing client configs only need a refresh of the `PresharedKey =` line.
+`classical_peers > 0` means at least one peer on that interface was created before v0.8.1.159 or had its PSK explicitly turned off. Open the peer in the edit dialog and toggle PQ-Safe on to retroactively add a PSK; the public / private keypair stays the same, so existing client configs only need a refresh of the `PresharedKey =` line.
 
 ---
 
-## What's NOT PQ-Safe in Privycs Today
+## What Is Not PQ-Safe in Privycs Today
 
 Honest gaps, listed so a security reviewer doesn't have to find them:
 
-1. **OpenVPN — no PQ-Safe path yet.** ECDHE in the TLS control channel is classical. `tls-crypt` is a symmetric outer envelope but the actual session keys come from the TLS handshake, not from `tls-crypt`. Roadmap: tls-crypt-v2 with rotation as a Pattern-2 mitigation, then OpenSSL 3.x with `oqs-provider` for hybrid PQ-KEM as the real Pattern-1 fix. Until then, route long-lived sensitive flows over WireGuard.
+1. **OpenVPN — no PQ-Safe path yet.** ECDHE in the TLS control channel is classical. `tls-crypt` is a symmetric outer envelope but the actual session keys come from the TLS handshake, not from `tls-crypt`. Roadmap: `tls-crypt-v2` with rotation as a Pattern-2 mitigation, then OpenSSL 3.x with `oqs-provider` for hybrid PQ-KEM as the real Pattern-1 fix. Until then, route long-lived sensitive flows over WireGuard.
 
-2. **IPSec on Apple / Microsoft native VPN.** Apple's `NEVPNProtocolIKEv2` and Microsoft's IKEv2 stack do not implement RFC 8784 PPK. Mobile clients using these stacks negotiate classical-only IPSec sessions, regardless of what the Privycs interface advertises. This is why the IPSec PQ-Safe toggle is default-off — turning it on with `ppk_required = yes` would block iOS/Windows clients with `NO_PROPOSAL_CHOSEN` errors.
+2. **IPSec on Apple / Microsoft native VPN.** Apple's `NEVPNProtocolIKEv2` and Microsoft's IKEv2 stack do not implement RFC 8784 PPK. Mobile clients using these stacks negotiate classical-only IPSec sessions, regardless of what the Privycs interface advertises. This is why the IPSec PQ-Safe toggle is default-off — turning it on with `ppk_required = yes` would block iOS / Windows clients with `NO_PROPOSAL_CHOSEN` errors.
 
-3. **Authenticity is still classical.** Certificate chains use ECDSA / RSA. A CRQC eventually breaks those signatures, which would let an active attacker forge certificates. Pattern 2 PSK/PPK mixing protects only confidentiality, not authenticity. The fix is migrating to PQ signatures (ML-DSA / SLH-DSA per FIPS 204 / 205), which waits on protocol-level integration in WireGuard / strongSwan upstream.
+3. **Authenticity is still classical.** Certificate chains use ECDSA / RSA. A CRQC eventually breaks those signatures, which would let an active attacker forge certificates. Pattern 2 PSK / PPK mixing protects only confidentiality, not authenticity. The fix is migrating to PQ signatures (ML-DSA / SLH-DSA per FIPS 204 / 205), which waits on protocol-level integration in WireGuard / strongSwan upstream.
 
-4. **Active MITM with a CRQC.** A future attacker with both a quantum computer AND real-time MITM positioning during the handshake breaks the classical authentication step and impersonates the responder. PSK/PPK mixing doesn't defend against this — but the realistic HNDL threat is passive collection, not real-time MITM by a quantum-equipped attacker.
+4. **Active MITM with a CRQC.** A future attacker with both a quantum computer and real-time MITM positioning during the handshake breaks the classical authentication step and impersonates the responder. PSK / PPK mixing doesn't defend against this — but the realistic HNDL threat is passive collection, not real-time MITM by a quantum-equipped attacker.
 
 5. **The Privycs VPN iOS client is not yet shipped.** Until it is, iOS users can only connect to Privycs via either a third-party WireGuard app (PSK works) or Apple's native NEVPN IKEv2 (no PPK). The iOS folder in the `privycs-vpn` repo currently contains only Asset bundles — full Swift implementation pending.
 
@@ -273,12 +223,12 @@ Honest gaps, listed so a security reviewer doesn't have to find them:
 
 | Milestone | Estimated complexity | What it unlocks |
 |---|---|---|
-| **Verify Android strongSwan PPK exposure** in `org.strongswan.android.data.VpnProfile` | small (one-day investigation + possible upstream patch) | Android IPSec moves from ⚠ to ✅ in the matrix |
-| **Privycs VPN iOS client** with WireGuardKit | medium (multi-week Swift implementation) | iOS WireGuard column moves to ✅ |
-| **OpenVPN tls-crypt-v2 with rotation** | small (per-interface toggle, key generation, rotation worker) | Pattern-2 HNDL-mitigation for OpenVPN |
-| **OpenVPN with OpenSSL 3.x + oqs-provider** for hybrid PQ-KEM in TLS | large (custom OpenSSL build, oqs-provider packaging, agent shipping) | True Pattern-1 PQ-Safety for OpenVPN |
-| **strongSwan 6.0 with hybrid PQ-KEM in IKE_INTERMEDIATE** (RFC 9242 + RFC 9370) | large (custom strongSwan build, no LTS distro ships ≥6.0 yet) | Real Pattern-1 PQ-Safety for IPSec, replacing Pattern-2 PPK |
-| **PQ signatures** (ML-DSA / SLH-DSA in certificate chains) | very large, gated on upstream protocol integration | Authenticity moves to PQ-Safe |
+| Verify Android strongSwan PPK exposure in `org.strongswan.android.data.VpnProfile` | small (one-day investigation + possible upstream patch) | Android IPSec moves from "Verify" to "PQ-Safe" in the matrix |
+| Privycs VPN iOS client with WireGuardKit | medium (multi-week Swift implementation) | iOS WireGuard column moves to "PQ-Safe" |
+| OpenVPN tls-crypt-v2 with rotation | small (per-interface toggle, key generation, rotation worker) | Pattern-2 HNDL-mitigation for OpenVPN |
+| OpenVPN with OpenSSL 3.x + oqs-provider for hybrid PQ-KEM in TLS | large (custom OpenSSL build, oqs-provider packaging, agent shipping) | True Pattern-1 PQ-Safety for OpenVPN |
+| strongSwan 6.0 with hybrid PQ-KEM in IKE_INTERMEDIATE (RFC 9242 + RFC 9370) | large (custom strongSwan build, no LTS distro ships ≥ 6.0 yet) | Real Pattern-1 PQ-Safety for IPSec, replacing Pattern-2 PPK |
+| PQ signatures (ML-DSA / SLH-DSA in certificate chains) | very large, gated on upstream protocol integration | Authenticity moves to PQ-Safe |
 
 The platform is **practically PQ-Safe today for any deployment that uses WireGuard** — that is the current honest position. The remaining work is closing edge cases, not building the foundation.
 

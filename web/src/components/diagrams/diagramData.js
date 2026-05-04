@@ -283,3 +283,83 @@ export const peerHealthFlow = {
     { path: 'M630,164 L630,200', dashed: true },
   ]
 }
+
+// 11. pq-safety: Decision Tree (which protocol gives PQ-Safety per client?)
+export const pqSafetyDecisionTree = {
+  width: 800, height: 380,
+  nodes: [
+    { id: 'q1', x: 240, y: 10, w: 320, h: 42, label: 'Which client is the user running?', variant: 'primary', fontSize: 13 },
+    // Row 1: client categories
+    { id: 'desktop', x: 10, y: 100, w: 180, h: 40, label: 'Privycs Desktop', subtitle: 'Linux / macOS / Windows', variant: 'secondary', fontSize: 12 },
+    { id: 'mobile', x: 210, y: 100, w: 180, h: 40, label: 'Privycs Mobile', subtitle: 'Android / iOS', variant: 'secondary', fontSize: 12 },
+    { id: 'connect', x: 410, y: 100, w: 180, h: 40, label: 'Privycs Connect', subtitle: 'server-side daemon', variant: 'secondary', fontSize: 12 },
+    { id: 'native', x: 610, y: 100, w: 180, h: 40, label: 'Native OS VPN', subtitle: 'iOS / Win / macOS', variant: 'warning', fontSize: 12 },
+    // Row 2: WG verdicts
+    { id: 'wg-desktop', x: 10, y: 200, w: 180, h: 36, label: 'WireGuard: PQ-Safe', subtitle: 'PSK default-on', variant: 'primary', fontSize: 11 },
+    { id: 'wg-mobile', x: 210, y: 200, w: 180, h: 36, label: 'WireGuard: PQ-Safe', subtitle: 'iOS pending impl.', variant: 'primary', fontSize: 11 },
+    { id: 'wg-connect', x: 410, y: 200, w: 180, h: 36, label: 'WireGuard: PQ-Safe', subtitle: 'wg-quick honours PSK', variant: 'primary', fontSize: 11 },
+    { id: 'wg-native', x: 610, y: 200, w: 180, h: 36, label: 'WireGuard: PQ-Safe', subtitle: 'official WG apps only', variant: 'primary', fontSize: 11 },
+    // Row 3: IPSec verdicts
+    { id: 'ipsec-desktop', x: 10, y: 270, w: 180, h: 36, label: 'IPSec: Linux only', subtitle: 'mac/win = no PPK', variant: 'warning', fontSize: 11 },
+    { id: 'ipsec-mobile', x: 210, y: 270, w: 180, h: 36, label: 'IPSec: Verify Android', subtitle: 'iOS NEVPN = no PPK', variant: 'warning', fontSize: 11 },
+    { id: 'ipsec-connect', x: 410, y: 270, w: 180, h: 36, label: 'IPSec: Linux only', subtitle: 'mac/win = no PPK', variant: 'warning', fontSize: 11 },
+    { id: 'ipsec-native', x: 610, y: 270, w: 180, h: 36, label: 'IPSec: Classical', subtitle: 'OS native lacks PPK', variant: 'danger', fontSize: 11 },
+    // Recommendation
+    { id: 'rec', x: 200, y: 340, w: 400, h: 36, label: 'For long-lived sensitive data: use WireGuard', variant: 'accent', fontSize: 13 },
+  ],
+  edges: [
+    // q1 fan-out to four client categories
+    { path: 'M310,52 L100,100' },
+    { path: 'M370,52 L300,100' },
+    { path: 'M430,52 L500,100' },
+    { path: 'M490,52 L700,100', dashed: true },
+    // each category to WG verdict
+    { path: 'M100,140 L100,200', primary: true },
+    { path: 'M300,140 L300,200', primary: true },
+    { path: 'M500,140 L500,200', primary: true },
+    { path: 'M700,140 L700,200', primary: true },
+    // each WG to IPSec verdict
+    { path: 'M100,236 L100,270', dashed: true },
+    { path: 'M300,236 L300,270', dashed: true },
+    { path: 'M500,236 L500,270', dashed: true },
+    { path: 'M700,236 L700,270', dashed: true },
+    // converge to recommendation (use WG)
+    { path: 'M100,236 L300,340', primary: true },
+    { path: 'M300,236 L380,340', primary: true },
+    { path: 'M500,236 L420,340', primary: true },
+    { path: 'M700,236 L500,340', primary: true },
+  ]
+}
+
+// 12. pq-safety: PPK Distribution Path (operator click -> wire)
+export const pqSafetyPpkDistribution = {
+  width: 800, height: 480,
+  actorW: 120,
+  actors: [
+    { label: 'Operator' },
+    { label: 'Gateway', primary: true },
+    { label: 'PostgreSQL' },
+    { label: 'Agent' },
+    { label: 'strongSwan' },
+  ],
+  messages: [
+    { from: 0, to: 1, y: 80, label: 'Toggle PQ-Safe + Save' },
+    { from: 1, to: 1, y: 110, label: 'generateIPSecPPK()  ->  id + 256-bit secret' },
+    { from: 1, to: 1, y: 134, label: 'EncryptKey(secret)  ->  AES-256-GCM ciphertext' },
+    { from: 1, to: 2, y: 160, label: 'INSERT pq_safe=true, ppk_id, ppk_secret_encrypted' },
+    { from: 2, to: 1, y: 184, label: 'OK', dashed: true },
+    { from: 0, to: 1, y: 226, label: 'Start Interface' },
+    { from: 1, to: 2, y: 248, label: 'SELECT ipsec_interfaces' },
+    { from: 2, to: 1, y: 270, label: 'row + encrypted PPK', dashed: true },
+    { from: 1, to: 1, y: 296, label: 'DecryptWithAnyAgentKey()  ->  cleartext hex' },
+    { from: 1, to: 3, y: 322, label: 'WSS ipsec_start_interface { ppk_id, ppk_secret }' },
+    { from: 3, to: 3, y: 352, label: 'writeSecret() ppk { id; secret = 0x... }' },
+    { from: 3, to: 3, y: 376, label: 'writeAuth() ppk_id; ppk_required = yes' },
+    { from: 3, to: 4, y: 408, label: 'swanctl --load-all' },
+    { from: 4, to: 4, y: 440, label: 'IKE_AUTH mixes PPK into SK_d (RFC 8784)' },
+  ],
+  notes: [
+    { x: 510, y: 60, w: 280, text: 'Cleartext PPK exists only between decrypt and WSS send' },
+    { x: 510, y: 332, w: 280, text: 'Agent renders to /etc/swanctl/conf.d, file present only while interface is up' },
+  ]
+}
