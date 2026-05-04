@@ -99,6 +99,23 @@ type MobileProfileParams struct {
 	// one client-side. The HandleDownloadIPSecAndroidProfile handler
 	// fills this in after generateIOSMobileConfig produces the bytes.
 	MacOSSignedProfileBase64 string
+
+	// MacOSPayloadScope, when non-empty, drives the iOS template's
+	// optional PayloadScope key. Set to "System" by
+	// buildSignedMacOSMobileConfig so the embedded macOS profile
+	// installs system-wide and surfaces in `scutil --nc list`. Left
+	// empty for genuine iOS profiles — iOS doesn't honour the System
+	// scope on consumer devices.
+	MacOSPayloadScope string
+
+	// SuppressOSOnDemand omits the OnDemandEnabled / OnDemandRules
+	// payload from the generated .mobileconfig. Set true for the
+	// Privycs-Mac-Pro embedded variant: the Privycs app itself owns
+	// Connect-on-Demand (NetworkMonitor + Settings.ConnectOnDemand),
+	// and an OS-level OnDemand handler running alongside causes
+	// flapping connects. iOS profiles keep OS-level OnDemand because
+	// the iOS Privycs app does not yet implement its own variant.
+	SuppressOSOnDemand bool
 }
 
 // ============================================================================
@@ -317,7 +334,9 @@ const iosMobileConfigTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 	<key>PayloadType</key>
 	<string>Configuration</string>
 	<key>PayloadVersion</key>
-	<integer>1</integer>{{if .OrganizationName}}
+	<integer>1</integer>{{if .PayloadScope}}
+	<key>PayloadScope</key>
+	<string>{{.PayloadScope}}</string>{{end}}{{if .OrganizationName}}
 	<key>PayloadOrganization</key>
 	<string>{{.OrganizationName}}</string>{{end}}
 	<key>PayloadRemovalDisallowed</key>
@@ -345,6 +364,13 @@ type iosTemplateData struct {
 	HasOnDemandRules  bool
 	HasBypassNetworks bool
 	HasDNSServers     bool
+	// PayloadScope hints to the OS at which level the profile lives.
+	// Empty (= absent) on iOS — single-user device, scope is implied.
+	// "System" on macOS so the embedded VPN payload registers with
+	// scutil --nc (which only enumerates system-scope services since
+	// Sonoma; user-scope profile-installed VPNs are invisible to
+	// scutil and to the desktop client's pre-flight check).
+	PayloadScope string
 }
 
 // privycsUUIDNamespace is a fixed namespace UUID for generating deterministic
@@ -391,17 +417,24 @@ func generateIOSMobileConfig(params MobileProfileParams, caCommonName string) ([
 		// queries. Catch-all ("") forces ALL DNS through DoT, overriding Private Relay.
 		// CoreDNS DoT forwards internal domains to local zone files, external domains
 		// directly to upstream DNS servers (bypassing dnsmasq for performance).
-		DoTServerName:     params.DoTServerName,
-		CACommonName:      caCommonName,
-		IKEEncryption:     ikeEnc,
-		IKEIntegrity:      ikeInt,
-		IKEDHGroup:        ikeDH,
-		ESPEncryption:     espEnc,
-		ESPIntegrity:      espInt,
-		ESPDHGroup:        espDH,
-		HasOnDemandRules:  true,
+		DoTServerName: params.DoTServerName,
+		CACommonName:  caCommonName,
+		IKEEncryption: ikeEnc,
+		IKEIntegrity:  ikeInt,
+		IKEDHGroup:    ikeDH,
+		ESPEncryption: espEnc,
+		ESPIntegrity:  espInt,
+		ESPDHGroup:    espDH,
+		// OnDemand: ON by default for iOS / Windows-installed
+		// profiles where the OS owns the lifecycle, OFF for the
+		// Privycs-Mac-Pro embedded profile because the Privycs app
+		// itself drives Connect-on-Demand via NetworkMonitor +
+		// Settings.ConnectOnDemand. Two OnDemand handlers fighting
+		// over the same VPN service produces flapping reconnects.
+		HasOnDemandRules:  !params.SuppressOSOnDemand,
 		HasBypassNetworks: len(params.BypassNetworks) > 0,
 		HasDNSServers:     len(params.DNSServers) > 0,
+		PayloadScope:      params.MacOSPayloadScope,
 	}
 
 	tmpl, err := template.New("mobileconfig").Parse(iosMobileConfigTemplate)

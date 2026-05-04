@@ -312,6 +312,17 @@ func (g *Gateway) loadDomainSuffixes(ctx context.Context) []string {
 //   - PKCS12LegacyDES for iOS/macOS/Android (universal compatibility)
 //   - PKCS12Modern for Windows 11 (AES-256, avoids RC2 policy block)
 func (g *Gateway) generatePKCS12ForConnection(data *connectionProfileData, encoding PKCS12Encoding) ([]byte, string, error) {
+	return g.generatePKCS12ForConnectionWithOptions(data, encoding, true)
+}
+
+// generatePKCS12ForConnectionWithOptions extends the default generator with
+// control over CA-chain inclusion. Set includeCA=false when the eventual
+// .mobileconfig consumer already installs the CA via a trust-root payload —
+// that's the macOS-Sequoia path where double-importing the same CA cert
+// (once from trust-root, once as a P12 chain cert) trips
+// `CSSMERR_CSP_INVALID_KEYATTR_MASK` in mdmclient and prevents the
+// VPN service from materialising in `scutil --nc list`.
+func (g *Gateway) generatePKCS12ForConnectionWithOptions(data *connectionProfileData, encoding PKCS12Encoding, includeCA bool) ([]byte, string, error) {
 	if data.CertPEM == "" || data.KeyPEM == "" || data.CACertPEM == "" {
 		return nil, "", fmt.Errorf("missing certificate data (cert, key, or CA)")
 	}
@@ -326,7 +337,7 @@ func (g *Gateway) generatePKCS12ForConnection(data *connectionProfileData, encod
 		return nil, "", fmt.Errorf("failed to generate PKCS12 password: %w", err)
 	}
 
-	p12Data, err := generatePKCS12Bundle(data.CACertPEM, data.CertPEM, data.KeyPEM, password, encoding)
+	p12Data, err := generatePKCS12BundleWithOptions(data.CACertPEM, data.CertPEM, data.KeyPEM, password, encoding, includeCA)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to generate PKCS12: %w", err)
 	}
@@ -502,15 +513,39 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	// iOS-template fields the macOS profile also wants:
 	params.DomainSuffixes = data.DomainSuffixes
 	params.DoTServerName = data.RemoteAddress
-	if signed, signErr := buildSignedMacOSMobileConfig(params, data.CACName); signErr != nil {
-		// Non-fatal: signing failures fall through to the existing
-		// client-side generation path. Logged loudly so the operator
-		// can debug certificate / openssl issues without breaking
-		// the Android download.
-		logger.Warning("HandleDownloadIPSecAndroidProfile: macOS signed-profile embed failed for connection %d: %v — emitting unsigned-only .sswan", connectionID, signErr)
+	// Generate a separate PKCS#12 for the macOS embed WITHOUT the CA
+	// chain. The .mobileconfig already installs the CA via a
+	// `com.apple.security.root` payload; embedding it again as a
+	// chain cert in the P12 makes mdmclient on Sequoia trip
+	// CSSMERR_CSP_INVALID_KEYATTR_MASK during keychain ingestion,
+	// silently dropping the private-key import — at which point the
+	// VPN payload validates fine but no service materialises in
+	// `scutil --nc list`. Diagnosed from a real
+	// 'mdmclient: (Security) [com.apple.securityd:security_exception]
+	// CSSM Exception: -2147415780' install log on Sequoia 15.x and
+	// confirmed via the strongSwan-Apple-IKEv2 documentation
+	// + Apple Developer Forums thread 741059.
+	macP12Data, macP12Password, macP12Err := g.generatePKCS12ForConnectionWithOptions(data, PKCS12LegacyDES, false)
+	if macP12Err != nil {
+		logger.Warning("HandleDownloadIPSecAndroidProfile: macOS PKCS#12 (no CA) generation failed for connection %d: %v — falling back to client-side generation",
+			connectionID, macP12Err)
 	} else {
-		params.MacOSSignedProfileBase64 = base64.StdEncoding.EncodeToString(signed)
-		logger.Info("HandleDownloadIPSecAndroidProfile: embedded %d-byte signed macOS profile in .sswan", len(signed))
+		// Build a temporary params copy so we don't perturb the
+		// Android-profile flow's own PKCS#12 (which keeps the CA
+		// chain — Android needs it for KeyChain trust evaluation).
+		macParams := params
+		macParams.PKCS12Base64 = base64.StdEncoding.EncodeToString(macP12Data)
+		macParams.PKCS12Password = macP12Password
+		if signed, signErr := buildSignedMacOSMobileConfig(macParams, data.CACName); signErr != nil {
+			// Non-fatal: signing failures fall through to the existing
+			// client-side generation path. Logged loudly so the operator
+			// can debug certificate / openssl issues without breaking
+			// the Android download.
+			logger.Warning("HandleDownloadIPSecAndroidProfile: macOS signed-profile embed failed for connection %d: %v — emitting unsigned-only .sswan", connectionID, signErr)
+		} else {
+			params.MacOSSignedProfileBase64 = base64.StdEncoding.EncodeToString(signed)
+			logger.Info("HandleDownloadIPSecAndroidProfile: embedded %d-byte signed macOS profile in .sswan (P12 without CA chain)", len(signed))
+		}
 	}
 
 	// Generate Android profile
@@ -829,6 +864,21 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 // the client-side fallback path still kicks in instead of installing
 // an unsigned profile on the macOS-Pro user.
 func buildSignedMacOSMobileConfig(params MobileProfileParams, caCommonName string) ([]byte, error) {
+	// PayloadScope = System makes macOS install the profile at
+	// system scope. Without this it lands at user scope, which on
+	// Sonoma+ means the VPN payload does NOT get a scutil --nc
+	// service registered — the user sees "Profile installed" but
+	// the VPN is invisible to the IKE-stack pre-flight check (and
+	// to `scutil --nc start <name>`). System scope requires the
+	// install dialog to prompt for an admin password, which is the
+	// expected UX on macOS for a privileged service like VPN.
+	params.MacOSPayloadScope = "System"
+	// OS-level Connect-on-Demand stays OFF for the embedded macOS
+	// profile. The Privycs Mac Pro app drives CoD itself via
+	// NetworkMonitor + Settings.ConnectOnDemand; an OS-level
+	// OnDemand handler running alongside causes flapping connects
+	// (both reach for the same VPN service in opposite directions).
+	params.SuppressOSOnDemand = true
 	unsigned, err := generateIOSMobileConfig(params, caCommonName)
 	if err != nil {
 		return nil, fmt.Errorf("generate iOS-style mobileconfig: %w", err)

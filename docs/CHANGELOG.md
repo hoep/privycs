@@ -4,7 +4,48 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.179 (2026-05-04) -- Current Release
+## v0.8.1.181 (2026-05-04) -- Current Release
+
+### macOS-embedded `.mobileconfig` no longer ships OS-level OnDemand
+
+Privycs Mac Pro v0.9.14.52+ drives Connect-on-Demand from the app itself via `NetworkMonitor` + `Settings.ConnectOnDemand`. The `OnDemandEnabled = 1` / `OnDemandRules` block we inherited from the iOS template (where it makes sense — iOS Privycs has no app-level CoD yet) caused two OnDemand handlers to fight over the same VPN service on macOS, producing flapping connects.
+
+`cmd/gateway/ipsec_mobile_profiles.go`:
+
+- `MobileProfileParams` gains a `SuppressOSOnDemand` flag. When true, `generateIOSMobileConfig` sets `iosTemplateData.HasOnDemandRules = false` and the resulting `.mobileconfig` skips the OnDemand block entirely.
+
+`cmd/gateway/ipsec_mobile_profiles_api.go`:
+
+- `buildSignedMacOSMobileConfig` sets `params.SuppressOSOnDemand = true` before calling `generateIOSMobileConfig`. iOS profile generation (the standalone iOS-endpoint, not the embed) leaves `SuppressOSOnDemand` at its zero default (false), so the iOS-side OnDemand behaviour is unchanged.
+
+Existing macOS users need to remove the previous profile (`sudo profiles remove -p com.privycs.vpn.profile.<uuid>`) and re-import the .sswan to pick up the new variant. Old profile keeps the OnDemand block until removed.
+
+---
+
+## v0.8.1.180 (2026-05-04)
+
+### macOS Sequoia install fix — strip CA chain from the embedded macOS PKCS#12
+
+`v0.8.1.179` shipped a server-signed `.mobileconfig` embedded in the `.sswan` so the Privycs Mac Pro install dialog reads "Verified". Install completed and the profile registered at system scope, but on Sequoia 15.x `scutil --nc list` came back empty afterwards — the VPN payload validated (mdmclient `validation OK = 1: domain com.apple.vpn.managed`) but never materialised as a network service. Diagnostic via `log show --predicate 'subsystem == "com.apple.configurationprofiles"'` showed four `CSSM Exception: -2147415780 CSSMERR_CSP_INVALID_KEYATTR_MASK` errors during keychain ingestion — the symptom of a private-key import silently failing.
+
+Root cause (cross-referenced with strongSwan's Apple-IKEv2 doc and Apple Developer Forums thread 741059): our `.mobileconfig` carried the CA cert twice — once via the standalone `com.apple.security.root` trust-anchor payload AND again as a chain certificate inside the PKCS#12 bag. Sequoia's tightened keychain-import path treats the second copy as a duplicate-attribute conflict and silently drops the entire P12's private-key import — taking the IKEv2 service down with it.
+
+`cmd/gateway/ipsec_pki_crypto.go`:
+
+- New `generatePKCS12BundleWithOptions(... includeCA bool)` extends the existing `generatePKCS12Bundle` with explicit control over CA-chain inclusion in the P12 bag. Default `includeCA=true` keeps the existing behaviour for every consumer that is NOT a macOS-embed (Android — the strongSwan KeyChain install needs the chain — and Windows — `Import-PfxCertificate` happily takes the chain).
+
+`cmd/gateway/ipsec_mobile_profiles_api.go`:
+
+- `generatePKCS12ForConnectionWithOptions` mirror on the Gateway-method side.
+- `HandleDownloadIPSecAndroidProfile` generates a SECOND PKCS#12 (no CA chain) specifically for the macOS-embed path, hands it to `buildSignedMacOSMobileConfig` via a copied `params`, then signs and base64-encodes the resulting .mobileconfig before embedding under the `macos_signed_profile` field. The Android-profile P12 the .sswan emits at the top level is unchanged — Android still gets the CA chain inside the P12 because its KeyChain install dialog needs it.
+
+The "supervised flags" hypothesis explored briefly during diagnosis (suspecting `IncludeAllNetworks` / `OnDemandEnabled` triggered MDM-supervision-only restrictions on Sequoia) was reverted: the mdmclient log explicitly logged `validation OK = 1` for the VPN payload, so the supervised flags were NOT the rejection vector.
+
+**Verified on Sequoia 15.x**: profile install at system scope, no `CSSMERR_CSP_INVALID_KEYATTR_MASK` log entries during ingestion, `scutil --nc list` shows the VPN service afterwards. Privycs Mac Pro client's pre-flight Up() check then matches and the IKEv2 tunnel comes up via `scutil --nc start`.
+
+---
+
+## v0.8.1.179 (2026-05-04)
 
 ### macOS desktop IPSec — server-signed `.mobileconfig` embedded in `.sswan`
 

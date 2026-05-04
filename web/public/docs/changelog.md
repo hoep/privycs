@@ -4,7 +4,33 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.179 (2026-05-04) -- Current Release
+## v0.8.1.181 (2026-05-04) -- Current Release
+
+### macOS-embedded `.mobileconfig` no longer ships OS-level OnDemand
+
+Privycs Mac Pro v0.9.14.52+ drives Connect-on-Demand from the app itself via `NetworkMonitor` + `Settings.ConnectOnDemand`. The OnDemand block we inherited from the iOS template caused two OnDemand handlers to fight over the same VPN service on macOS — flapping connects, every IPSec pill click triggering a fresh install dialog.
+
+Server-side: a new `SuppressOSOnDemand` flag in `MobileProfileParams` lets `buildSignedMacOSMobileConfig` strip the `OnDemandEnabled` / `OnDemandRules` keys from the generated profile. iOS endpoint unchanged — iOS Privycs still relies on OS-level OnDemand.
+
+Existing macOS users: remove the previous profile (`sudo profiles remove -p com.privycs.vpn.profile.<uuid>`) and re-import the .sswan to pick up the new variant.
+
+---
+
+## v0.8.1.180 (2026-05-04)
+
+### macOS Sequoia install fix — strip CA chain from the embedded macOS PKCS#12
+
+`v0.8.1.179` shipped a server-signed `.mobileconfig` embedded in the `.sswan` so the Privycs Mac Pro install dialog reads "Verified". Install completed and the profile registered at system scope, but on Sequoia 15.x `scutil --nc list` came back empty afterwards — the VPN payload validated but never materialised as a network service. Diagnostic showed four `CSSM Exception: -2147415780 CSSMERR_CSP_INVALID_KEYATTR_MASK` errors during keychain ingestion — the symptom of a private-key import silently failing.
+
+Root cause: our `.mobileconfig` carried the CA cert twice — once via the standalone `com.apple.security.root` trust-anchor payload AND again as a chain certificate inside the PKCS#12 bag. Sequoia's tightened keychain-import path treats the second copy as a duplicate-attribute conflict and silently drops the entire P12's private-key import — taking the IKEv2 service down with it.
+
+Fix: `cmd/gateway/ipsec_pki_crypto.go` and `cmd/gateway/ipsec_mobile_profiles_api.go` gain `*WithOptions` variants that let the macOS-embed path emit a P12 WITHOUT the CA chain. The trust-root payload covers the CA; no need to ship it twice. Android and Windows P12s keep the chain (their consumers need it).
+
+**Verified on Sequoia 15.x**: profile installs at system scope, no `CSSMERR_CSP_INVALID_KEYATTR_MASK` errors, `scutil --nc list` shows the VPN service, Privycs Mac Pro client's tunnel comes up via the standard `scutil --nc start`.
+
+---
+
+## v0.8.1.179 (2026-05-04)
 
 ### macOS desktop IPSec — server-signed `.mobileconfig` embedded in `.sswan`
 
