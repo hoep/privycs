@@ -108,6 +108,60 @@ Navigate to **Analytics** in the sidebar. Five tabs provide deep analysis:
 
 **Use case**: Diagnose connectivity issues caused by MTU mismatches. If fragmentation is high, lower the MTU on the affected interface.
 
+### Analytics Filters
+
+Each analytics tab carries its own filter bar. The available
+dimensions differ per tab because the underlying timeseries
+tables are keyed differently:
+
+| Tab | Filters |
+|---|---|
+| **Security Analytics** | Agent dropdown, time range, scenario filter |
+| **Network Analytics** | Agent dropdown, interface dropdown, time range |
+| **VPN Analytics** | Protocol filter (WireGuard / OpenVPN / IPSec / All), agent dropdown, time range |
+| **Peers Analytics** | Agent → Interface → Peer cascading dropdowns plus a free-text peer search. Selecting an agent narrows the interface list; selecting an interface narrows the peer list. Text search filters the resulting peer set by name. |
+| **Fragmentation Analytics** | Agent dropdown, interface dropdown, time range |
+
+The cascading filters in Peers Analytics are reactive: if you
+change the agent after selecting an interface, the interface
+selection clears so it can't point at an interface that doesn't
+exist on the new agent. This is intentional — orphan filter state
+caused stale-data bugs in earlier versions.
+
+### Adaptive Tier Selection for Analytics Queries
+
+Analytics endpoints use **adaptive table selection** to keep
+short-range queries fast and long-range queries cheap. The
+gateway picks the right aggregation tier automatically:
+
+| Time range | Tier the gateway reads from |
+|---|---|
+| Up to ~2 hours | Raw (per-collection-interval data points, full detail) |
+| ~2 hours to ~7 days | 1-minute buckets |
+| ~7 to ~30 days | 5-minute buckets |
+| > 30 days | Hourly buckets |
+
+The exact thresholds depend on the per-table retention you've
+configured — adaptive selection always picks the most-detailed
+tier still available for the requested range.
+
+**Forcing a specific tier**: most analytics endpoints accept an
+`?adaptive=false` query parameter that disables tier selection
+and forces a raw-table read. Use this only for short ranges or
+debugging — running a 30-day raw query will be slow and may time
+out.
+
+**UI signal**: the analytics views render an **AdaptiveTableBadge**
+component in the chart header that shows which tier was actually
+used (e.g. "143 datapoints from 5min bucket"). If a chart looks
+unexpectedly coarse, the badge confirms that tier selection
+chose an aggregated source.
+
+**Posture history**: posture compliance data follows the same
+tiering. Long-term posture trend queries fall through to
+`posture_report_history` which retains 90 days of compliance
+state per agent.
+
 ---
 
 ## Alerts
@@ -233,6 +287,33 @@ Set thresholds in **Settings** that trigger notifications:
 | **Disk** | Alert when disk usage exceeds % |
 | **Latency** | Alert when gateway latency exceeds ms |
 
+### How Effective Thresholds Are Resolved
+
+The gateway has **default thresholds compiled into the binary**
+that ship with sensible values out of the box. Once you change
+any threshold in Settings, those overrides land in the
+`notification_thresholds` table in the database, and the
+gateway's `getEffectiveConfig()` resolver reads them on every
+evaluation. The effective threshold for any given check is:
+
+1. **DB row, if present.** A row in `notification_thresholds`
+   keyed to the admin user wins over everything else.
+2. **Compiled default, otherwise.** No DB row means the gateway
+   falls back to the value that ships in the binary.
+
+This split exists so a fresh deployment is immediately useful
+without configuration, but operators can tune thresholds
+independently of releases. Two consequences worth knowing:
+
+- After upgrading the gateway binary, your customised thresholds
+  do **not** revert to the new compiled defaults — your DB rows
+  still win. Resetting requires explicit deletion of the rows
+  via Settings.
+- When debugging "why didn't this alert fire", check the DB
+  override first. The compiled defaults are documented in code
+  but the DB row is the actual source of truth at evaluation
+  time.
+
 ### Notification Channels
 
 | Channel | Configuration Required |
@@ -240,9 +321,61 @@ Set thresholds in **Settings** that trigger notifications:
 | **Pushover** | API token, user key |
 | **Email** | SMTP server (see Settings > Email) |
 
-### Flapping Protection
+### Flap Suppression
 
-The notification system includes automatic flap suppression -- if an agent rapidly connects and disconnects, notifications are throttled to prevent alert storms.
+Health-state changes can be noisy: a peer at the edge of a
+threshold crossing it back and forth would otherwise produce a
+storm of `connect` / `disconnect` notifications that drown out
+real signal. The gateway's `FlappingDetector` suppresses these.
+
+**How it works**:
+
+- Connect / disconnect events are keyed per entity
+  (`agent_status:<id>`, `peer:<public_key>`, etc.).
+- The detector tracks recent state changes per key and applies a
+  cooldown window. Events arriving during a cooldown are recorded
+  but produce no notification.
+- For poll-based detection (e.g. IPSec SA monitor), a state
+  change is only believed after **three consecutive** observations
+  agree, so a single missed poll doesn't tip the state machine.
+- Cooldowns are read alongside thresholds via the same
+  `getEffectiveConfig()` path, so they participate in the same
+  DB-override resolution described above.
+
+Flap-suppression decisions are logged with the suppressed event
+type and the cooldown remaining. If a notification you expected
+didn't arrive, grep the gateway log for the entity key — the
+log line will say whether suppression kicked in.
+
+---
+
+## Audit Log
+
+A separate observation surface for security-relevant events
+(login / logout / failed-login, MFA actions, configuration
+changes). See the [Audit Log guide](audit-log.md) for filtering,
+export, and retention details.
+
+The audit log is the right place to look when "did anyone change
+this setting" is the question; the alert / monitoring views
+above are the right place to look when "is the system healthy"
+is the question.
+
+---
+
+## Active Shields & Domain Routing Test View
+
+Two operational views live outside this page but pair with it:
+
+- **Active Shields** ([Privacy Overlay
+  guide](overlay-privacy.md)) — real-time map of overlay-client
+  connections to exit points. Useful when monitoring alerts
+  point at a shield-routing issue.
+- **Domain Routing Test** ([Connectivity & Routing
+  guide](connectivity.md#testing-domain-routing)) — resolves
+  configured domain patterns against the routing rules and
+  streams pass / fail per pattern. Useful when alerts about
+  reachability point at a possible DNS resolution drift.
 
 ---
 
