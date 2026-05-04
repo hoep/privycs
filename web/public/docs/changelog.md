@@ -4,7 +4,26 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.181 (2026-05-04) -- Current Release
+## v0.8.1.182 (2026-05-04) -- Current Release
+
+### Hotfix: Ship Missing PKCS#12 Helper
+
+Build-only hotfix for v0.8.1.181. The previous release committed a
+new call site for an enhanced PKCS#12 bundle helper but forgot to
+commit the helper itself; local builds succeeded because the
+function lived in the developer's working tree, but CI's clean
+checkout failed with an undefined-symbol error and the release
+pipeline could not produce binaries.
+
+This release commits the missing helper. The behaviour change it
+enables (skipping the CA chain inside the PKCS#12 when the macOS
+.mobileconfig already delivers the CA via a separate trust-root
+payload) was the actual intent of v0.8.1.181 — it just shipped
+half-implemented. No additional feature work in v0.8.1.182.
+
+---
+
+## v0.8.1.181 (2026-05-04)
 
 ### macOS-embedded `.mobileconfig` no longer ships OS-level OnDemand
 

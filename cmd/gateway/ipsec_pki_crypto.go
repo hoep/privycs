@@ -384,12 +384,21 @@ const (
 // certificate, private key, and CA certificate, protected by a password.
 // The encoding parameter controls which encryption algorithm is used.
 func generatePKCS12Bundle(caCertPEM, clientCertPEM, clientKeyPEM string, password string, encoding PKCS12Encoding) ([]byte, error) {
-	// Parse CA certificate
-	caCert, err := parsePEMCertificate(caCertPEM)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse CA certificate: %w", err)
-	}
+	return generatePKCS12BundleWithOptions(caCertPEM, clientCertPEM, clientKeyPEM, password, encoding, true)
+}
 
+// generatePKCS12BundleWithOptions extends generatePKCS12Bundle with control
+// over whether the CA certificate is embedded as a chain certificate
+// inside the PKCS#12. Set includeCA=false when the consumer of the bundle
+// also installs the CA via a separate trust-anchor mechanism (for
+// example, a `com.apple.security.root` payload elsewhere in the same
+// .mobileconfig). On macOS Sequoia we observed the duplicate CA import
+// (one from the trust-root payload + one as a P12 chain cert) trigger
+// `CSSMERR_CSP_INVALID_KEYATTR_MASK` and silently drop the private key
+// import — which left scutil --nc list empty even though the profile
+// itself reported as installed. Stripping the CA from the P12 fixes
+// that without losing trust because the trust-root payload covers it.
+func generatePKCS12BundleWithOptions(caCertPEM, clientCertPEM, clientKeyPEM string, password string, encoding PKCS12Encoding, includeCA bool) ([]byte, error) {
 	// Parse client certificate
 	clientCert, err := parsePEMCertificate(clientCertPEM)
 	if err != nil {
@@ -402,6 +411,16 @@ func generatePKCS12Bundle(caCertPEM, clientCertPEM, clientKeyPEM string, passwor
 		return nil, fmt.Errorf("failed to parse client private key: %w", err)
 	}
 
+	// CA chain is optional (see includeCA reasoning above).
+	var chain []*x509.Certificate
+	if includeCA {
+		caCert, err := parsePEMCertificate(caCertPEM)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse CA certificate: %w", err)
+		}
+		chain = []*x509.Certificate{caCert}
+	}
+
 	var encoder *gopkcs12.Encoder
 	switch encoding {
 	case PKCS12LegacyDES:
@@ -412,7 +431,7 @@ func generatePKCS12Bundle(caCertPEM, clientCertPEM, clientKeyPEM string, passwor
 		encoder = gopkcs12.Modern
 	}
 
-	pfxData, err := encoder.Encode(clientKey, clientCert, []*x509.Certificate{caCert}, password)
+	pfxData, err := encoder.Encode(clientKey, clientCert, chain, password)
 	if err != nil {
 		return nil, fmt.Errorf("failed to encode PKCS#12: %w", err)
 	}

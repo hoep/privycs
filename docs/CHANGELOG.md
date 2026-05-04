@@ -4,7 +4,42 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.181 (2026-05-04) -- Current Release
+## v0.8.1.182 (2026-05-04) -- Current Release
+
+### Hotfix: Ship Missing `generatePKCS12BundleWithOptions`
+
+The v0.8.1.181 release commit landed the call site of a new
+`generatePKCS12BundleWithOptions(...)` helper in
+`ipsec_mobile_profiles_api.go:340` but failed to commit the helper
+itself in `ipsec_pki_crypto.go`. Local builds passed because the
+function lived in the working tree; CI's GoReleaser checked out the
+clean tag and saw `undefined: generatePKCS12BundleWithOptions`,
+killing the release pipeline.
+
+This hotfix commits the missing helper. No new feature work — just
+the function definition that should have shipped in v0.8.1.181.
+
+**The helper itself** (was already in the working tree):
+
+`generatePKCS12Bundle` becomes a one-line wrapper that calls
+`generatePKCS12BundleWithOptions(..., includeCA: true)`. The new
+function adds an `includeCA bool` parameter that controls whether
+the CA certificate is embedded as a chain certificate inside the
+PKCS#12 bundle. The macOS-mobileconfig path now passes
+`includeCA: false` so the CA is delivered only via the
+`com.apple.security.root` payload — duplicate import on macOS
+Sequoia was triggering `CSSMERR_CSP_INVALID_KEYATTR_MASK` and
+silently dropping the private key, leaving `scutil --nc list`
+empty even though the profile installed successfully.
+
+**Process note**: this kind of half-committed-refactor bug is
+detectable with `git status --porcelain` before tag, or with a
+`goreleaser build --snapshot --clean` dry run that mirrors what
+CI does. Worth wiring into the release script.
+
+---
+
+## v0.8.1.181 (2026-05-04)
 
 ### macOS-embedded `.mobileconfig` no longer ships OS-level OnDemand
 
