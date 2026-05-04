@@ -1616,6 +1616,38 @@ const openIPSecEditTarget = (item) => {
   })
 }
 
+// Pull a numeric id out of an exit-like item, regardless of which surface
+// it came from. The unified table row delivers `id` as a numeric string
+// ("1452804"), the geo-graph node delivers a prefixed string
+// ("peer-1452804" / "ovpn-5"), and a few callers pass `original_id` as a
+// raw number. Returns 0 (falsy) when nothing valid was found, so callers
+// can treat the absence as an error path.
+const extractNumericId = (item, prefixRegex) => {
+  if (!item) return 0
+  if (typeof item.original_id === 'number' && item.original_id > 0) {
+    return item.original_id
+  }
+  const raw = item.id
+  if (typeof raw === 'number' && raw > 0) {
+    return raw
+  }
+  if (typeof raw === 'string' && raw.length > 0) {
+    if (prefixRegex) {
+      const match = raw.match(prefixRegex)
+      if (match) {
+        const parsed = parseInt(match[1], 10)
+        if (!isNaN(parsed) && parsed > 0) return parsed
+      }
+    }
+    // Fall through: bare numeric string from /api/v1/vpn/exits.
+    const parsed = parseInt(raw, 10)
+    if (!isNaN(parsed) && parsed > 0 && String(parsed) === raw) {
+      return parsed
+    }
+  }
+  return 0
+}
+
 // Open WireGuard peer edit modal.
 // We fetch the full peer record from /api/v1/peers (same source PeersView uses)
 // so the shared WireGuardPeerEditModal receives a peer object with all the
@@ -1623,15 +1655,13 @@ const openIPSecEditTarget = (item) => {
 // server_networks, persistent_keepalive, interface_role, dns_only, etc.
 const openWgEditModal = async (item) => {
   try {
-    // Extract numeric peer ID from various item shapes (table row, geo node, etc.)
-    let peerId = item.original_id
-    if (!peerId && typeof item.id === 'string') {
-      const match = item.id.match(/(?:peer|wg)-(\d+)/)
-      if (match) peerId = parseInt(match[1], 10)
-    }
-    if (!peerId && typeof item.id === 'number') {
-      peerId = item.id
-    }
+    // Extract numeric peer ID. Three input shapes converge here:
+    //   - geo-graph nodes  → id = "peer-1452804" or "wg-1452804"
+    //   - geo-graph nodes  → original_id = 1452804 (number)
+    //   - /api/v1/vpn/exits rows → id = "1452804" (numeric string, no prefix)
+    // The plain numeric-string case is what trips the regex if it tries to
+    // match a prefix that isn't there, so we fall through to integer parsing.
+    const peerId = extractNumericId(item, /(?:peer|wg)-(\d+)/)
     if (!peerId) {
       console.warn('[UnifiedExitPointsView] Could not determine peer ID for', item)
       showToast('Failed to identify peer', 'error')
@@ -1688,34 +1718,47 @@ const closeWgEditModal = () => {
 // Open OpenVPN exit edit modal
 const openOvpnEditModal = async (item) => {
   try {
-    // Use original_id if available, otherwise extract from id
-    let exitId = item.original_id
-    if (!exitId && typeof item.id === 'string') {
-      const match = item.id.match(/ovpn-(\d+)/)
-      if (match) exitId = parseInt(match[1], 10)
-    }
-
-    if (!exitId || !item.provider_id) {
-      console.error('[UnifiedExitPointsView] Could not extract exit/provider ID from:', item)
+    // Same ID extractor as the WireGuard branch — handles geo-graph nodes
+    // (`ovpn-5` / numeric `original_id`) and unified-list rows (numeric
+    // string `"5"`). The earlier version required `item.provider_id` to
+    // be present on the row, but `/api/v1/vpn/exits` does not expose it,
+    // so we look it up server-side from the exit record below.
+    const exitId = extractNumericId(item, /ovpn-(\d+)/)
+    if (!exitId) {
+      console.error('[UnifiedExitPointsView] Could not determine exit ID for:', item)
+      showToast('Failed to identify exit point', 'error')
       return
     }
 
-    // Fetch provider and exit data
-    const providersResponse = await openvpnOverlayApi.getProviders()
-    const providers = providersResponse.providers || []
-    const provider = providers.find(p => p.id === item.provider_id)
-
-    if (!provider) {
-      console.error('[UnifiedExitPointsView] Provider not found:', item.provider_id)
-      return
-    }
-
-    const exitsResponse = await openvpnOverlayApi.getExits(item.provider_id)
-    const exits = exitsResponse.exits || []
-    const exit = exits.find(e => e.id === exitId)
-
-    if (!exit) {
+    // Fetch the full exit record by ID — this is the canonical source for
+    // the provider linkage (`provider_id`) plus all the fields the editor
+    // modal needs (config_blob, dns_only, etc.).
+    const exit = await openvpnOverlayApi.getExit(exitId)
+    if (!exit || !exit.id) {
       console.error('[UnifiedExitPointsView] Exit not found:', exitId)
+      showToast('Exit point not found', 'error')
+      return
+    }
+
+    // Resolve the provider for the modal. Prefer the exit's reported
+    // provider_id; fall back to scanning all providers if the exit row
+    // was created before that field was populated (defensive only).
+    let provider = null
+    if (exit.provider_id) {
+      try {
+        provider = await openvpnOverlayApi.getProvider(exit.provider_id)
+      } catch {
+        provider = null
+      }
+    }
+    if (!provider) {
+      const providersResponse = await openvpnOverlayApi.getProviders()
+      const providers = providersResponse.providers || []
+      provider = providers.find(p => p.id === exit.provider_id) || null
+    }
+    if (!provider) {
+      console.error('[UnifiedExitPointsView] Provider not found for exit:', exitId)
+      showToast('OpenVPN provider not found for this exit', 'error')
       return
     }
 

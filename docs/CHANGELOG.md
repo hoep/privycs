@@ -4,7 +4,28 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.173 (2026-05-04) -- Current Release
+## v0.8.1.174 (2026-05-04) -- Current Release
+
+### Unified Exit Point Edit Buttons (Issue #8)
+
+Reported in GitHub issue #8: clicking the edit button on either a WireGuard or OpenVPN exit row in `/vpn/unified/exits` failed silently with `Failed to identify peer` (WG) or `Could not extract exit/provider ID from` (OpenVPN). Both branches assumed `item.id` was a prefixed string (`peer-N` / `wg-N` / `ovpn-N`) or a number, but the unified `/api/v1/vpn/exits` endpoint returns `id` as a **bare numeric string** (`"1452804"`) with no prefix. The regex match failed, the numeric-fallback branch only triggered for `typeof === 'number'`, and the ID extraction silently returned `undefined`.
+
+The OpenVPN branch had a second bug: it required `item.provider_id` to be present on the row, but `/api/v1/vpn/exits` does not expose that field — only `interface_id`. The handler refused to open the modal even when the exit ID extraction succeeded.
+
+**Fix in `UnifiedExitPointsView.vue`:**
+- New `extractNumericId(item, prefixRegex)` helper that handles all three input shapes (geo-graph prefixed string, geo-graph numeric `original_id`, unified-list bare numeric string). Round-trips the parsed integer through `String()` to reject ambiguous inputs.
+- Both `openWgEditModal` and `openOvpnEditModal` use the helper instead of inline regex+typeof gymnastics.
+- The OpenVPN handler now resolves `provider_id` server-side: it calls `getExit(exitId)` to fetch the full exit record (which includes the linkage), then calls `getProvider(provider_id)`. Falls back to scanning all providers if the per-id lookup fails.
+
+**Verified:**
+- WG exit row → `id: "1452804"` → `peerId = 1452804` → `GET /api/v1/peers/1452804` → modal opens with the full peer record.
+- OpenVPN exit row → `id: "5"` → `exitId = 5` → `GET /api/v1/openvpn-overlay/exits/5` → reads `provider_id`, fetches provider, modal opens with both records.
+
+Closes #8.
+
+---
+
+## v0.8.1.173 (2026-05-04)
 
 ### Post-Quantum Safe IPSec via RFC 8784 PPK (opt-in)
 

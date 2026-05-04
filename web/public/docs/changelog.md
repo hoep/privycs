@@ -4,7 +4,31 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.173 (2026-05-04) -- Current Release
+## v0.8.1.174 (2026-05-04) -- Current Release
+
+### Unified Exit Point Edit Buttons
+
+Clicking the edit button on either a WireGuard or OpenVPN row in
+the unified exit-point view failed silently. Both branches
+assumed the row's `id` was either a prefixed string
+(`peer-1452804`) or a number, but the unified API returns it as a
+bare numeric string (`"1452804"`), so the ID extraction returned
+nothing and the modals never opened. The OpenVPN branch had a
+second issue: it required a `provider_id` field on the row that
+the unified API does not expose.
+
+Fixed by introducing a single ID-extraction helper that handles
+all three input shapes (geo-graph prefixed string, numeric
+`original_id`, bare numeric string from the unified list). The
+OpenVPN flow now resolves the provider linkage server-side via
+`getExit(id)` instead of expecting it on the click event.
+
+WireGuard and OpenVPN exit-point edit modals now open correctly
+from the unified view.
+
+---
+
+## v0.8.1.173 (2026-05-04)
 
 ### Post-Quantum Safe IPSec (Opt-In)
 
