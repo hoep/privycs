@@ -490,6 +490,29 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		params.MTU = 1320
 	}
 
+	// macOS signed-profile embedding: build the iOS-flavored
+	// .mobileconfig (which works fine on macOS — the Apple IKE stack
+	// honours both platforms identically), sign with the gateway's
+	// Let's-Encrypt cert, base64-encode and stash on params so
+	// generateAndroidSSWANProfile can carry it through to the
+	// SSWANProfile.macos_signed_profile field. Privycs Mac Pro
+	// clients pick that field up and install the signed profile
+	// directly instead of generating an unsigned one locally.
+	//
+	// iOS-template fields the macOS profile also wants:
+	params.DomainSuffixes = data.DomainSuffixes
+	params.DoTServerName = data.RemoteAddress
+	if signed, signErr := buildSignedMacOSMobileConfig(params, data.CACName); signErr != nil {
+		// Non-fatal: signing failures fall through to the existing
+		// client-side generation path. Logged loudly so the operator
+		// can debug certificate / openssl issues without breaking
+		// the Android download.
+		logger.Warning("HandleDownloadIPSecAndroidProfile: macOS signed-profile embed failed for connection %d: %v — emitting unsigned-only .sswan", connectionID, signErr)
+	} else {
+		params.MacOSSignedProfileBase64 = base64.StdEncoding.EncodeToString(signed)
+		logger.Info("HandleDownloadIPSecAndroidProfile: embedded %d-byte signed macOS profile in .sswan", len(signed))
+	}
+
 	// Generate Android profile
 	profileData, err := generateAndroidSSWANProfile(params)
 	if err != nil {
@@ -786,6 +809,40 @@ func (g *Gateway) HandleDownloadIPSecWindowsEAPProfile(w http.ResponseWriter, r 
 // ============================================================================
 // MOBILECONFIG SIGNING
 // ============================================================================
+
+// buildSignedMacOSMobileConfig generates a .mobileconfig from the same
+// MobileProfileParams the iOS endpoint uses, then signs it with the
+// gateway's S/MIME signing cert. The Apple IKE stack on macOS treats
+// the iOS-shape .mobileconfig the same way it treats one downloaded
+// to an iPhone — fields specific to one platform (iOS-only Cloud
+// Private Relay restriction, Cellular OnDemand rule) are silently
+// ignored on the other side.
+//
+// The result is meant to be embedded inline in the .sswan as
+// macos_signed_profile so the desktop-macOS-Pro client never has to
+// roll its own (unsigned) variant.
+//
+// Returns a non-nil error only when a step the caller can usefully
+// log about fails. signMobileConfig itself logs and falls through to
+// returning the unsigned bytes when the signing cert is missing —
+// in that case we treat the result as "not signed, don't embed" so
+// the client-side fallback path still kicks in instead of installing
+// an unsigned profile on the macOS-Pro user.
+func buildSignedMacOSMobileConfig(params MobileProfileParams, caCommonName string) ([]byte, error) {
+	unsigned, err := generateIOSMobileConfig(params, caCommonName)
+	if err != nil {
+		return nil, fmt.Errorf("generate iOS-style mobileconfig: %w", err)
+	}
+	signed := signMobileConfig(unsigned)
+	// signMobileConfig falls through silently when the cert is
+	// missing or openssl smime fails — in those cases `signed` ==
+	// `unsigned`. We don't want to embed an unsigned profile under
+	// the "signed" field, so detect identity and fail upward.
+	if bytes.Equal(signed, unsigned) {
+		return nil, fmt.Errorf("signMobileConfig returned unsigned bytes (cert missing or openssl failed)")
+	}
+	return signed, nil
+}
 
 // signMobileConfig signs an iOS .mobileconfig profile using S/MIME (PKCS#7)
 // with a publicly trusted TLS certificate (Let's Encrypt).

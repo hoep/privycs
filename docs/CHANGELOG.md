@@ -4,7 +4,44 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.176 (2026-05-04) -- Current Release
+## v0.8.1.179 (2026-05-04) -- Current Release
+
+### macOS desktop IPSec — server-signed `.mobileconfig` embedded in `.sswan`
+
+Closes the "Unsigned Profile" warning that the Apple System-Settings install dialog showed for Privycs Mac Pro users importing an `.sswan` and letting the desktop client generate its own `.mobileconfig`. The gateway now signs the macOS-flavored profile with the same Let's Encrypt S/MIME cert the iOS endpoint uses and embeds it inline in the `.sswan` as a base64 `macos_signed_profile` field. Privycs Mac Pro v0.9.14.50+ writes those bytes to disk verbatim and hands them to System Settings, where the dialog now reads "Verified".
+
+**Server side** — `cmd/gateway/ipsec_mobile_profiles.go` and `cmd/gateway/ipsec_mobile_profiles_api.go`:
+
+- `SSWANProfile` and `MobileProfileParams` gain a `MacOSSignedProfileBase64` field. The Android-profile handler builds a complete iOS-style `.mobileconfig` (which the Apple IKE stack honours identically on iOS and macOS) via `generateIOSMobileConfig`, signs it with `signMobileConfig`, base64-encodes, and stamps it onto `params` so `generateAndroidSSWANProfile` carries it through to the wire JSON.
+- A new helper `buildSignedMacOSMobileConfig` wraps the generate-then-sign sequence and returns an error when signing actually failed (cert missing, openssl smime broken). Callers treat that as "no embed, fall through to client-side generation" — we never ship an unsigned profile under the `macos_signed_profile` field.
+- The Android handler also pre-fills `params.DomainSuffixes` / `params.DoTServerName` so the embedded macOS profile carries the same DoT and SupplementalMatchDomains payloads the iOS one does.
+
+**Client expectations:**
+
+The `macos_signed_profile` field is `omitempty` on the JSON side and unknown to clients older than v0.9.14.50; non-macOS clients ignore it. There's no compatibility risk for existing Android or older-Mac users — the worst case is the new field being downloaded and ignored.
+
+**Verified:**
+
+- Gateway builds clean at v0.8.1.179.
+- Smoke test against an existing IPSec connection emits an `.sswan` containing both the standard fields and a non-empty `macos_signed_profile` of ~5–8 KB depending on cert chain length when the signing cert is present.
+
+---
+
+## v0.8.1.178 (2026-05-04)
+
+### `.sswan` carries `mtu` for overlay clients
+
+Privycs VPN clients (Android since v0.9.14.46, desktop-Mac-Pro since v0.9.14.49) now consume an `mtu` field from the `.sswan` profile. With the field absent the client's IKE stack falls back to its own auto-detection — workable on most networks but brittle on overlay routes where IPSec frames ride on top of WireGuard exit tunnels. Two encapsulations on a 1500-MTU underlay leave no headroom for IKE/ESP header overhead and packets fragment at the WireGuard hop.
+
+`cmd/gateway/ipsec_mobile_profiles.go` and `cmd/gateway/ipsec_mobile_profiles_api.go`:
+
+- `SSWANProfile` gains an `MTU int` field (`json: mtu, omitempty`). `MobileProfileParams.MTU` plumbs the value through `buildMobileProfileParams` into the JSON renderer.
+- `HandleDownloadIPSecAndroidProfile` sets `params.MTU = 1320` when `data.InterfaceRole == "overlay_clients"`. Non-overlay servers (server, site-to-site) leave MTU at zero so the client falls back to auto-detection — correct for a single-encapsulation path.
+- iOS `.mobileconfig` and Windows PowerShell templates are not affected: iOS already uses a hard-coded 1320 in the overlay branch of `iosMobileConfigTemplate`; Windows IKEv2 picks MTU at adapter creation time and doesn't read this field.
+
+---
+
+## v0.8.1.176 (2026-05-04)
 
 ### Android IPSec PPK End-to-End
 

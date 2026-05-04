@@ -90,6 +90,15 @@ type MobileProfileParams struct {
 	// pick it up. Default 0 means "let the client auto-detect" which is
 	// the right behaviour for site-to-site / non-overlay servers.
 	MTU int
+
+	// MacOSSignedProfileBase64 is a pre-built signed iOS-style
+	// .mobileconfig (PKCS#7 S/MIME via signMobileConfig) that the
+	// Android-profile handler embeds inline in the .sswan so the
+	// desktop-macOS-Pro client can install a Verified profile via
+	// the System Settings dialog instead of generating an unsigned
+	// one client-side. The HandleDownloadIPSecAndroidProfile handler
+	// fills this in after generateIOSMobileConfig produces the bytes.
+	MacOSSignedProfileBase64 string
 }
 
 // ============================================================================
@@ -493,6 +502,18 @@ type SSWANProfile struct {
 	MTU            int      `json:"mtu,omitempty"`
 	SplitTunneling []string `json:"split-tunneling,omitempty"`
 	DNSServers     []string `json:"dns-servers,omitempty"`
+	// MacOSSignedProfileBase64 is a base64-encoded, S/MIME-signed
+	// Apple .mobileconfig generated server-side from the same
+	// MobileProfileParams as the iOS profile endpoint emits.
+	// Privycs-Pro-macOS clients prefer this field over client-side
+	// generation: the Apple install dialog reads "Verified" instead
+	// of "Unsigned", and the macOS signing problem is solved without
+	// shipping a signing cert in the desktop binary. Older macOS
+	// clients ignore the field; non-macOS clients ignore it. Empty
+	// when signing is unavailable (no signing cert, openssl smime
+	// failed, etc.) — clients fall back to local generation in that
+	// case.
+	MacOSSignedProfileBase64 string `json:"macos_signed_profile,omitempty"`
 }
 
 // SSWANRemote contains the remote (server) configuration.
@@ -535,9 +556,10 @@ func generateAndroidSSWANProfile(params MobileProfileParams) ([]byte, error) {
 			PPKID:    params.PPKID,
 			PPKPSK:   params.PPKSecret,
 		},
-		MTU:            params.MTU,
-		SplitTunneling: params.BypassNetworks,
-		DNSServers:     params.DNSServers,
+		MTU:                      params.MTU,
+		SplitTunneling:           params.BypassNetworks,
+		DNSServers:               params.DNSServers,
+		MacOSSignedProfileBase64: params.MacOSSignedProfileBase64,
 	}
 
 	data, err := json.MarshalIndent(profile, "", "  ")
