@@ -652,6 +652,23 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	if existing.PSKEncrypted != nil {
 		startData["psk"] = *existing.PSKEncrypted
 	}
+	// Post-quantum safe (RFC 8784) PPK: decrypt the persisted secret with
+	// the gateway's master key and push the cleartext to the agent. The
+	// agent renders it into swanctl.conf as `0x`-prefixed hex inside a
+	// `ppk` secret block, plus `ppk_id` and `ppk_required = yes` on the
+	// local and remote auth blocks. Skipped silently if pq_safe is off
+	// or if the PPK material is somehow missing (defensive fallback to
+	// classical-only rather than refusing to start).
+	if existing.PQSafe && existing.PPKID != nil && existing.PPKSecretEncrypted != nil {
+		decrypted, decErr := g.agentKeyManager.DecryptWithAnyAgentKey(existing.AgentID, *existing.PPKSecretEncrypted)
+		if decErr != nil {
+			logger.Warning("IPSec interface %s: PPK decrypt failed (%v) — falling back to classical-only start", existing.InterfaceName, decErr)
+		} else {
+			startData["ppk_id"] = *existing.PPKID
+			startData["ppk_secret"] = decrypted
+			logger.Info("IPSec interface %s: pushing PQ-Safe PPK material (id=%s)", existing.InterfaceName, *existing.PPKID)
+		}
+	}
 	if existing.StartAction != nil {
 		startData["start_action"] = *existing.StartAction
 	}
@@ -1138,7 +1155,8 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 		       i.auth_method, i.local_auth_method, i.remote_auth_method, i.local_cert_id, i.remote_cert_id,
 		       i.ca_id, i.psk_encrypted, i.local_key_encrypted, i.eap_identity, i.eap_method,
 		       COALESCE(i.eap_enabled, false) as eap_enabled,
-		       i.status, i.autostart, i.created_at, i.updated_at,
+		       i.status, i.autostart, COALESCE(i.pq_safe, false) AS pq_safe,
+		       i.ppk_id, i.ppk_secret_encrypted, i.created_at, i.updated_at,
 		       i.overlay_provider_interface_id, i.overlay_routing_policy,
 		       COALESCE(ca.name, '') as ca_name,
 		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id), 0) as connection_count,
@@ -1225,7 +1243,8 @@ func (g *Gateway) getIPSecInterfaces(ctx context.Context, filter *IPSecInterface
 			&iface.AuthMethod, &iface.LocalAuthMethod, &iface.RemoteAuthMethod, &iface.LocalCertID, &iface.RemoteCertID,
 			&iface.CAID, &iface.PSKEncrypted, &iface.LocalKeyEncrypted, &iface.EAPIdentity, &iface.EAPMethod,
 			&iface.EAPEnabled,
-			&iface.Status, &iface.Autostart, &iface.CreatedAt, &iface.UpdatedAt,
+			&iface.Status, &iface.Autostart, &iface.PQSafe,
+			&iface.PPKID, &iface.PPKSecretEncrypted, &iface.CreatedAt, &iface.UpdatedAt,
 			&iface.OverlayProviderInterfaceID, &iface.OverlayRoutingPolicy,
 			&iface.CAName, &iface.ConnectionCount, &iface.ConnectedCount,
 		)
@@ -1254,7 +1273,8 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 		       i.auth_method, i.local_auth_method, i.remote_auth_method, i.local_cert_id, i.remote_cert_id,
 		       i.ca_id, i.psk_encrypted, i.local_key_encrypted, i.eap_identity, i.eap_method,
 		       COALESCE(i.eap_enabled, false) as eap_enabled,
-		       i.status, i.autostart, i.created_at, i.updated_at,
+		       i.status, i.autostart, COALESCE(i.pq_safe, false) AS pq_safe,
+		       i.ppk_id, i.ppk_secret_encrypted, i.created_at, i.updated_at,
 		       i.overlay_provider_interface_id, i.overlay_routing_policy,
 		       COALESCE(ca.name, '') as ca_name,
 		       COALESCE((SELECT COUNT(*) FROM ipsec_connections c WHERE c.interface_id = i.id), 0) as connection_count,
@@ -1276,7 +1296,8 @@ func (g *Gateway) getIPSecInterfaceByID(ctx context.Context, id int) (*IPSecInte
 		&iface.AuthMethod, &iface.LocalAuthMethod, &iface.RemoteAuthMethod, &iface.LocalCertID, &iface.RemoteCertID,
 		&iface.CAID, &iface.PSKEncrypted, &iface.LocalKeyEncrypted, &iface.EAPIdentity, &iface.EAPMethod,
 		&iface.EAPEnabled,
-		&iface.Status, &iface.Autostart, &iface.CreatedAt, &iface.UpdatedAt,
+		&iface.Status, &iface.Autostart, &iface.PQSafe,
+		&iface.PPKID, &iface.PPKSecretEncrypted, &iface.CreatedAt, &iface.UpdatedAt,
 		&iface.OverlayProviderInterfaceID, &iface.OverlayRoutingPolicy,
 		&iface.CAName, &iface.ConnectionCount, &iface.ConnectedCount,
 	)
@@ -1302,6 +1323,25 @@ func (g *Gateway) getIPSecInterfaceByName(ctx context.Context, agentID, name str
 func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInterfaceRequest) (*IPSecInterface, error) {
 	db := g.dbManager.GetDB()
 
+	// Post-quantum safe (RFC 8784) PPK material is generated up front when
+	// the interface is flagged pq_safe. The identifier is public; the
+	// secret is encrypted with the gateway master key and persisted on
+	// the interface row so every connection that lands on this interface
+	// shares the same PPK material at IKE_AUTH time.
+	var ppkID, ppkSecretEncrypted *string
+	if req.PQSafe {
+		id, secretHex, err := generateIPSecPPK()
+		if err != nil {
+			return nil, fmt.Errorf("generate PPK: %w", err)
+		}
+		encrypted, err := g.encryptForAgent(req.AgentID, secretHex)
+		if err != nil {
+			return nil, fmt.Errorf("encrypt PPK: %w", err)
+		}
+		ppkID = &id
+		ppkSecretEncrypted = &encrypted
+	}
+
 	query := `
 		INSERT INTO ipsec_interfaces (
 			agent_id, interface_name, interface_type, interface_role, interface_mode,
@@ -1310,7 +1350,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 			ike_version, ike_proposals, ike_lifetime, dpd_delay, dpd_timeout,
 			esp_proposals, esp_lifetime, local_ts, remote_ts,
 			auth_method, ca_id, local_cert_id, psk_encrypted, eap_identity, eap_method,
-			status, autostart, address, mobike, encap
+			status, autostart, address, mobike, encap, pq_safe, ppk_id, ppk_secret_encrypted
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9, $10,
@@ -1318,7 +1358,7 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 			$14, $15, $16, $17, $18,
 			$19, $20, $21, $22,
 			$23, $24, $25, $26, $27, $28,
-			$29, $30, $31, $32, $33
+			$29, $30, $31, $32, $33, $34, $35, $36
 		) RETURNING id, created_at, updated_at
 	`
 
@@ -1363,7 +1403,8 @@ func (g *Gateway) createIPSecInterface(ctx context.Context, req *CreateIPSecInte
 		req.IKEVersion, pq.Array(req.IKEProposals), req.IKELifetime, req.DPDDelay, req.DPDTimeout,
 		pq.Array(req.ESPProposals), req.ESPLifetime, pq.Array(req.LocalTS), pq.Array(req.RemoteTS),
 		req.AuthMethod, req.CAID, req.LocalCertID, pskEncrypted, req.EAPIdentity, req.EAPMethod,
-		"inactive", req.Autostart, req.Address, req.MobIKE, req.Encap,
+		"inactive", req.Autostart, req.Address, req.MobIKE, req.Encap, req.PQSafe,
+		ppkID, ppkSecretEncrypted,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err

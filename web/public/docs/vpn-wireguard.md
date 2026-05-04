@@ -10,6 +10,12 @@ WireGuard is the fastest and simplest VPN protocol in Privycs. Use it for remote
 
 Navigate to **VPN** > **WireGuard** > **Interfaces** to manage WireGuard.
 
+### Post-Quantum Status (Harvest-Now-Decrypt-Later)
+
+WireGuard on Privycs is **post-quantum safe by default** since v0.8.1.159. Every newly created peer ships with a 256-bit Preshared Key (PSK) that the Noise IKpsk2 handshake mixes into the session-key derivation alongside the classical Curve25519 ECDH agreement. The session stays confidential as long as either input remains unbroken — Shor's algorithm breaks the curve but not the symmetric PSK, so traffic recorded today cannot be decrypted later as long as the PSK stays secret. See [Post-Quantum Safe Peers (Default)](#post-quantum-safe-peers-default) below for details.
+
+This is the same defence-in-depth pattern that the [IPSec PQ-Safe toggle](vpn-ipsec.md#post-quantum-safe-connections-rfc-8784-ppk) enables for IKEv2 via RFC 8784 PPK. The difference is that WireGuard has it on by default — every peer is PQ-Safe out of the box.
+
 ---
 
 ## Creating an Interface

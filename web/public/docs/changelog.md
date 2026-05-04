@@ -4,7 +4,50 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.172 (2026-05-04) -- Current Release
+## v0.8.1.173 (2026-05-04) -- Current Release
+
+### Post-Quantum Safe IPSec (Opt-In)
+
+Adds a PQ-Safe toggle to IPSec interface creation. When enabled, the
+gateway generates a 256-bit RFC 8784 Postquantum Preshared Key on
+interface create and pushes it to the agent at start time.
+strongSwan mixes the PPK into the IKE_AUTH key derivation alongside
+the classical elliptic-curve or modular Diffie-Hellman agreement, so
+the tunnel stays confidential against future quantum attacks as long
+as either input remains unbroken — the same defence-in-depth pattern
+WireGuard uses by default via Noise IKpsk2.
+
+**How to enable**: VPN > IPSec > Interfaces > Create Interface, walk
+through the wizard normally, tick PQ-Safe on Step 4 (Advanced).
+
+**Compatibility**: Requires strongSwan >= 5.9.6 on both ends. iOS
+native VPN and Windows IKEv2 do not support PPK and would fail to
+connect to a PQ-Safe interface, so the toggle defaults to off. Use
+it for strongSwan-to-strongSwan deployments (Privycs gateway to
+Privycs agent, site-to-site between two strongSwan hosts).
+
+**Storage**: The PPK identifier is public and stored in plaintext.
+The 256-bit secret is encrypted with the gateway master key
+(AES-256-GCM, the same scheme used for WireGuard private keys),
+decrypted server-side only at swanctl push time, and never
+persisted in cleartext on the agent.
+
+### Post-Quantum Status Documented Per Protocol
+
+The protocol guides now answer the same question consistently with
+explicit Harvest-Now-Decrypt-Later sections:
+
+- **WireGuard**: PQ-Safe by default since v0.8.1.159 — every peer
+  ships with a 256-bit PSK that the IKpsk2 handshake mixes into
+  session-key derivation.
+- **IPSec**: PQ-Safe opt-in per interface via the new toggle.
+- **OpenVPN**: Currently classical-only. A PQ-Safe path
+  (tls-crypt-v2 with rotation, then OpenSSL OQS-provider hybrid PQ
+  KEM in TLS) is on the roadmap as a separate release.
+
+---
+
+## v0.8.1.172 (2026-05-04)
 
 ### Audit Log User Column Layout
 

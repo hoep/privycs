@@ -594,6 +594,31 @@
                 </label>
               </div>
             </div>
+
+            <!-- Post-Quantum Safe (RFC 8784 PPK) -->
+            <div class="mt-6 rounded-lg border-2 p-4" :class="formData.pq_safe ? 'border-success-300 bg-success-50/40 dark:border-success-700 dark:bg-success-900/20' : 'border-border bg-surface-secondary'">
+              <div class="flex items-start gap-3">
+                <input
+                  id="ipsec-pq-safe-toggle"
+                  v-model="formData.pq_safe"
+                  type="checkbox"
+                  class="mt-0.5 h-4 w-4 rounded border-border text-success-600 focus:ring-success-500"
+                />
+                <div class="flex-1">
+                  <label for="ipsec-pq-safe-toggle" class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
+                    PQ-Safe (Post-Quantum Resistant)
+                  </label>
+                  <p class="mt-1 text-xs" :class="formData.pq_safe ? 'text-success-700 dark:text-success-300' : 'text-text-secondary'">
+                    Generates a 256-bit RFC 8784 Postquantum Preshared Key (PPK) and mixes it into every IKE_AUTH exchange. The tunnel stays confidential against future quantum attacks as long as either the classical (EC)DH agreement or the PPK remains unbroken — the same defence-in-depth WireGuard uses.
+                  </p>
+                  <div v-if="formData.pq_safe" class="mt-2 rounded bg-warning-50 dark:bg-warning-900/30 p-2 border border-warning-200 dark:border-warning-800">
+                    <p class="text-xs text-warning-800 dark:text-warning-200">
+                      <strong>Compatibility:</strong> Requires strongSwan ≥ 5.9.6 on both ends. iOS native VPN and Windows IKEv2 do <strong>not</strong> support PPK and will fail to connect to a PQ-Safe interface. Use only for strongSwan-to-strongSwan deployments (Privycs gateway ↔ Privycs agent, site-to-site between two strongSwan hosts).
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -635,6 +660,14 @@
               <div class="py-3 grid grid-cols-3 gap-4">
                 <dt class="text-sm font-medium text-text-secondary">Autostart</dt>
                 <dd class="text-sm text-text col-span-2">{{ formData.autostart ? 'Yes' : 'No' }}</dd>
+              </div>
+              <div class="py-3 grid grid-cols-3 gap-4">
+                <dt class="text-sm font-medium text-text-secondary">PQ-Safe</dt>
+                <dd class="text-sm col-span-2 flex items-center gap-2" :class="formData.pq_safe ? 'text-success-700 dark:text-success-300 font-medium' : 'text-text'">
+                  <span :class="formData.pq_safe ? 'inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-success-100 dark:bg-success-900/30' : ''">
+                    {{ formData.pq_safe ? 'Enabled (RFC 8784 PPK)' : 'Disabled (classical only)' }}
+                  </span>
+                </dd>
               </div>
             </dl>
 
@@ -818,7 +851,15 @@ const formData = ref({
   start_action: 'none',
   close_action: 'none',
   mobike: true,
-  autostart: false
+  autostart: false,
+  // Post-quantum safe (RFC 8784 PPK). When true, the gateway generates a
+  // 256-bit PPK on interface create; strongSwan mixes it into the
+  // IKE_AUTH exchange alongside the classical (EC)DH agreement, so the
+  // tunnel stays confidential as long as either input remains unbroken.
+  // Defaults to off because mobile clients (iOS NEVPN, Windows IKEv2) do
+  // not support PPK and would fail to connect; opt in only when both
+  // sides run strongSwan >= 5.9.6.
+  pq_safe: false
 })
 
 // Interface types
@@ -990,6 +1031,7 @@ async function createInterface() {
     if (formData.value.close_action) data.close_action = formData.value.close_action
     data.mobike = formData.value.mobike
     data.autostart = formData.value.autostart
+    data.pq_safe = formData.value.pq_safe
 
     await createIPSecInterface(data)
     toast.success('IPSec interface created successfully')

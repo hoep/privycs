@@ -296,6 +296,9 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run DNS-only exit schema migration
 	ensureDNSOnlyExitSchema(connectionPool.GetDB())
 
+	// Run IPSec post-quantum safe schema migration (RFC 8784 PPK opt-in)
+	ensureIPSecPQSafeSchema(connectionPool.GetDB())
+
 	// Run OpenVPN extended schema migration (tun_mtu, description)
 	ensureOpenVPNExtendedSchema(connectionPool.GetDB())
 

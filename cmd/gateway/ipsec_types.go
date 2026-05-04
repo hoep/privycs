@@ -104,10 +104,20 @@ type CreateIPSecEAPUserRequest struct {
 
 // IPSecInterfaceStatus contains status and metadata
 type IPSecInterfaceStatus struct {
-	Status    string    `json:"status" db:"status"`
-	Autostart bool      `json:"autostart" db:"autostart"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
+	Status    string `json:"status" db:"status"`
+	Autostart bool   `json:"autostart" db:"autostart"`
+	// PQSafe mirrors the ipsec_interfaces.pq_safe column. When true, the
+	// interface uses RFC 8784 PPK on every IKE_AUTH exchange. See
+	// ensureIPSecPQSafeSchema for the schema migration.
+	PQSafe bool `json:"pq_safe" db:"pq_safe"`
+	// PPKID is the public RFC 8784 identifier; null when pq_safe is false.
+	PPKID *string `json:"ppk_id,omitempty" db:"ppk_id"`
+	// PPKSecretEncrypted is the AES-256-GCM-encrypted 256-bit secret. Never
+	// serialised to API clients (json:"-"); decrypted server-side only at
+	// swanctl push time.
+	PPKSecretEncrypted *string   `json:"-" db:"ppk_secret_encrypted"`
+	CreatedAt          time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // IPSecInterfaceOverlay contains overlay routing configuration
@@ -342,6 +352,13 @@ type CreateIPSecInterfaceRequest struct {
 
 	// Options
 	Autostart bool `json:"autostart"`
+
+	// Post-quantum safe: when true, every connection created under this
+	// interface gets a 256-bit RFC 8784 PPK that strongSwan mixes into the
+	// IKE_AUTH exchange. Defaults to false (classical-only). Compatible
+	// only with strongSwan >= 5.9.6 on both ends; iOS NEVPN and Windows
+	// IKEv2 do not support PPK and would fail to connect.
+	PQSafe bool `json:"pq_safe,omitempty"`
 }
 
 // UpdateIPSecInterfaceRequest is the API request for updating an IPSec interface

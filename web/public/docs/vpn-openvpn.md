@@ -10,6 +10,15 @@ OpenVPN is a mature, widely-supported VPN protocol. Use it when you need TCP sup
 
 Navigate to **VPN** > **OpenVPN** > **Interfaces** to manage OpenVPN.
 
+### Post-Quantum Status (Harvest-Now-Decrypt-Later)
+
+OpenVPN on Privycs is currently **not** post-quantum safe. The TLS control channel uses ECDHE for key agreement, which Shor's algorithm breaks against a sufficiently large quantum computer. `tls-crypt` provides a separate symmetric wrapping of the control channel against passive observers, but the session keys are derived from the TLS handshake itself, not from `tls-crypt`. Traffic recorded today could in principle be decrypted later.
+
+A PQ-Safe path for OpenVPN (`tls-crypt-v2` with rotation, then OpenSSL 3.x with the OQS provider for hybrid PQ KEM in TLS) is on the Privycs roadmap as a separate release. Until then, when you need post-quantum confidentiality, use either:
+
+- [WireGuard](vpn-wireguard.md) — PQ-Safe by default since v0.8.1.159 via Noise IKpsk2 PSK
+- [IPSec with PQ-Safe enabled](vpn-ipsec.md#post-quantum-safe-connections-rfc-8784-ppk) — RFC 8784 PPK, opt-in per interface, strongSwan-to-strongSwan only
+
 ---
 
 ## Creating an Interface

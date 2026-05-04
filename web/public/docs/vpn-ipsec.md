@@ -10,6 +10,14 @@ IPSec with IKEv2 is the enterprise standard VPN protocol, natively supported by 
 
 Navigate to **VPN** > **IPSec** > **Interfaces** to manage IPSec.
 
+### Post-Quantum Status (Harvest-Now-Decrypt-Later)
+
+By default, IPSec on Privycs uses classical elliptic-curve and modular Diffie-Hellman key agreement (ECP384 / ECP256 / MODP2048). These groups are broken by Shor's algorithm against a sufficiently large quantum computer, so traffic recorded today could in principle be decrypted later.
+
+When you enable **PQ-Safe** on an interface (see [Post-Quantum Safe Connections](#post-quantum-safe-connections-rfc-8784-ppk) below), strongSwan mixes a 256-bit Postquantum Preshared Key into the IKE_AUTH exchange alongside the classical agreement. The tunnel then stays confidential as long as **either** input remains unbroken — the PPK is symmetric and not affected by Shor's algorithm. This is the same defence-in-depth WireGuard uses by default via Noise IKpsk2.
+
+The PQ-Safe toggle is **opt-in** because mobile clients (iOS native VPN, Windows IKEv2) do not support PPK. Use it for strongSwan-to-strongSwan deployments where both ends are under your control.
+
 ---
 
 ## Creating an Interface
@@ -199,3 +207,54 @@ Per-connection metrics include:
 | Frequent re-authentications | Increase Rekey Time. Check DPD settings aren't too aggressive |
 | One side shows connected, other doesn't | Check IP addresses and remote ID. Verify pre-shared key or certificates match |
 | Connection drops when switching networks | Ensure MOBIKE is enabled (default in IKEv2) |
+| `NO_PROPOSAL_CHOSEN` after enabling PQ-Safe | Peer doesn't speak RFC 8784 PPK. Disable PQ-Safe on the interface or use a strongSwan ≥ 5.9.6 client |
+
+---
+
+## Post-Quantum Safe Connections (RFC 8784 PPK)
+
+### Why this exists
+
+Classical IKEv2 key agreement uses elliptic-curve or modular Diffie-Hellman, which Shor's algorithm breaks once a sufficiently large quantum computer becomes available. An attacker who records VPN traffic today could decrypt it later — the **Harvest-Now-Decrypt-Later** threat. RFC 8784 specifies a Postquantum Preshared Key (PPK) extension to IKEv2 that defends against this: a 256-bit symmetric key is mixed into the IKE_AUTH key derivation alongside the classical (EC)DH agreement, so the session key depends on both. Symmetric secrets are not broken by Shor's algorithm (Grover's halves the effective key length, and 256-bit symmetric is still ≥ 128-bit post-Grover, well within secure margins). The session therefore stays confidential as long as **either** input is intact.
+
+This is the same logic WireGuard uses by default via the IKpsk2 handshake with its 256-bit preshared key.
+
+### How to enable
+
+1. Open **VPN** > **IPSec** > **Interfaces** > **Create Interface**.
+2. Walk through the wizard normally.
+3. On Step 4 (Advanced), tick the **PQ-Safe (Post-Quantum Resistant)** toggle.
+4. Review on Step 5 — the summary will show `PQ-Safe: Enabled (RFC 8784 PPK)`.
+5. Save.
+
+What happens behind the scenes:
+
+- The gateway generates a 256-bit PPK and a unique identifier on interface create.
+- The secret is encrypted with the gateway master key (AES-256-GCM, the same scheme used for WireGuard private keys).
+- When the agent starts the interface, the gateway decrypts the secret server-side and pushes both the identifier and the cleartext key over the agent's encrypted WebSocket.
+- The agent renders a `ppk` secret block plus `ppk_id = ...` and `ppk_required = yes` on both local and remote auth blocks in `swanctl.conf`.
+- strongSwan refuses any IKE_AUTH where the peer cannot prove possession of the same PPK.
+
+### Compatibility
+
+| Endpoint | PPK Support |
+|---|---|
+| **Privycs gateway ↔ Privycs agent** | Yes — both run strongSwan ≥ 5.9.6 |
+| **Site-to-site between two strongSwan hosts** | Yes if both ≥ 5.9.6 |
+| **iOS native VPN (NEVPN)** | No — Apple does not implement RFC 8784 |
+| **Windows IKEv2** | No — Microsoft does not implement RFC 8784 |
+| **Android strongSwan app** | Yes (with manual `swanctl.conf` edit) |
+| **macOS native VPN** | No — same NEVPN as iOS |
+| **Linux strongSwan** | Yes ≥ 5.9.6 |
+
+The Privycs UI surface guards against the most common foot-gun by **defaulting the toggle off**. Turn it on only when both ends of the tunnel are under your control and run strongSwan. If you need to support mobile clients, leave PQ-Safe off on the roadwarrior interface and enable it only on a separate strongSwan-to-strongSwan interface.
+
+### What gets recorded
+
+The PPK identifier is stored in plaintext on `ipsec_interfaces.ppk_id` (it's public — sent over the wire in the PPK_IDENTITY notify before key derivation). The secret is stored encrypted in `ipsec_interfaces.ppk_secret_encrypted` (AES-256-GCM, master key never leaves the gateway). The agent never persists the cleartext secret — `swanctl.conf` is rewritten on every start.
+
+If you back up the gateway, the encrypted secret travels with it. If you restore on a new gateway with a different master key, you must recreate the PQ-Safe interface (re-generate the PPK) — the old secret cannot be decrypted with a new key.
+
+### Rotating the PPK
+
+To rotate, recreate the interface (delete + create) with PQ-Safe enabled. Live rotation without a brief reconnect is not supported in this release; existing tunnels rekey their IKE_SA on the next lifetime boundary, but the PPK is bound at IKE_AUTH and survives rekeys.

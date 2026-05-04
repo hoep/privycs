@@ -4,7 +4,40 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.172 (2026-05-04) -- Current Release
+## v0.8.1.173 (2026-05-04) -- Current Release
+
+### Post-Quantum Safe IPSec via RFC 8784 PPK (opt-in)
+
+Adds an opt-in PQ-Safe toggle on IPSec interface creation. When enabled, the gateway generates a 256-bit Postquantum Preshared Key (PPK) on interface create, encrypts it with the gateway master key, and pushes it to the agent at start time. strongSwan mixes the PPK into the IKE_AUTH key derivation alongside the classical (EC)DH agreement, so the tunnel stays confidential as long as either input remains unbroken — the same defence-in-depth pattern WireGuard uses by default via Noise IKpsk2.
+
+**Why this exists**: Classical IKEv2 key agreement (ECP384 / ECP256 / MODP2048) is broken by Shor's algorithm against a sufficiently large quantum computer. Traffic recorded today could in principle be decrypted later — the Harvest-Now-Decrypt-Later threat. RFC 8784 PPK defends against this without requiring full PQ KEM support in the IKE library.
+
+**Files modified**:
+- `migrations/130_ipsec_pq_safe.sql` and `cmd/gateway/ipsec_pq_safe_migration.go` — adds `pq_safe`, `ppk_id`, `ppk_secret_encrypted` columns to `ipsec_interfaces`.
+- `cmd/gateway/ipsec_ppk_helpers.go` — `generateIPSecPPK()` (256-bit hex secret + identifier) and `encryptForAgent()` wrapper.
+- `cmd/gateway/ipsec_interfaces_api.go` — accepts `pq_safe` on create, persists PPK material, decrypts and pushes it on interface start.
+- `cmd/gateway/ipsec_types.go` — extends `IPSecInterfaceStatus` with `PQSafe`/`PPKID`/`PPKSecretEncrypted`; extends `CreateIPSecInterfaceRequest` with `PQSafe`.
+- `cmd/agent/ipsec_config_generator.go` — extends `SwanctlAuth` with `PPKID` and `PPKRequired`; `writeAuth` emits `ppk_id` / `ppk_required` lines; `writeSecret` handles `Type: "ppk"` with raw `0x`-prefixed hex (no quotes).
+- `cmd/agent/ipsec_commands.go` — extends `IPSecCommandRequest` with `PPKID` / `PPKSecret`; `buildSwanctlConfigFromRequest` emits PPK secret block plus local/remote auth attributes when set.
+- `frontend/src/views/vpn/ipsec/AddIPSecInterface.vue` — PQ-Safe toggle on Step 4 (Advanced) with a strongSwan-only compatibility warning, plus a summary line on Step 5.
+
+**Compatibility & operational notes**:
+- Compatible with strongSwan ≥ 5.9.6 on both ends. iOS native VPN and Windows IKEv2 do **not** support PPK and would fail to connect to a PQ-Safe interface, hence default-off.
+- The PPK identifier is sent in the IKE_AUTH PPK_IDENTITY notify (public). The 256-bit secret is stored AES-256-GCM-encrypted in the database, decrypted server-side only at swanctl push time, and never persisted in cleartext on the agent.
+- Existing interfaces are unaffected — they keep `pq_safe = false` and behave exactly as before.
+- Backups carry the encrypted secret; restoring on a gateway with a different master key requires recreating the PQ-Safe interface.
+
+### HNDL Status Documented Per Protocol
+
+All three protocol guides now carry an explicit "Post-Quantum Status (Harvest-Now-Decrypt-Later)" section so administrators can match expectations to reality:
+
+- `vpn-wireguard.md` — confirmed PQ-Safe by default since v0.8.1.159 via Noise IKpsk2.
+- `vpn-ipsec.md` — PQ-Safe opt-in per interface via RFC 8784 PPK; new dedicated section covering the threat model, the toggle, the compatibility matrix, and PPK rotation.
+- `vpn-openvpn.md` — currently classical-only; tls-crypt-v2 and OpenSSL OQS-provider hybrid PQ KEM in TLS are on the roadmap but not in this release.
+
+---
+
+## v0.8.1.172 (2026-05-04)
 
 ### Audit Log User Column Overflow
 

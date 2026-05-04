@@ -110,6 +110,13 @@ type SwanctlAuth struct {
 	Pubkeys    []string `json:"pubkeys,omitempty"`
 	Groups     []string `json:"groups,omitempty"`
 	CertPolicy []string `json:"cert_policy,omitempty"`
+
+	// Post-quantum safe (RFC 8784) PPK fields. PPKID is the public
+	// identifier sent in the PPK_IDENTITY notify. When PPKRequired is
+	// "yes", strongSwan refuses the IKE_AUTH if the peer cannot prove
+	// possession of the same PPK. Empty values render no PPK lines.
+	PPKID       string `json:"ppk_id,omitempty"`
+	PPKRequired string `json:"ppk_required,omitempty"` // "yes" or "no"
 }
 
 // SwanctlChild represents a Child SA (IPSec SA) configuration
@@ -408,6 +415,15 @@ func (g *IPSecConfigGenerator) writeAuth(buf *bytes.Buffer, name string, auth *S
 	if len(auth.Groups) > 0 {
 		buf.WriteString(fmt.Sprintf("%s    groups = %s\n", prefix, strings.Join(auth.Groups, ", ")))
 	}
+	// Post-quantum safe PPK fields per RFC 8784. ppk_id is mandatory for the
+	// peer to find the matching secret block; ppk_required = yes makes the
+	// PPK mandatory rather than optional (strongSwan default is "no").
+	if auth.PPKID != "" {
+		buf.WriteString(fmt.Sprintf("%s    ppk_id = %s\n", prefix, auth.PPKID))
+	}
+	if auth.PPKRequired != "" {
+		buf.WriteString(fmt.Sprintf("%s    ppk_required = %s\n", prefix, auth.PPKRequired))
+	}
 
 	buf.WriteString(fmt.Sprintf("%s}\n", prefix))
 }
@@ -530,7 +546,15 @@ func (g *IPSecConfigGenerator) writeSecret(buf *bytes.Buffer, index int, secret 
 		buf.WriteString(fmt.Sprintf("%s    id = %s\n", prefix, secret.ID))
 	}
 	if secret.Secret != "" {
-		buf.WriteString(fmt.Sprintf("%s    secret = \"%s\"\n", prefix, secret.Secret))
+		// PPK secrets are written as raw hex (`0x...`) without quotes — that
+		// is the strongSwan-canonical form for binary keying material.
+		// Other secret types (PSK, EAP password) are textual and need quoting
+		// so spaces and special characters survive the parser.
+		if secret.Type == "ppk" && strings.HasPrefix(secret.Secret, "0x") {
+			buf.WriteString(fmt.Sprintf("%s    secret = %s\n", prefix, secret.Secret))
+		} else {
+			buf.WriteString(fmt.Sprintf("%s    secret = \"%s\"\n", prefix, secret.Secret))
+		}
 	}
 	if secret.File != "" {
 		buf.WriteString(fmt.Sprintf("%s    file = %s\n", prefix, secret.File))
