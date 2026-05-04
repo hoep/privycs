@@ -481,6 +481,15 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 	params.PPKID = data.PPKID
 	params.PPKSecret = data.PPKSecret
 
+	// MTU advertisement. Overlay-clients sit on a double-encapsulated
+	// transport (IPSec frame + WireGuard exit), so 1500 from the LAN
+	// side fragments at the WireGuard hop. 1320 leaves headroom for
+	// both encapsulations on a 1500-MTU underlay. Non-overlay servers
+	// stay at 0 (= client auto-detect).
+	if data.InterfaceRole == "overlay_clients" {
+		params.MTU = 1320
+	}
+
 	// Generate Android profile
 	profileData, err := generateAndroidSSWANProfile(params)
 	if err != nil {

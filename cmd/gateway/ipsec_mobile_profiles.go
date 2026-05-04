@@ -84,6 +84,12 @@ type MobileProfileParams struct {
 	// secret. Currently consumed only by generateAndroidSSWANProfile.
 	PPKID     string
 	PPKSecret string
+
+	// MTU advertised to the client. Currently emitted by
+	// generateAndroidSSWANProfile only — Android + desktop-macOS clients
+	// pick it up. Default 0 means "let the client auto-detect" which is
+	// the right behaviour for site-to-site / non-overlay servers.
+	MTU int
 }
 
 // ============================================================================
@@ -474,13 +480,19 @@ func parseProposalForApple(proposal string) (encryption, integrity string, dhGro
 
 // SSWANProfile represents the strongSwan Android app profile format.
 type SSWANProfile struct {
-	UUID           string      `json:"uuid"`
-	Name           string      `json:"name"`
-	Type           string      `json:"type"`
-	Remote         SSWANRemote `json:"remote"`
-	Local          SSWANLocal  `json:"local"`
-	SplitTunneling []string    `json:"split-tunneling,omitempty"`
-	DNSServers     []string    `json:"dns-servers,omitempty"`
+	UUID   string      `json:"uuid"`
+	Name   string      `json:"name"`
+	Type   string      `json:"type"`
+	Remote SSWANRemote `json:"remote"`
+	Local  SSWANLocal  `json:"local"`
+	// MTU advertised to the client. Mirrors the Android SswanConfig.mtu
+	// field and the desktop sswanProfile.MTU field. Emitted only when
+	// the source interface is an overlay (double-encapsulation needs
+	// reduced MTU); otherwise omitempty leaves it unset and clients
+	// fall back to their own auto-detection.
+	MTU            int      `json:"mtu,omitempty"`
+	SplitTunneling []string `json:"split-tunneling,omitempty"`
+	DNSServers     []string `json:"dns-servers,omitempty"`
 }
 
 // SSWANRemote contains the remote (server) configuration.
@@ -523,6 +535,7 @@ func generateAndroidSSWANProfile(params MobileProfileParams) ([]byte, error) {
 			PPKID:    params.PPKID,
 			PPKPSK:   params.PPKSecret,
 		},
+		MTU:            params.MTU,
 		SplitTunneling: params.BypassNetworks,
 		DNSServers:     params.DNSServers,
 	}
