@@ -4,7 +4,41 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.175 (2026-05-04) -- Current Release
+## v0.8.1.176 (2026-05-04) -- Current Release
+
+### Android IPSec PPK End-to-End
+
+Wires the RFC 8784 PPK material introduced for IPSec interfaces in v0.8.1.173 through to the Privycs Android client via the `.sswan` mobile profile.
+
+**Server side** — `cmd/gateway/ipsec_mobile_profiles_api.go` and `cmd/gateway/ipsec_mobile_profiles.go`:
+
+- `connectionProfileData` gains `PPKID` / `PPKSecret` fields. The `loadConnectionProfileData` SELECT now also reads `ii.pq_safe`, `ii.ppk_id`, `ii.ppk_secret_encrypted`, and `ii.agent_id`.
+- When the source interface is flagged `pq_safe = true` and both `ppk_id` and `ppk_secret_encrypted` are populated, the gateway decrypts the secret server-side via `agentKeyManager.DecryptWithAnyAgentKey` and copies the cleartext into the profile data. Decryption failure logs a warning and falls back to omitting the PPK fields rather than aborting the profile download — clients still get a working profile, just without RFC 8784 mixin.
+- `MobileProfileParams` and `SSWANLocal` carry the PPK fields through to the JSON renderer. `generateAndroidSSWANProfile` emits `ppk_id` and `ppk_psk` in the `local` block of the `.sswan` (both `omitempty` so legacy profiles stay unchanged).
+- `HandleDownloadIPSecAndroidProfile` post-assigns `params.PPKID` / `params.PPKSecret` from the loaded connection data. The iOS `.mobileconfig` and any future Windows profile path are intentionally not touched — neither Apple's NEVPN nor Microsoft's IKEv2 stack implements RFC 8784, so emitting PPK there would be wasted bytes.
+
+**Client side** — already in `privycs-vpn` repo `android/app/src/main/java/com/privycs/vpn/service/IpSecTunnel.kt`:
+
+- `SswanConfig.local` Kotlin model has `ppkId` / `ppkPsk` fields with `@SerialName("ppk_id")` / `@SerialName("ppk_psk")` matching the wire JSON.
+- `buildVpnProfile()` checks both fields are non-empty and calls `profile.setPPKId()` / `profile.setPPKPsk()` against the vendored strongSwan patch in `android/vendor/strongswan`. The setters propagate via `SettingsWriter` → JNI → `libcharon`.
+
+**Audit findings addressed in this release:**
+
+- The PQ block in `loadConnectionProfileData` was previously placed between `Scan()` and the `err` check, which was harmless but violated the "errors first" convention. Reordered so the err-check now precedes any consumption of scanned values.
+- `agent_id` was over-defensively typed as `sql.NullString` despite being `NOT NULL` in the `ipsec_interfaces` schema. Changed to plain `string`.
+
+**Documentation:**
+
+`web/public/docs/pq-safety.md` matrix updated: Android IPSec PPK moves from "Verify" to "PQ-Safe" with a footnote noting that live `swanctl --list-sas | grep ppk=` confirmation on a real device is the remaining acceptance step. Roadmap entry rewritten accordingly to point at the live test rather than at code work.
+
+**Verified:**
+
+- Gateway builds clean at v0.8.1.176, schema migration runs idempotently on restart (`[ipsec_pq_safe_migration] IPSec PQ-Safe schema migration completed`).
+- Smoke test against an existing IPSec connection on a non-pq_safe interface returns HTTP 200 with a valid `.sswan` body and zero `ppk_*` fields (omitempty correctly suppresses empty values).
+
+---
+
+## v0.8.1.175 (2026-05-04)
 
 ### IPSec Wizard Agent Display Bug + PQ-Safe in Wizard & Expert Mode
 

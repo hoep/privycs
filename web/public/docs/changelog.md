@@ -4,7 +4,36 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.175 (2026-05-04) -- Current Release
+## v0.8.1.176 (2026-05-04) -- Current Release
+
+### Android IPSec PPK End-to-End
+
+Brings the IPSec post-quantum (RFC 8784 PPK) defence introduced in
+v0.8.1.173 to the Privycs Android client over the `.sswan` profile
+download path.
+
+When an IPSec interface is flagged PQ-Safe, the gateway now emits
+`ppk_id` and `ppk_psk` fields inside the `local` block of the
+Android profile. The Android client reads both fields and calls the
+strongSwan-vendor `setPPKId()` / `setPPKPsk()` setters, which carry
+the material through `libcharon` into the IKE_AUTH key derivation.
+Older clients silently ignore the new fields thanks to JSON
+unknown-field tolerance, so existing installs are unaffected.
+
+The cross-client compatibility matrix (Admin Guide → Security &
+Compliance → PQ Safety) has been updated: Android IPSec PPK moves
+from "Verify" to "PQ-Safe" with a footnote that the remaining
+acceptance step is a live `swanctl --list-sas \| grep ppk=`
+confirmation on a real device.
+
+iOS `.mobileconfig` and Windows profile paths are deliberately not
+touched: Apple's NEVPN and Microsoft's IKEv2 stack do not implement
+RFC 8784, so emitting PPK material there would not change anything
+on the wire.
+
+---
+
+## v0.8.1.175 (2026-05-04)
 
 ### IPSec Wizard Agent Display + PQ-Safe in Wizard and Expert Mode
 

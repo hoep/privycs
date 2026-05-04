@@ -77,6 +77,13 @@ type MobileProfileParams struct {
 	ProfileDisplayName string
 	ProfileDescription string
 	OrganizationName   string
+
+	// RFC 8784 PPK material. Empty when the source interface is not
+	// pq_safe or decryption of ppk_secret_encrypted with the agent key
+	// failed. PPKSecret is the raw 64-char hex string of the 256-bit
+	// secret. Currently consumed only by generateAndroidSSWANProfile.
+	PPKID     string
+	PPKSecret string
 }
 
 // ============================================================================
@@ -487,6 +494,14 @@ type SSWANLocal struct {
 	ID       string `json:"id,omitempty"`
 	P12      string `json:"p12,omitempty"`
 	Password string `json:"p12-password,omitempty"`
+	// RFC 8784 PPK identifier and 256-bit secret (hex-encoded). Both
+	// are emitted only when the source interface is pq_safe and the
+	// agent-key decryption succeeded server-side. Consumed by the
+	// Privycs Android client (which carries them into libcharon via
+	// a vendored strongSwan patch). Older clients silently ignore
+	// these fields thanks to JSON unknown-field tolerance.
+	PPKID  string `json:"ppk_id,omitempty"`
+	PPKPSK string `json:"ppk_psk,omitempty"`
 }
 
 // generateAndroidSSWANProfile generates a strongSwan Android app profile (.sswan).
@@ -505,6 +520,8 @@ func generateAndroidSSWANProfile(params MobileProfileParams) ([]byte, error) {
 			ID:       params.LocalID,
 			P12:      params.PKCS12Base64,
 			Password: params.PKCS12Password,
+			PPKID:    params.PPKID,
+			PPKPSK:   params.PPKSecret,
 		},
 		SplitTunneling: params.BypassNetworks,
 		DNSServers:     params.DNSServers,

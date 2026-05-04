@@ -69,6 +69,13 @@ type connectionProfileData struct {
 
 	// Internal domain suffixes for SupplementalMatchDomains (iOS)
 	DomainSuffixes []string
+
+	// PQ-Safe / RFC 8784 PPK material from ipsec_interfaces. Populated only
+	// when the interface has pq_safe=true AND ppk_id/ppk_secret_encrypted are
+	// set AND decryption with the agent key succeeds. PPKSecret is the raw
+	// hex-encoded 64-char string of the 256-bit secret.
+	PPKID     string
+	PPKSecret string
 }
 
 // effectiveServerNetworks returns the per-client server networks if set,
@@ -89,6 +96,11 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 	var data connectionProfileData
 	var remoteAddress, remoteID, localID, ikeProposals, espProposals, publicFQDN sql.NullString
 	var certID sql.NullInt64
+	var pqSafe sql.NullBool
+	// agent_id is NOT NULL on ipsec_interfaces, but ppk_id and
+	// ppk_secret_encrypted are nullable until pq_safe is enabled.
+	var ppkID, ppkSecretEncrypted sql.NullString
+	var agentID string
 
 	var interfaceRole sql.NullString
 	err := g.dbManager.GetDB().QueryRowContext(ctx, `
@@ -100,7 +112,8 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		       ii.push_routes,
 		       ic.peer_networks,
 		       ic.server_networks,
-		       COALESCE(ii.interface_role, 'server')
+		       COALESCE(ii.interface_role, 'server'),
+		       ii.pq_safe, ii.ppk_id, ii.ppk_secret_encrypted, ii.agent_id
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		LEFT JOIN agent_configurations ac ON ii.agent_id = ac.agent_id
@@ -115,16 +128,35 @@ func (g *Gateway) loadConnectionProfileData(r *http.Request, connectionID int) (
 		pq.Array(&data.PeerNetworks),
 		pq.Array(&data.ServerNetworks),
 		&interfaceRole,
+		&pqSafe, &ppkID, &ppkSecretEncrypted, &agentID,
 	)
-	if interfaceRole.Valid {
-		data.InterfaceRole = interfaceRole.String
-	}
-
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("connection not found")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to load connection: %w", err)
+	}
+
+	if interfaceRole.Valid {
+		data.InterfaceRole = interfaceRole.String
+	}
+
+	// PQ-Safe / PPK plumbing for mobile profiles. Mirrors
+	// ipsec_interfaces_api.go:662 — only emit PPK material when the
+	// interface is flagged pq_safe and both id + encrypted secret are
+	// present. Decryption can fail if the agent key has rotated; in that
+	// case we omit the PPK fields rather than aborting the whole profile
+	// download (the client still negotiates over the certificate path,
+	// just without RFC 8784 mixin).
+	if pqSafe.Valid && pqSafe.Bool && ppkID.Valid && ppkSecretEncrypted.Valid {
+		decrypted, decErr := g.agentKeyManager.DecryptWithAnyAgentKey(agentID, ppkSecretEncrypted.String)
+		if decErr != nil {
+			logger.Warning("loadConnectionProfileData: PPK decrypt failed for connection %d (agent=%s): %v — omitting PPK from profile",
+				connectionID, agentID, decErr)
+		} else {
+			data.PPKID = ppkID.String
+			data.PPKSecret = decrypted
+		}
 	}
 
 	// For mobile/desktop profiles, the RemoteAddress is the server the client
@@ -441,6 +473,13 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		data.DNSServers,
 	)
 	params.InterfaceRole = data.InterfaceRole
+	// RFC 8784 PPK material — emitted into the .sswan only when both
+	// id and secret made it through DB load + decryption. The Android
+	// client carries the PPK into libcharon via a strongSwan vendor
+	// patch (KEY_PPK_ID / KEY_PPK_PSK). iOS / Windows are not yet
+	// covered: their native IKE stacks would need separate plumbing.
+	params.PPKID = data.PPKID
+	params.PPKSecret = data.PPKSecret
 
 	// Generate Android profile
 	profileData, err := generateAndroidSSWANProfile(params)

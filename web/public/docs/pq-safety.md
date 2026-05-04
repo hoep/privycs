@@ -76,7 +76,7 @@ The Privycs Connect daemon shells out to OS-level VPN tools (`wg-quick` for Wire
 
 | Platform | WireGuard PSK | IPSec PPK | OpenVPN |
 |---|---|---|---|
-| Privycs VPN Android | PQ-Safe (writes `PresharedKey =` to WG config) | Verify (`strongswan-android` library bundles libcharon, which is PPK-capable; the `VpnProfile` API exposure of PPK fields needs verification in production) | Classical |
+| Privycs VPN Android | PQ-Safe (writes `PresharedKey =` to WG config) | PQ-Safe (since v0.8.1.176) — gateway emits `ppk_id` / `ppk_psk` in the `.sswan` profile; the Android client parses both fields and calls `VpnProfile.setPPKId()` / `setPPKPsk()` against the vendored strongSwan patch in `android/vendor/strongswan`, which propagates them through `SettingsWriter` → JNI → `libcharon`. Live `swanctl --list-sas \| grep ppk=` confirmation pending on a real device test. | Classical |
 | Privycs VPN iOS | Verify (iOS client not yet shipped — when built, will use Apple's `WireGuardKit` which natively supports PSK) | Classical (Apple's `NEVPNProtocolIKEv2` does not implement RFC 8784) | Classical |
 
 ### Third-Party Native VPN Clients
@@ -223,7 +223,7 @@ Honest gaps, listed so a security reviewer doesn't have to find them:
 
 | Milestone | Estimated complexity | What it unlocks |
 |---|---|---|
-| Verify Android strongSwan PPK exposure in `org.strongswan.android.data.VpnProfile` | small (one-day investigation + possible upstream patch) | Android IPSec moves from "Verify" to "PQ-Safe" in the matrix |
+| Live `swanctl --list-sas` acceptance test for Android IPSec PPK | trivial (one device + one Privycs gateway with `pq_safe = true`) | Removes the "pending confirmation" caveat from the matrix; promotes Android IPSec from server-verified-only to wire-verified |
 | Privycs VPN iOS client with WireGuardKit | medium (multi-week Swift implementation) | iOS WireGuard column moves to "PQ-Safe" |
 | OpenVPN tls-crypt-v2 with rotation | small (per-interface toggle, key generation, rotation worker) | Pattern-2 HNDL-mitigation for OpenVPN |
 | OpenVPN with OpenSSL 3.x + oqs-provider for hybrid PQ-KEM in TLS | large (custom OpenSSL build, oqs-provider packaging, agent shipping) | True Pattern-1 PQ-Safety for OpenVPN |
