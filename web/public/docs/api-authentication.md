@@ -27,6 +27,47 @@ The API automatically detects the authentication method by the `pvcs_` prefix.
 
 ---
 
+## Request Correlation: `X-Request-ID`
+
+Every HTTP response from the gateway carries an `X-Request-ID`
+header — a short identifier (16-character hex by default) that
+correlates a single request with every log line it produces, across
+goroutine boundaries and handler layers. Quote this ID when filing
+support tickets and incident reports.
+
+**Echoed back from your value if you provide one.** If your client
+or proxy already stamps requests with a trace ID (e.g. an APM tool,
+or your own frontend), send it as `X-Request-ID` and the gateway
+will honour the value verbatim instead of generating a new one.
+This lets you keep a single ID end-to-end across your client, the
+gateway, and the agent's downstream commands.
+
+```bash
+# Server-generated ID (typical case)
+curl -is "YOUR_API_URL/api/v1/auth/profile" \
+  -H "Authorization: Bearer YOUR_JWT" | grep X-Request-ID
+# X-Request-ID: bca9042ace5b936b
+
+# Client-supplied ID (honoured verbatim)
+curl -is "YOUR_API_URL/api/v1/auth/profile" \
+  -H "Authorization: Bearer YOUR_JWT" \
+  -H "X-Request-ID: my-trace-2026050407" | grep X-Request-ID
+# X-Request-ID: my-trace-2026050407
+```
+
+**Validation rules** for client-supplied IDs (to prevent log
+injection): alphanumeric plus `-` and `_`, max 64 characters. Values
+that don't match the safe pattern are silently replaced with a
+freshly-generated server ID.
+
+The header is also persisted into command-tracking maps for
+WebSocket round-trips, so a single request that triggers an agent
+command (e.g. PUT a routing rule) can be traced through both the
+HTTP layer and the gateway-to-agent WebSocket layer using the same
+ID.
+
+---
+
 ## API Key Management
 
 ### Create API Key

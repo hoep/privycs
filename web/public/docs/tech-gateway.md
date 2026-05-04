@@ -163,6 +163,33 @@ Responsible for enforcing data retention policies by deleting expired records.
 
 5. Monitors config changes every 30 seconds for dynamic policy updates without restart
 
+### System Metrics Checker (`system_metrics_checker.go`)
+
+Reads `/proc/stat`, `/proc/meminfo`, and the load-average so the
+dashboard can render the gateway host's resource state. The checker
+caches CPU samples to defeat a race that otherwise inflated
+displayed percentages:
+
+- The CPU calculation is delta-based: each call to
+  `getCPUUsagePercent()` compares the current `/proc/stat` reading
+  to the previous one and divides busy-ticks by total-ticks.
+- When two callers land within milliseconds of each other (typical
+  with concurrent metric collectors), the second sample's delta
+  window collapses to a tiny fraction of a second, which mathematically
+  amplifies any non-idle ticks into a percentage that can read
+  > 90% even on a quiet host.
+- The checker now records `lastCPUSampleAt` and serves the cached
+  `cachedCPUPercent` to any caller arriving within
+  `minCPUSampleInterval` (1 s) of the previous reading. The first
+  caller after the window expires takes a fresh sample.
+- A genuinely overloaded host still reads high — the cache only
+  removes the artificial inflation from the race window, not real
+  load.
+
+This was added in v0.8.1.170 as a stable fix for dashboard CPU
+percentages drifting out of agreement with `top` and Proxmox host
+view.
+
 ### Aggregation Worker (`aggregation_worker.go`)
 
 Performs the 3-tier rollup that compresses raw telemetry into time buckets.
@@ -223,6 +250,62 @@ Evaluates device compliance against organizational policies.
 8. For all violations: sends notification via dispatcher to alert administrators
 
 ---
+
+## Middleware Stack
+
+Every HTTP request passes through a fixed-order middleware chain
+registered in `gateway_core.go`. Order matters because each layer
+relies on what runs before it:
+
+1. **`RequestIDMiddleware`** (`request_id_middleware.go`) — runs
+   first so the ID is available to every downstream layer.
+   - If the incoming request carries an `X-Request-ID` header that
+     matches the safe pattern (alphanumeric, dash, underscore, max
+     64 chars), the value is honoured verbatim. The pattern check
+     prevents log injection via crafted headers.
+   - Otherwise, the middleware generates a 16-character hex ID.
+   - The ID is stored in the request context under `RequestIDKey`
+     and echoed back on the response as `X-Request-ID`.
+   - Downstream code reads the ID via `RequestIDFromContext(ctx)`
+     for log correlation. A single request can be traced across
+     goroutine boundaries and handler layers by grepping the gateway
+     log for one ID.
+2. **CORS / Security Headers** — standard browser-safety headers.
+3. **Logging** — structured request log line with method, path,
+   status, duration, and the request ID.
+4. **Auth** — `RequireAuth` or `RequireAdmin` depending on route.
+
+The ID is also persisted into command-tracking pending maps so
+WebSocket round-trips can be correlated with the originating HTTP
+request in incident debugging.
+
+## Connection & Resource Defaults
+
+Tunable knobs that ship as opinionated defaults:
+
+| Knob | Default | Override | Notes |
+|---|---|---|---|
+| Postgres `MaxOpenConns` | 50 | `PRIVYCS_DB_MAX_OPEN_CONNS` env var | Doubled from 25 in v0.8.1.139. Sized to leave roughly 40% headroom on a default Postgres `max_connections=100` for pg_cron, admin sessions, and backup jobs. |
+| Postgres `MaxIdleConns` | 25 | `PRIVYCS_DB_MAX_IDLE_CONNS` env var | Half of `MaxOpenConns` is the conventional starting point. |
+| HTTP read / write timeout | 60s / 60s | not configurable yet | Tracks the 30s WebSocket command timeout plus a margin. |
+| Cleanup-worker interval | 5 min | `PRIVYCS_OVERLAY_CLEANUP_WORKER_ENABLED=false` to disable | See `cleanup_worker.go` and the [overlay-privacy guide](overlay-privacy.md#overlay-client-routing-cleanup-worker). |
+
+Environment-variable overrides land at startup before the gateway
+opens its DB pool, so they don't require a code change to tune for
+a different Postgres ceiling.
+
+## Input Validation Discipline
+
+Internal helpers that previously panicked on bad input have been
+converted to recoverable error returns. The original
+`assertValidIdentifier` would crash the entire gateway process if
+its regex check failed, which made any future caller passing a
+DB-derived or user-influenced value an outsized risk. The new
+`checkValidIdentifier` returns an error instead, and callers now
+either propagate it or log-and-continue. None of the existing call
+sites have ever triggered the failure path (all current callers pass
+hardcoded string literals from in-tree slices), but the change
+removes the latent hazard surface for future contributors.
 
 ## Route Registration
 

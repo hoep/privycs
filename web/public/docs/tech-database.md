@@ -38,11 +38,12 @@ aggregation-pipeline
 
 **WireGuard:**
 - `wireguard_interfaces` -- id, agent_id, interface_name, port, private_key, public_key, address (INET), listen_port, mtu
-- `wireguard_peers` -- id, interface_id (FK), public_key, allowed_ips (TEXT[]), endpoint, persistent_keepalive, peer_type, private_key_encrypted, encryption_method, wg_interface_ip
+- `wireguard_peers` -- id, interface_id (FK), public_key, allowed_ips (TEXT[]), endpoint, persistent_keepalive, peer_type, private_key_encrypted, encryption_method, wg_interface_ip, **dns_only** (BOOLEAN, default false)
 
 **OpenVPN:**
 - `openvpn_interfaces` -- Server/client interface configurations
 - `openvpn_clients` -- Client certificates and provisioning
+- `openvpn_overlay_exits` -- Exit pool for overlay routing, **dns_only** (BOOLEAN, default false)
 - `openvpn_exit_pool` -- Exit pool for overlay load distribution
 
 **IPSec:**
@@ -54,6 +55,16 @@ aggregation-pipeline
 
 **Unified:**
 - `unified_vpn_connections` -- Protocol-agnostic abstraction (type: wireguard/openvpn/ipsec, role: overlay_client/overlay_gateway/site_to_site)
+- `unified_provider_exits` -- VIEW that unions WireGuard, OpenVPN and IPSec exit-point rows under a single shape: `exit_vpn_type, exit_id, exit_name, country_code, city, endpoint, health_status, latency_ms, direct_interface_id, direct_interface_name, direct_agent_id, created_at, updated_at, dns_only`. The IPSec branch hardcodes `false AS dns_only` because IPSec exits don't expose the column at the protocol-specific level. Drives `/api/v1/vpn/exits` and the unified exit-point UI.
+
+#### `dns_only` semantics
+
+Both `wireguard_peers.dns_only` and `openvpn_overlay_exits.dns_only`
+are filtered to `false` in the gateway's auto-selection queries (geo,
+latency, round-robin, failover) so DNS-only exits stay out of the
+overlay-routing rotation. They remain reachable for DNS routing
+policies. The same flag is exposed by the unified-view API and the
+shared peer-edit modal as a single toggle.
 
 ### Timeseries Table Structure
 
@@ -101,7 +112,15 @@ active_threats INTEGER, collection_duration_ms INTEGER
 - `posture_reports` -- id, agent_id (UNIQUE), report_data (JSONB), compliance_status, violations (JSONB), last_checked
 - `posture_report_history` -- PK(time, agent_id), compliance_status, violations, report_data (90-day retention)
 
-**Check types**: os_version, os_name, firewall_enabled, disk_encryption, antivirus_active, kernel_version, client_version, crowdsec_enabled, suricata_enabled, wireguard_installed, openvpn_installed, strongswan_installed, auto_updates_enabled
+**Check types** (enforced by the `posture_policy_rules_check_type_check` constraint):
+
+- *Baseline*: os_version, os_name, firewall_enabled, disk_encryption, antivirus_active, kernel_version, client_version, crowdsec_enabled, ssh_bouncer_active, suricata_enabled, wireguard_installed, openvpn_installed, strongswan_installed, auto_updates_enabled
+- *Patch compliance & hardening (migration 043)*: security_updates_pending, reboot_required, mac_mode, auditd_enabled, time_synced, disk_free_percent_root, ip_forwarding_enabled, days_since_last_update, ssh_root_login_disabled, crowdsec_decision_count
+
+The constraint rejects any other identifier with a 400 at the API
+layer. The full semantics of each check (return type, tri-state
+"could not determine" handling, supported distros) live in the
+[Device Posture & Flows](compliance.md) guide.
 
 **Operators**: equals, not_equals, gte, lte, contains, regex
 

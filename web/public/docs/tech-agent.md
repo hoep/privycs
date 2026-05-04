@@ -391,6 +391,52 @@ Config sync via `wireguard_interface_sync` message carries the full interface co
 
 ---
 
+## Domain Routing Pipeline
+
+The agent owns the kernel-level enforcement of domain-based routing
+rules pushed from the gateway. The pipeline has four cooperating
+pieces:
+
+1. **Sync handler** (`websocket_agent_domain_routing.go`) — receives
+   the gateway's `domain_routing_sync` message, serialises concurrent
+   syncs through a mutex, and writes the rule set to local state.
+2. **Resolver loop** — resolves each domain pattern's A and AAAA
+   records every 60 seconds. Hits a small in-process cache to avoid
+   re-resolving stable hosts on every tick.
+3. **Bridge** (`domain_routing_bridge.go`) — installs `iptables`
+   DNAT and `ip rule` entries for each resolved IP, mapping them to
+   the target interface's routing table. Bridge-generated rules are
+   tagged so periodic syncs preserve them across reconciliations.
+4. **Learned-IPs persistence** — the union of every IP ever resolved
+   by the bridge is written to disk and reloaded on agent startup.
+   This means a rebooting agent restores its routing rules
+   immediately at start-up, instead of waiting for the next 60-second
+   resolver cycle to repopulate the table.
+
+### DNS hardening installed alongside the rules
+
+When the bridge runs, it also installs a DNS firewall protection
+layer in the INPUT chain so the gateway's resolver does not
+accidentally become an open recursive resolver on the public
+internet:
+
+- `ACCEPT` from `127.0.0.0/8` and `10.0.0.0/8` on UDP/TCP 53.
+- `DROP` everything else.
+
+The protection is re-applied on every domain-routing sync, so
+manual `iptables` flushes are restored automatically. IPv6 is
+covered by the parallel `ip6tables` chain.
+
+### iOS `_dns.resolver.arpa` blocking
+
+iOS clients that probe `_dns.resolver.arpa` (RFC 9462) for upstream
+DoH/DoQ discovery would otherwise auto-upgrade their DNS to the
+upstream resolver, bypassing the VPN's DNS configuration. The
+agent installs an explicit dnsmasq response that returns NXDOMAIN
+for that name so the auto-upgrade path is short-circuited.
+
+---
+
 ## WebSocket Connection Details
 
 | Parameter | Value |

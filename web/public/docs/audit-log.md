@@ -90,6 +90,27 @@ Click any column header to sort ascending or descending. The default sort is by 
 
 Events triggered by internal processes (scheduled jobs, automatic cleanup, service-to-service calls) are labeled with `system` in both the User and IP Address columns. This distinguishes automated actions from human-initiated operations.
 
+### User Column Truncation
+
+The User cell is hard-capped at a fixed width so the table never
+grows past its column header when an event row carries an
+unusually long identifier. The visible text is abbreviated; the
+full original identifier is preserved as a hover tooltip on the
+cell.
+
+- **Email identifiers** get a smart `localpart…@domain` abbreviation.
+  The domain is preserved intact and only the local part is
+  shortened, so you can still tell what tenant or organisation the
+  user belongs to at a glance.
+- **Non-email identifiers** (UUIDs, system-generated user IDs, free-
+  text usernames) get a hard length cap with a trailing ellipsis.
+- **`system` and short identifiers** (≤ 24 characters) are shown
+  unchanged.
+
+Hover any User cell to see the original value. The export CSV
+always carries the full untruncated identifier — truncation is a
+display concern only.
+
 ---
 
 ## Export

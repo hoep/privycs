@@ -242,6 +242,22 @@ Gateway pushes bulk state to agents for synchronization:
 
 Each sync message may receive an acknowledgment (`_ack` suffix) from the agent.
 
+### Background Reconciliation Workers
+
+In addition to event-driven sync, the gateway runs scheduled
+reconciliation workers that catch drift between database and
+agent-side state:
+
+| Worker | Interval | Owns |
+|---|---|---|
+| **Overlay-client routing cleanup** (`cleanup_worker.go`) | 5 min | Reconciles `ip rule` / routing tables on agents against `wireguard_peers` and OpenVPN client tables. Removes orphan `overlay_client_*` and `xproto_client_*` artefacts. Connected-agents-only. Filters out IPSec artefacts (which have a separate grace-period teardown). Reconnect-safe: a peer cleaned up after intentional removal rebuilds its routing on the next handshake. Kill switch: `PRIVYCS_OVERLAY_CLEANUP_WORKER_ENABLED=false`. Implements ADR-008. |
+| **Round-robin rotation** (`round_robin_rotation_worker.go`) | per-interface | Rotates exit-point assignments for clients on overlay interfaces with `routing_policy = round_robin`. Honours the `dns_only` flag — DNS-only exits are excluded from the rotation pool. |
+| **Aggregation pipeline** (`aggregation_worker.go`) | 1 min / 5 min / 1 h | Drives the 4-tier metric retention; see Database Architecture below. |
+| **Cross-protocol cleanup** (`unified_routing_engine_cross_protocol.go`) | on demand | Removes routing entries when an exit's underlying protocol entity is deleted. Skips `dns_only=true` exits during auto-selection. |
+
+Workers are gateway-side only; agents react to commands but do not
+schedule reconciliation themselves.
+
 ---
 
 ## Database Architecture
