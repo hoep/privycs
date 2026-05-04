@@ -264,8 +264,11 @@
             <tbody class="bg-surface divide-y divide-border">
               <tr v-for="event in events" :key="event.id" class="hover:bg-surface-hover transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">{{ formatTime(event.created_at) }}</td>
-                <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="text-sm font-medium text-text">{{ event.email || event.user_id || '-' }}</span>
+                <td class="px-6 py-4 whitespace-nowrap max-w-[14rem]">
+                  <span
+                    class="block text-sm font-medium text-text truncate"
+                    :title="event.email || event.user_id || '-'"
+                  >{{ formatUserDisplay(event) }}</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <span class="inline-flex items-center gap-1.5 text-sm text-text">
@@ -393,6 +396,26 @@ function prevPage() {
 function nextPage() {
   filters.offset += filters.limit
   loadData()
+}
+
+// Compress a user identifier so the audit-log User column stays inside its
+// header width even with long emails. Emails get a head…@domain pattern;
+// non-emails just get a hard cap. The full value is exposed via a title
+// attribute on the cell so hovering reveals the original string.
+function formatUserDisplay(event) {
+  const raw = event.email || event.user_id || '-'
+  if (raw === '-' || raw.length <= 24) return raw
+  const at = raw.indexOf('@')
+  if (at > 0) {
+    const local = raw.slice(0, at)
+    const domain = raw.slice(at)
+    const localBudget = Math.max(1, 24 - domain.length - 1)
+    if (local.length > localBudget) {
+      return local.slice(0, localBudget) + '…' + domain
+    }
+    return raw
+  }
+  return raw.slice(0, 23) + '…'
 }
 
 function formatTime(t) {

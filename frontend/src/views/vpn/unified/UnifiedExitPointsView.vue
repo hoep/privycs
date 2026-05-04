@@ -1578,18 +1578,42 @@ const hideTooltip = () => {
   tooltipTargetElement.value = null
 }
 
-// Handle click on exit point in geo map - open edit modal
+// Handle click on exit point row or geo node — route to the right edit
+// affordance for the protocol. WireGuard and OpenVPN have inline edit
+// modals; IPSec connections live behind their own dedicated page (separate
+// API surface, different field shape, no dns_only column on the unified
+// view) so we navigate the user there with a highlight query param the
+// IPSec page uses to scroll-to and ring the row.
 const handleExitPointClick = (item) => {
-
   if (item.protocol === 'wireguard') {
-    // Open WireGuard peer edit modal
     openWgEditModal(item)
   } else if (item.protocol === 'openvpn') {
-    // Open OpenVPN exit edit modal
     openOvpnEditModal(item)
+  } else if (item.protocol === 'ipsec') {
+    openIPSecEditTarget(item)
   } else {
     console.warn('[UnifiedExitPointsView] Unknown protocol:', item.protocol)
   }
+}
+
+// Navigate to the IPSec exit-points tab with the clicked connection
+// highlighted. A toast tells the user we're handing off to the
+// protocol-specific page so they don't think the click was a no-op.
+const openIPSecEditTarget = (item) => {
+  let connId = item.original_id
+  if (!connId && typeof item.id === 'string') {
+    const match = item.id.match(/(?:ipsec|conn)-(\d+)/)
+    if (match) connId = parseInt(match[1], 10)
+  }
+  if (!connId && (typeof item.id === 'number' || typeof item.id === 'string')) {
+    connId = item.id
+  }
+  showToast('Opening IPSec connection in the IPSec page...', 'info')
+  router.push({
+    name: 'IPSecClients',
+    params: { tab: 'exitpoints' },
+    query: connId != null ? { highlight: String(connId) } : undefined
+  })
 }
 
 // Open WireGuard peer edit modal.
@@ -1614,16 +1638,28 @@ const openWgEditModal = async (item) => {
       return
     }
 
-    // Fetch the full peer list and locate this peer. There is no per-peer GET
-    // endpoint, but the list endpoint returns every field the modal needs.
-    const response = await apiRequest('/api/v1/peers')
-    const peerList = Array.isArray(response) ? response : (response?.peers || [])
-    const fullPeer = peerList.find(p => p.id === peerId)
+    // Fetch the full peer record from the per-id endpoint. This avoids the
+    // O(N) full-list scan and returns the same field shape the shared modal
+    // expects (peer_type, user_id, allowed_ips array, peer/server_networks,
+    // persistent_keepalive, interface_role, dns_only, etc.).
+    const fullPeer = await apiRequest(`/api/v1/peers/${peerId}`)
 
-    if (!fullPeer) {
-      console.warn('[UnifiedExitPointsView] Peer not found in /api/v1/peers:', peerId)
+    if (!fullPeer || typeof fullPeer !== 'object' || !fullPeer.id) {
+      console.warn('[UnifiedExitPointsView] Peer not found:', peerId)
       showToast('Peer not found', 'error')
       return
+    }
+
+    // country_code lives in the unified exits view (from geolocation), not
+    // on wireguard_peers. Enrich the peer with it so the shared modal's
+    // country chip can render. Falls back to the geo node from the map
+    // click when the row isn't in the current page.
+    const matchingExit = exits.value.find(e =>
+      e.protocol === 'wireguard' && (e.id === peerId || e.peer_id === peerId)
+    )
+    const countryCode = matchingExit?.country_code || item?.geoData?.country_code
+    if (countryCode) {
+      fullPeer.country_code = countryCode
     }
 
     editingWgPeer.value = fullPeer

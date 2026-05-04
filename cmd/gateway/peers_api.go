@@ -248,6 +248,131 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 	g.respondJSON(w, peers)
 }
 
+// HandleGetPeer returns a single peer by id with the same field shape as
+// HandleGetPeers. Lets callers (e.g. the unified exit-point edit modal) skip
+// the full-list scan when they only need one row.
+func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
+	if g.dbManager == nil {
+		respondWithError(w, http.StatusInternalServerError, "Database not available", nil)
+		return
+	}
+	db := g.dbManager.GetDB()
+	if db == nil {
+		respondWithError(w, http.StatusInternalServerError, "Database connection not available", nil)
+		return
+	}
+
+	peerID, err := strconv.Atoi(mux.Vars(r)["id"])
+	if err != nil || peerID <= 0 {
+		respondWithError(w, http.StatusBadRequest, "Invalid peer id", nil)
+		return
+	}
+
+	row := db.QueryRowContext(r.Context(), `
+		SELECT
+			p.id, p.peer_name, p.public_key, p.allowed_ips, p.endpoint,
+			p.persistent_keepalive, p.preshared_key_encrypted,
+			p.created_at, p.updated_at,
+			COALESCE(p.peer_type, 'other') as peer_type, p.user_id,
+			p.wg_interface_ip, p.peer_networks, p.server_networks,
+			COALESCE(p.in_config_file, false) as in_config_file,
+			i.id as interface_id, i.interface_name, i.agent_id, i.status as interface_status,
+			COALESCE(p.is_connected, false) as is_connected,
+			COALESCE(tm.last_handshake, p.last_handshake) as last_handshake,
+			COALESCE(tm.rx_bytes, p.rx_bytes, 0) as transfer_rx,
+			COALESCE(tm.tx_bytes, p.tx_bytes, 0) as transfer_tx,
+			COALESCE(p.latency_ms, 0) as latency_ms,
+			COALESCE(p.health_status, 'offline') as health_status,
+			p.expires_at,
+			COALESCE(i.interface_role, 'server') as interface_role,
+			COALESCE(p.dns_only, false) as dns_only
+		FROM wireguard_peers p
+		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
+		LEFT JOIN LATERAL (
+			SELECT last_handshake, rx_bytes, tx_bytes
+			FROM peer_traffic_metrics ptm
+			WHERE ptm.agent_id = i.agent_id
+			  AND ptm.interface_name = i.interface_name
+			  AND ptm.peer_public_key = p.public_key
+			ORDER BY ptm.timestamp DESC LIMIT 1
+		) tm ON true
+		WHERE p.id = $1
+	`, peerID)
+
+	var (
+		id, interfaceID                                              int
+		peerName, publicKey, agentID, interfaceName, interfaceStatus string
+		peerType, interfaceRole                                      string
+		userID                                                       *string
+		allowedIPsRaw                                                string
+		endpoint, wgInterfaceIP, peerNetworks, serverNetworks        sql.NullString
+		persistentKeepalive                                          int
+		presharedKeyEncrypted                                        sql.NullString
+		createdAt, updatedAt, lastHandshakeTime                      interface{}
+		isConnected, inConfigFile                                    bool
+		transferRx, transferTx                                       int64
+		latencyMs                                                    float64
+		healthStatus                                                 string
+		expiresAt                                                    sql.NullTime
+		dnsOnly                                                      bool
+	)
+	if err := row.Scan(
+		&id, &peerName, &publicKey, &allowedIPsRaw, &endpoint,
+		&persistentKeepalive, &presharedKeyEncrypted,
+		&createdAt, &updatedAt, &peerType, &userID,
+		&wgInterfaceIP, &peerNetworks, &serverNetworks, &inConfigFile,
+		&interfaceID, &interfaceName, &agentID, &interfaceStatus,
+		&isConnected, &lastHandshakeTime, &transferRx, &transferTx,
+		&latencyMs, &healthStatus, &expiresAt, &interfaceRole, &dnsOnly,
+	); err != nil {
+		if err == sql.ErrNoRows {
+			respondWithError(w, http.StatusNotFound, "Peer not found", nil)
+			return
+		}
+		logger.Info("HandleGetPeer scan failed for %d: %v", peerID, err)
+		respondWithError(w, http.StatusInternalServerError, "Failed to query peer", nil)
+		return
+	}
+
+	var allowedIPsList []string
+	if jsonErr := json.Unmarshal([]byte(allowedIPsRaw), &allowedIPsList); jsonErr != nil {
+		if allowedIPsRaw != "" {
+			allowedIPsList = strings.Split(allowedIPsRaw, ",")
+			for i, ip := range allowedIPsList {
+				allowedIPsList[i] = strings.TrimSpace(ip)
+			}
+		} else {
+			allowedIPsList = []string{}
+		}
+	}
+
+	peer := map[string]interface{}{
+		"id": id, "peer_name": peerName, "peer_type": peerType,
+		"public_key": publicKey, "allowed_ips": allowedIPsList,
+		"wg_interface_ip":      wgInterfaceIP.String,
+		"peer_networks":        peerNetworks.String,
+		"server_networks":      serverNetworks.String,
+		"endpoint":             endpoint.String,
+		"persistent_keepalive": persistentKeepalive,
+		"user_id":              userID,
+		"created_at":           createdAt, "updated_at": updatedAt,
+		"interface_id": interfaceID, "interface_name": interfaceName,
+		"agent_id": agentID, "interface_status": interfaceStatus,
+		"is_connected": isConnected, "in_config_file": inConfigFile,
+		"last_handshake_time": lastHandshakeTime,
+		"transfer_rx":         transferRx, "transfer_tx": transferTx,
+		"latency_ms": latencyMs, "health_status": healthStatus,
+		"interface_role": interfaceRole, "expires_at": nil,
+		"dns_only": dnsOnly,
+	}
+	if expiresAt.Valid {
+		peer["expires_at"] = expiresAt.Time
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	g.respondJSON(w, peer)
+}
+
 // HandleUpdatePeer updates peer metadata (database only, not agent config)
 func (g *Gateway) HandleUpdatePeer(w http.ResponseWriter, r *http.Request) {
 	if g.dbManager == nil {

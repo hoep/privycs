@@ -729,7 +729,13 @@
                 </tr>
               </thead>
               <tbody class="bg-surface divide-y divide-border">
-                <tr v-for="conn in exitPointConnections" :key="conn.id" class="hover:bg-surface-hover">
+                <tr
+                  v-for="conn in exitPointConnections"
+                  :key="conn.id"
+                  :data-ipsec-conn-id="conn.id"
+                  class="hover:bg-surface-hover transition-colors"
+                  :class="highlightedConnId === conn.id ? 'ring-2 ring-inset ring-primary-500 bg-primary-50/40 dark:bg-primary-900/20' : ''"
+                >
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex items-center space-x-3">
                       <PeerAvatar peer-type="vpn_exit" size="md" />
@@ -1541,12 +1547,41 @@ function formatBytes(bytes) {
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`
 }
 
+// Highlight a row when arriving via a deep link from the unified exit-point
+// view (?highlight=<connection_id>). The unified view's IPSec edit affordance
+// hands off here because IPSec connections live behind their own API surface
+// and don't share a modal with WireGuard/OpenVPN.
+const highlightedConnId = ref(null)
+function applyHighlightFromQuery() {
+  const raw = route.query.highlight
+  if (!raw) return
+  const id = parseInt(String(raw), 10)
+  if (Number.isNaN(id)) return
+  highlightedConnId.value = id
+  // Scroll into view once the row is rendered. Wait two frames so Vue has
+  // committed both the activeTab swap and the v-for output.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = document.querySelector(`[data-ipsec-conn-id="${id}"]`)
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }))
+  // Clear the ring after a few seconds so it doesn't linger on every refresh.
+  setTimeout(() => { highlightedConnId.value = null }, 4000)
+}
+
 // Lifecycle
 let refreshInterval
 onMounted(() => {
-  fetchConnections()
+  fetchConnections().then(applyHighlightFromQuery)
   fetchInterfaces()
   refreshInterval = setInterval(fetchConnections, 30000)
+})
+
+// Re-apply highlight when the query changes via in-app navigation (e.g.
+// switching from a different unified view click without a full reload).
+watch(() => route.query.highlight, () => {
+  applyHighlightFromQuery()
 })
 
 onUnmounted(() => {

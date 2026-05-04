@@ -4,7 +4,43 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.171 (2026-05-04) -- Current Release
+## v0.8.1.172 (2026-05-04) -- Current Release
+
+### Audit Log User Column Overflow
+
+Long emails in the Audit Log table grew past the column header and pushed the layout sideways. Added a hard width cap on the User cell, truncate the visible text, and surface the full address as a `title` attribute so hovering reveals the original. Emails get a smart `head…@domain` abbreviation; non-emails fall back to a length cap with ellipsis.
+
+**Files modified:**
+- `frontend/src/views/AuditLogView.vue` — `formatUserDisplay()` helper, `max-w-[14rem]` + `truncate` on the User cell, full identifier on hover.
+
+### Per-Peer GET Endpoint
+
+`GET /api/v1/peers/{id}` now returns a single peer with the same field shape as the list endpoint. The unified exit-point edit flow uses it to skip the full-list scan; saves one O(N) scan per edit click.
+
+**Files modified:**
+- `cmd/gateway/peers_api.go` — new `HandleGetPeer` handler.
+- `cmd/gateway/gateway_core_routes_admin.go` — registered `GET /api/v1/peers/{id}` (alongside existing PUT/DELETE on the same path).
+- `frontend/src/views/vpn/unified/UnifiedExitPointsView.vue` — `openWgEditModal` now calls the per-id endpoint.
+
+### IPSec Edit Wire-Up in Unified View
+
+Clicking edit on an IPSec exit-point row in the unified view used to log a console warning and do nothing. Now navigates to `/vpn/ipsec/clients/exitpoints?highlight=<id>`, scrolls the row into view, and rings it for four seconds so the user can see which connection they're operating on. IPSec connections live behind their own API surface (different field shape, no `dns_only` column on the unified exits view, separate edit dialogs), so a deep link is the right hand-off rather than embedding a degraded copy.
+
+**Files modified:**
+- `frontend/src/views/vpn/unified/UnifiedExitPointsView.vue` — `handleExitPointClick` IPSec branch + new `openIPSecEditTarget`.
+- `frontend/src/views/vpn/ipsec/IPSecClients.vue` — `applyHighlightFromQuery()`, ring class on the matching row, scroll-into-view on first paint.
+
+### Status Pill + Country Chip in Shared Peer Edit Modal
+
+Restored the quick-glance pill the old minimal unified modal exposed: a single row at the top of the dialog showing `Connected`/`Disconnected` with the matching country flag and code on the right. Renders only when the peer record carries those fields, so editors opened from PeersView (where country isn't always populated) don't show an empty chip.
+
+**Files modified:**
+- `frontend/src/components/peers/WireGuardPeerEditModal.vue` — added the pill block, imported `FlagIcon`.
+- `frontend/src/views/vpn/unified/UnifiedExitPointsView.vue` — enrich the fetched peer with `country_code` from the matching unified-exits row before opening the modal.
+
+---
+
+## v0.8.1.171 (2026-05-04)
 
 ### Unified Exit-Point Edit Dialog — Shared Modal Across Both Views
 

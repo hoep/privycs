@@ -34,6 +34,27 @@
         <!-- Form - EXACT match to PeersView.vue -->
         <form v-else @submit.prevent="handleSubmit" class="mt-5 sm:mt-6">
           <div class="space-y-4">
+          <!-- Quick-glance status pill (Connected/Disconnected) + country
+               chip. Restored from the old minimal unified modal so users
+               can confirm at a glance which exit they're editing without
+               leaving the dialog. Only shown when we actually have a
+               connection state (i.e. callers fed us a peer with these
+               fields populated). -->
+          <div
+            v-if="peer?.is_connected !== undefined || peer?.country_code"
+            class="flex items-center gap-2 p-3 rounded-md"
+            :class="peer?.is_connected ? 'bg-success-50 dark:bg-success-900/20' : 'bg-error-50 dark:bg-error-900/20'"
+          >
+            <span class="flex h-2 w-2 rounded-full" :class="peer?.is_connected ? 'bg-success-500' : 'bg-error-500'"></span>
+            <span class="text-sm font-medium" :class="peer?.is_connected ? 'text-success-700 dark:text-success-300' : 'text-error-700 dark:text-error-300'">
+              {{ peer?.is_connected ? 'Connected' : 'Disconnected' }}
+            </span>
+            <span v-if="peer?.country_code" class="ml-auto inline-flex items-center gap-1.5 text-xs text-text-secondary">
+              <FlagIcon :country-code="peer.country_code" :show-tooltip="false" size="sm" />
+              <span class="font-mono uppercase">{{ peer.country_code }}</span>
+            </span>
+          </div>
+
           <!-- Error Message -->
           <div v-if="formError" class="rounded-md bg-error-50 dark:bg-error-900/20 p-4">
             <div class="flex">
@@ -387,6 +408,7 @@ import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
+import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps({
