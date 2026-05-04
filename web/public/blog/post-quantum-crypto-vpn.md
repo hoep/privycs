@@ -20,7 +20,7 @@ The HNDL adversary works in three steps:
 2. **Some years later**: Acquires (builds, buys, gets access to) a CRQC.
 3. **At that point**: Runs Shor's algorithm against the recorded handshake transcripts, recovers the ephemeral Diffie-Hellman keys, and uses them to derive the session keys that decrypt the captured ciphertext.
 
-This is real: nation-state SIGINT agencies have publicly justified collection programs by citing future cryptanalytic capability. The U.S. National Security Agency's 2022 [Commercial National Security Algorithm Suite 2.0](https://media.defense.gov/2022/Sep/07/2003071834/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS_.PDF) (CNSA 2.0) explicitly mandates a transition to post-quantum cryptography for systems handling classified information by 2035, with software signing transitioning earlier. The U.S. White House National Security Memorandum [NSM-10](https://www.whitehouse.gov/briefing-room/statements-releases/2022/05/04/national-security-memorandum-on-promoting-united-states-leadership-in-quantum-computing-while-mitigating-risks-to-vulnerable-cryptographic-systems/) (May 2022) directs federal agencies to begin the migration. The German BSI's [Migration zu Post-Quanten-Kryptografie](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Quantum-safe-cryptography.html) handbook makes the same case for European agencies.
+This is real: nation-state SIGINT agencies have publicly justified collection programs by citing future cryptanalytic capability. The U.S. National Security Agency's 2022 [Commercial National Security Algorithm Suite 2.0](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/) (CNSA 2.0) explicitly mandates a transition to post-quantum cryptography for systems handling classified information by 2035, with software signing transitioning earlier — see the canonical NSA resource page at [Post-Quantum Cybersecurity Resources](https://www.nsa.gov/Cybersecurity/Post-Quantum-Cybersecurity-Resources/). The German BSI's [Post-Quanten-Kryptografie — Handlungsempfehlungen](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Post-Quanten-Kryptografie.pdf) (PDF) makes the same case for European agencies, and France's ANSSI follows in [Should we anticipate the quantum threat to cryptography in time?](https://messervices.cyber.gouv.fr/documents-guides/EN_Position.pdf) (PDF).
 
 The mathematical foundation is [Mosca's theorem](https://eprint.iacr.org/2015/1075):
 
@@ -36,12 +36,13 @@ The mathematical core of the problem is straightforward.
 
 Classical public-key cryptography rests on three hard problems: integer factorization (RSA), the discrete logarithm in a finite field (Diffie-Hellman over MODP groups), and the discrete logarithm on an elliptic curve (ECDH, ECDSA). All three are believed hard for classical computers, and the security parameters (RSA-3072, ECP-384) are sized so that the best known classical attacks require infeasible computational resources.
 
-Alice Shor's 1994 paper [Algorithms for Quantum Computation: Discrete Logarithms and Factoring](https://arxiv.org/abs/quant-ph/9508027) (full version 1995, [SIAM J. Comput. 26(5)](https://epubs.siam.org/doi/10.1137/S0097539795293172)) showed that a quantum computer can solve all three in polynomial time. Specifically, factoring an *n*-bit integer takes O(*n*³) quantum operations, breaking the entire RSA family. The same algorithm framework solves discrete log, breaking Diffie-Hellman and ECDH.
+Alice Shor's 1995 paper [Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer](https://arxiv.org/abs/quant-ph/9508027) (arXiv:quant-ph/9508027, the full version of the 1994 FOCS extended abstract; SIAM J. Comput. 26(5), 1997) showed that a quantum computer can solve all three in polynomial time. Specifically, factoring an *n*-bit integer takes O(*n*³) quantum operations, breaking the entire RSA family. The same algorithm framework solves discrete log, breaking Diffie-Hellman and ECDH.
 
 The size of the quantum computer required is a moving target as engineering improves. Estimates have steadily come down:
 
 - [Gidney & Ekerå 2019](https://arxiv.org/abs/1905.09749) — factor RSA-2048 with 20 million noisy qubits in 8 hours.
-- [Chevignard, Fouque & Schrottenloher 2025](https://eprint.iacr.org/2025/1237) — RSA-2048 with under 1 million noisy qubits.
+- [Chevignard, Fouque & Schrottenloher 2024](https://eprint.iacr.org/2024/222) — *Reducing the Number of Qubits in Quantum Factoring* (IACR ePrint 2024/222), which cuts the qubit count significantly via approximate-residue arithmetic.
+- [Gidney 2025](https://arxiv.org/abs/2505.15917) — *How to factor 2048 bit RSA integers with less than a million noisy qubits* (arXiv:2505.15917), which builds on the Chevignard–Fouque–Schrottenloher techniques and cuts the qubit count by another factor of ~20.
 
 Symmetric cryptography is in a different boat. [Grover's algorithm](https://arxiv.org/abs/quant-ph/9605043) (Grover 1996) provides a quadratic speedup for unstructured search, which means a CRQC can search a *k*-bit symmetric key space in 2^(k/2) operations instead of 2^k. The defence is straightforward: double the key size. AES-256 against Grover gives effective 128-bit security, which is well within the secure-margin range that existing platforms already use. **Symmetric cryptography survives the quantum transition with no algorithm change** — only key sizes need adjustment, and AES-256 is already at the post-quantum target.
 
@@ -56,7 +57,7 @@ The U.S. National Institute of Standards and Technology ran a [Post-Quantum Cryp
 - **FIPS 203: ML-KEM** ([final draft](https://csrc.nist.gov/pubs/fips/203/final), August 2024) — the Module-Lattice-based Key Encapsulation Mechanism, derived from CRYSTALS-Kyber. This is the standard for *key exchange* in PQ-safe protocols. Three security levels: ML-KEM-512, ML-KEM-768, ML-KEM-1024. ML-KEM-768 is the recommended general-purpose level (NIST Category 3).
 - **FIPS 204: ML-DSA** ([final](https://csrc.nist.gov/pubs/fips/204/final), August 2024) — Module-Lattice-based Digital Signature Algorithm, derived from CRYSTALS-Dilithium. The standard for *signatures*.
 - **FIPS 205: SLH-DSA** ([final](https://csrc.nist.gov/pubs/fips/205/final), August 2024) — Stateless Hash-based Digital Signature Algorithm, derived from SPHINCS+. A hash-based signature scheme used as a signature backup if lattice schemes are unexpectedly broken.
-- **FIPS 206: HQC** ([draft](https://csrc.nist.gov/pubs/fips/206/draft) — Hamming Quasi-Cyclic, a code-based KEM standardized as a backup KEM in case lattice problems are unexpectedly weakened.
+- **HQC**: Hamming Quasi-Cyclic, a code-based KEM that NIST [selected for standardization in March 2025](https://www.nist.gov/news-events/news/2025/03/nist-pqc-standardization-process-hqc-announced-4th-round-selection) as a backup KEM. The corresponding FIPS draft has not yet been published (the standardisation document is expected as a separate FIPS in due course).
 
 Lattice cryptography (ML-KEM, ML-DSA) is currently the workhorse choice. Code-based and hash-based schemes exist as defence-in-depth, on the principle that breaking one mathematical foundation should not trivially break all PQC schemes.
 
@@ -80,7 +81,7 @@ This is the gold standard for true PQ safety, but it requires:
 
 Concretely:
 
-- **TLS 1.3** has the [draft-ietf-tls-hybrid-design](https://datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design/) proposal for a hybrid X25519+ML-KEM-768 group, deployed as `X25519MLKEM768`. Cloudflare and Google have already enabled it on production traffic — see Cloudflare's [The state of the post-quantum Internet](https://blog.cloudflare.com/pq-2024/) and Google's [Protecting Chrome Traffic with Hybrid Kyber KEM](https://security.googleblog.com/2023/08/protecting-chrome-traffic-with-hybrid.html). Client-side coverage is real but uneven.
+- **TLS 1.3** has the [draft-ietf-tls-hybrid-design](https://datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design/) proposal for a hybrid X25519+ML-KEM-768 group, deployed as `X25519MLKEM768`. Cloudflare and Google have already enabled it on production traffic — see Cloudflare's [The state of the post-quantum Internet](https://blog.cloudflare.com/pq-2024/) and the Chromium blog's [Protecting Chrome Traffic with Hybrid Kyber KEM](https://blog.chromium.org/2023/08/protecting-chrome-traffic-with-hybrid.html). Client-side coverage is real but uneven.
 - **IKEv2** has [RFC 9242](https://datatracker.ietf.org/doc/html/rfc9242) (IKE_INTERMEDIATE exchange, May 2022) which adds an extra round to carry the PQ-KEM ciphertext, and [RFC 9370](https://datatracker.ietf.org/doc/html/rfc9370) (May 2023) which specifies *Multiple Key Exchanges* in IKEv2 — the protocol piece that lets a hybrid classical+PQ KEM negotiation happen. strongSwan ≥ 6.0 supports both with the `pq-` plugin family.
 - **WireGuard** is *not* extensible at the protocol level — the handshake is fixed to Curve25519. Extensions like [Rosenpass](https://rosenpass.eu/) (an academic project layering ML-KEM key agreement on top of an existing WireGuard tunnel) exist as separate daemons, not as a WireGuard protocol modification.
 - **OpenVPN** transports its control channel over TLS, so it inherits whatever PQ-KEM the underlying TLS library provides. With OpenSSL 3.x and the [Open Quantum Safe](https://openquantumsafe.org/) project's [oqs-provider](https://github.com/open-quantum-safe/oqs-provider), an OpenVPN deployment can in principle negotiate a hybrid PQ-KEM in TLS — but production support is still experimental.
@@ -123,11 +124,11 @@ How to use it:
 Operational notes:
 
 - The cleartext PSK never leaves the gateway except over the encrypted agent WebSocket and the encrypted client-config download channel.
-- Storage: the encrypted PSK lives in `wireguard_peers.preshared_key_encrypted`. The encryption scheme matches the one used for private keys — see the [Encryption at Rest](encryption-at-rest.md) blog post for the two-tier hierarchy.
+- Storage: the encrypted PSK lives in `wireguard_peers.preshared_key_encrypted`. The encryption scheme matches the one used for private keys — see the [Encryption at Rest](/blog/encryption-at-rest) blog post for the two-tier hierarchy.
 - The toggle exists for compatibility (a tiny minority of pre-1.0 WireGuard implementations does not honour PSKs). If you turn it off, you opt out of HNDL protection for that peer.
 - Existing peers created before v0.8.1.159 may not carry a PSK. Edit the peer and toggle PQ-Safe to re-issue with one; the public/private keypair stays the same, only the symmetric PSK changes.
 
-The full policy and UI behaviour is documented in the [WireGuard Guide](../docs/vpn-wireguard.md#post-quantum-safe-peers-default).
+The full policy and UI behaviour is documented in the [WireGuard Guide](/docs/vpn-wireguard).
 
 ### IPSec — PQ-Safe Opt-In via RFC 8784 PPK
 
@@ -169,7 +170,7 @@ Compatibility (the part that matters operationally):
 
 Mobile clients (iOS, Windows, macOS native) will fail to connect to a PQ-Safe interface — the toggle is therefore default-off and is intended for **strongSwan-to-strongSwan deployments** (gateway to agent, or two strongSwan-controlled sites). For mobile-client interfaces, leave PQ-Safe off; for backend tunnels and site-to-site links between Privycs nodes, turn it on.
 
-Full reference, including the threat model and PPK rotation: [IPSec Guide → Post-Quantum Safe Connections](../docs/vpn-ipsec.md#post-quantum-safe-connections-rfc-8784-ppk).
+Full reference, including the threat model and PPK rotation: [IPSec Guide](/docs/vpn-ipsec).
 
 ### OpenVPN — Honest Gap, Bounded Roadmap
 
@@ -182,10 +183,10 @@ The platform roadmap to close this gap has two milestones:
 
 Until both milestones land, the operational guidance is:
 
-- For tunnels that need post-quantum confidentiality today, use [WireGuard](../docs/vpn-wireguard.md) (PQ-Safe by default since v0.8.1.159) or [IPSec with PQ-Safe enabled](../docs/vpn-ipsec.md#post-quantum-safe-connections-rfc-8784-ppk) (opt-in per interface).
+- For tunnels that need post-quantum confidentiality today, use [WireGuard](/docs/vpn-wireguard) (PQ-Safe by default since v0.8.1.159) or [IPSec with PQ-Safe enabled](/docs/vpn-ipsec) (opt-in per interface).
 - OpenVPN remains the right choice for compatibility cases (TCP, TAP-mode, strict-firewall traversal, legacy clients) where PQ safety is not the binding constraint.
 
-This is documented openly in the [OpenVPN Guide](../docs/vpn-openvpn.md#post-quantum-status-harvest-now-decrypt-later) — "we currently do not provide PQ safety for this protocol" is a clearer story than handwaving.
+This is documented openly in the [OpenVPN Guide](/docs/vpn-openvpn) — "we currently do not provide PQ safety for this protocol" is a clearer story than handwaving.
 
 ---
 
@@ -197,7 +198,7 @@ The honest threat-model statement matters because Pattern 2 is sometimes oversol
 
 **What is *not* protected against**:
 
-- An attacker who exfiltrates the PSK / PPK from one of the endpoints. The Privycs encryption-at-rest design (master key + per-agent keys, AES-256-GCM, see the [Encryption at Rest](encryption-at-rest.md) blog post) makes this hard but not impossible — a sufficiently privileged attacker on the gateway host has access to the master key. Defence-in-depth is HSM-backed master keys, full-disk-encryption on the gateway host, and rigorous access control on the gateway service account.
+- An attacker who exfiltrates the PSK / PPK from one of the endpoints. The Privycs encryption-at-rest design (master key + per-agent keys, AES-256-GCM, see the [Encryption at Rest](/blog/encryption-at-rest) blog post) makes this hard but not impossible — a sufficiently privileged attacker on the gateway host has access to the master key. Defence-in-depth is HSM-backed master keys, full-disk-encryption on the gateway host, and rigorous access control on the gateway service account.
 - An *active* MITM with a CRQC at handshake time. Such an attacker can defeat the public-key authentication (they break the certificate chain) and impersonate the responder. PSK mixing does not defend against this — but the realistic threat model for HNDL is passive collection, not real-time MITM by a quantum-equipped attacker.
 - Authenticity. A CRQC also breaks ECDSA / RSA signatures used in TLS certificates, IPSec certificates, and WireGuard's design assumptions (the WireGuard public-key identity itself rests on Curve25519). Full PQ-safe authenticity requires migrating to a PQ signature scheme (ML-DSA, SLH-DSA), which is a separate work item from key agreement and is not yet implemented in any of the three VPN protocols at production scale.
 
@@ -211,7 +212,7 @@ The full Pattern-1 fix (hybrid PQ-KEM) and the PQ-authenticity story (PQ signatu
 
 For a Privycs deployment, the migration steps to a PQ-safe baseline are short:
 
-1. **Audit existing WireGuard peers** — any peer created before v0.8.1.159 may not carry a PSK. Open the peer in the edit dialog; if PQ-Safe is off, toggle it on, save, and ask the client to re-import the updated config (the public/private keypair is preserved, only the PSK is added). The [Encryption at Rest](encryption-at-rest.md) post explains why this is safe to do live.
+1. **Audit existing WireGuard peers** — any peer created before v0.8.1.159 may not carry a PSK. Open the peer in the edit dialog; if PQ-Safe is off, toggle it on, save, and ask the client to re-import the updated config (the public/private keypair is preserved, only the PSK is added). The [Encryption at Rest](/blog/encryption-at-rest) post explains why this is safe to do live.
 
 2. **Identify strongSwan-only IPSec links** — gateway-to-agent tunnels and any site-to-site between two strongSwan hosts. Recreate those interfaces with **PQ-Safe** ticked on Step 4. Existing IPSec interfaces serving mobile clients (iOS, Windows IKEv2) stay non-PQ-Safe — the toggle would break them.
 
@@ -227,25 +228,28 @@ For a Privycs deployment, the migration steps to a PQ-safe baseline are short:
 
 These are the publications that materially shaped the design choices described above. They are the right starting points for a deeper dive.
 
+All URLs below were verified working at the time of writing. If you find a broken link, the canonical identifiers (arXiv ID, IACR ePrint number, RFC number, FIPS number) remain stable and can be searched on the respective archive sites.
+
 **Foundations**
 
-- Shor, Alice (1995). *Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer*. SIAM J. Comput. 26(5). [arXiv:quant-ph/9508027](https://arxiv.org/abs/quant-ph/9508027).
-- Grover, Lov (1996). *A fast quantum mechanical algorithm for database search*. STOC '96. [arXiv:quant-ph/9605043](https://arxiv.org/abs/quant-ph/9605043).
+- Shor, Alice W. (1995). *Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer*. arXiv:quant-ph/9508027 (full version of the 1994 FOCS extended abstract; published SIAM J. Comput. 26(5), 1997). [arxiv.org/abs/quant-ph/9508027](https://arxiv.org/abs/quant-ph/9508027).
+- Grover, Lov K. (1996). *A fast quantum mechanical algorithm for database search*. STOC '96. arXiv:quant-ph/9605043. [arxiv.org/abs/quant-ph/9605043](https://arxiv.org/abs/quant-ph/9605043).
 - Mosca, Michele (2015). *Cybersecurity in an era with quantum computers: will we be ready?* IACR ePrint 2015/1075. [eprint.iacr.org/2015/1075](https://eprint.iacr.org/2015/1075).
 
 **NIST Post-Quantum Standards**
 
-- NIST. *Post-Quantum Cryptography*. [csrc.nist.gov/projects/post-quantum-cryptography](https://csrc.nist.gov/projects/post-quantum-cryptography).
+- NIST. *Post-Quantum Cryptography Project*. [csrc.nist.gov/projects/post-quantum-cryptography](https://csrc.nist.gov/projects/post-quantum-cryptography).
 - NIST. *FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard* (ML-KEM, August 2024). [csrc.nist.gov/pubs/fips/203/final](https://csrc.nist.gov/pubs/fips/203/final).
 - NIST. *FIPS 204: Module-Lattice-Based Digital Signature Standard* (ML-DSA, August 2024). [csrc.nist.gov/pubs/fips/204/final](https://csrc.nist.gov/pubs/fips/204/final).
 - NIST. *FIPS 205: Stateless Hash-Based Digital Signature Standard* (SLH-DSA, August 2024). [csrc.nist.gov/pubs/fips/205/final](https://csrc.nist.gov/pubs/fips/205/final).
+- NIST News (March 2025). *NIST Selects HQC as Backup Algorithm for Post-Quantum Encryption*. [nist.gov/news-events/news/2025/03/nist-pqc-standardization-process-hqc-announced-4th-round-selection](https://www.nist.gov/news-events/news/2025/03/nist-pqc-standardization-process-hqc-announced-4th-round-selection).
 
 **Protocol RFCs**
 
 - RFC 8784 (June 2020). *Mixing Preshared Keys in the Internet Key Exchange Protocol Version 2 (IKEv2) for Post-quantum Security*. [datatracker.ietf.org/doc/html/rfc8784](https://datatracker.ietf.org/doc/html/rfc8784).
 - RFC 9242 (May 2022). *Intermediate Exchange in the IKEv2 Protocol*. [datatracker.ietf.org/doc/html/rfc9242](https://datatracker.ietf.org/doc/html/rfc9242).
 - RFC 9370 (May 2023). *Multiple Key Exchanges in IKEv2*. [datatracker.ietf.org/doc/html/rfc9370](https://datatracker.ietf.org/doc/html/rfc9370).
-- IETF Draft. *Hybrid key exchange in TLS 1.3*. [datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design](https://datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design/).
+- IETF Draft. *Hybrid key exchange in TLS 1.3* (draft-ietf-tls-hybrid-design). [datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design](https://datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design/).
 
 **WireGuard**
 
@@ -254,21 +258,21 @@ These are the publications that materially shaped the design choices described a
 
 **Government Migration Guidance**
 
-- U.S. NSA. *Commercial National Security Algorithm Suite 2.0* (CNSA 2.0, September 2022). [media.defense.gov/2022/Sep/07/2003071834/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS_.PDF](https://media.defense.gov/2022/Sep/07/2003071834/-1/-1/0/CSA_CNSA_2.0_ALGORITHMS_.PDF).
-- U.S. White House. *National Security Memorandum on Promoting United States Leadership in Quantum Computing While Mitigating Risks to Vulnerable Cryptographic Systems* (NSM-10, May 2022). [whitehouse.gov/briefing-room/statements-releases/2022/05/04/](https://www.whitehouse.gov/briefing-room/statements-releases/2022/05/04/national-security-memorandum-on-promoting-united-states-leadership-in-quantum-computing-while-mitigating-risks-to-vulnerable-cryptographic-systems/).
-- Germany BSI. *Migration zu Post-Quanten-Kryptografie / Quantum-safe Cryptography*. [bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Quantum-safe-cryptography.html](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Crypto/Quantum-safe-cryptography.html).
-- ANSSI (France). *Position paper on the post-quantum migration*. [cyber.gouv.fr/sites/default/files/2022/01/anssi-position_paper-post_quantum_cryptography_transition.pdf](https://cyber.gouv.fr/sites/default/files/2022/01/anssi-position_paper-post_quantum_cryptography_transition.pdf).
+- U.S. NSA Press Release (September 2022). *NSA Releases Future Quantum-Resistant (QR) Algorithm Requirements for National Security Systems* — the CNSA 2.0 announcement. [nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/3148990](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/). Canonical resource page: [nsa.gov/Cybersecurity/Post-Quantum-Cybersecurity-Resources](https://www.nsa.gov/Cybersecurity/Post-Quantum-Cybersecurity-Resources/).
+- Germany BSI. *Post-Quanten-Kryptografie — Handlungsempfehlungen* (PDF, in German). [bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Post-Quanten-Kryptografie.pdf](https://www.bsi.bund.de/SharedDocs/Downloads/DE/BSI/Krypto/Post-Quanten-Kryptografie.pdf).
+- ANSSI (France). *Should we anticipate the quantum threat to cryptography in time?* — Position paper, English translation (PDF). [messervices.cyber.gouv.fr/documents-guides/EN_Position.pdf](https://messervices.cyber.gouv.fr/documents-guides/EN_Position.pdf).
 
 **Cryptanalytic Estimates**
 
-- Gidney, Craig, & Ekerå, Martin (2019). *How to factor 2048 bit RSA integers in 8 hours using 20 million noisy qubits*. [arXiv:1905.09749](https://arxiv.org/abs/1905.09749).
-- Chevignard, Clémence, Fouque, Pierre-Alain, & Schrottenloher, André (2025). *Reducing the Number of Qubits in Quantum Factoring*. IACR ePrint 2025/1237. [eprint.iacr.org/2025/1237](https://eprint.iacr.org/2025/1237).
+- Gidney, Craig, & Ekerå, Martin (2019). *How to factor 2048 bit RSA integers in 8 hours using 20 million noisy qubits*. arXiv:1905.09749. [arxiv.org/abs/1905.09749](https://arxiv.org/abs/1905.09749).
+- Chevignard, Clémence, Fouque, Pierre-Alain, & Schrottenloher, André (2024). *Reducing the Number of Qubits in Quantum Factoring*. IACR ePrint 2024/222. [eprint.iacr.org/2024/222](https://eprint.iacr.org/2024/222).
+- Gidney, Craig (2025). *How to factor 2048 bit RSA integers with less than a million noisy qubits*. arXiv:2505.15917. [arxiv.org/abs/2505.15917](https://arxiv.org/abs/2505.15917).
 
 **Implementation Projects**
 
-- Open Quantum Safe (OQS). [openquantumsafe.org](https://openquantumsafe.org/) — `liboqs`, `oqs-provider` for OpenSSL 3.x.
+- Open Quantum Safe (OQS). [openquantumsafe.org](https://openquantumsafe.org/) — `liboqs`, plus [`oqs-provider`](https://github.com/open-quantum-safe/oqs-provider) for OpenSSL 3.x.
 - Cloudflare Research. *The state of the post-quantum Internet* (2024). [blog.cloudflare.com/pq-2024](https://blog.cloudflare.com/pq-2024/).
-- Google Security Blog. *Protecting Chrome Traffic with Hybrid Kyber KEM*. [security.googleblog.com/2023/08/protecting-chrome-traffic-with-hybrid.html](https://security.googleblog.com/2023/08/protecting-chrome-traffic-with-hybrid.html).
+- Chromium Blog (August 2023). *Protecting Chrome Traffic with Hybrid Kyber KEM*. [blog.chromium.org/2023/08/protecting-chrome-traffic-with-hybrid.html](https://blog.chromium.org/2023/08/protecting-chrome-traffic-with-hybrid.html).
 - Rosenpass. *Post-quantum-secure VPN extension*. [rosenpass.eu](https://rosenpass.eu/).
 
 ---
