@@ -39,6 +39,7 @@ export const adminNav = [
         items: [
             { slug: 'security-center', title: 'Security Center', file: 'security-center.md' },
             { slug: 'security-deployment', title: 'CrowdSec & Suricata', file: 'security-deployment.md' },
+            { slug: 'pq-safety', title: 'PQ Safety', file: 'pq-safety.md' },
             { slug: 'compliance', title: 'Device Posture & Flows', file: 'compliance.md' },
             { slug: 'audit-log', title: 'Audit Log', file: 'audit-log.md' },
         ]
