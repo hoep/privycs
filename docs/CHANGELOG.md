@@ -4,7 +4,29 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.174 (2026-05-04) -- Current Release
+## v0.8.1.175 (2026-05-04) -- Current Release
+
+### IPSec Wizard Agent Display Bug + PQ-Safe in Wizard & Expert Mode
+
+Two related issues with the IPSec interface creation flow surfaced during testing:
+
+**Bug — Wizard Step 1 agent dropdown unselectable.** The `IPSecSetupWizardModal.vue` rendered the Target-Agent dropdown using `agent.agent_id` for the visible label, but `/api/v1/agents` returns each agent as `{id, ...}` without an `agent_id` field. The result: each row in the dropdown showed only the green status dot with no name, so the user could not identify which row to click — looked like 3 unselectable green dots. Fixed by reading both fields with a fallback (`agent.agent_id || agent.id`) on the MenuButton label, the MenuItem labels and the Step-5 review row.
+
+**Gap — PQ-Safe toggle missing from both Wizard and Expert Mode.** The v0.8.1.173 release added the toggle only to the standalone IPSec creation page (`views/vpn/ipsec/AddIPSecInterface.vue`), not to the two modals launched from `UnifiedAddInterfaceModal.vue` (Wizard and Expert Mode). Operators creating an IPSec interface through the unified entry point had no way to enable PQ-Safe.
+
+**Files modified:**
+- `frontend/src/components/vpn/ipsec/IPSecSetupWizardModal.vue` — agent display fallback at the MenuButton label, MenuItem labels and Step-5 review; PQ-Safe toggle block added to Step 1 (Basic) right after IKE Version, with `pq_safe: false` default in formData and `pq_safe` included in the payload; Step-5 review badge.
+- `frontend/src/components/vpn/ipsec/IPSecExpertModeModal.vue` — PQ-Safe toggle block added to Tab 4 (Security & Options) below the existing MOBIKE / Autostart toggles, same default-off + payload wiring + warning copy as the other surfaces.
+
+**Behavioural verification:**
+- Wizard agent dropdown: clicking the dropdown now shows agent names with the green/grey connection-status dot.
+- Wizard Step 1: the PQ-Safe toggle appears below IKE Version with the strongSwan-only warning shown when enabled.
+- Expert Mode Tab 4: the PQ-Safe toggle appears below MOBIKE/Autostart with the same warning.
+- Both surfaces now POST `pq_safe: true|false` in the create-interface payload, which the gateway already handles since v0.8.1.173.
+
+---
+
+## v0.8.1.174 (2026-05-04)
 
 ### Unified Exit Point Edit Buttons (Issue #8)
 

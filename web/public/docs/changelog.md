@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.174 (2026-05-04) -- Current Release
+## v0.8.1.175 (2026-05-04) -- Current Release
+
+### IPSec Wizard Agent Display + PQ-Safe in Wizard and Expert Mode
+
+The IPSec setup wizard's Step 1 agent dropdown rendered each row
+as just the green status dot with no name — the wizard read the
+agent name from \`agent.agent_id\` but the agents API returns
+\`{id, ...}\` without that field, so the label resolved to empty.
+Looked like three unselectable green dots, blocked progress past
+Step 1. Fixed by reading both \`agent_id\` and \`id\` with a
+fallback in all three places the agent name is displayed.
+
+The PQ-Safe (RFC 8784 PPK) toggle introduced in v0.8.1.173 only
+landed on the standalone IPSec creation page, not on the wizard
+or expert mode reached through the unified Add Interface flow.
+Both modals now expose the toggle:
+
+- **Wizard**: PQ-Safe block on Step 1, right below IKE Version.
+- **Expert Mode**: PQ-Safe block on Tab 4 (Security & Options),
+  below the existing MOBIKE and Autostart toggles.
+
+Both default to off, ship the same strongSwan-only compatibility
+warning, and POST \`pq_safe\` in the create-interface payload
+(the gateway already handles the field since v0.8.1.173).
+
+---
+
+## v0.8.1.174 (2026-05-04)
 
 ### Unified Exit Point Edit Buttons
 

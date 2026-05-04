@@ -600,6 +600,31 @@
                         <span class="ml-2 text-sm text-text">Auto-start on boot</span>
                       </label>
                     </div>
+
+                    <!-- Post-Quantum Safe (RFC 8784 PPK) -->
+                    <div class="mt-6 rounded-lg border-2 p-4" :class="formData.pq_safe ? 'border-success-300 bg-success-50/40 dark:border-success-700 dark:bg-success-900/20' : 'border-border bg-surface-secondary'">
+                      <div class="flex items-start gap-3">
+                        <input
+                          id="ipsec-expert-pq-safe-toggle"
+                          v-model="formData.pq_safe"
+                          type="checkbox"
+                          class="mt-0.5 h-4 w-4 rounded border-border text-success-600 focus:ring-success-500"
+                        />
+                        <div class="flex-1">
+                          <label for="ipsec-expert-pq-safe-toggle" class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
+                            PQ-Safe (Post-Quantum Resistant)
+                          </label>
+                          <p class="mt-1 text-xs" :class="formData.pq_safe ? 'text-success-700 dark:text-success-300' : 'text-text-secondary'">
+                            Generates a 256-bit RFC 8784 Postquantum Preshared Key (PPK) and mixes it into every IKE_AUTH exchange. The tunnel stays confidential against future quantum attacks as long as either the classical (EC)DH agreement or the PPK remains unbroken.
+                          </p>
+                          <div v-if="formData.pq_safe" class="mt-2 rounded bg-warning-50 dark:bg-warning-900/30 p-2 border border-warning-200 dark:border-warning-800">
+                            <p class="text-xs text-warning-800 dark:text-warning-200">
+                              <strong>Compatibility:</strong> Requires strongSwan ≥ 5.9.6 on both ends. iOS native VPN and Windows IKEv2 do <strong>not</strong> support PPK and will fail to connect. Use only for strongSwan-to-strongSwan deployments.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -783,7 +808,11 @@ const formData = ref({
   autostart: false,
   // Overlay client specific
   overlay_provider_interface_id: null,
-  overlay_provider_vpn_type: null
+  overlay_provider_vpn_type: null,
+  // Post-quantum safe (RFC 8784 PPK). Default OFF — strongSwan-to-
+  // strongSwan only, mobile clients (iOS NEVPN, Windows IKEv2) cannot
+  // negotiate against a PPK-required interface.
+  pq_safe: false
 })
 
 // Select options
@@ -914,7 +943,8 @@ const closeModal = () => {
     mobike: true,
     autostart: false,
     overlay_provider_interface_id: null,
-    overlay_provider_vpn_type: null
+    overlay_provider_vpn_type: null,
+    pq_safe: false
   }
   emit('close')
 }
@@ -953,7 +983,8 @@ const createInterface = async () => {
       auth_method: formData.value.auth_method,
       local_id: formData.value.local_id,
       mobike: formData.value.mobike,
-      autostart: formData.value.autostart
+      autostart: formData.value.autostart,
+      pq_safe: formData.value.pq_safe
     }
 
     // Network settings

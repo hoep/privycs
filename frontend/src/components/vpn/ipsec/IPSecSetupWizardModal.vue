@@ -183,7 +183,7 @@
                     </label>
                     <Menu as="div" class="relative">
                       <MenuButton class="inline-flex w-full justify-between gap-x-1.5 rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text ring-1 ring-inset ring-border hover:bg-surface-tertiary">
-                        {{ selectedAgent?.agent_id || 'Select Agent' }}
+                        {{ selectedAgent?.agent_id || selectedAgent?.id || 'Select Agent' }}
                         <ChevronDownIcon class="-mr-1 h-5 w-5 text-text-tertiary" />
                       </MenuButton>
                       <transition
@@ -206,7 +206,7 @@
                                 ]"
                               >
                                 <span :class="[agent.status === 'connected' ? 'bg-success-500' : 'bg-text-tertiary', 'inline-block w-2 h-2 rounded-full mr-2']"></span>
-                                {{ agent.agent_id }}
+                                {{ agent.agent_id || agent.id || '(unnamed agent)' }}
                               </button>
                             </MenuItem>
                           </div>
@@ -255,6 +255,31 @@
                         />
                         <span class="ml-2 text-sm text-text">IKEv1 (Legacy)</span>
                       </label>
+                    </div>
+                  </div>
+
+                  <!-- Post-Quantum Safe (RFC 8784 PPK) -->
+                  <div class="rounded-lg border-2 p-4" :class="formData.pq_safe ? 'border-success-300 bg-success-50/40 dark:border-success-700 dark:bg-success-900/20' : 'border-border bg-surface-secondary'">
+                    <div class="flex items-start gap-3">
+                      <input
+                        id="ipsec-wizard-pq-safe-toggle"
+                        v-model="formData.pq_safe"
+                        type="checkbox"
+                        class="mt-0.5 h-4 w-4 rounded border-border text-success-600 focus:ring-success-500"
+                      />
+                      <div class="flex-1">
+                        <label for="ipsec-wizard-pq-safe-toggle" class="block text-sm font-semibold cursor-pointer" :class="formData.pq_safe ? 'text-success-800 dark:text-success-200' : 'text-text'">
+                          PQ-Safe (Post-Quantum Resistant)
+                        </label>
+                        <p class="mt-1 text-xs" :class="formData.pq_safe ? 'text-success-700 dark:text-success-300' : 'text-text-secondary'">
+                          Generates a 256-bit RFC 8784 Postquantum Preshared Key (PPK) and mixes it into every IKE_AUTH exchange. The tunnel stays confidential against future quantum attacks as long as either the classical (EC)DH agreement or the PPK remains unbroken.
+                        </p>
+                        <div v-if="formData.pq_safe" class="mt-2 rounded bg-warning-50 dark:bg-warning-900/30 p-2 border border-warning-200 dark:border-warning-800">
+                          <p class="text-xs text-warning-800 dark:text-warning-200">
+                            <strong>Compatibility:</strong> Requires strongSwan ≥ 5.9.6 on both ends. iOS native VPN and Windows IKEv2 do <strong>not</strong> support PPK and will fail to connect. Use only for strongSwan-to-strongSwan deployments.
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -603,7 +628,10 @@
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt class="text-sm font-medium text-text-secondary">Agent</dt>
-                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0">{{ selectedAgent?.agent_id || '-' }}</dd>
+                        <dd class="mt-1 text-sm text-text sm:col-span-2 sm:mt-0 flex items-center gap-2">
+                          {{ selectedAgent?.agent_id || selectedAgent?.id || '-' }}
+                          <span v-if="formData.pq_safe" class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-300">PQ-Safe</span>
+                        </dd>
                       </div>
                       <div class="px-4 py-3 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6 bg-surface-secondary/50">
                         <dt class="text-sm font-medium text-text-secondary">Interface Name</dt>
@@ -820,6 +848,10 @@ const formData = ref({
   local_cert_id: '',
   ca_cert_id: '',
   autostart: true,
+  // Post-quantum safe (RFC 8784 PPK). Default OFF — see AddIPSecInterface
+  // for the rationale. Mobile clients (iOS NEVPN, Windows IKEv2) do not
+  // support PPK and would fail to connect to a PQ-Safe interface.
+  pq_safe: false,
   // Overlay client specific
   overlay_provider_interface_id: null,
   overlay_provider_vpn_type: null
@@ -1116,7 +1148,8 @@ const createInterface = async () => {
       ike_version: formData.value.ike_version,
       auth_method: formData.value.auth_method,
       local_id: formData.value.local_id,
-      autostart: formData.value.autostart
+      autostart: formData.value.autostart,
+      pq_safe: formData.value.pq_safe
     }
 
     // Add optional fields
