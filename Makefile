@@ -175,7 +175,55 @@ publish-github-release: ## Download latest GitHub release assets from privycs + 
 		fi; \
 		rm -rf /tmp/gh-release-download-vpn; \
 	fi; \
+	$(MAKE) --no-print-directory clean-downloads-prune; \
 	sudo chown -R www-data:www-data /var/www/privycs/downloads/ 2>/dev/null || true
+
+# Retention policy for /var/www/privycs/downloads/. Each publish-github-release
+# call prunes the directory to keep only:
+#   - Static-named files (always overwritten on next publish): version.txt,
+#     install.sh, update.sh, *-latest.tar.gz, schema.sql, seed_data.sql,
+#     desktop-version.txt, and the current privycs-vpn-* desktop bundles.
+#   - The N most recent versioned snapshots per binary family
+#     (frontend-N.M.O.P.tar.gz, privycs-agent-vN.M.O.P, privycs-gateway-vN.M.O.P).
+#   - All non-matching legacy files (Privycs.VPN_0.7.7_*, Privycs-VPN-macos-*)
+#     are removed so the directory stays a release archive, not a build log.
+#
+# Tunable via DOWNLOAD_KEEP_VERSIONS env var; default 10.
+DOWNLOAD_KEEP_VERSIONS ?= 10
+
+clean-downloads-prune: ## Prune old versioned files in /var/www/privycs/downloads/, keep only DOWNLOAD_KEEP_VERSIONS most recent per family (default 10)
+	@if [ ! -d /var/www/privycs/downloads ]; then \
+		echo "Downloads dir not present, skipping prune"; \
+		exit 0; \
+	fi
+	@echo "Pruning /var/www/privycs/downloads/ (keep $(DOWNLOAD_KEEP_VERSIONS) most-recent per family)..."
+	@cd /var/www/privycs/downloads && \
+		echo "  Removing legacy Privycs.VPN_* / Privycs-VPN-* (Wails-era naming)..."; \
+		sudo rm -f Privycs.VPN_*.deb Privycs.VPN_*.AppImage Privycs.VPN_*.msi 2>/dev/null || true; \
+		sudo rm -f Privycs.VPN.app.tar.gz Privycs-VPN-macos-*.tar.gz 2>/dev/null || true; \
+		for prefix in \
+			frontend- \
+			privycs-agent-v privycs-gateway-v \
+			privycs-agent-linux-amd64-v privycs-gateway-linux-amd64-v \
+			privycs-connect-linux-amd64-v privycs-connect-darwin-amd64-v \
+			privycs-connect-darwin-arm64-v privycs-connect-windows-amd64-v \
+			privycs-connect-linux-arm64-v \
+			privycs-agent_ privycs-gateway_ privycs-connect_ \
+			privycs_agent_ privycs_gateway_ \
+			privycs_; do \
+			files=$$(ls 2>/dev/null | grep -E "^$${prefix}[0-9]" | sort -V); \
+			total=$$(echo "$$files" | grep -c . || true); \
+			if [ "$$total" -gt "$(DOWNLOAD_KEEP_VERSIONS)" ]; then \
+				keep=$(DOWNLOAD_KEEP_VERSIONS); \
+				to_remove=$$((total - keep)); \
+				echo "  $$prefix: $$total found, removing $$to_remove oldest..."; \
+				echo "$$files" | head -n $$to_remove | xargs -I{} sudo rm -f -- {} 2>/dev/null || true; \
+			fi; \
+		done
+	@cd /var/www/privycs/downloads && total=$$(ls | wc -l) && size=$$(du -sh . | cut -f1) && echo "Prune complete: $$total files, $$size total"
+
+clean-downloads: clean-downloads-prune ## Alias for clean-downloads-prune (runs the same retention pass)
+	@true
 
 # security-scan: moved to bottom of file (unified version)
 
