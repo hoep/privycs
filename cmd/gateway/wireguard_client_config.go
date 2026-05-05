@@ -283,11 +283,34 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	// Query excluded networks from peer_bypass_networks table (network_type = 'excluded')
-	// These apply to ALL WireGuard peer types when in full tunnel mode.
-	// Excluded networks are subtracted from 0.0.0.0/0,::/0 via CIDR subtraction
-	// to produce precise AllowedIPs that exclude specific networks from the tunnel.
-	if config.AllowedIPs == "0.0.0.0/0, ::/0" {
+	// Defense-in-depth: ensure ::/0 is in AllowedIPs for any non-router peer.
+	// This claims all IPv6 traffic for the tunnel — whether the tunnel
+	// actually carries v6 (then traffic flows normally) or has no v6
+	// source (then kernel returns EADDRNOTAVAIL on connect → apps fall
+	// back to IPv4 via Happy-Eyeballs). On mobile clients (iOS, Android),
+	// the tunnel-claim is honored by NEPacketTunnelProvider / VpnService
+	// and v6 traffic is dropped silently if the tunnel can't deliver.
+	//
+	// Either outcome is the desired fail-closed behaviour: we never let
+	// v6 leak via the native interface when the VPN is up. Users who
+	// explicitly want a v6 prefix to bypass the tunnel can add it as
+	// Excluded Network — the subtraction below honors it.
+	if config.PeerType != "router" && !strings.Contains(config.AllowedIPs, "::/0") {
+		if config.AllowedIPs == "" {
+			config.AllowedIPs = "::/0"
+		} else {
+			config.AllowedIPs = config.AllowedIPs + ", ::/0"
+		}
+		logger.Info("[ClientConfig] Default-claimed IPv6 (::/0) for peer %s (fail-closed v6 leak prevention)", config.PeerName)
+	}
+
+	// Apply excluded networks (peer_bypass_networks with network_type='excluded')
+	// to whatever AllowedIPs has been computed above — works for full-tunnel,
+	// split-tunnel, or any mixed configuration. The previous strict equality
+	// check (config.AllowedIPs == "0.0.0.0/0, ::/0") silently dropped excluded
+	// networks for split-tunnel peers; applyExcludedNetworksToAllowedIPs now
+	// subtracts per-family from each existing prefix in the AllowedIPs list.
+	if config.PeerType != "router" {
 		excludedRows, err := db.QueryContext(ctx, `
 			SELECT network::text
 			FROM peer_bypass_networks
@@ -308,8 +331,8 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 				excludedCIDRs = append(excludedCIDRs, network)
 			}
 			if len(excludedCIDRs) > 0 {
-				config.AllowedIPs = calculateExcludedAllowedIPs(excludedCIDRs)
-				logger.Info("[ClientConfig] Excluded %d networks from full tunnel AllowedIPs for peer %s: %s",
+				config.AllowedIPs = applyExcludedNetworksToAllowedIPs(config.AllowedIPs, excludedCIDRs)
+				logger.Info("[ClientConfig] Excluded %d networks from AllowedIPs for peer %s: %s",
 					len(excludedCIDRs), config.PeerName, strings.Join(excludedCIDRs, ", "))
 			}
 		}

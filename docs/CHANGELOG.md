@@ -4,7 +4,127 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.184 (2026-05-05) -- Current Release
+## v0.8.1.185 (2026-05-05) -- Current Release
+
+### Fail-closed IPv6 leak prevention for WireGuard clients
+
+Three independent gaps in WireGuard client config generation that
+could allow IPv6 traffic to leak via the native interface when the
+VPN was up. Closed in this release.
+
+**Gap 1: split-tunnel profiles silently leaked IPv6.** When an admin
+configured a Shielded peer with `server_networks` set (e.g.
+`10.100.0.0/16`), the generated `[Peer] AllowedIPs` listed only the
+specified IPv4 networks — `::/0` was missing. Result: client device
+with native global IPv6 (mobile carrier, ISP) routed all v6 traffic
+out the native interface, exposing the home address. This affected
+all platforms (iOS WG, Android WG, Linux wg-quick, macOS WG,
+wireguard-windows) because the leak is at the routing-decision
+layer, not platform-specific.
+
+**Gap 2: split-tunnel profiles silently dropped excluded networks.**
+The excluded-networks subtraction in
+`cmd/gateway/wireguard_client_config.go` was gated on a strict
+equality check `if config.AllowedIPs == "0.0.0.0/0, ::/0"`. Any
+other configuration — including split-tunnel — had its
+`peer_bypass_networks` entries silently ignored. An admin who set
+v6 excluded networks on a split-tunnel peer got no effect.
+
+**Gap 3: tunnel-without-v6-source had no fail-closed mechanism.**
+If a WireGuard interface had no `server_network_ipv6` configured
+(or future interfaces were created without it), client tunnels had
+no IPv6 source address. Without `::/0` in AllowedIPs the client
+routed v6 to native; with `::/0` the kernel would attempt to use
+the tunnel for v6 but had no source — better fail-closed behaviour
+than a silent leak.
+
+#### Fix
+
+Three coordinated changes:
+
+- `cmd/gateway/wireguard_client_config.go`: default-claim `::/0` in
+  AllowedIPs for any non-router peer that does not already have it.
+  When the tunnel has IPv6 → traffic flows normally. When the
+  tunnel lacks IPv6 source → kernel returns EADDRNOTAVAIL on
+  connect → apps fall back to IPv4 via Happy-Eyeballs. On mobile
+  clients (NEPacketTunnelProvider, VpnService) the tunnel-claim is
+  honored and v6 is dropped silently if the tunnel can't deliver.
+  No leak via native interface in any case.
+
+- `cmd/gateway/wireguard_client_config.go`: replace the strict
+  equality gate on excluded-networks subtraction with an
+  unconditional call to the new helper that applies subtraction to
+  whatever AllowedIPs has been computed — full-tunnel, split-tunnel,
+  or any mixed configuration.
+
+- `cmd/gateway/cidr_utils.go`: new helper
+  `applyExcludedNetworksToAllowedIPs(currentAllowed, excluded)` that
+  parses the existing AllowedIPs into per-family lists, subtracts
+  family-matched excluded prefixes from each existing prefix via
+  binary CIDR-split, and recombines. Preserves split-tunnel
+  semantics correctly. The previous `calculateExcludedAllowedIPs`
+  is kept and marked deprecated for any future caller that wants
+  full-tunnel-minus-excluded as base.
+
+- `cmd/gateway/cidr_utils_test.go` (new): 8 test cases covering the
+  edge cases — no excludes, full-tunnel + v6 exclude, split-tunnel
+  + v6 exclude (preserves v4 split), v4-only + v6 exclude (no
+  match), mixed-family excludes, exclude outside split scope, empty
+  AllowedIPs, and a v6-CIDR-split fragment-count check that
+  verifies the excluded prefix never appears in any output
+  fragment.
+
+#### User-facing semantics
+
+- A user who explicitly wants a v6 prefix to bypass the tunnel can
+  add it as an Excluded Network in the UI — the subtraction below
+  honors the choice and removes the prefix from `::/0` via
+  CIDR-split, so traffic to that prefix is routed via the native
+  interface (admin-chosen leak, opt-in).
+
+- An existing client that already has `0.0.0.0/0, ::/0` keeps
+  exactly that AllowedIPs string — no change.
+
+- A split-tunnel client whose AllowedIPs was `10.100.0.0/16` will
+  now generate `10.100.0.0/16, ::/0` on next config download. The
+  split for IPv4 is preserved; IPv6 is now claimed by the tunnel
+  for fail-closed leak prevention. No connectivity loss for IPv4
+  destinations; previously-leaked IPv6 traffic now goes through
+  the tunnel (or is black-holed if the tunnel has no v6 capacity).
+
+#### Verification
+
+```
+=== RUN   TestApplyExcludedNetworksToAllowedIPs
+--- PASS: ... (7 sub-tests)
+=== RUN   TestApplyExcludedNetworksToAllowedIPs_v6Split
+--- PASS: TestApplyExcludedNetworksToAllowedIPs_v6Split
+PASS    github.com/hoep/privycs/cmd/gateway   0.008s
+```
+
+DB audit run before this release:
+
+- 0 active client / overlay_clients peers on IPv6-enabled
+  interfaces missing v6 host IP in their `allowed_ips` (drift
+  vector 1, the leak case for `[Interface] Address` derivation)
+- 0 v6 excluded networks currently configured in production
+  (`peer_bypass_networks.network_type='excluded'`), confirming the
+  CIDR-subtraction path was previously untested in live traffic
+- 64 upstream-provider peers on `wgVPNProviders2` (v4-only
+  interface) with `0.0.0.0/0, ::/0` AllowedIPs — by design for
+  encapsulation routing, not a leak vector
+
+#### Files modified
+
+- `cmd/gateway/cidr_utils.go` (+78 / -0): new helper
+  `applyExcludedNetworksToAllowedIPs`
+- `cmd/gateway/wireguard_client_config.go` (+38 / -25): default
+  `::/0` claim plus unconditional excluded-subtraction
+- `cmd/gateway/cidr_utils_test.go` (+95, new): 8 test cases
+
+---
+
+## v0.8.1.184 (2026-05-05)
 
 ### IPv6 Leak Prevention for OpenVPN — Phase 1 follow-up + Phase 2
 

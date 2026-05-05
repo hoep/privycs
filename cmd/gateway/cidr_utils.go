@@ -118,10 +118,89 @@ func subtractMultipleCIDRs(base string, excludes []string) []string {
 	return result
 }
 
+// applyExcludedNetworksToAllowedIPs subtracts excluded networks from an
+// EXISTING AllowedIPs string, preserving split-tunnel configuration.
+//
+// Unlike calculateExcludedAllowedIPs (which always starts from 0.0.0.0/0 + ::/0),
+// this function:
+//   - Parses the current AllowedIPs into per-family lists
+//   - For each prefix in the v4 list, subtracts v4-excluded networks
+//   - For each prefix in the v6 list, subtracts v6-excluded networks
+//   - Recombines into a single comma-separated AllowedIPs string
+//
+// This is the correct behaviour for ALL tunnel modes: full-tunnel
+// (0.0.0.0/0, ::/0), split-tunnel (specific networks), and any mixed
+// configuration with the Patch-A default-claim of ::/0 present.
+//
+// Empty excludedNetworks → returns currentAllowed unchanged.
+func applyExcludedNetworksToAllowedIPs(currentAllowed string, excludedNetworks []string) string {
+	if strings.TrimSpace(currentAllowed) == "" {
+		return ""
+	}
+	if len(excludedNetworks) == 0 {
+		return currentAllowed
+	}
+
+	// Split current AllowedIPs into per-family lists
+	var v4Allowed, v6Allowed []string
+	for _, p := range strings.Split(currentAllowed, ",") {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if strings.Contains(p, ":") {
+			v6Allowed = append(v6Allowed, p)
+		} else {
+			v4Allowed = append(v4Allowed, p)
+		}
+	}
+
+	// Split excluded into per-family lists
+	var v4Excluded, v6Excluded []string
+	for _, e := range excludedNetworks {
+		e = strings.TrimSpace(e)
+		if e == "" {
+			continue
+		}
+		if strings.Contains(e, ":") {
+			v6Excluded = append(v6Excluded, e)
+		} else {
+			v4Excluded = append(v4Excluded, e)
+		}
+	}
+
+	// Subtract v4-excludes from each v4 prefix
+	var resultV4 []string
+	for _, allowed := range v4Allowed {
+		if len(v4Excluded) > 0 {
+			resultV4 = append(resultV4, subtractMultipleCIDRs(allowed, v4Excluded)...)
+		} else {
+			resultV4 = append(resultV4, allowed)
+		}
+	}
+
+	// Subtract v6-excludes from each v6 prefix
+	var resultV6 []string
+	for _, allowed := range v6Allowed {
+		if len(v6Excluded) > 0 {
+			resultV6 = append(resultV6, subtractMultipleCIDRs(allowed, v6Excluded)...)
+		} else {
+			resultV6 = append(resultV6, allowed)
+		}
+	}
+
+	combined := append(resultV4, resultV6...)
+	return strings.Join(combined, ", ")
+}
+
 // calculateExcludedAllowedIPs computes AllowedIPs for a full-tunnel peer with
 // excluded networks. Starts with 0.0.0.0/0 and ::/0, then subtracts each
 // excluded network from the corresponding address family.
 // Returns a comma-separated AllowedIPs string suitable for WireGuard config.
+//
+// DEPRECATED: prefer applyExcludedNetworksToAllowedIPs which respects
+// existing split-tunnel AllowedIPs. Kept for callers that explicitly want
+// full-tunnel-minus-excluded as base.
 func calculateExcludedAllowedIPs(excludedNetworks []string) string {
 	if len(excludedNetworks) == 0 {
 		return "0.0.0.0/0, ::/0"

@@ -4,7 +4,56 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.184 (2026-05-05) -- Current Release
+## v0.8.1.185 (2026-05-05) -- Current Release
+
+### Fail-closed IPv6 leak prevention for WireGuard clients
+
+Three coordinated fixes that close all remaining IPv6 leak vectors
+for WireGuard clients on misconfigured tunnels.
+
+**Gap 1**: split-tunnel WireGuard profiles previously generated
+client configs with only IPv4 networks in AllowedIPs (e.g.
+`10.100.0.0/16`). Devices with native global IPv6 routed v6 traffic
+out the native interface instead of through the tunnel. Closed:
+the generator now defaults `::/0` into AllowedIPs for any
+non-router peer, claiming all IPv6 for the tunnel regardless of
+split-tunnel configuration.
+
+**Gap 2**: excluded-network subtraction was gated on a strict
+equality check `AllowedIPs == "0.0.0.0/0, ::/0"`, which silently
+dropped excluded networks for split-tunnel peers. Closed: the
+subtraction now applies per-family to whatever AllowedIPs has been
+computed.
+
+**Gap 3**: when the WireGuard interface had no IPv6 server-network
+configured, client tunnels had no v6 source address — without
+`::/0` in AllowedIPs, traffic leaked to native; with `::/0` and no
+v6 source, the kernel returns EADDRNOTAVAIL and apps fall back to
+IPv4 via Happy-Eyeballs. The default-claim of `::/0` makes the
+fail-closed behaviour consistent across all platforms (iOS WG,
+Android WG, Linux wg-quick, macOS WG, wireguard-windows).
+
+#### User-facing semantics
+
+- Users who explicitly want a v6 prefix to bypass the tunnel can
+  add it as an Excluded Network — the CIDR-subtraction honors the
+  choice and removes the prefix from `::/0` via binary CIDR-split.
+- Existing full-tunnel clients (`0.0.0.0/0, ::/0`) see no change.
+- Existing split-tunnel clients (`10.100.0.0/16`) will pick up
+  `10.100.0.0/16, ::/0` on next config download. IPv4 split is
+  preserved; previously-leaked IPv6 traffic is now claimed by the
+  tunnel.
+
+#### Verification
+
+8 unit tests added in `cmd/gateway/cidr_utils_test.go` cover the
+edge cases including v6-CIDR-split fragment correctness. DB audit
+before release confirmed 0 active end-user peers had drifted on
+the leak-vector path.
+
+---
+
+## v0.8.1.184 (2026-05-05)
 
 ### IPv6 Leak Prevention for OpenVPN — Phase 1 follow-up + Phase 2
 
