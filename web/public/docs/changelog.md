@@ -4,7 +4,33 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.187 (2026-05-05) -- Current Release
+## v0.8.1.188 (2026-05-05) -- Current Release
+
+### UI shows client-side AllowedIPs matching the .conf
+
+Viewing an existing WireGuard peer in the Unified View or WireGuard
+Peers UI displayed an "Allowed IPs" value that didn't match the
+peer's downloaded `.conf` file. The DB column stores the server-side
+cryptokey routing IPs (the peer's own host IPs, e.g.
+`10.100.110.5/32, fd42:42:42::5/128`) — those duplicate the Address
+column and are not what the client routes through the tunnel. The
+client-side `[Peer] AllowedIPs` is computed at download time from
+`server_networks` + role + the v0.8.1.185 `::/0` default-claim.
+
+A new field `client_allowed_ips` is added to peer / connection API
+responses, computed via the same logic as the runtime config
+generator. The UI now displays this value with a tooltip explaining
+the difference. Excluded networks (peer_bypass_networks) are not
+subtracted in the API field for efficiency; download the `.conf`
+for the precise final value.
+
+The edit-modal's `allowed_ips` form field is left unchanged — its
+help-text inconsistency with the backend handler is a separate
+issue that needs a live create-peer test before a safe fix.
+
+---
+
+## v0.8.1.187 (2026-05-05)
 
 ### Defensive route constraints + DoH provider dead-code finding
 

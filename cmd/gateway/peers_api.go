@@ -70,7 +70,8 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			p.expires_at,
 			COALESCE(i.interface_role, 'server') as interface_role,
 			COALESCE(i.mtu, 1420) as interface_mtu,
-			COALESCE(p.dns_only, false) as dns_only
+			COALESCE(p.dns_only, false) as dns_only,
+			COALESCE(i.address, '') as interface_address
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN LATERAL (
@@ -119,6 +120,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			healthStatus                                                 string
 			expiresAt                                                    sql.NullTime
 			dnsOnly                                                      bool
+			interfaceAddress                                             string
 		)
 
 		err := rows.Scan(
@@ -151,6 +153,7 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			&interfaceRole,
 			&interfaceMTU,
 			&dnsOnly,
+			&interfaceAddress,
 		)
 		if err != nil {
 			logger.Info("Failed to scan peer row: %v", err)
@@ -174,12 +177,27 @@ func (g *Gateway) HandleGetPeers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		// Compute the client-side AllowedIPs (what the .conf file actually
+		// contains under [Peer] AllowedIPs) so the UI can show the value users
+		// recognise from their downloaded config. The DB column allowed_ips
+		// stores the server-side cryptokey-routing IPs (peer's own host IPs)
+		// which mirror the address column and are NOT what the client sees.
+		// Excluded networks (peer_bypass_networks) are NOT subtracted here for
+		// per-row efficiency; download the .conf for the precise final value.
+		clientAllowedIPs := ComputeWGClientAllowedIPsBase(
+			peerType,
+			interfaceRole == "overlay_clients",
+			serverNetworks.String,
+			interfaceAddress,
+		)
+
 		peer := map[string]interface{}{
 			"id":                   id,
 			"peer_name":            peerName,
 			"peer_type":            peerType,
 			"public_key":           publicKey,
 			"allowed_ips":          allowedIPsList,
+			"client_allowed_ips":   clientAllowedIPs,
 			"wg_interface_ip":      wgInterfaceIP.String,
 			"peer_networks":        peerNetworks.String,
 			"server_networks":      serverNetworks.String,
@@ -285,7 +303,8 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 			COALESCE(p.health_status, 'offline') as health_status,
 			p.expires_at,
 			COALESCE(i.interface_role, 'server') as interface_role,
-			COALESCE(p.dns_only, false) as dns_only
+			COALESCE(p.dns_only, false) as dns_only,
+			COALESCE(i.address, '') as interface_address
 		FROM wireguard_peers p
 		INNER JOIN wireguard_interfaces i ON p.interface_id = i.id
 		LEFT JOIN LATERAL (
@@ -315,6 +334,7 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 		healthStatus                                                 string
 		expiresAt                                                    sql.NullTime
 		dnsOnly                                                      bool
+		interfaceAddress                                             string
 	)
 	if err := row.Scan(
 		&id, &peerName, &publicKey, &allowedIPsRaw, &endpoint,
@@ -324,6 +344,7 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 		&interfaceID, &interfaceName, &agentID, &interfaceStatus,
 		&isConnected, &lastHandshakeTime, &transferRx, &transferTx,
 		&latencyMs, &healthStatus, &expiresAt, &interfaceRole, &dnsOnly,
+		&interfaceAddress,
 	); err != nil {
 		if err == sql.ErrNoRows {
 			respondWithError(w, http.StatusNotFound, "Peer not found", nil)
@@ -346,9 +367,17 @@ func (g *Gateway) HandleGetPeer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	clientAllowedIPs := ComputeWGClientAllowedIPsBase(
+		peerType,
+		interfaceRole == "overlay_clients",
+		serverNetworks.String,
+		interfaceAddress,
+	)
+
 	peer := map[string]interface{}{
 		"id": id, "peer_name": peerName, "peer_type": peerType,
 		"public_key": publicKey, "allowed_ips": allowedIPsList,
+		"client_allowed_ips":   clientAllowedIPs,
 		"wg_interface_ip":      wgInterfaceIP.String,
 		"peer_networks":        peerNetworks.String,
 		"server_networks":      serverNetworks.String,

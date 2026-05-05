@@ -69,6 +69,13 @@ type UnifiedVPNConnection struct {
 	InterfaceRole         string      `json:"interface_role"`    // Interface role (overlay_clients, overlay_providers, server, etc.)
 	UserID                *string     `json:"user_id,omitempty"` // Assigned user ID
 	MtuWarning            interface{} `json:"mtu_warning"`       // MTU fragmentation warning (nil = no issue)
+	// ClientAllowedIPs is the [Peer] AllowedIPs string the client's downloaded
+	// .conf actually contains. Computed via ComputeWGClientAllowedIPsBase from
+	// peer/interface metadata; mirrors the wireguard_client_config.go runtime
+	// generator so the UI can show what the user sees in their .conf instead
+	// of the server-side cryptokey IPs (which duplicate AssignedNetworks).
+	// Excluded networks (peer_bypass_networks) are NOT subtracted here.
+	ClientAllowedIPs string `json:"client_allowed_ips,omitempty"`
 }
 
 // ============================================================================

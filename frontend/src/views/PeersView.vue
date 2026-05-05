@@ -642,10 +642,13 @@
                   </span>
                 </dd>
 
-                <!-- Allowed IPs -->
-                <dd class="mt-3 text-xs text-text-secondary space-y-1">
+                <!-- Client AllowedIPs (what the .conf actually contains) -->
+                <dd
+                  class="mt-3 text-xs text-text-secondary space-y-1"
+                  title="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column and are not what the client routes through the tunnel."
+                >
                   <div class="flex items-center justify-center space-x-1 font-mono">
-                    <span>{{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs' }}</span>
+                    <span>{{ peer.client_allowed_ips || (peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs') }}</span>
                   </div>
                 </dd>
 
@@ -1206,10 +1209,13 @@
                     </div>
                   </dd>
 
-                  <!-- Allowed IPs -->
-                  <dd class="mt-3 text-xs text-text-secondary space-y-1">
+                  <!-- Client AllowedIPs (what the .conf actually contains) -->
+                  <dd
+                    class="mt-3 text-xs text-text-secondary space-y-1"
+                    title="The [Peer] AllowedIPs string the client's downloaded .conf contains. The DB column allowed_ips stores the server-side cryptokey IPs (peer's host IPs) — those duplicate the Address column."
+                  >
                     <div class="flex items-center justify-center space-x-1 font-mono">
-                      <span>{{ peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs' }}</span>
+                      <span>{{ peer.client_allowed_ips || (peer.allowed_ips && peer.allowed_ips.length > 0 ? peer.allowed_ips[0] : 'No IPs') }}</span>
                     </div>
                   </dd>
 

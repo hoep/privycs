@@ -367,8 +367,11 @@ watch([protocol, connectionId], () => {
                   <dd class="text-sm text-text font-mono break-all">{{ connection.public_key || 'N/A' }}</dd>
                 </div>
                 <div>
-                  <dt class="text-sm font-medium text-text-secondary" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">Allowed IPs</dt>
-                  <dd class="text-sm text-text font-mono">{{ connection.allowed_ips || 'N/A' }}</dd>
+                  <dt
+                    class="text-sm font-medium text-text-secondary"
+                    title="The [Peer] AllowedIPs string the client's downloaded .conf file actually contains. Defines which traffic the client routes through the tunnel. Excluded networks are not subtracted here — download the .conf for the precise final value."
+                  >Allowed IPs (.conf)</dt>
+                  <dd class="text-sm text-text font-mono">{{ connection.client_allowed_ips || connection.allowed_ips || 'N/A' }}</dd>
                 </div>
                 <div v-if="connection.endpoint">
                   <dt class="text-sm font-medium text-text-secondary">Endpoint</dt>

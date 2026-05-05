@@ -244,64 +244,20 @@ func (g *Gateway) handleGetPeerClientConfig(w http.ResponseWriter, r *http.Reque
 	//   - Note: peer_bypass_networks are for SERVER-SIDE routing (IP rules), NOT client AllowedIPs
 	// - For other client peers (server/standard): Use server_networks field if set, otherwise full tunnel
 
-	if config.PeerType == "router" {
-		// Router peer: AllowedIPs = server_networks (networks client can reach via this server)
-		if serverNetworksField != "" {
-			config.AllowedIPs = serverNetworksField
-			logger.Info("[ClientConfig] Router peer %s using server_networks for AllowedIPs: %s", config.PeerName, serverNetworksField)
-		} else if interfaceAddress != nil && *interfaceAddress != "" {
-			// Fallback: Use interface address network as server_networks
-			// Extract network from interface address (e.g., 10.100.111.254/24 → 10.100.111.0/24)
-			parts := strings.Split(*interfaceAddress, ",")
-			if len(parts) > 0 {
-				interfaceNet := strings.TrimSpace(parts[0])
-				config.AllowedIPs = interfaceNet
-				config.ServerNetworks = interfaceNet
-				logger.Info("[ClientConfig] Router peer %s using interface fallback for AllowedIPs: %s", config.PeerName, interfaceNet)
-			}
-		}
-	} else if isOverlayClient {
-		// Overlay client peers: Check for split-tunnel configuration via server_networks field
-		if serverNetworksField != "" {
-			// Split tunnel: Only specified networks go through VPN-Exit
-			config.AllowedIPs = serverNetworksField
-			logger.Info("[ClientConfig] Overlay client %s configured for split-tunnel: %s", config.PeerName, serverNetworksField)
-		} else {
-			// Full tunnel (default): All traffic through VPN-Exit for maximum anonymity
-			config.AllowedIPs = "0.0.0.0/0, ::/0"
-			logger.Info("[ClientConfig] Overlay client %s configured for full-tunnel", config.PeerName)
-		}
-	} else {
-		// Regular client peer (server/standard interface): Check if server_networks is set
-		if serverNetworksField != "" {
-			// Split tunnel: AllowedIPs = server_networks (only specific networks through VPN)
-			config.AllowedIPs = serverNetworksField
-			logger.Info("[ClientConfig] Client peer %s using server_networks for AllowedIPs: %s", config.PeerName, serverNetworksField)
-		} else {
-			// Full tunnel: AllowedIPs = 0.0.0.0/0, ::/0 (all traffic through VPN)
-			config.AllowedIPs = "0.0.0.0/0, ::/0"
-		}
+	ifAddr := ""
+	if interfaceAddress != nil {
+		ifAddr = *interfaceAddress
 	}
-
-	// Defense-in-depth: ensure ::/0 is in AllowedIPs for any non-router peer.
-	// This claims all IPv6 traffic for the tunnel — whether the tunnel
-	// actually carries v6 (then traffic flows normally) or has no v6
-	// source (then kernel returns EADDRNOTAVAIL on connect → apps fall
-	// back to IPv4 via Happy-Eyeballs). On mobile clients (iOS, Android),
-	// the tunnel-claim is honored by NEPacketTunnelProvider / VpnService
-	// and v6 traffic is dropped silently if the tunnel can't deliver.
-	//
-	// Either outcome is the desired fail-closed behaviour: we never let
-	// v6 leak via the native interface when the VPN is up. Users who
-	// explicitly want a v6 prefix to bypass the tunnel can add it as
-	// Excluded Network — the subtraction below honors it.
-	if config.PeerType != "router" && !strings.Contains(config.AllowedIPs, "::/0") {
-		if config.AllowedIPs == "" {
-			config.AllowedIPs = "::/0"
-		} else {
-			config.AllowedIPs = config.AllowedIPs + ", ::/0"
-		}
-		logger.Info("[ClientConfig] Default-claimed IPv6 (::/0) for peer %s (fail-closed v6 leak prevention)", config.PeerName)
+	config.AllowedIPs = ComputeWGClientAllowedIPsBase(config.PeerType, isOverlayClient, serverNetworksField, ifAddr)
+	if config.PeerType == "router" && config.AllowedIPs != "" && config.ServerNetworks == "" {
+		// Router fallback case: when ComputeWGClientAllowedIPsBase derives
+		// AllowedIPs from interfaceAddress (because server_networks was empty),
+		// also mirror the value into ServerNetworks for the rest of the config
+		// generator to surface in the response and downstream UI.
+		config.ServerNetworks = config.AllowedIPs
+		logger.Info("[ClientConfig] Router peer %s using interface fallback for AllowedIPs: %s", config.PeerName, config.AllowedIPs)
+	} else if config.AllowedIPs != "" {
+		logger.Info("[ClientConfig] Peer %s AllowedIPs computed: %s", config.PeerName, config.AllowedIPs)
 	}
 
 	// Apply excluded networks (peer_bypass_networks with network_type='excluded')

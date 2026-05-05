@@ -380,6 +380,19 @@ func (r *UnifiedVPNRepository) ListConnections(ctx context.Context, filter Unifi
 			conn.UserID = &userID.String
 		}
 
+		if conn.Protocol == "wireguard" {
+			serverNets := ""
+			if conn.ServerNetworks != nil {
+				serverNets = *conn.ServerNetworks
+			}
+			conn.ClientAllowedIPs = ComputeWGClientAllowedIPsBase(
+				conn.PeerType,
+				conn.InterfaceRole == "overlay_clients",
+				serverNets,
+				"",
+			)
+		}
+
 		connections = append(connections, conn)
 	}
 
@@ -469,6 +482,21 @@ func (r *UnifiedVPNRepository) GetConnection(ctx context.Context, protocol strin
 		conn.UserID = &userID.String
 	}
 
+	// Compute the client-side AllowedIPs the .conf would carry (WireGuard only;
+	// other protocols leave this empty since their .conf has different shape).
+	if conn.Protocol == "wireguard" {
+		serverNets := ""
+		if conn.ServerNetworks != nil {
+			serverNets = *conn.ServerNetworks
+		}
+		conn.ClientAllowedIPs = ComputeWGClientAllowedIPsBase(
+			conn.PeerType,
+			conn.InterfaceRole == "overlay_clients",
+			serverNets,
+			"", // interface_address not joined in unified view; router fallback skipped
+		)
+	}
+
 	return &conn, nil
 }
 
@@ -545,6 +573,19 @@ func (r *UnifiedVPNRepository) GetInterfaceConnections(ctx context.Context, prot
 		}
 		if userID.Valid {
 			conn.UserID = &userID.String
+		}
+
+		if conn.Protocol == "wireguard" {
+			serverNets := ""
+			if conn.ServerNetworks != nil {
+				serverNets = *conn.ServerNetworks
+			}
+			conn.ClientAllowedIPs = ComputeWGClientAllowedIPsBase(
+				conn.PeerType,
+				conn.InterfaceRole == "overlay_clients",
+				serverNets,
+				"",
+			)
 		}
 
 		connections = append(connections, conn)

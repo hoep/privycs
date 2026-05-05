@@ -470,8 +470,11 @@ watch([protocol, interfaceId], () => {
                     {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
                   </span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono">
-                  {{ conn.allowed_ips || conn.virtual_address || 'N/A' }}
+                <td
+                  class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary font-mono"
+                  title="The [Peer] AllowedIPs string the client's downloaded .conf actually contains."
+                >
+                  {{ conn.client_allowed_ips || conn.allowed_ips || conn.virtual_address || 'N/A' }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm">
                   <span class="text-success-600 dark:text-success-400">{{ formatTransferBytes(conn.transfer_rx || 0) }}</span>

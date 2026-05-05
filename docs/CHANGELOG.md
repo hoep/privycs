@@ -4,7 +4,111 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.187 (2026-05-05) -- Current Release
+## v0.8.1.188 (2026-05-05) -- Current Release
+
+### UI shows client-side AllowedIPs matching the .conf
+
+User-reported: viewing an existing WireGuard peer (e.g. Alice Laptop
+Acme) under the Unified View / WireGuard Peers UI showed an
+"Allowed IPs" value that did NOT match what's in the peer's
+downloaded `.conf` file. The DB column `wireguard_peers.allowed_ips`
+stores the **server-side cryptokey routing IPs** (the peer's own
+host IPs, e.g. `10.100.110.5/32, fd42:42:42::5/128`) — those are
+what the WireGuard server's `wgX.conf` puts under `[Peer]
+AllowedIPs` for cryptokey routing. Users compare with their
+client-side `.conf` and see a mismatch because the client-side
+value is computed at download time from `server_networks` + role +
+the v0.8.1.185 `::/0` default-claim.
+
+The two values are different by design (WireGuard "AllowedIPs" has
+two perspectives) but the UI was labelling and displaying the
+server-side perspective without that context, leaving every user
+confused. Plus the server-side cryptokey IPs duplicate the Address
+column already shown elsewhere in the UI.
+
+#### Fix
+
+New helper `ComputeWGClientAllowedIPsBase` in
+`cmd/gateway/wireguard_allowed_ips_helper.go` mirrors the runtime
+logic from `wireguard_client_config.go`:
+
+- Router peer: server_networks (or interface address fallback).
+- Overlay-client peer: server_networks for split-tunnel, otherwise
+  full-tunnel `0.0.0.0/0, ::/0`.
+- Other client peer: same as overlay-client.
+- Always appends `::/0` to non-router peers (fail-closed v6 leak
+  prevention from v0.8.1.185).
+
+Excluded networks (peer_bypass_networks) are NOT subtracted by the
+helper — this would require an extra per-peer query in the list
+endpoint. Users see the close approximation in the UI; downloading
+the actual `.conf` gives the precise final value.
+
+#### API surface
+
+A new field `client_allowed_ips` (string) appears in:
+
+- `GET /api/v1/peers` per peer
+- `GET /api/v1/peers/{id}` for the single peer
+- `GET /api/v1/vpn/connections/{protocol}/{id}` (for `protocol=wireguard`
+  only — other protocols leave the field empty)
+- All unified VPN connection list endpoints in
+  `unified_vpn_repository.go`
+
+Existing `allowed_ips` field is preserved unchanged so existing
+edit-modal logic and clone-move flows that depend on the
+server-side cryptokey value keep working.
+
+#### Frontend
+
+- `PeersView.vue`: the "Allowed IPs" cell now displays
+  `peer.client_allowed_ips` with the existing array as fallback,
+  plus a tooltip explaining the difference.
+- `UnifiedConnectionDetail.vue`: the "Allowed IPs" detail row is
+  now labelled "Allowed IPs (.conf)" and shows
+  `connection.client_allowed_ips`.
+- `UnifiedInterfaceDetail.vue`: same column now reads
+  `conn.client_allowed_ips`.
+- The edit-modal field bound to `formData.allowed_ips` was **left
+  unchanged** — its conditional help-text claims "client-side
+  AllowedIPs" for overlay_clients but the backend handler stores
+  the value as server-side cryptokey IPs. This is a separate
+  inconsistency that needs a live create-peer test to determine
+  the actual current behaviour before a safe fix can be made.
+  Documented as a known follow-up; the read-side UX is not
+  affected.
+
+#### Verification
+
+API smoke test against live data:
+
+- Alice iPad Acme (server_networks empty) →
+  `client_allowed_ips = "0.0.0.0/0, ::/0"` (full tunnel, matches
+  what wireguard_client_config.go emits)
+- Alice Laptop Acme (server_networks set) →
+  `client_allowed_ips = "10.10.10.0/24, ..., 198.51.100.162/32,
+  2001:db8:a:1c61::/64, 2001:db8:b:14ee::/64, ::/0"` (split
+  tunnel + fail-closed v6 catch-all)
+
+Both match the actual generated `.conf` content (modulo excluded
+networks).
+
+#### Files modified
+
+- `cmd/gateway/wireguard_allowed_ips_helper.go` (new, +75)
+- `cmd/gateway/wireguard_client_config.go` (refactor to use helper)
+- `cmd/gateway/peers_api.go` (add `interface_address` to query,
+  emit `client_allowed_ips` in both endpoints)
+- `cmd/gateway/unified_vpn_types.go` (new `ClientAllowedIPs` field)
+- `cmd/gateway/unified_vpn_repository.go` (populate field in
+  `GetConnection` and `GetInterfaceConnections`)
+- `frontend/src/views/PeersView.vue`
+- `frontend/src/views/vpn/unified/UnifiedConnectionDetail.vue`
+- `frontend/src/views/vpn/unified/UnifiedInterfaceDetail.vue`
+
+---
+
+## v0.8.1.187 (2026-05-05)
 
 ### Defensive route constraints + DoH provider dead-code finding
 
