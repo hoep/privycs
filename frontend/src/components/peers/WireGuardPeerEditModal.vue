@@ -268,18 +268,39 @@
             peerHelpText="Networks that exist behind this peer (e.g., a branch office LAN). Added to the server's routing table so traffic for these networks is sent through this peer's tunnel."
           />
 
-          <!-- Allowed IPs for server/standard/overlay_clients with split tunnel -->
-          <div v-if="formData.tunnel_type === 'split' && (isServerOrStandardInterface || isOverlayClientInterface) && !isProviderInterface">
-            <label class="block text-sm font-medium text-text mb-1.5" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">
-              Allowed IPs
-            </label>
+          <!-- Allowed IPs — editable in BOTH full and split tunnel modes.
+               Editing here changes which networks the client routes through
+               the tunnel. Saved to peer.server_networks; if the value is
+               non-empty (other than the auto-default 0.0.0.0/0 + ::/0), the
+               peer is implicitly split-tunnel on next config generation. -->
+          <div v-if="(isServerOrStandardInterface || isOverlayClientInterface) && !isProviderInterface">
+            <div class="flex items-center justify-between mb-1.5">
+              <label
+                class="block text-sm font-medium text-text"
+                title="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value."
+              >
+                Allowed IPs (in client .conf)
+              </label>
+              <button
+                type="button"
+                @click="showAllowedIpsGenerator = true"
+                class="inline-flex items-center gap-2 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 transition-colors"
+              >
+                Generate
+              </button>
+            </div>
             <textarea
               v-model="formData.allowed_ips"
               rows="3"
               class="block w-full rounded-lg border-0 py-2 px-3 text-text bg-surface ring-1 ring-inset ring-border placeholder:text-text-tertiary focus:ring-2 focus:ring-inset focus:ring-primary-600 sm:text-sm font-mono"
-              placeholder="10.0.0.0/24, 192.168.1.0/24"
+              placeholder="0.0.0.0/0, ::/0"
             ></textarea>
-            <p class="mt-1 text-xs text-text-secondary">Comma-separated list of networks this peer can access</p>
+            <p class="mt-1 text-xs text-text-secondary">
+              Edit to change which networks the client routes through the tunnel.
+              An empty value or "0.0.0.0/0, ::/0" yields full tunnel; specific
+              networks switch the peer to split tunnel automatically.
+              Cryptokey routing IPs (peer's own host IPs) come from the IPv4/IPv6 fields above.
+            </p>
           </div>
 
           <!-- Full Tunnel Info -->
@@ -387,6 +408,15 @@
       </div>
     </div>
   </div>
+
+  <!-- Allowed IPs Generator Modal -->
+  <AllowedIpsGeneratorModal
+    :open="showAllowedIpsGenerator"
+    :initial-allowed-ips="formData.allowed_ips"
+    :tunnel-type="formData.tunnel_type"
+    @close="showAllowedIpsGenerator = false"
+    @apply="handleAllowedIpsGenerated"
+  />
 </template>
 
 <script setup>
@@ -408,6 +438,7 @@ import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
+import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { useToast } from '@/composables/useToast'
 
@@ -432,6 +463,11 @@ const { showToast } = useToast()
 const loading = ref(false)
 const saving = ref(false)
 const formError = ref('')
+const showAllowedIpsGenerator = ref(false)
+const handleAllowedIpsGenerated = (generatedIPs) => {
+  formData.value.allowed_ips = generatedIPs
+  showAllowedIpsGenerator.value = false
+}
 const users = ref([])
 const interfaceData = ref(null)
 
@@ -571,13 +607,18 @@ watch(() => props.open, async (isOpen) => {
       const publicKey = props.peer.public_key || props.peer.identifier || ''
 
       // Populate form
-      // For overlay_clients: the peer's allowed_ips is the server-side /32 host IP.
-      // The client-side AllowedIPs (what the client routes through the tunnel) are
-      // stored in server_networks. Show server_networks as the editable AllowedIPs.
+      // The Allowed IPs field shows the [Peer] AllowedIPs string the client
+      // would see in the downloaded .conf — NOT the server-side cryptokey
+      // routing IPs (peer's own host IPs, which duplicate the wg_interface_ip
+      // / wg_interface_ipv6 fields above and are not what the user expects).
+      // Use the new client_allowed_ips field that the API computes server-side
+      // via ComputeWGClientAllowedIPsBase. Falls back to the legacy logic only
+      // when the field is missing (older API or non-wireguard protocols).
       const isOverlay = interfaceData.value?.interface_role === 'overlay_clients'
-      const clientAllowedIps = isOverlay && props.peer.server_networks
-        ? props.peer.server_networks
-        : (allowedIps ? (Array.isArray(allowedIps) ? allowedIps.join(', ') : allowedIps) : '')
+      const clientAllowedIps = props.peer.client_allowed_ips ||
+        (isOverlay && props.peer.server_networks
+          ? props.peer.server_networks
+          : (allowedIps ? (Array.isArray(allowedIps) ? allowedIps.join(', ') : allowedIps) : ''))
 
       formData.value = {
         peer_name: peerName,
@@ -672,15 +713,26 @@ const handleSubmit = async () => {
       allowedIps.push(...formData.value.wg_interface_ipv6.split(',').map(ip => ip.trim()).filter(ip => ip))
     }
 
-    // For split tunnel with allowed_ips field, add those too
-    if (formData.value.tunnel_type === 'split' && formData.value.allowed_ips) {
-      const additionalIps = formData.value.allowed_ips.split(',').map(ip => ip.trim()).filter(ip => ip)
-      for (const ip of additionalIps) {
-        if (!allowedIps.includes(ip)) {
-          allowedIps.push(ip)
-        }
-      }
-    }
+    // formData.allowed_ips contains the CLIENT-side [Peer] AllowedIPs (what
+    // the user sees in their downloaded .conf). It is NOT appended to the
+    // cryptokey allowed_ips array — that would corrupt server-side routing
+    // (entries like ::/0 or 10.0.0.0/24 would become additional cryptokey
+    // targets, breaking which packets get routed to which peer).
+    //
+    // Instead it is persisted to peer.server_networks, which the runtime
+    // wireguard_client_config.go generator reads to compute the .conf's
+    // [Peer] AllowedIPs at download time. This matches the existing
+    // behavior for routing-interface peers (NetworkSelector also writes to
+    // server_networks) and for overlay_clients (the server_networks field
+    // already drives their .conf AllowedIPs). The shared helper
+    // ComputeWGClientAllowedIPsBase confirms this mapping is canonical.
+    // Capture the user-edited Allowed IPs regardless of tunnel_type. The
+    // value is the client-side [Peer] AllowedIPs (what's in the .conf) and
+    // is persisted to server_networks. Empty / 0.0.0.0/0,::/0 → full-tunnel
+    // path in the runtime generator; specific networks → split-tunnel.
+    const serverNetworksFromAllowedIPs = formData.value.allowed_ips !== undefined
+      ? formData.value.allowed_ips
+      : undefined
 
     const updateData = {
       peer_name: formData.value.peer_name,
@@ -715,6 +767,14 @@ const handleSubmit = async () => {
         updateData.server_networks = ''
         updateData.peer_networks = ''
       }
+    }
+
+    // Persist the user-edited Allowed IPs (.conf) value to server_networks
+    // for non-routing peers. Routing interfaces already wrote their
+    // server_networks above from the NetworkSelector's own field; we don't
+    // overwrite those here.
+    if (serverNetworksFromAllowedIPs !== undefined && !isRoutingInterface.value) {
+      updateData.server_networks = serverNetworksFromAllowedIPs
     }
 
     await apiRequest(`/api/v1/peers/${props.peer.id}`, {

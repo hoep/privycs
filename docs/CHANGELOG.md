@@ -4,7 +4,81 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.188 (2026-05-05) -- Current Release
+## v0.8.1.190 (2026-05-05) -- Current Release
+
+### WireGuard peer edit modal: editable client-side AllowedIPs
+
+Follow-up to v0.8.1.188. The previous release surfaced
+`client_allowed_ips` in API responses and updated read-only display
+locations (peer list, connection detail, interface detail), but the
+**edit modals** still showed `peer.allowed_ips.join(',')` — the
+server-side cryptokey IPs that duplicate the IPv4/IPv6 address
+fields.
+
+This release:
+
+1. Replaces the misleading "Allowed IPs" form field in both edit
+   modals (PeersView's inline modal, `WireGuardPeerEditModal.vue`)
+   with an "Allowed IPs (in client .conf)" field that loads from
+   `peer.client_allowed_ips`. The value matches what the
+   downloaded `.conf` actually contains.
+2. Removes the `tunnel_type === 'split'` gate so the field is
+   editable in both full-tunnel and split-tunnel modes. Editing in
+   full-tunnel mode implicitly converts the peer to split-tunnel
+   (server_networks gets the new value, generator emits split on
+   next download).
+3. Routes the form input on save to `peer.server_networks` instead
+   of appending to the cryptokey `allowed_ips` array. The shared
+   helper `ComputeWGClientAllowedIPsBase` confirms `server_networks`
+   is the canonical source for the .conf value, so persisting
+   there is self-consistent. Cryptokey routing IPs come from the
+   `wg_interface_ip` / `wg_interface_ipv6` fields above, untouched.
+4. Adds the Generate button + `AllowedIpsGeneratorModal` to
+   `WireGuardPeerEditModal.vue` (PeersView already had it). Same
+   wizard, both modals.
+
+#### PeersView list-mapping bug
+
+`loadPeers()` map at `frontend/src/views/PeersView.vue:3721` builds
+explicit peer objects listing only certain fields. The new
+`client_allowed_ips` from the API was being silently dropped on the
+way from list-fetch to the edit modal, so `formData.allowed_ips`
+fell back to empty string and the input placeholder
+`0.0.0.0/0, ::/0` looked like the value. Added
+`client_allowed_ips: peer.client_allowed_ips || ''` to the map and
+to the `Peer` TypeScript interface. UnifiedView didn't hit this bug
+because its data pipeline preserves all fields.
+
+#### Edge case: full-tunnel → split-tunnel auto-conversion
+
+User scenario: edit a full-tunnel peer (server_networks empty),
+type a split-tunnel network list into "Allowed IPs (.conf)", save.
+Result: server_networks gets the new value, the runtime config
+generator on next .conf download produces the split-tunnel
+AllowedIPs (plus the v0.8.1.185 ::/0 default-claim). The peer is
+implicitly switched to split-tunnel without needing to manually
+toggle the radio buttons. UX matches the user's mental model:
+"editing the .conf field changes the .conf".
+
+#### Files modified
+
+- `frontend/src/views/PeersView.vue`:
+  - Peer type adds optional `client_allowed_ips` field.
+  - `loadPeers()` map preserves the field through to UI state.
+  - `openEditModal` initialises `formData.allowed_ips` from the
+    new field instead of leaving it default-empty.
+  - Form template now renders Allowed IPs in both tunnel modes.
+  - `savePeer` routes the form value to `server_networks` and
+    excludes it from the cryptokey `allowed_ips` array.
+- `frontend/src/components/peers/WireGuardPeerEditModal.vue`:
+  - Same edit-modal semantics: load from `client_allowed_ips`,
+    save to `server_networks`, render in both tunnel modes.
+  - Adds `AllowedIpsGeneratorModal` integration with a Generate
+    button next to the field label.
+
+---
+
+## v0.8.1.188 (2026-05-05)
 
 ### UI shows client-side AllowedIPs matching the .conf
 

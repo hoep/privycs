@@ -4,7 +4,37 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.188 (2026-05-05) -- Current Release
+## v0.8.1.190 (2026-05-05) -- Current Release
+
+### WireGuard peer edit modal: editable client-side AllowedIPs
+
+Follow-up to v0.8.1.188. The previous release fixed read-only
+display of the .conf-side AllowedIPs in peer lists and detail
+views, but the **edit modals** still showed the server-side
+cryptokey IPs (peer's own host IPs) — which duplicate the IPv4/IPv6
+address fields and don't match what's in the user's .conf.
+
+The edit modals now load the field from `peer.client_allowed_ips`,
+making the displayed value match the downloaded .conf. The field
+is editable in both full-tunnel and split-tunnel modes; editing in
+full-tunnel mode auto-converts the peer to split-tunnel on save.
+The form input persists to `peer.server_networks` (the canonical
+source for .conf AllowedIPs in the runtime config generator), so
+cryptokey routing IPs from the IPv4/IPv6 address fields stay
+intact.
+
+A bug in `PeersView.loadPeers()` was silently dropping the new
+`client_allowed_ips` field on its way from API to UI state — fixed
+by adding the field to the explicit map. UnifiedView didn't hit
+this because its data pipeline preserves all fields.
+
+The Generate button (with the existing AllowedIpsGenerator wizard)
+is now wired into `WireGuardPeerEditModal.vue` as well; PeersView's
+inline modal already had it.
+
+---
+
+## v0.8.1.188 (2026-05-05)
 
 ### UI shows client-side AllowedIPs matching the .conf
 

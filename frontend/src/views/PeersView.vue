@@ -2250,11 +2250,17 @@
                 />
               </div>
 
-              <!-- Allowed IPs - For server/standard/overlay_clients with Split Tunnel (not overlay_providers, not routing) -->
-              <div v-if="formData.tunnel_type === 'split' && !isRoutingInterface && !isProviderInterface">
+              <!-- Allowed IPs — editable in BOTH full and split tunnel modes.
+                   Edit changes which networks the client routes through the
+                   tunnel. Saved to peer.server_networks; specific networks
+                   switch the peer to split tunnel on next config generation. -->
+              <div v-if="!isRoutingInterface && !isProviderInterface">
                 <div class="flex items-center justify-between">
-                  <label class="block text-sm font-medium text-text" title="Defines which traffic is routed through the VPN tunnel. Acts as both routing table and access control. Use 0.0.0.0/0 for full tunnel.">
-                    Allowed IPs
+                  <label
+                    class="block text-sm font-medium text-text"
+                    title="The [Peer] AllowedIPs string the client's downloaded .conf file contains — what the client routes through the tunnel. Edit to change which networks are tunneled. Saved to peer.server_networks; the runtime config generator combines this with the v0.8.1.185 ::/0 default-claim to produce the final .conf value."
+                  >
+                    Allowed IPs (in client .conf)
                     <span class="text-xs text-text-tertiary">(Comma-separated)</span>
                   </label>
                   <button
@@ -2271,13 +2277,14 @@
                     v-model="formData.allowed_ips"
                     type="text"
                     class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                    :placeholder="isOverlayClientInterfaceSelected ? '10.0.0.0/8, 192.168.0.0/16' : '10.100.10.50/32, fd00::2/128'"
+                    placeholder="0.0.0.0/0, ::/0"
                   />
                 </div>
                 <p class="mt-1 text-xs text-text-tertiary">
-                  {{ isOverlayClientInterfaceSelected
-                    ? 'Only traffic to these networks goes through VPN exit (client-side AllowedIPs)'
-                    : 'IP ranges this peer can access through the tunnel' }}
+                  Edit to change which networks the client routes through the tunnel.
+                  An empty value or "0.0.0.0/0, ::/0" yields full tunnel; specific
+                  networks switch the peer to split tunnel automatically.
+                  Cryptokey routing IPs (peer's own host IPs) come from the IPv4/IPv6 fields above.
                 </p>
               </div>
 
@@ -2621,6 +2628,8 @@ interface Peer {
   interface_id: number
   wg_interface_ip?: string
   allowed_ips: string[]
+  // Computed server-side: what the client's .conf [Peer] AllowedIPs string contains
+  client_allowed_ips?: string
   peer_networks?: string
   server_networks?: string
   endpoint: string | null
@@ -3720,6 +3729,12 @@ const loadPeers = async () => {
       interface_id: peer.interface_id,
       wg_interface_ip: peer.wg_interface_ip || '',
       allowed_ips: peer.allowed_ips || [],
+      // Computed by gateway via ComputeWGClientAllowedIPsBase: the [Peer]
+      // AllowedIPs string the client's downloaded .conf actually contains
+      // (split-tunnel networks or full-tunnel default). Required by the
+      // edit modal so the user sees what's in their .conf, not the
+      // server-side cryptokey IPs (which duplicate wg_interface_ip).
+      client_allowed_ips: peer.client_allowed_ips || '',
       peer_networks: peer.peer_networks || '',
       server_networks: peer.server_networks || '',
       endpoint: peer.endpoint || null,
@@ -4339,7 +4354,13 @@ const openEditModal = async (peer: Peer) => {
   }
 
 
-  // Populate form with peer data
+  // Populate form with peer data. allowed_ips reflects the client-side
+  // [Peer] AllowedIPs from the API's computed client_allowed_ips field, so
+  // the user sees what's actually in their downloaded .conf — NOT the
+  // server-side cryptokey IPs (which are already shown in the wg_interface_ip
+  // / wg_interface_ipv6 fields above and would just duplicate). The displayed
+  // input is read-only; to change tunneled networks, the user edits Server
+  // Networks (NetworkSelector) or Excluded Networks below.
   formData.value = {
     peer_name: peer.peer_name || '',
     peer_type: peer.peer_type || 'other',
@@ -4350,6 +4371,7 @@ const openEditModal = async (peer: Peer) => {
     tunnel_type: isSplitClient ? 'split' : 'full',
     peer_networks: peer.peer_networks || '',
     server_networks: peer.server_networks || '',
+    allowed_ips: peer.client_allowed_ips || '',
     endpoint: peer.endpoint || '',
     persistent_keepalive: peer.persistent_keepalive || 0,
     preshared_key: '', // Not editable through UI for security
@@ -4563,22 +4585,37 @@ const savePeer = async () => {
       }
     }
 
-    // Parse allowed_ips based on interface type
-    // For routing interfaces: use peer_networks
-    // For server/standard/overlay_clients: use the allowed_ips field
+    // Parse cryptokey allowed_ips (peer's own host IPs that the WG server
+    // uses for cryptokey routing). For routing interfaces this is the
+    // peer's own networks (peer_networks). For non-routing peers we leave
+    // the array empty here and let the backend derive from wg_interface_ip
+    // / wg_interface_ipv6 fields.
+    //
+    // CRITICAL: formData.value.allowed_ips is the CLIENT-side .conf value
+    // (what the client routes through the tunnel). It is NOT appended to
+    // the cryptokey allowed_ips array — that would corrupt server-side
+    // routing. Instead it is persisted to server_networks below, where the
+    // runtime config generator (wireguard_client_config.go) reads it to
+    // emit the .conf [Peer] AllowedIPs string.
     let allowedIps: string[] = []
     if (isRoutingInterface.value) {
       allowedIps = formData.value.peer_networks
         ? formData.value.peer_networks.split(',').map(ip => ip.trim()).filter(ip => ip.length > 0)
         : []
-    } else if (!isProviderInterface.value && formData.value.tunnel_type === 'split') {
-      // For server/standard/overlay_clients with split tunnel
-      allowedIps = formData.value.allowed_ips
-        ? formData.value.allowed_ips.split(',').map(ip => ip.trim()).filter(ip => ip.length > 0)
-        : []
     } else if (formData.value.peer_networks) {
       // Backward compatibility for other cases
       allowedIps = formData.value.peer_networks.split(',').map(ip => ip.trim()).filter(ip => ip.length > 0)
+    }
+
+    // Compute the server_networks value to persist. For non-routing /
+    // non-provider peers the user edits this via the "Allowed IPs (.conf)"
+    // field; that input maps directly to server_networks. For routing
+    // interfaces the existing formData.server_networks (from the
+    // NetworkSelector) wins.
+    let serverNetworksValue: string | null = formData.value.server_networks?.trim() || null
+    if (!isRoutingInterface.value && !isProviderInterface.value && formData.value.allowed_ips !== undefined) {
+      const trimmed = (formData.value.allowed_ips || '').trim()
+      serverNetworksValue = trimmed || null
     }
 
     // Prepare peer data - use optional chaining to handle null/undefined values
@@ -4590,7 +4627,7 @@ const savePeer = async () => {
       tunnel_type: formData.value.tunnel_type,
       allowed_ips: allowedIps,
       peer_networks: formData.value.peer_networks?.trim() || null,
-      server_networks: formData.value.server_networks?.trim() || null,
+      server_networks: serverNetworksValue,
       endpoint: formData.value.endpoint?.trim() || null,
       persistent_keepalive: formData.value.persistent_keepalive || 0,
       user_id: formData.value.user_id || null
