@@ -315,7 +315,7 @@
                             v-model="formData.static_ip_ipv6"
                             type="text"
                             class="block w-full rounded-md px-3 py-2 text-text shadow-sm placeholder:text-text-tertiary focus:outline-none sm:text-sm font-mono border-border bg-background focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
-                            placeholder="fd00::2"
+                            :placeholder="suggestedIPv6 || 'fd00::2'"
                           />
                         </div>
                         <p class="mt-1 text-xs text-text-tertiary">Client's IPv6 address in the VPN tunnel</p>
@@ -546,6 +546,13 @@ const interfaces = ref<OpenVPNInterface[]>([])
 const templates = ref<ClientTemplate[]>([])
 const selectedTemplate = ref<ClientTemplate | null>(null)
 const suggestedIP = ref('')
+// IPv6 next-free suggestion. Populated by suggestNextAvailableIP() after the
+// IPv4 path completes. Bound to the IPv6 input's placeholder AND auto-filled
+// into formData.static_ip_ipv6 so the create payload carries it without the
+// user typing — same UX as IPv4. Without this, the IPv6 toggle was hint-only
+// and clients shipped with NULL assigned_ip_ipv6 in the DB even on dual-stack
+// interfaces.
+const suggestedIPv6 = ref('')
 
 // Client types using peer types system
 const clientTypes = computed(() => allPeerTypes)
@@ -641,6 +648,7 @@ const resetForm = () => {
   formError.value = ''
   selectedTemplate.value = null
   suggestedIP.value = ''
+  suggestedIPv6.value = ''
 }
 
 // Exit template-first mode after template is applied
@@ -733,11 +741,33 @@ const suggestNextAvailableIP = async (interfaceId: string) => {
     }
 
     // Find next available IP (start from .2)
+    let chosenLastOctet = 0
     for (let i = 2; i <= 254; i++) {
       if (!usedIPs.has(i)) {
         suggestedIP.value = `${networkPrefix}.${i}`
         formData.value.static_ip = suggestedIP.value
+        chosenLastOctet = i
         break
+      }
+    }
+
+    // IPv6 next-free, derived from the same last-octet so v4 and v6 line up
+    // 1:1 (matches what the gateway derives in buildOpenVPNCCDIPv6Fields and
+    // the new server-side auto-derive in HandleCreateOpenVPNClient). Only
+    // fires when the parent interface has server_network_ipv6 configured.
+    suggestedIPv6.value = ''
+    if (chosenLastOctet > 0 && iface.server_network_ipv6) {
+      const v6Cidr = iface.server_network_ipv6
+      // Strip "/<prefix>" suffix and split on "::" to get the network base.
+      const [v6Addr] = v6Cidr.split('/')
+      const colonIdx = v6Addr.indexOf('::')
+      if (colonIdx >= 0) {
+        // Build "<prefix>::<lastOctet-as-hex>" by reusing the IPv4 last
+        // octet; this matches the deterministic mapping the backend uses.
+        const v6Prefix = v6Addr.substring(0, colonIdx)
+        const candidate = `${v6Prefix}::${chosenLastOctet.toString(16)}`
+        suggestedIPv6.value = candidate
+        formData.value.static_ip_ipv6 = candidate
       }
     }
   } catch (error) {

@@ -347,6 +347,20 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 	if assignedIP != "" {
 		dbReq.AssignedIP = &assignedIP
 	}
+	// Auto-derive IPv6 if the parent interface has server_network_ipv6
+	// configured AND the request didn't include an explicit IPv6. This
+	// ensures every client on an IPv6-enabled interface gets a deterministic
+	// per-client IPv6 in the DB, matching what buildOpenVPNCCDIPv6Fields
+	// already pushes to the agent CCD. Three frontend modals (Simple,
+	// Simple-Template, From-Template) don't expose an IPv6 field at all
+	// and historically created clients with NULL assigned_ip_ipv6 — this
+	// closes that gap.
+	if assignedIPv6 == "" && assignedIP != "" && iface.ServerNetworkIPv6 != nil && *iface.ServerNetworkIPv6 != "" {
+		if derived, ok := derivePerClientIPv6(assignedIP, *iface.ServerNetworkIPv6); ok {
+			assignedIPv6 = derived
+			logger.Info("Auto-derived IPv6 %s for client %s on interface %s", derived, req.ClientName, iface.InterfaceName)
+		}
+	}
 	if assignedIPv6 != "" {
 		dbReq.AssignedIPIPv6 = &assignedIPv6
 	}
@@ -519,6 +533,31 @@ func (g *Gateway) HandleCreateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 				}
 				ccdData["redirect_gateway"] = rgw
 			}
+		}
+
+		// IPv6 leak-prevention policy. Two states, both enforced via the
+		// CCD push so it applies regardless of whether the client uses our
+		// own client app or a stock OpenVPN client:
+		//
+		//   interface has server_network_ipv6 set (server_ipv6 in CCD):
+		//     route all v6 through tunnel via redirect-gateway-ipv6 plus
+		//     route-ipv6 ::/0. Even with ULA-only addressing the packet
+		//     hits the tunnel; if the agent has no global v6 to NAT to,
+		//     the packet dies at the agent — which is the desired
+		//     defence-in-depth outcome (no leak).
+		//
+		//   interface has no IPv6 configured:
+		//     push block-ipv6 so the client installs reject routes for
+		//     ::/0 OUTSIDE the tunnel. AAAA lookups go nowhere, apps fall
+		//     back to v4. Without this directive the client falls through
+		//     to its native interface for any IPv6 traffic — that's the
+		//     home-network leak Alice-MacBook-Shielded reproduced on
+		//     ovnShield1 before this change.
+		if srvV6, ok := ccdData["server_ipv6"].(string); ok && srvV6 != "" {
+			ccdData["push_route_ipv6_default"] = "::/0"
+			ccdData["push_redirect_gateway_ipv6"] = true
+		} else {
+			ccdData["block_ipv6"] = true
 		}
 		// Pass interface_role for MTU optimization (overlay_clients need reduced MTU)
 		ccdData["interface_role"] = iface.InterfaceRole

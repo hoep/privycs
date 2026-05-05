@@ -4,7 +4,114 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.182 (2026-05-04) -- Current Release
+## v0.8.1.183 (2026-05-05) -- Current Release
+
+### IPv6 Leak Prevention for OpenVPN — Phase 1
+
+Closes the IPv6 leak observed when an OpenVPN client connected to a
+shielded interface but `whatsmyip.com` reported the home ISP IPv6
+instead of the VPN exit. Three independent gaps fed the same
+symptom; this release closes all three for OpenVPN. WireGuard and
+IPSec follow in subsequent releases.
+
+**Gap 1 — DB drift on existing clients.** The agent-side CCD push
+already derived a per-client IPv6 from the IPv4 last octet and
+wrote `ifconfig-ipv6-push` into the .ovpn / CCD file, but the
+gateway DB column `openvpn_clients.assigned_ip_ipv6` stayed NULL
+for clients created before that derive logic landed. Anything that
+read the DB column (nginx ACL, audit queries, leak diagnostics)
+saw a misleading "no IPv6" picture.
+
+`cmd/gateway/openvpn_ipv6_backfill_migration.go` runs on every
+gateway startup, derives the same IPv6 the CCD already pushes, and
+writes it into the DB column. Idempotent; only touches NULL rows
+on IPv6-enabled interfaces. v0.8.1.183 backfilled 6 rows on the
+production DB on first run, including Alice-MacBook-Shielded and
+Alice-IPhone-Shielded.
+
+**Gap 2 — backend never auto-derived IPv6 on create.** The four
+client-create modals had asymmetric behaviour: AddExtendedClientModal
+auto-filled IPv4 but only had a placeholder hint for IPv6;
+AddSimpleClientModal / AddSimpleClientTemplateModal /
+AddFromTemplateClientModal had no IP fields at all and relied on
+the server to assign. Result: every client created via a Simple-
+flavour modal landed in the DB with NULL `assigned_ip_ipv6`
+regardless of interface IPv6 capability.
+
+`cmd/gateway/openvpn_clients_api.go:HandleCreateOpenVPNClient` now
+auto-derives IPv6 server-side whenever the parent interface has
+`server_network_ipv6` set and the request didn't include an
+explicit IPv6. The derive matches `buildOpenVPNCCDIPv6Fields` so
+the DB row, the CCD push, and the .ovpn config all carry the
+same IPv6.
+
+**Gap 3 — no client-side IPv6 leak prevention pushed.** The CCD
+already emitted `ifconfig-ipv6-push` when the interface had IPv6,
+but it never told the client what to do with destinations not
+covered by the assigned IPv6 prefix. With redirect-gateway only
+emitted for `overlay_clients` role, IPv6 traffic on other roles
+fell through to the native interface and leaked the home address.
+Clients on interfaces *without* IPv6 had no leak protection at
+all.
+
+CCD now carries an explicit IPv6 policy:
+- Interface has `server_network_ipv6` set:
+  `push "route-ipv6 ::/0"` (force all IPv6 into the tunnel; if the
+  agent has no global IPv6 to NAT to, packets die at the agent — no
+  leak)
+- Interface has no `server_network_ipv6`:
+  `push "block-ipv6"` (client installs reject-routes for ::/0
+  outside the tunnel — apps fall back to IPv4)
+
+The agent-side renderer in
+`cmd/agent/websocket_agent_openvpn_client.go` writes the right
+directive based on two new CCD fields the gateway sets.
+
+**Gap 4 (frontend) — IPv6 auto-fill only in placeholder.** The IPv6
+input on AddExtendedClientModal showed the suggestion as a
+placeholder hint but never wrote it into formData. Now mirrors the
+IPv4 path: `suggestedIPv6` is computed alongside `suggestedIP`,
+bound to the input's placeholder, AND written into
+`formData.static_ip_ipv6` so the create payload carries it.
+
+**Files modified:**
+
+- `cmd/gateway/openvpn_ipv6_backfill_migration.go` (new) — backfill
+  ensure-function + `derivePerClientIPv6` helper.
+- `cmd/gateway/gateway_core_constructor.go` — wires the backfill
+  into the gateway boot sequence.
+- `cmd/gateway/openvpn_clients_api.go` — server-side auto-derive
+  on create + IPv6 policy in CCD push.
+- `cmd/agent/websocket_agent_openvpn_client.go` — emits
+  `push "block-ipv6"` or `push "route-ipv6 ::/0"` based on the
+  new CCD fields.
+- `frontend/src/components/openvpn/AddExtendedClientModal.vue` —
+  IPv6 next-free auto-fill mirrored from the IPv4 path.
+
+**What's NOT in this release (Phase 2):**
+
+- WireGuard equivalent (AllowedIPs `::/0` minus excluded; PostUp
+  block-rule on no-v6 interfaces).
+- IPSec equivalent (traffic selector `::/0` policy + iOS
+  `IncludeAllNetworks=true` on mobile profiles).
+- Per-agent global-IPv6 capability gate (currently the policy is
+  decided at interface level only; agents without global IPv6
+  send `route-ipv6 ::/0` and packets die at the agent — no leak,
+  but no functional public IPv6 either).
+
+**Verification:**
+
+- Gateway build clean at v0.8.1.183 build #2212, agent at
+  v0.8.1.183 build #1272.
+- Backfill log on first restart:
+  `[openvpn_ipv6_backfill] completed: backfilled 6/6 candidate row(s)`
+- DB confirms `Alice-MacBook-Shielded → fd47:42:42::7`,
+  `Alice-IPhone-Shielded → fd47:42:42::1`.
+- Re-running the backfill on a clean DB yields 0/0 (idempotent).
+
+---
+
+## v0.8.1.182 (2026-05-04)
 
 ### Hotfix: Ship Missing `generatePKCS12BundleWithOptions`
 

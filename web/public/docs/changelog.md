@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.182 (2026-05-04) -- Current Release
+## v0.8.1.183 (2026-05-05) -- Current Release
+
+### IPv6 Leak Prevention for OpenVPN — Phase 1
+
+When an OpenVPN client connected to a shielded interface, public
+IPv6 traffic was leaking to the home network instead of going
+through the VPN tunnel. Three feeding gaps closed in this release
+(WireGuard and IPSec follow in Phase 2):
+
+- **DB drift backfilled**: existing clients on IPv6-enabled
+  interfaces had a real IPv6 on the wire (via the agent CCD push)
+  but NULL in the gateway DB column. A new ensure-function on
+  gateway startup derives the IPv6 deterministically from the
+  IPv4 last octet and writes it. Idempotent; ran once on first
+  startup and recovered 6 client rows.
+- **Server-side auto-derive on create**: three of the four
+  client-create modals had no IPv6 field at all and relied on
+  the backend, but the backend never assigned IPv6. The create
+  handler now auto-derives IPv6 whenever the parent interface
+  has IPv6 configured.
+- **Client-side leak prevention pushed via CCD**: when the
+  interface has IPv6, the client now installs a `route-ipv6 ::/0`
+  default forcing all v6 into the tunnel. When the interface has
+  no IPv6, the client receives `block-ipv6` which installs
+  reject-routes for ::/0 so apps fall back to IPv4 instead of
+  using the native interface.
+- **Frontend symmetry**: the IPv6 input in the Extended client
+  modal now auto-fills the next-free IPv6 alongside the IPv4
+  one, mirroring the IPv4 UX exactly.
+
+WireGuard `AllowedIPs ::/0` policy and IPSec traffic-selector
+policy land in upcoming releases. Per-agent global-IPv6
+capability gating is also Phase 2; today the policy is decided
+at the interface level only — packets on agents without global
+IPv6 die at the agent, which is the desired no-leak outcome but
+not yet functional public IPv6.
+
+---
+
+## v0.8.1.182 (2026-05-04)
 
 ### Hotfix: Ship Missing PKCS#12 Helper
 

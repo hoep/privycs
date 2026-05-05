@@ -601,6 +601,30 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		logger.Debug("Persistent tunnel enabled for client %s - using server keepalive defaults", clientName)
 	}
 
+	// IPv6 leak-prevention policy. Driven by two boolean / string fields the
+	// gateway sets in the CCD command (mutually exclusive):
+	//
+	//   block_ipv6 = true
+	//     interface has no server_network_ipv6. Push block-ipv6 so the client
+	//     installs reject-routes for ::/0 outside the tunnel. AAAA lookups
+	//     succeed but connect() to the resulting v6 address fails immediately,
+	//     so applications fall back to v4. Without this directive the client
+	//     uses its native interface for IPv6 and leaks the home address.
+	//
+	//   push_route_ipv6_default = "::/0"
+	//     interface has IPv6 configured. Force v6 traffic through the tunnel
+	//     even when the catch-all redirect-gateway directive doesn't already
+	//     cover it. Belt-and-suspenders for non-overlay_clients roles where
+	//     redirect-gateway is not auto-emitted.
+	if blockIPv6, ok := args["block_ipv6"].(bool); ok && blockIPv6 {
+		ccdConfig.WriteString("push \"block-ipv6\"\n")
+		logger.Debug("Pushed block-ipv6 for client %s (interface has no IPv6 configured)", clientName)
+	}
+	if v6Default, ok := args["push_route_ipv6_default"].(string); ok && v6Default != "" {
+		ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s\"\n", v6Default))
+		logger.Debug("Pushed route-ipv6 %s for client %s", v6Default, clientName)
+	}
+
 	// Note: MTU for overlay_clients is set in the server config (tun-mtu 1320),
 	// not per-client CCD. Per-CCD push "tun-mtu" gets overridden by OpenVPN 2.7
 	// server default (tun-mtu 1500) in the PUSH_REPLY. Server-level tun-mtu applies

@@ -302,6 +302,12 @@ func NewGateway(config *GatewayConfig) (*Gateway, error) {
 	// Run OpenVPN extended schema migration (tun_mtu, description)
 	ensureOpenVPNExtendedSchema(connectionPool.GetDB())
 
+	// Backfill per-client IPv6 addresses for OpenVPN clients on IPv6-enabled
+	// interfaces. The agent-side CCD push has been deriving IPv6 from the IPv4
+	// last octet for some time; this writes the same value into
+	// openvpn_clients.assigned_ip_ipv6 so the gateway DB matches the wire.
+	ensureOpenVPNClientIPv6Backfill(connectionPool.GetDB())
+
 	// Ensure unified VPN connections view is up-to-date
 	ensureUnifiedVPNConnectionsView(connectionPool.GetDB())
 
