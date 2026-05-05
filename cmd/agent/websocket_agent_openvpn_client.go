@@ -551,22 +551,36 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				continue
 			}
 			if strings.Contains(network, ":") {
-				// IPv6 excluded networks CANNOT use `net_gateway` — OpenVPN
-				// (since 2.6+) rejects that keyword for route-ipv6 with
-				// "Options error: route-ipv6 parameter gateway 'net_gateway'
-				// must be a valid address". There is no equivalent keyword
-				// for IPv6 in OpenVPN, since the client's native IPv6 default
-				// gateway is typically a link-local (fe80::...) address
-				// that is interface-scoped and cannot be pushed from the
-				// server without knowing the client's interface index.
+				// IPv6 excluded networks: emit route-ipv6 with the
+				// `net_gateway_ipv6` keyword. This is the IPv6-specific
+				// equivalent proposed in OpenVPN community ticket #1161 and
+				// patchwork submission 20211123083758.15933-1-fkooman@tuxed.net
+				// ("implement net_gateway_ipv6 for --route-ipv6"), which has
+				// been stuck in "Changes Requested" since 2022 and is NOT in
+				// mainline OpenVPN 2.6/2.7 as of this writing. The keyword
+				// is intentionally distinct from IPv4's `net_gateway` because
+				// the patch creates a separate `ipv6_get_special_addr()`
+				// resolver rather than overloading the v4 one.
 				//
-				// Correct handling of IPv6 LAN split-tunnel must happen
-				// client-side (Privycs Desktop App adds a more-specific
-				// route via the physical interface after the tunnel is up).
-				// Here we skip with a warning so older stale configs don't
-				// crash newer OpenVPN clients.
-				logger.Warning("Skipping IPv6 excluded network %s for client %s: OpenVPN does not support net_gateway for route-ipv6; client-side post-connect routing required",
-					network, clientName)
+				// Behaviour by client build:
+				//   patched / future-mainline build: routes <network> via the
+				//     client's local IPv6 default gateway, bypassing the
+				//     tunnel as the admin intended (excluded == bypass).
+				//   current mainline 2.6/2.7 / OpenVPN3-based clients
+				//     (incl. iOS / Android OpenVPN Connect): unknown keyword,
+				//     directive is rejected with a soft warning and skipped.
+				//     Traffic to <network> falls back under the catch-all
+				//     route-ipv6 ::/0 / redirect-gateway ipv6 already pushed
+				//     for shielded profiles, so it goes through the tunnel
+				//     instead of leaking via the home v6 interface.
+				//
+				// The "worst case" the admin opts into when adding an IPv6
+				// excluded prefix: on patched clients the home / mobile IPv6
+				// becomes visible as source for that prefix's destinations,
+				// because that is what "exclude" means. Outside the prefix
+				// the tunnel still wins.
+				ccdConfig.WriteString(fmt.Sprintf("push \"route-ipv6 %s net_gateway_ipv6\"\n", network))
+				addedCount++
 				continue
 			}
 			// IPv4: convert CIDR to dotted netmask format

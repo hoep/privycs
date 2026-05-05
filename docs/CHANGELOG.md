@@ -4,7 +4,115 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.183 (2026-05-05) -- Current Release
+## v0.8.1.184 (2026-05-05) -- Current Release
+
+### IPv6 Leak Prevention for OpenVPN — Phase 1 follow-up + Phase 2
+
+This release supersedes v0.8.1.183, whose GitHub release artifacts
+were built from the previous commit due to a CI tag-push sequencing
+issue and therefore did not contain the Phase 1 code. Use v0.8.1.184
+as the first shippable build of the IPv6 leak prevention work.
+
+#### Critical: missing IPv6 return route in cross-protocol exit namespaces
+
+After v0.8.1.183 was deployed, OpenVPN-shielded clients on dual-stack
+interfaces lost IPv6 reachability altogether: SYN packets reached the
+upstream WG provider, SYN-ACKs arrived back at the exit namespace,
+but no reply ever made it back to the client. Discovered via packet
+capture on both sides of the namespace veth pair.
+
+Root cause: cross-protocol routing (commit `777930c1`) added the
+**source-side** `from <client_v6> lookup xproto_client_<peer>` rule
+in Step 2b but never added the **return-side** route inside the exit
+namespace. WireGuard and IPSec call into a different routing handler
+that already wires the v6 return route; OpenVPN relied on Step 4
+(IPv4 only) and skipped IPv6 silently.
+
+Symptom only became visible after the v0.8.1.183 startup re-applied
+Step 2b on already-connected clients, locking outbound to the
+namespace path while the symmetric return route was still absent.
+
+Fix:
+
+- New helper `ensureNamespaceReturnRouteIPv6(namespace, subnet, peerID)`
+  in `cmd/agent/websocket_agent_overlay_client_routing.go` — adds
+  `<client_subnet>/64 via <host-veth-link-local> dev v1-<peerID>`
+  inside the exit namespace. Idempotent.
+- Step 4a in `cmd/agent/websocket_agent_cross_protocol_routing.go`
+  resolves the connected client's IPv6, derives the `/64`, and calls
+  the new helper symmetric to Step 4 (IPv4).
+- `ReconcileOVNIPv6ReturnRoutes()` runs once after agent startup
+  completes both overlay startup sequences. Iterates every `v0-N`
+  veth on the host, finds its peer namespace via `link-netns`, and
+  ensures every OpenVPN tun's `/64` prefix has a return route. This
+  is the backstop for already-connected clients whose cross-protocol
+  routing command isn't re-emitted by the gateway after a reboot.
+
+This fix applies to both `ovnShield1` (`fd47:42:42::/64`) and
+`ovnMobile1` (`fd46:42:42:1::/64`), and to any future OpenVPN
+interface with a `server_network_ipv6` configured.
+
+#### Phase 2 — IPv6 excluded networks for OpenVPN
+
+OpenVPN does **not** support `net_gateway` as the gateway parameter
+of `--route-ipv6` in mainline 2.6 or 2.7 — verified by reading
+`init_route_ipv6()` in the OpenVPN source on `release/2.7`, the
+`vpn-network-options.rst` man page, and ticket #1161. A patch
+proposing the missing piece exists at
+`patchwork.openvpn.net/.../20211123083758...fkooman@tuxed.net/`
+(state: Changes Requested since 2022, never re-submitted) and
+introduces a separate keyword **`net_gateway_ipv6`**.
+
+This release emits `push "route-ipv6 <prefix> net_gateway_ipv6"`
+for IPv6 excluded networks. Behaviour by client build:
+
+- Patched build (rare today): routes the prefix via the client's
+  local IPv6 default gateway, bypassing the tunnel as the admin
+  intended. Home or mobile IPv6 becomes the apparent source for
+  destinations in the excluded prefix — that is what "exclude"
+  means.
+- Mainline OpenVPN 2.6 / 2.7 / OpenVPN3-based clients (incl. iOS &
+  Android OpenVPN Connect): unknown keyword, directive is rejected
+  with a soft warning and skipped. Traffic to the excluded prefix
+  falls back under the catch-all `route-ipv6 ::/0` already pushed
+  for shielded profiles, so it goes through the tunnel — the
+  safer failure mode.
+
+The stale frontend comment in
+`frontend/src/components/peers/ExcludedNetworkSelector.vue` was
+updated to describe this honestly.
+
+#### Files modified
+
+- `cmd/agent/websocket_agent_overlay_client_routing.go` (+157)
+  — new `ensureNamespaceReturnRouteIPv6`,
+  `ReconcileOVNIPv6ReturnRoutes`, and
+  `discoverOpenVPNTunIPv6Prefixes` helpers.
+- `cmd/agent/websocket_agent_cross_protocol_routing.go` (+23)
+  — Step 4a wires up the v6 return route per-client.
+- `cmd/agent/websocket_agent.go` (+8) — invokes the reconciliation
+  backstop after both overlay startup sequences complete.
+- `cmd/agent/websocket_agent_openvpn_client.go` (~22) —
+  `net_gateway_ipv6` emission for IPv6 excluded networks; doc-block
+  describing the OpenVPN protocol limitation and ticket #1161
+  context.
+- `frontend/src/components/peers/ExcludedNetworkSelector.vue` (~19)
+  — honest comment about Phase 2 OpenVPN behaviour.
+
+#### Operational note for v0.8.1.183
+
+The v0.8.1.183 GitHub release page should be edited to mark its
+artifacts as superseded — `gh release edit v0.8.1.183 --notes
+"Superseded by v0.8.1.184 — release artifacts of v0.8.1.183 were
+built from the wrong commit (a33ffce8) due to a tag-push sequencing
+issue, and do not contain the Phase 1 code. Use v0.8.1.184 instead;
+its binaries include both Phase 1 and the namespace return route
+fix discovered shortly after deployment."` — so external consumers
+download the working binaries.
+
+---
+
+## v0.8.1.183 (2026-05-05) -- Superseded by v0.8.1.184
 
 ### IPv6 Leak Prevention for OpenVPN — Phase 1
 

@@ -182,6 +182,29 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		// Non-fatal - might already be set up
 	}
 
+	// Step 4a: Same for IPv6 — required for shielded clients that get an IPv6
+	// from the interface's pool (dual-stack). Without this return route,
+	// de-MASQUERADE'd replies (dst rewritten to the client's IPv6) take the
+	// namespace's v6 default route via the upstream WG tunnel — looping back
+	// to the provider where they're dropped. The symmetric IPv4 route at
+	// Step 4 above prevents this for IPv4; this prevents it for IPv6.
+	//
+	// Commit 777930c1 added the source-side rule (Step 2b) for OpenVPN
+	// cross-protocol routing but missed this return-side route. The symptom
+	// was: SYN goes out, SYN-ACK arrives at namespace's WG interface,
+	// de-MASQUERADE rewrites dst to client IPv6, but namespace has no route
+	// back through v1-veth so the kernel sends the reply back out the WG
+	// default route — an infinite loop / drop.
+	if clientIPv6 := w.resolveClientIPv6(clientProtocol, clientIDInt, clientIP); clientIPv6 != "" {
+		clientSubnetIPv6 := w.getClientSubnetIPv6(clientIPv6)
+		if clientSubnetIPv6 != "" {
+			if err := w.ensureNamespaceReturnRouteIPv6(namespace, clientSubnetIPv6, exitIDInt); err != nil {
+				logger.Warning("Failed to setup IPv6 namespace return route for %s in %s: %v",
+					clientSubnetIPv6, namespace, err)
+			}
+		}
+	}
+
 	// Step 4b: Ensure MASQUERADE for client subnet on ALL interfaces.
 	// Domain routing (ip rules at priority 750) can route client traffic through
 	// overlay exit namespaces (e.g., domain_route_1 for streaming services).

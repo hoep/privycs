@@ -176,12 +176,19 @@ async function loadNetworks() {
     // Filter out the client's own VPN tunnel subnet so users don't exclude
     // the very network they are about to tunnel through.
     //
-    // IPv6 is intentionally NOT filtered anymore. Both backends support IPv6
-    // excluded networks: WireGuard's calculateExcludedAllowedIPs splits by
-    // address family and subtracts IPv6 CIDRs from ::/0; the OpenVPN agent
-    // emits push "route-ipv6 <cidr> net_gateway" when the CIDR contains ':'.
-    // The previous IPv6 exclusion was an outdated holdover from before dual-
-    // stack support landed.
+    // IPv6 is intentionally NOT filtered anymore. Both backends handle IPv6
+    // excluded networks, with different protocol-level semantics:
+    //   WireGuard: calculateExcludedAllowedIPs splits by address family and
+    //     subtracts IPv6 CIDRs from ::/0 in the AllowedIPs list — works on
+    //     every WireGuard client, fully native.
+    //   OpenVPN: agent emits push "route-ipv6 <cidr> net_gateway_ipv6" when
+    //     the CIDR contains ':'. This keyword is from OpenVPN community
+    //     ticket #1161 / patchwork 20211123083758 and is not yet in mainline
+    //     2.6/2.7 (or OpenVPN3-based iOS/Android clients), so on most
+    //     clients today the directive is skipped and the prefix falls back
+    //     under the catch-all route-ipv6 ::/0 — i.e. through the tunnel
+    //     (safe). On patched clients it bypasses the tunnel via the local
+    //     v6 default gateway as intended.
     allNetworks.value = networks.filter(n => {
       if (vpnNet && n.network_cidr === vpnNet) return false
       return true

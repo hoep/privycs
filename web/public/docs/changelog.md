@@ -4,7 +4,67 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.183 (2026-05-05) -- Current Release
+## v0.8.1.184 (2026-05-05) -- Current Release
+
+### IPv6 Leak Prevention for OpenVPN — Phase 1 follow-up + Phase 2
+
+This release supersedes v0.8.1.183, whose GitHub release artifacts
+were built from the wrong commit due to a CI tag-push sequencing
+issue. Use v0.8.1.184 as the first shippable build of the IPv6 leak
+prevention work.
+
+#### Critical: missing IPv6 return route in cross-protocol exit namespaces
+
+After Phase 1 was deployed, OpenVPN-shielded clients on dual-stack
+interfaces lost IPv6 reachability altogether: outbound packets
+reached the upstream provider and replies arrived back at the exit
+namespace, but no reply ever made it back to the client. Discovered
+via packet capture on both sides of the namespace veth pair.
+
+The cross-protocol routing path added the source-side IPv6 rule
+last month but never the symmetric return-side route inside the exit
+namespace. WireGuard and IPSec used a different routing handler that
+already wired the return route; OpenVPN silently skipped it. The
+issue only became visible after Phase 1 forced the source-side rule
+to be re-applied at startup, locking outbound to the namespace path
+while the return path was still missing.
+
+A new helper now adds the IPv6 return route inside the exit
+namespace whenever a dual-stack OpenVPN client is wired up. A
+backstop reconciliation runs once at agent startup and ensures
+every active exit namespace has the return routes for every
+OpenVPN tunnel's IPv6 prefix — covering already-connected clients
+whose routing command isn't re-emitted by the gateway after a
+restart.
+
+#### Phase 2 — IPv6 excluded networks for OpenVPN
+
+OpenVPN does **not** support `net_gateway` as the gateway parameter
+of `--route-ipv6` in mainline 2.6 or 2.7 — verified by reading the
+OpenVPN source on the `release/2.7` branch, the official man page,
+and community ticket #1161. A patch that proposes the missing
+piece exists upstream but has been in "Changes Requested" state
+since 2022 and introduces a separate keyword `net_gateway_ipv6`.
+
+This release emits `push "route-ipv6 <prefix> net_gateway_ipv6"`
+for IPv6 excluded networks. Patched OpenVPN builds (rare today)
+will route the prefix via the local IPv6 default gateway as
+intended; mainline clients reject the unknown keyword with a soft
+warning and the prefix falls back under the catch-all
+`route-ipv6 ::/0` already pushed for shielded profiles, going
+through the tunnel — the safer failure mode.
+
+#### Operational note for v0.8.1.183
+
+The v0.8.1.183 GitHub release artifacts were built from the
+preceding commit due to a tag-push sequencing issue and do not
+contain the Phase 1 code. They have been marked as superseded.
+Pull v0.8.1.184; its binaries include both the Phase 1 work and
+the namespace return route fix discovered shortly after deployment.
+
+---
+
+## v0.8.1.183 (2026-05-05) -- Superseded by v0.8.1.184
 
 ### IPv6 Leak Prevention for OpenVPN — Phase 1
 

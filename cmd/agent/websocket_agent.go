@@ -87,6 +87,14 @@ func NewWebSocketAgent(config *GatewayClientConfig) *WebSocketAgent {
 			logger.Error("OpenVPN overlay startup sequence failed: %v", err)
 		}
 		logger.Info("OpenVPN overlay startup sequence completed")
+
+		// Backstop: ensure IPv6 namespace return routes are present for every
+		// exit namespace, so already-connected OpenVPN clients (whose
+		// cross-protocol routing command isn't re-emitted by the gateway on
+		// agent reboot) don't lose v6 reachability after a restart. The
+		// per-client logic in cross_protocol_routing.go Step 4a handles new
+		// connects; this catches the existing ones.
+		agent.ReconcileOVNIPv6ReturnRoutes()
 	}()
 
 	// Initialize unified peer health reporter (replaces gateway-side DirectHealthChecker)

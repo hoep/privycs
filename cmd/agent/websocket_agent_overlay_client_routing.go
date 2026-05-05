@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -582,6 +583,162 @@ func (w *WebSocketAgent) addSingleNamespaceRoute(namespace, subnet, hostSideIP s
 	}
 
 	logger.Info("Added route in namespace %s: %s via %s", namespace, subnet, hostSideIP)
+	return nil
+}
+
+// ReconcileOVNIPv6ReturnRoutes is a startup-side backstop for Step 4a in
+// cross_protocol_routing.go. The per-client logic only runs when the gateway
+// emits a routing command, so already-connected OpenVPN clients at agent
+// boot are missed. This iterates every v0-<peerID> veth on the host, finds
+// its peer namespace, and ensures every OpenVPN-tunnel /64 prefix has a
+// return route in that namespace. Idempotent: existing routes are skipped.
+func (w *WebSocketAgent) ReconcileOVNIPv6ReturnRoutes() {
+	prefixes := w.discoverOpenVPNTunIPv6Prefixes()
+	if len(prefixes) == 0 {
+		logger.Debug("OVN IPv6 reconciliation: no OpenVPN tun interfaces with global IPv6 found")
+		return
+	}
+
+	out, err := execCommand("ip", "-br", "link").Output()
+	if err != nil {
+		logger.Warning("OVN IPv6 reconciliation: failed to list links: %v", err)
+		return
+	}
+
+	added, skipped, errors := 0, 0, 0
+	vethRe := regexp.MustCompile(`^v0-(\d+)@`)
+	for _, line := range strings.Split(string(out), "\n") {
+		m := vethRe.FindStringSubmatch(strings.TrimSpace(line))
+		if len(m) != 2 {
+			continue
+		}
+		peerID, _ := strconv.Atoi(m[1])
+
+		linkOut, err := execCommand("ip", "link", "show", fmt.Sprintf("v0-%d", peerID)).CombinedOutput()
+		if err != nil {
+			continue
+		}
+		var nsName string
+		for _, l := range strings.Split(string(linkOut), "\n") {
+			if idx := strings.Index(l, "link-netns "); idx != -1 {
+				nsName = strings.TrimSpace(l[idx+len("link-netns "):])
+				break
+			}
+		}
+		if nsName == "" {
+			continue
+		}
+
+		for _, prefix := range prefixes {
+			if err := w.ensureNamespaceReturnRouteIPv6(nsName, prefix, peerID); err != nil {
+				errors++
+				logger.Debug("Reconcile %s in %s: %v", prefix, nsName, err)
+			} else {
+				added++
+			}
+		}
+		_ = skipped
+	}
+
+	logger.Info("OVN IPv6 reconciliation complete: %d prefix×namespace pairs ensured, %d errors", added, errors)
+}
+
+// discoverOpenVPNTunIPv6Prefixes lists /64 prefixes of currently-up tun*
+// interfaces with a global-scope IPv6 address. These correspond to
+// OpenVPN-server interfaces that allocate IPv6 to clients from a pool.
+func (w *WebSocketAgent) discoverOpenVPNTunIPv6Prefixes() []string {
+	out, err := execCommand("ip", "-6", "-br", "addr", "show").Output()
+	if err != nil {
+		return nil
+	}
+	seen := make(map[string]struct{})
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 {
+			continue
+		}
+		ifName := strings.SplitN(fields[0], "@", 2)[0]
+		if !strings.HasPrefix(ifName, "tun") {
+			continue
+		}
+		for _, addr := range fields[2:] {
+			if !strings.Contains(addr, ":") {
+				continue
+			}
+			ipPart := strings.SplitN(addr, "/", 2)[0]
+			ip := net.ParseIP(ipPart)
+			if ip == nil || ip.IsLinkLocalUnicast() || ip.IsLoopback() {
+				continue
+			}
+			mask := net.CIDRMask(64, 128)
+			prefix := ip.Mask(mask).String() + "/64"
+			seen[prefix] = struct{}{}
+		}
+	}
+	out6 := make([]string, 0, len(seen))
+	for p := range seen {
+		out6 = append(out6, p)
+	}
+	return out6
+}
+
+// ensureNamespaceReturnRouteIPv6 adds the IPv6 return route inside an exit
+// namespace for the client's IPv6 /64 subnet, pointing back through the veth
+// pair to the host.
+//
+// Mirrors ensureNamespaceReturnRoute (IPv4) but uses link-local next-hop +
+// explicit dev specifier — IPv6 next-hops on link-local addresses require
+// the dev or the kernel cannot route them.
+//
+// Without this route the namespace sends de-MASQUERADE'd reply packets out
+// its WG default route (e.g., AT-VIE-MV-102) instead of back through the
+// veth — looping to the upstream provider where they're dropped, leaving
+// the client with no IPv6 reply traffic.
+func (w *WebSocketAgent) ensureNamespaceReturnRouteIPv6(namespace, clientSubnetIPv6 string, exitPeerID int) error {
+	if clientSubnetIPv6 == "" {
+		return nil
+	}
+
+	nsListCmd := execCommand("ip", "netns", "list")
+	nsListOutput, nsListErr := nsListCmd.Output()
+	if nsListErr != nil {
+		return fmt.Errorf("failed to list network namespaces: %v", nsListErr)
+	}
+	if !strings.Contains(string(nsListOutput), namespace) {
+		return fmt.Errorf("namespace %s does not exist, cannot add IPv6 return route", namespace)
+	}
+
+	hostVeth := fmt.Sprintf("v0-%d", exitPeerID)
+	nsVeth := fmt.Sprintf("v1-%d", exitPeerID)
+
+	hostLL := getVethLinkLocalIPv6(hostVeth)
+	if hostLL == "" {
+		return fmt.Errorf("could not read link-local of %s (host side veth)", hostVeth)
+	}
+
+	checkCmd := execCommand("ip", "netns", "exec", namespace,
+		"ip", "-6", "route", "show", clientSubnetIPv6)
+	output, _ := checkCmd.Output()
+	if strings.Contains(string(output), "via") && strings.Contains(string(output), nsVeth) {
+		logger.Debug("IPv6 return route for %s already in namespace %s", clientSubnetIPv6, namespace)
+		return nil
+	}
+
+	addCmd := execCommand("ip", "netns", "exec", namespace,
+		"ip", "-6", "route", "add", clientSubnetIPv6, "via", hostLL, "dev", nsVeth)
+	if _, err := addCmd.CombinedOutput(); err != nil {
+		replaceCmd := execCommand("ip", "netns", "exec", namespace,
+			"ip", "-6", "route", "replace", clientSubnetIPv6, "via", hostLL, "dev", nsVeth)
+		if out2, err2 := replaceCmd.CombinedOutput(); err2 != nil {
+			return fmt.Errorf("failed to add/replace IPv6 return route: %v (%s)", err2, string(out2))
+		}
+		logger.Info("Replaced IPv6 return route in namespace %s: %s via %s dev %s",
+			namespace, clientSubnetIPv6, hostLL, nsVeth)
+		return nil
+	}
+
+	logger.Info("Added IPv6 return route in namespace %s: %s via %s dev %s",
+		namespace, clientSubnetIPv6, hostLL, nsVeth)
 	return nil
 }
 
