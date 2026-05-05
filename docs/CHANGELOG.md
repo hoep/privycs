@@ -4,7 +4,90 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.185 (2026-05-05) -- Current Release
+## v0.8.1.186 (2026-05-05) -- Current Release
+
+### Backend route conflicts breaking geo views and other endpoints
+
+User-reported: geo views under `/vpn/unified/connections/overview` and
+`/vpn/unified/exits` failed with `HTTP 400: Invalid peer id`. Audit
+revealed an entire bug class — dynamic `{var}` routes registered
+before static-name siblings in gorilla/mux cause the dynamic to
+catch the static path first, then fail in the handler when the
+literal name doesn't parse as the expected ID type.
+
+12 endpoints fixed in this release.
+
+#### Routes fixed via numeric constraint `{id:[0-9]+}`
+
+The first-match-wins behaviour of gorilla/mux only matches numeric
+IDs against the dynamic route now, so static siblings at the same
+path depth are reached as intended:
+
+- `/api/v1/peers/{id}` — was catching `/peers/geo-graph`,
+  `/peers/clone-move/preview`, `/peers/clone-move/execute`. Geo
+  views (UnifiedConnectionsView, UnifiedExitPointsView) now load
+  correctly.
+- `/api/v1/interfaces/{id}` — was catching `/interfaces/autostart`,
+  `/interfaces/role-mode-combinations`, `/interfaces/detect-mode`,
+  `/interfaces/backfill-role-mode`.
+- `/api/v1/exit-pools/{id}` and `/api/v1/exit-pools/{id}/members/{memberId}`
+  — was catching `/exit-pools/assignments` and the `enable-all` /
+  `disable-all` member sub-routes.
+- `/api/v1/openvpn-overlay/exits/{id}` — was catching
+  `/openvpn-overlay/exits/multi-delete`.
+- `/api/v1/overlay/providers/{provider_id}` and `{peer_id}` — was
+  catching `/overlay/providers/activate`, `/overlay/providers/import`.
+- `/api/v1/commands/{id}` — was catching `/commands/stats`.
+
+#### Routes fixed via UUID constraint `{peer_id:[0-9a-fA-F-]{8,}}`
+
+`/api/v1/vpn/peers/{peer_id}` registered without constraint matched
+`/vpn/peers/lookup` and `/vpn/peers/handshake` first, then handler
+queried the database with peer_id="lookup" / "handshake" and got
+`pq: invalid input syntax for type uuid: "lookup"`. Fixed by
+restricting the dynamic to hex-with-hyphens of length 8 or more
+(matches UUID format, doesn't match short literals).
+
+#### Handler bug fixed in commands/stats
+
+Separate from the routing class: `getCommandStatistics` SQL used
+`AVG(EXTRACT(EPOCH FROM ...))` which returns SQL NULL when no
+commands exist in the 24-hour window. The handler scanned NULL
+into `float64` (non-nullable), causing the row scan to fail with
+500. Wrapped both AVGs in `COALESCE(..., 0)` so empty results
+return zero latency / duration instead of NULL.
+
+#### Verification
+
+Empirical test of all 17 audited endpoints (3 geo-graphs + 14
+suspected route-conflict candidates) confirms each returns the
+correct status code now: 200 for static endpoints with no required
+input, 400 for endpoints that require query / body parameters
+(handler reached, validation works), 404 for endpoints whose
+existence depends on resource state. None return the bug-class
+"Invalid peer id" anymore.
+
+#### Files modified
+
+- `cmd/gateway/command_tracking_api.go` — numeric constraint plus
+  COALESCE for the AVG NULL handling.
+- `cmd/gateway/exit_pool_handler.go` — numeric constraint on
+  `{id}` and `{memberId}`.
+- `cmd/gateway/gateway_core_routes_admin.go` — numeric constraint
+  on `/api/v1/peers/{id}` and `/api/v1/interfaces/{id}`.
+- `cmd/gateway/gateway_core_routes_network_access.go` — UUID
+  constraint on `/api/v1/vpn/peers/{peer_id}`.
+- `cmd/gateway/openvpn_overlay_api_routes.go` — numeric constraint.
+- `cmd/gateway/overlay_provider_api_routes.go` — numeric constraint
+  on `{provider_id}`.
+- `cmd/gateway/overlay_providers_simplified_api.go` — numeric
+  constraint on `{peer_id}`.
+- `cmd/gateway/vpn_peers_api_routes.go` — UUID constraint on
+  `{peer_id}`.
+
+---
+
+## v0.8.1.185 (2026-05-05)
 
 ### Fail-closed IPv6 leak prevention for WireGuard clients
 

@@ -45,7 +45,7 @@ func registerProviderManagementRoutes(
 	router.HandleFunc("/api/v1/overlay/providers/{provider_id}/health-check",
 		authChain(handler.HandleHealthCheckProvider)).Methods("POST", "OPTIONS")
 
-	router.HandleFunc("/api/v1/overlay/providers/{provider_id}",
+	router.HandleFunc("/api/v1/overlay/providers/{provider_id:[0-9]+}",
 		authChain(handler.HandleDeleteProvider)).Methods("DELETE", "OPTIONS")
 }
 

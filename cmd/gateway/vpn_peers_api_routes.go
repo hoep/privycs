@@ -11,9 +11,9 @@ import (
 // RegisterVPNPeersRoutes registers VPN peers API routes
 func (h *NetworkAccessAPIHandler) RegisterVPNPeersRoutes(router *mux.Router) {
 	router.HandleFunc("/api/v1/vpn/peers", h.CreateVPNPeer).Methods("POST")
-	router.HandleFunc("/api/v1/vpn/peers/{peer_id}", h.GetVPNPeer).Methods("GET")
-	router.HandleFunc("/api/v1/vpn/peers/{peer_id}", h.UpdateVPNPeer).Methods("PUT")
-	router.HandleFunc("/api/v1/vpn/peers/{peer_id}", h.DeleteVPNPeer).Methods("DELETE")
+	router.HandleFunc("/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}", h.GetVPNPeer).Methods("GET")
+	router.HandleFunc("/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}", h.UpdateVPNPeer).Methods("PUT")
+	router.HandleFunc("/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}", h.DeleteVPNPeer).Methods("DELETE")
 	router.HandleFunc("/api/v1/vpn/users/{user_id}/peers", h.ListUserVPNPeers).Methods("GET")
 	router.HandleFunc("/api/v1/vpn/interfaces/{interface_id}/peers", h.ListInterfaceVPNPeers).Methods("GET")
 }

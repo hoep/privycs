@@ -33,15 +33,15 @@ func (h *ExitPoolHandler) RegisterRoutes(router *mux.Router, authMiddleware *Aut
 	// Pool CRUD endpoints
 	router.HandleFunc("/api/v1/exit-pools", authMiddleware.RequireAdmin(h.ListPools)).Methods("GET")
 	router.HandleFunc("/api/v1/exit-pools", authMiddleware.RequireAdmin(h.CreatePool)).Methods("POST")
-	router.HandleFunc("/api/v1/exit-pools/{id}", authMiddleware.RequireAdmin(h.GetPool)).Methods("GET")
-	router.HandleFunc("/api/v1/exit-pools/{id}", authMiddleware.RequireAdmin(h.UpdatePool)).Methods("PUT")
-	router.HandleFunc("/api/v1/exit-pools/{id}", authMiddleware.RequireAdmin(h.DeletePool)).Methods("DELETE")
+	router.HandleFunc("/api/v1/exit-pools/{id:[0-9]+}", authMiddleware.RequireAdmin(h.GetPool)).Methods("GET")
+	router.HandleFunc("/api/v1/exit-pools/{id:[0-9]+}", authMiddleware.RequireAdmin(h.UpdatePool)).Methods("PUT")
+	router.HandleFunc("/api/v1/exit-pools/{id:[0-9]+}", authMiddleware.RequireAdmin(h.DeletePool)).Methods("DELETE")
 
 	// Pool member endpoints
 	router.HandleFunc("/api/v1/exit-pools/{id}/members", authMiddleware.RequireAdmin(h.ListPoolMembers)).Methods("GET")
 	router.HandleFunc("/api/v1/exit-pools/{id}/members", authMiddleware.RequireAdmin(h.AddPoolMember)).Methods("POST")
-	router.HandleFunc("/api/v1/exit-pools/{id}/members/{memberId}", authMiddleware.RequireAdmin(h.UpdatePoolMember)).Methods("PUT")
-	router.HandleFunc("/api/v1/exit-pools/{id}/members/{memberId}", authMiddleware.RequireAdmin(h.RemovePoolMember)).Methods("DELETE")
+	router.HandleFunc("/api/v1/exit-pools/{id:[0-9]+}/members/{memberId:[0-9]+}", authMiddleware.RequireAdmin(h.UpdatePoolMember)).Methods("PUT")
+	router.HandleFunc("/api/v1/exit-pools/{id:[0-9]+}/members/{memberId:[0-9]+}", authMiddleware.RequireAdmin(h.RemovePoolMember)).Methods("DELETE")
 
 	// Pool member bulk operations
 	router.HandleFunc("/api/v1/exit-pools/{id}/members/enable-all", authMiddleware.RequireAdmin(h.EnableAllMembers)).Methods("POST")

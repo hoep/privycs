@@ -46,7 +46,7 @@ func (g *Gateway) RegisterCommandTrackingRoutes(router *mux.Router, authMiddlewa
 					authMiddleware.RequireAdmin(g.handleListCommands))))).Methods("GET", "OPTIONS")
 
 	// Get command by ID
-	router.HandleFunc("/api/v1/commands/{id}",
+	router.HandleFunc("/api/v1/commands/{id:[0-9]+}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
@@ -335,8 +335,8 @@ func (g *Gateway) getCommandStatistics(ctx context.Context) (*CommandStatistics,
 			COUNT(CASE WHEN state = 'success' THEN 1 END) as successful,
 			COUNT(CASE WHEN state = 'failed' THEN 1 END) as failed,
 			COUNT(CASE WHEN state = 'timed_out' THEN 1 END) as timed_out,
-			AVG(EXTRACT(EPOCH FROM (acknowledged_at - created_at)) * 1000) as avg_latency,
-			AVG(EXTRACT(EPOCH FROM (completed_at - created_at)) * 1000) as avg_duration
+			COALESCE(AVG(EXTRACT(EPOCH FROM (acknowledged_at - created_at)) * 1000), 0) as avg_latency,
+			COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - created_at)) * 1000), 0) as avg_duration
 		FROM commands
 		WHERE deleted_at IS NULL
 		  AND created_at > NOW() - INTERVAL '24 hours'

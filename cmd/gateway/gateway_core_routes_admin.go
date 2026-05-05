@@ -141,7 +141,7 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 	// handler queried only wireguard_interfaces and returned 404 for any
 	// OpenVPN or IPSec interface — broke UnifiedConnectionsView routing.
 	// For WG-specific fields (peers etc.) use /api/v1/wireguard/interfaces/{id}.
-	router.HandleFunc("/api/v1/interfaces/{id}",
+	router.HandleFunc("/api/v1/interfaces/{id:[0-9]+}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
@@ -153,13 +153,13 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleCreateInterface))))).Methods("POST", "OPTIONS")
 
-	router.HandleFunc("/api/v1/interfaces/{id}",
+	router.HandleFunc("/api/v1/interfaces/{id:[0-9]+}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleUpdateInterface))))).Methods("PUT", "OPTIONS")
 
-	router.HandleFunc("/api/v1/interfaces/{id}",
+	router.HandleFunc("/api/v1/interfaces/{id:[0-9]+}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
@@ -230,24 +230,24 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleGetPeers))))).Methods("GET", "OPTIONS")
 
-	router.HandleFunc("/api/v1/peers/{id}",
+	router.HandleFunc("/api/v1/peers/{id:[0-9]+}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleGetPeer))))).Methods("GET", "OPTIONS")
-	router.HandleFunc("/api/v1/peers/{id}",
+	router.HandleFunc("/api/v1/peers/{id:[0-9]+}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleUpdatePeer))))).Methods("PUT", "OPTIONS")
-	router.HandleFunc("/api/v1/peers/{id}",
+	router.HandleFunc("/api/v1/peers/{id:[0-9]+}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.HandleDeletePeer))))).Methods("DELETE", "OPTIONS")
 
 	// Peer Rename API endpoint (authenticated - renames overlay/vpn-exit peer including namespace and config)
-	router.HandleFunc("/api/v1/peers/{id}/rename",
+	router.HandleFunc("/api/v1/peers/{id:[0-9]+}/rename",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(

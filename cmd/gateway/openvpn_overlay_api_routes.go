@@ -72,7 +72,7 @@ func registerOpenVPNOverlayExitRoutes(
 		authChain(gateway.HandleListOpenVPNOverlayExits)).Methods(http.MethodGet, http.MethodOptions)
 
 	// Get single exit
-	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}",
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id:[0-9]+}",
 		authChain(gateway.HandleGetOpenVPNOverlayExit)).Methods(http.MethodGet, http.MethodOptions)
 
 	// Create exit
@@ -80,11 +80,11 @@ func registerOpenVPNOverlayExitRoutes(
 		authChain(gateway.HandleCreateOpenVPNOverlayExit)).Methods(http.MethodPost, http.MethodOptions)
 
 	// Update exit
-	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}",
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id:[0-9]+}",
 		authChain(gateway.HandleUpdateOpenVPNOverlayExit)).Methods(http.MethodPut, http.MethodOptions)
 
 	// Delete exit
-	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id}",
+	router.HandleFunc("/api/v1/openvpn-overlay/exits/{id:[0-9]+}",
 		authChain(gateway.HandleDeleteOpenVPNOverlayExit)).Methods(http.MethodDelete, http.MethodOptions)
 
 	// Activate exit (start OpenVPN connection via agent)

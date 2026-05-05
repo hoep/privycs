@@ -201,19 +201,19 @@ func (g *Gateway) registerNetworkAccessRoutes(router *mux.Router, authMiddleware
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(networkAccessHandler.CreateVPNPeer))))).Methods("POST", "OPTIONS")
 
-	router.HandleFunc("/api/v1/vpn/peers/{peer_id}",
+	router.HandleFunc("/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(networkAccessHandler.GetVPNPeer))))).Methods("GET", "OPTIONS")
 
-	router.HandleFunc("/api/v1/vpn/peers/{peer_id}",
+	router.HandleFunc("/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(networkAccessHandler.UpdateVPNPeer))))).Methods("PUT", "OPTIONS")
 
-	router.HandleFunc("/api/v1/vpn/peers/{peer_id}",
+	router.HandleFunc("/api/v1/vpn/peers/{peer_id:[0-9a-fA-F-]{8,}}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(

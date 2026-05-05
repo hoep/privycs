@@ -961,8 +961,8 @@ func (api *SimplifiedOverlayProviderAPI) RegisterRoutes(router *mux.Router, auth
 
 	// Provider peers
 	router.HandleFunc("/api/v1/overlay/providers", authChain(api.HandleListProviderPeers)).Methods("GET", "OPTIONS")
-	router.HandleFunc("/api/v1/overlay/providers/{peer_id}", authChain(api.HandleGetProviderPeer)).Methods("GET", "OPTIONS")
-	router.HandleFunc("/api/v1/overlay/providers/{peer_id}", authChain(api.HandleUpdateProviderPeer)).Methods("PATCH", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/providers/{peer_id:[0-9]+}", authChain(api.HandleGetProviderPeer)).Methods("GET", "OPTIONS")
+	router.HandleFunc("/api/v1/overlay/providers/{peer_id:[0-9]+}", authChain(api.HandleUpdateProviderPeer)).Methods("PATCH", "OPTIONS")
 	router.HandleFunc("/api/v1/overlay/providers/{peer_id}/health", authChain(api.HandleHealthCheckProviderPeer)).Methods("POST", "OPTIONS")
 
 	// Activation/deactivation

@@ -4,7 +4,40 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.185 (2026-05-05) -- Current Release
+## v0.8.1.186 (2026-05-05) -- Current Release
+
+### Backend route conflicts breaking geo views and other endpoints
+
+User-reported broken geo views in the Unified Connections and
+Unified Exit Points UI: HTTP 400 errors with `Invalid peer id`.
+Audit uncovered a whole bug class — dynamic `{var}` routes
+registered before static-name siblings in the router caused the
+dynamic to catch the static path, then fail in the handler when
+the literal name didn't parse as the expected ID type.
+
+12 endpoints fixed in this release:
+
+- `peers/geo-graph` (broke UnifiedConnectionsView and
+  UnifiedExitPointsView geo tabs) plus the OpenVPN and IPSec geo
+  endpoints.
+- 6 static endpoints under `/interfaces`, `/exit-pools`,
+  `/openvpn-overlay`, `/overlay/providers`, `/commands` that were
+  silently caught by their numeric-id sibling.
+- `/vpn/peers/lookup` and `/vpn/peers/handshake` that were caught
+  by the UUID-typed `{peer_id}` sibling, leaving the database to
+  reject the literal "lookup" / "handshake" as malformed UUID.
+- Handler bug in `/commands/stats`: SQL `AVG(...)` returning NULL
+  on empty 24-hour windows scanned into a non-nullable float64
+  and crashed with 500. Wrapped in `COALESCE(..., 0)`.
+
+The fix uses regex constraints on the dynamic route placeholders:
+`{id:[0-9]+}` for numeric IDs and `{peer_id:[0-9a-fA-F-]{8,}}`
+for UUIDs. Static siblings now match correctly without the
+dynamic catching them first.
+
+---
+
+## v0.8.1.185 (2026-05-05)
 
 ### Fail-closed IPv6 leak prevention for WireGuard clients
 
