@@ -4,7 +4,99 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.190 (2026-05-05) -- Current Release
+## v0.8.1.191 (2026-05-06) -- Current Release
+
+### IPSec + OpenVPN: auto cert re-issue on client rename
+
+Renaming an IPSec connection or an OpenVPN client through the
+respective update endpoint (`PUT /api/v1/ipsec/connections/{id}`,
+`PUT /api/v1/openvpn/clients/{id}`) previously updated only the
+DB row's name field and left the underlying X.509 certificate
+untouched. The cert kept its old subject CN and SAN list, while
+the regenerated `.sswan` / `.ovpn` profile carried the new
+identity.
+
+For IPSec the result was hard: the macOS / iOS / strongSwan IKEv2
+stack sends IDi from the profile, the strongSwan responder
+matches it against the cert subject, the mismatch triggers
+`AUTHENTICATION_FAILED` (RFC 7296 code 24), and the client
+cannot connect.
+
+For OpenVPN the result was silent and worse: the connection
+came up because OpenVPN does not require IDi-CN match, but the
+server's CCD lookup (which keys off cert CN) found the OLD
+filename. Push directives (split-tunnel, redirect-gateway, DNS)
+silently failed to apply — the user saw "connected" status with
+broken routing.
+
+#### Fix
+
+Both update handlers now detect a name change and re-issue the
+client cert BEFORE writing the new name to the DB. If cert
+re-issue fails (agent offline, CA missing, generation timeout),
+the rename is aborted with HTTP 500 and the DB stays consistent
+with the agent's currently-loaded cert chain.
+
+##### IPSec — `cmd/gateway/ipsec_rename_cert_reissue.go` (new)
+
+`reissueIPSecCertForConnection(ctx, connID, newCN, newSANs)`
+mirrors the existing `HandleRegenerateIPSecCertificate` flow
+but lets the caller override CN and SANs. It locates the
+existing cert via `ipsec_connections.remote_cert_id` (with the
+"latest non-revoked client cert by CA" fallback used by the
+mobile-profile generator), revokes it with reason "superseded"
+(RFC 5280 code 4), allocates a fresh serial from the CA,
+generates a new keypair, persists the new cert, repoints all
+foreign-key references, and pushes the new cert + key to the
+agent's `swanctl/x509` and `swanctl/private` directories.
+
+`deriveIPSecRemoteIDFromConnectionName(connectionName, localID)`
+slug-forms the human name into the `<cn>@<localID>` shape that
+`autoIssueClientCert` expects. Wired into
+`HandleUpdateIPSecConnection` so a UI rename that touches only
+`connection_name` also auto-derives a matching `remote_id`.
+
+##### OpenVPN — `cmd/gateway/openvpn_rename_cert_regen.go` (new)
+
+`regenerateOpenVPNClientCertForRename(ctx, clientID, newClientName)`
+sends `openvpn_create_client` to the agent (same shape as the
+existing `HandleRegenerateOpenVPNClientCert` path) with the new
+client name, then persists the returned cert + key via
+`UpdateCertificate`. Wired into `HandleUpdateOpenVPNClient`.
+
+The existing async `openvpn_update_client_ccd` post-update
+goroutine then writes the new CCD file under the new name.
+
+#### Known follow-ups (not in this release)
+
+- **OpenVPN orphan CCD file**: the old `/etc/openvpn/server/<iface>/ccd/<old_name>`
+  file remains until manual cleanup. Harmless because no cert
+  with the old CN exists anymore, but accumulates over many
+  renames. Will be addressed by a new `openvpn_rename_ccd` agent
+  command that does a filesystem rename atomically.
+- **OpenVPN old cert not formally revoked**: replaced in the DB
+  row but no CRL entry. OpenVPN doesn't strictly check CRL on
+  by default, so no security impact, but the audit trail is
+  incomplete relative to IPSec. Will be addressed alongside the
+  CCD-file cleanup.
+- **CCD inflight collision**: a rename that races the periodic
+  status-sync push could in theory re-create the old CCD file
+  briefly. The async post-update goroutine plus the agent-side
+  CCD-write logic should converge, but a clean rename-lock would
+  be more defensible.
+
+#### Files modified
+
+- `cmd/gateway/ipsec_rename_cert_reissue.go` (new, +160)
+- `cmd/gateway/ipsec_connections_api.go` — name-change detection,
+  remote_id auto-derivation, reissue invocation before DB update
+- `cmd/gateway/openvpn_rename_cert_regen.go` (new, +130)
+- `cmd/gateway/openvpn_clients_api.go` — name-change detection,
+  reissue invocation before repo.Update
+
+---
+
+## v0.8.1.190 (2026-05-05)
 
 ### WireGuard peer edit modal: editable client-side AllowedIPs
 

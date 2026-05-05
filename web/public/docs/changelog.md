@@ -4,7 +4,43 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.190 (2026-05-05) -- Current Release
+## v0.8.1.191 (2026-05-06) -- Current Release
+
+### IPSec + OpenVPN: auto cert re-issue on client rename
+
+Renaming an IPSec connection or an OpenVPN client through the
+update endpoint previously left the underlying X.509 certificate
+unchanged: the cert kept the old subject CN, the regenerated
+profile carried the new identity, and the client could not
+authenticate.
+
+For IPSec the failure was hard — `AUTHENTICATION_FAILED` (RFC 7296
+code 24) on the strongSwan responder because IDi did not match
+the cert subject. For OpenVPN the failure was silent — the
+tunnel came up but the CCD lookup (keyed off cert CN) didn't
+find the new filename, so push directives like split-tunnel and
+redirect-gateway never applied. Routing broke without warning.
+
+Both update handlers now detect a name change and re-issue the
+cert BEFORE writing the new name. On any reissue failure the
+rename is aborted (HTTP 500) and the DB stays consistent with
+the agent.
+
+For IPSec the old cert is revoked with reason "superseded" (RFC
+5280 code 4), every `ipsec_connections.remote_cert_id` referencing
+the old cert is repointed to the new one, and the new cert is
+pushed to the agent's swanctl directories. For OpenVPN the cert
+is regenerated through the same agent command path used by the
+explicit Regenerate Certificate action; the existing async CCD
+update writes the new CCD file with the new name.
+
+Known follow-ups: orphan CCD files for OpenVPN renames, formal
+CRL entry for replaced OpenVPN certs, and a clean rename-lock
+to avoid CCD-write races.
+
+---
+
+## v0.8.1.190 (2026-05-05)
 
 ### WireGuard peer edit modal: editable client-side AllowedIPs
 

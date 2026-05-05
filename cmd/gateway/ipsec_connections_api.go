@@ -313,6 +313,67 @@ func (g *Gateway) HandleUpdateIPSecConnection(w http.ResponseWriter, r *http.Req
 	args := []interface{}{}
 	argIdx := 1
 
+	// Detect whether the rename triggers a cert reissue. The .sswan generator
+	// emits the connection's remote_id as IDi and the macOS / iOS / strongSwan
+	// IKEv2 stack rejects with AUTHENTICATION_FAILED (RFC 7296 code 24) if
+	// the cert subject CN does not match. Without this reissue, every UI
+	// rename leaves the connection in a broken state until an admin
+	// manually triggers /api/v1/ipsec/certificates/{id}/regenerate.
+	//
+	// We resolve the new remote_id BEFORE writing anything so we can compute
+	// the new cert CN and bail out cleanly if cert reissue fails.
+	nameChanged := req.ConnectionName != nil && *req.ConnectionName != "" && *req.ConnectionName != conn.ConnectionName
+	remoteIDChanged := req.RemoteID != nil && (conn.RemoteID == nil || *req.RemoteID != *conn.RemoteID)
+	var newRemoteIDForCert string
+	if nameChanged || remoteIDChanged {
+		// Resolve the local_id of the parent interface (server FQDN), which
+		// becomes the suffix on the auto-derived remote_id and the DNS-SAN
+		// suffix on the cert.
+		var ifaceLocalID string
+		err := db.QueryRowContext(r.Context(),
+			`SELECT COALESCE(local_id, '') FROM ipsec_interfaces WHERE id = $1`,
+			conn.InterfaceID).Scan(&ifaceLocalID)
+		if err != nil {
+			logger.Warning("rename: failed to load local_id for interface %d: %v", conn.InterfaceID, err)
+			ifaceLocalID = ""
+		}
+
+		if remoteIDChanged {
+			newRemoteIDForCert = *req.RemoteID
+		} else {
+			// User changed only the connection_name → derive a matching
+			// remote_id slug and persist it alongside.
+			newRemoteIDForCert = deriveIPSecRemoteIDFromConnectionName(*req.ConnectionName, ifaceLocalID)
+			if newRemoteIDForCert != "" {
+				setClauses = append(setClauses, fmt.Sprintf("remote_id = $%d", argIdx))
+				args = append(args, newRemoteIDForCert)
+				argIdx++
+			}
+		}
+
+		// Reissue the cert NOW (before persisting connection_name) so that a
+		// failed cert path leaves the DB in its old, working state.
+		newCN := newRemoteIDForCert
+		if at := strings.Index(newCN, "@"); at > 0 {
+			newCN = newCN[:at]
+		}
+		if newCN != "" {
+			var sans []string
+			if ifaceLocalID != "" {
+				sans = append(sans, newCN+"."+ifaceLocalID)
+			}
+			if strings.Contains(newRemoteIDForCert, "@") {
+				sans = append(sans, newRemoteIDForCert)
+			}
+			if _, certErr := g.reissueIPSecCertForConnection(r.Context(), conn.ID, newCN, sans); certErr != nil {
+				logger.Error("Cert reissue failed for connection %d rename: %v", conn.ID, certErr)
+				respondWithError(w, http.StatusInternalServerError,
+					"Connection rename aborted: certificate reissue failed: "+certErr.Error(), nil)
+				return
+			}
+		}
+	}
+
 	if req.ConnectionName != nil && *req.ConnectionName != "" {
 		setClauses = append(setClauses, fmt.Sprintf("connection_name = $%d", argIdx))
 		args = append(args, *req.ConnectionName)

@@ -688,8 +688,27 @@ func (g *Gateway) HandleUpdateOpenVPNClient(w http.ResponseWriter, r *http.Reque
 
 	// Allow client name update if provided
 	clientName := existing.ClientName
-	if req.ClientName != "" && req.ClientName != existing.ClientName {
+	nameChanged := req.ClientName != "" && req.ClientName != existing.ClientName
+	if nameChanged {
 		clientName = req.ClientName
+	}
+
+	// If the client is being renamed, reissue its cert with the new CN BEFORE
+	// the DB row's client_name is overwritten. The OpenVPN server's CCD
+	// lookup keys off cert CN, so without this the renamed client downloads
+	// a fresh .ovpn but the embedded cert silently fails to receive any
+	// push-options (split-tunnel, redirect-gateway, DNS) — connection goes
+	// up but routing is broken.
+	//
+	// On any reissue failure we abort the whole update so the DB stays
+	// consistent with what the agent's swanctl/openvpn server has loaded.
+	if nameChanged {
+		if err := g.regenerateOpenVPNClientCertForRename(r.Context(), id, clientName); err != nil {
+			logger.Error("OpenVPN cert reissue failed for client %d rename to %q: %v", id, clientName, err)
+			respondWithError(w, http.StatusInternalServerError,
+				"Client rename aborted: certificate reissue failed: "+err.Error(), nil)
+			return
+		}
 	}
 
 	dbReq := &CreateOpenVPNClientRequest{
