@@ -55,25 +55,25 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.CreateOAuthProviderHandler))))).Methods("POST", "OPTIONS")
 
-	router.HandleFunc("/api/v1/oauth/providers/{id}",
+	router.HandleFunc("/api/v1/oauth/providers/{id:[0-9a-fA-F-]{8,}}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.GetOAuthProviderHandler))))).Methods("GET", "OPTIONS")
 
-	router.HandleFunc("/api/v1/oauth/providers/{id}",
+	router.HandleFunc("/api/v1/oauth/providers/{id:[0-9a-fA-F-]{8,}}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.UpdateOAuthProviderHandler))))).Methods("PUT", "OPTIONS")
 
-	router.HandleFunc("/api/v1/oauth/providers/{id}",
+	router.HandleFunc("/api/v1/oauth/providers/{id:[0-9a-fA-F-]{8,}}",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.DeleteOAuthProviderHandler))))).Methods("DELETE", "OPTIONS")
 
-	router.HandleFunc("/api/v1/oauth/providers/{id}/test",
+	router.HandleFunc("/api/v1/oauth/providers/{id:[0-9a-fA-F-]{8,}}/test",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
 				authMiddleware.LoggingMiddleware(

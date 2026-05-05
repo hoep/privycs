@@ -22,10 +22,10 @@ func (g *Gateway) RegisterDohProviderRoutes(router *mux.Router, authMiddleware *
 	router.HandleFunc("/api/v1/domain-routing/doh-providers/reset",
 		authChain(g.HandleResetDohProviders)).Methods(http.MethodPost, http.MethodOptions)
 
-	router.HandleFunc("/api/v1/domain-routing/doh-providers/{id}",
+	router.HandleFunc("/api/v1/domain-routing/doh-providers/{id:[0-9]+}",
 		authChain(g.HandleUpdateDohProvider)).Methods(http.MethodPut, http.MethodOptions)
 
-	router.HandleFunc("/api/v1/domain-routing/doh-providers/{id}",
+	router.HandleFunc("/api/v1/domain-routing/doh-providers/{id:[0-9]+}",
 		authChain(g.HandleDeleteDohProvider)).Methods(http.MethodDelete, http.MethodOptions)
 }
 

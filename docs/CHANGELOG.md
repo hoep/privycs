@@ -4,7 +4,87 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.186 (2026-05-05) -- Current Release
+## v0.8.1.187 (2026-05-05) -- Current Release
+
+### Defensive route constraints + DoH provider dead-code finding
+
+Sanity pass after v0.8.1.186. Investigated three remaining `{id}`
+route placeholders that were unconstrained but currently working
+through registration-order, plus the previously-flagged
+`/api/v1/domain-routing/doh-providers/reset` endpoint that returned
+404.
+
+#### DoH provider API: confirmed dead code
+
+`RegisterDohProviderRoutes` in `cmd/gateway/doh_providers_api_routes.go`
+is never called from any wiring point. The corresponding repository
+`doh_providers_repository.go` is only referenced by the unused route
+handlers themselves. The frontend service file `domainRoutingApi.js`
+exports group/rule/preset/template helpers but no doh-provider
+functions; no Vue view imports a DoH-provider helper. The agent's
+`websocket_agent_domain_routing.go` mentions doh_providers only in a
+comment, not in code. The DB table holds 29 enabled provider rows as
+static seed data with no runtime consumer.
+
+Decision: do **not** wire the dead routes — surfacing an unused API
+surface that no client uses creates security/audit complexity for no
+benefit. The unused files (`doh_providers_api_routes.go`,
+`doh_providers_repository.go`, `doh_providers_table.sql` migration)
+should be removed in a future cleanup release. Tracked.
+
+#### Defensive route constraints
+
+Three remaining `{id}` placeholders received explicit type
+constraints to make them robust against future registration-order
+changes:
+
+- `cmd/gateway/doh_providers_api_routes.go` — `{id:[0-9]+}` on
+  `/api/v1/domain-routing/doh-providers/{id}` (DB column `id` is
+  `integer`).
+- `cmd/gateway/service_discovery_routes.go` — `{id:[0-9]+}` on
+  `/api/v1/services/{id}` and the two sub-paths
+  `/services/{id}/check-now` and `/services/{id}/health-history`
+  (handler uses `strconv.Atoi`).
+- `cmd/gateway/gateway_core_routes_admin.go` — UUID-style constraint
+  `{id:[0-9a-fA-F-]{8,}}` on `/api/v1/oauth/providers/{id}` and
+  `/api/v1/oauth/providers/{id}/test` (DB column `id` is `uuid`).
+
+Routes that intentionally accept arbitrary strings (`/users/{id}`
+where ID is text, `/backup/{name}`, `/ssl/config/{domain}`,
+`/oauth/start/{provider}`, `/oauth/callback/{provider}`) were left
+unconstrained — their static siblings depend on registration order,
+which is documented in code comments where it matters (e.g.
+`user_management_api.go` has the comment "MUST BE BEFORE
+/api/v1/users/{id} to avoid routing conflict").
+
+#### Verification
+
+Sanity-pass test of all 14 endpoints returns the correct status:
+
+- 200 for all GETs and POSTs that don't require body parameters
+  (peers/openvpn-clients/ipsec-clients geo-graph, services/dashboard,
+  commands/stats, users/stats, interfaces/role-mode-combinations,
+  openvpn-overlay/exits/history, exit-pools, oauth/providers/config,
+  domain-routing/doh-providers, doh-providers/reset)
+- 200 for query-parameter endpoints (interfaces/autostart with
+  agent_id, vpn/peers/lookup with public_key — handler reached;
+  returns 404 with explanation when resource doesn't exist)
+
+No "Invalid peer id" 400s anywhere in the audited surface.
+
+#### Files modified
+
+- `cmd/gateway/doh_providers_api_routes.go` — numeric `{id:[0-9]+}`
+  constraint added defensively, even though the routes are not
+  currently wired (file slated for removal in a future cleanup).
+- `cmd/gateway/service_discovery_routes.go` — numeric `{id:[0-9]+}`
+  on services routes including sub-paths.
+- `cmd/gateway/gateway_core_routes_admin.go` — UUID-style constraint
+  on oauth provider routes.
+
+---
+
+## v0.8.1.186 (2026-05-05)
 
 ### Backend route conflicts breaking geo views and other endpoints
 

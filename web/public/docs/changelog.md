@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.186 (2026-05-05) -- Current Release
+## v0.8.1.187 (2026-05-05) -- Current Release
+
+### Defensive route constraints + DoH provider dead-code finding
+
+Sanity pass after v0.8.1.186. Investigated remaining `{id}` route
+placeholders that were unconstrained.
+
+DoH provider management API (`/domain-routing/doh-providers*`)
+returned 404 because `RegisterDohProviderRoutes` is never called.
+Audit confirmed the entire feature is dead code: the frontend
+service file exports group/rule/preset/template helpers but no
+doh-provider functions, no Vue view imports a doh-provider helper,
+the backend repository is only referenced by the unused route file,
+and the agent only mentions doh_providers in a comment. 29 enabled
+provider rows in the DB are static seed data with no runtime
+consumer. Decision: do not wire the dead routes; the files are
+slated for removal in a future cleanup release.
+
+Three remaining active `{id}` route placeholders received explicit
+type constraints as defensive future-proofing:
+
+- `/api/v1/domain-routing/doh-providers/{id}` → `{id:[0-9]+}`
+- `/api/v1/services/{id}` and sub-paths → `{id:[0-9]+}`
+- `/api/v1/oauth/providers/{id}` → `{id:[0-9a-fA-F-]{8,}}` (UUID)
+
+Routes that intentionally accept arbitrary strings (`/users/{id}`
+where ID is text, `/backup/{name}`, `/ssl/config/{domain}`) remain
+unconstrained — their static siblings work via registration order
+documented in code comments.
+
+---
+
+## v0.8.1.186 (2026-05-05)
 
 ### Backend route conflicts breaking geo views and other endpoints
 

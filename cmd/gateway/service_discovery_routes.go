@@ -29,22 +29,22 @@ func (g *Gateway) registerServiceDiscoveryRoutes(router *mux.Router, authMiddlew
 	// ================================================================
 	// Single-resource endpoints (parameterized - register AFTER collection)
 	// ================================================================
-	router.HandleFunc("/api/v1/services/{id}",
+	router.HandleFunc("/api/v1/services/{id:[0-9]+}",
 		authChain(g.handleGetService)).Methods(http.MethodGet, http.MethodOptions)
 
-	router.HandleFunc("/api/v1/services/{id}",
+	router.HandleFunc("/api/v1/services/{id:[0-9]+}",
 		authChain(g.handleUpdateService)).Methods(http.MethodPut, http.MethodOptions)
 
-	router.HandleFunc("/api/v1/services/{id}",
+	router.HandleFunc("/api/v1/services/{id:[0-9]+}",
 		authChain(g.handleDeleteService)).Methods(http.MethodDelete, http.MethodOptions)
 
 	// ================================================================
 	// Sub-resource endpoints
 	// ================================================================
-	router.HandleFunc("/api/v1/services/{id}/check-now",
+	router.HandleFunc("/api/v1/services/{id:[0-9]+}/check-now",
 		authChain(g.handleTriggerHealthCheck)).Methods(http.MethodPost, http.MethodOptions)
 
-	router.HandleFunc("/api/v1/services/{id}/health-history",
+	router.HandleFunc("/api/v1/services/{id:[0-9]+}/health-history",
 		authChain(g.handleServiceHealthHistory)).Methods(http.MethodGet, http.MethodOptions)
 
 	// ================================================================
