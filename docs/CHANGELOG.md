@@ -4,7 +4,117 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.193 (2026-05-06) -- Current Release
+## v0.8.1.194 (2026-05-06) -- Current Release
+
+### IPSec: separate Bypass and Excluded networks (LAN-via-VPN regression fix)
+
+Shielded IPSec clients (Android, iOS, macOS) had their LAN
+reachability silently broken when "bypass networks" were
+configured on the connection. Symptom: `ping 10.100.10.150`
+from a shielded Android client failed even though the IPSec
+tunnel was up and `ping 1.1.1.1` worked. Alice-iPhone-Shielded
+(0 bypass networks) worked. Alice-Android-Shielded (21 bypass
+networks) didn't. Live tcpdump confirmed: phone never sent
+LAN-targeted packets through the IPSec tunnel.
+
+#### Why two concepts collided in one DB column
+
+The `ipsec_bypass_networks` table holds two semantically
+distinct kinds of subnets, distinguished by `network_type`:
+
+- **bypass** *(server-side)*: networks that bypass the overlay
+  exit namespace. Traffic flow: Client → IPSec Tunnel → Agent
+  → eth0 (LAN interface) instead of Agent → Overlay-Exit-WG.
+  Used for local resources or geo-dependent content the user
+  wants to reach via the VPN gateway's local LAN.
+- **excluded** *(client-side)*: networks that bypass the VPN
+  tunnel entirely. Phone routes them via its own local
+  network instead of through the VPN. Equivalent to
+  WireGuard's "Excluded Networks" or iOS's local-network
+  override.
+
+The schema column was correctly designed (default `'bypass'`,
+allowed `'excluded'`), and the agent-routing API already
+filtered by type. **But four other gateway-side code paths
+ignored the discriminator and read all rows as if they were
+both kinds simultaneously**:
+
+1. Mobile-profile generators (`getIPSecBypassNetworkStrings`)
+   pushed every row into the `.sswan` `split-tunneling` field
+   — Android then refused to tunnel them, breaking LAN access.
+2. The interface-restart override path (`ipsec_interfaces_api.
+   go:2216`) used the same broad query to compute swanctl
+   `local_ts` complements — narrowing the IKE traffic
+   selectors to exclude bypass-typed rows on the client side.
+
+Net effect: a row added as "server-side bypass" reached the
+phone as "client-side exclude" — the exact opposite of what
+the operator intended. iOS only worked because its
+`.mobileconfig` carries `IncludeAllNetworks=true` which
+overrides the SplitTunneling field at the OS level. Android
+has no equivalent override and obeyed the (mis-)pushed
+exclude list.
+
+#### Fix — backend
+
+- `cmd/gateway/ipsec_overlay_client_routing_api.go`:
+  `getIPSecBypassNetworkStrings` now strictly filters
+  `network_type='bypass'`. Added `getIPSecExcludedNetworkStrings`
+  for the symmetric excluded-only query.
+- `cmd/gateway/ipsec_mobile_profiles_api.go`: the four mobile-
+  profile handlers (download iOS, macOS, Android, Linux,
+  Windows) now load EXCLUDED networks for the SplitTunneling
+  field. Bypass networks are never pushed to clients.
+- `cmd/gateway/ipsec_interfaces_api.go`: per-connection
+  swanctl override (`local_ts` complement) now uses excluded
+  networks only — so bypass rows no longer narrow the IKE
+  traffic selector.
+
+The `network_type` API parameter on the bypass-networks
+endpoint already worked (default `'bypass'`, accepts
+`'excluded'`). No new endpoint needed.
+
+#### Fix — frontend
+
+The IPSec connection edit/create modals had no UI for
+excluded networks at all — only Bypass-Network-Selector.
+WG and OpenVPN modals always had both. Added matching
+selectors:
+
+- `frontend/src/components/ipsec/AddSimpleIPSecConnectionModal.vue`:
+  ExcludedNetworkSelector below BypassNetworkSelector.
+  Submit-flow posts excluded entries with
+  `?network_type=excluded`.
+- `frontend/src/components/ipsec/AddExtendedIPSecConnectionModal.vue`:
+  same pattern, plus `formData.excluded_networks` field
+  initialised in formData / resetForm.
+- `frontend/src/components/vpn/ipsec/IPSecClientEditModal.vue`:
+  was missing BOTH selectors. Added both. On open, fetches
+  current entries for both types and renders them as
+  comma-separated strings. On save, computes a per-type
+  delete/add diff against the server-side state — keeps the
+  edit flow idempotent and avoids accumulating stale rows.
+
+#### Migration
+
+None — `network_type` column has been in the schema since
+inception with default `'bypass'`. Existing rows keep their
+type; new excluded entries land with `network_type='excluded'`
+via the same endpoint.
+
+#### Compatibility
+
+iOS `.mobileconfig` behaviour is unchanged: the SplitTunneling
+field is still populated (now from excluded-typed rows), and
+`IncludeAllNetworks=true` continues to override it at OS
+level. Android `.sswan` no longer carries bypass-typed rows
+in `split-tunneling`, so Android stops mistakenly excluding
+them from the VPN. macOS, Linux, Windows profiles likewise
+get only excluded-typed rows for split-tunneling rendering.
+
+---
+
+## v0.8.1.193 (2026-05-06)
 
 ### Overlay re-routing storm: detoxify trigger, no-op skip, fix v6 pool
 

@@ -2212,8 +2212,14 @@ func (g *Gateway) buildIPSecConnectionTSOverrides(ctx context.Context, interface
 
 	var overrides []map[string]interface{}
 	for _, conn := range connections {
-		// Get bypass network strings for this connection
-		bypassNetworks, _ := g.getIPSecBypassNetworkStrings(ctx, conn.ConnectionID)
+		// Load EXCLUDED networks (network_type='excluded') for per-connection
+		// swanctl override. These shrink the child SA's local_ts to the IPv4
+		// complement so the IKE client doesn't tunnel them — equivalent to the
+		// "exclude from VPN" semantic on the client side. Bypass-type networks
+		// are server-side only and must not narrow the SA's local_ts; including
+		// them here would make the client refuse to tunnel LAN-targeted
+		// packets, breaking LAN-via-VPN access (observed 2026-05-06).
+		bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(ctx, conn.ConnectionID)
 		if len(bypassNetworks) == 0 {
 			continue
 		}

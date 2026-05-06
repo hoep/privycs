@@ -397,9 +397,18 @@
                     </div>
                   </div>
 
-                  <!-- Bypass Networks (only for overlay_clients interfaces) -->
+                  <!-- Bypass Networks (server-side: route via LAN interface) -->
                   <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
                     <BypassNetworkSelector v-model="formData.bypass_networks" />
+                  </div>
+
+                  <!-- Excluded Networks (client-side: bypass VPN entirely) -->
+                  <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-error-200 dark:border-error-700 bg-error-50 dark:bg-error-900/10">
+                    <ExcludedNetworkSelector
+                      v-model="formData.excluded_networks"
+                      label="Excluded Networks"
+                      helpText="Networks that bypass the VPN tunnel entirely. The client routes these via its local network instead of through the VPN."
+                    />
                   </div>
 
                   <!-- Error Message -->
@@ -449,6 +458,7 @@ import { apiRequest } from '@/config/api'
 import { listIPSecTemplates, TEMPLATE_TYPES, AUTH_METHODS } from '@/services/ipsecTemplatesApi'
 import { getIPSecCAs, getIPSecCertificates, addIPSecBypassNetwork } from '@/services/ipsecApi'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 
 const props = defineProps({
   open: {
@@ -510,6 +520,7 @@ const formData = ref({
   user_id: '',
   certificate_id: '',
   bypass_networks: '',
+  excluded_networks: '',
   expires_in_hours: 0,
 })
 
@@ -689,6 +700,7 @@ const resetForm = () => {
     user_id: '',
     certificate_id: '',
     bypass_networks: '',
+    excluded_networks: '',
     expires_in_hours: 0,
   }
   selectedInterface.value = null
@@ -739,20 +751,39 @@ const saveConnection = async () => {
       }
     )
 
-    // Add bypass networks after connection creation (same pattern as WireGuard)
+    const connectionId = response?.id || response?.connection_id
+
+    // Add bypass networks (server-side: route via LAN interface) after connection creation
     if (isOverlayClientInterface.value && formData.value.bypass_networks) {
       const bypassNetworks = formData.value.bypass_networks
         .split(',')
         .map(n => n.trim())
         .filter(n => n)
 
-      const connectionId = response?.id || response?.connection_id
       if (connectionId && bypassNetworks.length > 0) {
         for (const network of bypassNetworks) {
           try {
-            await addIPSecBypassNetwork(connectionId, { network })
+            await addIPSecBypassNetwork(connectionId, { network }, 'bypass')
           } catch (error) {
             console.error('Failed to add bypass network:', network, error)
+          }
+        }
+      }
+    }
+
+    // Add excluded networks (client-side: bypass VPN entirely) after connection creation
+    if (isOverlayClientInterface.value && formData.value.excluded_networks) {
+      const excludedNetworks = formData.value.excluded_networks
+        .split(',')
+        .map(n => n.trim())
+        .filter(n => n)
+
+      if (connectionId && excludedNetworks.length > 0) {
+        for (const network of excludedNetworks) {
+          try {
+            await addIPSecBypassNetwork(connectionId, { network }, 'excluded')
+          } catch (error) {
+            console.error('Failed to add excluded network:', network, error)
           }
         }
       }

@@ -4,7 +4,61 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.193 (2026-05-06) -- Current Release
+## v0.8.1.194 (2026-05-06) -- Current Release
+
+### IPSec: separate Bypass and Excluded networks
+
+Shielded IPSec clients had silent LAN-via-VPN regression: a
+`bypass network` configured on the connection was wrongly
+pushed to the phone as a "do-not-tunnel" exclude, so Android
+refused to send LAN-targeted packets through the IPSec
+tunnel. iPhone happened to work due to `IncludeAllNetworks=true`
+in the mobileconfig overriding the misbehavior. Alice-iPhone-
+Shielded (0 bypass entries) reached LAN; Alice-Android-Shielded
+(21 bypass entries) didn't.
+
+#### Two distinct concepts in one column
+
+`ipsec_bypass_networks.network_type` distinguishes two kinds:
+
+- **bypass** *(server-side)*: tunnel still carries the
+  packet, agent routes it via eth0 (LAN) instead of overlay-
+  exit-WG. For local resources or geo-dependent content
+  reached via the gateway's LAN.
+- **excluded** *(client-side)*: phone routes via its own local
+  network, never through the VPN. Equivalent to WireGuard's
+  Excluded Networks.
+
+The schema discriminator existed since inception, but four
+gateway-side paths ignored it and treated every row as both.
+A bypass-typed row reached the client as an exclude — exactly
+inverted of intent.
+
+#### Fix
+
+- `getIPSecBypassNetworkStrings` strictly filters
+  `network_type='bypass'`; new `getIPSecExcludedNetworkStrings`
+  for the symmetric query.
+- Mobile-profile handlers (iOS, macOS, Android, Linux,
+  Windows) now load EXCLUDED rows for the SplitTunneling
+  field. Bypass rows are never pushed to clients.
+- Per-connection swanctl override uses excluded networks for
+  the IKE local_ts complement.
+- IPSec connection modals (Simple, Extended, Edit) gained the
+  ExcludedNetworkSelector — was missing for IPSec, present
+  for WireGuard and OpenVPN. Edit modal also gained Bypass
+  selector (was missing both). Edit-flow does a per-type
+  diff/delete/add round-trip against server state.
+
+#### Compatibility
+
+iOS unchanged (IncludeAllNetworks override still active).
+Android stops mistakenly excluding bypass rows from the VPN.
+No DB migration needed — existing rows keep their type.
+
+---
+
+## v0.8.1.193 (2026-05-06)
 
 ### Overlay re-routing storm: detoxify trigger, no-op skip, fix v6 pool
 

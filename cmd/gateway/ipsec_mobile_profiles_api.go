@@ -385,8 +385,14 @@ func (g *Gateway) HandleDownloadIPSecIOSProfile(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// Get bypass networks for split tunneling
-	bypassNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
+	// Load EXCLUDED networks (network_type='excluded') — these are pushed to
+	// the mobile profile as the client-side split-tunneling exclude list.
+	// Bypass-type networks are server-side only and must NOT appear here:
+	// the phone would interpret them as "do not tunnel" and route them
+	// locally, breaking LAN-via-VPN access. See ipsec_overlay_client_
+	// routing_api.go:getIPSecBypassNetworkStrings for the full failure mode
+	// observed 2026-05-06.
+	bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
 
 	// Build profile parameters
 	params := buildMobileProfileParams(
@@ -462,8 +468,14 @@ func (g *Gateway) HandleDownloadIPSecAndroidProfile(w http.ResponseWriter, r *ht
 		return
 	}
 
-	// Get bypass networks for split tunneling
-	bypassNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
+	// Load EXCLUDED networks (network_type='excluded') — these are pushed to
+	// the mobile profile as the client-side split-tunneling exclude list.
+	// Bypass-type networks are server-side only and must NOT appear here:
+	// the phone would interpret them as "do not tunnel" and route them
+	// locally, breaking LAN-via-VPN access. See ipsec_overlay_client_
+	// routing_api.go:getIPSecBypassNetworkStrings for the full failure mode
+	// observed 2026-05-06.
+	bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
 
 	// Build profile parameters
 	params := buildMobileProfileParams(
@@ -590,8 +602,14 @@ func (g *Gateway) HandleDownloadIPSecLinuxProfile(w http.ResponseWriter, r *http
 		return
 	}
 
-	// Get bypass networks for split tunneling
-	bypassNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
+	// Load EXCLUDED networks (network_type='excluded') — these are pushed to
+	// the mobile profile as the client-side split-tunneling exclude list.
+	// Bypass-type networks are server-side only and must NOT appear here:
+	// the phone would interpret them as "do not tunnel" and route them
+	// locally, breaking LAN-via-VPN access. See ipsec_overlay_client_
+	// routing_api.go:getIPSecBypassNetworkStrings for the full failure mode
+	// observed 2026-05-06.
+	bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
 
 	// Build profile parameters
 	params := buildMobileProfileParams(
@@ -698,8 +716,14 @@ func (g *Gateway) HandleDownloadIPSecWindowsProfile(w http.ResponseWriter, r *ht
 		return
 	}
 
-	// Get bypass networks for split tunneling
-	bypassNetworks, _ := g.getIPSecBypassNetworkStrings(r.Context(), connectionID)
+	// Load EXCLUDED networks (network_type='excluded') — these are pushed to
+	// the mobile profile as the client-side split-tunneling exclude list.
+	// Bypass-type networks are server-side only and must NOT appear here:
+	// the phone would interpret them as "do not tunnel" and route them
+	// locally, breaking LAN-via-VPN access. See ipsec_overlay_client_
+	// routing_api.go:getIPSecBypassNetworkStrings for the full failure mode
+	// observed 2026-05-06.
+	bypassNetworks, _ := g.getIPSecExcludedNetworkStrings(r.Context(), connectionID)
 
 	// Build profile parameters - use FQDN (data.RemoteAddress) not resolved IP
 	params := buildMobileProfileParams(

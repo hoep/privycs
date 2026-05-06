@@ -118,6 +118,20 @@
                   peerHelpText="Networks reachable behind this client (for site-to-site routing)."
                 />
 
+                <!-- Bypass Networks (server-side overlay-namespace bypass) -->
+                <div class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
+                  <BypassNetworkSelector v-model="formData.bypass_networks_string" />
+                </div>
+
+                <!-- Excluded Networks (client-side: bypass VPN entirely) -->
+                <div class="p-4 rounded-lg border border-error-200 dark:border-error-700 bg-error-50 dark:bg-error-900/10">
+                  <ExcludedNetworkSelector
+                    v-model="formData.excluded_networks_string"
+                    label="Excluded Networks"
+                    helpText="Networks that bypass the VPN tunnel entirely. The client routes these via its local network instead of through the VPN."
+                  />
+                </div>
+
                 <!-- Actions -->
                 <div class="flex justify-end space-x-3 pt-4 border-t border-border">
                   <button
@@ -150,7 +164,17 @@ import { Dialog, DialogPanel, DialogTitle, TransitionRoot, TransitionChild } fro
 import { XMarkIcon, ExclamationCircleIcon } from '@heroicons/vue/24/outline'
 import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
-import { updateIPSecConnection, getIPSecCAs, getIPSecCertificates, getIPSecConnections } from '@/services/ipsecApi'
+import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
+import {
+  updateIPSecConnection,
+  getIPSecCAs,
+  getIPSecCertificates,
+  getIPSecConnections,
+  listIPSecBypassNetworks,
+  addIPSecBypassNetwork,
+  deleteIPSecBypassNetwork,
+} from '@/services/ipsecApi'
 import { useToast } from '@/composables/useToast'
 
 const props = defineProps({
@@ -174,7 +198,9 @@ const formData = ref({
   remote_id: '',
   remote_cert_id: null,
   peer_networks_string: '',
-  server_networks_string: ''
+  server_networks_string: '',
+  bypass_networks_string: '',
+  excluded_networks_string: '',
 })
 
 watch(() => props.open, async (isOpen) => {
@@ -206,8 +232,26 @@ watch(() => props.open, async (isOpen) => {
         remote_id: fullClient.remote_id || '',
         remote_cert_id: fullClient.remote_cert_id || null,
         peer_networks_string: Array.isArray(fullClient.peer_networks) ? fullClient.peer_networks.join(',') : '',
-        server_networks_string: Array.isArray(fullClient.server_networks) ? fullClient.server_networks.join(',') : ''
+        server_networks_string: Array.isArray(fullClient.server_networks) ? fullClient.server_networks.join(',') : '',
+        bypass_networks_string: '',
+        excluded_networks_string: '',
       }
+
+      // Load existing bypass + excluded networks (overlay_clients only — backend
+      // returns empty for non-overlay roles, so this is a safe always-call).
+      try {
+        const [bypassResp, excludedResp] = await Promise.all([
+          listIPSecBypassNetworks(fullClient.id, 'bypass'),
+          listIPSecBypassNetworks(fullClient.id, 'excluded'),
+        ])
+        formData.value.bypass_networks_string = (bypassResp?.networks || [])
+          .map(n => n.network).join(', ')
+        formData.value.excluded_networks_string = (excludedResp?.networks || [])
+          .map(n => n.network).join(', ')
+      } catch (e) {
+        console.warn('Failed to load bypass/excluded networks:', e)
+      }
+
       originalData.value = { ...formData.value }
 
       // Load available certificates
@@ -250,6 +294,52 @@ function handleClose() {
   emit('close')
 }
 
+// Diff-and-apply for bypass/excluded networks. Lists current entries server-side,
+// computes which strings to delete and which to add, executes the diff. We
+// don't update entries in place — the table model has no stable client-side
+// key for that, and a delete/add round-trip is idempotent enough for UI scale
+// (typically <30 entries per connection).
+async function syncIPSecNetworkType(connectionId, networkType, desiredString) {
+  const desired = (desiredString || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+
+  let currentEntries = []
+  try {
+    const resp = await listIPSecBypassNetworks(connectionId, networkType)
+    currentEntries = resp?.networks || []
+  } catch (e) {
+    console.warn(`Failed to list current ${networkType} networks:`, e)
+    return
+  }
+
+  const currentByCidr = new Map(currentEntries.map(e => [e.network, e.id]))
+  const desiredSet = new Set(desired)
+
+  // Delete entries that are no longer in the desired list
+  for (const [cidr, id] of currentByCidr.entries()) {
+    if (!desiredSet.has(cidr)) {
+      try {
+        await deleteIPSecBypassNetwork(connectionId, id)
+      } catch (e) {
+        console.error(`Failed to delete ${networkType} network ${cidr}:`, e)
+      }
+    }
+  }
+
+  // Add entries that are new
+  for (const cidr of desired) {
+    if (!currentByCidr.has(cidr)) {
+      try {
+        await addIPSecBypassNetwork(connectionId, { network: cidr }, networkType)
+      } catch (e) {
+        console.error(`Failed to add ${networkType} network ${cidr}:`, e)
+      }
+    }
+  }
+}
+
 async function handleSubmit() {
   if (!props.client) return
   saving.value = true
@@ -289,6 +379,17 @@ async function handleSubmit() {
       await updateIPSecConnection(props.client.id, payload)
       showToast(`Client "${formData.value.connection_name}" updated`, 'success')
     }
+
+    // Sync bypass + excluded networks if changed.
+    // We always reload current state and compute a delete/add diff per type.
+    // This avoids accumulating stale entries when the user edits the comma-list.
+    if (formData.value.bypass_networks_string !== orig.bypass_networks_string) {
+      await syncIPSecNetworkType(props.client.id, 'bypass', formData.value.bypass_networks_string)
+    }
+    if (formData.value.excluded_networks_string !== orig.excluded_networks_string) {
+      await syncIPSecNetworkType(props.client.id, 'excluded', formData.value.excluded_networks_string)
+    }
+
     emit('updated')
   } catch (error) {
     console.error('Failed to update IPSec client:', error)

@@ -169,8 +169,19 @@
                 </div>
 
                 <!-- Bypass Networks (only for overlay_clients interfaces) -->
+                <!-- Server-side: route via local LAN interface instead of overlay exit -->
                 <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-warning-200 dark:border-warning-700 bg-primary-50 dark:bg-primary-900/20">
                   <BypassNetworkSelector v-model="bypassNetworks" />
+                </div>
+
+                <!-- Excluded Networks (only for overlay_clients interfaces) -->
+                <!-- Client-side: traffic to these networks bypasses the VPN entirely -->
+                <div v-if="isOverlayClientInterface" class="p-4 rounded-lg border border-error-200 dark:border-error-700 bg-error-50 dark:bg-error-900/10">
+                  <ExcludedNetworkSelector
+                    v-model="excludedNetworks"
+                    label="Excluded Networks"
+                    helpText="Networks that bypass the VPN tunnel entirely. The client routes these via its local network instead of through the VPN. Use for resources that must never enter the tunnel."
+                  />
                 </div>
 
                 <!-- Error Message -->
@@ -236,6 +247,7 @@ import { useToast } from '@/composables/useToast'
 import { apiRequest } from '@/config/api'
 import { addIPSecBypassNetwork } from '@/services/ipsecApi'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
+import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
 
 const props = defineProps({
   open: {
@@ -256,6 +268,7 @@ const selectedInterface = ref(null)
 const localTsInput = ref('')
 const remoteTsInput = ref('')
 const bypassNetworks = ref('')
+const excludedNetworks = ref('')
 const expiresInHours = ref(0)
 
 const formData = reactive({
@@ -296,6 +309,7 @@ const resetForm = () => {
   localTsInput.value = ''
   remoteTsInput.value = ''
   bypassNetworks.value = ''
+  excludedNetworks.value = ''
   expiresInHours.value = 0
   selectedInterface.value = null
   errorMessage.value = ''
@@ -341,7 +355,7 @@ const submitCreate = async () => {
       }
     )
 
-    // Add bypass networks after connection creation
+    // Add bypass networks (server-side: route via LAN interface) after connection creation
     if (isOverlayClientInterface.value && bypassNetworks.value) {
       const networks = bypassNetworks.value
         .split(',')
@@ -352,9 +366,28 @@ const submitCreate = async () => {
       if (connectionId && networks.length > 0) {
         for (const network of networks) {
           try {
-            await addIPSecBypassNetwork(connectionId, { network })
+            await addIPSecBypassNetwork(connectionId, { network }, 'bypass')
           } catch (error) {
             console.error('Failed to add bypass network:', network, error)
+          }
+        }
+      }
+    }
+
+    // Add excluded networks (client-side: traffic bypasses VPN entirely) after connection creation
+    if (isOverlayClientInterface.value && excludedNetworks.value) {
+      const networks = excludedNetworks.value
+        .split(',')
+        .map(n => n.trim())
+        .filter(n => n)
+
+      const connectionId = response?.id || response?.connection_id
+      if (connectionId && networks.length > 0) {
+        for (const network of networks) {
+          try {
+            await addIPSecBypassNetwork(connectionId, { network }, 'excluded')
+          } catch (error) {
+            console.error('Failed to add excluded network:', network, error)
           }
         }
       }

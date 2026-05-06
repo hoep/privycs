@@ -639,28 +639,37 @@ func (g *Gateway) syncIPSecBypassNetworksToAgent(ctx context.Context, connection
 	go g.regenerateIPSecInterfaceConfig(ctx, interfaceID)
 }
 
-// getIPSecBypassNetworkStrings returns enabled bypass network CIDR strings for a connection.
+// getIPSecBypassNetworkStrings returns enabled bypass-type network CIDR strings
+// for a connection. Filtered to network_type='bypass' so callers (server-side
+// ip-rule installation, mobile-profile rendering) get only the rows that match
+// their semantic.
+//
+// Historical caveat: before 2026-05-06 this function returned ALL rows from
+// ipsec_bypass_networks regardless of network_type. The DB schema had carried
+// the network_type column since inception (with default 'bypass') but the
+// agent-side routing API was the only consumer that actually filtered on it.
+// All other call sites (mobile profiles, interface restart, etc.) treated
+// every row as bypass — which meant `network_type='excluded'` rows were
+// silently mis-routed: a row meant "exclude from VPN tunnel" got installed
+// server-side as "bypass overlay namespace, route via LAN" instead, and a
+// "bypass" row got pushed to the phone as "exclude from VPN" — exactly
+// inverted of intent. Symptom: Android-Shielded clients had LAN-targeted
+// pings dropped at the phone (split-tunneling exclude) instead of being
+// tunneled and bypassed at the gateway. Now strict filtering enforces that
+// each row only takes effect on its intended side.
 func (g *Gateway) getIPSecBypassNetworkStrings(ctx context.Context, connectionID int) ([]string, error) {
-	rows, err := g.dbManager.GetDB().QueryContext(ctx, `
-		SELECT network
-		FROM ipsec_bypass_networks
-		WHERE connection_id = $1 AND enabled = true
-		ORDER BY priority ASC
-	`, connectionID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
+	return g.getIPSecNetworksByType(ctx, connectionID, "bypass")
+}
 
-	var networks []string
-	for rows.Next() {
-		var network string
-		if err := rows.Scan(&network); err != nil {
-			continue
-		}
-		networks = append(networks, network)
-	}
-	return networks, nil
+// getIPSecExcludedNetworkStrings returns enabled excluded-type network CIDR
+// strings for a connection. These are the networks that should bypass the VPN
+// tunnel entirely on the client side — pushed to mobile profiles as the
+// SplitTunneling field for Android (.sswan) and the equivalent exclude list
+// for iOS/macOS (.mobileconfig). Distinct from bypass networks, which are a
+// SERVER-side concept (route via LAN interface instead of overlay namespace,
+// after decap).
+func (g *Gateway) getIPSecExcludedNetworkStrings(ctx context.Context, connectionID int) ([]string, error) {
+	return g.getIPSecNetworksByType(ctx, connectionID, "excluded")
 }
 
 // findSlash returns the index of '/' in a string, or -1 if not found.
