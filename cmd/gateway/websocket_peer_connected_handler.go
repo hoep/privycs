@@ -274,6 +274,23 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 		return
 	}
 
+	// Skip dispatch when nothing changed since the last setup. WireGuard
+	// shielded peers are the most reroute-storm-prone clients because the
+	// agent reports peer_connected on every endpoint change. With Bug A
+	// (port-only changes ignored) this is already much quieter, but real
+	// IP changes (mobile carrier handover) still trigger this path; if the
+	// geo decision picks the same exit, we still don't need a re-setup.
+	cacheKey := fmt.Sprintf("wg:%d", peerID)
+	if globalOverlayAppliedState.matchesAndApply(cacheKey, appliedRoutingDecision{
+		ExitProtocol: "wireguard",
+		ExitID:       selectedExitPeerID,
+		// WG peers don't track v4/v6 VIPs at this layer (the agent looks them
+		// up from wg show); empty strings here are fine and stable.
+	}) {
+		logger.Debug("Auto-routing skip (unchanged): peer %d -> exit %d", peerID, selectedExitPeerID)
+		return
+	}
+
 	// 6. Trigger routing setup on agent
 	logger.Info("Triggering routing setup for peer %d → exit %d", peerID, selectedExitPeerID)
 	g.triggerRoutingUpdate(ctx, peerID, selectedExitPeerID, interfaceID)

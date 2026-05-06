@@ -4,7 +4,114 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.192 (2026-05-06) -- Current Release
+## v0.8.1.193 (2026-05-06) -- Current Release
+
+### Overlay re-routing storm: detoxify trigger, no-op skip, fix v6 pool
+
+Three intertwined bugs that produced the user-visible "connected
+but no internet" symptom for shielded clients (mobile IPSec/WG)
+even after the v0.8.1.192 v4/v6-parallel fix.
+
+#### 1. WireGuard endpoint port-changes triggered re-routing
+
+`cmd/agent/infrastructure/wireguard/monitor_metrics.go:399`:
+the agent's per-peer state tracker compared the FULL endpoint
+`ip:port` string. Mobile carrier NAT rotates source ports
+constantly (every 30–90 s) without changing the endpoint IP.
+Each port change fired a `peer_connected` event to the gateway,
+which re-ran auto-routing, which re-issued
+`setup_overlay_client_routing` to the agent — even though the
+geo-decision picked the same exit. Each setup call did
+`flush + replace` of the per-client routing table; during the
+2–10 s rebuild window active TCP sessions saw drops.
+
+Fix: compare endpoint IP only. Auto-routing keys off
+`ConnectedIP`, not port; port changes are routing-irrelevant
+NAT noise and must not be amplified.
+
+#### 2. Gateway re-issued setup commands when nothing had changed
+
+`cmd/gateway/overlay_routing_state_cache.go` (new): in-memory
+cache `globalOverlayAppliedState` keyed by client identity
+(`wg:<peer_id>`, `ipsec:<connection_id>`, `ovpn:<client_id>`).
+Tracks the last-dispatched `(ExitProtocol, ExitID, VIPv4, VIPv6)`
+tuple per client. Before sending a setup command, the auto-
+routing handlers check the cache; if the proposed decision
+matches the previous one, the command is skipped entirely.
+
+Cache is invalidated on disconnect events
+(`ipsec_client_disconnected` after grace-period teardown,
+`peer_disconnected`) so the next reconnect always runs a fresh
+setup against a known-empty agent state.
+
+Wired into:
+
+- `websocket_peer_connected_handler.go` (WireGuard auto-routing)
+- `websocket_ipsec_client_connected_handler.go` (all three
+  IPSec setup paths: WG-exit, IPSec-exit, OpenVPN-exit)
+- `websocket_openvpn_client_connected_handler.go`
+  (OpenVPN cross-protocol routing)
+
+Lifetime: process-local. Gateway restart resets the cache,
+so the first connect after restart always re-applies — correct
+because agent state may have changed during downtime.
+
+#### 3. IPSec v6 pool used auto-derivation instead of DB column
+
+`cmd/gateway/ipsec_interfaces_api.go` and
+`cmd/gateway/unified_vpn_interface_handlers.go`: four code
+paths that send the swanctl pool config to the agent always
+called `generateIPv6PoolFromIPv4(*existing.VirtualIPPool)` and
+ignored `existing.VirtualIPPoolIPv6`. The function hex-encodes
+the v4 octets — `10.100.126.0/24` becomes `fd0a:647e::/112`.
+That output happens to overlap with OpenVPN's historical pool
+range, so:
+
+- Operator configures `virtual_ip_pool_ipv6 = fd63:43:45::/64`
+  in the DB (the documented IPSec range).
+- Gateway sends `pool_addrs_ipv6 = fd0a:647e:0000::/112`
+  (auto-derived) to the agent on start/restart/autostart.
+- Agent writes that to `swanctl.conf`.
+- strongSwan hands the client `fd0a:647e::1`, NOT a
+  `fd63:43:45::*` address.
+- Source-based routing rules and ip6tables MASQ entries that
+  were configured for `fd63:43:45::/64` never match — IPv6
+  goes through the wrong NAT path or leaks.
+
+Fix: prefer `existing.VirtualIPPoolIPv6` when non-empty in
+all four paths (assign, restart, autostart, unified handler).
+Auto-derivation stays as the fallback for legacy interfaces
+that never had the column set.
+
+#### Why these were latent until 2026-05-06
+
+Bug 1 has been there since the agent's WG monitor was written;
+mobile carrier port rotation happened to spike during heavy
+testing of Alice-Android-Shielded.
+Bug 2 became visible because Bug 1 was firing constantly.
+Bug 3 was masked because routing happened to work as long as
+the auto-derived range and source-rules-for-derived-range stayed
+in sync — until the operator started configuring
+`virtual_ip_pool_ipv6` explicitly.
+
+#### Combined effect
+
+- WireGuard reroute storm: 6–9 events/min → ~0/min in steady
+  state.
+- IPSec auto-routing: was firing on every reconnect even when
+  the chosen exit was identical → now no-ops in that case.
+- IPSec dual-stack: v4 and v6 VIPs come from the same
+  configured pool; source rules and NAT entries match the
+  documented configuration; no more `fd0a:647e`-vs-`fd63:43:45`
+  mismatch.
+
+The `OVERLAY-INVARIANT-DRIFT` tripwire from v0.8.1.192 stays in
+place and continues to log if v4 and v6 defaults in any overlay
+table ever diverge.
+
+---
+
+## v0.8.1.192 (2026-05-06)
 
 ### Health monitor: decouple agent-disconnect from worker queue
 

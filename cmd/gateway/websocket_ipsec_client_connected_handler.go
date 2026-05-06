@@ -450,6 +450,9 @@ func (g *Gateway) handleIPSecClientDisconnected(agent *AgentConnection, msg Gate
 				"args":    removeArgs,
 			}
 			g.sendOverlayRoutingCommand(capturedAgentID, cmd)
+			// Invalidate the no-op skip cache so the next ipsec_client_connected
+			// runs a full setup against a known-empty agent state.
+			globalOverlayAppliedState.invalidate(fmt.Sprintf("ipsec:%d", capturedConnID))
 			logger.Info("Sent remove_ipsec_overlay_client_routing for connection %d (vip=%s) after grace period", capturedConnID, capturedVIP)
 		}),
 	}
@@ -551,6 +554,22 @@ func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID
 		return
 	}
 
+	// Skip dispatch when nothing changed since the last setup. Prevents
+	// teardown+rebuild churn that interrupts active TCP sessions for 2-10 s
+	// while the routing table is half-built. See overlay_routing_state_cache.go
+	// for the full failure mode.
+	cacheKey := fmt.Sprintf("ipsec:%d", connectionID)
+	proposed := appliedRoutingDecision{
+		ExitProtocol: "wireguard",
+		ExitID:       exitPeerID,
+		VIPv4:        clientVirtualIP,
+		VIPv6:        clientVirtualIPv6,
+	}
+	if globalOverlayAppliedState.matchesAndApply(cacheKey, proposed) {
+		logger.Debug("IPSec auto-routing skip (unchanged): connection %d -> WG peer %d (%s)", connectionID, exitPeerID, peerName)
+		return
+	}
+
 	logger.Info("IPSec auto-routing: connection %d (vip=%s) -> WG peer %d (%s) via %s, veth_gw=%s",
 		connectionID, clientVirtualIP, exitPeerID, peerName, networkNamespace.String, vethGatewayIP)
 
@@ -600,6 +619,18 @@ func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID str
 
 	if !networkNamespace.Valid || networkNamespace.String == "" {
 		logger.Error("IPSec exit %d (%s) has no namespace", exitID, exitName)
+		return
+	}
+
+	// Skip dispatch when nothing changed since the last setup.
+	cacheKeyIPSec := fmt.Sprintf("ipsec:%d", connectionID)
+	if globalOverlayAppliedState.matchesAndApply(cacheKeyIPSec, appliedRoutingDecision{
+		ExitProtocol: "ipsec",
+		ExitID:       exitID,
+		VIPv4:        clientVirtualIP,
+		VIPv6:        clientVirtualIPv6,
+	}) {
+		logger.Debug("IPSec auto-routing skip (unchanged): connection %d -> IPSec exit %d (%s)", connectionID, exitID, exitName)
 		return
 	}
 
@@ -658,6 +689,18 @@ func (g *Gateway) setupIPSecRoutingViaOpenVPNExit(ctx context.Context, agentID s
 
 	if vethGatewayIP == "" {
 		logger.Error("Cannot calculate veth gateway IP for OpenVPN exit %d (subnet=%s)", exitID, vethSubnet.String)
+		return
+	}
+
+	// Skip dispatch when nothing changed since the last setup.
+	cacheKeyOvpn := fmt.Sprintf("ipsec:%d", connectionID)
+	if globalOverlayAppliedState.matchesAndApply(cacheKeyOvpn, appliedRoutingDecision{
+		ExitProtocol: "openvpn",
+		ExitID:       exitID,
+		VIPv4:        clientVirtualIP,
+		VIPv6:        clientVirtualIPv6,
+	}) {
+		logger.Debug("IPSec auto-routing skip (unchanged): connection %d -> OVPN exit %d (%s)", connectionID, exitID, exitName)
 		return
 	}
 

@@ -545,11 +545,15 @@ func (g *Gateway) HandleStartUnifiedInterface(w http.ResponseWriter, r *http.Req
 			"create_config":  true, // Signal agent to create config if missing
 		}
 
-		// Add virtual IP pool if set (dual-stack: IPv4 + auto-generated IPv6 ULA)
+		// Add virtual IP pool if set (dual-stack: prefer DB-configured v6 pool,
+		// fall back to v4-derived only when the column is empty — see
+		// ipsec_interfaces_api.go for the full rationale).
 		if ipsecIface.VirtualIPPool != nil && *ipsecIface.VirtualIPPool != "" {
 			configData["pool_name"] = ipsecIface.InterfaceName + "-pool"
 			configData["pool_addrs"] = *ipsecIface.VirtualIPPool
-			if ipv6Pool := generateIPv6PoolFromIPv4(*ipsecIface.VirtualIPPool); ipv6Pool != "" {
+			if ipsecIface.VirtualIPPoolIPv6 != nil && *ipsecIface.VirtualIPPoolIPv6 != "" {
+				configData["pool_addrs_ipv6"] = *ipsecIface.VirtualIPPoolIPv6
+			} else if ipv6Pool := generateIPv6PoolFromIPv4(*ipsecIface.VirtualIPPool); ipv6Pool != "" {
 				configData["pool_addrs_ipv6"] = ipv6Pool
 			}
 		}

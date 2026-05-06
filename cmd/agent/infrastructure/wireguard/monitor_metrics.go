@@ -395,14 +395,23 @@ func (m *WireGuardMonitor) detectPeerConnections(interfaceName string, stats *In
 			m.sendPeerDisconnectedEvent(interfaceName, peerPublicKey, prevState)
 			m.mu.Lock()
 		} else if isConnected && existed {
-			// Check if endpoint changed (IP or port - indicates reconnect)
-			endpointChanged := prevState.Endpoint != peerStats.Endpoint
+			// Check if endpoint IP changed. We deliberately ignore port changes:
+			// mobile carrier NAT rotates source ports constantly (every few seconds
+			// on some networks) without any change in routing-relevant state. The
+			// auto-routing logic in the gateway keys off endpoint IP for geo-IP
+			// selection; port doesn't matter. Treating port changes as "endpoint
+			// change" caused a reroute storm (peer_connected fired every 30 s),
+			// each reroute teardown+rebuilt the per-client routing table, and
+			// active TCP sessions saw 2–10 s outages while the table was half-
+			// built. Observed 2026-05-06: Android-Shielded peer flapped between
+			// ports 22826/22827/22828 every 30–90 s, "kein Internet" symptom.
+			endpointChanged := prevState.EndpointIP != peerStats.ConnectedIP
 
 			if endpointChanged {
-				logger.Info("Peer reconnected with new endpoint: interface=%s, old=%s, new=%s",
-					interfaceName, prevState.Endpoint, peerStats.Endpoint)
+				logger.Info("Peer reconnected with new endpoint IP: interface=%s, old=%s, new=%s",
+					interfaceName, prevState.EndpointIP, peerStats.ConnectedIP)
 
-				// Endpoint changed → resend peer_connected event for auto-routing update
+				// Endpoint IP changed → resend peer_connected event for auto-routing update
 				m.mu.Unlock()
 				m.sendPeerConnectedEvent(interfaceName, peerPublicKey, peerStats)
 				m.mu.Lock()

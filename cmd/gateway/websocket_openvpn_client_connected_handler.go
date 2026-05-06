@@ -174,6 +174,20 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	logger.Info("Selected exit for OpenVPN client %d: %s (%s, %s)",
 		clientID, exit.ExitName, exit.Protocol, exit.SelectionReason)
 
+	// Skip dispatch when nothing changed since the last setup. OpenVPN
+	// clients see the same reroute-storm pattern as WG/IPSec when the
+	// auto-routing fires repeatedly with the same exit decision.
+	cacheKey := fmt.Sprintf("ovpn:%d", clientID)
+	if globalOverlayAppliedState.matchesAndApply(cacheKey, appliedRoutingDecision{
+		ExitProtocol: string(exit.Protocol),
+		ExitID:       exit.ExitID,
+		VIPv4:        virtualAddress,
+		// OpenVPN v6 VIP not currently tracked here; safe default empty.
+	}) {
+		logger.Debug("OpenVPN auto-routing skip (unchanged): client %d -> exit %s", clientID, exit.ExitName)
+		return
+	}
+
 	// 7. Update routing rule in database
 	err = routingEngine.UpdateRoutingRule(
 		ctx,

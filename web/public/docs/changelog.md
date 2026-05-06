@@ -4,7 +4,62 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.192 (2026-05-06) -- Current Release
+## v0.8.1.193 (2026-05-06) -- Current Release
+
+### Overlay re-routing storm: detoxify trigger, no-op skip, fix v6 pool
+
+Three intertwined bugs that produced the "connected but no
+internet" symptom for shielded clients (mobile IPSec/WG) even
+after the v0.8.1.192 v4/v6-parallel fix.
+
+#### 1. WireGuard endpoint port-changes triggered re-routing
+
+The agent compared the full `ip:port` string when detecting
+endpoint changes. Mobile carrier NAT rotates source ports
+every 30–90 s without changing the endpoint IP. Each port
+change fired `peer_connected`, the gateway re-ran auto-routing,
+the agent re-issued `setup_overlay_client_routing` (flush +
+replace of the per-client routing table), and active TCP
+sessions saw 2–10 s drops while the table was half-built.
+
+Fix: compare endpoint IP only. Port changes are routing-
+irrelevant NAT noise.
+
+#### 2. Gateway re-issued setup commands when nothing changed
+
+Added `globalOverlayAppliedState` cache that tracks the last-
+dispatched `(ExitProtocol, ExitID, VIPv4, VIPv6)` tuple per
+client. Before sending a setup command, auto-routing handlers
+check the cache; if the proposed decision matches, the command
+is skipped. Cache is invalidated on disconnect so reconnects
+always run fresh setup. Wired into WG, IPSec (all three exit
+types), and OpenVPN paths.
+
+#### 3. IPSec v6 pool used auto-derivation instead of DB column
+
+Four code paths that send the swanctl pool config always
+auto-derived v6 from v4 (`10.100.126.0/24` →
+`fd0a:647e:0000::/112`) and ignored `virtual_ip_pool_ipv6` in
+the DB. strongSwan handed clients addresses from the derived
+range while source-based routing rules and ip6tables MASQ
+entries were configured for the documented range — IPv6 went
+through the wrong NAT path or leaked.
+
+Fix: prefer the DB-configured v6 pool when non-empty in all
+four paths. Auto-derivation stays as the fallback for legacy
+interfaces.
+
+#### Combined effect
+
+- WireGuard reroute storm: 6–9 events/min → ~0/min steady state
+- IPSec auto-routing on reconnect: no-ops when exit unchanged
+- IPSec dual-stack: v4 and v6 VIPs come from the same
+  configured pool; source rules and NAT entries match the
+  documented configuration
+
+---
+
+## v0.8.1.192 (2026-05-06)
 
 ### Health monitor: decouple agent-disconnect from worker queue
 

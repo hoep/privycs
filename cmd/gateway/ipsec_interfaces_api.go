@@ -599,8 +599,21 @@ func (g *Gateway) HandleStartIPSecInterface(w http.ResponseWriter, r *http.Reque
 	if existing.VirtualIPPool != nil {
 		startData["pool_name"] = existing.InterfaceName + "-pool"
 		startData["pool_addrs"] = *existing.VirtualIPPool
-		// Auto-generate IPv6 ULA pool for dual-stack VIP assignment
-		if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+		// Use the DB-configured IPv6 pool when present; only fall back to
+		// auto-derivation when the column is empty. Previously this path
+		// ALWAYS auto-generated from v4, ignoring the configured value —
+		// strongSwan ended up handing out v6 addresses from a different
+		// subnet than the one the operator had set, with no warning.
+		// Observed 2026-05-06: ipsec_interfaces.virtual_ip_pool_ipv6 =
+		// fd63:43:45::/64, but swanctl had ipsShield1-pool-v6 addrs =
+		// fd0a:647e::/112 (auto-derived from 10.100.126.0/24). Routing
+		// worked because xfrm policy keyed on whatever VIP strongSwan
+		// actually assigned, but no source rule existed for fd63:43:45,
+		// breaking IPv6 connectivity for clients that the operator
+		// expected on that pool.
+		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
+			startData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
+		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			startData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}
@@ -876,7 +889,11 @@ func (g *Gateway) HandleRestartIPSecInterface(w http.ResponseWriter, r *http.Req
 	if existing.VirtualIPPool != nil {
 		restartData["pool_name"] = existing.InterfaceName + "-pool"
 		restartData["pool_addrs"] = *existing.VirtualIPPool
-		if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+		// Prefer DB-configured IPv6 pool (see start path in this file for the
+		// detailed why; symmetrically applied here so restarts don't undo it).
+		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
+			restartData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
+		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			restartData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}
@@ -2335,7 +2352,11 @@ func (g *Gateway) regenerateIPSecInterfaceConfig(ctx context.Context, interfaceI
 	if existing.VirtualIPPool != nil {
 		startData["pool_name"] = existing.InterfaceName + "-pool"
 		startData["pool_addrs"] = *existing.VirtualIPPool
-		if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
+		// Prefer DB-configured IPv6 pool (see other start path for full
+		// rationale; this third copy exists for the autostart code path).
+		if existing.VirtualIPPoolIPv6 != nil && *existing.VirtualIPPoolIPv6 != "" {
+			startData["pool_addrs_ipv6"] = *existing.VirtualIPPoolIPv6
+		} else if ipv6Pool := generateIPv6PoolFromIPv4(*existing.VirtualIPPool); ipv6Pool != "" {
 			startData["pool_addrs_ipv6"] = ipv6Pool
 		}
 	}

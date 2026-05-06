@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
@@ -73,6 +74,9 @@ func (g *Gateway) processDisconnect(agentID, interfaceName, peerPublicKey, lastE
 	}
 
 	logger.Debug("Peer %d (%s) disconnected from interface %s", peerID, peerName, interfaceName)
+
+	// Invalidate the no-op skip cache so the next peer_connected runs full setup.
+	globalOverlayAppliedState.invalidate(fmt.Sprintf("wg:%d", peerID))
 
 	// 2. Clear latency and update timestamp in database
 	_, err = db.ExecContext(ctx, `
