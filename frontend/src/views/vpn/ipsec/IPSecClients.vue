@@ -467,9 +467,10 @@
                   <td class="px-6 py-4 whitespace-nowrap">
                     <div class="flex flex-col gap-1">
                       <div class="flex items-center gap-1.5">
-                        <span :class="getStatusBadge(conn.is_connected)" class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset w-fit">
-                          {{ conn.is_connected ? 'Connected' : 'Disconnected' }}
-                        </span>
+                        <ActivityStateBadge
+                          :is-connected="conn.is_connected"
+                          :last-byte-delta-at="conn.last_byte_delta_at"
+                        />
                         <span
                           v-if="conn.mtu_warning"
                           :title="`MTU ${conn.mtu_warning.interface_mtu} > recommended ${conn.mtu_warning.recommended_mtu}`"
@@ -1052,6 +1053,7 @@ import PeerAvatar from '@/components/peers/PeerAvatar.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import PeerRoutingConfig from '@/components/overlay/PeerRoutingConfig.vue'
 import GeolocationTooltip from '@/components/ui/GeolocationTooltip.vue'
+import ActivityStateBadge from '@/components/ui/ActivityStateBadge.vue'
 import { useGeolocation } from '@/composables/useGeolocation'
 import unifiedVpnApi from '@/services/unifiedVpnApi'
 import AddSimpleIPSecConnectionModal from '@/components/ipsec/AddSimpleIPSecConnectionModal.vue'

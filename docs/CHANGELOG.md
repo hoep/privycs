@@ -4,7 +4,97 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.194 (2026-05-06) -- Current Release
+## v0.8.1.195 (2026-05-06) -- Current Release
+
+### Activity-state tracking for VPN connections (idle/stale/phantom detection)
+
+The `is_connected` boolean was unable to distinguish a healthy
+client doing real work from a phantom — a backgrounded VPN app
+on the phone still sending UDP keepalives, or a status-sync
+glitch that left a long-gone client marked as still-connected.
+Both looked identical in the UI: green "Connected" with no
+hint that no actual user-traffic was flowing.
+
+Concrete observation 2026-05-06: Alice-Android-Shielded was
+listed as connected via OpenVPN AND IPSec simultaneously.
+Server-side investigation showed OpenVPN was a phantom (byte
+counters frozen, OpenVPN-server registry didn't have the
+client at all anymore — DB just hadn't synced). User had no
+way to see this from the UI.
+
+#### Mechanism
+
+DB triggers on the three connection-tracking tables update a
+new `last_byte_delta_at` timestamp whenever the actual byte
+counters grow. Flat counters → timestamp doesn't move →
+frontend computes `stale` after 10 minutes regardless of
+what `is_connected` says. Real traffic → timestamp advances
+→ frontend shows `active` (< 60 s) or `idle` (< 10 min).
+
+DB triggers fire only on byte-counter growth (strict `>`),
+so a status-sync that re-writes identical values does NOT
+move the timestamp. Counter resets on agent reconnect (NEW
+< OLD) also don't move it — the next genuine growth will.
+
+Four states rendered by the new `ActivityStateBadge`:
+
+- **active** (green): byte delta in the last 60 seconds
+- **idle** (yellow): byte delta in the last 10 minutes
+- **stale** (orange): connected per status-sync, but no
+  byte delta for ≥10 minutes — likely phantom
+- **disconnected** (gray): is_connected = false
+
+Tooltip shows formatted age ("Active — last data 2m ago",
+"Stale — last data 47m ago. Tunnel may be a phantom (app
+keepalives only).") so operators can immediately read the
+situation without diving into byte counters.
+
+#### Files
+
+- `migrations/131_idle_connection_tracking.sql` (new):
+  adds `last_byte_delta_at timestamptz` to wireguard_peers,
+  openvpn_clients, ipsec_connections. Three BEFORE UPDATE
+  triggers fire only when byte sums grow. Initial values
+  set to NOW() for already-connected entries so the
+  migration doesn't immediately mark everyone as stale.
+- `cmd/gateway/ipsec_types.go`,
+  `cmd/gateway/openvpn_repository_types.go`,
+  `cmd/gateway/wireguard_upsert_operations.go`: add
+  `LastByteDeltaAt *time.Time` to the response structs.
+- `cmd/gateway/ipsec_connections_api.go`:
+  `getIPSecConnections` SELECT and IPSecConnectionResponse
+  mapper now carry the column. The two other protocols are
+  exposed in their JSON schema (`omitempty` field present),
+  full SELECT-query wiring follows in v0.8.1.196.
+- `frontend/src/components/ui/ActivityStateBadge.vue` (new):
+  reusable 4-state badge with theme-token coloring and
+  age-aware tooltip.
+- `frontend/src/views/vpn/ipsec/IPSecClients.vue`: replaces
+  the boolean Connected/Disconnected pill with the new
+  badge in the connection-list table.
+
+#### Migration impact
+
+`131_idle_connection_tracking.sql` adds nullable columns,
+indexes none, drops nothing. Triggers do a single arithmetic
+comparison per UPDATE — sub-microsecond overhead. Safe to
+roll back by dropping the triggers and the column; no data
+is destroyed.
+
+#### Follow-ups (v0.8.1.196 candidates)
+
+- Wire the same badge into OpenVPN clients list and
+  WireGuard peers list (currently only IPSec).
+- Background worker that auto-flips `is_connected = false`
+  for entries where `last_byte_delta_at` is older than
+  (configurable) 30 minutes — covers the case where the
+  agent itself is gone and never sends another status-sync.
+- Configurable thresholds (per-protocol): currently hard-
+  coded 60 s / 600 s in the frontend.
+
+---
+
+## v0.8.1.194 (2026-05-06)
 
 ### IPSec: separate Bypass and Excluded networks (LAN-via-VPN regression fix)
 

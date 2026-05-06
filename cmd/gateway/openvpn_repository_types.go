@@ -239,8 +239,13 @@ type OVPNClientConnection struct {
 	BytesSent          int64      `json:"bytes_sent"`
 	IsConnected        bool       `json:"is_connected"`
 	LastRef            *time.Time `json:"last_ref,omitempty"`
-	OpenVPNClientID    *int       `json:"openvpn_client_id,omitempty"`
-	OpenVPNPeerID      *int       `json:"openvpn_peer_id,omitempty"`
+	// LastByteDeltaAt is updated by a DB trigger when bytes_received or
+	// bytes_sent grow. UI uses it to render activity-state (active/idle/
+	// stale/disconnected) — distinguishes phantom connections (status-sync
+	// keepalives only) from healthy active sessions.
+	LastByteDeltaAt *time.Time `json:"last_byte_delta_at,omitempty"`
+	OpenVPNClientID *int       `json:"openvpn_client_id,omitempty"`
+	OpenVPNPeerID   *int       `json:"openvpn_peer_id,omitempty"`
 }
 
 // OVPNClientMetadata contains timestamps and joined fields

@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.194 (2026-05-06) -- Current Release
+## v0.8.1.195 (2026-05-06) -- Current Release
+
+### Activity-state tracking for VPN connections
+
+The `is_connected` boolean couldn't distinguish a healthy
+client doing real work from a phantom (backgrounded VPN app
+sending only keepalives, or status-sync glitch leaving a
+gone client marked as connected). Both looked identical in
+the UI: green "Connected".
+
+Now: DB triggers update `last_byte_delta_at` only when actual
+byte counters grow. Frontend renders four states:
+
+- **active** (green): bytes flowed in the last 60 seconds
+- **idle** (yellow): bytes flowed in the last 10 minutes
+- **stale** (orange): connected per status-sync, but no
+  byte delta for ≥10 min — likely phantom
+- **disconnected** (gray)
+
+Reusable `ActivityStateBadge` with age-aware tooltip
+("Active — last data 2m ago", "Stale — likely phantom").
+Currently wired into the IPSec connections list; OpenVPN
+and WireGuard list integration follows in v0.8.1.196.
+
+#### Migration
+
+`131_idle_connection_tracking.sql` adds nullable column +
+three triggers covering all three protocols. Counter resets
+on agent reconnect don't move the timestamp. Safe rollback.
+
+---
+
+## v0.8.1.194 (2026-05-06)
 
 ### IPSec: separate Bypass and Excluded networks
 

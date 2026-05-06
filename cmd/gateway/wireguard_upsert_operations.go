@@ -29,18 +29,24 @@ type WireGuardInterface struct {
 
 // WireGuardPeer represents a WireGuard peer configuration
 type WireGuardPeer struct {
-	ID                  int       `json:"id"`
-	InterfaceID         int       `json:"interface_id"`
-	PublicKey           string    `json:"public_key"`
-	PeerName            string    `json:"peer_name"`
-	PresharedKey        string    `json:"preshared_key,omitempty"`
-	Endpoint            string    `json:"endpoint"`
-	AllowedIPs          string    `json:"allowed_ips"`
-	PersistentKeepalive int       `json:"persistent_keepalive"`
-	PeerType            string    `json:"peer_type"`
-	IsConnected         bool      `json:"is_connected"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ID                  int    `json:"id"`
+	InterfaceID         int    `json:"interface_id"`
+	PublicKey           string `json:"public_key"`
+	PeerName            string `json:"peer_name"`
+	PresharedKey        string `json:"preshared_key,omitempty"`
+	Endpoint            string `json:"endpoint"`
+	AllowedIPs          string `json:"allowed_ips"`
+	PersistentKeepalive int    `json:"persistent_keepalive"`
+	PeerType            string `json:"peer_type"`
+	IsConnected         bool   `json:"is_connected"`
+	// LastByteDeltaAt is updated by a DB trigger when rx_bytes or tx_bytes
+	// grow. UI uses it to render activity-state (active/idle/stale/
+	// disconnected). See migrations/131_idle_connection_tracking.sql for
+	// the failure mode this addresses (phantom connections still showing
+	// as "connected" after the actual data flow stops).
+	LastByteDeltaAt *time.Time `json:"last_byte_delta_at,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 // UpsertWireGuardInterface creates or updates a WireGuard interface

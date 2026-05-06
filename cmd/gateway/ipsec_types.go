@@ -163,17 +163,22 @@ type IPSecConnection struct {
 	ServerNetworks []string   `json:"server_networks,omitempty" db:"server_networks"`
 	IsConnected    bool       `json:"is_connected" db:"is_connected"`
 	ConnectedSince *time.Time `json:"connected_since,omitempty" db:"connected_since"`
-	BytesIn        int64      `json:"bytes_in" db:"bytes_in"`
-	BytesOut       int64      `json:"bytes_out" db:"bytes_out"`
-	PacketsIn      int64      `json:"packets_in" db:"packets_in"`
-	PacketsOut     int64      `json:"packets_out" db:"packets_out"`
-	IKESAState     *string    `json:"ike_sa_state,omitempty" db:"ike_sa_state"`
-	ChildSAState   *string    `json:"child_sa_state,omitempty" db:"child_sa_state"`
-	RekeyTime      *time.Time `json:"rekey_time,omitempty" db:"rekey_time"`
-	UserID         *string    `json:"user_id,omitempty" db:"user_id"`
-	DeviceType     string     `json:"device_type" db:"device_type"`
-	CreatedAt      time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at"`
+	// LastByteDeltaAt is updated by a DB trigger whenever bytes_in or bytes_out
+	// actually grow. Frontend uses it to compute activity_state (active/idle/
+	// stale/disconnected) — the boolean IsConnected can no longer distinguish
+	// a healthy active client from a phantom that only sends keepalives.
+	LastByteDeltaAt *time.Time `json:"last_byte_delta_at,omitempty" db:"last_byte_delta_at"`
+	BytesIn         int64      `json:"bytes_in" db:"bytes_in"`
+	BytesOut        int64      `json:"bytes_out" db:"bytes_out"`
+	PacketsIn       int64      `json:"packets_in" db:"packets_in"`
+	PacketsOut      int64      `json:"packets_out" db:"packets_out"`
+	IKESAState      *string    `json:"ike_sa_state,omitempty" db:"ike_sa_state"`
+	ChildSAState    *string    `json:"child_sa_state,omitempty" db:"child_sa_state"`
+	RekeyTime       *time.Time `json:"rekey_time,omitempty" db:"rekey_time"`
+	UserID          *string    `json:"user_id,omitempty" db:"user_id"`
+	DeviceType      string     `json:"device_type" db:"device_type"`
+	CreatedAt       time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at" db:"updated_at"`
 
 	// Computed fields
 	InterfaceName string  `json:"interface_name,omitempty" db:"interface_name"`
@@ -536,29 +541,30 @@ type IPSecInterfaceResponse struct {
 
 // IPSecConnectionResponse is the API response for an IPSec connection
 type IPSecConnectionResponse struct {
-	ID             int         `json:"id"`
-	InterfaceID    int         `json:"interface_id"`
-	InterfaceName  string      `json:"interface_name,omitempty"`
-	ConnectionName string      `json:"connection_name"`
-	RemoteID       *string     `json:"remote_id,omitempty"`
-	RemoteAddress  *string     `json:"remote_address,omitempty"`
-	LocalTS        []string    `json:"local_ts,omitempty"`
-	RemoteTS       []string    `json:"remote_ts,omitempty"`
-	PeerNetworks   []string    `json:"peer_networks,omitempty"`
-	ServerNetworks []string    `json:"server_networks,omitempty"`
-	IsConnected    bool        `json:"is_connected"`
-	ConnectedSince *time.Time  `json:"connected_since,omitempty"`
-	BytesIn        int64       `json:"bytes_in"`
-	BytesOut       int64       `json:"bytes_out"`
-	IKESAState     *string     `json:"ike_sa_state,omitempty"`
-	ChildSAState   *string     `json:"child_sa_state,omitempty"`
-	UserID         *string     `json:"user_id,omitempty"`
-	DeviceType     string      `json:"device_type"`
-	VirtualIP      *string     `json:"virtual_ip,omitempty"`
-	InterfaceRole  string      `json:"interface_role,omitempty"`
-	MtuWarning     interface{} `json:"mtu_warning"`
-	CreatedAt      time.Time   `json:"created_at"`
-	UpdatedAt      time.Time   `json:"updated_at"`
+	ID              int         `json:"id"`
+	InterfaceID     int         `json:"interface_id"`
+	InterfaceName   string      `json:"interface_name,omitempty"`
+	ConnectionName  string      `json:"connection_name"`
+	RemoteID        *string     `json:"remote_id,omitempty"`
+	RemoteAddress   *string     `json:"remote_address,omitempty"`
+	LocalTS         []string    `json:"local_ts,omitempty"`
+	RemoteTS        []string    `json:"remote_ts,omitempty"`
+	PeerNetworks    []string    `json:"peer_networks,omitempty"`
+	ServerNetworks  []string    `json:"server_networks,omitempty"`
+	IsConnected     bool        `json:"is_connected"`
+	ConnectedSince  *time.Time  `json:"connected_since,omitempty"`
+	LastByteDeltaAt *time.Time  `json:"last_byte_delta_at,omitempty"`
+	BytesIn         int64       `json:"bytes_in"`
+	BytesOut        int64       `json:"bytes_out"`
+	IKESAState      *string     `json:"ike_sa_state,omitempty"`
+	ChildSAState    *string     `json:"child_sa_state,omitempty"`
+	UserID          *string     `json:"user_id,omitempty"`
+	DeviceType      string      `json:"device_type"`
+	VirtualIP       *string     `json:"virtual_ip,omitempty"`
+	InterfaceRole   string      `json:"interface_role,omitempty"`
+	MtuWarning      interface{} `json:"mtu_warning"`
+	CreatedAt       time.Time   `json:"created_at"`
+	UpdatedAt       time.Time   `json:"updated_at"`
 }
 
 // IPSecOverlayProviderResponse is the API response for an overlay provider
