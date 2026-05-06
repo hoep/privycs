@@ -134,32 +134,39 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 		logger.Warning("Failed to setup VIP subnet MASQUERADE: %v", err)
 	}
 
-	// Step 6: IPv6 routing rules (dual-stack VIP support).
-	// When strongSwan assigns both IPv4 and IPv6 VIPs, we need IPv6 policy routing
-	// rules alongside IPv4. This prevents IPv6 traffic from leaking to the ISP.
+	// Step 6: IPv6 default route + namespace MASQUERADE — UNCONDITIONAL.
+	// The v4 and v6 default routes in this table MUST point to the same exit
+	// at all times. If we only update v4 here (because the gateway didn't
+	// pass a v6 VIP), a stale v6-default from a previous re-route survives
+	// and v4/v6 traffic leaves through different namespaces — the client
+	// sees asymmetric public IPs and apps that pin v4↔v6 (Cloudflare bot
+	// fight, banking, captcha) break. Observed 2026-05-06 with Alice-
+	// Android-Shielded: v4 → MV-101, v6 → MV-102 → "no internet".
+	// Match the WG/OpenVPN setup pattern (websocket_agent_overlay_client_
+	// routing.go:139) which already does this unconditionally.
+	if err := w.setupClientRoutingTableIPv6(tableNum, vethGatewayIP, exitIDInt); err != nil {
+		logger.Warning("Failed to setup IPv6 routing table %d: %v (non-fatal)", tableNum, err)
+	}
+	if err := w.ensureNATMasqueradeIPv6(exitIDInt, fullNamespace); err != nil {
+		logger.Warning("Failed to setup IPv6 NAT MASQUERADE: %v", err)
+	}
+
+	// Step 6b: VIP-specific IPv6 plumbing — only when strongSwan actually
+	// assigned a v6 VIP to this client. Without a VIP, source-based rule
+	// and VIP-subnet MASQ have nothing to bind to.
 	if clientVirtualIPv6 != "" {
-		logger.Info("Setting up IPv6 overlay routing for VIP %s (table %d)", clientVirtualIPv6, tableNum)
-
-		// Step 6a: IPv6 routing table (same table number, dual-stack)
-		if err := w.setupClientRoutingTableIPv6(tableNum, vethGatewayIP, exitIDInt); err != nil {
-			logger.Warning("Failed to setup IPv6 routing table: %v", err)
-		}
-
-		// Step 6b: IPv6 ip rules (ip6tables MARK + ip -6 rule)
+		logger.Info("Setting up IPv6 source rule + VIP MASQ for VIP %s (table %d)", clientVirtualIPv6, tableNum)
 		if err := w.addClientRoutingRuleIPv6(clientVirtualIPv6, tableNum); err != nil {
 			logger.Warning("Failed to add IPv6 routing rule: %v", err)
 		}
-
-		// Step 6c: IPv6 NAT MASQUERADE in exit namespace
-		if err := w.ensureNATMasqueradeIPv6(exitIDInt, fullNamespace); err != nil {
-			logger.Warning("Failed to setup IPv6 NAT MASQUERADE: %v", err)
-		}
-
-		// Step 6d: IPv6 VIP subnet MASQUERADE on all interfaces
 		if err := w.ensureVIPSubnetMasqueradeIPv6(clientVirtualIPv6); err != nil {
 			logger.Warning("Failed to setup IPv6 VIP subnet MASQUERADE: %v", err)
 		}
 	}
+
+	// Step 7: Verify v4 and v6 defaults in this table point to the same dev.
+	// Detects future drift if any other code path forgets to keep them paired.
+	w.assertOverlayDefaultsAligned(tableNum)
 
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("IPSec overlay client routing setup complete: connection=%d -> %s via table %d in %dms",

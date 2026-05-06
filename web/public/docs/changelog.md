@@ -4,7 +4,78 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.191 (2026-05-06) -- Current Release
+## v0.8.1.192 (2026-05-06) -- Current Release
+
+### Health monitor: decouple agent-disconnect from worker queue
+
+The `agent_disconnected` notification fired when the gateway's
+per-agent worker queue stalled — even though the WebSocket was
+alive and frames were arriving. On a high-load morning (heavy
+peer traffic, slow DB flushes, a 39k CrowdSec full-sync) the
+per-agent queue overflowed, workers couldn't drain fast enough,
+and lastSeen stopped advancing. 12 false-positive critical
+alerts in three hours.
+
+#### Fix
+
+`UpdateAgentLastSeen` now fires inside the WebSocket read loop,
+on every received frame, before queue enqueue. WS-level
+liveness is the ground truth for "agent connected". Drops
+surface as `vpn_metrics_stopped` (warning), the correct signal
+for "data isn't flowing through the pipeline" — instead of
+misreporting backpressure as a connectivity loss.
+
+---
+
+### Overlay routing: enforce parallel v4/v6 exit invariant
+
+Shielded VPN clients route their traffic through an exit
+namespace. Each client gets a per-client routing table with
+a v4 default route and a v6 default route, both pointing to
+the same exit namespace's veth.
+
+When the agent re-routed a client to a new exit (geo policy,
+exit health change), it could update v4 but skip v6 — leaving
+the table with v4 on the new exit and v6 still on the previous
+one. The client's v4 traffic left via one public IP/AS, v6 via
+another. Backends that enforce v4↔v6 consistency (Cloudflare
+bot fight, banking, captcha vendors) treated that as a session-
+hijack signal and broke sessions silently — the user saw "no
+internet" with the tunnel still healthy.
+
+#### Fix
+
+- **Agent (IPSec setup):** v6 default route + v6 namespace
+  MASQUERADE are now always installed when v4 is, regardless
+  of whether the client has an actual v6 VIP. Matches the WG
+  handler that already did this correctly.
+- **Agent (cross-protocol):** v6 route flush moved ahead of
+  the link-local-found gate, so a transient kernel race on a
+  freshly-up namespace can't leave a stale v6 default behind.
+- **Agent (new tripwire):** `assertOverlayDefaultsAligned`
+  reads v4 and v6 defaults from the per-client table, compares
+  the outgoing device, and logs a critical warning on mismatch.
+  Purely diagnostic — makes future drift visible immediately.
+- **Gateway (IPSec routing API):** assign/remove handlers now
+  pass `client_virtual_ip_ipv6` in agent command args. The
+  remove handler also reads v6 from the DB so v4 and v6 source
+  rules tear down symmetrically.
+- **Gateway (IPSec connect handler):** persists
+  `client_virtual_ip_ipv6` into `ipsec_connections.virtual_ip_ipv6`
+  on every connect, so downstream code paths see the actual VIP
+  strongSwan assigned (which can be from a pool not configured
+  in the interface).
+
+#### Impact
+
+Renames, reroutes, exit-health flaps no longer leave shielded
+clients with split v4/v6 exits. Future drift surfaces as a
+single warning line in the agent log instead of a silent
+user-visible breakage.
+
+---
+
+## v0.8.1.191 (2026-05-06)
 
 ### IPSec + OpenVPN: auto cert re-issue on client rename
 

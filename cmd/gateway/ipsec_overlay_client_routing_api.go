@@ -213,15 +213,24 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 		}
 	}
 
+	// Always include v6 VIP when the connection has one. Without this the
+	// agent can't install the v6 source rule for the client, and (pre-fix)
+	// would also skip the v6 default-route update — leaving stale state
+	// from a previous re-route. See ipsec_overlay_client_routing.go fix
+	// dated 2026-05-06 for the full failure mode.
+	cmdArgs := map[string]interface{}{
+		"connection_id":     connectionID,
+		"client_virtual_ip": clientIP,
+		"exit_namespace":    exitNameForCmd,
+		"exit_id":           req.ExitID,
+		"client_interface":  interfaceName,
+	}
+	if clientIPv6 != "" {
+		cmdArgs["client_virtual_ip_ipv6"] = clientIPv6
+	}
 	cmd := map[string]interface{}{
 		"command": "setup_ipsec_overlay_client_routing",
-		"args": map[string]interface{}{
-			"connection_id":     connectionID,
-			"client_virtual_ip": clientIP,
-			"exit_namespace":    exitNameForCmd,
-			"exit_id":           req.ExitID,
-			"client_interface":  interfaceName,
-		},
+		"args":    cmdArgs,
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
@@ -253,15 +262,16 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 
 	ctx := r.Context()
 
-	// Get connection info for agent command
-	var virtualIP sql.NullString
+	// Get connection info for agent command. Both VIPs are needed so the
+	// agent can tear down v4 AND v6 source rules / VIP-MASQ symmetrically.
+	var virtualIP, virtualIPv6 sql.NullString
 	var agentID string
 	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.virtual_ip, ii.agent_id
+		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.agent_id
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ic.id = $1
-	`, connectionID).Scan(&virtualIP, &agentID)
+	`, connectionID).Scan(&virtualIP, &virtualIPv6, &agentID)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
@@ -286,7 +296,10 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 
 	rowsDeleted, _ := result.RowsAffected()
 
-	// Send remove command to agent
+	// Send remove command to agent. Pass both v4 and v6 VIPs so the agent
+	// removes the matching pair of source rules / VIP-MASQ entries; without
+	// the v6 VIP, the agent leaves the v6 source rule pointing at a deleted
+	// table — orphaned rule that misroutes the next reused VIP.
 	clientIP := ""
 	if virtualIP.Valid {
 		clientIP = virtualIP.String
@@ -294,13 +307,24 @@ func (g *Gateway) HandleRemoveIPSecConnectionRouting(w http.ResponseWriter, r *h
 			clientIP = clientIP[:slashIdx]
 		}
 	}
+	clientIPv6 := ""
+	if virtualIPv6.Valid {
+		clientIPv6 = virtualIPv6.String
+		if slashIdx := findSlash(clientIPv6); slashIdx != -1 {
+			clientIPv6 = clientIPv6[:slashIdx]
+		}
+	}
 
+	removeArgs := map[string]interface{}{
+		"connection_id":     connectionID,
+		"client_virtual_ip": clientIP,
+	}
+	if clientIPv6 != "" {
+		removeArgs["client_virtual_ip_ipv6"] = clientIPv6
+	}
 	cmd := map[string]interface{}{
 		"command": "remove_ipsec_overlay_client_routing",
-		"args": map[string]interface{}{
-			"connection_id":     connectionID,
-			"client_virtual_ip": clientIP,
-		},
+		"args":    removeArgs,
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)

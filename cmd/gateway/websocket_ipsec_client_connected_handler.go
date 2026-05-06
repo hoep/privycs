@@ -193,19 +193,34 @@ func (g *Gateway) handleIPSecClientConnected(agent *AgentConnection, msg Gateway
 		}
 	}
 
-	// Step 3: Update virtual_ip, remote_address, and connection status in DB
+	// Step 3: Update virtual_ip, virtual_ip_ipv6, remote_address, and connection
+	// status in DB. Persisting v6 is critical: downstream code paths (the
+	// HandleAssignIPSecConnectionRouting handler, bypass-network sync, removal
+	// commands) read v6 from this column to pass it back to the agent. If v6
+	// isn't persisted, those paths send commands without v6, the agent (pre-
+	// 2026-05-06) silently skipped v6 setup, and v6 default routes drifted
+	// stale — see ipsec_overlay_client_routing.go fix for the failure mode.
+	// strongSwan can assign a v6 from a pool not configured in our interface
+	// (observed: fd0a:647e::1 from an OpenVPN pool); we store whatever it
+	// actually allocated, not what we configured.
+	var v6Param interface{}
+	if clientVirtualIPv6 != "" {
+		v6Param = clientVirtualIPv6
+	} else {
+		v6Param = nil
+	}
 	if remoteAddress != "" {
 		_, err = db.ExecContext(ctx, `
 			UPDATE ipsec_connections
-			SET virtual_ip = $1, remote_address = $2, is_connected = true, connected_since = NOW(), updated_at = NOW()
-			WHERE id = $3
-		`, clientVirtualIP, remoteAddress, connectionID)
+			SET virtual_ip = $1, virtual_ip_ipv6 = $2, remote_address = $3, is_connected = true, connected_since = NOW(), updated_at = NOW()
+			WHERE id = $4
+		`, clientVirtualIP, v6Param, remoteAddress, connectionID)
 	} else {
 		_, err = db.ExecContext(ctx, `
 			UPDATE ipsec_connections
-			SET virtual_ip = $1, is_connected = true, connected_since = NOW(), updated_at = NOW()
-			WHERE id = $2
-		`, clientVirtualIP, connectionID)
+			SET virtual_ip = $1, virtual_ip_ipv6 = $2, is_connected = true, connected_since = NOW(), updated_at = NOW()
+			WHERE id = $3
+		`, clientVirtualIP, v6Param, connectionID)
 	}
 
 	if err != nil {

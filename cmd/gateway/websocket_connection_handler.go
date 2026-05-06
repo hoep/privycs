@@ -110,6 +110,17 @@ func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
 		// Update last heartbeat time immediately (before JSON parsing)
 		agent.LastHeartbeat = time.Now()
 
+		// Update health-monitor agent lastSeen on every WS frame, decoupled
+		// from the worker queue. Coupling it to worker consumption caused
+		// false-positive "agent disconnected" alerts on 2026-05-06 when the
+		// per-agent queue overflowed (heavy peer_traffic + slow DB writes)
+		// — frames were arriving but workers couldn't drain, so lastSeen
+		// stalled even though the wire was healthy. metrics_stale tracking
+		// remains tied to worker consumption in processAgentMessage.
+		if g.healthMonitor != nil && agent.ID != "" {
+			g.healthMonitor.UpdateAgentLastSeen(agent.ID, agent.Hostname)
+		}
+
 		// Parse and enqueue in a goroutine so the read loop is NEVER blocked by
 		// JSON parsing or gzip decompression of large VPN payloads.
 		// This allows the next WebSocket frame to be read immediately.

@@ -29,11 +29,12 @@ func getMapKeys(m map[string]interface{}) []string {
 
 // processAgentMessage routes messages to appropriate handlers
 func (g *Gateway) processAgentMessage(agent *AgentConnection, msg GatewayMessage) {
-	// Update health monitor on EVERY message from this agent.
-	// This prevents false disconnect AND false metrics-stale alerts when the
-	// agent is actively sending any kind of data.
+	// Update VPN-metrics lastSeen on every consumed message. Agent-level
+	// lastSeen is updated separately in the WebSocket read loop (see
+	// websocket_connection_handler.go) so a backlogged worker queue can
+	// no longer masquerade as a disconnect — drops surface as metrics_stale
+	// instead, which is the accurate semantic.
 	if g.healthMonitor != nil && agent.ID != "" {
-		g.healthMonitor.UpdateAgentLastSeen(agent.ID, agent.Hostname)
 		g.healthMonitor.UpdateMetricsLastSeen(agent.ID, agent.Hostname)
 	}
 

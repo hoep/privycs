@@ -238,6 +238,9 @@ func (w *WebSocketAgent) applyCrossProtocolRoutingCommand(args map[string]interf
 		}
 	}
 
+	// Verify v4 and v6 defaults in this table point to the same dev.
+	w.assertOverlayDefaultsAligned(tableNum)
+
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("Cross-protocol routing applied: %s client %d -> %s exit %d via table %d in %dms",
 		clientProtocol, clientIDInt, exitProtocol, exitIDInt, tableNum, executionTime)
@@ -373,14 +376,20 @@ func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP 
 	logger.Debug("Setup cross-protocol routing table %d (IPv4): default via %s dev %s (subnet %s)",
 		tableNum, gatewayIP, vethDev, vethSubnet)
 
+	// Flush IPv6 routes UNCONDITIONALLY before any conditional install.
+	// If we only flush inside the `if ipv6LL != ""` branch, a transient
+	// link-local lookup miss (kernel hasn't generated fe80 yet on a freshly-
+	// brought-up namespace veth) leaves a stale v6-default from the previous
+	// exit alive in this table — and the client's v4 and v6 traffic leaves
+	// through different namespaces. Same drift class as the IPSec bug fixed
+	// on 2026-05-06 in ipsec_overlay_client_routing.go.
+	flushV6 := execCommand("ip", "-6", "route", "flush", "table", table) // #nosec G204
+	_ = flushV6.Run()
+
 	// Add IPv6 routes in the same table using link-local of the veth device.
 	// Link-local addresses (fe80::) are auto-assigned by the kernel on every interface.
 	ipv6LL := getNamespaceVethLinkLocalIPv6ForExit(exitID)
 	if ipv6LL != "" {
-		// Flush IPv6 routes in this table
-		flushV6 := execCommand("ip", "-6", "route", "flush", "table", table) // #nosec G204
-		_ = flushV6.Run()
-
 		// Add IPv6 default route via link-local
 		routeV6 := execCommand("ip", "-6", "route", "add", "default",
 			"via", ipv6LL, "dev", vethDev, "table", table) // #nosec G204
@@ -392,6 +401,9 @@ func (w *WebSocketAgent) setupCrossProtocolRoutingTable(tableNum int, gatewayIP 
 			}
 		}
 		logger.Debug("Setup cross-protocol routing table %d (IPv6): default via %s dev %s", tableNum, ipv6LL, vethDev)
+	} else {
+		logger.Warning("No IPv6 link-local for exit %d; v6 default in table %d intentionally absent (v4-only routing). v4/v6 cannot diverge because v6 was flushed.",
+			exitID, tableNum)
 	}
 
 	return nil

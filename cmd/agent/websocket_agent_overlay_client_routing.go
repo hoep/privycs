@@ -187,6 +187,9 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 		// Non-fatal - might already be set up
 	}
 
+	// Verify v4 and v6 defaults in this table point to the same dev.
+	w.assertOverlayDefaultsAligned(tableNum)
+
 	executionTime := time.Since(startTime).Milliseconds()
 	logger.Info("Overlay client routing setup complete: client_peer=%d -> %s via table %d in %dms",
 		clientPeerIDInt, exitNamespace, tableNum, executionTime)

@@ -4,7 +4,151 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.191 (2026-05-06) -- Current Release
+## v0.8.1.192 (2026-05-06) -- Current Release
+
+### Health monitor: decouple agent-disconnect from worker queue
+
+The `agent_disconnected` notification used to fire when the
+gateway's per-agent worker queue stalled — even though the
+WebSocket itself was alive and frames were arriving. On a
+high-load morning (heavy `peer_traffic`, slow MetricsBatcher
+flushes, a 39k CrowdSec full-sync) the per-agent queue (10k
+slots) overflowed, the workers couldn't drain fast enough, and
+`UpdateAgentLastSeen` (called from the worker, not the read
+loop) stopped advancing. After 180s the health monitor declared
+the agent disconnected and fired a critical alert — 12 false-
+positive notifications in three hours.
+
+#### Fix
+
+- `cmd/gateway/websocket_connection_handler.go`:
+  `UpdateAgentLastSeen` now fires inside the WebSocket read
+  loop, on every received frame, before JSON parsing or queue
+  enqueue. WS-level liveness is the ground truth for "agent
+  connected".
+- `cmd/gateway/websocket_message_router.go`: removed the
+  redundant `UpdateAgentLastSeen` from the broad message-
+  consumed block. `UpdateMetricsLastSeen` stays — drops now
+  surface as `vpn_metrics_stopped` (severity warning), the
+  semantically correct signal for "data isn't flowing through
+  the pipeline".
+
+`agent_disconnected` (critical) now fires only when frames
+genuinely stop arriving. Backpressure surfaces as
+`vpn_metrics_stopped` (warning), tracking the actual bottleneck
+instead of misreporting it as a connectivity problem.
+
+---
+
+### Overlay routing: enforce parallel v4/v6 exit invariant
+
+Shielded VPN clients route their traffic through an exit
+namespace (one of the country-specific `ns-*-MV-*` namespaces).
+Each client gets a per-client routing table (`overlay_client_<id>`
+for WG/IPSec, `xproto_client_<n>` for OpenVPN cross-protocol)
+with a v4 default route and a v6 default route, both pointing
+to the same exit namespace's veth.
+
+When the agent re-routed a client to a new exit (geo policy,
+exit health change, manual override), it could update the v4
+default but skip the v6 default — leaving the table with v4
+pointing to the new exit and v6 still pointing to the previous
+one. The client's v4 traffic left the gateway via one public
+IP/AS, v6 via another. Many backends (Cloudflare bot fight,
+banking, captcha vendors, Google account security) treat that
+as a session-hijack signal and break sessions silently — the
+user sees "no internet" with the IPSec/WG tunnel still healthy.
+
+Observed 2026-05-06 with a shielded IPSec client on `agent-
+privycs-dev`: v4 default in `overlay_client_307` pointed to
+`v0-32904` (ns-AT-VIE-MV-101), v6 default still on `v0-32927`
+(ns-AT-VIE-MV-102). Apps that enforce v4↔v6 consistency hung;
+"resting" the connection long enough for the next reroute pass
+to coincidentally re-align v4+v6 made apps recover, masking
+the underlying drift.
+
+#### Why it drifted
+
+Three near-duplicate setup functions, three subtly different
+v6 conditional patterns:
+
+- `setupOverlayClientRoutingCommand` (WG/OpenVPN client) —
+  CORRECT: v6 default unconditional, v6 source rule conditional
+  on actual v6 IP.
+- `setupIPSecOverlayClientRoutingCommand` — BUG: entire v6
+  block (default route, source rule, both MASQ steps) gated on
+  `client_virtual_ip_ipv6 != ""`. When the gateway sent the
+  command without v6 (DB column empty, or call sites in
+  `ipsec_overlay_client_routing_api.go` not passing it), v6
+  default stayed stale.
+- `setupCrossProtocolRoutingTable` — PARTIAL: flush + add
+  inside `if ipv6LL != ""`. Transient kernel link-local lookup
+  miss left a stale v6 default behind.
+
+#### Fix
+
+##### Agent — `cmd/agent/ipsec_overlay_client_routing.go`
+
+Lifted v6 default-route install (`setupClientRoutingTableIPv6`)
+and v6 namespace MASQUERADE (`ensureNATMasqueradeIPv6`) out of
+the `if clientVirtualIPv6 != ""` gate. They now run on every
+setup call, matching the WG handler. VIP-specific operations
+(source rule, VIP-subnet MASQ) still gated — they need a real
+VIP to bind to.
+
+##### Agent — `cmd/agent/websocket_agent_cross_protocol_routing.go`
+
+Moved `ip -6 route flush table N` ahead of the `if ipv6LL != ""`
+gate in `setupCrossProtocolRoutingTable`. Stale v6 defaults can
+no longer survive a re-route where link-local lookup fails;
+the table either has the new v6 default or no v6 default at
+all (never the previous exit's).
+
+##### Agent — `cmd/agent/overlay_routing_assert.go` (new)
+
+`assertOverlayDefaultsAligned(tableNum)` runs at the end of
+all three setup paths. Reads v4 and v6 defaults from the
+table, compares the `dev` field, and logs a CRITICAL warning
+on mismatch. No repair attempt — purely a tripwire so future
+drift is visible immediately instead of after a user report.
+
+##### Gateway — `cmd/gateway/ipsec_overlay_client_routing_api.go`
+
+`HandleAssignIPSecConnectionRouting` and `HandleRemoveIPSec
+ConnectionRouting` now include `client_virtual_ip_ipv6` in
+the agent command args when the connection has one. The
+remove handler also now SELECTs `virtual_ip_ipv6` so it can
+pass the matching pair down — without it, the agent would
+delete v4 source rule + VIP-MASQ but leak the v6 ones,
+leaving orphaned rules pointing at a freed table number.
+
+##### Gateway — `cmd/gateway/websocket_ipsec_client_connected_handler.go`
+
+`handleIPSecClientConnected` now persists
+`client_virtual_ip_ipv6` into `ipsec_connections.virtual_ip_ipv6`
+on every connect/reconnect. Previously the column was never
+written from the connect path, so downstream readers (the API
+handlers above, bypass-network sync) saw NULL even when
+strongSwan had assigned a real v6. strongSwan can allocate
+from a pool not configured in our interface (observed:
+`fd0a:647e::1` from an OpenVPN-pool range) — we now store
+whatever it actually assigned, which is what the agent's
+xfrm policy is keyed on anyway.
+
+#### Impact
+
+- Renames, reroutes, exit-health flaps no longer leave
+  shielded clients with split v4/v6 exits.
+- The cross-protocol path also auto-recovers from transient
+  link-local generation races on freshly-brought-up exit
+  namespaces.
+- Future drift in this area becomes a single warning line in
+  the agent log (`OVERLAY-INVARIANT-DRIFT: table X v4 → A but
+  v6 → B`) instead of a silent user-visible breakage.
+
+---
+
+## v0.8.1.191 (2026-05-06)
 
 ### IPSec + OpenVPN: auto cert re-issue on client rename
 
