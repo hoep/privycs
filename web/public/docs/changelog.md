@@ -4,7 +4,34 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.197 (2026-05-07) -- Current Release
+## v0.8.1.198 (2026-05-07) -- Current Release
+
+### CrowdSec batch upsert: per-batch scenario classification cache
+
+After the v0.8.1.196 batch-upsert deployment a NEW Postgres
+hot-path surfaced: per-decision taxonomy SELECTs against
+`crowdsec_taxonomy_mapping`. The new batch path classified
+every decision in the loop — ~27k SELECTs × 12 syncs/min ×
+3 agents = ~1 million taxonomy lookups per minute. Net effect:
+the OLD N+1 (decision UPDATE) was traded for a NEW N+1
+(decision classification SELECT).
+
+#### Fix
+
+Per-batch in-memory cache (`map[string]classified`). Unique
+scenarios per batch are tiny — typically 50–200 across 27k
+decisions. Each scenario classifies deterministically to one
+record, so look up once per batch and apply to all decisions
+sharing the scenario. Reduces taxonomy SELECTs per sync from
+~27,000 to ~200.
+
+Cache lifetime is the chunk; no cross-batch state carried.
+The classifier itself is unchanged — just stops being called
+redundantly.
+
+---
+
+## v0.8.1.197 (2026-05-07)
 
 ### `agent_config_drift`: existence-check + conditional UPDATE
 

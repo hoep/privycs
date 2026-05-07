@@ -4,7 +4,60 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.197 (2026-05-07) -- Current Release
+## v0.8.1.198 (2026-05-07) -- Current Release
+
+### CrowdSec batch upsert: per-batch scenario classification cache
+
+Right after the v0.8.1.196 batch-upsert deployment a NEW
+Postgres hot-path surfaced: `SELECT t.threat_domain, …` queries
+against `crowdsec_taxonomy_mapping` were dominating
+`pg_stat_activity`. Cause: in the new `UpsertDecisionsBatch`
+loop I classified EVERY decision in the chunk by calling
+`taxonomyRepo.ClassifyCrowdSecDecision(scenario)` — even for
+unchanged decisions that the conditional WHERE-clause would
+no-op skip. With ~27k decisions/sync × 12 syncs/min × 3 agents
+= ~1 million taxonomy lookups per minute. Trade: I'd swapped
+the old N+1 (decision UPDATE) for a new N+1 (decision
+classification SELECT).
+
+#### Fix
+
+Per-batch in-memory `map[string]classified` cache. CrowdSec
+full-syncs ship many decisions, but the *unique scenario*
+count is tiny — typically 50–200 distinct scenarios across a
+27k-decision batch (mostly `crowdsec/community-blocklist`,
+plus a handful of `Suricata IDS Alert …` variants). Each
+scenario maps deterministically to one classification, so we
+look up each scenario at most once per batch and apply the
+result to every decision sharing it.
+
+Net effect on the taxonomy SELECT volume per sync:
+~27,000 → ~200 (-99 %). The classifier itself is unchanged —
+just stops being called redundantly. Cache lifetime is the
+chunk; outside the chunk we don't carry state (cheap to drop,
+re-warmed on each sync, no risk of cross-batch staleness).
+
+#### Implementation
+
+`cmd/gateway/crowdsec_repository_batch.go`: wrapped the
+existing classifier call in a `classifyScenario(string)`
+closure backed by a chunk-local map. First call for a given
+scenario hits the DB; subsequent calls hit the map. The
+classified-record struct is unchanged, the populating loop is
+unchanged, only the lookup pathway differs.
+
+#### Why this slipped through in v0.8.1.196 measurement
+
+The .196 measurement showed the Sum-CPU drop from 195 % to
+142 % — that's real, the WRITE workload was eliminated. But
+the READ workload (taxonomy lookups) grew silently in the
+background and the user-visible CPU stayed high because reads
+are cheap individually but ~1M/min adds up. The fix-then-
+measure pattern of the session caught both stages.
+
+---
+
+## v0.8.1.197 (2026-05-07)
 
 ### `agent_config_drift`: existence-check + conditional UPDATE
 

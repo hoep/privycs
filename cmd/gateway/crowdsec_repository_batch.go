@@ -59,12 +59,16 @@ func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*
 		return 0, nil
 	}
 
-	// Per-row taxonomy classification. Cheap because the classifier hits an
-	// indexed lookup on crowdsec_taxonomy_mapping; we still pay the cost
-	// before the batch INSERT since EXCLUDED.threat_* needs to be populated
-	// in the VALUES clause for the INSERT side of the upsert. On the UPDATE
-	// side we don't overwrite threat_* — those fields don't change for an
-	// existing decision based on a stable scenario.
+	// Per-batch scenario→classification cache. CrowdSec full-syncs ship
+	// many decisions but the *unique scenario count* is tiny — typically
+	// 50–200 distinct scenarios across a 27k-decision batch (mostly
+	// "crowdsec/community-blocklist", a handful of "Suricata IDS Alert ..."
+	// variants, etc.). Each scenario maps deterministically to one
+	// classification, so we look up each scenario at most once per batch
+	// and apply the result to every decision sharing it. The initial
+	// implementation classified per row, which produced ~27k taxonomy
+	// SELECTs per batch — observable as the new dominant hot-path right
+	// after the v0.8.1.196 batch-upsert deployment.
 	taxonomyRepo := NewTaxonomyRepository(r.getDB)
 	type classified struct {
 		threatDomain, threatCategoryID, threatCategoryName,
@@ -73,24 +77,35 @@ func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*
 		classificationConfidence sql.NullFloat64
 		classifiedAt             sql.NullTime
 	}
+	scenarioCache := make(map[string]classified)
+	classifyScenario := func(scenario string) classified {
+		if c, ok := scenarioCache[scenario]; ok {
+			return c
+		}
+		var c classified
+		mapping, err := taxonomyRepo.ClassifyCrowdSecDecision(ctx, scenario)
+		if err == nil && mapping != nil {
+			c = classified{
+				threatDomain:             sql.NullString{String: mapping.ThreatDomain, Valid: true},
+				threatCategoryID:         sql.NullString{String: mapping.CategoryID, Valid: true},
+				threatCategoryName:       sql.NullString{String: mapping.CategoryName, Valid: true},
+				threatSubcategoryID:      sql.NullString{String: mapping.SubcategoryID, Valid: mapping.SubcategoryID != ""},
+				threatSubcategoryName:    sql.NullString{String: mapping.SubcategoryName, Valid: mapping.SubcategoryName != ""},
+				threatSeverity:           sql.NullString{String: mapping.Severity, Valid: true},
+				threatPriority:           sql.NullInt64{Int64: int64(mapping.Priority), Valid: true},
+				mitreTacticID:            sql.NullString{String: mapping.MitreTacticID, Valid: mapping.MitreTacticID != ""},
+				classificationConfidence: sql.NullFloat64{Float64: mapping.Confidence, Valid: true},
+				classifiedAt:             sql.NullTime{Time: time.Now(), Valid: true},
+			}
+		}
+		scenarioCache[scenario] = c
+		return c
+	}
+
 	classifications := make([]classified, len(chunk))
 	for idx, d := range chunk {
 		if d.Scenario != nil && *d.Scenario != "" {
-			mapping, err := taxonomyRepo.ClassifyCrowdSecDecision(ctx, *d.Scenario)
-			if err == nil && mapping != nil {
-				classifications[idx] = classified{
-					threatDomain:             sql.NullString{String: mapping.ThreatDomain, Valid: true},
-					threatCategoryID:         sql.NullString{String: mapping.CategoryID, Valid: true},
-					threatCategoryName:       sql.NullString{String: mapping.CategoryName, Valid: true},
-					threatSubcategoryID:      sql.NullString{String: mapping.SubcategoryID, Valid: mapping.SubcategoryID != ""},
-					threatSubcategoryName:    sql.NullString{String: mapping.SubcategoryName, Valid: mapping.SubcategoryName != ""},
-					threatSeverity:           sql.NullString{String: mapping.Severity, Valid: true},
-					threatPriority:           sql.NullInt64{Int64: int64(mapping.Priority), Valid: true},
-					mitreTacticID:            sql.NullString{String: mapping.MitreTacticID, Valid: mapping.MitreTacticID != ""},
-					classificationConfidence: sql.NullFloat64{Float64: mapping.Confidence, Valid: true},
-					classifiedAt:             sql.NullTime{Time: time.Now(), Valid: true},
-				}
-			}
+			classifications[idx] = classifyScenario(*d.Scenario)
 		}
 	}
 
