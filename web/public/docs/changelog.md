@@ -4,7 +4,41 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.198 (2026-05-07) -- Current Release
+## v0.8.1.199 (2026-05-07) -- Current Release
+
+### IPSec connection edit: missing Scan destination caused 500
+
+`getIPSecConnectionByID` returned `sql: expected 27 destination
+arguments in Scan, not 26` on every call. The v0.8.1.195
+idle-tracking work added `c.last_byte_delta_at` to the SELECT
+column list but did not add a corresponding `&conn.LastByteDeltaAt`
+to the Scan. The list-getter (`getIPSecConnections`) had been
+updated; the single-row twin had not.
+
+Net effect: every endpoint that loaded a connection by ID failed
+with HTTP 500 — the connection-rename PUT, the cert-reissue path
+that fires on rename, the GET-after-update return shape, and the
+bypass-network add/list/delete handlers all read the connection
+through this function before doing their work. One missing
+pointer cascaded into a broad slice of broken IPSec admin
+endpoints.
+
+#### Fix
+
+Add `&conn.LastByteDeltaAt` between `&conn.ConnectedSince` and
+`&conn.BytesIn` in `getIPSecConnectionByID`. Verified with a
+live PUT to `/api/v1/ipsec/connections/{id}` returning 200 and
+the full connection payload including the new field.
+
+This pattern keeps biting: identical SELECT column lists copied
+between row and rows getters, kept in sync by hand. A future
+follow-up should hoist the column list to a single constant so
+the next migration that adds a column updates both consumers
+together.
+
+---
+
+## v0.8.1.198 (2026-05-07)
 
 ### CrowdSec batch upsert: per-batch scenario classification cache
 

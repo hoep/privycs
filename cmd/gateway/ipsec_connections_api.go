@@ -727,7 +727,7 @@ func (g *Gateway) getIPSecConnectionByID(ctx context.Context, id int) (*IPSecCon
 	err := db.QueryRowContext(ctx, query, id).Scan(
 		&conn.ID, &conn.InterfaceID, &conn.ConnectionName, &conn.RemoteID, &conn.RemoteAddress,
 		pq.Array(&conn.LocalTS), pq.Array(&conn.RemoteTS), pq.Array(&conn.PeerNetworks), pq.Array(&conn.ServerNetworks),
-		&conn.IsConnected, &conn.ConnectedSince,
+		&conn.IsConnected, &conn.ConnectedSince, &conn.LastByteDeltaAt,
 		&conn.BytesIn, &conn.BytesOut, &conn.PacketsIn, &conn.PacketsOut,
 		&conn.IKESAState, &conn.ChildSAState, &conn.RekeyTime, &conn.UserID,
 		&conn.DeviceType,

@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.198 (2026-05-07) -- Current Release
+## v0.8.1.199 (2026-05-07) -- Current Release
+
+### IPSec connection edit 500: missing Scan destination
+
+PUT `/api/v1/ipsec/connections/{id}` and every other handler that
+went through `getIPSecConnectionByID` were returning HTTP 500 with
+`sql: expected 27 destination arguments in Scan, not 26`. The
+v0.8.1.195 idle-tracking work added `c.last_byte_delta_at` to the
+SELECT but the matching `&conn.LastByteDeltaAt` never made it into
+the Scan list — only the list-getter twin was updated.
+
+Cascade visible to the user:
+- Rename PUT failed with 500.
+- The cert-reissue-on-rename pre-step (which queries the connection
+  first) couldn't read the row.
+- The bypass-networks add/list/delete handlers all 500'd because they
+  load the parent connection before mutating.
+
+#### Fix
+
+`cmd/gateway/ipsec_connections_api.go::getIPSecConnectionByID`:
+insert `&conn.LastByteDeltaAt` between `&conn.ConnectedSince` and
+`&conn.BytesIn`. Verified locally with a live PUT returning 200
+and the full payload.
+
+Future-proofing note: the row-getter and rows-getter share an
+identical column list maintained by hand. The next migration to
+touch `ipsec_connections` should hoist the column list to a single
+constant or face the same diff pitfall.
+
+---
+
+## v0.8.1.198 (2026-05-07)
 
 ### CrowdSec batch upsert: per-batch scenario classification cache
 
