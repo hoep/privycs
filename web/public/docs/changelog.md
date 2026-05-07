@@ -4,7 +4,48 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.196 (2026-05-07) -- Current Release
+## v0.8.1.197 (2026-05-07) -- Current Release
+
+### `agent_config_drift`: existence-check + conditional UPDATE
+
+After v0.8.1.196 the next-largest Postgres hot-path surfaced:
+`agent_config_drift` had **186 million UPDATEs against 22 live
+rows** (~8.5 million × per row). Same anti-pattern as CrowdSec
+was — `detected_at` got rewritten on every drift report even
+when `expected_value`/`actual_value` were unchanged.
+
+#### Fix
+
+`upsertDriftItem` switched from "UPDATE-then-fallback-INSERT"
+to "existence-check then conditional UPDATE OR INSERT":
+
+1. `SELECT id` to find the row (cheap index lookup)
+2. If found → conditional UPDATE with `WHERE … IS DISTINCT
+   FROM …` (skips heap-write when content identical)
+3. If not found → INSERT
+
+`detected_at` is intentionally excluded from the diff (agent
+ships a fresh timestamp every cycle).
+
+#### Measured impact
+
+| Metric                              | Before  | After   | Delta  |
+|-------------------------------------|---------|---------|--------|
+| drift updates / sec                 | ~540    | ~102    | -81 %  |
+| Sum CPU (this fix)                  | 142 %   | 100 %   | -29 %  |
+| Sum CPU (cumulative since morning)  | 195 %   | 100 %   | -49 %  |
+
+Combined with v0.8.1.196, the gateway's CPU has been cut
+roughly in half. Multiple Postgres backends that were pinned
+at 8–18 % each are now mostly idle.
+
+`wireguard_peers` (same pattern, 14.5M UPDATEs on 223 rows)
+intentionally deferred — visible impact is dwarfed by the
+two fixes above.
+
+---
+
+## v0.8.1.196 (2026-05-07)
 
 ### CrowdSec full-sync: batch UPSERT eliminates N+1 round-trips
 

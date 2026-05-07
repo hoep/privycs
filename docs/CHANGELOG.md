@@ -4,7 +4,80 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.196 (2026-05-07) -- Current Release
+## v0.8.1.197 (2026-05-07) -- Current Release
+
+### `agent_config_drift`: existence-check + conditional UPDATE
+
+After the v0.8.1.196 CrowdSec batch-upsert fix, the next-largest
+Postgres hot-path surfaced: `agent_config_drift` had **186 million
+UPDATEs against just 22 live rows** — each row rewritten ~8.5 million
+times. `n_tup_ins = 0` for the table (no successful inserts ever),
+which means every single one of those 186M operations was an UPDATE
+on the same handful of rows. Same anti-pattern as CrowdSec was, just
+with different data and amplification ratio.
+
+The agent reports drift ("3327 firewall drift items found") on a
+periodic detection cycle. The gateway's `upsertDriftItem` ran:
+
+1. Try `UPDATE` matching by composite key, including
+   `detected_at = $latest_timestamp`
+2. If `rowsAffected = 0` → fall back to `INSERT`
+
+`detected_at` was rewritten on every report even when the actual
+drift content (`expected_value`, `actual_value`) hadn't changed.
+Status churn from the bracketing `active → checking → active`
+sequence in `handleDriftDetected` added more writes on top.
+
+#### Fix
+
+`cmd/gateway/agent_config_agent_api_handlers.go`: switched
+`upsertDriftItem` from "UPDATE-then-fallback-INSERT" to
+"existence-check then conditional UPDATE OR INSERT":
+
+1. `SELECT id` to find the existing drift row (cheap index lookup)
+2. If found → `UPDATE … WHERE id = $X AND (expected_value IS DISTINCT
+   FROM … OR actual_value IS DISTINCT FROM … OR status <> 'active')`.
+   Skips the heap-write entirely when content unchanged.
+3. If not found → `INSERT`
+
+`detected_at` is intentionally excluded from the diff: the agent
+reports a fresh timestamp every cycle, drifting even when the
+underlying drift is identical — same kind of derived-field-drift as
+CrowdSec's `duration` (fixed in v0.8.1.196).
+
+The disambiguation problem the original code avoided (rowsAffected=0
+meaning "doesn't exist" vs. "no-op") is solved by doing the existence
+check explicitly. One extra index lookup per drift item, but the
+SELECT is cheap and the savings on heap-writes / WAL / autovacuum
+pressure are an order of magnitude larger.
+
+#### Measured impact
+
+| Metric                              | Before    | After     | Delta  |
+|-------------------------------------|-----------|-----------|--------|
+| agent_config_drift updates / sec    | ~540      | ~102      | -81 %  |
+| Sum CPU privycs+postgres            | 142 %     | 100 %     | -29 %  |
+| Cumulative since this morning's start          | 195 %     | 100 %     | -49 %  |
+| dead tuples (drift table)           | 38        | 30        | autovac caught up |
+
+Combined with v0.8.1.196 CrowdSec fix, the gateway's CPU footprint
+has been cut roughly in half from the morning's baseline. Multiple
+postgres backends that were chronically pinned at 8-18 % CPU each
+are now mostly idle; remaining hot work is legitimate (background
+autovacuum cleaning the inherited dead-tuple backlog, plus
+time-series inserts in network/peer/wireguard metrics tables which
+are normal high-volume but not pathological).
+
+#### Why `wireguard_peers` was *not* fixed in this release
+
+The user explicitly asked to defer it. Same anti-pattern (14.5M
+UPDATEs on 223 rows = ~65k× per row) but lower priority — the
+visible impact is dwarfed by the two fixes above. Will track as a
+follow-up candidate for a later release.
+
+---
+
+## v0.8.1.196 (2026-05-07)
 
 ### CrowdSec full-sync: batch UPSERT eliminates N+1 round-trips
 

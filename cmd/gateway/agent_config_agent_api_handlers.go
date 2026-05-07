@@ -42,28 +42,42 @@ func parseDriftItems(driftItemsRaw []interface{}) []DriftItemType {
 	return driftItems
 }
 
-// upsertDriftItem updates or inserts a single drift item in database
+// upsertDriftItem updates or inserts a single drift item.
+//
+// Pattern: existence-check first, then conditional UPDATE or INSERT.
+//
+// The previous implementation tried UPDATE first and used rowsAffected=0
+// as the signal to fall back to INSERT. Without a WHERE-DISTINCT clause
+// that semantic was clean — but it produced 186M UPDATEs on a 22-row
+// table (~8.5M × per row) because every drift report re-wrote every row
+// unconditionally. detected_at and status='active' both got rewritten
+// even when the underlying drift content (expected/actual) hadn't
+// changed, plus the bracketing handleDriftDetected status-bouncing
+// (active→checking→active) on top.
+//
+// Adding WHERE … IS DISTINCT FROM … to the UPDATE alone would make
+// rowsAffected=0 ambiguous (no-op vs. doesn't-exist). So we instead
+// SELECT-then-act: cheap index lookup tells us whether the row exists,
+// then we either run a conditional UPDATE (no-op when unchanged) or an
+// INSERT. detected_at is intentionally excluded from the diff — the
+// agent ships a fresh timestamp every cycle even for unchanged drift,
+// same drift class as the CrowdSec `duration` fix in v0.8.1.196.
 func (g *Gateway) upsertDriftItem(db *sql.DB, agentID, moduleName, detectedAt string, item DriftItemType) {
 	expectedJSON, _ := json.Marshal(item.ExpectedValue)
 	actualJSON, _ := json.Marshal(item.ActualValue)
 
-	result, err := db.ExecContext(context.Background(), `
-		UPDATE agent_config_drift
-		SET expected_value = $6, actual_value = $7, detected_at = $8, status = 'active'
+	var existingID int64
+	err := db.QueryRowContext(context.Background(), `
+		SELECT id FROM agent_config_drift
 		WHERE agent_id = $1 AND module_name = $2 AND drift_type = $3
-		  AND resource_type = $4 AND resource_path = $5 AND resolved_at IS NULL`,
+		  AND resource_type = $4 AND resource_path = $5 AND resolved_at IS NULL
+		LIMIT 1`,
 		agentID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,
-		expectedJSON, actualJSON, detectedAt,
-	)
+	).Scan(&existingID)
 
-	if err != nil {
-		logger.Error("Failed to update drift item: %v", err)
-		return
-	}
-
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		_, err = db.ExecContext(context.Background(), `
+	if err == sql.ErrNoRows {
+		// New drift — insert.
+		_, insErr := db.ExecContext(context.Background(), `
 			INSERT INTO agent_config_drift
 			(agent_id, module_name, drift_type, resource_type, resource_path,
 			 expected_value, actual_value, detected_at, resolved_at, status)
@@ -71,9 +85,29 @@ func (g *Gateway) upsertDriftItem(db *sql.DB, agentID, moduleName, detectedAt st
 			agentID, moduleName, item.DriftType, item.ResourceType, item.ResourcePath,
 			expectedJSON, actualJSON, detectedAt,
 		)
-		if err != nil {
-			logger.Error("Failed to insert drift item: %v", err)
+		if insErr != nil {
+			logger.Error("Failed to insert drift item: %v", insErr)
 		}
+		return
+	}
+	if err != nil {
+		logger.Error("Failed to check drift item existence: %v", err)
+		return
+	}
+
+	// Existing drift — conditional UPDATE. Skips the heap-write entirely
+	// when expected/actual are identical AND status is already 'active'.
+	_, updErr := db.ExecContext(context.Background(), `
+		UPDATE agent_config_drift
+		SET expected_value = $1, actual_value = $2, detected_at = $3, status = 'active'
+		WHERE id = $4
+		  AND (expected_value IS DISTINCT FROM $1::jsonb
+		    OR actual_value   IS DISTINCT FROM $2::jsonb
+		    OR status         <> 'active')`,
+		expectedJSON, actualJSON, detectedAt, existingID,
+	)
+	if updErr != nil {
+		logger.Error("Failed to update drift item: %v", updErr)
 	}
 }
 
