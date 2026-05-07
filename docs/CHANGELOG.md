@@ -4,7 +4,70 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.199 (2026-05-07) -- Current Release
+## v0.8.2.1 (2026-05-07) -- Current Release
+
+### Shielded-client routing: unify on Bypass + DNS-pin (BREAKING)
+
+Removed the silent auto-copy of host main-table routes into per-
+shielded-client overlay_client_<id> tables. After this release the
+table contains exactly: veth subnet, /32 pin per pushed-DNS server
+(via main-table egress dev), and the default-via-exit. Anything
+beyond that requires an explicit Bypass entry on the connection.
+
+This brings WG and IPSec shielded clients in line with the OpenVPN
+shielded-client model that has been working this way all along.
+The mismatch surfaced when users noticed that empty Bypass on an
+IPSec connection still routed all RFC1918 / wgRouter*-reachable
+subnets internally, contradicting the documented Bypass semantic
+("subnets to keep on the local network instead of sending out the
+VPN exit").
+
+#### DNS pin rationale
+
+Shielded clients are pushed an internal DNS IP (e.g., 10.100.10.150
+for ipsShield1). Without a per-client /32 route to that IP, a DNS
+query would follow the new exit-only default → out the third-party
+VPN exit's public egress → unreachable → name resolution dies →
+"internet appears dead even though the tunnel is up". The /32 pin
+keeps DNS local-side regardless of the user's Bypass configuration.
+
+#### Behavioural change
+
+Existing WG and IPSec shielded clients that relied on implicit
+internal reachability with an empty Bypass list will lose that
+reachability after the next setup event (reconnect / route change
+/ round-robin rotation). Admins must populate the Bypass list with
+every internal subnet they want shielded clients to reach. The
+previous "everything implicit, everything reachable" mode was a
+silent footgun — the new "explicit per subnet" mode makes the
+admin's intent visible in the connection config.
+
+#### Implementation
+
+Agent (`cmd/agent/websocket_agent_overlay_client_routing.go`):
+`setupClientRoutingTable` accepts a `pinnedDNS []string`. New
+`pinPushedDNSRoutes` resolves egress dev via `ip route get` from
+main, installs `/32` (v4) / `/128` (v6) host routes, refusing
+overlay-veth devs to prevent loops. Old `copyLocalRoutesToTable`
+removed.
+
+Domain routing (`cmd/agent/websocket_agent_domain_routing.go`):
+keeps its own auto-copy (legitimate — domain-routing tables match
+by destination CIDR, packets could target any internal subnet).
+Helper renamed to `copyLocalRoutesToDomainRoutingTable` and moved
+next to its sole caller so the scope is unambiguous.
+
+Gateway: 7 senders (`overlay_client_routing_api.go`,
+`ipsec_overlay_client_routing_api.go`,
+`websocket_ipsec_client_connected_handler.go` × 3,
+`round_robin_rotation_worker.go` × 3) now include `pushed_dns`
+in the agent commands, sourced from `wireguard_interfaces.dns`
+or `ipsec_interfaces.push_dns`. Round-robin rotations carry the
+list so the flush-and-rebuild during rotation doesn't drop pins.
+
+---
+
+## v0.8.1.199 (2026-05-07)
 
 ### IPSec connection edit 500: missing Scan destination
 

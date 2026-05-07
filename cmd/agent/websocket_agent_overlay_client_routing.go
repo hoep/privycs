@@ -67,6 +67,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	clientInterface, _ := args["client_interface"].(string)
 	clientAllowedIP, _ := args["client_allowed_ip"].(string) // Gateway provides this to avoid lookup confusion
 	exitNamespace, _ := args["exit_namespace"].(string)
+	pinnedDNS := parsePinnedDNS(args["pushed_dns"])
 	// serverInterfaceID from args - reserved for future use
 
 	// Production-readiness finding P1-2 (Iteration 3 Phase A, log-only):
@@ -131,7 +132,7 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 
 	// Step 3: Create routing table for this client (IPv4)
 	tableNum := overlayClientTableBase + clientPeerIDInt
-	if err := w.setupClientRoutingTable(tableNum, vethGatewayIP, exitPeerIDInt); err != nil {
+	if err := w.setupClientRoutingTable(tableNum, vethGatewayIP, exitPeerIDInt, pinnedDNS); err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to setup routing table: %v", err)}
 	}
 
@@ -789,8 +790,33 @@ func (w *WebSocketAgent) ensureHostRouteForClient(wgInterface, clientSubnet stri
 	return nil
 }
 
-// setupClientRoutingTable creates/updates a routing table for client traffic
-func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string, exitPeerID int) error {
+// setupClientRoutingTable creates/updates a routing table for client traffic.
+//
+// v0.8.2.1 model (unified across WG/IPSec/OpenVPN shielded clients):
+//
+//	veth subnet  →  pinned DNS /32 routes  →  default via VPN exit
+//
+// The table contains ONLY:
+//  1. The veth subnet so the exit gateway IP is reachable.
+//  2. /32 routes for each pushed-DNS server, with the egress dev resolved
+//     from the host's main table. DNS must always reach the local resolver
+//     regardless of the per-client Bypass list — without this, an empty
+//     Bypass would send DNS queries out the exit namespace, where the
+//     gateway DNS IP is unreachable, and the client would have no working
+//     name resolution (= "internet dead").
+//  3. The default route via the exit veth.
+//
+// Internal subnet reachability beyond DNS is NOT auto-injected. Admins must
+// configure Bypass entries on the connection — those create priority-500
+// `from <client> to <subnet> lookup 50` rules that consult the shared
+// bypass routing table 50 (populated with local main-table routes by
+// ensureBypassRoutingTable).
+//
+// This was a behavioural change in v0.8.2.1: prior versions auto-copied
+// every directly-connected route from main into the per-client table,
+// silently making internal LANs reachable for shielded clients regardless
+// of intent. OpenVPN already worked the new way; WG/IPSec are aligned now.
+func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string, exitPeerID int, pinnedDNS []string) error {
 	tableName := fmt.Sprintf("overlay_client_%d", tableNum)
 
 	// Ensure routing table is defined in /etc/iproute2/rt_tables
@@ -825,16 +851,12 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 		logger.Warning("Failed to add veth subnet route: %v (%s)", err, string(output))
 	}
 
-	// Step 2: Copy directly-connected network routes from the main table.
-	// Without these, all traffic (including DNS queries to local servers, internal
-	// network access) would go through the overlay default route. This adds routes
-	// for local subnets (eth0, eth1, wg*, etc.) so that traffic to local/internal
-	// destinations stays on the local interfaces while internet traffic goes through
-	// the overlay exit namespace.
-	w.copyLocalRoutesToTable(table, veth0)
+	// Step 2: Pin pushed-DNS server IPs as /32 routes via their main-table
+	// egress device. Always present, independent of Bypass entries.
+	w.pinPushedDNSRoutes(table, pinnedDNS)
 
-	// Step 3: Add default route via veth gateway (must be AFTER local routes
-	// so local subnets take precedence over the overlay default)
+	// Step 3: Add default route via veth gateway (must be AFTER the DNS pins
+	// so the more-specific /32 wins on longest-prefix match).
 	routeCmd := execCommand("ip", "route", "add", "default",
 		"via", gatewayIP, "dev", veth0, "table", table) // #nosec G204
 	if output, err := routeCmd.CombinedOutput(); err != nil {
@@ -847,93 +869,134 @@ func (w *WebSocketAgent) setupClientRoutingTable(tableNum int, gatewayIP string,
 		}
 	}
 
-	logger.Debug("Setup routing table %d with default via %s dev %s (subnet %s)", tableNum, gatewayIP, veth0, vethSubnet)
+	logger.Debug("Setup routing table %d with default via %s dev %s (subnet %s, %d DNS pins)",
+		tableNum, gatewayIP, veth0, vethSubnet, len(pinnedDNS))
 	return nil
 }
 
-// copyLocalRoutesToTable copies directly-connected and gateway-reachable subnet
-// routes from the main routing table into the overlay client table. This ensures
-// that traffic to local networks (DNS servers, internal subnets, management
-// interfaces) is routed directly instead of going through the overlay exit.
+// parsePinnedDNS extracts a DNS-IP list from a setup-command arg. Accepts:
+//   - []interface{} of strings (typical JSON unmarshal shape from the gateway)
+//   - []string (paranoia path if the upstream caller already converted)
+//   - string (comma- or space-separated)
+//   - nil / unknown shape → empty list (DNS pinning silently skipped)
 //
-// Only copies routes for physical/virtual interfaces (eth*, wg*, br*, bond*, tun*),
-// skipping overlay veth routes (v0-*) to avoid routing loops.
-func (w *WebSocketAgent) copyLocalRoutesToTable(table string, overlayVeth string) {
-	listCmd := execCommand("ip", "route", "show", "table", "main") // #nosec G204
-	output, err := listCmd.Output()
-	if err != nil {
-		logger.Warning("Failed to list main routing table for local route copy: %v", err)
-		return
+// Returns IPs as plain strings without /32 or /128 suffixes; pinPushedDNSRoutes
+// re-adds the right host-mask depending on family.
+func parsePinnedDNS(raw interface{}) []string {
+	if raw == nil {
+		return nil
 	}
-
-	copied := 0
-	skipped := 0
-	for _, line := range strings.Split(string(output), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "default") {
-			continue // Skip default route and empty lines
+	collect := func(s string) []string {
+		var out []string
+		for _, p := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+			p = strings.TrimSpace(p)
+			if p == "" {
+				continue
+			}
+			if idx := strings.Index(p, "/"); idx != -1 {
+				p = p[:idx]
+			}
+			out = append(out, p)
 		}
-
-		// Skip overlay veth routes to avoid routing loops
-		if strings.Contains(line, overlayVeth) || strings.Contains(line, " v0-") || strings.Contains(line, " v1-") {
-			continue
-		}
-
-		// Only copy routes with a "dev" clause (directly connected or gateway routes)
-		if !strings.Contains(line, "dev ") {
-			continue
-		}
-
-		// Skip linkdown routes
-		if strings.Contains(line, "linkdown") {
-			continue
-		}
-
-		// Extract the destination network (first field)
-		parts := strings.Fields(line)
-		if len(parts) < 3 {
-			continue
-		}
-		destNet := parts[0]
-
-		// Rebuild the route command from the original route line.
-		// Parse "DEST via GW dev IFACE" or "DEST dev IFACE scope link"
-		addArgs := []string{"route", "add", destNet}
-		for i := 1; i < len(parts); i++ {
-			switch parts[i] {
-			case "via":
-				if i+1 < len(parts) {
-					addArgs = append(addArgs, "via", parts[i+1])
-					i++
-				}
-			case "dev":
-				if i+1 < len(parts) {
-					addArgs = append(addArgs, "dev", parts[i+1])
-					i++
-				}
-			case "scope":
-				if i+1 < len(parts) {
-					addArgs = append(addArgs, "scope", parts[i+1])
-					i++
-				}
-			case "proto", "metric", "src":
-				// Skip these fields (proto kernel, metric, src are auto-generated)
-				i++
+		return out
+	}
+	switch v := raw.(type) {
+	case []interface{}:
+		var out []string
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				out = append(out, collect(s)...)
 			}
 		}
-		addArgs = append(addArgs, "table", table)
-
-		addCmd := execCommand("ip", addArgs...) // #nosec G204
-		if err := addCmd.Run(); err == nil {
-			copied++
-		} else {
-			skipped++
-			logger.Debug("Failed to copy route '%s' to overlay table %s: %v", destNet, table, err)
+		return out
+	case []string:
+		var out []string
+		for _, s := range v {
+			out = append(out, collect(s)...)
 		}
+		return out
+	case string:
+		return collect(v)
 	}
+	return nil
+}
 
-	if copied > 0 || skipped > 0 {
-		logger.Info("Copied %d local network routes to overlay table %s (%d skipped)", copied, table, skipped)
+// pinPushedDNSRoutes installs /32 (IPv4) or /128 (IPv6) host routes for each
+// pushed DNS server IP into the per-client routing table. The egress device
+// is resolved from the host's main routing table — whichever local interface
+// owns the route to that DNS IP. Idempotent: replace-on-conflict.
+//
+// Why this exists: the per-client overlay_client_<id> table contains only a
+// default route to the exit namespace. Without these /32 pins, a DNS query
+// from the client to the gateway's DNS IP (e.g., 10.100.10.150) would
+// follow the default → into the exit namespace → out the public exit IP →
+// fail (the gateway's internal DNS IP is unreachable from a third-party
+// VPN provider's egress). The /32 pin keeps DNS traffic local-side while
+// everything else continues to flow out the exit.
+func (w *WebSocketAgent) pinPushedDNSRoutes(table string, dnsIPs []string) {
+	for _, raw := range dnsIPs {
+		ip := strings.TrimSpace(raw)
+		if ip == "" {
+			continue
+		}
+		// Strip any accidental CIDR suffix from caller — we always pin
+		// as a host route.
+		if idx := strings.Index(ip, "/"); idx != -1 {
+			ip = ip[:idx]
+		}
+		isV6 := strings.Contains(ip, ":")
+		hostCIDR := ip + "/32"
+		family := []string{}
+		if isV6 {
+			hostCIDR = ip + "/128"
+			family = []string{"-6"}
+		}
+
+		// Resolve the egress dev for this DNS IP from the main table.
+		// `ip route get` gives the live routing decision; we capture the
+		// `dev <name>` token. If lookup fails the DNS IP isn't reachable
+		// from the host at all and pinning would be meaningless.
+		getArgs := append([]string{}, family...)
+		getArgs = append(getArgs, "route", "get", ip)
+		getCmd := execCommand("ip", getArgs...) // #nosec G204
+		getOut, err := getCmd.Output()
+		if err != nil {
+			logger.Warning("pinPushedDNSRoutes: cannot resolve egress dev for %s in main table: %v — skipping", ip, err)
+			continue
+		}
+		// Walk tokens and take the value after "dev".
+		toks := strings.Fields(string(getOut))
+		dev := ""
+		for i, tok := range toks {
+			if tok == "dev" && i+1 < len(toks) {
+				dev = toks[i+1]
+				break
+			}
+		}
+		if dev == "" {
+			logger.Warning("pinPushedDNSRoutes: no dev in `ip route get %s` output (%q) — skipping", ip, strings.TrimSpace(string(getOut)))
+			continue
+		}
+
+		// Refuse to pin via a veth that belongs to an overlay namespace —
+		// that would create a routing loop where the DNS query bounces
+		// into the exit namespace it was meant to skip.
+		if strings.HasPrefix(dev, "v0-") || strings.HasPrefix(dev, "v1-") {
+			logger.Warning("pinPushedDNSRoutes: refusing to pin %s via overlay veth %s — DNS would loop", hostCIDR, dev)
+			continue
+		}
+
+		// Install the /32 route into the per-client table. Use `replace`
+		// so the call is idempotent across re-setup (no add-then-fail).
+		addArgs := append([]string{}, family...)
+		addArgs = append(addArgs, "route", "replace", hostCIDR, "dev", dev, "table", table)
+		addCmd := execCommand("ip", addArgs...) // #nosec G204
+		if output, err := addCmd.CombinedOutput(); err != nil {
+			logger.Warning("pinPushedDNSRoutes: replace %s dev %s table %s failed: %v (%s)",
+				hostCIDR, dev, table, err, string(output))
+			continue
+		}
+		logger.Debug("pinPushedDNSRoutes: pinned %s dev %s in table %s", hostCIDR, dev, table)
 	}
 }
 

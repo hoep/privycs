@@ -4,7 +4,95 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.199 (2026-05-07) -- Current Release
+## v0.8.2.1 (2026-05-07) -- Current Release
+
+### Shielded-client routing: unify on Bypass + DNS-pin (BREAKING)
+
+The shielded-client per-client routing tables (`overlay_client_<id>`)
+silently auto-injected every directly-connected route from the host's
+main table — meaning empty Bypass on a WG or IPSec shielded client
+still routed all RFC1918 / wgRouter*-reachable subnets internally,
+not through the VPN exit. OpenVPN already worked the new way; WG
+and IPSec drifted into a parallel "auto-copy" path years ago and
+the inconsistency wasn't visible until users started questioning
+why empty Bypass didn't mean "exit-only".
+
+#### Model after this release
+
+The per-client routing table contains exactly:
+
+```
+<veth subnet>      dev v0-<exit>           # exit gateway reachable
+<pushed-DNS>/32    dev <main-table dev>    # DNS always reachable
+default            via <exit gw> dev v0-…  # everything else → exit
+```
+
+`Bypass` entries become the only knob for additional internal
+reachability: each one creates a `from <client> to <subnet> lookup
+50 priority 500` rule that consults the shared bypass routing
+table 50 (populated with main-table local routes). Same wiring
+OpenVPN has been using — WG and IPSec now match.
+
+#### Why DNS gets pinned
+
+Without the `/32` pin, a DNS query to the gateway's pushed DNS IP
+(e.g., `10.100.10.150`) would follow the per-client default → into
+the exit veth → out the third-party VPN exit's egress, where the
+gateway's internal IP is unreachable. Result: every name lookup
+fails, "internet appears dead" even though the tunnel is healthy.
+The /32 pin keeps DNS local-side at the kernel level regardless
+of the Bypass list.
+
+#### Breaking change — shielded-client behaviour
+
+Existing WG and IPSec shielded clients with EMPTY Bypass lists
+relied on the auto-copy to reach internal LANs. After this release
+those clients route all non-DNS internal traffic out the VPN exit
+(where it'll fail). Admins must explicitly add Bypass entries for
+every internal subnet a shielded client should still reach. Per-
+client tables flip to the new shape on the next setup event
+(client reconnect / route change / round-robin rotation).
+
+#### Files
+
+- `cmd/agent/websocket_agent_overlay_client_routing.go`:
+  `setupClientRoutingTable` takes a `pinnedDNS []string`. The old
+  `copyLocalRoutesToTable` is gone; new `pinPushedDNSRoutes`
+  installs `/32` (v4) / `/128` (v6) routes via the egress dev
+  resolved from main, refusing overlay-veth devs to prevent loops.
+- `cmd/agent/websocket_agent_domain_routing.go`: domain-routing
+  feature still legitimately auto-copies local routes (different
+  semantics). The helper is renamed `copyLocalRoutesToDomainRouting
+  Table` and lives next to its only caller for scope clarity.
+- `cmd/agent/{ipsec_overlay_client_routing,websocket_agent_round_
+  robin}.go`: pass `pinnedDNS` to `setupClientRoutingTable`.
+- `cmd/gateway/overlay_client_routing_api.go`,
+  `cmd/gateway/ipsec_overlay_client_routing_api.go`,
+  `cmd/gateway/websocket_ipsec_client_connected_handler.go`,
+  `cmd/gateway/round_robin_rotation_worker.go`: the `setup_…` and
+  `rotate_round_robin_exit` commands now carry `pushed_dns` (read
+  from `wireguard_interfaces.dns` and `ipsec_interfaces.push_dns`
+  respectively). Round-robin rotations re-supply DNS so the table
+  flush-and-rebuild doesn't drop the pin.
+
+#### Live verification
+
+After upgrade, `overlay_client_307` (Alice-Android-Shielded with
+17 Bypass entries) shows exactly:
+
+```
+default via 10.200.5.146 dev v0-32904
+10.100.10.150 dev lo scope link
+10.200.5.144/28 dev v0-32904 scope link
+```
+
+Plus 17 priority-500 rules `from 10.100.126.1 to <subnet> lookup
+50`. Removing any of those Bypass rows lets that subnet fall
+through to the exit veth instead of staying internal.
+
+---
+
+## v0.8.1.199 (2026-05-07)
 
 ### IPSec connection edit: missing Scan destination caused 500
 

@@ -1318,7 +1318,14 @@ func (w *WebSocketAgent) setupDomainRoutingTable(group DomainRoutingSyncGroupAge
 	flushCmd := execCommand("ip", "route", "flush", "table", tableStr)
 	_ = flushCmd.Run()
 
-	w.copyLocalRoutesToTable(tableStr, vethDev)
+	// Domain routing rules are destination-specific (only matched domains
+	// land in this table), so we still auto-copy directly-connected routes
+	// from main: a packet matching the rule could be heading to ANY internal
+	// subnet, and without these the default-via-exit would mishandle local
+	// destinations. Different from the shielded-client per-client tables —
+	// those changed in v0.8.2.1 to drop auto-copy in favour of explicit Bypass
+	// entries + DNS /32 pin.
+	w.copyLocalRoutesToDomainRoutingTable(tableStr, vethDev)
 
 	routeCmd := execCommand("ip", "route", "add", "default",
 		"via", gatewayIP, "dev", vethDev, "table", tableStr)
@@ -1345,6 +1352,83 @@ func (w *WebSocketAgent) setupDomainRoutingTable(group DomainRoutingSyncGroupAge
 
 	logger.Info("Setup routing table %s: default via %s dev %s (verified)", tableStr, gatewayIP, vethDev)
 	return nil
+}
+
+// copyLocalRoutesToDomainRoutingTable mirrors directly-connected and gateway-
+// reachable subnet routes from the main table into the given domain-routing
+// table. Domain routing matches by destination-CIDR-from-DNS-resolution, so a
+// packet that landed in this table could be aimed at any internal subnet —
+// without these mirrored routes the default-via-exit would misroute local
+// destinations. Skips overlay veth routes to avoid loops.
+//
+// This function used to live in websocket_agent_overlay_client_routing.go
+// and was shared with the shielded-client setup. v0.8.2.1 removed the
+// shielded-client caller (auto-copy is no longer the default — Bypass +
+// DNS /32 pin replaced it). The helper now lives next to its only caller
+// so the scope is clear.
+func (w *WebSocketAgent) copyLocalRoutesToDomainRoutingTable(table string, overlayVeth string) {
+	listCmd := execCommand("ip", "route", "show", "table", "main") // #nosec G204
+	output, err := listCmd.Output()
+	if err != nil {
+		logger.Warning("Failed to list main routing table for domain-routing local route copy: %v", err)
+		return
+	}
+
+	copied := 0
+	skipped := 0
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "default") {
+			continue
+		}
+		if strings.Contains(line, overlayVeth) || strings.Contains(line, " v0-") || strings.Contains(line, " v1-") {
+			continue
+		}
+		if !strings.Contains(line, "dev ") {
+			continue
+		}
+		if strings.Contains(line, "linkdown") {
+			continue
+		}
+		parts := strings.Fields(line)
+		if len(parts) < 3 {
+			continue
+		}
+		destNet := parts[0]
+		addArgs := []string{"route", "add", destNet}
+		for i := 1; i < len(parts); i++ {
+			switch parts[i] {
+			case "via":
+				if i+1 < len(parts) {
+					addArgs = append(addArgs, "via", parts[i+1])
+					i++
+				}
+			case "dev":
+				if i+1 < len(parts) {
+					addArgs = append(addArgs, "dev", parts[i+1])
+					i++
+				}
+			case "scope":
+				if i+1 < len(parts) {
+					addArgs = append(addArgs, "scope", parts[i+1])
+					i++
+				}
+			case "proto", "metric", "src":
+				i++
+			}
+		}
+		addArgs = append(addArgs, "table", table)
+		addCmd := execCommand("ip", addArgs...) // #nosec G204
+		if err := addCmd.Run(); err == nil {
+			copied++
+		} else {
+			skipped++
+			logger.Debug("Failed to copy route '%s' to domain-routing table %s: %v", destNet, table, err)
+		}
+	}
+	if copied > 0 || skipped > 0 {
+		logger.Info("Copied %d local network routes to domain-routing table %s (%d skipped)", copied, table, skipped)
+	}
 }
 
 // resolveDomainRoutingExitGateway resolves the veth gateway IP and device name

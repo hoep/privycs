@@ -9,7 +9,28 @@ import (
 	"time"
 
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/lib/pq"
 )
+
+// loadIPSecConnectionPushDNS returns the pushed-DNS list (from the parent
+// ipsec_interfaces row) for the given IPSec connection ID. Used to feed the
+// v0.8.2.1 DNS /32 pin into setup_ipsec_overlay_client_routing args. Empty
+// list (nil) is fine — the agent silently skips pinning. Errors are logged
+// at debug level and yield nil so a failed lookup never blocks routing setup.
+func (g *Gateway) loadIPSecConnectionPushDNS(ctx context.Context, connectionID int) []string {
+	var dns pq.StringArray
+	err := g.dbManager.GetDB().QueryRowContext(ctx, `
+		SELECT COALESCE(ii.push_dns, '{}')
+		FROM ipsec_connections ic
+		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
+		WHERE ic.id = $1
+	`, connectionID).Scan(&dns)
+	if err != nil {
+		logger.Debug("loadIPSecConnectionPushDNS: lookup for connection %d failed: %v", connectionID, err)
+		return nil
+	}
+	return []string(dns)
+}
 
 // ============================================================================
 // IPSEC CLIENT CONNECTED / DISCONNECTED HANDLERS
@@ -581,6 +602,7 @@ func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID
 		"exit_id":           exitPeerID,
 		"veth_gateway_ip":   vethGatewayIP, // Cross-protocol: pre-calculated WG veth IP
 		"client_interface":  connectionName,
+		"pushed_dns":        g.loadIPSecConnectionPushDNS(ctx, connectionID),
 	}
 	if clientVirtualIPv6 != "" {
 		cmdArgs["client_virtual_ip_ipv6"] = clientVirtualIPv6
@@ -644,6 +666,7 @@ func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID str
 		"exit_namespace":    exitName, // Exit name (agent prepends ns-ipsec- prefix)
 		"exit_id":           exitID,
 		"client_interface":  connectionName,
+		"pushed_dns":        g.loadIPSecConnectionPushDNS(ctx, connectionID),
 	}
 	if clientVirtualIPv6 != "" {
 		ipsecCmdArgs["client_virtual_ip_ipv6"] = clientVirtualIPv6
@@ -714,6 +737,7 @@ func (g *Gateway) setupIPSecRoutingViaOpenVPNExit(ctx context.Context, agentID s
 		"exit_id":           exitID,
 		"veth_gateway_ip":   vethGatewayIP,
 		"client_interface":  connectionName,
+		"pushed_dns":        g.loadIPSecConnectionPushDNS(ctx, connectionID),
 	}
 	if clientVirtualIPv6 != "" {
 		ovpnCmdArgs["client_virtual_ip_ipv6"] = clientVirtualIPv6

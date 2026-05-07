@@ -902,22 +902,31 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 	var exitNamespace string
 	var wgInterfaceIP, allowedIPs sql.NullString
 
+	var interfaceDNS sql.NullString
 	err = g.dbManager.GetDB().QueryRowContext(ctx, `
 		SELECT
 			i.interface_name,
 			COALESCE(ep.network_namespace, CONCAT('ns-', ep.peer_name)),
 			cp.wg_interface_ip,
-			cp.allowed_ips
+			cp.allowed_ips,
+			i.dns
 		FROM wireguard_interfaces i
 		JOIN wireguard_peers cp ON cp.interface_id = i.id
 		JOIN wireguard_peers ep ON ep.id = $1
 		WHERE cp.id = $2
-	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &wgInterfaceIP, &allowedIPs)
+	`, exitPeerID, clientPeerID).Scan(&interfaceName, &exitNamespace, &wgInterfaceIP, &allowedIPs, &interfaceDNS)
 
 	if err != nil {
 		logger.Error("Failed to get routing details: %v", err)
 		return
 	}
+
+	// v0.8.2.1: pushed-DNS list for the per-client /32 pin. Without this,
+	// shielded clients with empty Bypass would route DNS-to-internal-IP
+	// through the exit veth (where the gateway DNS is unreachable) and
+	// see "DNS server unreachable / internet dead". The interface's `dns`
+	// column is the source of truth for what we tell the client to use.
+	pushedDNS := splitCommaSpace(interfaceDNS.String)
 
 	// For the single-IPv4 routing-setup command prefer wg_interface_ip,
 	// fall back to allowed_ips (matches the previous COALESCE behavior).
@@ -955,6 +964,7 @@ func (g *Gateway) triggerRoutingUpdate(ctx context.Context, clientPeerID, exitPe
 			"client_allowed_ip":   clientIP, // Add client IP to avoid lookup confusion
 			"exit_namespace":      exitNamespace,
 			"server_interface_id": serverInterfaceID,
+			"pushed_dns":          pushedDNS,
 		},
 	}
 
@@ -1018,6 +1028,30 @@ func (g *Gateway) triggerBypassNetworkUpdate(ctx context.Context, interfaceID in
 	}
 
 	g.sendOverlayRoutingCommand(agentID, cmd)
+}
+
+// splitCommaSpace splits a freeform list separator-tolerant: comma, whitespace,
+// or any mix. Used to normalise the WireGuard `dns` text column (which can be
+// "1.1.1.1, 8.8.8.8" or "1.1.1.1 8.8.8.8") into a clean []string for the
+// pushed-DNS pin arg. Empty input returns nil.
+func splitCommaSpace(s string) []string {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	parts := strings.FieldsFunc(s, func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\t' || r == '\n'
+	})
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // sendOverlayRoutingCommand sends a routing command to an agent via WebSocket

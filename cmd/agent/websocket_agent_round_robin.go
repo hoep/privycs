@@ -35,6 +35,7 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 	region, _ := args["region"].(string)
 	nextIndex, _ := args["next_index"].(float64)
 	serverNetworks, _ := args["server_networks"].(string) // Bypass networks from gateway
+	pinnedDNS := parsePinnedDNS(args["pushed_dns"])       // v0.8.2.1 DNS /32 pin
 
 	if clientPeerID == 0 || newExitPeerID == 0 || newExitNamespace == "" {
 		return &CommandResult{
@@ -79,7 +80,7 @@ func (w *WebSocketAgent) rotateRoundRobinExitCommand(args map[string]interface{}
 
 	// Step 3: Update routing table
 	tableNum := overlayClientTableBase + clientPeerIDInt
-	if err := w.setupClientRoutingTable(tableNum, newVethGatewayIP, newExitPeerIDInt); err != nil {
+	if err := w.setupClientRoutingTable(tableNum, newVethGatewayIP, newExitPeerIDInt, pinnedDNS); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to update routing table: %v", err),

@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hoep/privycs/pkg/logger"
+	"github.com/lib/pq"
 )
 
 // ============================================================================
@@ -91,12 +92,14 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 	var virtualIP, virtualIPv6 sql.NullString
 	var interfaceName, agentID string
 	var interfaceRole string
+	var ifacePushDNS pq.StringArray
 	err = g.dbManager.GetDB().QueryRowContext(ctx, `
-		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name, ii.agent_id, ii.interface_role
+		SELECT ic.virtual_ip, ic.virtual_ip_ipv6, ii.interface_name, ii.agent_id, ii.interface_role,
+		       COALESCE(ii.push_dns, '{}')
 		FROM ipsec_connections ic
 		JOIN ipsec_interfaces ii ON ic.interface_id = ii.id
 		WHERE ic.id = $1
-	`, connectionID).Scan(&virtualIP, &virtualIPv6, &interfaceName, &agentID, &interfaceRole)
+	`, connectionID).Scan(&virtualIP, &virtualIPv6, &interfaceName, &agentID, &interfaceRole, &ifacePushDNS)
 
 	if err == sql.ErrNoRows {
 		respondWithError(w, http.StatusNotFound, "Connection not found", nil)
@@ -224,6 +227,7 @@ func (g *Gateway) HandleAssignIPSecConnectionRouting(w http.ResponseWriter, r *h
 		"exit_namespace":    exitNameForCmd,
 		"exit_id":           req.ExitID,
 		"client_interface":  interfaceName,
+		"pushed_dns":        []string(ifacePushDNS), // v0.8.2.1 DNS /32 pin
 	}
 	if clientIPv6 != "" {
 		cmdArgs["client_virtual_ip_ipv6"] = clientIPv6

@@ -17,6 +17,25 @@ type RoundRobinRotationWorker struct {
 	stopCh  chan struct{}
 }
 
+// loadInterfacePushDNS returns the comma-or-space-separated DNS list from
+// wireguard_interfaces.dns for the given client interface ID. The rotation
+// command must carry this so the agent can re-pin /32 routes for the pushed
+// DNS servers when it flushes-and-rebuilds the per-client overlay_client_<id>
+// table — without it, a rotation would drop the DNS pin and break name
+// resolution until the next full setup. Empty list (nil) is fine; the agent
+// silently skips pinning.
+func (w *RoundRobinRotationWorker) loadInterfacePushDNS(ctx context.Context, interfaceID int) []string {
+	var dns sql.NullString
+	err := w.gateway.dbManager.GetDB().QueryRowContext(ctx,
+		`SELECT dns FROM wireguard_interfaces WHERE id = $1`, interfaceID,
+	).Scan(&dns)
+	if err != nil {
+		logger.Debug("loadInterfacePushDNS: lookup for interface %d failed: %v", interfaceID, err)
+		return nil
+	}
+	return splitCommaSpace(dns.String)
+}
+
 // NewRoundRobinRotationWorker creates a new rotation worker
 func NewRoundRobinRotationWorker(gateway *Gateway) *RoundRobinRotationWorker {
 	return &RoundRobinRotationWorker{
@@ -305,6 +324,7 @@ func (w *RoundRobinRotationWorker) rotateRoundRobinPeer(ctx context.Context, pee
 		"region":            peer.Region,
 		"next_index":        float64(nextIndex),
 		"server_networks":   peer.ServerNetworks, // Bypass networks to apply during rotation
+		"pushed_dns":        w.loadInterfacePushDNS(ctx, peer.ClientInterfaceID),
 	}
 
 	logger.Debug("[ROUND-ROBIN] Sending rotate command to agent %s: %+v", peer.AgentID, commandArgs)
@@ -425,6 +445,7 @@ func (w *RoundRobinRotationWorker) optimizeLowestLatencyPeer(ctx context.Context
 		"routing_policy":      "lowest_latency",
 		"latency_ms":          bestExitLatency,
 		"latency_improvement": latencyImprovement,
+		"pushed_dns":          w.loadInterfacePushDNS(ctx, peer.ClientInterfaceID),
 	}
 
 	logger.Debug("[LOWEST-LATENCY] Sending rotate command to agent %s: %+v", peer.AgentID, commandArgs)
@@ -842,6 +863,7 @@ func (w *RoundRobinRotationWorker) optimizeGeoPeer(ctx context.Context, peer *Pe
 		"routing_policy":      "geo",
 		"latency_ms":          bestExitLatency,
 		"latency_improvement": latencyImprovement,
+		"pushed_dns":          w.loadInterfacePushDNS(ctx, peer.ClientInterfaceID),
 	}
 
 	logger.Debug("[GEO] Sending rotate command to agent %s: %+v", peer.AgentID, commandArgs)

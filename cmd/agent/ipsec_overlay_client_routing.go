@@ -60,6 +60,7 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 	// client_interface is the strongSwan connection name (for logging/diagnostics only)
 	// IPSec uses xfrm policies, not a network device, so we don't use it for routing
 	vethGatewayIPArg, _ := args["veth_gateway_ip"].(string) // Cross-protocol: gateway provides this
+	pinnedDNS := parsePinnedDNS(args["pushed_dns"])         // v0.8.2.1 DNS /32 pin (see setupClientRoutingTable docstring)
 
 	if connectionID == 0 {
 		return &CommandResult{Success: false, Error: "connection_id required"}
@@ -105,7 +106,7 @@ func (w *WebSocketAgent) setupIPSecOverlayClientRoutingCommand(args map[string]i
 
 	// Step 2: Create routing table for this IPSec client
 	tableNum := ipsecOverlayClientTableBase + connectionIDInt
-	if err := w.setupClientRoutingTable(tableNum, vethGatewayIP, exitIDInt); err != nil {
+	if err := w.setupClientRoutingTable(tableNum, vethGatewayIP, exitIDInt, pinnedDNS); err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("failed to setup routing table: %v", err)}
 	}
 
