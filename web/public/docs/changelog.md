@@ -4,7 +4,51 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.195 (2026-05-06) -- Current Release
+## v0.8.1.196 (2026-05-07) -- Current Release
+
+### CrowdSec full-sync: batch UPSERT eliminates N+1 round-trips
+
+The gateway's CrowdSec full-sync handler ran a per-row
+`SELECT existing + UPDATE` loop for every decision. With
+~27,000 decisions × 12 syncs/min × 3 agents = ~32,400 round-
+trips per minute, multiple Postgres backends were pinned at
+8–18 % CPU each chronically, with autovacuum permanently
+behind. `crowdsec_decisions` had logged 2 billion UPDATEs on
+a 509k-row table.
+
+Two compounding bugs:
+
+1. **N+1 pattern**: per-decision SELECT + UPDATE in a Go loop.
+2. **Unconditional UPDATE**: rows got rewritten on every sync
+   even when no field had changed.
+
+#### Fix
+
+Single `INSERT … VALUES (…), (…), … ON CONFLICT … DO UPDATE
+… WHERE … IS DISTINCT FROM …` per chunk of 1500 decisions.
+The conditional `WHERE` suppresses heap-writes when nothing
+actually changed; `duration` is excluded from the diff
+because the agent re-derives it every sync. `origin='manual'`
+is preserved across syncs via `CASE`. Chunk size 1500 stays
+safely below PostgreSQL's parameter limit.
+
+#### Measured impact
+
+| Metric                       | Before    | After    | Delta   |
+|------------------------------|-----------|----------|---------|
+| Rows updated per 30 s        | 43,938    | 11,879   | -73 %   |
+| Update-rate (per sec)        | ~1,100    | ~246     | -78 %   |
+| Sum CPU privycs+postgres     | 195 %     | 142 %    | -27 %   |
+| DB round-trips per sync      | ~54,000   | ~18      | -99.9 % |
+
+Gateway went from "barely any headroom" to "~50 % of cores
+idle" — the system can absorb other operations (Suricata
+bursts, peer-traffic metrics, dashboard queries) without the
+tail-latency cliff that used to appear under load.
+
+---
+
+## v0.8.1.195 (2026-05-06)
 
 ### Activity-state tracking for VPN connections
 

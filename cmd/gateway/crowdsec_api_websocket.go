@@ -264,57 +264,61 @@ func (g *Gateway) handleCrowdSecDecisionsFullSync(agent *AgentConnection, msg Ga
 	total := len(decisionsArray)
 	logger.Debug("Processing full sync: %d decisions from agent %s", total, agentID)
 
-	// Collect all active IP addresses from CrowdSec
+	// Collect all active IP addresses + parsed Decision objects for batch
+	// upsert. The batch path (UpsertDecisionsBatch in
+	// crowdsec_repository_batch.go) replaces the per-row SELECT+UPDATE loop
+	// that produced ~2 N round-trips per sync (~54k for a 27k-decision
+	// payload), pinning Postgres backends at full CPU on the gateway.
 	activeIPs := make(map[string]bool)
-	upsertedCount := 0
+	decisions := make([]*CrowdSecDecision, 0, len(decisionsArray))
 
-	// Process each decision
+	// Parse + normalize each decision (no DB calls in this loop)
 	for _, decisionInterface := range decisionsArray {
 		decisionData, ok := decisionInterface.(map[string]interface{})
 		if !ok {
 			continue
 		}
-
-		// Parse decision
 		decision := &CrowdSecDecision{
 			AgentID:  agentID,
 			IsActive: true,
 		}
 		extractDecisionFields(decision, decisionData)
 
-		// Fix origin: Classify automatic bans by their actual source
-		// cscli is used as origin for various automated systems, we need to identify the real source
-		if decision.Origin == "cscli" {
-			if decision.Scenario != nil {
-				scenario := *decision.Scenario
-				// Suricata IDS/IPS automatic bans (check for "Suricata IDS Alert" prefix)
-				if strings.HasPrefix(scenario, "Suricata IDS Alert") {
-					decision.Origin = "suricata"
-				} else if strings.Contains(scenario, "crowdsec/") || strings.Contains(scenario, "crowdsecurity/") {
-					// CrowdSec community scenarios
-					decision.Origin = "crowdsec"
-				}
-				// Else: Keep as 'cscli' only for truly manual CLI bans (rare)
+		// Fix origin: Classify automatic bans by their actual source.
+		// cscli is used as origin for various automated systems; identify
+		// the real source by inspecting the scenario string.
+		if decision.Origin == "cscli" && decision.Scenario != nil {
+			scenario := *decision.Scenario
+			if strings.HasPrefix(scenario, "Suricata IDS Alert") {
+				decision.Origin = "suricata"
+			} else if strings.Contains(scenario, "crowdsec/") || strings.Contains(scenario, "crowdsecurity/") {
+				decision.Origin = "crowdsec"
 			}
+			// Else: Keep as 'cscli' only for truly manual CLI bans (rare).
 		}
 
 		if decision.IPAddress != nil {
 			activeIPs[decision.IPAddress.String()] = true
 		}
-
-		// Upsert decision (insert or update if exists)
-		repo := NewCrowdSecRepository(g.dbManager.GetDB)
-		if err := repo.UpsertDecision(context.Background(), decision); err != nil {
-			logger.Error("Failed to upsert decision for IP %v: %v", decision.IPAddress, err)
-			continue
-		}
-		upsertedCount++
+		decisions = append(decisions, decision)
 	}
 
-	logger.Info("[SUCCESS] Upserted %d decisions for agent %s", upsertedCount, agentID)
+	// Single batch upsert. Returns count of rows where a write actually
+	// occurred (insert or real update — the WHERE clause inside ON CONFLICT
+	// suppresses heap-writes for unchanged rows). upsertedCount keeps the
+	// old "decisions processed" semantic so log greppers don't break; the
+	// new actualWrites number reveals how much real work happened.
+	repo := NewCrowdSecRepository(g.dbManager.GetDB)
+	actualWrites, batchErr := repo.UpsertDecisionsBatch(context.Background(), decisions)
+	if batchErr != nil {
+		logger.Error("Failed to batch-upsert decisions for agent %s: %v", agentID, batchErr)
+		return
+	}
+	upsertedCount := len(decisions)
+
+	logger.Info("[SUCCESS] Upserted %d decisions for agent %s (%d actual writes)", upsertedCount, agentID, actualWrites)
 
 	// Perform reconciliation: Mark decisions not in sync as inactive
-	repo := NewCrowdSecRepository(g.dbManager.GetDB)
 
 	// 1. Mark expired decisions as inactive
 	expiredCount, err := repo.MarkExpiredDecisionsInactive(agentID)

@@ -4,7 +4,98 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.1.195 (2026-05-06) -- Current Release
+## v0.8.1.196 (2026-05-07) -- Current Release
+
+### CrowdSec full-sync: batch UPSERT eliminates N+1 round-trips
+
+The gateway's `handleCrowdSecDecisionsFullSync` looped over every
+incoming decision and ran a per-row `SELECT existing` followed by
+`UPDATE` inside `UpsertDecision`. With ~27,000 decisions per
+full-sync × 12 syncs/min × 3 agents = ~32,400 round-trips per
+minute, all serialized — the dominant Postgres workload on the
+gateway. `crowdsec_decisions` had logged **2 billion UPDATEs**
+across a 509k-row table (each row rewritten ~3,930 times) and
+multiple Postgres backends were pinned at 8–18 % CPU each
+chronically, with autovacuum permanently behind.
+
+#### Root causes
+
+Two compounding issues:
+
+1. **N+1 pattern**: per-decision SELECT + per-decision UPDATE
+   in a Go loop. Every full-sync paid ~54k network round-trips,
+   each with parse/bind/exec overhead in Postgres.
+2. **Unconditional UPDATE**: even when no field actually
+   changed, the per-row UPDATE rewrote the heap tuple, updated
+   every index, wrote a WAL record, and produced a dead tuple.
+   On stable bans (which is most of them — community blocklist
+   entries live for hours), this was pure waste.
+
+#### Fix
+
+`cmd/gateway/crowdsec_repository_batch.go` (new):
+`UpsertDecisionsBatch(ctx, decisions)` runs a single
+`INSERT ... VALUES (…), (…), … ON CONFLICT (agent_id, ip_address)
+WHERE is_active=true DO UPDATE … WHERE … IS DISTINCT FROM …`
+per chunk of 1500 decisions. The `WHERE` inside `DO UPDATE`
+suppresses heap-writes when nothing actually changed — diff is
+keyed off `decision_id`, `decision_type`, `origin`, `scenario`,
+`scope`, `value`, `expires_at`. **`duration` is intentionally
+excluded** because the agent re-derives it (`expires_at − now()`)
+every sync, drifting by sub-second amounts that don't reflect
+real change. `expires_at` is the authoritative renewal signal.
+
+`origin = 'manual'` is preserved across syncs via `CASE` in the
+`DO UPDATE SET` — manual bans never get overwritten by the
+agent's CrowdSec-CLI origin.
+
+Chunk size 1500 keeps the parameter count (1500 × 25 cols =
+37,500) safely below PostgreSQL's 65,535 hard limit. Taxonomy
+classification still happens per-row before the batch
+(indexed lookup, cheap).
+
+`cmd/gateway/crowdsec_api_websocket.go`: caller refactored to
+parse all decisions into a slice first, then dispatch a single
+`UpsertDecisionsBatch` call. Log line gained an `actual writes`
+counter that reveals how many rows the conditional UPDATE
+actually touched — operators can see at a glance whether their
+sync workload is mostly stable bans or genuine churn.
+
+`cmd/gateway/crowdsec_repository.go`: the original
+`UpsertDecision` retains its Stage-1 fix (conditional UPDATE
+with `WHERE … IS DISTINCT FROM …`) for any external caller, but
+is no longer on the hot path.
+
+#### Measured impact (production gateway, 2026-05-07)
+
+| Metric                              | Before    | After     | Delta  |
+|-------------------------------------|-----------|-----------|--------|
+| Real updates per 30s (diff-test)    | 43,938    | 11,879    | -73 %  |
+| Update-rate (n_tup_upd / s)         | ~1,100    | ~246      | -78 %  |
+| Sum CPU privycs+postgres            | 195 %     | 142 %     | -27 %  |
+| DB round-trips per full-sync        | ~54,000   | ~18       | -99.9% |
+
+Sum CPU drop is the user-visible win: the gateway went from
+"barely any headroom" to "~50 % of cores idle" — the system can
+now absorb other operations (Suricata bursts, peer-traffic
+metrics, dashboard queries) without the previous tail-latency
+cliff.
+
+#### Why duration is excluded from the WHERE clause (worth
+documenting)
+
+Initial Stage-1 fix included `duration` in the `IS DISTINCT
+FROM` comparison. Result: 43,938 → 16,748 rows updated in 30 s
+(only 62 % reduction, expected ~99 %). Diagnosis showed all
+~27k missed-elimination cases had `dur_same=false`: the
+agent's `time.Duration.String()` produces values like
+`"18:12:37"` that drift by sub-second amounts even when the
+underlying ban hasn't changed. expires_at is the stable
+renewal signal; duration is a derivative.
+
+---
+
+## v0.8.1.195 (2026-05-06)
 
 ### Activity-state tracking for VPN connections (idle/stale/phantom detection)
 

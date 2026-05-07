@@ -1,0 +1,171 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// UpsertDecisionsBatch inserts or updates many CrowdSec decisions in a single
+// SQL statement per chunk. Replaces the per-row SELECT+UPDATE loop in
+// UpsertDecision used by handleCrowdSecDecisionsFullSync, which incurred
+// ~2 N round-trips for an N-decision sync (~54k for a 27k-decision full sync,
+// times 12 syncs/min times 3 agents — the dominant Postgres workload on the
+// gateway, observed 2026-05-07: 2 billion UPDATEs across a 509k-row table).
+//
+// Strategy:
+//   - One INSERT … VALUES (…), (…), … ON CONFLICT … DO UPDATE … per chunk.
+//   - Conditional UPDATE (WHERE … IS DISTINCT FROM …) prevents heap-writes
+//     when nothing actually changed. Only identity-bearing fields are in the
+//     diff; `duration` is intentionally excluded because the agent re-derives
+//     it (expires_at − now()) every sync, drifting by sub-second amounts
+//     that don't reflect a real change. expires_at is the authoritative
+//     renewal signal.
+//   - origin='manual' is preserved across syncs via CASE expression — manual
+//     bans must never be overwritten by an agent's CrowdSec-CLI origin.
+//   - Chunk size 1500: each row carries 25 placeholders, so 1500×25 = 37,500
+//     params well under PostgreSQL's 65,535 hard limit. Chunks beyond this
+//     would silently fail with "too many bind parameters".
+//   - Taxonomy classification still happens per-row (cheap, indexed lookup);
+//     the classified fields are folded into the batch parameters.
+//
+// Returns the number of rows where a write actually occurred (insert or real
+// update — Postgres counts only matched-and-updated rows in RowsAffected when
+// the UPDATE has a WHERE clause).
+func (r *CrowdSecRepository) UpsertDecisionsBatch(ctx context.Context, decisions []*CrowdSecDecision) (int, error) {
+	if len(decisions) == 0 {
+		return 0, nil
+	}
+	const chunkSize = 1500
+	totalAffected := 0
+	for i := 0; i < len(decisions); i += chunkSize {
+		end := i + chunkSize
+		if end > len(decisions) {
+			end = len(decisions)
+		}
+		n, err := r.upsertDecisionsChunk(ctx, decisions[i:end])
+		if err != nil {
+			return totalAffected, err
+		}
+		totalAffected += n
+	}
+	return totalAffected, nil
+}
+
+func (r *CrowdSecRepository) upsertDecisionsChunk(ctx context.Context, chunk []*CrowdSecDecision) (int, error) {
+	if len(chunk) == 0 {
+		return 0, nil
+	}
+
+	// Per-row taxonomy classification. Cheap because the classifier hits an
+	// indexed lookup on crowdsec_taxonomy_mapping; we still pay the cost
+	// before the batch INSERT since EXCLUDED.threat_* needs to be populated
+	// in the VALUES clause for the INSERT side of the upsert. On the UPDATE
+	// side we don't overwrite threat_* — those fields don't change for an
+	// existing decision based on a stable scenario.
+	taxonomyRepo := NewTaxonomyRepository(r.getDB)
+	type classified struct {
+		threatDomain, threatCategoryID, threatCategoryName,
+		threatSubcategoryID, threatSubcategoryName, threatSeverity, mitreTacticID sql.NullString
+		threatPriority           sql.NullInt64
+		classificationConfidence sql.NullFloat64
+		classifiedAt             sql.NullTime
+	}
+	classifications := make([]classified, len(chunk))
+	for idx, d := range chunk {
+		if d.Scenario != nil && *d.Scenario != "" {
+			mapping, err := taxonomyRepo.ClassifyCrowdSecDecision(ctx, *d.Scenario)
+			if err == nil && mapping != nil {
+				classifications[idx] = classified{
+					threatDomain:             sql.NullString{String: mapping.ThreatDomain, Valid: true},
+					threatCategoryID:         sql.NullString{String: mapping.CategoryID, Valid: true},
+					threatCategoryName:       sql.NullString{String: mapping.CategoryName, Valid: true},
+					threatSubcategoryID:      sql.NullString{String: mapping.SubcategoryID, Valid: mapping.SubcategoryID != ""},
+					threatSubcategoryName:    sql.NullString{String: mapping.SubcategoryName, Valid: mapping.SubcategoryName != ""},
+					threatSeverity:           sql.NullString{String: mapping.Severity, Valid: true},
+					threatPriority:           sql.NullInt64{Int64: int64(mapping.Priority), Valid: true},
+					mitreTacticID:            sql.NullString{String: mapping.MitreTacticID, Valid: mapping.MitreTacticID != ""},
+					classificationConfidence: sql.NullFloat64{Float64: mapping.Confidence, Valid: true},
+					classifiedAt:             sql.NullTime{Time: time.Now(), Valid: true},
+				}
+			}
+		}
+	}
+
+	// Build VALUES (...), (...), ... clause and the matching args slice.
+	var placeholders []string
+	args := make([]interface{}, 0, len(chunk)*25)
+	paramIdx := 1
+	for idx, d := range chunk {
+		c := classifications[idx]
+
+		var durationStr *string
+		if d.Duration != nil {
+			s := d.Duration.String()
+			durationStr = &s
+		}
+
+		var metadataValue interface{} = d.Metadata
+		if len(d.Metadata) == 0 {
+			metadataValue = nil
+		}
+
+		row := []interface{}{
+			d.AgentID, d.DecisionID, d.IPAddress.String(), d.CIDRRange,
+			d.DecisionType, d.Origin, d.Scenario, d.Scope, d.Value,
+			durationStr, d.ExpiresAt, d.Reason, metadataValue, d.CreatedBy, true,
+			c.threatDomain, c.threatCategoryID, c.threatCategoryName,
+			c.threatSubcategoryID, c.threatSubcategoryName,
+			c.threatSeverity, c.threatPriority, c.mitreTacticID,
+			c.classificationConfidence, c.classifiedAt,
+		}
+
+		// Build "($N, $N+1, ..., $N+24)"
+		ph := make([]string, len(row))
+		for i := range row {
+			ph[i] = fmt.Sprintf("$%d", paramIdx)
+			paramIdx++
+		}
+		placeholders = append(placeholders, "("+strings.Join(ph, ", ")+")")
+		args = append(args, row...)
+	}
+
+	query := `
+		INSERT INTO crowdsec_decisions (
+			agent_id, decision_id, ip_address, cidr_range, decision_type, origin,
+			scenario, scope, value, duration, expires_at,
+			reason, metadata, created_by, is_active,
+			threat_domain, threat_category_id, threat_category_name,
+			threat_subcategory_id, threat_subcategory_name,
+			threat_severity, threat_priority, mitre_tactic_id,
+			classification_confidence, classified_at
+		) VALUES ` + strings.Join(placeholders, ", ") + `
+		ON CONFLICT (agent_id, ip_address) WHERE is_active = true
+		DO UPDATE SET
+			decision_id   = EXCLUDED.decision_id,
+			decision_type = EXCLUDED.decision_type,
+			origin        = CASE WHEN crowdsec_decisions.origin = 'manual' THEN 'manual' ELSE EXCLUDED.origin END,
+			scenario      = EXCLUDED.scenario,
+			scope         = EXCLUDED.scope,
+			value         = EXCLUDED.value,
+			duration      = EXCLUDED.duration,
+			expires_at    = EXCLUDED.expires_at,
+			updated_at    = NOW()
+		WHERE crowdsec_decisions.decision_id   IS DISTINCT FROM EXCLUDED.decision_id
+		   OR crowdsec_decisions.decision_type IS DISTINCT FROM EXCLUDED.decision_type
+		   OR (crowdsec_decisions.origin <> 'manual'
+		         AND crowdsec_decisions.origin IS DISTINCT FROM EXCLUDED.origin)
+		   OR crowdsec_decisions.scenario   IS DISTINCT FROM EXCLUDED.scenario
+		   OR crowdsec_decisions.scope      IS DISTINCT FROM EXCLUDED.scope
+		   OR crowdsec_decisions.value      IS DISTINCT FROM EXCLUDED.value
+		   OR crowdsec_decisions.expires_at IS DISTINCT FROM EXCLUDED.expires_at`
+
+	res, err := r.getDB().ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, fmt.Errorf("batch upsert failed (chunk size %d): %w", len(chunk), err)
+	}
+	affected, _ := res.RowsAffected()
+	return int(affected), nil
+}

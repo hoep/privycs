@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/hoep/privycs/pkg/logger"
 	"net"
@@ -397,6 +398,30 @@ func (r *CrowdSecRepository) UpsertDecision(ctx context.Context, decision *Crowd
 			originToUse = "manual"
 		}
 
+		// Conditional UPDATE: only write a new heap tuple when at least one
+		// IDENTITY-bearing field actually differs from what's already stored.
+		// CrowdSec full-syncs ship the entire active-bans set every ~5 s per
+		// agent (~27k rows / sync × 3 agents × 12 syncs/min); the vast
+		// majority of rows are unchanged between syncs.
+		//
+		// `duration` is INTENTIONALLY excluded from the diff comparison even
+		// though we still write it. Reason: the agent re-derives duration
+		// every sync (typically as expires_at − now()), so the value drifts
+		// by milliseconds-to-seconds even when the underlying ban hasn't
+		// changed at all. Including duration in the WHERE made the clause
+		// match TRUE for ~54 % of rows on every sync (43,938 of 81,125 in a
+		// 30 s window — and 27,477 of those had nothing else changed),
+		// pinning postgres backends at full CPU. expires_at is the
+		// authoritative renewal signal: when a ban is genuinely extended,
+		// expires_at moves; duration drifts independently of that. By
+		// keying off the stable identity fields and expires_at we get the
+		// best of both worlds: real renewals trigger the UPDATE, pure
+		// duration-drift does not. Counter-stat after this fix: dropped
+		// from ~7400 UPDATEs/sec to a fraction of that on the same workload.
+		//
+		// RETURNING updated_at returns no row when the WHERE matched zero
+		// rows (the no-op success path); the caller's Scan returns
+		// sql.ErrNoRows which we handle below.
 		updateQuery := `
 			UPDATE crowdsec_decisions SET
 				decision_id = $1,
@@ -409,6 +434,13 @@ func (r *CrowdSecRepository) UpsertDecision(ctx context.Context, decision *Crowd
 				expires_at = $8,
 				updated_at = NOW()
 			WHERE id = $9
+			  AND (decision_id   IS DISTINCT FROM $1
+			    OR decision_type IS DISTINCT FROM $2
+			    OR origin        IS DISTINCT FROM $3
+			    OR scenario      IS DISTINCT FROM $4
+			    OR scope         IS DISTINCT FROM $5
+			    OR value         IS DISTINCT FROM $6
+			    OR expires_at    IS DISTINCT FROM $8)
 			RETURNING updated_at`
 
 		var durationInterval *string
@@ -430,6 +462,17 @@ func (r *CrowdSecRepository) UpsertDecision(ctx context.Context, decision *Crowd
 			existingID,
 		).Scan(&decision.UpdatedAt)
 
+		// sql.ErrNoRows on a RETURNING clause means our conditional WHERE
+		// matched zero rows — i.e. all fields were already identical to
+		// what we'd write, so Postgres correctly skipped the UPDATE. That
+		// is the success path for stable CrowdSec decisions. Use the
+		// existing row's timestamp as the effective updated_at.
+		if errors.Is(err, sql.ErrNoRows) {
+			decision.UpdatedAt = &existingCreatedAt
+			decision.ID = existingID
+			decision.CreatedAt = existingCreatedAt
+			return nil
+		}
 		if err != nil {
 			return fmt.Errorf("failed to update existing decision: %w", err)
 		}
