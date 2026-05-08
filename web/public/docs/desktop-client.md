@@ -359,13 +359,22 @@ Two inputs:
 
 **Verifying the bypass works:** With the bypass active and `1.1.1.1/32` in the list, `curl https://1.1.1.1/cdn-cgi/trace` should show `ip=<your-home-IP>`, while `curl https://example.com/cdn-cgi/trace` (non-bypass) shows `ip=<vpn-exit-IP>`.
 
-### CIDR Split Tunnel (Routing Mode)
+### Per-app split tunnel — Desktop status
 
-Desktop also supports a **global** route-based split tunnel via **Settings → Routing Mode → Split** — older, app-wide setting that applies regardless of which connection or pool is active. When enabled, only the CIDR prefixes you add to the routing table pass through the VPN; all other traffic bypasses. This is the **inverse** of the per-pool bypass: instead of "tunnel everything except these CIDRs", it's "tunnel ONLY these CIDRs".
+Per-app split tunnel (route only specific applications through the VPN, or exclude specific applications from it) is **not currently available on desktop**, only on Android. The desktop OSes lack a uniform per-process VPN-routing API:
 
-Use the per-pool bypass when you want different bypass sets per pool. Use the global Routing Mode when you want one app-wide rule that applies across single connections AND pools.
+| OS | Mechanism that would be needed |
+|---|---|
+| Linux | cgroup v2 `net_cls` + iptables CONNMARK rules; or per-process network namespaces (root required) |
+| Windows | Windows Filtering Platform (WFP) process-level filters via a signed kernel-mode driver (WHQL signing required) |
+| macOS | `NEAppPushManager` per-app VPN provider with `app-proxy-provider` entitlement (Apple approval required) |
 
-Per-app split tunnel is not yet available on desktop — the platform mechanisms to filter by process are less uniform than Android's `VpnService.Builder`.
+Each is a substantial native implementation; together they would total ~9–13 weeks of development plus signing-hardware and account costs. Tracked as a future Pro-tier candidate; not on the v0.9.x roadmap.
+
+In the meantime, two CIDR-based split-tunnel mechanisms cover most "exclude my LAN / exclude my work subnets" use cases on Desktop:
+
+- **Per-pool Bypass-CIDR list** (above) — the recommended path. Per-pool CIDR exclusions, applied to every member, persisting across rotation.
+- **Per-connection Bypass-CIDR list** — same UI on the connection edit sheet for single connections.
 
 ### Encrypted Local Backup
 
