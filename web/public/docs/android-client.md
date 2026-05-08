@@ -2,7 +2,7 @@
 
 [Back to Index](README.md) | [Desktop Client](desktop-client.md) | [Connect Client](connect-guide.md)
 
-The Privycs VPN Android Client is a native Android app (Kotlin + Jetpack Compose) that connects your mobile device to your Privycs VPN infrastructure. It supports **WireGuard**, **OpenVPN**, and **IPSec/IKEv2** protocols in a single app, with a home-screen widget, Quick Settings Tile, Connect-on-Demand rules, a real Kill Switch, Per-App VPN selection, QR code import, and encrypted local backup.
+The Privycs VPN Android Client is a native Android app (Kotlin + Jetpack Compose) that connects your mobile device to your Privycs VPN infrastructure. It supports **WireGuard**, **OpenVPN**, and **IPSec/IKEv2** protocols (with optional **post-quantum** RFC 8784 PPK on IPSec) in a single app, with a home-screen widget, Quick Settings Tile, Connect-on-Demand rules, per-network rules with BSSID-trust, a tunnel-health monitor with auto-recovery and multi-protocol failover, a real Kill Switch, Per-App VPN selection, QR code import, and encrypted local backup.
 
 ---
 
@@ -12,12 +12,13 @@ The Android Client replaces the need to install three separate VPN apps (WireGua
 
 - Manages multiple VPN connections from one place
 - Switches between WireGuard / OpenVPN / IPSec without reinstalling apps
-- Auto-connects based on WiFi SSID or mobile data rules
+- Auto-connects based on WiFi SSID, mobile data, or per-network rules with BSSID-trust
+- Monitors tunnel health and auto-recovers / fails over to a different protocol when the tunnel goes silent
 - Blocks traffic with a sinkhole Kill Switch if the tunnel drops unexpectedly
 - Lets you route only selected apps through the VPN (or exclude specific apps)
 - Imports configs via QR code, config file, or paste-from-clipboard
 - Runs as a home-screen widget with live traffic statistics
-- Backs up all connections and settings encrypted on-device
+- Backs up all connections and settings encrypted on-device, including per-network rules
 
 Minimum: Android 8.0 (API 26). Tested on Android 10+ devices. Compatible with Android 14.
 
@@ -92,6 +93,24 @@ Each connection can have multiple protocol configurations side-by-side. Upload a
 
 All three protocols run without root access, sharing a single `VpnService` slot. Only one protocol is active at a time per connection.
 
+#### Post-Quantum IPSec (RFC 8784 PPK)
+
+When the gateway has post-quantum mode enabled (`interface.pq_safe = true`) on an IPSec config, the resulting `.sswan` profile carries an additional **Post-quantum Pre-shared Key (PPK)** alongside the regular IKEv2 credentials. The Android client unpacks it transparently and passes it to strongSwan via `VpnProfile.setPPKId()` / `setPPKPsk()`, hardening the IKE_AUTH exchange against future cryptanalytic attacks on D-H / ECDH key agreement.
+
+| What you see | When |
+|---|---|
+| Nothing different in the UI | Always — PPK is a wire-protocol detail, not a user choice |
+| `pq_safe=true` in the imported `.sswan` JSON | The gateway emitted post-quantum material |
+| The same connection rotates PPK cleanly | When the gateway issues a new PPK (via re-import or pool rotation), the existing strongSwan profile is updated in-place rather than recreated |
+
+PPK applies only to IPSec/IKEv2; WireGuard's own pre-shared-key field already serves a similar purpose, and OpenVPN does not currently support PPK.
+
+#### Multi-Protocol Failover
+
+When a connection has multiple protocol configs (e.g. one WireGuard `.conf` and one IPSec `.sswan` under the same connection name), Tunnel-Health-driven recovery rotates to the next protocol if the current one repeatedly fails. See **Tunnel Health & Auto-Recovery** below for full rotation semantics.
+
+This means a single connection acts as its own redundancy: if your network blocks UDP (some carriers do), WireGuard's handshake will time out and the recovery loop falls back to IPSec or OpenVPN — without you re-tapping anything.
+
 ### Connect-on-Demand
 
 Connect-on-Demand (COD) automatically brings the VPN up or down based on network conditions. Configure under **Settings → Connect on Demand**.
@@ -106,9 +125,17 @@ Connect-on-Demand (COD) automatically brings the VPN up or down based on network
 - **Only these** — connect only when on listed SSIDs (allow-list)
 - **Except these** — connect on all WiFi except listed SSIDs (deny-list)
 
-The app evaluates rules on every network change (WiFi switch, mobile handoff, airplane mode) and automatically connects or disconnects to match.
+The app evaluates rules on every network change (WiFi switch, mobile handoff, airplane mode) and automatically connects or disconnects to match. Network detection uses a **VPN-aware callback** (`NET_CAPABILITY_NOT_VPN`) so that handoffs *under an active tunnel* (e.g. WiFi → mobile while the tunnel is up) are still seen and acted on — historically the underlying network was masked by the VPN's own callback and rules went stale until the next manual reconnect.
 
 > **Note:** SSID filtering requires the *Precise Location* permission on Android 10+ (Google's privacy policy ties WiFi SSID visibility to location). The app prompts for this permission only if you select "Only these" or "Except these" modes.
+
+#### Foreground Keepalive (opt-in)
+
+When the screen is off, Android's Doze mode aggressively suspends app processes. If Connect-on-Demand needs to react *during* deep sleep — not just at the next wake-up — toggle **Settings → Connect on Demand → Keep monitor alive** on. This pins a **persistent low-priority foreground notification** that holds the VPN service alive across Doze, so the network callback continues firing and your COD rules apply within seconds of a network change.
+
+Trade-off: a small permanent battery cost (typically <1% per day on most devices) in exchange for instant on-demand reaction in standby. Off by default; turn on only when you need it.
+
+On aggressive OEM Android skins (Samsung One UI, Xiaomi MIUI, Huawei EMUI, Oppo, Vivo) the system's task-killer may still terminate the foreground service when you swipe the app away from Recent Apps. Privycs declares `android:stopWithTask="false"` and additionally schedules a Doze-aware self-restart alarm (`AlarmManager.setExactAndAllowWhileIdle`, ~5 s after task removal) so the monitor comes back even when the OEM kills it. For maximum reliability, also whitelist Privycs in **Settings → Battery → Battery optimization → Privycs VPN → Don't optimize** (and on Xiaomi/MIUI: enable Auto-start in the Security app).
 
 ### Kill Switch
 
@@ -126,6 +153,54 @@ A real Kill Switch that blocks ALL network traffic if the VPN tunnel drops unexp
 - User disables the Kill Switch toggle → sinkhole closes immediately
 - User manually disconnects → state returns to IDLE
 
+### Tunnel Health & Auto-Recovery
+
+A passive monitor watches a connected tunnel for silent-failure conditions — a tunnel that's marked "up" by the OS but no longer carries packets. Configure under **Settings → Tunnel Health**.
+
+**Health states (visible as a pill on the Connect screen and Settings):**
+- 🟢 **Healthy** — packets flowing in both directions
+- 🟡 **Degraded** — handshake stale, RTT spiking, or one-way traffic only
+- 🔴 **Dead** — no successful keepalive ack for the configured timeout
+
+**Detection mechanics:**
+
+| Mode | What's checked | When |
+|---|---|---|
+| **Off** | Nothing — pre-v0.9.12.0 behaviour | Tunnel-health pill hidden |
+| **Auto** (default) | WireGuard handshake age, IPSec SA-INSTALLED, OpenVPN bytes-counter delta | Every 30 s while connected |
+| **Active** (Auto + reachability) | Auto checks plus a tiny ICMP/UDP probe to a configurable target host | Every 30 s |
+
+In **Active** mode, set **Tunnel Health Target** to a small reliable host that's reachable through the tunnel but unlikely to false-alarm — `1.1.1.1`, `9.9.9.9`, or your gateway's own LAN side all work well. The probe is a single packet every 30 s.
+
+**Auto-recovery actions** (when the state stays `Dead` for 60 s, configurable):
+- **Reconnect same protocol** — tear down and re-establish the same tunnel
+- **Multi-protocol failover** (when the connection has more than one protocol config) — try the next protocol on the same connection (e.g. WireGuard dies → switch to IPSec → switch to OpenVPN). The active protocol is rotated each recovery attempt; if all configured protocols fail, the cycle pauses for 5 minutes before retrying.
+
+The monitor is process-singleton: it runs only while a tunnel is connected (started in `VpnServiceManager.connect`, stopped on disconnect or process kill). It does NOT contribute to battery use when no tunnel is up.
+
+> **Why this exists.** Stock Android shows a tunnel as "connected" as long as the `VpnService` fd exists, regardless of whether packets actually traverse it. A captive-portal page-grabber, a midstream MTU-blackhole, or a server crash can leave the tunnel "up" while every packet drops. v0.9.12.0 added Phase-1 detection; v0.9.14.45 wired auto-recovery for single connections; v0.9.14.66 added multi-protocol failover.
+
+### Per-Network Rules (BSSID-trust)
+
+Configure under **Settings → Network Rules**. Goes beyond Connect-on-Demand's coarse SSID allow/deny lists by letting you encode *per-network actions*: VPN-on, VPN-off, choose-this-connection, choose-this-pool, all keyed by network identity.
+
+**Rule key types:**
+- **SSID match** — by WiFi network name (case-sensitive)
+- **BSSID match** — by access-point MAC address (defends against rogue/evil-twin SSID spoofing — same name, different AP)
+- **Mobile match** — by mobile-data carrier or "any mobile network"
+
+**Rule actions:**
+- **Disconnect VPN here** — stop the tunnel on this network (e.g. trusted home WiFi)
+- **Connect VPN here** — start the tunnel on this network (e.g. coffee-shop WiFi)
+- **Use connection X** — switch to a specific saved connection on this network
+- **Use pool Y** — switch to a specific pool on this network
+
+Rules evaluate top-down on every network change; the first match wins. Connect-on-Demand still acts as the default fallback when no per-network rule applies. To capture the BSSID of the network you're currently on, tap the **(+) From current network** button — the app reads SSID + BSSID and pre-fills a new rule.
+
+**Backup-aware.** Per-network rules ship in encrypted backup schema **v4** (introduced v0.9.14.0), so your rule set survives a device migration. Older v3 backups still restore cleanly with an empty rules set.
+
+> **Privacy note.** BSSID-match shows up to the user's awareness only — Privycs does not transmit any SSID or BSSID off-device. The BSSID list lives in the same app-private storage as your connection configs.
+
 **Resilience:** Three independent defense layers protect against edge cases:
 - On service recreate (START_STICKY restart), sinkhole is re-established synchronously before anything else runs
 - A 3-second poll-loop watchdog catches any "state=SINKHOLE but fd=null" condition
@@ -142,13 +217,27 @@ Route only specific apps through the VPN (Include-only), or exclude specific app
 
 The app automatically includes its own package (`com.privycs.vpn`) in the Include-list so the VPN client's handshake traffic reaches the server even when only one other app is selected.
 
+The picker shows **all installed apps that use the network**, including system apps like **Android Auto** (`com.google.android.projection.gearhead`), Google Maps, Play Store, and other Google-shipped apps that hold `INTERNET` permission. Earlier builds filtered system apps out and Android Auto was missing from the list — fixed in v0.9.14.75. To find a specific app fast, type its name (or its package) into the picker's search field.
+
 Per-App VPN works across all three protocols: WireGuard, OpenVPN, and IPSec. For WireGuard, the selections are injected into the config as `IncludedApplications` / `ExcludedApplications` lines in the `[Interface]` section. For OpenVPN, it sets `mAllowedAppsVpn` on the profile. For IPSec, `VpnProfile.setSelectedApps()` on strongSwan's profile.
 
 > Android 7+ requirement: Per-App VPN uses Android's `VpnService.Builder.addAllowedApplication` / `addDisallowedApplication`, which requires Android 7.0 (API 24) or higher. All Android 8+ devices are supported.
 
 ### DNS Override
 
-Override the DNS resolvers used while the VPN is connected. Set under **Settings → DNS Override** as a comma- or space-separated list of IPs (e.g. `1.1.1.1, 9.9.9.9`). Empty value means the VPN config's own DNS line wins.
+Override the DNS resolvers used while the VPN is connected. Set under **Settings → DNS Override** as a comma- or space-separated list of IPs (e.g. `1.1.1.1, 9.9.9.9`), or pick one of the built-in **brand-coloured presets** (Cloudflare, Quad9, NextDNS, AdGuard, Google) from the dropdown next to the field. Presets fill the IP field with their public IPv4 + IPv6 endpoints in one tap. Empty value means the VPN config's own DNS line wins.
+
+**Where DNS Override applies.** The setting exists at three levels of granularity, and each level overrides the level above it:
+
+| Level | Where to set | Applies to |
+|---|---|---|
+| **Global** | Settings → DNS Override | Every connection and pool that doesn't have its own override |
+| **Per-Pool** | Pool edit sheet → DNS Override | Every member of that pool, persists across rotation |
+| **Per-Single-Connection** | Connection edit sheet → DNS Override | Just that one single connection |
+
+The **Test** button next to the DNS Override field probes the entered resolver(s) over the active tunnel and reports `OK` / `timeout` / `unreachable` per server — useful for catching typos or filtered carriers before you connect to something that depends on it.
+
+A small **Private DNS hint** banner appears if Android's *Private DNS* setting (Settings → Network → Private DNS) is set to a host other than "Off" or "Automatic" — Private DNS bypasses the VPN's DNS server in some Android versions, so your override may not take effect until you turn it off.
 
 When configured, the override replaces both:
 
@@ -292,18 +381,18 @@ Two inputs:
 
 ### Home-Screen Widget
 
-A 4×3 home-screen widget mirrors the Connect screen layout with live status:
+A 4×3 home-screen widget mirrors the Connect screen layout with live status. Since v0.9.14.76 the layout is a **two-column header**: a compact 96 dp toggle button on the left, and a vertical status stack (status text + uptime + connection name) on the right — leaving more room for the live-data section below without making the widget itself larger.
 
-- **Big circle button** — tap to connect/disconnect
-- **Uptime clock** (HH:MM:SS) — big monospace below the circle
-- **Connection name** with chevron indicator
-- **Three protocol pills** — tap to switch protocols without opening the app
-- **Endpoint** — server hostname:port
-- **Two traffic cards** — Download and Upload totals + per-second speed + sparkline history
-- **VPN-IP row** — your assigned tunnel IP
-- **Endpoint row** — full server address
+Contents:
 
-The widget re-renders on every tunnel status tick (~2 s) via a broadcast-intent bridge from the foreground service. When the Kill Switch sinkhole is engaged, the circle turns red and displays a shield-bad icon with "Kill Switch Active" status.
+- **Toggle button** (top-left, 96 dp circle) — tap to connect/disconnect
+- **Status text + uptime + connection name** (top-right column)
+- **Three protocol pills** — tap to switch protocols without opening the app; the active pill stays in sync with whatever protocol is actually running, including failover-driven changes
+- **Two traffic cards** — Download and Upload totals + per-second speed + sparkline history (1 s refresh, ~half the older 2 s tick)
+- **VPN-IP row** — your assigned tunnel inner IP (now populated for OpenVPN and IPSec too, not only WireGuard)
+- **Endpoint row** — server hostname:port
+
+The widget re-renders on every tunnel status tick (~1 s) via a broadcast-intent bridge from the foreground service. When the Kill Switch sinkhole is engaged, the circle turns red and displays a shield-bad icon with "Kill Switch Active" status.
 
 **Pool-aware label.** When a pool is the active selection, the widget shows the pool name in the connection-name slot (`Pool: Europe Pool` while disconnected, `de-3.example.com · Europe Pool` when connected). Tapping the widget circle while a pool is active fires the pool's pick-and-connect path rather than the single-connection path — the same code that the Connect screen uses, so widget-triggered connects always honour the active pool.
 
@@ -331,8 +420,9 @@ Export all connections and settings into a single encrypted file for backup or m
 
 - **Encryption:** AES-256-GCM with PBKDF2 key derivation (100,000 iterations, SHA-256)
 - **Password:** User-chosen, never stored anywhere — if you lose it the backup is unreadable
-- **Content:** All VPN connections (configs included), app settings (except derived state)
+- **Content:** All VPN connections (configs included), pools (with per-pool DNS-override and split-tunnel settings), app settings (except derived state), and **per-network rules** (added in schema v4, v0.9.14.0)
 - **Format:** A plain `.privycs-backup` file you can share via any method (cloud storage, AirDrop, USB)
+- **Schema versioning:** v3 (legacy) and v4 (current) are both restorable. A v3 backup imports cleanly with an empty network-rules set; a v4 backup on an older client falls back gracefully and skips the rules block.
 
 Restore on the target device via **Import Backup** and enter the same password. Existing connections with matching names are overwritten.
 
@@ -410,7 +500,10 @@ The app requests only the minimum permissions required:
 |------------|-----|---------------|
 | `BIND_VPN_SERVICE` | Required to create the tun interface | First connect |
 | `POST_NOTIFICATIONS` | Foreground service notification required by Android 13+ | First launch on Android 13+ |
-| `ACCESS_FINE_LOCATION` | Read current WiFi SSID for Connect-on-Demand SSID filter | Only when enabling SSID mode "Only these" or "Except these" |
+| `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE` | Long-running tunnel service classification (Android 14+ requires the `specialUse` subtype for VPN clients) | Implicitly granted |
+| `ACCESS_FINE_LOCATION` | Read current WiFi SSID/BSSID for Connect-on-Demand SSID filter and per-network rules | Only when enabling SSID mode "Only these" / "Except these" or adding a Network Rule |
+| `ACCESS_WIFI_STATE` + `ACCESS_NETWORK_STATE` | Detect transport changes (WiFi ↔ mobile) for Connect-on-Demand and tunnel-health monitoring | Implicitly granted |
+| `SCHEDULE_EXACT_ALARM` (user-revocable on Android 12+) and `USE_EXACT_ALARM` (Android 14+, no prompt) | Doze-aware exact alarms for pool round-robin rotation, COD self-restart on task-swipe, and tunnel-health timeouts | Implicitly granted on 13/14+; on 12 the user can revoke `SCHEDULE_EXACT_ALARM` in system settings |
 | `RECEIVE_BOOT_COMPLETED` | Restart VPN on boot when Always-On is configured | Implicitly granted |
 
 Notably NOT requested:
@@ -453,7 +546,22 @@ ics-openvpn ships the native OpenVPN binary as `libovpnexec.so` inside the APK. 
 
 ### Connection drops after screen-off
 
-Some device vendors (Xiaomi MIUI, OxygenOS, OnePlus OxygenOS pre-11) aggressively kill VPN services when the screen is off. Enable **System Always-On VPN** and add Privycs to the battery-optimization exception list: **Settings → Battery → Battery optimization → Privycs VPN → Don't optimize**.
+Some device vendors (Samsung One UI, Xiaomi MIUI, Huawei EMUI, Oppo, Vivo, OxygenOS pre-11) aggressively kill VPN services when the screen is off. Layered defenses to enable, in order of impact:
+
+1. **Settings → Connect on Demand → Keep monitor alive** — pins a low-priority foreground notification and keeps the network callback firing during Doze (v0.9.14.75+).
+2. **Settings → Battery → Battery optimization → Privycs VPN → Don't optimize** — exempts Privycs from Doze-driven CPU throttling.
+3. **Xiaomi only:** open the Security app → Permissions → Auto-start → enable Privycs VPN. MIUI's auto-start gate is *separate* from battery optimization.
+4. **System Always-On VPN** (Settings → Network → VPN → Privycs → gear icon → Always-on VPN).
+
+Even without these, v0.9.14.77's `onTaskRemoved` self-restart alarm pulls the service back ~5 s after a swipe-from-recents kill — but the alarm depends on the same Doze-bypass primitive that battery-optimization-whitelisting helps along.
+
+### On-Demand doesn't react to WiFi ↔ mobile handover
+
+Fixed in v0.9.14.71 / v0.9.14.74. Older builds registered the network callback against the *system default network*, which becomes the VPN's own utun once the tunnel is up — masking the underlying transport change. The callback now requests `NET_CAPABILITY_NOT_VPN`, so the underlying WiFi-to-mobile (or mobile-to-WiFi) switch is seen and your COD rules are re-evaluated within seconds.
+
+### Per-App VPN picker doesn't show Android Auto / Maps / Play Store
+
+Fixed in v0.9.14.75. Earlier builds filtered out apps with the `FLAG_SYSTEM` bit, which excludes vendor-shipped apps like Android Auto. The picker now lists every installed app that holds `INTERNET` permission, system or not.
 
 ---
 
@@ -486,7 +594,7 @@ All files use app-private permissions (read/write owner only, protected by Andro
 
 | Privycs VPN Android Version | Min Android | Target Android | Architectures |
 |-----------------------------|-------------|----------------|---------------|
-| v0.9.10.0 – v0.9.11.46 | 8.0 (API 26) | 14 (API 34) | ARMv8, ARMv7, x86_64 |
+| v0.9.10.0 – v0.9.14.77 | 8.0 (API 26) | 14 (API 34) | ARMv8, ARMv7, x86_64 |
 
 Older Android versions (below 8.0) are not supported due to Jetpack Compose requirements and Android's VPN permission model evolution.
 
@@ -498,6 +606,27 @@ The Android Client shares its version-space with the Desktop Client. Tags `v0.9.
 
 Recent Android-client releases:
 
+- **v0.9.14.77** — Survive task-swipe-from-recents on aggressive OEMs (Samsung One UI, Xiaomi MIUI, Huawei EMUI, Oppo, Vivo). Manifest now declares `android:stopWithTask="false"` and the VPN service overrides `onTaskRemoved` to schedule a Doze-aware self-restart alarm (`AlarmManager.setExactAndAllowWhileIdle`, +5 s) when the user has Keep-Monitor-Alive on or a tunnel is currently up. Combined with v0.9.14.75's foreground keepalive, this is the closest an unprivileged VPN app can get to "always reactive" without forcing battery-optimization whitelisting.
+- **v0.9.14.76** — Widget v6: two-column header layout (compact 96 dp button left, status / uptime / connection-name stack right), bigger live-data section. Triple-layer "{" defense for IPSec endpoint display: parser fix, persisted heal on disk, and a render-time sanitizer in the UI so older corrupt entries can never re-surface.
+- **v0.9.14.75** — Per-App VPN picker now includes network-using **system apps** (Android Auto, Google Maps, Play Store, etc.) — earlier `FLAG_SYSTEM` filter dropped them. Opt-in **Foreground Keepalive** (Settings → Connect on Demand → Keep monitor alive) keeps the COD callback firing through Doze in exchange for a small permanent battery line — off by default, persists across encrypted backups.
+- **v0.9.14.74** — On-demand WiFi ↔ mobile handover under an active tunnel: replaced `registerSystemDefaultNetworkCallback` (a hidden `@SystemApi` only callable from system apps despite being in compileSdk-stub) with `registerNetworkCallback(NetworkRequest)` filtered on `NET_CAPABILITY_NOT_VPN`, walking `cm.allNetworks` to ignore VPN transports.
+- **v0.9.14.71** — On-demand WiFi-to-mobile handover under VPN: five fixes (VPN-aware default-network callback, BSSID/SSID pull on `onCapabilitiesChanged`, COD-rule re-eval on every transport change, race-free fast-path for re-entering a known-trusted network, Recents-survival for the monitor coroutine).
+- **v0.9.14.70** — IPSec ConfigParser: line-based extraction was eating the leading `{` of the `.sswan` JSON and crashing later display logic. Switched to proper `kotlinx.serialization` JSON parsing. Widget gained a bigger toggle button + tighter traffic cards.
+- **v0.9.14.69** — Traffic readout halved its poll interval (1 s) and dropped the 0-B/s glitch where the first sample after a reconnect briefly showed zero.
+- **v0.9.14.68** — VPN inner-IP now displayed for OpenVPN and IPSec on the Configs page (was WireGuard-only). Widget protocol-pill stays in sync with whatever protocol is actually running, including failover rotations.
+- **v0.9.14.66** — Multi-protocol failover: when a connection has more than one protocol config, the tunnel-health monitor rotates protocols on persistent failure (e.g. WireGuard → IPSec → OpenVPN). Plus parallel-tunnel zombie cleanup so a stuck old protocol can't block the new one.
+- **v0.9.14.60** — IPSec traffic-counter @Volatile fix: a memory-visibility race was leaking the per-UID lifetime byte counter as the session counter, which is why some users saw "Traffic: 1.2 GB" the moment they connected to a fresh tunnel.
+- **v0.9.14.55** — Connection name preserved when adding additional protocol configs to an existing connection (previously it silently took the new file's stem name).
+- **v0.9.14.46** — Post-quantum IPSec wired up: RFC 8784 PPK plumbing (`VpnProfile.setPPKId` / `setPPKPsk`) consumed transparently when the gateway emits `pq_safe=true` in the `.sswan`. Plus a build-time strongSwan vendor-patch pipeline so PPK support survives strongSwan upstream rebases.
+- **v0.9.14.45** — Tunnel-health pill + auto-recovery for **single connections** (was pool-only before). Surface visible on Connect screen + Settings; recovery loop reconnects the same tunnel on `Dead` state.
+- **v0.9.14.4 – v0.9.14.14** — DNS preset picker (Cloudflare, Quad9, NextDNS, AdGuard, Google) with brand-coloured badges in the dropdown. Available globally (Settings), per-pool, and per-single-connection. Test button probes the selected resolver over the tunnel.
+- **v0.9.14.0** — Backup schema **v4**: per-network rules now ride along in encrypted backups. v3 backups still restore cleanly with an empty rules set.
+- **v0.9.13.0 – v0.9.13.1** — **Per-Network Rules** engine (Settings → Network Rules) with SSID-, BSSID-, and Mobile-key matching and four action types (disconnect / connect / use-connection / use-pool). Includes "From current network" prefill button and BSSID-trust to defend against rogue/evil-twin SSID spoofing. Tunnel-health pill made visible on Settings + Connect screens.
+- **v0.9.12.0** — **Tunnel Health Monitor** (Phase 1): WorkManager-backed auto-tunnel backstop and passive health detection (Off / Auto / Active modes) keyed off WireGuard handshake age, IPSec SA-INSTALLED, and OpenVPN counter delta. Ticks every 30 s while connected.
+- **v0.9.11.70** — Per-single-connection DNS Override (was global + per-pool only).
+- **v0.9.11.68** — DNS-Override Tier 1+2: validation, presets, Test button, per-pool override, Private-DNS hint banner.
+- **v0.9.11.55** — Per-pool client-side split tunnel (WireGuard + OpenVPN, IPv4 + IPv6).
+- **v0.9.11.51 – v0.9.11.52** — Pool detail screen: scrollable, bigger member rows with flag + city + country.
 - **v0.9.11.46** — Pool implementation hardening: 18 audit findings closed across the pool data, service, and UI layers. Critical writes (active member, pending member, region cursors) are now persisted synchronously to survive crash mid-rotation. Rotation alarms carry a sequence counter so manual + scheduled rotations can no longer race. Kill-Switch + pool no longer falsely marks members unreachable. Recently-flapping members are soft-deprioritised. Battery-saver state changes re-arm the schedule live. SelfIpDetector invalidates its country cache on network change so Geo-Nearest follows your real location across WiFi-mobile handoffs. Many smaller fixes (bigger country-region map, stricter IP literal check, lower DNS concurrency on import, safer cursor wrap on member deletion).
 - **v0.9.11.45** — Pool connect actually works end-to-end. Four bugs blocking the connect path: `PoolTunnelOps.bringUp()` raced `handleConnect`'s tunnel setup; `VpnServiceManager.connect()` ignored pool selection (Connect button connected the wrong target); the Connect-screen dropdown skipped re-tap on the same pool (no retry path); `handleDisconnect()` didn't cancel pool alarms (rotation undid disconnect 30 min later).
 - **v0.9.11.40 – v0.9.11.44** — Initial Pool feature port from Desktop with full UI wiring: Add Pool wizard with ZIP import, Pool Detail screen with edit sheet, Connect-screen pool indicator card with rotation countdown, dropdown selector listing pools alongside connections, pool-aware widget. Bundled MMDB country database (db-ip CC BY 4.0) for offline Geo-Nearest. Round-Robin scheduler via `AlarmManager.setExactAndAllowWhileIdle`.
