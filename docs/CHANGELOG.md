@@ -9,9 +9,9 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 ### Close v6-leak gap on `server`-role OpenVPN + remediation runbook
 
 v0.8.2.2 fixed the per-client CCD writer for the `overlay_clients`
-role (e.g. `ovnShield1`). Audit revealed two more leak paths:
+role (e.g. `an overlay-clients OpenVPN interface`). Audit revealed two more leak paths:
 
-1. **`server` role at template level** (`ovnMobile1` and any other
+1. **`server` role at template level** (`a server-role OpenVPN interface` and any other
    InterfaceRole=server interface). The
    `cmd/agent/openvpn_config_generator.go:235` template hardcoded
    `push "redirect-gateway def1 bypass-dhcp"` (v4-only). Even with
@@ -25,10 +25,10 @@ role (e.g. `ovnShield1`). Audit revealed two more leak paths:
    `openvpn_update_client_ccd` on lifecycle events (create, edit,
    routing change, peer-clone). Plain reconnect doesn't trigger
    regeneration. So v0.8.2.2's fix only reached NEW clients; six
-   existing `ovnShield1` clients (`Laptop1-Shielded`,
-   `Desktop1-Shielded`, `Alice-workstation-Shielded`,
-   `Alice-Android-Shielded`, `Alice-IPhone-Shielded`,
-   `Alice-iMac-Shielded`) kept their stale v4-only CCDs.
+   existing `an overlay-clients OpenVPN interface` clients (`a shielded client`,
+   `a shielded client`, `a shielded client`,
+   `a shielded client`, `a shielded client`,
+   `a shielded client`) kept their stale v4-only CCDs.
 
    Live remediation applied via deterministic in-place sed:
 
@@ -53,18 +53,18 @@ role (e.g. `ovnShield1`). Audit revealed two more leak paths:
 
 #### Verification
 
-- `Alice-MacBook-Shielded` reconnect after CCD rewrite confirmed:
-  IPv6 traffic exits via `AT-VIE-MV-101` exit prefix, not home
-  `2001:db8:f604:8b00::/56`.
-- `ovnMobile1.conf` picks up the new directive on next service
+- `the affected client` reconnect after CCD rewrite confirmed:
+  IPv6 traffic exits via `an overlay exit` exit prefix, not home
+  `the underlying network's IPv6 prefix`.
+- `a server-role OpenVPN interface.conf` picks up the new directive on next service
   load; current state has no connected clients to exercise.
 
 #### Affected scope (audit)
 
 ```
-ovnShield1   (overlay_clients) → 6 clients had v4-only CCD; fixed in-place
-ovnMobile1   (server)          → server.conf was v4-only; fixed + service restart
-ovnVPNProvs1 (no v6 enabled)   → not affected
+an overlay-clients OpenVPN interface   (overlay_clients) → 6 clients had v4-only CCD; fixed in-place
+a server-role OpenVPN interface   (server)          → server.conf was v4-only; fixed + service restart
+providers-only OpenVPN interface (no v6 enabled)   → not affected
 ```
 
 ---
@@ -132,15 +132,15 @@ beyond that requires an explicit Bypass entry on the connection.
 This brings WG and IPSec shielded clients in line with the OpenVPN
 shielded-client model that has been working this way all along.
 The mismatch surfaced when users noticed that empty Bypass on an
-IPSec connection still routed all RFC1918 / wgRouter*-reachable
+IPSec connection still routed all RFC1918 / <routing WG interfaces>-reachable
 subnets internally, contradicting the documented Bypass semantic
 ("subnets to keep on the local network instead of sending out the
 VPN exit").
 
 #### DNS pin rationale
 
-Shielded clients are pushed an internal DNS IP (e.g., 10.100.10.150
-for ipsShield1). Without a per-client /32 route to that IP, a DNS
+Shielded clients are pushed an internal DNS IP (e.g., <gateway DNS IP>
+for an overlay-clients IPSec interface). Without a per-client /32 route to that IP, a DNS
 query would follow the new exit-only default → out the third-party
 VPN exit's public egress → unreachable → name resolution dies →
 "internet appears dead even though the tunnel is up". The /32 pin
@@ -442,7 +442,7 @@ glitch that left a long-gone client marked as still-connected.
 Both looked identical in the UI: green "Connected" with no
 hint that no actual user-traffic was flowing.
 
-Concrete observation 2026-05-06: Alice-Android-Shielded was
+Concrete observation 2026-05-06: a shielded client was
 listed as connected via OpenVPN AND IPSec simultaneously.
 Server-side investigation showed OpenVPN was a phantom (byte
 counters frozen, OpenVPN-server registry didn't have the
@@ -527,10 +527,10 @@ is destroyed.
 
 Shielded IPSec clients (Android, iOS, macOS) had their LAN
 reachability silently broken when "bypass networks" were
-configured on the connection. Symptom: `ping 10.100.10.150`
+configured on the connection. Symptom: `ping <gateway DNS IP>`
 from a shielded Android client failed even though the IPSec
-tunnel was up and `ping 1.1.1.1` worked. Alice-iPhone-Shielded
-(0 bypass networks) worked. Alice-Android-Shielded (21 bypass
+tunnel was up and `ping 1.1.1.1` worked. a shielded client
+(0 bypass networks) worked. a shielded client (21 bypass
 networks) didn't. Live tcpdump confirmed: phone never sent
 LAN-targeted packets through the IPSec tunnel.
 
@@ -690,7 +690,7 @@ because agent state may have changed during downtime.
 paths that send the swanctl pool config to the agent always
 called `generateIPv6PoolFromIPv4(*existing.VirtualIPPool)` and
 ignored `existing.VirtualIPPoolIPv6`. The function hex-encodes
-the v4 octets — `10.100.126.0/24` becomes `fd0a:647e::/112`.
+the v4 octets — `<IPSec shielded pool>` becomes `<IPSec shielded ULA>/112`.
 That output happens to overlap with OpenVPN's historical pool
 range, so:
 
@@ -699,7 +699,7 @@ range, so:
 - Gateway sends `pool_addrs_ipv6 = fd0a:647e:0000::/112`
   (auto-derived) to the agent on start/restart/autostart.
 - Agent writes that to `swanctl.conf`.
-- strongSwan hands the client `fd0a:647e::1`, NOT a
+- strongSwan hands the client `<IPSec shielded ULA>`, NOT a
   `fd63:43:45::*` address.
 - Source-based routing rules and ip6tables MASQ entries that
   were configured for `fd63:43:45::/64` never match — IPv6
@@ -714,7 +714,7 @@ that never had the column set.
 
 Bug 1 has been there since the agent's WG monitor was written;
 mobile carrier port rotation happened to spike during heavy
-testing of Alice-Android-Shielded.
+testing of a shielded client.
 Bug 2 became visible because Bug 1 was firing constantly.
 Bug 3 was masked because routing happened to work as long as
 the auto-derived range and source-rules-for-derived-range stayed
@@ -795,8 +795,8 @@ user sees "no internet" with the IPSec/WG tunnel still healthy.
 
 Observed 2026-05-06 with a shielded IPSec client on `agent-
 privycs-dev`: v4 default in `overlay_client_307` pointed to
-`v0-32904` (ns-AT-VIE-MV-101), v6 default still on `v0-32927`
-(ns-AT-VIE-MV-102). Apps that enforce v4↔v6 consistency hung;
+`v0-32904` (ns-an overlay exit), v6 default still on `v0-32927`
+(ns-another overlay exit). Apps that enforce v4↔v6 consistency hung;
 "resting" the connection long enough for the next reroute pass
 to coincidentally re-align v4+v6 made apps recover, masking
 the underlying drift.
@@ -865,7 +865,7 @@ written from the connect path, so downstream readers (the API
 handlers above, bypass-network sync) saw NULL even when
 strongSwan had assigned a real v6. strongSwan can allocate
 from a pool not configured in our interface (observed:
-`fd0a:647e::1` from an OpenVPN-pool range) — we now store
+`<IPSec shielded ULA>` from an OpenVPN-pool range) — we now store
 whatever it actually assigned, which is what the agent's
 xfrm policy is keyed on anyway.
 
@@ -1057,7 +1057,7 @@ Acme) under the Unified View / WireGuard Peers UI showed an
 "Allowed IPs" value that did NOT match what's in the peer's
 downloaded `.conf` file. The DB column `wireguard_peers.allowed_ips`
 stores the **server-side cryptokey routing IPs** (the peer's own
-host IPs, e.g. `10.100.110.5/32, fd42:42:42::5/128`) — those are
+host IPs, e.g. `<WG mobile VIP>, <WG mobile ULA>/128`) — those are
 what the WireGuard server's `wgX.conf` puts under `[Peer]
 AllowedIPs` for cryptokey routing. Users compare with their
 client-side `.conf` and see a mismatch because the client-side
@@ -1421,7 +1421,7 @@ DB audit run before this release:
 - 0 v6 excluded networks currently configured in production
   (`peer_bypass_networks.network_type='excluded'`), confirming the
   CIDR-subtraction path was previously untested in live traffic
-- 64 upstream-provider peers on `wgVPNProviders2` (v4-only
+- 64 upstream-provider peers on `<overlay-providers WG interfaces>2` (v4-only
   interface) with `0.0.0.0/0, ::/0` AllowedIPs — by design for
   encapsulation routing, not a leak vector
 
@@ -1479,8 +1479,8 @@ Fix:
   is the backstop for already-connected clients whose cross-protocol
   routing command isn't re-emitted by the gateway after a reboot.
 
-This fix applies to both `ovnShield1` (`fd47:42:42::/64`) and
-`ovnMobile1` (`fd46:42:42:1::/64`), and to any future OpenVPN
+This fix applies to both `an overlay-clients OpenVPN interface` (`<OVPN shielded ULA>/64`) and
+`a server-role OpenVPN interface` (`<OVPN mobile ULA>/64`), and to any future OpenVPN
 interface with a `server_network_ipv6` configured.
 
 #### Phase 2 — IPv6 excluded networks for OpenVPN
@@ -1565,8 +1565,8 @@ saw a misleading "no IPv6" picture.
 gateway startup, derives the same IPv6 the CCD already pushes, and
 writes it into the DB column. Idempotent; only touches NULL rows
 on IPv6-enabled interfaces. v0.8.1.183 backfilled 6 rows on the
-production DB on first run, including Alice-MacBook-Shielded and
-Alice-IPhone-Shielded.
+production DB on first run, including the affected client and
+a shielded client.
 
 **Gap 2 — backend never auto-derived IPv6 on create.** The four
 client-create modals had asymmetric behaviour: AddExtendedClientModal
@@ -1644,8 +1644,8 @@ bound to the input's placeholder, AND written into
   v0.8.1.183 build #1272.
 - Backfill log on first restart:
   `[openvpn_ipv6_backfill] completed: backfilled 6/6 candidate row(s)`
-- DB confirms `Alice-MacBook-Shielded → fd47:42:42::7`,
-  `Alice-IPhone-Shielded → fd47:42:42::1`.
+- DB confirms `the affected client → <OVPN shielded ULA>`,
+  `a shielded client → <OVPN shielded ULA>`.
 - Re-running the backfill on a clean DB yields 0/0 (idempotent).
 
 ---

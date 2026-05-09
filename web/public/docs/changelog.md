@@ -8,40 +8,44 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ### Close OpenVPN v6-leak gap on `server` role + remaining stale CCDs
 
-v0.8.2.2 closed the v6 leak path for the per-client CCD writer (the
-`overlay_clients` role on `ovnShield1`). After deploying it, audit
-showed two remaining leak paths the previous fix did not cover:
+v0.8.2.2 closed the v6 leak path for the per-client CCD writer
+(the `overlay_clients` role). Audit revealed two remaining leak
+paths the previous fix did not cover:
 
 1. **`server` role at the server-config template level.** The
    OpenVPN config generator template at
-   `cmd/agent/openvpn_config_generator.go:235` hardcoded a v4-only
-   `push "redirect-gateway def1 bypass-dhcp"` for `InterfaceRole =
-   "server"`. On `ovnMobile1` (which has `server-ipv6` configured),
-   every dual-stack client got the v4-only redirect and leaked v6
-   via the underlying network. Fix: template now emits
+   `cmd/agent/openvpn_config_generator.go` hardcoded a v4-only
+   `push "redirect-gateway def1 bypass-dhcp"` for
+   `InterfaceRole = "server"`. On any `server`-role interface
+   that has IPv6 configured (via `server-ipv6` /
+   `ifconfig-ipv6`), every dual-stack client got the v4-only
+   redirect and leaked v6 via the underlying network. Fix: the
+   template now emits
    `push "redirect-gateway {{if .GatewayIPv6}}ipv6 {{end}}def1
-   bypass-dhcp"` — the `ipv6` flag appears only when the interface
-   actually has v6 configured. Mirrors the per-client CCD pattern
-   from v0.8.2.2.
+   bypass-dhcp"` — the `ipv6` flag appears only when the
+   interface actually has v6 configured. Mirrors the per-client
+   CCD pattern shipped in v0.8.2.2.
 
-2. **Bestandsclient drift: existing CCDs do not auto-regenerate**
-   when the agent code changes the CCD format. The gateway only
-   sends `openvpn_update_client_ccd` on explicit lifecycle events
+2. **Existing CCDs do not auto-regenerate** when the agent code
+   changes the CCD format. The gateway only sends
+   `openvpn_update_client_ccd` on explicit lifecycle events
    (create, edit, routing change, peer-clone, unified-VPN
    handler). Plain reconnect does NOT trigger CCD regeneration.
-   Result: every existing OpenVPN client kept its pre-fix CCD
-   forever, and the v0.8.2.2 fix only landed for clients created
+   Result: every pre-existing OpenVPN client kept its pre-fix
+   CCD, and the v0.8.2.2 fix only landed for clients created
    AFTER the release.
 
-   On the live system this affected 6 clients on `ovnShield1`
-   (`Laptop1-Shielded`, `Desktop1-Shielded`,
-   `Alice-workstation-Shielded`, `Alice-Android-Shielded`,
-   `Alice-IPhone-Shielded`, `Alice-iMac-Shielded`) and the
-   `ovnMobile1` server.conf. The remediation is deterministic
-   in-place: insert the `ipv6` flag into the existing
-   `push "redirect-gateway "` directive of every CCD whose
-   matching client has `ifconfig-ipv6-push` (proves dual-stack
-   capability), then have each client disconnect+reconnect.
+   On a typical deployment this affects every dual-stack client
+   on `overlay_clients`-role interfaces created before the
+   v0.8.2.2 cut, plus the server config of every `server`-role
+   interface that has IPv6 enabled. The remediation is
+   deterministic and in-place: insert the `ipv6` flag into the
+   existing `push "redirect-gateway "` directive of every CCD
+   whose matching client has `ifconfig-ipv6-push` (proves
+   dual-stack capability), and into the server.conf of every
+   `server`-role interface that has v6 configured. Then each
+   connected client must disconnect+reconnect to pick up the new
+   push directive.
 
 #### Operator runbook (apply once to existing systems)
 
@@ -49,8 +53,8 @@ For each OpenVPN interface that has v6 configured but stores a
 v4-only `redirect-gateway`:
 
 ```bash
-# (1) Per-client CCDs (overlay_clients role / ovnShield-style)
-for f in /etc/openvpn/server/<iface>/ccd/*; do
+# (1) Per-client CCDs (overlay_clients role).
+for f in /etc/openvpn/server/<interface>/ccd/*; do
   case "$(basename "$f")" in *.bak*|*~) continue;; esac
   has_v6_push=$(grep -c "^ifconfig-ipv6-push" "$f")
   has_v6_redir=$(grep -cE "^push \"redirect-gateway ipv6\b" "$f")
@@ -60,10 +64,10 @@ for f in /etc/openvpn/server/<iface>/ccd/*; do
   fi
 done
 
-# (2) Server.conf (server role / ovnMobile-style)
+# (2) Server.conf (server role).
 sed -i 's|^push "redirect-gateway def1 bypass-dhcp"|push "redirect-gateway ipv6 def1 bypass-dhcp"|' \
-    /etc/openvpn/server/<iface>.conf
-sudo systemctl restart openvpn-server@<iface>.service
+    /etc/openvpn/server/<interface>.conf
+sudo systemctl restart openvpn-server@<interface>.service
 ```
 
 After the rewrite, each connected client must disconnect+reconnect
@@ -72,27 +76,29 @@ sessions retain the old (v4-only) directive.
 
 #### Why the existing-client drift exists at all
 
-The CCD-resync-on-agent-connect path is intentionally not
-implemented yet — adding it requires a new "regenerate config for
-all openvpn_clients owned by this agent" step at agent
-registration, which has its own correctness questions (race with
-in-flight client connects, ordering vs first periodic sync). It is
-on the roadmap; this release ships the surgical template fix and
-the runbook so operators can recover existing systems today.
+A `CCD-resync-on-agent-connect` path is intentionally not
+implemented yet — adding it requires a new "regenerate config
+for all OpenVPN clients owned by this agent" step at agent
+registration, with correctness questions about races with
+in-flight client connects and ordering vs the first periodic
+sync. It is on the roadmap; this release ships the surgical
+template fix and the runbook so operators can recover existing
+systems today.
 
 #### Files
 
 - `cmd/agent/openvpn_config_generator.go` — template gains the
   `ipv6` flag conditional on `.GatewayIPv6`.
 
-#### Live verification
+#### Verification
 
-- Mac (`Alice-MacBook-Shielded`) reconnect after CCD rewrite shows
-  the exit-IP of `AT-VIE-MV-101` for IPv6 traffic instead of the
-  home `2001:db8:f604:8b00::/56` prefix.
-- `ovnMobile1.conf` reload picks up the new directive immediately
-  (currently no clients connected; next mobile-VPN connection will
-  exercise the full path).
+- A dual-stack OpenVPN client on an `overlay_clients` interface
+  that previously appeared at the home WAN's IPv6 prefix now
+  exits via the configured overlay exit's IPv6 after CCD rewrite
+  + reconnect.
+- A `server`-role interface with `server-ipv6` configured loads
+  the new directive on the next service reload; the next
+  connected dual-stack client exercises the full path.
 
 ---
 
@@ -100,87 +106,94 @@ the runbook so operators can recover existing systems today.
 
 ### Fix dual-protocol "connected" + zombie IPSec SAs + IPv6 leak
 
-Three reported regressions, all related to symptoms a single user kept
-seeing across protocols. Fixed coherently in one release because they
-share root causes.
+Three reported regressions, fixed coherently in one release because
+they share root causes.
 
 #### Bug 1: UI shows the same client connected via two protocols
 
-Observed: Alice-Android-Shielded showed as "active" via IPSec AND
-OpenVPN simultaneously, even though the phone can only carry one
-VpnService at a time. Two root causes, both fixed:
+Observed: a single client appeared as "active" via IPSec AND OpenVPN
+simultaneously, even though the device can only carry one VpnService
+at a time. Two root causes, both fixed:
 
 1. **Activity-state staleness heuristic was protocol-asymmetric.**
    Migration 131 added `last_byte_delta_at` and three triggers that
    refresh the timestamp whenever `bytes_in + bytes_out` grows. For
-   IPSec specifically, the gateway emits DPD/keepalive probes on idle
-   tunnels, which increment `bytes_out` and falsely refresh the timer
-   — keeping a long-dead SA "active" forever from the UI's
-   perspective. Migration 132 changes all three triggers (WG / OVPN /
-   IPSec) to compare INBOUND counters only (`rx_bytes`,
-   `bytes_received`, `bytes_in`). Server-emitted traffic doesn't
-   count; only data coming FROM the client refreshes the freshness
-   timer.
+   IPSec specifically, the gateway emits DPD/keepalive probes on
+   idle tunnels, which increment `bytes_out` and falsely refresh
+   the timer — keeping a long-dead SA "active" forever from the
+   UI's perspective. Migration 132 changes all three triggers
+   (WG / OVPN / IPSec) to compare INBOUND counters only
+   (`rx_bytes`, `bytes_received`, `bytes_in`). Server-emitted
+   traffic doesn't count; only data coming FROM the client
+   refreshes the freshness timer.
 
-2. **No active phantom-SA cleanup.** strongSwan's own DPD eventually
-   detects dead peers but in observed cases takes 1+ hour. During that
-   window the gateway shows the phantom SA as connected. The agent's
-   IPSec SA monitor (`cmd/agent/ipsec_sa_monitor.go`) now scrapes
-   per-child-SA `bytes_in` from `swanctl --list-sas`, tracks the IKE
-   SA's unique numeric ID, and after `saPhantomThreshold = 5min` of
+2. **No active phantom-SA cleanup.** strongSwan's own DPD
+   eventually detects dead peers but in observed cases takes 1+
+   hour. During that window the gateway shows the phantom SA as
+   connected. The agent's IPSec SA monitor
+   (`cmd/agent/ipsec_sa_monitor.go`) now scrapes per-child-SA
+   `bytes_in` from `swanctl --list-sas`, tracks the IKE SA's
+   unique numeric ID, and after `saPhantomThreshold = 5min` of
    zero inbound growth it issues
-   `swanctl --terminate --ike-id <id> --force` to surgically drop the
-   zombie. Targeting by unique ID instead of connection name avoids
-   collateral damage to other healthy clients on the same interface.
+   `swanctl --terminate --ike-id <id> --force` to surgically drop
+   the zombie. Targeting by unique ID instead of connection name
+   avoids collateral damage to other healthy clients on the same
+   interface.
 
-#### Bug 2: OpenVPN shielded client v6 leaks via home prefix
+#### Bug 2: dual-stack OpenVPN client leaks v6 via underlying network
 
-Observed: Alice-MacBook-Shielded showed exit-IP for v4 (correct) but
-home Homesite `2001:db8:f604:8b00::/56` prefix for v6 (wrong).
-Root cause was in `cmd/agent/websocket_agent_openvpn_client.go`: the
-client-config-dir push-reset block re-emits `redirect-gateway` from
-the gateway-supplied directive, but the directive only ever had v4
-flags (`def1 bypass-dhcp`). On dual-stack clients OpenVPN never got a
-v6 redirect-gateway and the Mac kept its native v6 default. All v6
-traffic exited via home WAN, never entering the tunnel, never
-reaching the exit namespace.
+Observed: a client on an `overlay_clients`-role OpenVPN interface
+showed the configured exit's IP for v4 (correct) but the underlying
+network's IPv6 prefix for v6 (wrong). Root cause was in
+`cmd/agent/websocket_agent_openvpn_client.go`: the client-config-dir
+push-reset block re-emits `redirect-gateway` from the
+gateway-supplied directive, but the directive only ever carried v4
+flags (`def1 bypass-dhcp`). On dual-stack clients OpenVPN never got
+a v6 redirect-gateway and the OS kept its native v6 default. All v6
+traffic exited via the underlying network, never entering the
+tunnel and never reaching the exit namespace.
 
-Fix: when the agent has just successfully emitted `ifconfig-ipv6-push`
-for the client (i.e., the client is dual-stack-capable), it now
-inserts the `ipv6` flag into the redirect-gateway directive, turning
-e.g. `redirect-gateway def1 bypass-dhcp` into
-`redirect-gateway ipv6 def1 bypass-dhcp`. OpenVPN then redirects BOTH
-families. The DB schema is unchanged — the v4-only directive is
-stored once and per-client enrichment happens at CCD-write time.
+Fix: when the agent has just successfully emitted
+`ifconfig-ipv6-push` for the client (i.e., the client is
+dual-stack-capable), it now inserts the `ipv6` flag into the
+redirect-gateway directive, turning e.g.
+`redirect-gateway def1 bypass-dhcp` into
+`redirect-gateway ipv6 def1 bypass-dhcp`. OpenVPN then redirects
+both families. The DB schema is unchanged — the v4-only directive
+is stored once and per-client enrichment happens at CCD-write time.
 
-WG and IPSec didn't show the same bug: WG `AllowedIPs = 0.0.0.0/0,
+WG and IPSec do not show the same bug: WG `AllowedIPs = 0.0.0.0/0,
 ::/0` is per-peer and dual-stack by default; IPSec
-`buildSwanctlConfigFromRequest()` explicitly defaults `local_ts` to
-`["0.0.0.0/0", "::/0"]` with a comment from a prior Windows-11
-v6-leak fix. Only the OpenVPN per-client CCD path was missing v6.
+`buildSwanctlConfigFromRequest()` explicitly defaults `local_ts`
+to `["0.0.0.0/0", "::/0"]` with a comment referencing a prior
+Windows-11 v6-leak fix. Only the OpenVPN per-client CCD path was
+missing v6.
 
 #### Files
 
 - `migrations/132_inbound_byte_delta_only.sql` — replace the three
   byte-delta triggers to track inbound only.
-- `cmd/agent/ipsec_sa_monitor.go` — track `BytesIn` + `IKEUniqueID`
-  per SA, refresh `LastInboundGrowthAt` only on inbound growth,
-  surgically `--terminate --ike-id` SAs idle past 5 minutes.
-- `cmd/agent/websocket_agent_openvpn_client.go` — inject `ipv6` flag
-  into `redirect-gateway` when the client has an `assigned_ipv6`.
+- `cmd/agent/ipsec_sa_monitor.go` — track `BytesIn` +
+  `IKEUniqueID` per SA, refresh `LastInboundGrowthAt` only on
+  inbound growth, surgically `--terminate --ike-id` SAs idle past
+  5 minutes.
+- `cmd/agent/websocket_agent_openvpn_client.go` — inject `ipv6`
+  flag into `redirect-gateway` when the client has an
+  `assigned_ipv6`.
 
-#### Live verification
+#### Verification
 
 - After the migration applies, the trigger source on
-  `ipsec_connections_byte_delta_trigger` references only `bytes_in`.
-  Confirmed with `\df+ ipsec_connections_byte_delta_trigger`.
-- The phantom-cleanup path will fire ~5 min after the agent restart
-  for any IPSec SA with no actual client data. Existing SAs get a
-  fresh window on agent startup so transient quietness during an
-  agent reload doesn't mass-kill idle-but-alive clients.
-- Mac client: next reconnect of Alice-MacBook-Shielded will see the
-  refreshed CCD with `redirect-gateway ipv6 def1 bypass-dhcp`. Public
-  v6 should then match the exit's egress, not the home prefix.
+  `ipsec_connections_byte_delta_trigger` references only
+  `bytes_in`. Confirmed with
+  `\df+ ipsec_connections_byte_delta_trigger`.
+- The phantom-cleanup path will fire ~5 min after the agent
+  restart for any IPSec SA with no inbound data. Existing SAs get
+  a fresh window on agent startup so transient quietness during
+  an agent reload doesn't mass-kill idle-but-alive clients.
+- A previously-leaking dual-stack OpenVPN client, on next
+  reconnect after CCD regeneration, exits IPv6 via the configured
+  overlay exit instead of via the underlying network's prefix.
 
 ---
 
@@ -191,7 +204,7 @@ v6-leak fix. Only the OpenVPN per-client CCD path was missing v6.
 The shielded-client per-client routing tables (`overlay_client_<id>`)
 silently auto-injected every directly-connected route from the host's
 main table — meaning empty Bypass on a WG or IPSec shielded client
-still routed all RFC1918 / wgRouter*-reachable subnets internally,
+still routed all RFC1918 / <routing WG interfaces>-reachable subnets internally,
 not through the VPN exit. OpenVPN already worked the new way; WG
 and IPSec drifted into a parallel "auto-copy" path years ago and
 the inconsistency wasn't visible until users started questioning
@@ -216,7 +229,7 @@ OpenVPN has been using — WG and IPSec now match.
 #### Why DNS gets pinned
 
 Without the `/32` pin, a DNS query to the gateway's pushed DNS IP
-(e.g., `10.100.10.150`) would follow the per-client default → into
+(e.g., `<gateway DNS IP>`) would follow the per-client default → into
 the exit veth → out the third-party VPN exit's egress, where the
 gateway's internal IP is unreachable. Result: every name lookup
 fails, "internet appears dead" even though the tunnel is healthy.
@@ -257,16 +270,16 @@ client tables flip to the new shape on the next setup event
 
 #### Live verification
 
-After upgrade, `overlay_client_307` (Alice-Android-Shielded with
+After upgrade, `overlay_client_307` (a shielded client with
 17 Bypass entries) shows exactly:
 
 ```
 default via 10.200.5.146 dev v0-32904
-10.100.10.150 dev lo scope link
+<gateway DNS IP> dev lo scope link
 10.200.5.144/28 dev v0-32904 scope link
 ```
 
-Plus 17 priority-500 rules `from 10.100.126.1 to <subnet> lookup
+Plus 17 priority-500 rules `from <IPSec shielded VIP> to <subnet> lookup
 50`. Removing any of those Bypass rows lets that subnet fall
 through to the exit veth instead of staying internal.
 
@@ -459,8 +472,8 @@ Shielded IPSec clients had silent LAN-via-VPN regression: a
 pushed to the phone as a "do-not-tunnel" exclude, so Android
 refused to send LAN-targeted packets through the IPSec
 tunnel. iPhone happened to work due to `IncludeAllNetworks=true`
-in the mobileconfig overriding the misbehavior. Alice-iPhone-
-Shielded (0 bypass entries) reached LAN; Alice-Android-Shielded
+in the mobileconfig overriding the misbehavior. a shielded client-
+Shielded (0 bypass entries) reached LAN; a shielded client
 (21 bypass entries) didn't.
 
 #### Two distinct concepts in one column
@@ -538,7 +551,7 @@ types), and OpenVPN paths.
 #### 3. IPSec v6 pool used auto-derivation instead of DB column
 
 Four code paths that send the swanctl pool config always
-auto-derived v6 from v4 (`10.100.126.0/24` →
+auto-derived v6 from v4 (`<IPSec shielded pool>` →
 `fd0a:647e:0000::/112`) and ignored `virtual_ip_pool_ipv6` in
 the DB. strongSwan handed clients addresses from the derived
 range while source-based routing rules and ip6tables MASQ
@@ -704,7 +717,7 @@ Viewing an existing WireGuard peer in the Unified View or WireGuard
 Peers UI displayed an "Allowed IPs" value that didn't match the
 peer's downloaded `.conf` file. The DB column stores the server-side
 cryptokey routing IPs (the peer's own host IPs, e.g.
-`10.100.110.5/32, fd42:42:42::5/128`) — those duplicate the Address
+`<WG mobile VIP>, <WG mobile ULA>/128`) — those duplicate the Address
 column and are not what the client routes through the tunnel. The
 client-side `[Peer] AllowedIPs` is computed at download time from
 `server_networks` + role + the v0.8.1.185 `::/0` default-claim.
@@ -1742,11 +1755,11 @@ Bypass networks (split-tunnel destinations that skip the overlay exit and go dir
 
 ### Coverage and Compatibility
 
-The fix is protocol-agnostic: every handler that installs bypass rules — the WireGuard overlay-client command, the WireGuard round-robin rotation path, the OpenVPN overlay-client command, the IPSec bypass command, and the Shield-provider link command — funnels through `addBypassNetworkRule`, so shielded and non-shielded WireGuard clients, OpenVPN clients (including tun0/tun1 exits) and strongSwan IPSec clients all benefit from the same fix. MASQUERADE, FORWARD ACCEPT and PRIVYCS-ACCESS chain entries were already correct in the install-time setup; the previous failure mode was never an iptables / ip6tables issue but a routing / rule-extraction issue.
+The fix is protocol-agnostic: every handler that installs bypass rules — the WireGuard overlay-client command, the WireGuard round-robin rotation path, the OpenVPN overlay-client command, the IPSec bypass command, and the Shield-provider link command — funnels through `addBypassNetworkRule`, so shielded and non-shielded WireGuard clients, OpenVPN clients (including <OVPN tun device>/<OVPN tun device> exits) and strongSwan IPSec clients all benefit from the same fix. MASQUERADE, FORWARD ACCEPT and PRIVYCS-ACCESS chain entries were already correct in the install-time setup; the previous failure mode was never an iptables / ip6tables issue but a routing / rule-extraction issue.
 
 ### Verification
 
-End-to-end traffic was verified on a shielded WireGuard client with a configured v6 bypass network. Before the fix, `ip -6 route get <dst> from <clientV6> iif wgShield1` resolved to the overlay exit table. After the fix (and after the peer reconnected, which triggers the gateway sync), the same lookup resolved to `table 50 dev eth0 via <default-v6-gw>`, MASQUERADE on `POSTROUTING` incremented on eth0, and ICMPv6 echo to the target returned successfully. Non-bypass v6 destinations continue to resolve to the overlay-client table, confirming that the change is additive and does not affect overlay routing.
+End-to-end traffic was verified on a shielded WireGuard client with a configured v6 bypass network. Before the fix, `ip -6 route get <dst> from <clientV6> iif an overlay-clients WireGuard interface` resolved to the overlay exit table. After the fix (and after the peer reconnected, which triggers the gateway sync), the same lookup resolved to `table 50 dev eth0 via <default-v6-gw>`, MASQUERADE on `POSTROUTING` incremented on eth0, and ICMPv6 echo to the target returned successfully. Non-bypass v6 destinations continue to resolve to the overlay-client table, confirming that the change is additive and does not affect overlay routing.
 
 ### Operational Notes
 
@@ -1919,7 +1932,7 @@ Follow-up release that closes the residual gaps exposed by the v0.8.1.121 IPv6 o
 
 Fix spans gateway + agent:
 
-- `cmd/gateway/openvpn_ccd_ipv6.go` (new): `buildOpenVPNCCDIPv6Fields` derives a deterministic per-client IPv6 from the IPv4 last-octet mapping (e.g. `10.100.121.2` → `fd47:42:42::2`, `10.100.121.3` → `fd47:42:42::3`). Reads the interface's `server_network_ipv6` from the DB and returns both `assigned_ipv6` and `server_ipv6` so the agent can emit `ifconfig-ipv6-push <client>/<prefix> <server>`. Mapping collapses to empty when the interface has no IPv6 configured, so the function is safe to call from every CCD-update site.
+- `cmd/gateway/openvpn_ccd_ipv6.go` (new): `buildOpenVPNCCDIPv6Fields` derives a deterministic per-client IPv6 from the IPv4 last-octet mapping (e.g. `<OVPN shielded VIP>` → `<OVPN shielded ULA>`, `<OVPN shielded VIP>` → `<OVPN shielded ULA>`). Reads the interface's `server_network_ipv6` from the DB and returns both `assigned_ipv6` and `server_ipv6` so the agent can emit `ifconfig-ipv6-push <client>/<prefix> <server>`. Mapping collapses to empty when the interface has no IPv6 configured, so the function is safe to call from every CCD-update site.
 - Wired into four existing CCD-update call sites: create in `openvpn_clients_api.go`, update in the same file, overlay-routing refresh in `overlay_client_routing_api.go`, and clone/move in `peer_clone_move_openvpn.go`. Each site calls the helper only when `assigned_ip` is present and merges the returned map into the CCD command.
 - `cmd/agent/websocket_agent_openvpn_client.go`: emits `ifconfig-ipv6-push <addr>/<prefix> <server_ipv6>` when the CCD command carries both fields. Validates both values through the same IP-address sanitizer used for IPv4.
 
@@ -1934,7 +1947,7 @@ Fix spans gateway + agent:
 
 **5. `go vet` warning cleared** — `cmd/gateway/crowdsec_api_broadcasts_test.go` called `repo.GetExpiredDecisions()` without the required `ctx` argument. Added `context` import and `context.Background()` arg. Pre-commit `go vet` now runs clean.
 
-**6. Stale IPv6 rule cleanup** — Removed leftover `fd47:42:42:1::/64` FORWARD ACCEPT and POSTROUTING MASQUERADE rules from the pre-v0.8.1.120 `server-ipv6` shortcut layout. The new explicit `ifconfig-ipv6` pair puts the tunnel at `fd47:42:42::/64`; the `:1::/64` rules had 619 stale packets counted and are now removed at runtime. Agent will not re-install them since the code path that emitted the shortcut is gone.
+**6. Stale IPv6 rule cleanup** — Removed leftover `<OVPN shielded ULA /64>` FORWARD ACCEPT and POSTROUTING MASQUERADE rules from the pre-v0.8.1.120 `server-ipv6` shortcut layout. The new explicit `ifconfig-ipv6` pair puts the tunnel at `<OVPN shielded ULA>/64`; the `:1::/64` rules had 619 stale packets counted and are now removed at runtime. Agent will not re-install them since the code path that emitted the shortcut is gone.
 
 ### Memory note (developer-facing)
 
@@ -1990,11 +2003,11 @@ The helpers `addClientRoutingRuleIPv6` and `ensureNATMasqueradeIPv6` were added 
 
 ### Fix: OpenVPN IPv6 server address symmetric to IPv4 (ifconfig-ipv6 + ifconfig-ipv6-pool)
 
-**Symptom:** An OpenVPN interface configured with `server_network_ipv6 = fd47:42:42::ffff:ffff:ffff:ffff/64` (Privycs-WG convention: the gateway IP is the highest host in the /64) ended up with its tun interface bound to `fd47:42:42:1::/64` instead of the configured address. The 4th hextet was shifted from `0000` to `0001`, placing the tunnel on a different /64 than the one stored in the database. Clients like laptop1-shielded saw a nonsensical gateway address.
+**Symptom:** An OpenVPN interface configured with `server_network_ipv6 = <OVPN shielded ULA>/64` (Privycs-WG convention: the gateway IP is the highest host in the /64) ended up with its tun interface bound to `<OVPN shielded ULA /64>` instead of the configured address. The 4th hextet was shifted from `0000` to `0001`, placing the tunnel on a different /64 than the one stored in the database. Clients like a shielded client saw a nonsensical gateway address.
 
-**Root cause:** The agent's config generator emitted the OpenVPN `server-ipv6 <cidr>` shortcut directive. `server-ipv6` is a convenience wrapper that ignores the host portion of its argument and applies OpenVPN's internal pool-offset layout — it places the server in a sub-pool using the 4th hextet, giving `fd47:42:42:1::/64` regardless of what host bits were in the input. The IPv4 path uses `ifconfig <gw> <mask>` + `ifconfig-pool <start> <end>` — two explicit directives that let any address in the subnet act as the gateway. The IPv6 path had no such symmetry, so the Privycs convention (gateway = highest host in /64) could not be honoured.
+**Root cause:** The agent's config generator emitted the OpenVPN `server-ipv6 <cidr>` shortcut directive. `server-ipv6` is a convenience wrapper that ignores the host portion of its argument and applies OpenVPN's internal pool-offset layout — it places the server in a sub-pool using the 4th hextet, giving `<OVPN shielded ULA /64>` regardless of what host bits were in the input. The IPv4 path uses `ifconfig <gw> <mask>` + `ifconfig-pool <start> <end>` — two explicit directives that let any address in the subnet act as the gateway. The IPv6 path had no such symmetry, so the Privycs convention (gateway = highest host in /64) could not be honoured.
 
-**Fix:** Replaced the `server-ipv6` shortcut with the IPv6 analogue of the IPv4 pair: `ifconfig-ipv6 <server-addr>/<prefix> <peer>` + `ifconfig-ipv6-pool <start>/<prefix>`. The stored CIDR is parsed into four values (server address, prefix, peer, pool-start) and emitted across the two directives. Any Privycs-native form is accepted verbatim as the server address — gateway-IP form (`fd47::1/64`), network form (`fd47::/64`), or WG-style max-host form (`fd47:42:42::ffff:ffff:ffff:ffff/64`) — and appears literally on the tunnel.
+**Fix:** Replaced the `server-ipv6` shortcut with the IPv6 analogue of the IPv4 pair: `ifconfig-ipv6 <server-addr>/<prefix> <peer>` + `ifconfig-ipv6-pool <start>/<prefix>`. The stored CIDR is parsed into four values (server address, prefix, peer, pool-start) and emitted across the two directives. Any Privycs-native form is accepted verbatim as the server address — gateway-IP form (`fd47::1/64`), network form (`fd47::/64`), or WG-style max-host form (`<OVPN shielded ULA>/64`) — and appears literally on the tunnel.
 
 ### Agent changes
 
@@ -2006,20 +2019,20 @@ The helpers `addClientRoutingRuleIPv6` and `ensureNATMasqueradeIPv6` were added 
 
 ### Verification
 
-ovnShield1 with DB `server_network_ipv6 = fd47:42:42::ffff:ffff:ffff:ffff/64` after fix:
+an overlay-clients OpenVPN interface with DB `server_network_ipv6 = <OVPN shielded ULA>/64` after fix:
 
 ```
-# /etc/openvpn/server/ovnShield1.conf
-ifconfig-ipv6 fd47:42:42:0:ffff:ffff:ffff:ffff/64 fd47:42:42::1
-ifconfig-ipv6-pool fd47:42:42::1/64
+# /etc/openvpn/server/an overlay-clients OpenVPN interface.conf
+ifconfig-ipv6 <OVPN shielded gateway ULA>/64 <OVPN shielded ULA>
+ifconfig-ipv6-pool <OVPN shielded ULA>/64
 ```
 
 ```
-# ip -6 addr show dev tun1
-inet6 fd47:42:42:0:ffff:ffff:ffff:ffff/64 scope global
+# ip -6 addr show dev <OVPN tun device>
+inet6 <OVPN shielded gateway ULA>/64 scope global
 ```
 
-Tunnel now carries the exact address Privycs stored. Clients receive their IPv6 addresses from the `::1/64` pool and see `fd47:42:42:0:ffff:ffff:ffff:ffff` as the gateway — consistent with the WireGuard convention (`fd43:43:45:0:ffff:ffff:ffff:ffff` on wgShield1).
+Tunnel now carries the exact address Privycs stored. Clients receive their IPv6 addresses from the `::1/64` pool and see `<OVPN shielded gateway ULA>` as the gateway — consistent with the WireGuard convention (`<WG shielded gateway ULA>` on an overlay-clients WireGuard interface).
 
 ### Why the asymmetry existed in the first place
 
@@ -2033,7 +2046,7 @@ The `server-ipv6` shortcut is convenient when you do not care about the exact se
 
 Four related frontend bugs in the dedicated `/vpn/openvpn/interfaces` view and the shared exit-pool configuration modal.
 
-**1. Exit pool configuration modal did not show the primary provider.** When opening the exit-pool modal on an OpenVPN overlay-client interface (e.g. ovnShield1), the "Primary Provider" section displayed "No primary provider configured" even when one was linked. The modal routed the provider-lookup API call by `props.vpnType` (the CLIENT's protocol), not by the client's stored `overlay_provider_vpn_type` field (the PROVIDER's protocol). Because OpenVPN client interfaces typically have WireGuard providers, the modal fetched `/api/v1/openvpn/interfaces/<provider_id>` and received a 404. The helper `getProviderType()` had a parallel bug — it checked `primaryProvider.interface_type === 'openvpn'` but that field never contains literal "openvpn" (OpenVPN stores "server" / "p2p", WireGuard stores "overlay_providers"), so the display always said "WireGuard" even when the provider was OpenVPN. Fix: route the provider lookup and the display label by `interfaceData.overlay_provider_vpn_type`, falling back to `props.vpnType` only when the client record does not record it. Same bug affected `navigateToProvider()` — now uses the correct per-protocol route.
+**1. Exit pool configuration modal did not show the primary provider.** When opening the exit-pool modal on an OpenVPN overlay-client interface (e.g. an overlay-clients OpenVPN interface), the "Primary Provider" section displayed "No primary provider configured" even when one was linked. The modal routed the provider-lookup API call by `props.vpnType` (the CLIENT's protocol), not by the client's stored `overlay_provider_vpn_type` field (the PROVIDER's protocol). Because OpenVPN client interfaces typically have WireGuard providers, the modal fetched `/api/v1/openvpn/interfaces/<provider_id>` and received a 404. The helper `getProviderType()` had a parallel bug — it checked `primaryProvider.interface_type === 'openvpn'` but that field never contains literal "openvpn" (OpenVPN stores "server" / "p2p", WireGuard stores "overlay_providers"), so the display always said "WireGuard" even when the provider was OpenVPN. Fix: route the provider lookup and the display label by `interfaceData.overlay_provider_vpn_type`, falling back to `props.vpnType` only when the client record does not record it. Same bug affected `navigateToProvider()` — now uses the correct per-protocol route.
 
 **2. OpenVPN interfaces table too wide.** The dedicated view's 9-column table used `px-6 py-3` padding on every header cell while body cells already used `px-3 py-4`. The mismatch plus the header padding pushed the table beyond its container on typical viewports. Fix: reduced header cell padding to `px-3` across all 9 columns (10 including Actions) so headers and body cells share the same horizontal spacing.
 
@@ -2056,7 +2069,7 @@ Four related frontend bugs in the dedicated `/vpn/openvpn/interfaces` view and t
 
 ### Verification
 
-- API response for ovnShield1 (OpenVPN overlay client) includes `overlay_provider_interface_id=2939` and `overlay_provider_vpn_type="wireguard"`. With the fix, the exit-pool modal now fetches `/api/v1/interfaces/2939` (WireGuard) instead of the 404-producing OpenVPN endpoint.
+- API response for an overlay-clients OpenVPN interface (OpenVPN overlay client) includes `overlay_provider_interface_id=2939` and `overlay_provider_vpn_type="wireguard"`. With the fix, the exit-pool modal now fetches `/api/v1/interfaces/2939` (WireGuard) instead of the 404-producing OpenVPN endpoint.
 - The dedicated view's edit modal now opens with the shared component — all 15 form fields pre-fill from the API response, including `server_network_ipv6` and all advanced options.
 - Table width visibly reduced on typical viewports (saves ~60px horizontally across the 10 header cells).
 
@@ -2067,13 +2080,13 @@ Four related frontend bugs in the dedicated `/vpn/openvpn/interfaces` view and t
 ### Fix: OpenVPN server_network stored as gateway-IP form + cross-protocol overlap + local-interface protection
 
 **Symptoms (three related):**
-1. After the v0.8.1.117 agent-to-gateway backfill, the DB stored `server_network` as the masked network address (`10.100.130.0/24`) instead of the Privycs-native gateway-IP form (`10.100.130.254/24`). The edit modal displayed the masked form and saving with it broke the config generator's pool-derivation logic, which expects the gateway IP as input.
+1. After the v0.8.1.117 agent-to-gateway backfill, the DB stored `server_network` as the masked network address (`<OVPN mobile pool>`) instead of the Privycs-native gateway-IP form (`10.100.130.254/24`). The edit modal displayed the masked form and saving with it broke the config generator's pool-derivation logic, which expects the gateway IP as input.
 2. Two VPN interfaces on the same agent could be assigned partially-overlapping IP pools (e.g., `10.100.0.0/16` alongside `10.100.5.0/24`) because the subnet-uniqueness check compared normalized strings rather than address ranges.
 3. A VPN pool could be assigned a range that overlapped with the gateway's own local interface addresses (like the Hetzner public range or the eth1 management network), which would silently break routing when the tunnel came up.
 
 **Agent changes**
 
-- `cmd/agent/openvpn_config_introspection.go`: the `ifconfig` parser now preserves the host portion of the gateway IP when combining with the dotted-decimal netmask. A config containing `ifconfig 10.100.130.254 255.255.255.0` now produces `10.100.130.254/24` (Privycs-native form) instead of `10.100.130.0/24`. The `server-ipv6 fd42::/64` directive synthesizes `fd42::1/64` as the gateway-IP form for symmetry with IPv4 — OpenVPN auto-binds the server to `::1` within the pool, so this is the correct effective gateway address. Explicit `ifconfig-ipv6 <local> <remote>` is used verbatim when present.
+- `cmd/agent/openvpn_config_introspection.go`: the `ifconfig` parser now preserves the host portion of the gateway IP when combining with the dotted-decimal netmask. A config containing `ifconfig 10.100.130.254 255.255.255.0` now produces `10.100.130.254/24` (Privycs-native form) instead of `<OVPN mobile pool>`. The `server-ipv6 fd42::/64` directive synthesizes `fd42::1/64` as the gateway-IP form for symmetry with IPv4 — OpenVPN auto-binds the server to `::1` within the pool, so this is the correct effective gateway address. Explicit `ifconfig-ipv6 <local> <remote>` is used verbatim when present.
 - Helper function renamed from `networkAndMaskToCIDR` to `ipAndMaskToHostCIDR` to reflect that the host portion is kept, not masked away. New helper `ipv6NetworkToGatewayCIDR` converts `server-ipv6 NET/PFX` into `<NET>::1/PFX`.
 
 **Gateway changes**
@@ -2090,8 +2103,8 @@ Four related frontend bugs in the dedicated `/vpn/openvpn/interfaces` view and t
 ### Verification
 
 ```
-POST /api/v1/ipsec/interfaces virtual_ip_pool=10.100.130.0/24  (OpenVPN has 10.100.130.254/24)
-  -> HTTP 409 "subnet 10.100.130.0/24 overlaps with local interface address 10.100.130.254/24"
+POST /api/v1/ipsec/interfaces virtual_ip_pool=<OVPN mobile pool>  (OpenVPN has 10.100.130.254/24)
+  -> HTTP 409 "subnet <OVPN mobile pool> overlaps with local interface address 10.100.130.254/24"
 
 POST /api/v1/ipsec/interfaces virtual_ip_pool=203.0.113.0/29   (eth0 public range)
   -> HTTP 409 "subnet 203.0.113.0/29 overlaps with local interface address 203.0.113.7/32"
@@ -2132,13 +2145,13 @@ Answering a diagnostic question raised during this work: when an IPv6 pool is as
 
 ### Verification
 
-After restart, the periodic sync from `agent-privycs-dev` (fires roughly every 30 seconds) triggered the backfill on the next cycle. Gateway log:
+After restart, the periodic sync from `the local agent` (fires roughly every 30 seconds) triggered the backfill on the next cycle. Gateway log:
 
 ```
-Backfilled OpenVPN server_network for agent=agent-privycs-dev iface=ovnMobile1       -> 10.100.130.0/24
-Backfilled OpenVPN server_network for agent=agent-privycs-dev iface=ovnShield1       -> 10.100.121.0/24
-Backfilled OpenVPN server_network for agent=agent-privycs-dev iface=ovnVPNProviders1 -> 10.100.122.0/24
-OpenVPN network backfill complete for agent=agent-privycs-dev: 3 field(s) repaired
+Backfilled OpenVPN server_network for agent=the local agent iface=a server-role OpenVPN interface       -> <OVPN mobile pool>
+Backfilled OpenVPN server_network for agent=the local agent iface=an overlay-clients OpenVPN interface       -> <OVPN shielded pool>
+Backfilled OpenVPN server_network for agent=the local agent iface=an overlay-providers OpenVPN interface -> <OVPN providers pool>
+OpenVPN network backfill complete for agent=the local agent: 3 field(s) repaired
 ```
 
 DB after reconciliation: all three OpenVPN interfaces now carry the correct `server_network` value. The edit modal, which already correctly repopulates from the API response (fixed in v0.8.1.116), now shows the real network data. A later UI save that touches only other fields will preserve the network via the existing coalesce logic.
@@ -2177,9 +2190,9 @@ Tested against the live gateway after deploying 0.8.1.116:
 
 | Scenario | Expected | Actual |
 |----------|----------|--------|
-| PUT ovnMobile1 keeping its current port 1194 | 200 OK | 200 OK |
-| PUT ovnMobile1 with port 1195 (used by ovnShield1) | 409 Conflict | 409 "port 1195 is already in use by an OpenVPN interface" |
-| PUT ovnMobile1 back to 1194 | 200 OK | 200 OK |
+| PUT a server-role OpenVPN interface keeping its current port 1194 | 200 OK | 200 OK |
+| PUT a server-role OpenVPN interface with port 1195 (used by an overlay-clients OpenVPN interface) | 409 Conflict | 409 "port 1195 is already in use by an OpenVPN interface" |
+| PUT a server-role OpenVPN interface back to 1194 | 200 OK | 200 OK |
 
 The unified view (UnifiedInterfacesView.vue) reuses `OpenVPNEditModal` as a component, so the modal-pre-fill fix applies there without any additional changes.
 
@@ -2205,7 +2218,7 @@ The unified view (UnifiedInterfacesView.vue) reuses `OpenVPNEditModal` as a comp
 
 ### Existing catastrophic config corrected
 
-The `ipsMobile1` interface in the live database contained the broken values described above (`remote_addrs = vpn1.example.com`, identical IDs, `local_ts = 0.0.0.0/0` without `::/0`, `remote_ts = 0.0.0.0/0` instead of `dynamic`). The runtime swanctl configuration on the affected agent was repaired, and the database was updated to use the correct road-warrior pattern (`remote_addrs = %any`, distinct `local_id`, `NULL` for `remote_id` / `local_ts` / `remote_ts` so the agent falls back to safe defaults).
+The `a server-role IPSec interface` interface in the live database contained the broken values described above (`remote_addrs = vpn1.example.com`, identical IDs, `local_ts = 0.0.0.0/0` without `::/0`, `remote_ts = 0.0.0.0/0` instead of `dynamic`). The runtime swanctl configuration on the affected agent was repaired, and the database was updated to use the correct road-warrior pattern (`remote_addrs = %any`, distinct `local_id`, `NULL` for `remote_id` / `local_ts` / `remote_ts` so the agent falls back to safe defaults).
 
 ### Verification
 
@@ -2254,9 +2267,9 @@ The IPv4 MASQUERADE rule for IPSec VIP pools was traditionally installed with `-
 
 **Symptom:** Shielded WireGuard and OpenVPN clients experienced 30-second delays loading many websites. The delays were especially visible after a container restart that followed recent IPSec IPv6 experiments. Various sites and Microsoft Azure endpoints would hang for ~30 seconds before finally loading (or silently timing out). The issue affected both new and existing TCP connections and reproduced from iOS Safari, Android, and desktop browsers connected through shielded interfaces.
 
-**Root cause:** Overlay namespaces (the per-exit-point network namespaces used for WireGuard Mullvad exits, OpenVPN provider exits, and domain-routing targets) lacked IPv4 return routes for the VPN client subnets. When a reply packet arrived from the internet and strongSwan/WireGuard/OpenVPN inside the namespace un-NAT'd the destination back to a client IP like `10.100.113.2`, the namespace had no specific route for `10.100.113.0/24`. The packet fell back to the namespace's default route (the overlay tunnel itself) and was sent BACK out through the tunnel instead of returning via the veth pair to the host's main netns. This caused silent drops; the client's TCP stack retransmitted SYNs until the 30-second timeout, after which the kernel gave up. The issue was most visible for domain-routing rules that send one peer's traffic (e.g. Microsoft/Azure destinations) through a namespace that was not that peer's configured overlay exit, but it equally affected direct overlay traffic whenever the namespace's veth return routes were missing or stale.
+**Root cause:** Overlay namespaces (the per-exit-point network namespaces used for WireGuard Mullvad exits, OpenVPN provider exits, and domain-routing targets) lacked IPv4 return routes for the VPN client subnets. When a reply packet arrived from the internet and strongSwan/WireGuard/OpenVPN inside the namespace un-NAT'd the destination back to a client IP like `<WG shielded VIP>`, the namespace had no specific route for `<WG shielded pool>`. The packet fell back to the namespace's default route (the overlay tunnel itself) and was sent BACK out through the tunnel instead of returning via the veth pair to the host's main netns. This caused silent drops; the client's TCP stack retransmitted SYNs until the 30-second timeout, after which the kernel gave up. The issue was most visible for domain-routing rules that send one peer's traffic (e.g. Microsoft/Azure destinations) through a namespace that was not that peer's configured overlay exit, but it equally affected direct overlay traffic whenever the namespace's veth return routes were missing or stale.
 
-**Verification (before fix):** Packet capture showed `8` SYN-ACK packets arriving at `AT-PH-HOME` inside `ns-AT-PH-HOME`, but `0` packets reaching `v1-83239` (the veth back to host). The namespace's route table contained only `10.100.10.0/24 via 10.200.32.97 dev v1-83239` (DNS subnet) — no route for `10.100.113.0/24` (wgShield1 client subnet) or any other VPN client subnet. `ip route get 10.100.113.2` in the namespace returned `dev AT-PH-HOME src 192.168.9.140` — meaning reply packets were routed back into the WireGuard tunnel instead of via veth. The working Mullvad namespace `ns-AT-VIE-MV-102` had the correct route `10.100.113.0/24 via 10.200.74.33 dev v1-32927`, proving the fix was already present in some namespaces but missing in others due to inconsistent setup code.
+**Verification (before fix):** Packet capture showed `8` SYN-ACK packets arriving at `the home overlay namespace` inside `ns-the home overlay namespace`, but `0` packets reaching `v1-83239` (the veth back to host). The namespace's route table contained only `<gateway LAN /24> via <veth gateway> dev v1-83239` (DNS subnet) — no route for `<WG shielded pool>` (an overlay-clients WireGuard interface client subnet) or any other VPN client subnet. `ip route get <WG shielded VIP>` in the namespace returned `dev the home overlay namespace src <client native LAN IP>` — meaning reply packets were routed back into the WireGuard tunnel instead of via veth. The working Mullvad namespace `ns-another overlay exit` had the correct route `<WG shielded pool> via <veth gateway> dev v1-32927`, proving the fix was already present in some namespaces but missing in others due to inconsistent setup code.
 
 **Fix:** Added a new IPv4 return-route management system in `cmd/agent/overlay_endpoint_routes.go` that mirrors the existing `ensureNamespaceIPv6Routing` logic. The implementation is protocol-agnostic and discovers the veth interface inside each namespace by scanning for any `v1-*` link, which supports both WireGuard (`v1-<peerID>`) and OpenVPN (`v1-ovpn-<exitID>`) naming schemes without hardcoding either.
 
@@ -2275,7 +2288,7 @@ The IPv4 MASQUERADE rule for IPSec VIP pools was traditionally installed with `-
 
 ### Coverage verification (after fix)
 
-123 overlay namespaces tested after agent restart with build 1208. All 123 namespaces (both WireGuard-based Mullvad exits and OpenVPN-based Private Internet Access exits) have correct IPv4 return routes for all 7 VPN client subnets on the agent: `10.100.110.0/24` (wgMobile1), `10.100.111.0/24` (wgRouter1), `10.100.113.0/24` (wgShield1), `10.100.120.0/24` (tun0 OpenVPN), `10.100.121.0/24` (tun1 OpenVPN), `10.100.125.0/24` (IPSec ipsMobile1 pool), `10.100.126.0/24` (IPSec ipsShield1 pool). Active packet capture showed SYN-ACK replies flowing correctly through the veth return path with ~45ms RTT instead of 30-second timeouts.
+123 overlay namespaces tested after agent restart with build 1208. All 123 namespaces (both WireGuard-based Mullvad exits and OpenVPN-based Private Internet Access exits) have correct IPv4 return routes for all 7 VPN client subnets on the agent: `<WG mobile pool>` (a server-role WireGuard interface), `<WG routing pool>` (a routing WireGuard interface), `<WG shielded pool>` (an overlay-clients WireGuard interface), `<OVPN provider pool>` (<OVPN tun device> OpenVPN), `<OVPN shielded pool>` (<OVPN tun device> OpenVPN), `<IPSec mobile pool>` (IPSec a server-role IPSec interface pool), `<IPSec shielded pool>` (IPSec an overlay-clients IPSec interface pool). Active packet capture showed SYN-ACK replies flowing correctly through the veth return path with ~45ms RTT instead of 30-second timeouts.
 
 ### Unrelated cleanup (rolled in)
 
@@ -2284,7 +2297,7 @@ The IPv4 MASQUERADE rule for IPSec VIP pools was traditionally installed with `-
 
 ### Architectural note: domain routing is global, not per-peer
 
-As observed while investigating this bug: domain routing rules (e.g. the "Microsoft 365 / Azure" group routing all Microsoft traffic through Homesite) take effect for ALL peers on the agent, not just the peer who owns the exit. `ip rule` priority 750 (domain routing) beats priority 1000 (per-peer overlay routing), so a domain routing rule globally overrides any peer's configured overlay exit for matching destinations. This is by design (consistent Microsoft/Teams/Outlook origin IP across all peers avoids MFA prompts and session-cookie invalidation), but it means a broken namespace for a domain-routing target affects every peer whose traffic is pulled into that namespace.
+As observed while investigating this bug: domain routing rules (e.g. the "Microsoft 365 / Azure" group routing all Microsoft traffic through the home network) take effect for ALL peers on the agent, not just the peer who owns the exit. `ip rule` priority 750 (domain routing) beats priority 1000 (per-peer overlay routing), so a domain routing rule globally overrides any peer's configured overlay exit for matching destinations. This is by design (consistent Microsoft/Teams/Outlook origin IP across all peers avoids MFA prompts and session-cookie invalidation), but it means a broken namespace for a domain-routing target affects every peer whose traffic is pulled into that namespace.
 
 ---
 
@@ -2346,10 +2359,10 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 - Added IPv6 DNS DNAT rules to redirect VPN client DNS queries to dnsmasq's IPv6 listen address. Previously IPv6 DNS was redirected to CoreDNS (port 5353) via per-interface REDIRECT rules, bypassing dnsmasq's domain routing logic. Now all DNS traffic (IPv4 and IPv6) flows through dnsmasq first, which forwards internal VPN domains to CoreDNS and applies domain-based routing rules for external queries.
 
 ### Fix: IPv6 IPSec Pool Firewall Rules
-- Added automatic FORWARD ACCEPT and MASQUERADE rules for IPSec IPv6 pools (e.g., fd0a:647e::/112) detected from strongSwan pool configuration. Previously only IPv4 IPSec pools were covered. The pool parser now correctly determines IPv6 prefix length based on pool size (/112 for typical VPN pools, /64 for large pools).
+- Added automatic FORWARD ACCEPT and MASQUERADE rules for IPSec IPv6 pools (e.g., <IPSec shielded ULA>/112) detected from strongSwan pool configuration. Previously only IPv4 IPSec pools were covered. The pool parser now correctly determines IPv6 prefix length based on pool size (/112 for typical VPN pools, /64 for large pools).
 
 ### Fix: IPSec Mobile Interface Configuration
-- Configured ipsMobile1 with virtual IP pool 10.100.125.0/24, DNS servers (10.100.10.150, 10.100.10.8), and proper traffic selectors (remote_ts = dynamic). Previously the interface had no pool, preventing clients from obtaining virtual IPs.
+- Configured a server-role IPSec interface with virtual IP pool <IPSec mobile pool>, DNS servers (<gateway DNS IP>, <upstream DNS IP>), and proper traffic selectors (remote_ts = dynamic). Previously the interface had no pool, preventing clients from obtaining virtual IPs.
 
 ---
 
@@ -2363,14 +2376,14 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 - IPv6 MASQUERADE in the WireGuard config generator is now always active when an IPv6 address is configured (previously behind an optional flag).
 
 ### Fix: OpenVPN Interface Port Conflict
-- Fixed OpenVPN interface ovnMobile1 that failed to start due to a port conflict. Two interfaces were configured on the same listen port and management port. The overlay provider interface (virtual, no physical process needed) was disabled, freeing the ports for the actual server interface.
+- Fixed OpenVPN interface a server-role OpenVPN interface that failed to start due to a port conflict. Two interfaces were configured on the same listen port and management port. The overlay provider interface (virtual, no physical process needed) was disabled, freeing the ports for the actual server interface.
 - Added cross-protocol port validation when creating new VPN interfaces. The system now checks WireGuard, OpenVPN, and IPSec port tables on the same agent before allowing interface creation, preventing future port collisions.
 
 ### Fix: OpenVPN Client Certificate Key Usage
 - Regenerated OpenVPN client certificates with proper X.509 Key Usage and Extended Key Usage extensions required by OpenVPN 2.7+. New certificates include `keyUsage = digitalSignature` and `extendedKeyUsage = clientAuth`. Clients must download a new profile after regeneration.
 
 ### Fix: IPSec Mobile Interface Configuration
-- Configured the IPSec mobile interface (ipsMobile1) with a virtual IP pool (10.100.125.0/24), DNS servers, and proper traffic selectors. Previously the interface had no pool configured, preventing clients from obtaining a virtual IP.
+- Configured the IPSec mobile interface (a server-role IPSec interface) with a virtual IP pool (<IPSec mobile pool>), DNS servers, and proper traffic selectors. Previously the interface had no pool configured, preventing clients from obtaining a virtual IP.
 
 ---
 
@@ -2493,7 +2506,7 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 ## v0.8.1.91 (2026-04-13)
 
 ### Fix: Shielded/Overlay Clients Internet Access Blocked by Default-Deny
-- The per-client catch-all DROP rule introduced in v0.8.1.89 blocked ALL traffic not matching an explicit ACCEPT, including internet-bound traffic routed through overlay exit namespaces. Shielded clients (wgShield1/wgShield2) lost all internet connectivity because their traffic to external destinations (e.g., 8.8.8.8) did not match any internal network CIDR in the access_control_matrix and was dropped before reaching the overlay tunnel.
+- The per-client catch-all DROP rule introduced in v0.8.1.89 blocked ALL traffic not matching an explicit ACCEPT, including internet-bound traffic routed through overlay exit namespaces. Shielded clients (an overlay-clients WireGuard interface/another overlay-clients WireGuard interface) lost all internet connectivity because their traffic to external destinations (e.g., 8.8.8.8) did not match any internal network CIDR in the access_control_matrix and was dropped before reaching the overlay tunnel.
 - Root cause: iptables FORWARD chain evaluates PRIVYCS-ACCESS before the kernel routes the packet to the veth pair (v0-*) leading into the overlay namespace. The per-client DROP at `-s client_ip -j DROP` fires before the packet reaches the overlay exit path.
 - Fix: Added a single wildcard rule `-A PRIVYCS-ACCESS -o v0-+ -j ACCEPT` placed after DNS rules but before per-client rules. The iptables `+` suffix matches all interfaces starting with `v0-` (host-side veth pairs connecting to overlay namespaces). This allows internet exit traffic to pass while internal network access remains controlled by per-client ACCEPT/DROP rules.
 - Agent detects overlay veth presence via `hasOverlayVethInterfaces()` which checks for any `v0-*` veth interface. The rule is only added on agents that actually run overlay namespaces.
@@ -2514,7 +2527,7 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 - IPv6 VPN subnet detection via `ip -6 -o addr show` on wg*/tun* interfaces, excluding fe80:: link-local addresses.
 - Per-client catch-all DROP rules enforced for both IPv4 (/32) and IPv6 (/128) source addresses.
 - Refactored rule generation into `buildAccessRuleLines()` shared by both IPv4 and IPv6 paths, and `appendNetworkRules()` for per-access-type rule generation. Eliminated code duplication.
-- Verified: 2336 IPv4 rules + 88 IPv6 rules applied on agent-privycs-dev with 26 client rules.
+- Verified: 2336 IPv4 rules + 88 IPv6 rules applied on the local agent with 26 client rules.
 
 ### Fix: iptables/ip6tables Reboot Persistence
 - Agent now automatically persists firewall rules to `/etc/iptables/rules.v4` and `/etc/iptables/rules.v6` after every network access sync via `iptables-save` and `ip6tables-save`. Previously, `rules.v6` was empty (0 bytes, dated August 2025) and `rules.v4` was stale (dated March 2026). Both are now updated on every sync cycle.
@@ -2532,7 +2545,7 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 
 ### Security Fix: Network Access Control Default-Deny Enforcement
 - **Critical:** Changed PRIVYCS-ACCESS iptables chain from default-allow to default-deny. Previously, the chain ended with a `RETURN` rule, meaning any VPN client whose traffic did not match an explicit ACCEPT or DENY rule could reach any network unrestricted. Now, every VPN client with access rules receives a per-client catch-all `DROP` rule after their explicit ACCEPT entries. Traffic to destinations not explicitly granted in the access_control_matrix is blocked.
-- Gateway now includes unassigned VPN peers (peers without user_id on client-facing interfaces) in the network_access_sync payload. These peers receive only the VPN subnet ACCEPT and catch-all DROP, preventing unassigned devices from reaching any internal networks. Overlay provider peers (vpn_exit nodes on wgVPNProviders interfaces) and site-to-site router peers (wgRouter interfaces) are correctly excluded from this restriction.
+- Gateway now includes unassigned VPN peers (peers without user_id on client-facing interfaces) in the network_access_sync payload. These peers receive only the VPN subnet ACCEPT and catch-all DROP, preventing unassigned devices from reaching any internal networks. Overlay provider peers (vpn_exit nodes on <overlay-providers WG interfaces> interfaces) and site-to-site router peers (routing WireGuard interfaces) are correctly excluded from this restriction.
 - New function `getUnassignedClientPeers()` in `network_access_sync.go` queries WireGuard peers without user assignment on non-provider, non-router interfaces and sends them as rules with empty AllowedNetworks.
 - Verified: access_control_matrix grants (including user group to network group mappings) resolve correctly across all three query sources (direct user grants, group_network_access, access_control_matrix with network groups). The Family group grants via network groups (VPN Networks, Home Networks, Cloud Networks) produce 23 network CIDRs per user.
 - Verified: per-agent enforcement works correctly when devices connect to different agents. Each agent receives its own set of rules with source IPs matching the peers registered on that agent's interfaces.
@@ -2628,13 +2641,13 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 
 ### IPv6 Overlay Exit Routing (all platforms)
 - VPN overlay clients now route IPv6 traffic through VPN exit points, matching existing IPv4 overlay routing. Previously only IPv4 was routed through exits; IPv6 was either dropped or went direct.
-- New per-client IPv6 source routing rules (`ip -6 rule from fd43:43:45::X lookup overlay_client_N`) created automatically alongside IPv4 rules during overlay client routing setup.
+- New per-client IPv6 source routing rules (`ip -6 rule from <WG shielded ULA>X lookup overlay_client_N`) created automatically alongside IPv4 rules during overlay client routing setup.
 - IPv6 default routes in overlay routing tables now use the namespace-side veth link-local address as gateway (`default via fe80::X dev v0-N`). Without a gateway, the kernel attempted NDP neighbor solicitation for internet destinations which never resolved.
 - IPv6 forwarding enabled in all overlay exit namespaces (`sysctl net.ipv6.conf.all.forwarding=1`).
 - IPv6 NAT MASQUERADE added in all overlay exit namespaces (`ip6tables -t nat -A POSTROUTING -o <exit-interface> -j MASQUERADE`) alongside existing IPv4 MASQUERADE.
 - IPv6 FORWARD ACCEPT rules added in exit namespaces for forwarded traffic.
-- IPv6 return routes added in all exit namespaces for VPN client subnets (e.g., `fd43:43:45::/64 via <host-link-local> dev v1-N`). Without these, reply packets from the internet were routed back through the WG exit (default route) instead of through the veth to the host and back to the client.
-- IPv6 FORWARD rules added on host for traffic between WireGuard client interfaces (wgShield*, wgMobile*) and overlay veth interfaces (v0-*).
+- IPv6 return routes added in all exit namespaces for VPN client subnets (e.g., `<WG shielded ULA>/64 via <host-link-local> dev v1-N`). Without these, reply packets from the internet were routed back through the WG exit (default route) instead of through the veth to the host and back to the client.
+- IPv6 FORWARD rules added on host for traffic between WireGuard client interfaces (<overlay-clients WG interfaces>, <server-role WG interfaces>) and overlay veth interfaces (v0-*).
 - All IPv6 configuration persists across server reboots via the overlay reboot recovery mechanism (`ensureEndpointRouteForRunningNamespace` → `ensureNamespaceIPv6Routing`).
 - Helper functions: `getClientSubnetIPv6()`, `isIPv6()`, `determineIPFlag()`, `getVethLinkLocalIPv6()`, `getNamespaceVethLinkLocalIPv6()`, `getNamespaceVethLinkLocalIPv6ForExit()`, `getVPNIPv6Subnets()`, `getWireGuardClientInterfaces()`.
 - `extractClientIPFromNetwork()` now accepts IPv6 addresses via `net.ParseIP()` instead of IPv4-only dot counting.
@@ -2645,7 +2658,7 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 - Fixed `getFirstIPv6Subnet()` returning raw host address instead of network address for MASQUERADE rules.
 - Fixed `getFirstSubnet()` widening `/32` to `/24` for NAT MASQUERADE so client subnets are covered.
 - Fixed `ensureVIPSubnetMasquerade()` creating MASQUERADE rules without `-o eth0`, causing NAT on the VPN interface itself. Added `detectExternalInterface()` to read default route.
-- Deleted stale `tun0`/`tun1` fragmentation metrics from all timeseries tables.
+- Deleted stale `<OVPN tun device>`/`<OVPN tun device>` fragmentation metrics from all timeseries tables.
 
 ### Desktop Client Improvements
 - Config editor: "Edit Config" button opens modal textarea for raw protocol config editing. Save disconnects, applies changes, and reconnects automatically.
@@ -2684,8 +2697,8 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 - Replaced `getlantern/systray` v1.2.2 with `fyne.io/systray` v1.12.0. The unmaintained library caused SIGABRT crashes on GNOME desktops (Ubuntu, Zorin OS, Fedora) due to libdbusmenu-glib incompatibility. Tray can be disabled with `PRIVYCS_TRAY=0` if issues persist.
 
 ### Server: IPv6 NAT and MASQUERADE Fixes
-- Fixed `getFirstIPv6Subnet()` in the config generator returning the raw host address instead of the network address. `fd43:43:45::ffff:ffff:ffff:ffff/64` now correctly generates MASQUERADE for `fd43:43:45::/64` instead of the wrong subnet.
-- Fixed `getFirstSubnet()` widening `/32` host addresses to `/24` for MASQUERADE rules. Previously, the PostUp rule only NATed the server IP (`10.100.113.254/32`), not the client subnet (`10.100.113.0/24`).
+- Fixed `getFirstIPv6Subnet()` in the config generator returning the raw host address instead of the network address. `<WG shielded ULA>/64` now correctly generates MASQUERADE for `<WG shielded ULA>/64` instead of the wrong subnet.
+- Fixed `getFirstSubnet()` widening `/32` host addresses to `/24` for MASQUERADE rules. Previously, the PostUp rule only NATed the server IP (`<WG shielded VIP>/32`), not the client subnet (`<WG shielded pool>`).
 - Fixed `ensureVIPSubnetMasquerade()` in the agent creating MASQUERADE rules without `-o eth0`. Without the output interface restriction, MASQUERADE applied on all interfaces including the VPN interface itself, causing NAT to rewrite source addresses incorrectly and breaking return traffic for all VPN clients.
 - Added `detectExternalInterface()` to the agent that reads the default route to determine the correct output interface for NAT rules.
 
@@ -2700,7 +2713,7 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 - Fixed `wg show` and `swanctl --list-sas` not returning data because they require `sudo` on Linux. Status checks and traffic stats now use `sudo wg show` and `sudo swanctl --list-sas`.
 - Fixed WireGuard connect timeout with large configs (hundreds of AllowedIPs subnets). `wg-quick up` now runs with a 120-second timeout using a dedicated context instead of the Wails app context. The mutex is released during the long operation so the UI stays responsive.
 - Added automatic sudoers installation on first launch (Linux). The app checks for `/etc/sudoers.d/privycs-vpn` and uses `pkexec` (graphical auth prompt) to create it with NOPASSWD rules for `wg-quick`, `wg`, `openvpn`, `swanctl`, `ip`, `iptables`, `tee`, `rm`, `chmod`, `mkdir`.
-- Added Linux traffic stats for OpenVPN via `/sys/class/net/tun0/statistics/rx_bytes` and `tx_bytes`.
+- Added Linux traffic stats for OpenVPN via `/sys/class/net/<OVPN tun device>/statistics/rx_bytes` and `tx_bytes`.
 - Updated desktop client documentation with Linux prerequisite install command (`sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0 libayatana-appindicator3-1`).
 
 ---
@@ -2728,7 +2741,7 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 
 ### Peer Analytics: Correct Multi-Agent Filtering
 - All peer analytics queries (metrics, traffic time-series, connection history, peer list) now filter directly on `peer_traffic_metrics.agent_id` and `peer_traffic_metrics.interface_name` instead of the previous `peer_public_key IN (...)` approach, which produced wrong results when the same WireGuard public key existed on multiple agents (site-to-site peers share keys across agents).
-- Connection uptime timeline JOIN now matches peers through `interface_id` correlated with `ptm.agent_id`, ensuring "Branchsite" on agent-privycs-dev is never confused with "Branchsite@Site2Site" on agent-wireguard-branch.
+- Connection uptime timeline JOIN now matches peers through `interface_id` correlated with `ptm.agent_id`, ensuring "Branchsite" on the local agent is never confused with "Branchsite@Site2Site" on agent-wireguard-branch.
 - Stat cards (Total Traffic, Active Connections, Avg Handshake, Stability) always use API-returned metrics which are pre-filtered server-side. Removed the broken client-side recalculation from snapshot peer data.
 - Removed "All Agents" from agent filter dropdown. First agent is auto-selected on load.
 - Search box positioned after peer dropdown, sized to match dropdown height (py-1.5 text-xs) at double width (w-56).
@@ -2740,7 +2753,7 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 - Removed unused ChevronUpDownIcon and CheckIcon imports where no longer needed.
 
 ### Fragmentation Analytics Filter Fixes
-- Deleted all remaining `tun0`/`tun1` entries from `fragmentation_metrics_1min` table (40,680 rows) that were missed in the initial DB correction.
+- Deleted all remaining `<OVPN tun device>`/`<OVPN tun device>` entries from `fragmentation_metrics_1min` table (40,680 rows) that were missed in the initial DB correction.
 - Interface filter now forces chart re-render via `:key="selectedInterface"` on all three v-chart instances (IP Fragmentation, TX Dropped, TX Errors).
 - Chart titles show the selected interface name when a filter is active.
 - Agent selection resets interface filter and reloads data.
@@ -2756,7 +2769,7 @@ As observed while investigating this bug: domain routing rules (e.g. the "Micros
 - Peer comparison table now respects agent and interface filters.
 
 ### Fragmentation Analytics Fixes
-- Fixed `tun0`/`tun1` kernel device names appearing instead of proper OpenVPN interface names (`ovnMobile1`, `ovnShield1`). Gateway now maps tun device indices to OpenVPN interface names via `buildTunDeviceNameMap()` at write time.
+- Fixed `<OVPN tun device>`/`<OVPN tun device>` kernel device names appearing instead of proper OpenVPN interface names (`a server-role OpenVPN interface`, `an overlay-clients OpenVPN interface`). Gateway now maps tun device indices to OpenVPN interface names via `buildTunDeviceNameMap()` at write time.
 - Historical fragmentation data corrected in all timeseries tables (raw, 5min, hourly).
 - Interface filter now affects all three charts (IP Fragmentation, TX Dropped, TX Errors) and the stat cards.
 - IP Fragmentation chart respects `selectedInterface` instead of always using the first interface.
