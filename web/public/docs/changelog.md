@@ -4,7 +4,95 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.2.1 (2026-05-07) -- Current Release
+## v0.8.2.2 (2026-05-09) -- Current Release
+
+### Fix dual-protocol "connected" + zombie IPSec SAs + IPv6 leak
+
+Three reported regressions, all related to symptoms a single user kept
+seeing across protocols. Fixed coherently in one release because they
+share root causes.
+
+#### Bug 1: UI shows the same client connected via two protocols
+
+Observed: Alice-Android-Shielded showed as "active" via IPSec AND
+OpenVPN simultaneously, even though the phone can only carry one
+VpnService at a time. Two root causes, both fixed:
+
+1. **Activity-state staleness heuristic was protocol-asymmetric.**
+   Migration 131 added `last_byte_delta_at` and three triggers that
+   refresh the timestamp whenever `bytes_in + bytes_out` grows. For
+   IPSec specifically, the gateway emits DPD/keepalive probes on idle
+   tunnels, which increment `bytes_out` and falsely refresh the timer
+   — keeping a long-dead SA "active" forever from the UI's
+   perspective. Migration 132 changes all three triggers (WG / OVPN /
+   IPSec) to compare INBOUND counters only (`rx_bytes`,
+   `bytes_received`, `bytes_in`). Server-emitted traffic doesn't
+   count; only data coming FROM the client refreshes the freshness
+   timer.
+
+2. **No active phantom-SA cleanup.** strongSwan's own DPD eventually
+   detects dead peers but in observed cases takes 1+ hour. During that
+   window the gateway shows the phantom SA as connected. The agent's
+   IPSec SA monitor (`cmd/agent/ipsec_sa_monitor.go`) now scrapes
+   per-child-SA `bytes_in` from `swanctl --list-sas`, tracks the IKE
+   SA's unique numeric ID, and after `saPhantomThreshold = 5min` of
+   zero inbound growth it issues
+   `swanctl --terminate --ike-id <id> --force` to surgically drop the
+   zombie. Targeting by unique ID instead of connection name avoids
+   collateral damage to other healthy clients on the same interface.
+
+#### Bug 2: OpenVPN shielded client v6 leaks via home prefix
+
+Observed: Alice-MacBook-Shielded showed exit-IP for v4 (correct) but
+home Homesite `2001:db8:f604:8b00::/56` prefix for v6 (wrong).
+Root cause was in `cmd/agent/websocket_agent_openvpn_client.go`: the
+client-config-dir push-reset block re-emits `redirect-gateway` from
+the gateway-supplied directive, but the directive only ever had v4
+flags (`def1 bypass-dhcp`). On dual-stack clients OpenVPN never got a
+v6 redirect-gateway and the Mac kept its native v6 default. All v6
+traffic exited via home WAN, never entering the tunnel, never
+reaching the exit namespace.
+
+Fix: when the agent has just successfully emitted `ifconfig-ipv6-push`
+for the client (i.e., the client is dual-stack-capable), it now
+inserts the `ipv6` flag into the redirect-gateway directive, turning
+e.g. `redirect-gateway def1 bypass-dhcp` into
+`redirect-gateway ipv6 def1 bypass-dhcp`. OpenVPN then redirects BOTH
+families. The DB schema is unchanged — the v4-only directive is
+stored once and per-client enrichment happens at CCD-write time.
+
+WG and IPSec didn't show the same bug: WG `AllowedIPs = 0.0.0.0/0,
+::/0` is per-peer and dual-stack by default; IPSec
+`buildSwanctlConfigFromRequest()` explicitly defaults `local_ts` to
+`["0.0.0.0/0", "::/0"]` with a comment from a prior Windows-11
+v6-leak fix. Only the OpenVPN per-client CCD path was missing v6.
+
+#### Files
+
+- `migrations/132_inbound_byte_delta_only.sql` — replace the three
+  byte-delta triggers to track inbound only.
+- `cmd/agent/ipsec_sa_monitor.go` — track `BytesIn` + `IKEUniqueID`
+  per SA, refresh `LastInboundGrowthAt` only on inbound growth,
+  surgically `--terminate --ike-id` SAs idle past 5 minutes.
+- `cmd/agent/websocket_agent_openvpn_client.go` — inject `ipv6` flag
+  into `redirect-gateway` when the client has an `assigned_ipv6`.
+
+#### Live verification
+
+- After the migration applies, the trigger source on
+  `ipsec_connections_byte_delta_trigger` references only `bytes_in`.
+  Confirmed with `\df+ ipsec_connections_byte_delta_trigger`.
+- The phantom-cleanup path will fire ~5 min after the agent restart
+  for any IPSec SA with no actual client data. Existing SAs get a
+  fresh window on agent startup so transient quietness during an
+  agent reload doesn't mass-kill idle-but-alive clients.
+- Mac client: next reconnect of Alice-MacBook-Shielded will see the
+  refreshed CCD with `redirect-gateway ipv6 def1 bypass-dhcp`. Public
+  v6 should then match the exit's egress, not the home prefix.
+
+---
+
+## v0.8.2.1 (2026-05-07)
 
 ### Shielded-client routing: unify on Bypass + DNS-pin (BREAKING)
 

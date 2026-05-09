@@ -4,7 +4,57 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.2.1 (2026-05-07) -- Current Release
+## v0.8.2.2 (2026-05-09) -- Current Release
+
+### Phantom-SA cleanup, dual-stack v6 leak, inbound-only freshness
+
+Bug 1 (dual-protocol "connected"): activity-state triggers (migration 131)
+combined `bytes_in + bytes_out` to refresh `last_byte_delta_at`. Server-
+emitted DPD probes on quiet IPSec tunnels increment `bytes_out` and falsely
+refresh — phantom SAs (922 bytes_in over 78 min) look fresh and the UI
+shows the same client connected via two protocols. Migration 132 fixes
+all three triggers (WG / OVPN / IPSec) to track INBOUND counter only.
+Server-emitted traffic doesn't count; only client data refreshes the
+timer.
+
+Plus active phantom-SA termination: `cmd/agent/ipsec_sa_monitor.go`
+scrapes per-child-SA inbound bytes + IKE_SA unique ID, refreshes
+`LastInboundGrowthAt` only on inbound growth, and after 5 minutes of
+flat inbound issues `swanctl --terminate --ike-id <id> --force` to
+surgically drop the zombie. Targeting by unique ID (not connection
+name) prevents collateral damage to other clients on the interface.
+strongSwan's own DPD eventually does this too — observed taking 1+
+hour in the wild. The 5-minute threshold is the design point for "the
+user has clearly switched protocols and wants the IPSec tunnel gone".
+
+Bug 2 (Mac OVPN shielded, v6 leaks via home prefix): the per-client
+CCD-writer in `cmd/agent/websocket_agent_openvpn_client.go` re-emitted
+the gateway-supplied `redirect-gateway` directive verbatim after
+`push-reset`. The DB-stored directive is `redirect-gateway def1
+bypass-dhcp` (v4 only), so on dual-stack clients OpenVPN never got v6
+redirected. Mac kept its native v6 default and all v6 traffic exited
+via the home WAN's prefix instead of the VPN exit. Fix: when the
+client has just had `ifconfig-ipv6-push` written (i.e., is dual-
+stack), the agent inserts the `ipv6` flag into the redirect-gateway
+directive at CCD-write time, making it `redirect-gateway ipv6 def1
+bypass-dhcp`. OpenVPN then redirects BOTH families.
+
+WG and IPSec aren't affected: WG's `AllowedIPs = 0.0.0.0/0, ::/0` is
+per-peer and dual-stack by default; IPSec's `buildSwanctlConfigFromRequest`
+explicitly defaults `local_ts = ["0.0.0.0/0", "::/0"]` with the comment
+"Without `::/0`, dual-stack clients (especially Windows 11) leak IPv6
+traffic outside the tunnel". Only the OpenVPN per-client CCD path was
+v4-only.
+
+#### Files
+
+- `migrations/132_inbound_byte_delta_only.sql`
+- `cmd/agent/ipsec_sa_monitor.go`
+- `cmd/agent/websocket_agent_openvpn_client.go`
+
+---
+
+## v0.8.2.1 (2026-05-07)
 
 ### Shielded-client routing: unify on Bypass + DNS-pin (BREAKING)
 

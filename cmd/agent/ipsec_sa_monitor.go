@@ -32,17 +32,34 @@ const (
 	// conditions between async timers and poll cycles, and tolerates transient
 	// swanctl output issues (truncated output, VICI protocol hiccups).
 	saDisconnectMissThreshold = 3
+
+	// saPhantomThreshold is the maximum time without ANY inbound bytes from
+	// the client before we treat the SA as a zombie and actively terminate
+	// it. strongSwan's own DPD eventually catches dead peers but in
+	// practice has been observed to take 1+ hour, during which the gateway
+	// UI shows the client as "connected" via two protocols simultaneously
+	// (IPSec zombie + the protocol the user actually switched to). The
+	// 5-minute threshold is wide enough to tolerate normal idle (mobile
+	// data screen-off, quiet desktop) without termination, but narrow
+	// enough that a phone roam from mobile→WiFi where the IPSec mobile
+	// session never DPD-fails gets cleaned up before the user notices.
+	// Bytes_in (NOT bytes_out) is what we measure — server-emitted DPD
+	// probes increment bytes_out and would falsely refresh otherwise.
+	saPhantomThreshold = 5 * time.Minute
 )
 
 // ipsecSAState tracks a single known IKE SA
 type ipsecSAState struct {
-	ConnectionName string
-	RemoteID       string
-	VirtualIP      string // IPv4 VIP (e.g., "10.100.126.2")
-	VirtualIPv6    string // IPv6 VIP (e.g., "fd0a:6400:7e00::2") - assigned from dual-stack pool
-	RemoteAddress  string // Real remote IP (e.g., from "remote ... @ 2a03:...[4500]")
-	State          string
-	LastSeen       time.Time
+	ConnectionName      string
+	RemoteID            string
+	VirtualIP           string // IPv4 VIP (e.g., "10.100.126.2")
+	VirtualIPv6         string // IPv6 VIP (e.g., "fd0a:6400:7e00::2") - assigned from dual-stack pool
+	RemoteAddress       string // Real remote IP (e.g., from "remote ... @ 2a03:...[4500]")
+	State               string
+	LastSeen            time.Time
+	IKEUniqueID         string    // strongSwan IKE_SA unique ID ("469" from `ipsShield1: #469, ESTABLISHED`). Used by swanctl --terminate --ike-id for surgical zombie cleanup.
+	BytesIn             uint64    // Inbound byte counter scraped from child SA `in  X, NNN bytes` line. Sum across child SAs of the connection.
+	LastInboundGrowthAt time.Time // Wall-clock time of the last poll where BytesIn was observed to GROW vs the previous poll. Drives phantom detection.
 }
 
 // pendingDisconnect tracks consecutive poll misses for a disappeared SA
@@ -162,9 +179,10 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 
 			// Genuinely new SA detected - store full state
 			sa.LastSeen = time.Now()
+			sa.LastInboundGrowthAt = time.Now() // Initialize so a fresh SA isn't immediately phantom-eligible
 			m.known[key] = sa
-			logger.Info("IPSec SA state change detected: %s (remote=%s, vip=%s)",
-				sa.ConnectionName, sa.RemoteID, sa.VirtualIP)
+			logger.Info("IPSec SA state change detected: %s (remote=%s, vip=%s, ike-id=%s)",
+				sa.ConnectionName, sa.RemoteID, sa.VirtualIP, sa.IKEUniqueID)
 			m.sendConnectedEvent(sa)
 		} else {
 			// Existing SA - check if VIP changed (happens during rekey when
@@ -193,8 +211,69 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 				existing.RemoteAddress = sa.RemoteAddress
 			}
 
+			// Update the IKE unique ID if strongSwan rekeyed the IKE_SA (the
+			// numeric ID changes on reauth, even though the connection-name
+			// and identity stay the same). Without this the phantom-cleanup
+			// path would target a stale UID and leave the actual zombie.
+			if sa.IKEUniqueID != "" && existing.IKEUniqueID != sa.IKEUniqueID {
+				existing.IKEUniqueID = sa.IKEUniqueID
+			}
+
+			// Phantom-detection: only INBOUND bytes growing prove the peer is
+			// alive. Server-emitted DPD/keepalive packets increment bytes_out
+			// and don't count. If BytesIn grew vs the previous poll, refresh
+			// the timestamp; otherwise leave it untouched and let it age out
+			// toward saPhantomThreshold.
+			if sa.BytesIn > existing.BytesIn {
+				existing.BytesIn = sa.BytesIn
+				existing.LastInboundGrowthAt = time.Now()
+			} else if existing.LastInboundGrowthAt.IsZero() {
+				// Backfill for SAs that pre-date this code (carried over from
+				// a previous agent build): treat first-seen-with-this-code as
+				// "fresh", same as a brand-new SA.
+				existing.LastInboundGrowthAt = time.Now()
+				existing.BytesIn = sa.BytesIn
+			}
+
 			existing.LastSeen = time.Now()
 		}
+	}
+
+	// Phantom termination: walk known SAs and surgically terminate any whose
+	// inbound counter has been flat for longer than saPhantomThreshold. The
+	// SA will disappear from the next poll, the existing miss-count logic
+	// will then send a clean disconnect event to the gateway, and the UI
+	// will stop showing dual-protocol "connected" for clients that have
+	// actually moved to a different protocol.
+	for key, sa := range m.known {
+		if sa.IKEUniqueID == "" {
+			// Can't surgically target — skip (the strongswan-version
+			// fallback path may not expose unique IDs in this format).
+			continue
+		}
+		idle := time.Since(sa.LastInboundGrowthAt)
+		if idle <= saPhantomThreshold {
+			continue
+		}
+		logger.Warning("IPSec SA phantom-terminate: %s (ike-id=%s, vip=%s, remote=%s) — no inbound bytes for %v (threshold %v)",
+			sa.ConnectionName, sa.IKEUniqueID, sa.VirtualIP, sa.RemoteAddress, idle.Round(time.Second), saPhantomThreshold)
+		if err := terminateIKESAByUniqueID(sa.IKEUniqueID); err != nil {
+			logger.Warning("IPSec SA phantom-terminate failed for ike-id=%s: %v", sa.IKEUniqueID, err)
+			// Don't drop from m.known — leave the next miss-count cycle to
+			// catch it. Bumping LastInboundGrowthAt forward by a small
+			// amount prevents the same phantom from re-triggering every
+			// 10s poll while strongswan is busy honouring the previous
+			// terminate request.
+			sa.LastInboundGrowthAt = time.Now().Add(-saPhantomThreshold + 30*time.Second)
+			continue
+		}
+		// Successful terminate: drop from known so next poll's "missing"
+		// path sends the disconnect event (instead of waiting for the
+		// 3-miss debounce on a SA we explicitly killed).
+		delete(m.known, key)
+		// Synthesize a disconnect event right away so the gateway DB
+		// flips is_connected=false now, not after the next poll cycle.
+		m.sendDisconnectedEvent(sa)
 	}
 
 	// Detect removed SAs - require multiple consecutive misses before disconnect.
@@ -277,6 +356,8 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 	var currentVIP string
 	var currentVIPv6 string
 	var currentRemoteAddr string
+	var currentIKEUniqueID string
+	var currentBytesIn uint64
 
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
@@ -301,6 +382,8 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 					RemoteAddress:  currentRemoteAddr,
 					State:          "ESTABLISHED",
 					LastSeen:       time.Now(),
+					IKEUniqueID:    currentIKEUniqueID,
+					BytesIn:        currentBytesIn,
 				}
 				// Deduplicate: when multiple IKE SAs exist for the same connection+identity
 				// (e.g., iOS connecting via both IPv4 and IPv6 transport), pick the one with
@@ -319,10 +402,15 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 			if colonIdx := strings.Index(trimmed, ":"); colonIdx > 0 {
 				currentConn = trimmed[:colonIdx]
 			}
+			// Extract IKE_SA unique ID. Format after `:` is " #469, ESTABLISHED, ..."
+			// Used by `swanctl --terminate --ike-id <id>` for surgical zombie cleanup
+			// (the connection name level kills ALL clients on the interface).
+			currentIKEUniqueID = parseIKEUniqueIDFromHeader(trimmed)
 			currentRemoteID = ""
 			currentVIP = ""
 			currentVIPv6 = ""
 			currentRemoteAddr = ""
+			currentBytesIn = 0
 			continue
 		}
 
@@ -365,6 +453,18 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 				}
 			}
 		}
+
+		// Child SA inbound byte counter (4+ spaces indent):
+		// "    in  c107b80f,    922 bytes,     6 packets,  4615s ago"
+		// Sum across all child SAs of this connection so multi-child setups
+		// still get accurate phantom detection. bytes_out is intentionally
+		// NOT tracked — gateway-emitted DPD probes increment it and would
+		// falsely refresh the inbound-growth timestamp.
+		if strings.HasPrefix(line, "    ") && strings.HasPrefix(trimmed, "in  ") {
+			if n, ok := parseChildSABytesField(trimmed); ok {
+				currentBytesIn += n
+			}
+		}
 	}
 
 	// Save last connection
@@ -381,6 +481,8 @@ func (m *ipsecSAMonitor) parseSAStates(output string) map[string]*ipsecSAState {
 			RemoteAddress:  currentRemoteAddr,
 			State:          "ESTABLISHED",
 			LastSeen:       time.Now(),
+			IKEUniqueID:    currentIKEUniqueID,
+			BytesIn:        currentBytesIn,
 		}
 		// Deduplicate: same logic as mid-loop save
 		if existing, ok := states[key]; ok {
@@ -563,6 +665,92 @@ func (m *ipsecSAMonitor) sendDisconnectedEvent(sa *ipsecSAState) {
 	} else {
 		logger.Info("Sent ipsec_client_disconnected: connection=%s, vip=%s", sa.ConnectionName, sa.VirtualIP)
 	}
+}
+
+// parseIKEUniqueIDFromHeader extracts strongSwan's IKE_SA unique ID from the
+// `--list-sas` header line. Format examples (after the connection-name colon
+// has been stripped, so input is the part after `:`):
+//
+//	"ipsShield1: #469, ESTABLISHED, IKEv2, ..."   →  trimmed to " #469, ESTABLISHED, ..."
+//	"ipsShield1: #1041, ESTABLISHED, IKEv2, ..."  →  "1041"
+//
+// Returns "" when the format doesn't match — the phantom-cleanup path treats
+// empty as "can't surgically target" and skips the SA.
+func parseIKEUniqueIDFromHeader(trimmed string) string {
+	// Find the "#" marker after the connection-name colon
+	hash := strings.Index(trimmed, "#")
+	if hash < 0 {
+		return ""
+	}
+	rest := trimmed[hash+1:]
+	end := 0
+	for end < len(rest) && rest[end] >= '0' && rest[end] <= '9' {
+		end++
+	}
+	if end == 0 {
+		return ""
+	}
+	return rest[:end]
+}
+
+// parseChildSABytesField parses the byte count from a child SA `in  X, NNN bytes, ...` line.
+// Example input (already trimmed):
+//
+//	"in  c107b80f,    922 bytes,     6 packets,  4615s ago"
+//
+// Returns the integer immediately preceding the literal "bytes". Returns
+// (0, false) when the format doesn't match.
+func parseChildSABytesField(trimmed string) (uint64, bool) {
+	// Look for the literal "bytes" and walk backwards to find the number.
+	idx := strings.Index(trimmed, " bytes")
+	if idx <= 0 {
+		return 0, false
+	}
+	// Walk left over digits.
+	end := idx
+	start := end
+	for start > 0 && trimmed[start-1] >= '0' && trimmed[start-1] <= '9' {
+		start--
+	}
+	if start == end {
+		return 0, false
+	}
+	var n uint64
+	for i := start; i < end; i++ {
+		n = n*10 + uint64(trimmed[i]-'0')
+	}
+	return n, true
+}
+
+// terminateIKESAByUniqueID surgically terminates a single IKE_SA by its
+// strongSwan unique ID, leaving other SAs of the same connection-name
+// untouched. Used by the phantom-cleanup path so killing one zombie client
+// doesn't drop other healthy clients sharing the interface.
+//
+// Calls `swanctl --terminate --ike-id <id> --force`. Treats
+// "no matching SAs to terminate found" as success — the goal is "this SA
+// is gone", and if it's already gone we got there.
+func terminateIKESAByUniqueID(uniqueID string) error {
+	if uniqueID == "" {
+		return fmt.Errorf("terminateIKESAByUniqueID: empty uniqueID")
+	}
+	// Validate: the unique ID must be a positive integer. swanctl will
+	// reject non-numeric input but be defensive about what we hand to it.
+	for _, r := range uniqueID {
+		if r < '0' || r > '9' {
+			return fmt.Errorf("terminateIKESAByUniqueID: non-numeric uniqueID %q", uniqueID)
+		}
+	}
+	cmd := execCommand("swanctl", "--terminate", "--ike-id", uniqueID, "--force") // #nosec G204
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		out := string(output)
+		if strings.Contains(out, "no matching SAs to terminate found") {
+			return nil
+		}
+		return fmt.Errorf("swanctl --terminate --ike-id %s failed: %v - %s", uniqueID, err, out)
+	}
+	return nil
 }
 
 // extractVIPFromTrafficSelector extracts a VIP from a traffic selector string.

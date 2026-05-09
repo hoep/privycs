@@ -381,6 +381,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 	// as `assigned_ipv6` (e.g. "fd47:42:42::2/64") and `server_ipv6`
 	// (e.g. "fd47:42:42:0:ffff:ffff:ffff:ffff"). Validation is the same
 	// regex used for IPv4 (validateIPAddress accepts both families).
+	clientHasIPv6 := false
 	if assignedIPv6, ok := args["assigned_ipv6"].(string); ok && assignedIPv6 != "" {
 		// Strip any CIDR suffix from the client address; ifconfig-ipv6-push
 		// expects <addr>/<prefix>, so we rebuild the full form below.
@@ -402,6 +403,7 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 				logger.Warning("Skipping ifconfig-ipv6-push for client %s: invalid server_ipv6 %q: %v", clientName, serverIPv6, err)
 			} else {
 				ccdConfig.WriteString(fmt.Sprintf("ifconfig-ipv6-push %s/%s %s\n", addrPart, prefixPart, serverIPv6))
+				clientHasIPv6 = true
 			}
 		}
 	}
@@ -431,10 +433,26 @@ func (w *WebSocketAgent) updateOpenVPNClientCCDCommand(args map[string]interface
 		// Re-add redirect-gateway if server has it (push-reset cleared it)
 		// The gateway sends redirect_gateway flag so we know to re-add it.
 		// Validate directive to prevent injection of arbitrary OpenVPN commands.
+		//
+		// v0.8.2.2 dual-stack fix: when the client has an IPv6 assignment
+		// (ifconfig-ipv6-push above succeeded), inject the `ipv6` flag into
+		// the redirect-gateway directive. Without it OpenVPN only redirects
+		// IPv4 default; clients keep using their native IPv6 default and
+		// leak v6 traffic outside the tunnel — observed as
+		// "VPN public IP shows exit IP for v4 but home prefix for v6"
+		// on Alice-MacBook-Shielded with home v6 prefix
+		// 2001:db8:f604:8b00::/56. The DB stores the v4-only directive
+		// (`redirect-gateway def1 bypass-dhcp`); the agent enriches it
+		// here per-client based on whether v6 is actually assigned.
 		if redirectGW, ok := args["redirect_gateway"].(string); ok && redirectGW != "" {
 			if !safeOpenVPNDirective.MatchString(redirectGW) {
 				logger.Warning("Skipping unsafe redirect_gateway directive for client %s: %q", clientName, redirectGW)
 			} else {
+				if clientHasIPv6 && strings.HasPrefix(redirectGW, "redirect-gateway ") &&
+					!strings.Contains(redirectGW, " ipv6 ") && !strings.HasSuffix(redirectGW, " ipv6") {
+					// Insert "ipv6" right after "redirect-gateway " token.
+					redirectGW = "redirect-gateway ipv6 " + strings.TrimPrefix(redirectGW, "redirect-gateway ")
+				}
 				ccdConfig.WriteString(fmt.Sprintf("push \"%s\"\n", redirectGW))
 				logger.Info("Re-added push \"%s\" after push-reset for client %s", redirectGW, clientName)
 			}
