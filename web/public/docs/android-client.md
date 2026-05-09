@@ -206,6 +206,20 @@ Rules evaluate top-down on every network change; the first match wins. Connect-o
 - A 3-second poll-loop watchdog catches any "state=SINKHOLE but fd=null" condition
 - On a new non-VPN network appearing (e.g. airplane-mode-off → WiFi returns), the sinkhole fd is refreshed to reassert its routes against the newly-shuffled kernel route table
 
+### IPv6 Leak Killswitch
+
+**Always-on, no setting.** Leaving IPv6 leakable through a v4-only tunnel is a critical security bug, not a user preference. On v0.9.14.96 and later, every connect injects an IPv6 sink into the tunnel config so that if the tunnel itself is IPv4-only, your dual-stack device's IPv6 traffic gets blackholed at the tun fd instead of leaking out the native IPv6 default route to its physical interface.
+
+| Protocol | Mechanism |
+|---|---|
+| **WireGuard** | `::/0` appended to `[Peer].AllowedIPs`. The library installs an IPv6 default route to our tun. The peer has no v6 endpoint → packets dropped at write. |
+| **OpenVPN** | `route-ipv6 ::/0` + `redirect-gateway ipv6 def1 bypass-dhcp` appended. ics-openvpn parses both directives and routes all v6 to the tun. |
+| **IPSec** | `::/0` injected into the `.sswan` `remote_ts` traffic-selector list — best-effort. strongSwan negotiates traffic selectors with the gateway during IKE_AUTH, and a v4-only server may narrow the selector back to IPv4 only. **In that case** the post-connect detector catches it and shows a banner: *"IPv6 traffic may bypass the VPN — server didn't accept IPv6 traffic-selector. Switch to WireGuard for full v6 protection."* |
+
+The injection is **idempotent** — configs that already cover `::/0` (e.g. dual-stack tunnels with explicit `AllowedIPs = 0.0.0.0/0, ::/0`) pass through unchanged. The auto-skip avoids over-rewriting when there's nothing to fix.
+
+> **Why this matters.** A typical home network has IPv6 from the ISP. If your VPN provider has a v4-only profile (common for older configurations or budget tiers), without this killswitch your AAAA-resolved DNS lookups (Google, Cloudflare, Facebook, etc.) would resolve to v6 addresses and your traffic would exit via your home ISP's v6 — completely outside the VPN. Server-side enforcement is impossible because the leak happens client-side before any packet reaches the gateway.
+
 ### Per-App VPN
 
 Route only specific apps through the VPN (Include-only), or exclude specific apps from the VPN (Exclude-selected). Configure under **Settings → Per-App VPN**.
@@ -594,7 +608,7 @@ All files use app-private permissions (read/write owner only, protected by Andro
 
 | Privycs VPN Android Version | Min Android | Target Android | Architectures |
 |-----------------------------|-------------|----------------|---------------|
-| v0.9.10.0 – v0.9.14.77 | 8.0 (API 26) | 14 (API 34) | ARMv8, ARMv7, x86_64 |
+| v0.9.10.0 – v0.9.14.96 | 8.0 (API 26) | 15 (API 35) | ARMv8, ARMv7, x86_64 |
 
 Older Android versions (below 8.0) are not supported due to Jetpack Compose requirements and Android's VPN permission model evolution.
 
@@ -606,6 +620,13 @@ The Android Client shares its version-space with the Desktop Client. Tags `v0.9.
 
 Recent Android-client releases:
 
+- **v0.9.14.96** — **IPv6 leak killswitch** (always-on, no setting). On a v4-only tunnel, the OS native IPv6 default route would normally route AAAA-resolved traffic OUT of the VPN — a critical security bug. v0.9.14.96 fixes it for all three protocols: WireGuard appends `::/0` to AllowedIPs, OpenVPN gets `route-ipv6 ::/0 + redirect-gateway ipv6`, IPSec gets `::/0` injected into the `.sswan` `remote_ts` (best-effort — server may narrow during IKE_AUTH). Idempotent — configs already covering v6 pass through unchanged. **Plus**: Android-IPSec-specific post-connect leak-detection runs 5 s after connect and surfaces a UI banner if the server narrowed our v6 selector and traffic would still leak. **Plus**: on-demand desync defense — when ConnectCoordinator's state machine desyncs from VpnServiceManager (e.g. spurious markDisconnected during status glitch), `requestDisconnect` now detects the desync and forces a real disconnect instead of short-circuiting to AlreadyIdle. **Plus**: NetworkMonitor in-process backstop tick 30 s → 10 s, TunnelHealthMonitor ICMP ping 60 s → 20 s — Doze-deferred callback fallback now reacts within ≤10 s, dead-tunnel detection within ~60 s instead of ~3 min.
+- **v0.9.14.91** — On-demand desync defense (initial pass) + scroll-area trim on Settings/Add-Connection screens (~40 dp wasted bottom space reclaimed) + macOS autostart de-dup (eliminates ghost Login-Items entries with cached stale exec paths).
+- **v0.9.14.87** — Backup-import "Unexpected JSON Token" recovery: `openOutputStream(uri, "wt")` on every export forces SAF-truncate (some providers overwrote without truncating, leaving trailing bytes from prior exports). Plus a brace-counting recovery path on import that trims trailing junk from already-corrupted backup files. Pre-fix corrupt files now load cleanly on .87+.
+- **v0.9.14.86** — targetSdk 34 → 35 + native debug symbols bundled (NDK debugSymbolLevel=FULL). Required by Play Console for new submissions since 2025-08-31.
+- **v0.9.14.84** — Signed AAB build added to CI alongside APK. Both share the same `privycs-upload.keystore` so Play registers the upload-key cert correctly at first AAB upload.
+- **v0.9.14.82** — `markwon:ext-strikethrough` dependency added so R8 release-build doesn't fail on the `StrikeHandler` missing-class reference. v0.9.14.78 had introduced the in-app Help screen with Markwon but the APK release-build failed silently — v0.9.14.82 is the first Android release that actually has the Help screen working.
+- **v0.9.14.78** — In-app Help screen via 5th bottom-bar icon. Live-fetches the markdown doc from `www.privycs.com/docs/android-client.md`, renders with Markwon (TextView in AndroidView). Plus tunnel-health pill connected-gate (was sometimes visible after disconnect when the singleton monitor's state-flow had a stale value).
 - **v0.9.14.77** — Survive task-swipe-from-recents on aggressive OEMs (Samsung One UI, Xiaomi MIUI, Huawei EMUI, Oppo, Vivo). Manifest now declares `android:stopWithTask="false"` and the VPN service overrides `onTaskRemoved` to schedule a Doze-aware self-restart alarm (`AlarmManager.setExactAndAllowWhileIdle`, +5 s) when the user has Keep-Monitor-Alive on or a tunnel is currently up. Combined with v0.9.14.75's foreground keepalive, this is the closest an unprivileged VPN app can get to "always reactive" without forcing battery-optimization whitelisting.
 - **v0.9.14.76** — Widget v6: two-column header layout (compact 96 dp button left, status / uptime / connection-name stack right), bigger live-data section. Triple-layer "{" defense for IPSec endpoint display: parser fix, persisted heal on disk, and a render-time sanitizer in the UI so older corrupt entries can never re-surface.
 - **v0.9.14.75** — Per-App VPN picker now includes network-using **system apps** (Android Auto, Google Maps, Play Store, etc.) — earlier `FLAG_SYSTEM` filter dropped them. Opt-in **Foreground Keepalive** (Settings → Connect on Demand → Keep monitor alive) keeps the COD callback firing through Doze in exchange for a small permanent battery line — off by default, persists across encrypted backups.

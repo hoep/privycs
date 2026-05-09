@@ -227,6 +227,29 @@ On user-initiated disconnect with Kill Switch armed, the sinkhole engages with a
 
 Our helper process is exempted from the block so the helper IPC stays reachable. Toggling the Kill Switch off releases the firewall rules immediately and restores full connectivity. On Status() polls, if the tunnel is up but the KS state diverged (e.g. helper restart), the manager defensively re-arms.
 
+### IPv6 Leak Killswitch
+
+**Always-on, no setting.** Leaving IPv6 leakable through a v4-only tunnel is a critical security bug, not a user preference. On v0.9.14.96 and later, every successful connect on a v4-only tunnel triggers privileged-helper firewall rules that block all IPv6 outbound traffic (loopback `::1` exempted) for the duration of the session. Cleared on disconnect — success path AND error path.
+
+| OS | Mechanism |
+|---|---|
+| **Linux** | ip6tables custom chain `PRIVYCS_V6_KS` hooked into OUTPUT, allow `lo` → drop everything else |
+| **macOS** | pfctl anchor `privycs-v6-killswitch` with `pass quick out on lo0 inet6 all` + `block quick out inet6 all` |
+| **Windows** | Two named Windows Firewall rules — Allow `::1/128` outbound, Block `::/0` outbound |
+
+The decision to enable consults two automatic correctness checks (no UI toggle exists):
+
+1. **Tunnel is IPv4-only?** Walks the tun interface's address list. If a non-link-local IPv6 address is present, the tunnel is dual-stack — no leak risk, skip block.
+2. **OS has IPv6 connectivity?** Walks all non-tun, non-loopback up-state interfaces for non-link-local IPv6. If none, there's no leak vector — skip block.
+
+Both must pass for the block to engage. If either fails, no firewall rules touched.
+
+**Mitigation against orphan rules**: every app startup unconditionally calls the helper's `ipv6_unblock` — if the previous session crashed mid-tunnel with rules in place (failsafe direction is "fail closed"), those rules get cleared at next boot. Idempotent: no-op when nothing is there.
+
+**Mitigation against silent failure**: helper-RPC failures (helper unreachable, action returned error) emit a `vpn:ipv6_leak_warning` Wails event + system error notification, so the user sees an explicit warning if the killswitch couldn't be installed. Without this surface, a user could see "Connected" while their IPv6 traffic still leaked.
+
+> **Why this matters.** A typical home network with ISP-provided IPv6 + a budget VPN provider's v4-only profile would normally route AAAA-resolved DNS lookups (Google, Cloudflare, Facebook, etc.) out via the home ISP's v6 — completely outside the VPN. Server-side enforcement is impossible because the leak happens client-side before any packet reaches the gateway. The firewall block is the only reliable client-side fix.
+
 ### Connect-on-Demand
 
 The Connect-on-Demand engine watches network changes and auto-connects or disconnects the VPN based on rules you configure. Supports:
@@ -503,6 +526,11 @@ All files are stored with restricted permissions (owner read/write only).
 
 The Desktop Client shares its version-space with the Android Client. Tags are unified (`v0.9.10.X` covers both clients).
 
+- **v0.9.14.96** — **IPv6 leak killswitch** (always-on, no setting). All three desktop OSes get a privileged-helper firewall block: Linux ip6tables in a custom `PRIVYCS_V6_KS` chain, macOS pf anchor `privycs-v6-killswitch`, Windows Firewall named rules. Loopback (`::1`) always exempted. Triggered automatically when the tunnel is IPv4-only AND the OS has live IPv6 connectivity; cleared on disconnect (success + error path). **Plus** a startup-cleanup pass on every app boot that clears any orphan rules left by a previously-crashed session — failsafe in the secure direction (worst case: brief IPv6 outage on first boot, never an unprotected leak). **Plus** UI surfacing: helper-RPC failure now emits a `vpn:ipv6_leak_warning` Wails event + system Notify(NotifyError) so the user sees a banner instead of being silently unprotected.
+- **v0.9.14.95** — SAFETY: UI silent-fail detection. Two-tick debounce in App.Status() — if `a.connected==true` but the protocol's authoritative status check disagrees for two consecutive 2-second polls (~4 s), force `a.connected=false`. Prevents the UI from lying when the IPSec SA expired silently or charon crashed mid-session.
+- **v0.9.14.94** — macOS IPSec disconnect-hang fix: `swanctl --terminate` now bounded by a 3-second `CommandContext` timeout. If charon is in a zombie state and won't ack the terminate, the timeout kills swanctl and falls through to `ipsec stop` (SIGTERM the daemon directly).
+- **v0.9.14.93** — macOS IPSec disconnect: kill charon entirely (`ipsec stop`) instead of only `swanctl --terminate`. Charon's userspace IKE_SA / DPD timers can otherwise reinstall kernel SAs via rekey between our flushes.
+- **v0.9.14.90** — macOS charon-restart: also flush kernel SADB (`setkey -F`) and SPD (`setkey -FP`) between stop and start. Without this, orphan kernel SAs from the dead charon survived and routed traffic — fresh charon's `swanctl --list-sas` showed 0 bytes while user's traffic still flowed via the orphan SA.
 - **v0.9.14.78** — Tunnel-health pill defensive gate: pill now hidden whenever `connected == false`, even if the singleton monitor's state-flow still holds a stale value. Closes a UI glitch where the pill could remain visible after disconnect if the connected→disconnected transition's stop-event was missed. **In-app Help screen** added: 5th bottom-bar icon opens a native-rendered view of this very document, fetched live from `www.privycs.com/docs/desktop-client.md`.
 - **v0.9.14.77** *(Android only — desktop unchanged)* — task-swipe-from-recents survival on aggressive Android OEMs.
 - **v0.9.14.76** *(Android only — desktop unchanged)* — widget v6 + bullet-proof "{" defenses.
