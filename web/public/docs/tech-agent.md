@@ -437,6 +437,101 @@ for that name so the auto-upgrade path is short-circuited.
 
 ---
 
+## DNS Bypass Enforcement (`dns_enforcement.go`)
+
+Available since v0.8.3.0. Per-agent iptables enforcement that drops
+forwarded VPN-client traffic which would otherwise bypass the
+gateway-pushed DNS server via DoT or DoH. Implemented entirely on the
+agent — the gateway just sends a mode string in the periodic
+`system_config` message and the agent (re-)builds the firewall state
+to match.
+
+### Components
+
+- **iptables chain** `PRIVYCS_DNS_ENFORCE` in `filter`/`FORWARD`.
+  Inserted at position 1 of `FORWARD` so it runs before access-control
+  and overlay-routing rules.
+- **ipset** `PRIVYCS_PUBLIC_DOH_IPS` (`hash:ip family inet`) and
+  `PRIVYCS_PUBLIC_DOH_IPS_V6` (`family inet6`). Hardcoded curation of
+  ~22 v4 and ~10 v6 IPs covering Cloudflare, Google, Quad9, OpenDNS,
+  AdGuard public, AliDNS, NextDNS, ControlD, CleanBrowsing, Comodo,
+  Verisign. Update by code review; the IPs are stable across years.
+- **Mirror in `ip6tables`** with the v6 ipset. v6 failure is
+  non-fatal — v4 enforcement remains active on dual-stack-less hosts.
+
+### Modes and Rules
+
+| Mode | iptables effect |
+|---|---|
+| `off` | Chain flushed, FORWARD jump removed. ipsets persist for fast re-enable. |
+| `block_bypass` | Four DROP rules in chain: TCP/853, UDP/853, TCP/443 with `--match-set <set> dst`, UDP/443 with `--match-set <set> dst`. |
+| `force_via_redirect` | Currently same as `block_bypass`. Each VPN-client subnet already has its own per-pool DNAT rule (UDP/53 → agent's DNS) installed by the routing layer, so the broader catch-all DNAT would be redundant today. The mode is kept distinct for forward compatibility. |
+
+### Apply Path
+
+1. Gateway loads `dns_enforcement_mode`, `dns_ipv4_primary`,
+   `dns_ipv6_primary` from `agent_configurations` and includes them in
+   the next `system_config` WebSocket message
+   (`websocket_auth_handler.go::sendSystemConfig`).
+2. Agent's `handleSystemConfig` reads the three fields and calls
+   `applyDNSEnforcement(mode, dnsV4, dnsV6)` (in
+   `dns_enforcement.go`).
+3. `applyDNSEnforcement`:
+   - Calls `tearDownDNSEnforcement` if mode is `off`. Removes the
+     FORWARD jump and flushes the chain. ipsets stay populated.
+   - For non-`off` modes, calls `ensureDoHIPSet(false)` and
+     `ensureDoHIPSet(true)`. `ipset restore` does an atomic
+     create-or-flush + bulk add so a partial rebuild can never leave
+     half the set live.
+   - Calls `rebuildDNSEnforceChain(false)` and
+     `rebuildDNSEnforceChain(true)`. Each idempotently `-N`'s the
+     chain (ignoring "Chain already exists"), `-F`'s it, and adds
+     four DROP rules with `-m comment` annotations.
+   - Calls `ensureDNSEnforceJump` for v4 and v6 to insert the
+     FORWARD→PRIVYCS_DNS_ENFORCE jump if missing.
+
+The whole apply takes about 30–80 ms in practice.
+
+### Why FORWARD and Not OUTPUT
+
+FORWARD only sees forwarded traffic — VPN clients routed through the
+gateway. The gateway's own outbound (CrowdSec talking to its hub via
+DoH, the agent's own resolver lookups, system services) goes through
+OUTPUT and is never inspected by `PRIVYCS_DNS_ENFORCE`. That keeps
+the enforcement scoped to clients without breaking the gateway's
+ability to reach external services.
+
+### Verification
+
+Operator-facing:
+
+```
+sudo iptables -L PRIVYCS_DNS_ENFORCE -n -v
+```
+
+Each DROP row shows current packet/byte counters. Increasing counters
+mean clients are actively attempting bypass and being blocked.
+
+ipset content:
+
+```
+sudo ipset list PRIVYCS_PUBLIC_DOH_IPS
+sudo ipset list PRIVYCS_PUBLIC_DOH_IPS_V6
+```
+
+### Coverage Trade-off
+
+Curated IP set covers the open-source / well-known public DoH
+operators. Apps that hardcode their own DoH endpoint behind general
+Cloudflare 443 infrastructure (some chat apps with non-standard
+endpoints, plus future resistant-discovery mechanisms that pick a
+non-public IP per-session) can still escape. Closing that gap requires
+SNI inspection on outbound TLS, which is out of scope for this
+release; the layer-4 ipset block was prioritised because it doesn't
+need TLS-MITM ergonomics.
+
+---
+
 ## WebSocket Connection Details
 
 | Parameter | Value |

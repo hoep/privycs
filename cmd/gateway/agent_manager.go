@@ -34,6 +34,23 @@ func (g *Gateway) RegisterAgent(agent *AgentConnection) {
 		g.agents[agent.ID] = agent
 		isNewAgent = !alreadyRegistered
 
+		// Invalidate the overlay-routing state cache for this agent on every
+		// WS connect, whether truly new or re-auth. The agent's iptables /
+		// ip rule / per-client-table state is unknown after a fresh WS
+		// handshake — a prior setup_*_overlay_client_routing dispatch may
+		// have been buffered server-side but never delivered (WS torn down
+		// mid-flight), in which case the agent has nothing while the cache
+		// thinks "applied". Without this clear, the next ipsec/peer/ovpn-
+		// connected event for an existing client matches the cache, the
+		// gateway short-circuits on "auto-routing skip (unchanged)", and
+		// the agent never gets the setup it actually needs. Concretely:
+		// dual-protocol-flap on 2026-05-09, MacBook IPSec was put on the
+		// gateway's main table because routing was never re-installed.
+		// Cleared count is logged so we can spot pathological churn.
+		if cleared := globalOverlayAppliedState.InvalidateForAgent(agent.ID); cleared > 0 {
+			logger.Info("Invalidated %d overlay-routing cache entries for agent %s on (re)connect", cleared, agent.ID)
+		}
+
 		// Only log connection event if this is a new agent (not a re-auth)
 		if isNewAgent {
 			// Enhanced event logging for agent registration

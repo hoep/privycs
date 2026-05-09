@@ -132,7 +132,19 @@ See [Connectivity - DNS Management](connectivity.md#dns-management) for detailed
 | **Domain Suffixes** | Internal VPN domain zones (e.g., `privycs.internal`) |
 | **Upstream Forwarders** | External DNS resolvers |
 | **CoreDNS Settings** | Port, bind mode, upstream forwarding |
+| **DNS Bypass Enforcement** | Per-agent toggle that drops client-side DoH/DoT bypass attempts. Three modes: Off, Block bypass, Force via redirect. Available since v0.8.3.0. |
 | **SSL Trust Packages** | Platform-specific certificate installers |
+
+The **DNS Bypass Enforcement** section is per-agent and lives at
+**Server > [site] > Configuration > DNS** (the per-site DNS config
+page, not the global one). Set it to **Block bypass** on any site
+running AdGuard or other DNS-layer ad-blocking — without it, modern
+browsers and mobile OSes silently route DNS to public DoH/DoT
+resolvers and the local blocklists never see the queries. See
+[Agent Guide - DNS Bypass Enforcement](agent-guide.md#dns-bypass-enforcement)
+for what each mode does and
+[System and Settings API](api-system.md#dns-bypass-enforcement)
+for the underlying API.
 
 ---
 

@@ -303,6 +303,109 @@ console.log("Certificate expires:", cert.expires_at);
 
 ---
 
+## DNS Bypass Enforcement
+
+Per-agent toggle that enforces — at the gateway's iptables layer — that
+shielded clients use the gateway's pushed DNS resolver and cannot bypass
+it via DoH (DNS-over-HTTPS) or DoT (DNS-over-TLS) to public resolvers.
+Closes the recurring case where AdGuard / blocklists "don't filter ads"
+on certain devices because Chrome Secure DNS, Firefox TRR, Brave,
+Android Private DNS, or iOS Private Relay silently steer queries past
+the local resolver. Available since v0.8.3.0.
+
+### Modes
+
+| Mode | Behaviour |
+|---|---|
+| `off` | No enforcement. Clients are free to use any DNS server, including public DoH/DoT. |
+| `block_bypass` | DROP forwarded TCP/UDP 853 (DoT) and DROP forwarded TCP/UDP 443 to a curated ipset of well-known public DoH resolver IPs (Cloudflare, Google, Quad9, OpenDNS, AdGuard public, AliDNS, NextDNS, ControlD, CleanBrowsing, Comodo, Verisign — about 22 v4 + 10 v6 IPs). Plain-DNS via the agent's pushed resolver still works. |
+| `force_via_redirect` | Same drops as `block_bypass`. The broader DNAT path (catch-all UDP/TCP 53 from client subnets to the agent's resolver) is currently equivalent — each VPN client subnet already gets its own per-pool DNAT rule from the routing layer. |
+
+Only forwarded VPN-client traffic is filtered; the gateway's own
+outbound (CrowdSec, system resolver, etc.) remains free to use any
+resolver.
+
+### Get Current Configuration
+
+`GET /api/v1/agent/{agent_id}/dns-enforcement` **Admin**
+
+```bash
+curl -X GET "YOUR_API_URL/api/v1/agent/AGENT_ID/dns-enforcement" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+```javascript
+const response = await fetch(`YOUR_API_URL/api/v1/agent/${agentId}/dns-enforcement`, {
+  headers: { Authorization: `Bearer ${token}` }
+});
+const { config } = await response.json();
+console.log("Mode:", config.dns_enforcement_mode);
+```
+
+Response:
+
+```json
+{
+  "success": true,
+  "config": {
+    "dns_enforcement_mode": "block_bypass",
+    "dns_ipv4_primary": "192.0.2.10",
+    "dns_ipv6_primary": "",
+    "dns_ipv4_secondary": "",
+    "dns_ipv6_secondary": ""
+  }
+}
+```
+
+### Update Configuration
+
+`PUT /api/v1/agent/{agent_id}/dns-enforcement` **Admin**
+
+The agent rebuilds its iptables chain `PRIVYCS_DNS_ENFORCE` idempotently
+on each `system_config` receipt, which the gateway pushes immediately
+after a successful PUT. Mode change takes effect within one WebSocket
+round-trip — typically under one second.
+
+```bash
+curl -X PUT "YOUR_API_URL/api/v1/agent/AGENT_ID/dns-enforcement" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "dns_enforcement_mode": "block_bypass",
+    "dns_ipv4_primary": "192.0.2.10",
+    "dns_ipv6_primary": ""
+  }'
+```
+
+```javascript
+await fetch(`YOUR_API_URL/api/v1/agent/${agentId}/dns-enforcement`, {
+  method: "PUT",
+  headers: {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    dns_enforcement_mode: "block_bypass",
+    dns_ipv4_primary: "192.0.2.10"
+  })
+});
+```
+
+The mode value is validated server-side against the allowed set
+(`off`, `block_bypass`, `force_via_redirect`). Anything else returns
+HTTP 400.
+
+### Realistic Scope
+
+The curated ipset covers ~95% of practical bypass attempts. Apps that
+hardcode their own DoH endpoint behind general Cloudflare 443
+infrastructure (some chat apps with non-standard endpoints, future
+resistant-discovery mechanisms) may still slip through. SNI inspection
+is the next layer if the operator needs higher coverage; not in
+scope for this release.
+
+---
+
 ## Kill Switch Enable
 
 Activate the network kill switch. When enabled, all VPN traffic is blocked if the VPN connection drops, preventing data leaks outside the tunnel.

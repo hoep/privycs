@@ -282,6 +282,7 @@ func (g *Gateway) processAutoRouting(agentID, interfaceName, peerPublicKey, endp
 	// geo decision picks the same exit, we still don't need a re-setup.
 	cacheKey := fmt.Sprintf("wg:%d", peerID)
 	if globalOverlayAppliedState.matchesAndApply(cacheKey, appliedRoutingDecision{
+		AgentID:      agentID,
 		ExitProtocol: "wireguard",
 		ExitID:       selectedExitPeerID,
 		// WG peers don't track v4/v6 VIPs at this layer (the agent looks them

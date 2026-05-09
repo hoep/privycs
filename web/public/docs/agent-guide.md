@@ -147,6 +147,35 @@ Controls how often the agent collects and reports metrics:
 
 Shorter intervals give more granular data but increase WebSocket traffic.
 
+### DNS Bypass Enforcement
+
+Per-agent toggle (since v0.8.3.0) that prevents shielded clients from
+circumventing the gateway's pushed DNS resolver via DoH (DNS-over-HTTPS)
+or DoT (DNS-over-TLS). Three modes:
+
+- **Off** -- no enforcement; clients can use any DNS server, including public DoH/DoT.
+- **Block bypass** -- agent installs an iptables chain `PRIVYCS_DNS_ENFORCE` in `FORWARD` that drops TCP/UDP 853 (DoT) and TCP/UDP 443 to a curated ipset of well-known public DoH resolver IPs. Plain-DNS via the agent's pushed resolver still works. Recommended default for any site that runs AdGuard / blocklists.
+- **Force via redirect** -- same drops as Block bypass; the broader DNAT path is currently equivalent and will be expanded in a future release.
+
+Configurable in **Server > [site] > Configuration > DNS > DNS Bypass
+Enforcement**. Save propagates to the agent over WebSocket and the
+iptables chain is rebuilt within one second.
+
+The curated public-DoH ipset includes Cloudflare, Google, Quad9, OpenDNS,
+AdGuard public, AliDNS, NextDNS, ControlD, CleanBrowsing, Comodo, and
+Verisign — about 22 v4 + 10 v6 IPs. Blocking AdGuard public is
+intentional: clients should use the agent's local AdGuard so blocklist
+changes take effect.
+
+To verify the chain is active on a site, SSH to the agent and run
+`sudo iptables -L PRIVYCS_DNS_ENFORCE -n -v`. Increasing packet
+counters on the DROP rules show clients actively attempting bypass.
+
+Apps that hardcode DoH endpoints behind general Cloudflare 443
+infrastructure (a few chat apps, future resistant-discovery
+mechanisms) may still slip through; SNI inspection is the next layer
+if higher coverage is needed.
+
 ### VPN
 
 VPN-specific settings including default listen ports, address pools, and DNS servers pushed to clients. These settings serve as defaults for new interfaces created on this site.

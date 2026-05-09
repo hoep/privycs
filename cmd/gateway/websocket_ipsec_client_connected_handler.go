@@ -581,6 +581,7 @@ func (g *Gateway) setupIPSecRoutingViaWireGuardExit(ctx context.Context, agentID
 	// for the full failure mode.
 	cacheKey := fmt.Sprintf("ipsec:%d", connectionID)
 	proposed := appliedRoutingDecision{
+		AgentID:      agentID,
 		ExitProtocol: "wireguard",
 		ExitID:       exitPeerID,
 		VIPv4:        clientVirtualIP,
@@ -647,6 +648,7 @@ func (g *Gateway) setupIPSecRoutingViaIPSecExit(ctx context.Context, agentID str
 	// Skip dispatch when nothing changed since the last setup.
 	cacheKeyIPSec := fmt.Sprintf("ipsec:%d", connectionID)
 	if globalOverlayAppliedState.matchesAndApply(cacheKeyIPSec, appliedRoutingDecision{
+		AgentID:      agentID,
 		ExitProtocol: "ipsec",
 		ExitID:       exitID,
 		VIPv4:        clientVirtualIP,
@@ -718,6 +720,7 @@ func (g *Gateway) setupIPSecRoutingViaOpenVPNExit(ctx context.Context, agentID s
 	// Skip dispatch when nothing changed since the last setup.
 	cacheKeyOvpn := fmt.Sprintf("ipsec:%d", connectionID)
 	if globalOverlayAppliedState.matchesAndApply(cacheKeyOvpn, appliedRoutingDecision{
+		AgentID:      agentID,
 		ExitProtocol: "openvpn",
 		ExitID:       exitID,
 		VIPv4:        clientVirtualIP,

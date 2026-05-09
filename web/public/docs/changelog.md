@@ -4,7 +4,75 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.3.2 (2026-05-09) -- Current Release
+## v0.8.3.3 (2026-05-10) -- Current Release
+
+### Invalidate overlay-routing cache on agent reconnect
+
+Closes the race that produced "client traffic exits via the gateway IP
+instead of the overlay exit" symptoms after every gateway restart cycle.
+
+The `globalOverlayAppliedState` cache (process-memory dedup that
+prevents redundant `setup_*_overlay_client_routing` dispatches) used to
+survive across agent WebSocket reconnects on the assumption that the
+agent's iptables / ip rule / per-client routing-table state is
+persistent. It isn't, in two scenarios:
+
+1. The gateway sends `setup_ipsec_overlay_client_routing` to the agent.
+   Agent's WS connection dies before the message is read off the
+   socket. Agent reconnects, replays `ipsec_client_connected` for the
+   still-existing client. Gateway re-runs auto-routing, sees the cache
+   says "same exit, same VIP, already applied", emits
+   `auto-routing skip (unchanged)`, returns. The agent never gets the
+   setup. The client falls back to the gateway's main table and exits
+   via the gateway's own public IP — exactly NOT what shielded-clients
+   are supposed to do.
+2. Same shape but with an agent process restart instead of a WS-only
+   reconnect.
+
+Observed 2026-05-09 with a MacBook IPSec client immediately after a
+gateway restart cycle. Diagnostic was clean: server side had xfrm
+policy, ip rules, masquerade, and reachable exit; the per-client
+routing table was just empty because the setup was never dispatched.
+
+### Fix
+
+`overlayAppliedState` now tracks `AgentID` per cached decision (added
+to the `appliedRoutingDecision` struct). New method
+`InvalidateForAgent(agentID)` walks the map once and drops any entry
+whose value's `AgentID` matches. Wall-clock under one millisecond for
+realistic deployment sizes.
+
+The hook lives in `agent_manager.go::RegisterAgent`, which is called
+on every agent WebSocket connect — whether genuinely new or a re-auth.
+Behaviour now: every agent (re)connect → all cache entries for that
+agent are invalidated → the next `peer_connected` /
+`ipsec_client_connected` / `openvpn_client_connected` for any of that
+agent's clients sees a cache miss → fresh setup is dispatched. Idempotent
+flush+rebuild on the agent side handles the re-issue cheaply.
+
+The cache-skip behaviour for unchanged decisions is preserved across
+the *same* agent connection — which is the case the cache exists to
+optimise (mobile carrier NAT churns endpoint ports every 30-90s,
+without the cache we'd flush+rebuild the per-client table on every
+churn for 2-10s of TCP-disruption each).
+
+### Files
+
+- `cmd/gateway/overlay_routing_state_cache.go` — `AgentID` field +
+  `InvalidateForAgent` method + updated comment block describing the
+  new contract.
+- `cmd/gateway/agent_manager.go::RegisterAgent` — invalidation hook
+  on every WS (re)connect.
+- `cmd/gateway/websocket_ipsec_client_connected_handler.go` — three
+  `matchesAndApply` call sites updated to pass `AgentID`.
+- `cmd/gateway/websocket_openvpn_client_connected_handler.go` — call
+  site updated.
+- `cmd/gateway/websocket_peer_connected_handler.go` — WireGuard
+  call site updated.
+
+---
+
+## v0.8.3.2 (2026-05-09)
 
 ### Fix v0.8.3.1 DNS-Enforcement UI: radio v-model bound to wrong field
 

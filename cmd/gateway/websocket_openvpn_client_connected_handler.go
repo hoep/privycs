@@ -179,6 +179,7 @@ func (g *Gateway) processOpenVPNAutoRouting(agentID, interfaceName, commonName, 
 	// auto-routing fires repeatedly with the same exit decision.
 	cacheKey := fmt.Sprintf("ovpn:%d", clientID)
 	if globalOverlayAppliedState.matchesAndApply(cacheKey, appliedRoutingDecision{
+		AgentID:      agentID,
 		ExitProtocol: string(exit.Protocol),
 		ExitID:       exit.ExitID,
 		VIPv4:        virtualAddress,
