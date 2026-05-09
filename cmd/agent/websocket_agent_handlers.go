@@ -335,6 +335,20 @@ func (w *WebSocketAgent) handleSystemConfig(msg GatewayMessage) {
 		logger.Info("DNS networks configuration applied: %v", dnsNetworks)
 	}
 
+	// v0.8.3.0: per-agent DNS bypass enforcement (DoT/DoH block via iptables).
+	// Mode comes from the gateway's agent_configurations.dns_enforcement_mode
+	// column. Default 'off' = no enforcement. Mode-change is applied
+	// idempotently — calling with the same mode after rules are already in
+	// place is a no-op; switching modes flushes and re-fills the chain
+	// atomically. Failure here is non-fatal: log and continue, the next
+	// system-config tick will retry.
+	dnsEnforceMode, _ := msg.Data["dns_enforcement_mode"].(string)
+	dnsPrimaryV4, _ := msg.Data["dns_ipv4_primary"].(string)
+	dnsPrimaryV6, _ := msg.Data["dns_ipv6_primary"].(string)
+	if err := w.applyDNSEnforcement(dnsEnforceMode, dnsPrimaryV4, dnsPrimaryV6); err != nil {
+		logger.Warning("DNS enforcement (mode=%q) failed: %v", dnsEnforceMode, err)
+	}
+
 	logger.Info("System configuration applied - Metrics: %v, VPNMonitor: %v, CrowdSec: %v, Firewall: %v, VPNTraffic: %v, OverlayHealth: %v",
 		metricsInterval, vpnMonitorInterval, crowdsecInterval, firewallInterval, vpnTrafficInterval, overlayHealthInterval)
 }

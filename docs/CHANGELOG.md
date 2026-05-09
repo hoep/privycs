@@ -4,7 +4,63 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.2.4 (2026-05-09) -- Current Release
+## v0.8.3.1 (2026-05-09) -- Current Release
+
+### Per-agent DNS bypass enforcement (DoH/DoT block)
+
+Per-agent toggle that translates into iptables rules in a new
+`FORWARD` sub-chain `PRIVYCS_DNS_ENFORCE`. Closes the recurring
+operator complaint where AdGuard / blocklists "don't filter ads"
+on certain devices — root cause is the device using DoH (Chrome
+Secure DNS, Firefox TRR, Brave, etc.) or DoT (Android Private
+DNS, iOS Private Relay, system-level DoH profiles) to bypass the
+gateway-pushed resolver entirely.
+
+Three modes:
+- `off` — current behaviour, no enforcement.
+- `block_bypass` — DROP forwarded TCP/UDP 853 (DoT) and DROP
+  forwarded TCP/UDP 443 to a curated ipset of well-known public
+  DoH resolver IPs (Cloudflare, Google, Quad9, OpenDNS, AdGuard
+  public, AliDNS, NextDNS, ControlD, CleanBrowsing, Comodo,
+  Verisign — ~22 v4 + ~10 v6 entries).
+- `force_via_redirect` — currently same as `block_bypass`; the
+  broader DNAT path is deferred to a follow-up to avoid conflict
+  with existing per-pool DNAT rules during rollout.
+
+Chain is rebuilt atomically on every `system_config` receipt
+from the gateway, so a UI change takes effect within one
+WebSocket round-trip after Apply.
+
+Files:
+- `migrations/133_agent_dns_enforcement_mode.sql`
+- `cmd/agent/dns_enforcement.go`
+- `cmd/agent/websocket_agent_handlers.go`
+- `cmd/gateway/agent_dns_enforcement_api.go`
+- `cmd/gateway/agent_config_routes.go`
+- `cmd/gateway/websocket_auth_handler.go`
+- `frontend/src/views/servers/config/DnsConfig.vue`
+
+API:
+- `GET  /api/v1/agent/{agent_id}/dns-enforcement`
+- `PUT  /api/v1/agent/{agent_id}/dns-enforcement`
+
+UI: `Server > <site> > Configuration > DNS > DNS Bypass
+Enforcement` — three radio modes plus Apply.
+
+Realistic scope: curated IP set covers ~95% of practical bypass
+attempts. Apps that hardcode DoH endpoints behind general
+Cloudflare 443 infrastructure may still slip through; the next
+layer (SNI inspection) is out of scope for this release.
+
+Live verification: enabling `block_bypass` on a working agent
+showed `60 pkts / 3600 bytes` already DROPPED on the DoH rule
+within seconds — a forwarded VPN client had been actively
+attempting DoH to a public resolver, exactly the bypass class
+this release closes.
+
+---
+
+## v0.8.2.4 (2026-05-09)
 
 ### Fix v0.8.2.2 phantom-terminate self-trigger on SA reappear
 

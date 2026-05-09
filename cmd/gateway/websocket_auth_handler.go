@@ -144,6 +144,7 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 	var vpnTrafficInterval, overlayHealthInterval string
 	var overlayVethBaseSubnet string
 	var overlayVethPrefixLength int
+	var dnsEnforcementMode, dnsIPv4Primary, dnsIPv6Primary string
 
 	query := `
 		SELECT
@@ -154,7 +155,10 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 			COALESCE(vpn_traffic_metrics_interval, '30s'),
 			COALESCE(overlay_health_check_interval, '1m'),
 			COALESCE(overlay_veth_base_subnet::text, '10.200.0.0/16'),
-			COALESCE(overlay_veth_prefix_length, 30)
+			COALESCE(overlay_veth_prefix_length, 30),
+			COALESCE(dns_enforcement_mode, 'off'),
+			COALESCE(dns_ipv4_primary, ''),
+			COALESCE(dns_ipv6_primary, '')
 		FROM agent_configurations
 		WHERE agent_id = $1
 	`
@@ -168,6 +172,9 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 		&overlayHealthInterval,
 		&overlayVethBaseSubnet,
 		&overlayVethPrefixLength,
+		&dnsEnforcementMode,
+		&dnsIPv4Primary,
+		&dnsIPv6Primary,
 	)
 
 	if err != nil {
@@ -181,6 +188,7 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 		overlayHealthInterval = "1m"
 		overlayVethBaseSubnet = "10.200.0.0/16"
 		overlayVethPrefixLength = 30
+		dnsEnforcementMode = "off"
 	}
 
 	// Load DNS networks from agent_configurations or derive from common bypass networks
@@ -199,6 +207,14 @@ func (g *Gateway) sendSystemConfig(agent *AgentConnection) {
 			"overlay_veth_base_subnet":      overlayVethBaseSubnet,
 			"overlay_veth_prefix_length":    overlayVethPrefixLength,
 			"dns_networks":                  dnsNetworks,
+			// v0.8.3.0 — per-agent DNS bypass enforcement. Agent translates
+			// the mode string into iptables/ipset rules that drop client-side
+			// DoT/DoH attempts to public resolvers, forcing all DNS through
+			// the agent's pushed resolver (and hence through any local
+			// blocklists like AdGuard).
+			"dns_enforcement_mode": dnsEnforcementMode,
+			"dns_ipv4_primary":     dnsIPv4Primary,
+			"dns_ipv6_primary":     dnsIPv6Primary,
 		},
 	}
 

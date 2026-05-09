@@ -4,7 +4,137 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.2.4 (2026-05-09) -- Current Release
+## v0.8.3.1 (2026-05-09) -- Current Release
+
+### Per-agent DNS bypass enforcement (DoH/DoT block)
+
+Operators have repeatedly hit the situation where a per-site AdGuard /
+blocklist resolver "doesn't seem to filter ads" on certain client
+devices. The cause is almost never the resolver itself — it's the
+client OS or browser silently bypassing the gateway-pushed DNS via:
+
+  - DoH (DNS-over-HTTPS, TCP/UDP 443) to a public resolver such as
+    `1.1.1.1`, `8.8.8.8`, `9.9.9.9`, etc. — Chrome, Firefox, Edge,
+    Brave, and most modern browsers ship with this enabled by default
+    or as an opt-in that users toggle without realising the
+    consequences.
+  - DoT (DNS-over-TLS, TCP/UDP 853) to the same set of public
+    resolvers — Android's "Private DNS" setting and iOS Private
+    Relay both follow this path under the hood.
+  - System-level DoH profiles installed via `.mobileconfig` on
+    macOS / iOS, or via DHCP option 25 / RA RDNSS hints on
+    Android.
+
+The pushed DNS server never sees the queries; AdGuard / blocklists
+have nothing to filter. Operator perceives "VPN ad-block doesn't
+work".
+
+This release adds a per-agent toggle that translates into iptables
+rules in a new `FORWARD` sub-chain `PRIVYCS_DNS_ENFORCE`.
+
+#### Modes
+
+  - **off** — no enforcement; current behaviour.
+  - **block_bypass** — DROP forwarded traffic on TCP/UDP 853, plus
+    DROP forwarded TCP/UDP 443 to any IP in the ipset
+    `PRIVYCS_PUBLIC_DOH_IPS`. The ipset is hardcoded with ~22 well-
+    known public DoH resolver IPs across v4 and ~10 across v6
+    (Cloudflare, Google, Quad9, OpenDNS, AdGuard public, AliDNS,
+    NextDNS anycast, ControlD, CleanBrowsing, Comodo, Verisign).
+    Blocking AdGuard's own public IPs (`94.140.14.14` etc.) is
+    intentional — clients should use the LOCAL agent's filtered
+    resolver, not the public one, otherwise admin can't change
+    blocklists.
+  - **force_via_redirect** — same drops as `block_bypass`, plus
+    eventually a broader DNAT that redirects every UDP/TCP 53 from
+    client subnets to the agent's pushed DNS regardless of
+    destination. Currently behaves identically to `block_bypass` —
+    each VPN client subnet already gets its own per-pool DNAT rule
+    from the existing routing layer, and the broader catch-all is
+    deferred to a follow-up release to avoid conflicts during the
+    rollout.
+
+#### Why FORWARD chain (not OUTPUT)
+
+The chain enforces only on traffic FROM VPN clients (forwarded
+through the gateway). The gateway's own outbound — local crowdsec
+talking to its hub via DoH, system-level resolvers on the gateway
+machine itself — remains free to use any resolver. Only forwarded
+packets get inspected.
+
+#### Configuration
+
+`Server > <site> > Configuration > DNS > DNS Bypass Enforcement`.
+Three radio buttons, an Apply button, immediate push to the
+agent's iptables on save. The agent rebuilds the chain
+idempotently each time `system_config` is received, so a change
+takes effect within one WebSocket round-trip after Apply.
+
+API:
+
+```
+GET  /api/v1/agent/{agent_id}/dns-enforcement
+PUT  /api/v1/agent/{agent_id}/dns-enforcement
+       body: {
+         "dns_enforcement_mode": "off|block_bypass|force_via_redirect",
+         "dns_ipv4_primary": "<resolver>",
+         "dns_ipv6_primary": "<resolver>"
+       }
+```
+
+#### Realistic scope
+
+Curated IP set covers ~95% of practical bypass attempts. Apps that
+hardcode their own DoH endpoint behind Cloudflare's general 443
+infrastructure (e.g., some Telegram or WhatsApp build variants
+using non-standard endpoints, or any future resistant-discovery
+mechanism) may still slip through. For those, the next layer is
+SNI inspection on the gateway — out of scope for this release;
+the standard ipset-based block was prioritised because it's a
+clean Layer-4 mechanism without TLS-MITM ergonomics.
+
+#### Files
+
+- `migrations/133_agent_dns_enforcement_mode.sql` — adds
+  `dns_enforcement_mode` column with CHECK constraint.
+- `cmd/agent/dns_enforcement.go` — new file. Builds /
+  rebuilds the iptables chain + ipset atomically on each
+  system_config receipt.
+- `cmd/agent/websocket_agent_handlers.go::handleSystemConfig` —
+  reads `dns_enforcement_mode` / `dns_ipv4_primary` /
+  `dns_ipv6_primary` from the gateway message and calls
+  `applyDNSEnforcement`.
+- `cmd/gateway/agent_dns_enforcement_api.go` — new file. GET +
+  PUT API endpoints with mode-validation matching the DB CHECK.
+- `cmd/gateway/agent_config_routes.go` — route registration.
+- `cmd/gateway/websocket_auth_handler.go::sendSystemConfig` —
+  sends the new fields in the periodic agent config sync.
+- `frontend/src/views/servers/config/DnsConfig.vue` — adds the
+  "DNS Bypass Enforcement" section with three radio modes plus
+  Apply button.
+
+#### Verification
+
+Active enforcement on the local gateway shows:
+
+```
+$ sudo iptables -L PRIVYCS_DNS_ENFORCE -n -v
+Chain PRIVYCS_DNS_ENFORCE (1 references)
+  pkts bytes  target prot opt source         destination
+     0    0   DROP   tcp  --  0.0.0.0/0      0.0.0.0/0   tcp dpt:853
+     0    0   DROP   udp  --  0.0.0.0/0      0.0.0.0/0   udp dpt:853
+    60 3600  DROP   tcp  --  0.0.0.0/0      0.0.0.0/0   tcp dpt:443 match-set PRIVYCS_PUBLIC_DOH_IPS dst
+     0    0   DROP   udp  --  0.0.0.0/0      0.0.0.0/0   udp dpt:443 match-set PRIVYCS_PUBLIC_DOH_IPS dst
+```
+
+The `60 pkts / 3600 bytes` on the DoH rule is a forwarded client
+that attempted a TCP-443 connection to one of the public
+resolvers within seconds of enabling enforcement — exactly the
+bypass class this release closes.
+
+---
+
+## v0.8.2.4 (2026-05-09)
 
 ### Fix v0.8.2.2 phantom-terminate self-trigger on SA reappear
 

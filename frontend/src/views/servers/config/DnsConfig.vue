@@ -440,6 +440,75 @@
         </button>
       </div>
     </div>
+
+    <!-- ===========================================================
+         DNS Bypass Enforcement (v0.8.3.0)
+         Per-agent iptables enforcement that drops DoT (TCP/UDP 853)
+         and DoH (TCP/UDP 443 to known public-DNS resolver IPs).
+         Without this, smartphone OS Private DNS / browser Secure-DNS
+         silently bypass the gateway's pushed DNS, defeating local
+         AdGuard / blocklist filtering.
+         =========================================================== -->
+    <div v-if="!isLoading" class="mt-8 space-y-6">
+      <div class="border-t border-border pt-6">
+        <h3 class="text-lg font-semibold text-text mb-1 flex items-center">
+          <ShieldCheckIcon class="h-5 w-5 mr-2 text-primary-500" />
+          DNS Bypass Enforcement
+        </h3>
+        <p class="text-sm text-text-secondary mb-4">
+          Block client-side DoT/DoH attempts so all DNS goes through this site's resolver. Required for AdGuard / blocklists to actually filter mobile-OS and browser traffic.
+        </p>
+
+        <div class="space-y-3">
+          <label
+            v-for="opt in enforcementModeOptions"
+            :key="opt.value"
+            class="flex items-start p-3 rounded-lg border cursor-pointer transition-colors"
+            :class="enforcement.mode === opt.value
+              ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
+              : 'border-border hover:border-primary-300'"
+          >
+            <input
+              type="radio"
+              v-model="enforcement.mode"
+              :value="opt.value"
+              class="mt-1 mr-3"
+            />
+            <div class="flex-1">
+              <div class="font-medium text-text">{{ opt.label }}</div>
+              <div class="text-xs text-text-secondary mt-1">{{ opt.description }}</div>
+            </div>
+          </label>
+        </div>
+
+        <div class="mt-4 p-3 rounded bg-info-50 dark:bg-info-900/20 text-xs text-text-secondary">
+          <strong>How this works:</strong> the agent maintains an iptables chain
+          <code class="px-1 bg-surface rounded">PRIVYCS_DNS_ENFORCE</code> in <code class="px-1 bg-surface rounded">FORWARD</code>
+          plus an ipset of well-known public DoH resolver IPs (Cloudflare, Google, Quad9, AdGuard public, AliDNS, NextDNS, OpenDNS).
+          Only forwarded VPN-client traffic is filtered; the gateway's own outbound is unaffected.
+          Hardcoded-DoH apps that use IPs not in the curated set may still bypass — check the changelog for the current list and propose additions.
+        </div>
+
+        <div class="flex justify-end mt-4">
+          <button
+            @click="saveDnsEnforcement"
+            :disabled="isSavingEnforcement || !agentId"
+            class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <CheckIcon v-if="!isSavingEnforcement" class="h-4 w-4 mr-2" />
+            <div v-else class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+            {{ isSavingEnforcement ? 'Applying...' : 'Apply Enforcement' }}
+          </button>
+        </div>
+
+        <p v-if="enforcementSavedAt" class="mt-2 text-xs text-success-600 dark:text-success-400">
+          Applied — agent rebuilt iptables chain at {{ enforcementSavedAt }}
+        </p>
+        <p v-if="enforcementError" class="mt-2 text-xs text-error-600 dark:text-error-400">
+          {{ enforcementError }}
+        </p>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -662,7 +731,103 @@ const selectedBindModeDescription = computed(() => {
   return option ? option.description : ''
 })
 
+// ============================================================================
+// DNS Bypass Enforcement (v0.8.3.0)
+// ============================================================================
+
+interface DNSEnforcementConfig {
+  dns_enforcement_mode: 'off' | 'block_bypass' | 'force_via_redirect'
+  dns_ipv4_primary?: string
+  dns_ipv6_primary?: string
+  dns_ipv4_secondary?: string
+  dns_ipv6_secondary?: string
+}
+
+interface ModeOption {
+  value: 'off' | 'block_bypass' | 'force_via_redirect'
+  label: string
+  description: string
+}
+
+const enforcementModeOptions: ModeOption[] = [
+  {
+    value: 'off',
+    label: 'Off',
+    description: 'No enforcement — clients are free to use any DNS server, including public DoH/DoT resolvers.'
+  },
+  {
+    value: 'block_bypass',
+    label: 'Block bypass',
+    description: 'Drop DoT (TCP/UDP 853) and DoH (TCP/UDP 443 to known public-DNS resolver IPs) from forwarded VPN-client traffic. Clients can still use any plain-DNS server they configure; only the encrypted-DNS escape paths are closed.'
+  },
+  {
+    value: 'force_via_redirect',
+    label: 'Force via redirect',
+    description: 'Same as Block bypass plus DNAT — every UDP/TCP 53 from VPN-client subnets is redirected to the agent\'s pushed DNS server, regardless of what the client thinks it\'s talking to. (Currently behaves identically to Block bypass; broad DNAT path is shipped piecewise — see changelog.)'
+  }
+]
+
+const enforcement = ref<DNSEnforcementConfig>({ dns_enforcement_mode: 'off' })
+const agentId = ref('')
+const isSavingEnforcement = ref(false)
+const enforcementSavedAt = ref('')
+const enforcementError = ref('')
+
+async function loadDnsEnforcement() {
+  try {
+    const serverId = route.params.serverId as string
+    // Resolve agent_id from the site row (sites have agent_id; the URL
+    // uses serverId which IS the agent ID for self-hosted gateway sites).
+    // If your deployment maps differently, replace this with whatever
+    // GET /api/v1/sites/{id} returns as agent_id.
+    agentId.value = serverId
+    const r = await apiRequest(`/api/v1/agent/${agentId.value}/dns-enforcement`)
+    if (r && r.config) {
+      enforcement.value = {
+        dns_enforcement_mode: r.config.dns_enforcement_mode || 'off',
+        dns_ipv4_primary: r.config.dns_ipv4_primary || '',
+        dns_ipv6_primary: r.config.dns_ipv6_primary || '',
+        dns_ipv4_secondary: r.config.dns_ipv4_secondary || '',
+        dns_ipv6_secondary: r.config.dns_ipv6_secondary || ''
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to load DNS enforcement config (non-fatal):', e)
+  }
+}
+
+async function saveDnsEnforcement() {
+  if (!agentId.value) return
+  isSavingEnforcement.value = true
+  enforcementError.value = ''
+  enforcementSavedAt.value = ''
+  try {
+    // Carry the existing primary/secondary DNS values so the PUT is a
+    // pure mode-change without nulling the resolver IPs already set
+    // elsewhere (e.g. by the upstream-server form above).
+    const body = {
+      dns_enforcement_mode: enforcement.value.dns_enforcement_mode,
+      dns_ipv4_primary: enforcement.value.dns_ipv4_primary || dnsIPv4Primary.value || '',
+      dns_ipv6_primary: enforcement.value.dns_ipv6_primary || '',
+      dns_ipv4_secondary: enforcement.value.dns_ipv4_secondary || dnsIPv4Secondary.value || '',
+      dns_ipv6_secondary: enforcement.value.dns_ipv6_secondary || ''
+    }
+    await apiRequest(`/api/v1/agent/${agentId.value}/dns-enforcement`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+    enforcementSavedAt.value = new Date().toLocaleTimeString()
+  } catch (e: any) {
+    enforcementError.value = e?.message || 'Failed to apply enforcement'
+    console.error('saveDnsEnforcement:', e)
+  } finally {
+    isSavingEnforcement.value = false
+  }
+}
+
 onMounted(() => {
   loadConfig()
+  loadDnsEnforcement()
 })
 </script>

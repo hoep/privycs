@@ -141,6 +141,21 @@ func (g *Gateway) registerAgentConfigRoutes(router *mux.Router, authMiddleware *
 				authMiddleware.LoggingMiddleware(
 					authMiddleware.RequireAdmin(g.handleUpdateAgentIntervals))))).Methods("PUT", "OPTIONS")
 
+	// v0.8.3.0: per-agent DNS bypass enforcement (DoT/DoH block via iptables).
+	// GET returns mode + primary DNS; PUT updates them and pushes the new
+	// system_config to the agent immediately if connected.
+	router.HandleFunc("/api/v1/agent/{agent_id}/dns-enforcement",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleGetAgentDNSEnforcement))))).Methods("GET", "OPTIONS")
+
+	router.HandleFunc("/api/v1/agent/{agent_id}/dns-enforcement",
+		authMiddleware.CORSMiddleware(
+			authMiddleware.SecurityHeadersMiddleware(
+				authMiddleware.LoggingMiddleware(
+					authMiddleware.RequireAdmin(g.handleUpdateAgentDNSEnforcement))))).Methods("PUT", "OPTIONS")
+
 	// Get agent overlay network configuration
 	router.HandleFunc("/api/v1/agent/{agent_id}/overlay-config",
 		authMiddleware.CORSMiddleware(
