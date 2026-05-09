@@ -160,8 +160,21 @@ func (m *ipsecSAMonitor) checkSAChanges() {
 			// Check if this SA reappeared while a disconnect was pending (rekey / brief blip)
 			if pd, pending := m.pendingDisconnects[key]; pending {
 				delete(m.pendingDisconnects, key)
-				// Restore into known map with updated state
+				// Restore into known map with updated state.
+				// CRITICAL: also reset LastInboundGrowthAt — the freshly-parsed
+				// `sa` has zero-time for that field (parseSAStates doesn't set
+				// it). Without this re-init, the phantom-cleanup loop later in
+				// the same checkSAChanges() iteration sees `time.Since(zero) =
+				// ~MaxInt64`, declares the SA "phantom" and terminates it
+				// immediately — exactly the SA we just confirmed alive. The
+				// terminate causes the client to reconnect, the cycle repeats
+				// every 5-10 min, and the gateway UI shows the same client as
+				// connected via TWO protocols simultaneously while IPSec
+				// flap-cycles. Same with BytesIn (snapshot to current observed
+				// value so the "grew?" check on next poll has a sensible
+				// baseline rather than zero).
 				sa.LastSeen = time.Now()
+				sa.LastInboundGrowthAt = time.Now()
 				m.known[key] = sa
 				// If VIP changed during pending disconnect, notify gateway so routing gets updated
 				vipChanged := sa.VirtualIP != pd.VIP && sa.VirtualIP != ""

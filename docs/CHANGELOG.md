@@ -4,7 +4,44 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.2.3 (2026-05-09) -- Current Release
+## v0.8.2.4 (2026-05-09) -- Current Release
+
+### Fix v0.8.2.2 phantom-terminate self-trigger on SA reappear
+
+The phantom-IPSec-SA cleanup added in v0.8.2.2 had a missed branch:
+when an SA briefly disappeared from `swanctl --list-sas` (rekey /
+MOBIKE roam / VICI hiccup) then reappeared while the disconnect was
+still pending, the agent's "reappear-while-pending" path wrote the
+freshly-parsed SA into `m.known` and set `LastSeen` but forgot to
+re-initialize `LastInboundGrowthAt`. The freshly-parsed state has a
+zero-value timestamp on that field, so the phantom-cleanup loop
+later in the same `checkSAChanges()` saw `time.Since(zeroTime) ≈
+MaxInt64` duration, declared the SA "stale", and issued
+`swanctl --terminate --ike-id <id> --force` against a SA that was
+in fact alive and carrying real traffic.
+
+Client auto-reconnect re-established the SA, the same poll path
+fired again 5–10 min later, and the cycle repeated indefinitely. A
+client with a parallel OpenVPN session active appeared "connected
+via two protocols simultaneously" because IPSec was flap-cycling
+under it.
+
+Fix in `cmd/agent/ipsec_sa_monitor.go`: the reappear-while-pending
+branch now sets `LastInboundGrowthAt = time.Now()` symmetrically
+with the genuine new-SA branch, plus snapshots `BytesIn` to the
+freshly-observed value so the next poll's "did inbound grow?" check
+has a sensible baseline.
+
+The agent log was a clean fingerprint of the bug —
+`phantom-terminate ... idle = 2562047h47m16s` is exactly
+`time.Duration(math.MaxInt64)` and unambiguously means the timestamp
+was the zero value. Worth adding a sanity check at the
+phantom-decision site for future regressions: refuse to terminate
+when `LastInboundGrowthAt.IsZero()` and log a Warning instead.
+
+---
+
+## v0.8.2.3 (2026-05-09)
 
 ### Close v6-leak gap on `server`-role OpenVPN + remediation runbook
 

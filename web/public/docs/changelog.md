@@ -4,7 +4,57 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.2.3 (2026-05-09) -- Current Release
+## v0.8.2.4 (2026-05-09) -- Current Release
+
+### Fix v0.8.2.2 phantom-terminate self-trigger on SA reappear
+
+The phantom-IPSec-SA cleanup added in v0.8.2.2 had a missed branch
+that turned the feature into a self-inflicted disconnect cycle. When
+an IKE SA briefly disappeared from `swanctl --list-sas` output (one
+or two missed polls — common on rekey, MOBIKE roam, or transient
+VICI hiccups) and then reappeared while the disconnect was still
+pending, the agent took the "reappear-while-pending" path and wrote
+the freshly-parsed SA back into the known map. That path set
+`LastSeen` but forgot to also re-initialize `LastInboundGrowthAt`.
+The freshly-parsed `ipsecSAState` carries a zero-value timestamp
+for that field, so the phantom-cleanup loop later in the same
+`checkSAChanges()` call computed `time.Since(zeroTime)` ≈ MaxInt64
+duration, declared the SA "no inbound bytes for ~292 years",
+issued `swanctl --terminate --ike-id <id> --force`, and killed
+the very SA we had just confirmed alive.
+
+The client then reconnected (clients are configured for auto-
+reconnect), the cycle repeated every 5–10 minutes, and any
+client that had a parallel OpenVPN session active appeared
+"connected via two protocols simultaneously" while the IPSec side
+flap-cycled. The dual-protocol UI symptom was the visible artifact;
+the root cause was self-inflicted.
+
+#### Fix
+
+In `cmd/agent/ipsec_sa_monitor.go`, the reappear-while-pending
+branch now sets `LastInboundGrowthAt = time.Now()` symmetrically
+with the genuine new-SA branch, plus snapshots `BytesIn` to the
+freshly-observed value so the next poll's "did inbound grow?"
+check has a sensible baseline rather than zero.
+
+The agent log made this very obvious in retrospect — every
+`phantom-terminate` event reported `idle = 2562047h47m16s`, which
+is the exact representation of `time.Duration(math.MaxInt64)` and
+unambiguously means "the timestamp this duration was computed
+against is the zero value". Worth adding a sanity check at the
+phantom-decision site for future regressions: refuse to terminate
+when `LastInboundGrowthAt.IsZero()` and log a Warning instead.
+
+#### Files
+
+- `cmd/agent/ipsec_sa_monitor.go` — initialize
+  `LastInboundGrowthAt` (and `BytesIn` baseline) in the
+  reappear-while-pending branch.
+
+---
+
+## v0.8.2.3 (2026-05-09)
 
 ### Close OpenVPN v6-leak gap on `server` role + remaining stale CCDs
 
