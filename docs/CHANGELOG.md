@@ -4,7 +4,72 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.2.2 (2026-05-09) -- Current Release
+## v0.8.2.3 (2026-05-09) -- Current Release
+
+### Close v6-leak gap on `server`-role OpenVPN + remediation runbook
+
+v0.8.2.2 fixed the per-client CCD writer for the `overlay_clients`
+role (e.g. `ovnShield1`). Audit revealed two more leak paths:
+
+1. **`server` role at template level** (`ovnMobile1` and any other
+   InterfaceRole=server interface). The
+   `cmd/agent/openvpn_config_generator.go:235` template hardcoded
+   `push "redirect-gateway def1 bypass-dhcp"` (v4-only). Even with
+   `server-ipv6` set, dual-stack clients never got v6 redirected
+   and leaked v6 via underlying network. Fix: template now emits
+   `push "redirect-gateway {{if .GatewayIPv6}}ipv6 {{end}}def1
+   bypass-dhcp"` — `ipv6` flag conditional on the interface
+   actually having v6.
+
+2. **Existing CCDs don't auto-regenerate.** Gateway only sends
+   `openvpn_update_client_ccd` on lifecycle events (create, edit,
+   routing change, peer-clone). Plain reconnect doesn't trigger
+   regeneration. So v0.8.2.2's fix only reached NEW clients; six
+   existing `ovnShield1` clients (`Laptop1-Shielded`,
+   `Desktop1-Shielded`, `Alice-workstation-Shielded`,
+   `Alice-Android-Shielded`, `Alice-IPhone-Shielded`,
+   `Alice-iMac-Shielded`) kept their stale v4-only CCDs.
+
+   Live remediation applied via deterministic in-place sed:
+
+   - Per-client CCDs: `sed -i 's|push "redirect-gateway |push
+     "redirect-gateway ipv6 |' /etc/openvpn/server/<iface>/ccd/*`
+     (gated on `ifconfig-ipv6-push` to confirm dual-stack
+     capability).
+   - Server.conf: same sed against `redirect-gateway def1
+     bypass-dhcp` line, then `systemctl restart
+     openvpn-server@<iface>.service`.
+   - Each connected client must reconnect once.
+
+   The longer-term hardening (CCD-resync on agent register) is
+   tracked but deferred — adds correctness questions about race
+   with in-flight client connects and ordering vs first periodic
+   sync. Surgical template fix + runbook ships now so operators
+   can recover existing systems immediately.
+
+#### Files
+
+- `cmd/agent/openvpn_config_generator.go`
+
+#### Verification
+
+- `Alice-MacBook-Shielded` reconnect after CCD rewrite confirmed:
+  IPv6 traffic exits via `AT-VIE-MV-101` exit prefix, not home
+  `2001:db8:f604:8b00::/56`.
+- `ovnMobile1.conf` picks up the new directive on next service
+  load; current state has no connected clients to exercise.
+
+#### Affected scope (audit)
+
+```
+ovnShield1   (overlay_clients) → 6 clients had v4-only CCD; fixed in-place
+ovnMobile1   (server)          → server.conf was v4-only; fixed + service restart
+ovnVPNProvs1 (no v6 enabled)   → not affected
+```
+
+---
+
+## v0.8.2.2 (2026-05-09)
 
 ### Phantom-SA cleanup, dual-stack v6 leak, inbound-only freshness
 

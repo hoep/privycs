@@ -4,7 +4,99 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.2.2 (2026-05-09) -- Current Release
+## v0.8.2.3 (2026-05-09) -- Current Release
+
+### Close OpenVPN v6-leak gap on `server` role + remaining stale CCDs
+
+v0.8.2.2 closed the v6 leak path for the per-client CCD writer (the
+`overlay_clients` role on `ovnShield1`). After deploying it, audit
+showed two remaining leak paths the previous fix did not cover:
+
+1. **`server` role at the server-config template level.** The
+   OpenVPN config generator template at
+   `cmd/agent/openvpn_config_generator.go:235` hardcoded a v4-only
+   `push "redirect-gateway def1 bypass-dhcp"` for `InterfaceRole =
+   "server"`. On `ovnMobile1` (which has `server-ipv6` configured),
+   every dual-stack client got the v4-only redirect and leaked v6
+   via the underlying network. Fix: template now emits
+   `push "redirect-gateway {{if .GatewayIPv6}}ipv6 {{end}}def1
+   bypass-dhcp"` — the `ipv6` flag appears only when the interface
+   actually has v6 configured. Mirrors the per-client CCD pattern
+   from v0.8.2.2.
+
+2. **Bestandsclient drift: existing CCDs do not auto-regenerate**
+   when the agent code changes the CCD format. The gateway only
+   sends `openvpn_update_client_ccd` on explicit lifecycle events
+   (create, edit, routing change, peer-clone, unified-VPN
+   handler). Plain reconnect does NOT trigger CCD regeneration.
+   Result: every existing OpenVPN client kept its pre-fix CCD
+   forever, and the v0.8.2.2 fix only landed for clients created
+   AFTER the release.
+
+   On the live system this affected 6 clients on `ovnShield1`
+   (`Laptop1-Shielded`, `Desktop1-Shielded`,
+   `Alice-workstation-Shielded`, `Alice-Android-Shielded`,
+   `Alice-IPhone-Shielded`, `Alice-iMac-Shielded`) and the
+   `ovnMobile1` server.conf. The remediation is deterministic
+   in-place: insert the `ipv6` flag into the existing
+   `push "redirect-gateway "` directive of every CCD whose
+   matching client has `ifconfig-ipv6-push` (proves dual-stack
+   capability), then have each client disconnect+reconnect.
+
+#### Operator runbook (apply once to existing systems)
+
+For each OpenVPN interface that has v6 configured but stores a
+v4-only `redirect-gateway`:
+
+```bash
+# (1) Per-client CCDs (overlay_clients role / ovnShield-style)
+for f in /etc/openvpn/server/<iface>/ccd/*; do
+  case "$(basename "$f")" in *.bak*|*~) continue;; esac
+  has_v6_push=$(grep -c "^ifconfig-ipv6-push" "$f")
+  has_v6_redir=$(grep -cE "^push \"redirect-gateway ipv6\b" "$f")
+  if [ "$has_v6_push" -gt 0 ] && [ "$has_v6_redir" -eq 0 ]; then
+    cp "$f" "$f.bak-pre-v6-fix-$(date +%Y%m%d)"
+    sed -i 's|push "redirect-gateway |push "redirect-gateway ipv6 |' "$f"
+  fi
+done
+
+# (2) Server.conf (server role / ovnMobile-style)
+sed -i 's|^push "redirect-gateway def1 bypass-dhcp"|push "redirect-gateway ipv6 def1 bypass-dhcp"|' \
+    /etc/openvpn/server/<iface>.conf
+sudo systemctl restart openvpn-server@<iface>.service
+```
+
+After the rewrite, each connected client must disconnect+reconnect
+once for the new push directive to take effect. Already-connected
+sessions retain the old (v4-only) directive.
+
+#### Why the existing-client drift exists at all
+
+The CCD-resync-on-agent-connect path is intentionally not
+implemented yet — adding it requires a new "regenerate config for
+all openvpn_clients owned by this agent" step at agent
+registration, which has its own correctness questions (race with
+in-flight client connects, ordering vs first periodic sync). It is
+on the roadmap; this release ships the surgical template fix and
+the runbook so operators can recover existing systems today.
+
+#### Files
+
+- `cmd/agent/openvpn_config_generator.go` — template gains the
+  `ipv6` flag conditional on `.GatewayIPv6`.
+
+#### Live verification
+
+- Mac (`Alice-MacBook-Shielded`) reconnect after CCD rewrite shows
+  the exit-IP of `AT-VIE-MV-101` for IPv6 traffic instead of the
+  home `2001:db8:f604:8b00::/56` prefix.
+- `ovnMobile1.conf` reload picks up the new directive immediately
+  (currently no clients connected; next mobile-VPN connection will
+  exercise the full path).
+
+---
+
+## v0.8.2.2 (2026-05-09)
 
 ### Fix dual-protocol "connected" + zombie IPSec SAs + IPv6 leak
 

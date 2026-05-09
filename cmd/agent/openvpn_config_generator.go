@@ -232,7 +232,13 @@ ifconfig-ipv6-pool {{.PoolStartIPv6}}/{{.PoolPrefixIPv6}}
 {{if eq .InterfaceRole "routing"}}# ROUTING MODE: No NAT, client-to-client routing enabled
 client-to-client
 {{else if eq .InterfaceRole "server"}}# SERVER MODE: Full tunnel with NAT for Internet access
-push "redirect-gateway def1 bypass-dhcp"
+# v0.8.2.3: when the interface is dual-stack (.GatewayIPv6 set), the
+# ipv6 flag tells OpenVPN to redirect BOTH families. Without it,
+# dual-stack clients keep their native v6 default and exit IPv6
+# traffic via the underlying network (= leak). Mirrors the per-client
+# CCD enrichment in websocket_agent_openvpn_client.go that handles
+# the overlay_clients role.
+push "redirect-gateway {{if .GatewayIPv6}}ipv6 {{end}}def1 bypass-dhcp"
 {{else if eq .InterfaceRole "overlay"}}# OVERLAY MODE: Chaining configuration
 {{else if eq .InterfaceRole "overlay_clients"}}# OVERLAY CLIENTS: Reduced MTU for double encapsulation (OpenVPN + WireGuard exit)
 # Default 1320: 1500 (Ethernet) - 60 (WG outer) - 60 (OpenVPN header) - 60 (safety).
