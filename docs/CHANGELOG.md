@@ -4,7 +4,37 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.3.1 (2026-05-09) -- Current Release
+## v0.8.3.2 (2026-05-09) -- Current Release
+
+### Fix v0.8.3.1 DNS-Enforcement UI: radio v-model bound to wrong field
+
+`DnsConfig.vue` declared the v-model binding as `enforcement.mode` while
+the TypeScript interface had the field as `dns_enforcement_mode`. Vue
+template at runtime doesn't validate against the TS interface, so the
+radio bound to `undefined`, no radio appeared selected, and
+`enforcement.dns_enforcement_mode` retained its initial value (`off`)
+across user clicks. The save call dutifully sent
+`dns_enforcement_mode: 'off'` to the API regardless of which radio the
+user had clicked, the API persisted it, and reload showed the saved
+state — which was always `off`. Operator perceived "settings don't
+persist", but they did persist; just always to the wrong value.
+
+Fix: align v-model and the visual `:class` selector with the actual
+type-declared field name `dns_enforcement_mode`.
+
+Lesson: Vue + TypeScript interfaces are compile-time-only on
+properties accessed via `enforcement.foo` — the runtime would happily
+create an extra `foo` property if the interface says `bar`. Lints /
+strict-mode would catch this at build-time; currently the frontend has
+several pre-existing TS errors that mask such regressions. Future
+cleanup task.
+
+#### Files
+- `frontend/src/views/servers/config/DnsConfig.vue`
+
+---
+
+## v0.8.3.1 (2026-05-09)
 
 ### Per-agent DNS bypass enforcement (DoH/DoT block)
 

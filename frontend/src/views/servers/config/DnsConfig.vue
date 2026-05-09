@@ -464,13 +464,13 @@
             v-for="opt in enforcementModeOptions"
             :key="opt.value"
             class="flex items-start p-3 rounded-lg border cursor-pointer transition-colors"
-            :class="enforcement.mode === opt.value
+            :class="enforcement.dns_enforcement_mode === opt.value
               ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
               : 'border-border hover:border-primary-300'"
           >
             <input
               type="radio"
-              v-model="enforcement.mode"
+              v-model="enforcement.dns_enforcement_mode"
               :value="opt.value"
               class="mt-1 mr-3"
             />
