@@ -2,15 +2,35 @@
 
 # Privycs Agent Deployment Package Creator
 # Creates ready-to-deploy agent packages for remote servers
+#
+# Optional flags (anywhere on the command line):
+#   --with-amneziawg   Bundle scripts/install_amneziawg.sh into the package
+#                      and have install-agent.sh run it after the agent
+#                      service is set up. Required for AWG-capable agents.
 
 set -e
 
-AGENT_ID="$1"
-GATEWAY_HOST="${2:-localhost}"
+WITH_AMNEZIAWG=false
+POSITIONAL=()
+for arg in "$@"; do
+    case "$arg" in
+        --with-amneziawg) WITH_AMNEZIAWG=true ;;
+        --help|-h)
+            echo "Usage: $0 [--with-amneziawg] <agent-id> [gateway-host]"
+            echo "Example: $0 server-02 10.100.10.150"
+            echo "Example: $0 --with-amneziawg server-02 10.100.10.150"
+            exit 0
+            ;;
+        *) POSITIONAL+=("$arg") ;;
+    esac
+done
+
+AGENT_ID="${POSITIONAL[0]:-}"
+GATEWAY_HOST="${POSITIONAL[1]:-localhost}"
 OUTPUT_DIR="./dist/agents"
 
 if [[ -z "$AGENT_ID" ]]; then
-    echo "Usage: $0 <agent-id> [gateway-host]"
+    echo "Usage: $0 [--with-amneziawg] <agent-id> [gateway-host]"
     echo "Example: $0 server-02 10.100.10.150"
     exit 1
 fi
@@ -98,6 +118,19 @@ sudo cp ./agent-config.json "$INSTALL_DIR/"
 sudo cp ./privycs-root-ca.crt "$INSTALL_DIR/" 2>/dev/null || sudo cp ./gateway-trust.crt "$INSTALL_DIR/privycs-root-ca.crt"
 sudo chown "$USER:$USER" "$INSTALL_DIR"/*
 sudo chmod +x "$INSTALL_DIR/privycs-agent"
+
+# Optional: install AmneziaWG kernel module + tools.
+# Only runs if install_amneziawg.sh is present in the package directory
+# (build-time flag --with-amneziawg in create-agent-package.sh). Failures
+# here are non-fatal — the agent will still start without AWG support.
+if [ -x ./install_amneziawg.sh ]; then
+    echo "AmneziaWG installer detected — installing kernel module + tools..."
+    if sudo ./install_amneziawg.sh; then
+        echo "AmneziaWG ready."
+    else
+        echo "AmneziaWG install failed (non-fatal). Agent will start without AWG support."
+    fi
+fi
 
 # Create systemd service
 sudo tee "$SERVICE_DIR/privycs-agent.service" > /dev/null <<EOL
@@ -211,6 +244,18 @@ EOF
 
 echo "README created"
 
+# 6b. OPTIONAL — INCLUDE AMNEZIAWG INSTALLER
+if [[ "$WITH_AMNEZIAWG" == "true" ]]; then
+    if [[ -f "./scripts/install_amneziawg.sh" ]]; then
+        cp "./scripts/install_amneziawg.sh" "$PACKAGE_DIR/install_amneziawg.sh"
+        chmod +x "$PACKAGE_DIR/install_amneziawg.sh"
+        echo "AmneziaWG installer bundled — agent will install AWG kernel module on deploy"
+    else
+        echo "WARN: --with-amneziawg requested but ./scripts/install_amneziawg.sh not found"
+        echo "      Continuing without AWG bundling."
+    fi
+fi
+
 # 7. CREATE PACKAGE ARCHIVE
 cd "$OUTPUT_DIR"
 tar -czf "privycs-agent-$AGENT_ID.tar.gz" "privycs-agent-$AGENT_ID/"
@@ -219,7 +264,12 @@ cd - > /dev/null
 echo ""
 echo "Agent deployment package created!"
 echo "Package location: $OUTPUT_DIR/privycs-agent-$AGENT_ID.tar.gz"
-echo "📂 Extract directory: $PACKAGE_DIR/"
+echo "Extract directory: $PACKAGE_DIR/"
+if [[ "$WITH_AMNEZIAWG" == "true" ]]; then
+    echo "AmneziaWG: bundled (install-agent.sh will install kernel module + tools)"
+else
+    echo "AmneziaWG: not bundled (re-run with --with-amneziawg if AWG support is needed)"
+fi
 echo ""
 echo "DEPLOYMENT INSTRUCTIONS:"
 echo "1. Copy package to target server:"

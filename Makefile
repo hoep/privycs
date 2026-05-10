@@ -518,6 +518,16 @@ setup: ## Setup development environment
 	make migrate-up
 	@echo "Development environment ready!"
 
+# Agent-host system preparation (opt-in, runs separately from `make agent`)
+# AWG (AmneziaWG) is the WireGuard fork with DPI-bypass obfuscation. The
+# kernel module is built via DKMS on the host; userspace tools (awg,
+# awg-quick) run on host or inside LXC. `make agent` does NOT install
+# this automatically — operators opt-in here, on the actual deployment
+# host, after they verify it has the right kernel headers and DKMS.
+install-amneziawg: ## Install AmneziaWG kernel module + tools on this host (calls scripts/install_amneziawg.sh)
+	@echo "Installing AmneziaWG (DKMS kernel module + userspace tools)..."
+	@./scripts/install_amneziawg.sh
+
 # =============================================================================
 # CONTAINER & ORCHESTRATION (Phase 1 Milestone 1.3)
 # =============================================================================
