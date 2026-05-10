@@ -73,6 +73,13 @@ func (g *Gateway) buildLegacyWireGuardConfig(req InterfaceCreateRequest) string 
 		config.WriteString(fmt.Sprintf("MTU = %d\n", req.MTU))
 	}
 
+	// AmneziaWG obfuscation in the legacy fallback path. Mirrors the
+	// modern path (writeInterfaceNetworkFields in config_parser.go) so
+	// switching to legacy never loses the obfuscation fields.
+	if req.ObfuscationEnabled && req.ObfuscationConfig != nil {
+		config.WriteString(req.ObfuscationConfig.RenderInterfaceFields())
+	}
+
 	if req.PreUp != "" {
 		config.WriteString(fmt.Sprintf("PreUp = %s\n", req.PreUp))
 	}

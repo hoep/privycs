@@ -43,6 +43,14 @@ type Peer struct {
 	CreatedAt           time.Time         `json:"created_at"`
 	UpdatedAt           time.Time         `json:"updated_at"`
 	ExpiresAt           *time.Time        `json:"expires_at,omitempty"`
+
+	// AmneziaWG per-peer override of Jc/Jmin/Jmax. Nil when the peer
+	// inherits its parent interface's obfuscation config unchanged.
+	// Only meaningful when the parent interface has obfuscation enabled;
+	// for vanilla-WG interfaces this stays nil. Per AWG spec only these
+	// three fields may legitimately differ per peer — the rendering
+	// layer ignores any other field that might end up here.
+	ObfuscationOverrides *AWGPeerObfuscationOverrides `json:"obfuscation_overrides,omitempty"`
 }
 
 // NewPeer creates a new VPN peer

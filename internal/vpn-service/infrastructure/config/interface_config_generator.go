@@ -76,6 +76,14 @@ func (g *InterfaceConfigGenerator) GenerateInterfaceConfig(iface *entities.VPNIn
 			DNS:        iface.Config.DNS,
 			MTU:        g.formatMTU(iface.Config.MTU),
 			Table:      iface.Config.Table,
+
+			// AmneziaWG passes through unchanged from the domain entity.
+			// The config-file writer (writeInterfaceNetworkFields) emits
+			// the AWG-specific fields when ObfuscationEnabled=true; when
+			// false the resulting [Interface] block is byte-identical to
+			// pre-AWG output.
+			ObfuscationEnabled: iface.Config.ObfuscationEnabled,
+			Obfuscation:        iface.Config.Obfuscation,
 		},
 		Peers: []WireGuardPeer{},
 	}
@@ -491,6 +499,12 @@ func (g *InterfaceConfigGenerator) writeInterfaceSection(result *strings.Builder
 	}
 	if iface.Table != "" {
 		result.WriteString(fmt.Sprintf("Table = %s\n", iface.Table))
+	}
+	// AmneziaWG obfuscation fields. Empty when ObfuscationEnabled=false
+	// or Obfuscation=nil — i.e. the default vanilla-WG path emits zero
+	// extra bytes here (back-compat).
+	if iface.ObfuscationEnabled && iface.Obfuscation != nil {
+		result.WriteString(iface.Obfuscation.RenderInterfaceFields())
 	}
 	for _, cmd := range iface.PreUp {
 		result.WriteString(fmt.Sprintf("PreUp = %s\n", cmd))

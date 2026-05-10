@@ -67,6 +67,14 @@ type InterfaceConfig struct {
 	SaveConfig    bool                   `json:"save_config"`
 	FwMark        int                    `json:"fw_mark,omitempty"`
 	CustomOptions map[string]interface{} `json:"custom_options,omitempty"`
+
+	// AmneziaWG (AWG) obfuscation. When ObfuscationEnabled is true, the
+	// agent runs awg-quick@<iface> instead of wg-quick@<iface> and the
+	// renderer appends Obfuscation's fields to the [Interface] block. The
+	// Obfuscation pointer is nil for vanilla-WG interfaces — that is the
+	// default and matches pre-AWG behaviour byte-for-byte.
+	ObfuscationEnabled bool                  `json:"obfuscation_enabled,omitempty"`
+	Obfuscation        *AWGObfuscationConfig `json:"obfuscation,omitempty"`
 }
 
 // InterfaceStats contains statistics for a VPN interface

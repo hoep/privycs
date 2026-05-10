@@ -1,6 +1,10 @@
 package main
 
-import "time"
+import (
+	"time"
+
+	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
+)
 
 // InterfaceResponse represents a WireGuard interface with peers
 type InterfaceResponse struct {
@@ -88,6 +92,13 @@ type InterfaceCreateRequest struct {
 	OverlayProviderInterfaceID *int                `json:"overlay_provider_interface_id,omitempty"` // For overlay_clients: link to provider interface
 	OverlayProviderVPNType     string              `json:"overlay_provider_vpn_type,omitempty"`     // For overlay_clients: 'wireguard' or 'openvpn'
 	OverlayRoutingPolicy       string              `json:"overlay_routing_policy,omitempty"`        // For overlay_clients: lowest_latency, round_robin, geo_nearest, manual
+
+	// AmneziaWG (DPI-bypass obfuscation). When ObfuscationEnabled=true the
+	// agent runs awg-quick instead of wg-quick and emits the AWG fields
+	// from ObfuscationConfig in the [Interface] block. Both default to
+	// vanilla-WG semantics when the toggle is off (false / nil).
+	ObfuscationEnabled bool                           `json:"obfuscation_enabled,omitempty"`
+	ObfuscationConfig  *entities.AWGObfuscationConfig `json:"obfuscation_config,omitempty"`
 }
 
 // NATConfigRequest represents NAT configuration in API requests
@@ -114,4 +125,10 @@ type PeerCreateRequest struct {
 	PersistentKeepalive *int     `json:"persistent_keepalive,omitempty"`
 	PeerType            string   `json:"peer_type,omitempty"`
 	OwnerUserID         string   `json:"owner_user_id,omitempty"` // NEW: Owner of this peer for access control
+
+	// Optional per-peer override of Jc/Jmin/Jmax for AWG-enabled
+	// interfaces. Custom UnmarshalJSON on AWGPeerObfuscationOverrides
+	// rejects any other AWG field at decode time. Nil means the peer
+	// inherits its parent interface's obfuscation config unchanged.
+	ObfuscationOverrides *entities.AWGPeerObfuscationOverrides `json:"obfuscation_overrides,omitempty"`
 }

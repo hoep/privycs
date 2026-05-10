@@ -41,6 +41,13 @@ type WireGuardInterface struct {
 	PostUp     []string `json:"post_up"`
 	PreDown    []string `json:"pre_down"`
 	PostDown   []string `json:"post_down"`
+
+	// AmneziaWG obfuscation. ObfuscationEnabled gates whether the
+	// renderer emits AWG fields and (downstream) whether the agent runs
+	// awg-quick instead of wg-quick. Obfuscation holds the parameter
+	// set; nil for vanilla-WG interfaces.
+	ObfuscationEnabled bool                           `json:"obfuscation_enabled,omitempty"`
+	Obfuscation        *entities.AWGObfuscationConfig `json:"obfuscation,omitempty"`
 }
 
 // WireGuardPeer represents WireGuard peer section
@@ -50,6 +57,11 @@ type WireGuardPeer struct {
 	AllowedIPs          []string `json:"allowed_ips"`
 	Endpoint            string   `json:"endpoint"`
 	PersistentKeepalive string   `json:"persistent_keepalive"`
+
+	// AmneziaWG per-peer override of Jc/Jmin/Jmax. The peer-config
+	// renderer merges this with the interface-wide Obfuscation before
+	// emitting the [Interface] block of the peer's downloadable .conf.
+	ObfuscationOverrides *entities.AWGPeerObfuscationOverrides `json:"obfuscation_overrides,omitempty"`
 }
 
 // OpenVPNConfig represents parsed OpenVPN configuration

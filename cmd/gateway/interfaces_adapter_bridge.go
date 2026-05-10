@@ -94,6 +94,21 @@ func convertToVPNInterface(req InterfaceCreateRequest) (*entities.VPNInterface, 
 		iface.Config.PostDown = []string{req.PostDown}
 	}
 
+	// AmneziaWG obfuscation. ObfuscationEnabled=false leaves Obfuscation
+	// nil; the renderer then skips the AWG fields and the agent runs
+	// vanilla wg-quick. When enabled, validate the parameter set up-front
+	// so a malformed PUT can never reach the DB or the agent.
+	if req.ObfuscationEnabled {
+		if req.ObfuscationConfig == nil {
+			return nil, nil, fmt.Errorf("obfuscation_enabled=true requires obfuscation_config")
+		}
+		if err := req.ObfuscationConfig.Validate(); err != nil {
+			return nil, nil, fmt.Errorf("invalid obfuscation_config: %w", err)
+		}
+		iface.Config.ObfuscationEnabled = true
+		iface.Config.Obfuscation = req.ObfuscationConfig
+	}
+
 	// Convert peers
 	peers, err := convertPeersToEntity(req.Peers)
 	if err != nil {
@@ -136,6 +151,16 @@ func convertPeersToEntity(peerRequests []PeerCreateRequest) ([]entities.Peer, er
 		// Set keepalive
 		if req.PersistentKeepalive != nil {
 			peer.PersistentKeepalive = *req.PersistentKeepalive
+		}
+
+		// AWG per-peer override of Jc/Jmin/Jmax. Ignored at render-time
+		// when the parent interface is not obfuscation-enabled. Validation
+		// of the override values has already happened in the custom
+		// UnmarshalJSON on AWGPeerObfuscationOverrides — by the time we
+		// see it here, ranges are guaranteed valid. Empty overrides are
+		// stored as nil (sentinel for "inherit interface default").
+		if req.ObfuscationOverrides != nil && !req.ObfuscationOverrides.IsEmpty() {
+			peer.ObfuscationOverrides = req.ObfuscationOverrides
 		}
 
 		peers = append(peers, peer)

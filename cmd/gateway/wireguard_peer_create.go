@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/hoep/privycs/pkg/logger"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -12,6 +11,8 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/hoep/privycs/internal/vpn-service/domain/entities"
+	"github.com/hoep/privycs/pkg/logger"
 )
 
 // Placeholder pattern for peer name validation (shared with interfaces_peers_api.go)
@@ -41,6 +42,14 @@ type CreateWireGuardPeerRequest struct {
 	AllowedIPs          []string `json:"allowed_ips"`          // e.g. ["10.100.110.5/32", "fd42:42:42::5/128"]
 	PersistentKeepalive int      `json:"persistent_keepalive"` // default: 25
 	PeerType            string   `json:"peer_type"`            // default: "client"
+
+	// Optional per-peer override of Jc/Jmin/Jmax for AWG-enabled
+	// interfaces. Only meaningful when the parent interface has
+	// obfuscation_enabled=true; ignored otherwise. Custom UnmarshalJSON
+	// on AWGPeerObfuscationOverrides rejects any non-Jc/Jmin/Jmax key
+	// at decode time so invalid payloads return 400 BadRequest cleanly
+	// instead of silently corrupting tunnel-wide config.
+	ObfuscationOverrides *entities.AWGPeerObfuscationOverrides `json:"obfuscation_overrides,omitempty"`
 }
 
 // CreateWireGuardPeerResponse represents the API response

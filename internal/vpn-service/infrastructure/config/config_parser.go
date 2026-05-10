@@ -242,6 +242,18 @@ func (p *DefaultConfigParser) GenerateWireGuardPeerConfig(iface *entities.VPNInt
 		config.WriteString(fmt.Sprintf("DNS = %s\n", strings.Join(dnsServers, ", ")))
 	}
 
+	// AmneziaWG fields go into the peer's downloadable [Interface] block
+	// so the AWG-aware client knows how to obfuscate. Per-peer Jc/Jmin/
+	// Jmax overrides are merged on top of the interface-wide defaults;
+	// H/S/I always come from the interface (tunnel-wide per spec). When
+	// the interface is vanilla WG (ObfuscationEnabled=false or nil
+	// Obfuscation), nothing is emitted and the peer's .conf is byte-
+	// identical to pre-AWG output.
+	if iface.Config.ObfuscationEnabled && iface.Config.Obfuscation != nil {
+		merged := entities.MergeAWGObfuscation(*iface.Config.Obfuscation, peer.ObfuscationOverrides)
+		config.WriteString(merged.RenderInterfaceFields())
+	}
+
 	config.WriteString("\n[Peer]\n")
 	config.WriteString(fmt.Sprintf("PublicKey = %s\n", iface.Config.PublicKey))
 	config.WriteString(fmt.Sprintf("Endpoint = %s:%d\n", peer.Endpoint.IP.String(), peer.Endpoint.Port))
@@ -316,6 +328,13 @@ func (p *DefaultConfigParser) writeInterfaceNetworkFields(result *strings.Builde
 
 	if iface.Table != "" {
 		result.WriteString(fmt.Sprintf("Table = %s\n", iface.Table))
+	}
+
+	// AmneziaWG obfuscation fields. Skipped entirely when the interface
+	// is vanilla WG (ObfuscationEnabled=false or Obfuscation=nil), so
+	// pre-AWG configs render byte-identical.
+	if iface.ObfuscationEnabled && iface.Obfuscation != nil {
+		result.WriteString(iface.Obfuscation.RenderInterfaceFields())
 	}
 }
 
