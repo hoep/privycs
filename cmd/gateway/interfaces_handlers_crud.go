@@ -126,6 +126,12 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		if req.OverlayProviderInterfaceID != nil {
 			overlayProviderID = *req.OverlayProviderInterfaceID
 		}
+		obfuscationConfigJSON, awgErr := serializeObfuscationConfig(req.ObfuscationEnabled, req.ObfuscationConfig)
+		if awgErr != nil {
+			respondWithError(w, http.StatusBadRequest, awgErr.Error(), nil)
+			return
+		}
+
 		updateQuery := `
 			UPDATE wireguard_interfaces SET
 				description = $1, autostart = $2,
@@ -135,14 +141,18 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 				interface_role = COALESCE(NULLIF($6, ''), interface_role),
 				interface_mode = COALESCE(NULLIF($7, ''), interface_mode),
 				address = $8, dns = $9,
+				obfuscation_enabled = $10,
+				obfuscation_config = $11::jsonb,
 				updated_at = NOW()
-			WHERE id = $10
+			WHERE id = $12
 		`
 		_, dbErr := g.dbManager.GetDB().ExecContext(r.Context(), updateQuery,
 			req.Description, req.Autostart,
 			req.OverlayRoutingPolicy, overlayProviderID,
 			req.InterfaceType, req.InterfaceRole, req.InterfaceMode,
-			addressStr, dnsStr, interfaceID,
+			addressStr, dnsStr,
+			req.ObfuscationEnabled, obfuscationConfigJSON,
+			interfaceID,
 		)
 		if dbErr != nil {
 			logger.Warning("Failed to update interface in database: %v", dbErr)
@@ -234,6 +244,12 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		overlayProviderID = *req.OverlayProviderInterfaceID
 	}
 
+	obfuscationConfigJSON, awgErr := serializeObfuscationConfig(req.ObfuscationEnabled, req.ObfuscationConfig)
+	if awgErr != nil {
+		respondWithError(w, http.StatusBadRequest, awgErr.Error(), nil)
+		return
+	}
+
 	updateQuery := `
 		UPDATE wireguard_interfaces SET
 			interface_type = COALESCE(NULLIF($1, ''), interface_type),
@@ -254,6 +270,8 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 			overlay_routing_policy = COALESCE(NULLIF($17, ''), overlay_routing_policy),
 			overlay_provider_interface_id = COALESCE($18, overlay_provider_interface_id),
 			country_code = COALESCE(NULLIF($19, ''), country_code),
+			obfuscation_enabled = $20,
+			obfuscation_config = $21::jsonb,
 			updated_at = NOW()
 		WHERE id = $14
 	`
@@ -277,6 +295,8 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		req.OverlayRoutingPolicy, // $17
 		overlayProviderID,        // $18
 		"",                       // $19 country_code (not in UI yet)
+		req.ObfuscationEnabled,   // $20
+		obfuscationConfigJSON,    // $21
 	)
 	if dbErr != nil {
 		logger.Warning("Failed to update interface in database: %v (agent update succeeded)", dbErr)
