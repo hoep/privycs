@@ -239,6 +239,17 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 
 	logger.Info("Agent %s updated interface %s", req.AgentID, req.InterfaceName)
 
+	// Variant change (vanilla-WG ↔ AmneziaWG) restarts the interface
+	// inside the agent and may reset the per-agent overlay-routing
+	// state — invalidate the cache so the next dispatch re-applies
+	// from scratch instead of reading a now-stale "applied" snapshot.
+	// We invalidate unconditionally on any update because we do not
+	// have a cheap before/after diff here; over-invalidation is
+	// strictly safe (just costs one extra dispatch on next push).
+	if cleared := globalOverlayAppliedState.InvalidateForAgent(req.AgentID); cleared > 0 {
+		logger.Info("Cleared %d overlay-routing cache entries for agent %s after interface update", cleared, req.AgentID)
+	}
+
 	// Update ALL database columns that can be changed via the edit UI.
 	// Missing columns here cause the UI to appear to save but the DB reverts
 	// on next sync — every editable field MUST be persisted.

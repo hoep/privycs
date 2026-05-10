@@ -259,6 +259,10 @@ func (g *Gateway) registerAdminRoutes(router *mux.Router, authMiddleware *AuthMi
 	// WireGuard Key Generation API endpoints (authenticated)
 	g.RegisterWireGuardKeyGenRoutes(router, authMiddleware)
 
+	// AmneziaWG (DPI-bypass) helper endpoints — recommended-values
+	// generator for the obfuscation form. Authenticated, admin-only.
+	g.RegisterAmneziaWGRoutes(router, authMiddleware)
+
 	router.HandleFunc("/api/v1/config/privycs/network",
 		authMiddleware.CORSMiddleware(
 			authMiddleware.SecurityHeadersMiddleware(
