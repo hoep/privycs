@@ -50,18 +50,26 @@ func getInterfaceNameFromArgs(args map[string]interface{}) string {
 // CONFIGURATION MANAGEMENT
 // ============================================================================
 
-// updateWireguardConfig updates WireGuard interface configuration
+// updateWireguardConfig updates WireGuard / AmneziaWG interface configuration.
+// AWG and vanilla WG live in parallel (wg-quick@/awg-quick@ units, /etc/
+// wireguard/ vs /etc/amnezia/amneziawg/ conf files); this function is the
+// single switch-point between them. The variant is signalled by the
+// gateway via the obfuscation_enabled arg.
 func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *CommandResult {
-	// Validate wg-quick command
-	if err := security.ValidateCommand("wg-quick"); err != nil {
+	interfaceName := getInterfaceNameFromArgs(args)
+	configContent, _ := args["config"].(string)
+	obfuscationEnabled, _ := args["obfuscation_enabled"].(bool)
+	variant := VariantFromObfuscationEnabled(obfuscationEnabled)
+
+	// Validate the binary the gateway just told us to use. ValidateCommand
+	// is a no-op allow-list; both wg-quick and awg-quick must be permitted
+	// in security.ValidateCommand for this to succeed.
+	if err := security.ValidateCommand(variant.QuickBinary()); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("command validation failed: %v", err),
 		}
 	}
-
-	interfaceName := getInterfaceNameFromArgs(args)
-	configContent, _ := args["config"].(string)
 
 	if interfaceName == "" {
 		return &CommandResult{
@@ -77,9 +85,6 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 
-	// Write config to /etc/wireguard/
-	configPath := fmt.Sprintf("/etc/wireguard/%s.conf", interfaceName)
-
 	// Validate interface name
 	if err := security.ValidateInterface(interfaceName); err != nil {
 		return &CommandResult{
@@ -88,58 +93,54 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 		}
 	}
 
+	// Determine destination conf path from the variant, NOT hardcoded.
+	configPath := variant.ConfigPath(interfaceName)
+
 	// SAFETY: Backup existing config before overwriting.
-	// If the new config is broken (missing peers, missing PrivateKey),
-	// we can restore from backup.
 	backupPath := configPath + ".pre-update"
 	_ = execCommand("cp", "-f", configPath, backupPath).Run()
 
-	// Stop interface if running - ensure full cleanup
-	// Validate command and arguments
-	if err := security.ValidateCommand("wg-quick"); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("command validation failed: %v", err),
+	// Variant-switch cleanup: tear down both candidate units and clean
+	// the OTHER variant's conf file. This makes the operation atomic
+	// from an operator perspective — no half-state where wg-quick@ and
+	// awg-quick@ try to manage the same interface name simultaneously.
+	for _, v := range AllVariants() {
+		downArgs := []string{"down", interfaceName}
+		if err := security.ValidateArguments(downArgs); err != nil {
+			continue
+		}
+		// #nosec G204 -- arguments validated by security.ValidateArguments
+		_ = execCommand(v.QuickBinary(), downArgs...).Run() // tolerate "not running"
+		if v != variant {
+			// Remove the OTHER variant's conf file so a future
+			// reconcile won't think the interface still exists there.
+			otherPath := v.ConfigPath(interfaceName)
+			_ = execCommand("rm", "-f", otherPath).Run()
 		}
 	}
-	downArgs := []string{"down", interfaceName}
-	if err := security.ValidateArguments(downArgs); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("argument validation failed: %v", err),
-		}
-	}
-	cmd := execCommand("wg-quick", downArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
-	_ = cmd.Run()                               // Ignore errors if interface not running
 
-	// Additional cleanup: remove interface link if still exists
-	// This handles cases where wg-quick down didn't fully clean up
+	// Additional cleanup: remove interface link if still exists.
 	// #nosec G204 -- interface name validated by security.ValidateInterface
-	cleanupCmd := execCommand("ip", "link", "delete", interfaceName)
-	_ = cleanupCmd.Run() // Ignore errors - interface might not exist
+	_ = execCommand("ip", "link", "delete", interfaceName).Run()
 
-	// Write new config via sudo tee (agent runs as privycs, config owned by root)
-	// Using execCommand() which auto-prepends sudo
+	// Ensure target conf directory exists (matters for AmneziaWG: a fresh
+	// /etc/amnezia/amneziawg/ may not exist yet on legacy hosts that
+	// only ever ran vanilla WG).
+	_ = execCommand("mkdir", "-p", variant.ConfigDir()).Run()
+
+	// Write new config via sudo tee.
 	writeCmd := execCommand("tee", configPath)
 	writeCmd.Stdin = strings.NewReader(configContent)
-	writeCmd.Stdout = nil // suppress tee stdout echo
+	writeCmd.Stdout = nil
 	if output, err := writeCmd.CombinedOutput(); err != nil {
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to write config: %v (%s)", err, string(output)),
 		}
 	}
-	// Set permissions to 0600 (root-only read/write, required by wg-quick)
 	_ = execCommand("chmod", "600", configPath).Run()
 
-	// Start interface with new config
-	// Validate command and arguments
-	if err := security.ValidateCommand("wg-quick"); err != nil {
-		return &CommandResult{
-			Success: false,
-			Error:   fmt.Sprintf("command validation failed: %v", err),
-		}
-	}
+	// Start interface with new config using the right userspace tool.
 	upArgs := []string{"up", interfaceName}
 	if err := security.ValidateArguments(upArgs); err != nil {
 		return &CommandResult{
@@ -147,14 +148,18 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 			Error:   fmt.Sprintf("argument validation failed: %v", err),
 		}
 	}
-	cmd = execCommand("wg-quick", upArgs...) // #nosec G204 -- arguments validated by security.ValidateArguments
+	// #nosec G204 -- arguments validated by security.ValidateArguments
+	cmd := execCommand(variant.QuickBinary(), upArgs...)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		// ROLLBACK: Restore backup config and try to bring interface back up
-		logger.Error("Failed to start interface %s with new config: %v - %s", interfaceName, err, string(output))
+		// ROLLBACK: Restore backup config and try to bring interface
+		// back up with the SAME variant we just used (the rollback
+		// state matches the backup file we just restored).
+		logger.Error("Failed to start interface %s (%s) with new config: %v - %s", interfaceName, variant, err, string(output))
 		logger.Info("Attempting rollback to pre-update config for %s", interfaceName)
 		_ = execCommand("cp", "-f", backupPath, configPath).Run()
-		rollbackCmd := execCommand("wg-quick", "up", interfaceName)
+		// #nosec G204 -- arguments validated above
+		rollbackCmd := execCommand(variant.QuickBinary(), "up", interfaceName)
 		if rollbackOut, rollbackErr := rollbackCmd.CombinedOutput(); rollbackErr != nil {
 			logger.Error("Rollback also failed for %s: %v - %s", interfaceName, rollbackErr, string(rollbackOut))
 		} else {
@@ -165,6 +170,8 @@ func (w *WebSocketAgent) updateWireguardConfig(args map[string]interface{}) *Com
 			Error:   fmt.Sprintf("failed to start interface with new config (rolled back): %v - %s", err, string(output)),
 		}
 	}
+
+	logger.Info("Interface %s up via %s (variant=%s)", interfaceName, variant.QuickBinary(), variant)
 
 	// Cleanup backup on success
 	_ = execCommand("rm", "-f", backupPath).Run()

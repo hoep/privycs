@@ -29,6 +29,8 @@ var safeCommands = map[string]bool{
 	"nft":       true,
 	"wg":        true,
 	"wg-quick":  true,
+	"awg":       true, // AmneziaWG userspace netlink frontend (parallel to wg)
+	"awg-quick": true, // AmneziaWG systemd-unit dispatcher (parallel to wg-quick)
 	"ifconfig":  true,
 	"route":     true,
 	"ping":      true, // Latency monitoring

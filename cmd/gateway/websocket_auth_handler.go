@@ -24,6 +24,12 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	token, _ := msg.Data["token"].(string)
 	version, _ := msg.Data["version"].(string)
 	buildNumber, _ := msg.Data["build_number"].(string)
+	// AmneziaWG capability — agent reports whether the host has the
+	// amneziawg kernel module loaded plus awg/awg-quick on PATH. Older
+	// agents that pre-date this field send no value and we conservatively
+	// store false. Persisted to agent_configurations.awg_capable so the
+	// frontend can disable the obfuscation toggle for non-capable agents.
+	awgCapable, _ := msg.Data["awg_capable"].(bool)
 
 	// Validate JWT token if not using mTLS
 	if !agent.Authenticated {
@@ -39,6 +45,21 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	agent.Hostname = agentID // Use agent ID for notifications (e.g., agent-privycs-dev)
 	agent.Version = version
 	agent.BuildNumber = buildNumber
+
+	// Persist AWG capability so the gateway/frontend can read it without
+	// an in-memory lookup of the live agent connection. The UPSERT-style
+	// query touches only the awg_capable column; other agent_configurations
+	// fields are left to other code paths to manage.
+	if g.dbManager != nil {
+		_, dbErr := g.dbManager.GetDB().ExecContext(context.Background(), `
+			INSERT INTO agent_configurations (agent_id, awg_capable)
+			VALUES ($1, $2)
+			ON CONFLICT (agent_id) DO UPDATE SET awg_capable = EXCLUDED.awg_capable
+		`, agentID, awgCapable)
+		if dbErr != nil {
+			logger.Warning("Failed to persist awg_capable for agent %s: %v", agentID, dbErr)
+		}
+	}
 
 	// Register agent
 	g.RegisterAgent(agent)

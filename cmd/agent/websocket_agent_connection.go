@@ -172,6 +172,14 @@ func (w *WebSocketAgent) connect() error {
 
 // authenticate sends authentication message to gateway
 func (w *WebSocketAgent) authenticate() error {
+	// Detect AmneziaWG availability fresh on every (re)auth so an
+	// operator who runs install_amneziawg.sh on a live host sees the
+	// flag flip without restarting the agent. The capability cache is
+	// invalidated explicitly here so we never report a stale value
+	// across a reconnect.
+	InvalidateAWGCapabilityCache()
+	awgCap := DetectAWGCapability()
+
 	authMsg := GatewayMessage{
 		Type:      "auth",
 		Timestamp: time.Now(),
@@ -181,6 +189,7 @@ func (w *WebSocketAgent) authenticate() error {
 			"token":        w.config.Token,
 			"version":      version.Version,
 			"build_number": version.BuildNumber,
+			"awg_capable":  awgCap.Capable(),
 		},
 	}
 

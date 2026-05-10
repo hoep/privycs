@@ -203,6 +203,12 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// AmneziaWG variant signal — explicit so the agent can pick the
+	// right systemd unit (awg-quick@ vs wg-quick@) and the right conf
+	// directory (/etc/amnezia/amneziawg vs /etc/wireguard) BEFORE it
+	// tries to parse the config content. The config string itself
+	// already carries the AWG fields rendered by RenderInterfaceFields,
+	// but those alone don't tell the agent which userspace tool to use.
 	commandMsg := GatewayMessage{
 		Type:      "command",
 		AgentID:   req.AgentID,
@@ -210,8 +216,9 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		Data: map[string]interface{}{
 			"command": "update_wireguard_config",
 			"arguments": map[string]interface{}{
-				"interface": req.InterfaceName,
-				"config":    configContent,
+				"interface":           req.InterfaceName,
+				"config":              configContent,
+				"obfuscation_enabled": req.ObfuscationEnabled,
 			},
 		},
 		RequestID: fmt.Sprintf("update-interface-%s-%d", req.InterfaceName, time.Now().Unix()),

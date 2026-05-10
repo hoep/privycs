@@ -100,6 +100,31 @@ func (v InterfaceVariant) SystemdUnitName(interfaceName string) string {
 	return fmt.Sprintf("wg-quick@%s.service", interfaceName)
 }
 
+// QuickBinary returns the userspace tool name to invoke directly via
+// execCommand for ad-hoc up/down operations (when the systemd unit is
+// not the right granularity, e.g. during a variant switch where we
+// need to tear an interface down before its conf file moves).
+//
+//	VariantWireGuard.QuickBinary() → "wg-quick"
+//	VariantAmneziaWG.QuickBinary() → "awg-quick"
+func (v InterfaceVariant) QuickBinary() string {
+	if v == VariantAmneziaWG {
+		return "awg-quick"
+	}
+	return "wg-quick"
+}
+
+// CLIBinary returns the wg / awg netlink frontend name. Used for
+// `wg show` / `awg show` and similar inspection calls. Has identical
+// command-line interface for both variants — the only thing that
+// changes is the binary name.
+func (v InterfaceVariant) CLIBinary() string {
+	if v == VariantAmneziaWG {
+		return "awg"
+	}
+	return "wg"
+}
+
 // SystemdUnitGlob returns a glob pattern matching all units of this
 // variant. Used by code that enumerates "all enabled WG-style units".
 // To enumerate units of BOTH variants, callers should call this twice

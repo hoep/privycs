@@ -75,3 +75,21 @@ func TestAllVariants(t *testing.T) {
 		t.Errorf("unexpected order: %v", all)
 	}
 }
+
+func TestInterfaceVariant_QuickBinary(t *testing.T) {
+	if got := VariantWireGuard.QuickBinary(); got != "wg-quick" {
+		t.Errorf("VariantWireGuard.QuickBinary() = %q, want wg-quick", got)
+	}
+	if got := VariantAmneziaWG.QuickBinary(); got != "awg-quick" {
+		t.Errorf("VariantAmneziaWG.QuickBinary() = %q, want awg-quick", got)
+	}
+}
+
+func TestInterfaceVariant_CLIBinary(t *testing.T) {
+	if got := VariantWireGuard.CLIBinary(); got != "wg" {
+		t.Errorf("VariantWireGuard.CLIBinary() = %q, want wg", got)
+	}
+	if got := VariantAmneziaWG.CLIBinary(); got != "awg" {
+		t.Errorf("VariantAmneziaWG.CLIBinary() = %q, want awg", got)
+	}
+}

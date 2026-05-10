@@ -36,26 +36,43 @@ func (w *WebSocketAgent) setInterfaceAutostartCommand(args map[string]interface{
 		}
 	}
 
-	logger.Info("Setting autostart=%v for interface %s", autostart, interfaceName)
+	// Variant-aware unit name. Older gateway callers that pre-date AWG
+	// support omit obfuscation_enabled; defaulting to false maps to
+	// wg-quick@ which is the only correct option for the legacy path.
+	obfuscationEnabled, _ := args["obfuscation_enabled"].(bool)
+	variant := VariantFromObfuscationEnabled(obfuscationEnabled)
+	unitName := variant.SystemdUnitName(interfaceName)
+
+	logger.Info("Setting autostart=%v for interface %s (variant=%s, unit=%s)", autostart, interfaceName, variant, unitName)
 
 	var cmd *exec.Cmd
 	var action string
 
+	// Defensive: when toggling on, also disable the OTHER variant's
+	// unit if it happens to be enabled (e.g. operator just switched
+	// obfuscation on). systemd has no problem disabling a non-enabled
+	// unit, so this is a cheap idempotency guarantee.
 	if autostart {
-		// Enable systemd service
+		for _, v := range AllVariants() {
+			if v == variant {
+				continue
+			}
+			otherUnit := v.SystemdUnitName(interfaceName)
+			// #nosec G204 -- unit name composed from validated interfaceName + constant template
+			_ = execCommand("systemctl", "disable", otherUnit).Run()
+		}
 		action = "enable"
 		// #nosec G204 -- interface name validated from database and sanitized
-		cmd = execCommand("systemctl", "enable", fmt.Sprintf("wg-quick@%s", interfaceName))
+		cmd = execCommand("systemctl", "enable", unitName)
 	} else {
-		// Disable systemd service
 		action = "disable"
 		// #nosec G204 -- interface name validated from database and sanitized
-		cmd = execCommand("systemctl", "disable", fmt.Sprintf("wg-quick@%s", interfaceName))
+		cmd = execCommand("systemctl", "disable", unitName)
 	}
 
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		logger.Error("Failed to %s wg-quick@%s: %v, output: %s", action, interfaceName, err, string(output))
+		logger.Error("Failed to %s %s: %v, output: %s", action, unitName, err, string(output))
 		return &CommandResult{
 			Success: false,
 			Error:   fmt.Sprintf("Failed to %s autostart: %s", action, string(output)),
@@ -64,11 +81,11 @@ func (w *WebSocketAgent) setInterfaceAutostartCommand(args map[string]interface{
 
 	// Verify the service state
 	// #nosec G204 -- interface name validated from database and sanitized
-	checkCmd := execCommand("systemctl", "is-enabled", fmt.Sprintf("wg-quick@%s", interfaceName))
+	checkCmd := execCommand("systemctl", "is-enabled", unitName)
 	checkOutput, _ := checkCmd.CombinedOutput()
 	isEnabled := strings.TrimSpace(string(checkOutput)) == "enabled"
 
-	logger.Info("Successfully %sd autostart for interface %s (verified: is_enabled=%v)", action, interfaceName, isEnabled)
+	logger.Info("Successfully %sd autostart for interface %s (variant=%s, verified: is_enabled=%v)", action, interfaceName, variant, isEnabled)
 
 	return &CommandResult{
 		Success: true,
@@ -141,29 +158,46 @@ func (w *WebSocketAgent) setOverlayAutostartCommand(args map[string]interface{})
 	}
 }
 
-// GetAutostartInterfaces returns all interfaces that should autostart on boot
-// This is called during agent startup to restore interface state
+// GetAutostartInterfaces returns all interfaces that should autostart on boot.
+// This is called during agent startup to restore interface state. Walks
+// both wg-quick@*.service AND awg-quick@*.service so AmneziaWG interfaces
+// are returned alongside vanilla WireGuard ones — the agent does not care
+// which variant a given interface uses, only its name.
 func (w *WebSocketAgent) GetAutostartInterfaces() ([]string, error) {
-	// List all wg-quick services
-	cmd := execCommand("systemctl", "list-unit-files", "wg-quick@*.service", "--state=enabled", "--no-legend")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, fmt.Errorf("failed to list enabled services: %w", err)
-	}
-
+	seen := make(map[string]struct{})
 	var interfaces []string
-	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
-	for _, line := range lines {
-		// Format: wg-quick@wg0.service enabled ...
-		if strings.HasPrefix(line, "wg-quick@") {
-			parts := strings.Fields(line)
-			if len(parts) >= 1 {
-				// Extract interface name from wg-quick@interface.service
-				serviceName := parts[0]
-				serviceName = strings.TrimPrefix(serviceName, "wg-quick@")
-				serviceName = strings.TrimSuffix(serviceName, ".service")
-				interfaces = append(interfaces, serviceName)
+
+	for _, v := range AllVariants() {
+		// #nosec G204 -- glob composed from constant SystemdUnitGlob()
+		cmd := execCommand("systemctl", "list-unit-files", v.SystemdUnitGlob(), "--state=enabled", "--no-legend")
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			// Per-variant failure is non-fatal — the OTHER variant might
+			// still be enumerable. Most common cause: awg-quick@ template
+			// not installed on this host (no AWG package).
+			logger.Debug("list-unit-files for %s: %v", v.SystemdUnitGlob(), err)
+			continue
+		}
+
+		prefix := strings.TrimSuffix(v.SystemdUnitGlob(), "*.service") // "wg-quick@" or "awg-quick@"
+		lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+		for _, line := range lines {
+			if !strings.HasPrefix(line, prefix) {
+				continue
 			}
+			parts := strings.Fields(line)
+			if len(parts) < 1 {
+				continue
+			}
+			name := strings.TrimPrefix(parts[0], prefix)
+			name = strings.TrimSuffix(name, ".service")
+			if _, dup := seen[name]; dup {
+				// Same iface enabled under both variants — pathological
+				// state, but tolerate by taking the first.
+				continue
+			}
+			seen[name] = struct{}{}
+			interfaces = append(interfaces, name)
 		}
 	}
 
