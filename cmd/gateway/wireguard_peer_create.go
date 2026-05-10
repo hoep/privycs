@@ -167,17 +167,36 @@ func (g *Gateway) handleCreateWireGuardPeer(w http.ResponseWriter, r *http.Reque
 		allowedIPsStr += ip
 	}
 
+	// Per-peer AWG override (Jc/Jmin/Jmax). serializeObfuscationOverrides
+	// returns nil when the request omits / clears the override; the DB
+	// then stores SQL NULL meaning "peer inherits the parent interface
+	// obfuscation_config unchanged". Custom UnmarshalJSON has already
+	// rejected any non-Jc/Jmin/Jmax field on the request side.
+	obfOverridesJSON, awgErr := serializeObfuscationOverrides(req.ObfuscationOverrides)
+	if awgErr != nil {
+		respondWithError(w, http.StatusBadRequest, fmt.Sprintf(`{"success":false,"error":%q}`, awgErr.Error()), nil)
+		return
+	}
+	var obfOverridesArg interface{}
+	if obfOverridesJSON != nil {
+		obfOverridesArg = obfOverridesJSON
+	} else {
+		obfOverridesArg = nil
+	}
+
 	err = db.QueryRowContext(ctx, `
 		INSERT INTO wireguard_peers (
 			interface_id, public_key, peer_name, preshared_key_encrypted,
 			allowed_ips, persistent_keepalive, peer_type,
 			private_key_encrypted, encryption_method,
+			obfuscation_overrides,
 			created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, NOW(), NOW())
 		RETURNING id
 	`, interfaceID, publicKey, req.PeerName, presharedKeyEncrypted,
 		allowedIPsStr, req.PersistentKeepalive, req.PeerType,
-		privateKeyEncrypted, "aes-256-gcm").Scan(&peerID)
+		privateKeyEncrypted, "aes-256-gcm",
+		obfOverridesArg).Scan(&peerID)
 
 	if err != nil {
 		logger.Error("Failed to insert peer into database: %v", err)

@@ -25,6 +25,12 @@ type WireGuardInterface struct {
 	Status        string    `json:"status"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
+
+	// AmneziaWG fields. ObfuscationConfigJSON is the JSONB-encoded blob
+	// from serializeObfuscationConfig(); when ObfuscationEnabled=false
+	// it is nil and the DB column stores SQL NULL.
+	ObfuscationEnabled    bool   `json:"obfuscation_enabled,omitempty"`
+	ObfuscationConfigJSON []byte `json:"-"`
 }
 
 // WireGuardPeer represents a WireGuard peer configuration
@@ -39,6 +45,11 @@ type WireGuardPeer struct {
 	PersistentKeepalive int    `json:"persistent_keepalive"`
 	PeerType            string `json:"peer_type"`
 	IsConnected         bool   `json:"is_connected"`
+
+	// Per-peer AWG override (Jc/Jmin/Jmax only). Nil/empty when the
+	// peer inherits its parent interface's obfuscation config unchanged
+	// — DB stores SQL NULL in that case via serializeObfuscationOverrides.
+	ObfuscationOverridesJSON []byte `json:"-"`
 	// LastByteDeltaAt is updated by a DB trigger when rx_bytes or tx_bytes
 	// grow. UI uses it to render activity-state (active/idle/stale/
 	// disconnected). See migrations/131_idle_connection_tracking.sql for
@@ -52,13 +63,27 @@ type WireGuardPeer struct {
 // UpsertWireGuardInterface creates or updates a WireGuard interface
 // Uses ON CONFLICT to prevent duplicates based on (agent_id, interface_name)
 func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (*WireGuardInterface, error) {
+	// AmneziaWG fields are passed through as-is. ObfuscationConfigJSON is
+	// either a JSONB-encoded payload (from serializeObfuscationConfig) or
+	// nil — both round-trip cleanly through pq's []byte handling. Old
+	// callers that don't know about AWG simply leave both fields zero
+	// and the upserted row gets NULL/false (== pre-AWG behaviour).
+	var obfConfigArg interface{}
+	if iface.ObfuscationConfigJSON != nil {
+		obfConfigArg = iface.ObfuscationConfigJSON
+	} else {
+		obfConfigArg = nil
+	}
+
 	query := `
 		INSERT INTO wireguard_interfaces (
 			agent_id, interface_name, interface_type, interface_role, interface_mode,
 			listen_port, address, private_key_encrypted, public_key, dns, status,
+			obfuscation_enabled, obfuscation_config,
 			created_at, updated_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+			$12, $13::jsonb,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		)
 		ON CONFLICT (agent_id, interface_name)
@@ -73,6 +98,8 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 			public_key = EXCLUDED.public_key,
 			dns = EXCLUDED.dns,
 			status = EXCLUDED.status,
+			obfuscation_enabled = EXCLUDED.obfuscation_enabled,
+			obfuscation_config = EXCLUDED.obfuscation_config,
 			updated_at = CURRENT_TIMESTAMP
 		RETURNING id, interface_name, COALESCE(interface_type, ''), COALESCE(interface_role, ''), COALESCE(interface_mode, ''), status, created_at, updated_at`
 
@@ -90,6 +117,8 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 		iface.PublicKey,
 		iface.DNSServers,
 		iface.Status,
+		iface.ObfuscationEnabled,
+		obfConfigArg,
 	).Scan(&result.ID, &result.InterfaceName, &result.InterfaceType, &result.InterfaceRole, &result.InterfaceMode, &result.Status, &result.CreatedAt, &result.UpdatedAt)
 
 	if err != nil {
@@ -109,13 +138,22 @@ func (dm *DatabaseManager) UpsertWireGuardInterface(iface *WireGuardInterface) (
 // UpsertWireGuardPeer creates or updates a WireGuard peer
 // Uses ON CONFLICT to prevent duplicates based on (interface_id, public_key)
 func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardPeer, error) {
+	// AWG per-peer override JSONB. Nil → DB stores SQL NULL (peer
+	// inherits its parent interface's obfuscation config unchanged).
+	var obfOverridesArg interface{}
+	if peer.ObfuscationOverridesJSON != nil {
+		obfOverridesArg = peer.ObfuscationOverridesJSON
+	} else {
+		obfOverridesArg = nil
+	}
+
 	query := `
 		INSERT INTO wireguard_peers (
 			interface_id, public_key, peer_name, preshared_key,
 			endpoint, allowed_ips, persistent_keepalive, peer_type,
-			is_connected, created_at, updated_at
+			is_connected, obfuscation_overrides, created_at, updated_at
 		) VALUES (
-			$1, $2, $3, $4, $5, $6, $7, $8, $9,
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		)
 		ON CONFLICT (interface_id, public_key)
@@ -127,6 +165,7 @@ func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardP
 			persistent_keepalive = EXCLUDED.persistent_keepalive,
 			peer_type = EXCLUDED.peer_type,
 			is_connected = EXCLUDED.is_connected,
+			obfuscation_overrides = EXCLUDED.obfuscation_overrides,
 			updated_at = CURRENT_TIMESTAMP
 		RETURNING id, public_key, peer_name, is_connected, created_at, updated_at`
 
@@ -142,6 +181,7 @@ func (dm *DatabaseManager) UpsertWireGuardPeer(peer *WireGuardPeer) (*WireGuardP
 		peer.PersistentKeepalive,
 		peer.PeerType,
 		peer.IsConnected,
+		obfOverridesArg,
 	).Scan(&result.ID, &result.PublicKey, &result.PeerName, &result.IsConnected, &result.CreatedAt, &result.UpdatedAt)
 
 	if err != nil {

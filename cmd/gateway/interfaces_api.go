@@ -524,22 +524,35 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 	addressStr := strings.Join(req.Address, ",")
 	// Join all DNS servers with comma
 	dnsStr := strings.Join(req.DNS, ",")
+	// AmneziaWG persistence — serializeObfuscationConfig validates + JSON-
+	// encodes the request payload. A 400-class request fails the create
+	// even though the agent has already brought the interface up; this
+	// is a deliberate choice: we'd rather refuse to record a malformed
+	// AWG config than persist garbage that the next sync would re-push.
+	obfConfigJSON, awgErr := serializeObfuscationConfig(req.ObfuscationEnabled, req.ObfuscationConfig)
+	if awgErr != nil {
+		respondWithError(w, http.StatusBadRequest, awgErr.Error(), nil)
+		return
+	}
+
 	wgInterface := &WireGuardInterface{
-		AgentID:       req.AgentID,
-		InterfaceName: req.InterfaceName,
-		InterfaceType: interfaceType,
-		InterfaceRole: req.InterfaceRole,
-		InterfaceMode: req.InterfaceMode,
-		ListenPort:    req.ListenPort,
-		Address:       addressStr,
-		PublicKey:     req.PublicKey,
-		DNSServers:    dnsStr,
-		Status:        "active",
+		AgentID:               req.AgentID,
+		InterfaceName:         req.InterfaceName,
+		InterfaceType:         interfaceType,
+		InterfaceRole:         req.InterfaceRole,
+		InterfaceMode:         req.InterfaceMode,
+		ListenPort:            req.ListenPort,
+		Address:               addressStr,
+		PublicKey:             req.PublicKey,
+		DNSServers:            dnsStr,
+		Status:                "active",
+		ObfuscationEnabled:    req.ObfuscationEnabled,
+		ObfuscationConfigJSON: obfConfigJSON,
 	}
 	if _, err := g.dbManager.UpsertWireGuardInterface(wgInterface); err != nil {
 		logger.Warning("Failed to store interface in database: %v (agent creation succeeded, sync will retry)", err)
 	} else {
-		logger.Info("Interface %s stored in database with role=%s, mode=%s", req.InterfaceName, req.InterfaceRole, req.InterfaceMode)
+		logger.Info("Interface %s stored in database with role=%s, mode=%s, obfuscation=%v", req.InterfaceName, req.InterfaceRole, req.InterfaceMode, req.ObfuscationEnabled)
 		// Set autostart=true for all new interfaces
 		g.dbManager.GetDB().ExecContext(r.Context(), `UPDATE wireguard_interfaces SET autostart = true WHERE agent_id = $1 AND interface_name = $2`, req.AgentID, req.InterfaceName)
 	}
