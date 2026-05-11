@@ -963,7 +963,18 @@ watch(
         preUp: data.preUp || '',
         postUp: data.postUp || '',
         preDown: data.preDown || '',
-        postDown: data.postDown || ''
+        postDown: data.postDown || '',
+        // AmneziaWG obfuscation — the watch handler used to silently drop
+        // this field because the initial ref() default included it but the
+        // reset path did not, so opening the edit modal cleared the AWG
+        // pre-fill on every interaction. UnifiedInterfacesView's handleEdit
+        // passes the flag flat (obfuscation_enabled / obfuscation_config)
+        // straight from the API; reshape into the {enabled, config} envelope
+        // that ObfuscationSection's v-model expects.
+        obfuscation: data.obfuscation || {
+          obfuscation_enabled: data.obfuscation_enabled || false,
+          obfuscation_config: data.obfuscation_config || null,
+        },
       }
 
     }
@@ -1304,9 +1315,14 @@ const handleSubmit = () => {
     post_up: formData.value.postUp || '',
     pre_down: formData.value.preDown || '',
     post_down: formData.value.postDown || '',
-    // AmneziaWG (DPI bypass) — flat per gateway API contract.
-    obfuscation_enabled: formData.value.obfuscation.obfuscation_enabled,
-    obfuscation_config: formData.value.obfuscation.obfuscation_config,
+    // AmneziaWG (DPI bypass) — flat per gateway API contract. Defensive
+    // optional-chaining: formData.value.obfuscation should always be an
+    // object (initialised from props.initialData and managed by the
+    // ObfuscationSection's v-model), but race conditions during modal
+    // mount/unmount or watcher-driven resets have shown undefined here.
+    // Treat undefined as "obfuscation off" (safe default).
+    obfuscation_enabled: formData.value.obfuscation?.obfuscation_enabled || false,
+    obfuscation_config: formData.value.obfuscation?.obfuscation_config || null,
   }
 
   // Add overlay provider configuration if overlay_clients role

@@ -54,11 +54,32 @@ func (g *InterfaceConfigGenerator) validateInterfaceBasics(iface *entities.VPNIn
 	if err := entities.ValidateInterfaceMode(iface.Mode); err != nil {
 		return fmt.Errorf("invalid interface mode: %w", err)
 	}
-	// Peer validation (hasEndpoints) is handled by the API handler during Create.
-	// The config generator only builds the [Interface] block — peers are appended
-	// separately. Pass hasEndpoints=true to skip the peer-count check here.
-	if err := entities.ValidateRoleModeCombination(iface.Role, iface.Mode, iface.Config.ListenPort, true); err != nil {
-		return fmt.Errorf("invalid Role×Mode combination: %w", err)
+	// Peer validation (hasEndpoints) is the API handler's job during Create —
+	// it knows the actual peer list. The generator only builds the [Interface]
+	// block and never sees peers, so it cannot meaningfully validate the
+	// Role×Mode×endpoint triple.
+	//
+	// The previous version called ValidateRoleModeCombination with
+	// hasEndpoints=true "to skip the peer-count check", but that's wrong:
+	// mode=server explicitly fails when hasEndpoints=true (because servers
+	// must NOT have peer endpoints — peers connect to them). That made every
+	// server-mode interface unbuildable through this path.
+	//
+	// We still validate the ListenPort/Mode invariants directly here so
+	// nonsensical inputs don't reach config emission.
+	switch iface.Mode {
+	case entities.InterfaceModeServer:
+		if iface.Config.ListenPort == 0 {
+			return fmt.Errorf("invalid Role×Mode combination: server mode requires ListenPort")
+		}
+	case entities.InterfaceModeClient:
+		if iface.Config.ListenPort != 0 {
+			return fmt.Errorf("invalid Role×Mode combination: client mode should not have ListenPort set")
+		}
+	case entities.InterfaceModeHybrid:
+		if iface.Config.ListenPort == 0 {
+			return fmt.Errorf("invalid Role×Mode combination: hybrid mode requires ListenPort")
+		}
 	}
 	return nil
 }

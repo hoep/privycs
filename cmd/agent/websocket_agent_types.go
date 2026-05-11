@@ -11,17 +11,23 @@ import (
 
 // WebSocketAgent handles WebSocket connection to gateway
 type WebSocketAgent struct {
-	config                   *GatewayClientConfig
-	conn                     *websocket.Conn
-	authenticated            bool
-	encryptionKey            string    // Agent-specific encryption key (memory only)
-	authResponseCh           chan bool // Channel for authentication response (buffered, set during connect)
-	reconnectCh              chan bool
-	stopCh                   chan bool
-	metricsCh                chan interface{}
-	statusCh                 chan interface{}
-	prioritySendCh           chan []byte // High-priority: system metrics, latency, heartbeat, commands
-	bulkSendCh               chan []byte // Normal-priority: VPN metrics, CrowdSec sync, shield
+	config         *GatewayClientConfig
+	conn           *websocket.Conn
+	authenticated  bool
+	encryptionKey  string    // Agent-specific encryption key (memory only)
+	authResponseCh chan bool // Channel for authentication response (buffered, set during connect)
+	reconnectCh    chan bool
+	stopCh         chan bool
+	metricsCh      chan interface{}
+	statusCh       chan interface{}
+	prioritySendCh chan []byte // High-priority: system metrics, latency, heartbeat, commands
+	bulkSendCh     chan []byte // Normal-priority: VPN metrics, CrowdSec sync, shield
+	// inboundQueue decouples WS reading from handler dispatch. Without it,
+	// heavy synchronous handlers (system_config, routing_sync, overlay_config_*)
+	// could pin the read loop for seconds — pongs and other frames piled up
+	// in the TCP recv buffer, gorilla's PongHandler never fired, and our
+	// app-level liveness check tripped a needless reconnect every ~60s.
+	inboundQueue             chan GatewayMessage
 	mutex                    sync.RWMutex
 	writeMutex               sync.Mutex
 	connectMutex             sync.Mutex                // Prevents concurrent reconnection attempts

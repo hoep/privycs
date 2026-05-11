@@ -45,6 +45,34 @@ func (g *Gateway) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 
 // handleAgentConnection manages the lifecycle of an agent connection
 func (g *Gateway) handleAgentConnection(agent *AgentConnection) {
+	// Explicit ping handler that responds with a pong AND serializes the write
+	// through the same writeMutex used by SendMessage.
+	//
+	// gorilla/websocket's default handler calls WriteControl directly, which
+	// the docs claim is concurrent-safe with regular writes. In practice we
+	// saw zero pongs reaching the agent — possibly because the default writer
+	// got starved when SendMessage hot-paths ran on a different goroutine, or
+	// because the auto-pong's 10s write deadline expired silently. Either
+	// way, taking explicit control here makes the behaviour debuggable and
+	// guarantees the pong gets the same write-mutex treatment as any other
+	// outbound frame.
+	agent.Conn.SetPingHandler(func(appData string) error {
+		logger.Info("[WS] Ping received from agent %s", agent.ID)
+		agent.writeMutex.Lock()
+		err := agent.Conn.WriteControl(
+			websocket.PongMessage,
+			[]byte(appData),
+			time.Now().Add(10*time.Second),
+		)
+		agent.writeMutex.Unlock()
+		if err != nil {
+			logger.Warning("Failed to send pong to agent %s: %v", agent.ID, err)
+		} else {
+			logger.Info("[WS] Pong sent to agent %s", agent.ID)
+		}
+		return nil
+	})
+
 	// Start command sender goroutine
 	go g.sendCommandsToAgent(agent)
 

@@ -131,6 +131,14 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 			respondWithError(w, http.StatusBadRequest, awgErr.Error(), nil)
 			return
 		}
+		// pq turns a nil []byte into an empty string when bound, and ""
+		// is not valid JSON — the cast `$11::jsonb` then explodes with
+		// `pq: invalid input syntax for type json`. Wrap in interface{}
+		// so a true SQL NULL goes on the wire when serialize returned nil.
+		var obfuscationConfigParam interface{}
+		if obfuscationConfigJSON != nil {
+			obfuscationConfigParam = obfuscationConfigJSON
+		}
 
 		updateQuery := `
 			UPDATE wireguard_interfaces SET
@@ -151,7 +159,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 			req.OverlayRoutingPolicy, overlayProviderID,
 			req.InterfaceType, req.InterfaceRole, req.InterfaceMode,
 			addressStr, dnsStr,
-			req.ObfuscationEnabled, obfuscationConfigJSON,
+			req.ObfuscationEnabled, obfuscationConfigParam,
 			interfaceID,
 		)
 		if dbErr != nil {
@@ -267,6 +275,11 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		respondWithError(w, http.StatusBadRequest, awgErr.Error(), nil)
 		return
 	}
+	// Same nil-vs-empty-string trap as the db-only branch (see above).
+	var obfuscationConfigParam interface{}
+	if obfuscationConfigJSON != nil {
+		obfuscationConfigParam = obfuscationConfigJSON
+	}
 
 	updateQuery := `
 		UPDATE wireguard_interfaces SET
@@ -314,7 +327,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 		overlayProviderID,        // $18
 		"",                       // $19 country_code (not in UI yet)
 		req.ObfuscationEnabled,   // $20
-		obfuscationConfigJSON,    // $21
+		obfuscationConfigParam,   // $21
 	)
 	if dbErr != nil {
 		logger.Warning("Failed to update interface in database: %v (agent update succeeded)", dbErr)

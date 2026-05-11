@@ -357,8 +357,9 @@ func (h *SiteToSiteWizardHandler) deployInterface(ctx context.Context, agent *Ag
 		Data: map[string]interface{}{
 			"command": "update_wireguard_config",
 			"arguments": map[string]interface{}{
-				"interface": req.InterfaceName,
-				"config":    configContent,
+				"interface":           req.InterfaceName,
+				"config":              configContent,
+				"obfuscation_enabled": req.ObfuscationEnabled,
 			},
 		},
 		RequestID: fmt.Sprintf("deploy-iface-%s-%d", req.InterfaceName, time.Now().UnixNano()),

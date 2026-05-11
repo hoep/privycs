@@ -478,6 +478,10 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 				"arguments": map[string]interface{}{
 					"interface": req.InterfaceName,
 					"config":    configContent,
+					// AmneziaWG: tells the agent which variant to apply.
+					// True → /etc/amnezia/amneziawg/<name>.conf + awg-quick@.
+					// False → /etc/wireguard/<name>.conf + wg-quick@.
+					"obfuscation_enabled": req.ObfuscationEnabled,
 				},
 			},
 			RequestID: fmt.Sprintf("create-interface-%s-%d", req.InterfaceName, time.Now().Unix()),

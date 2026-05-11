@@ -93,16 +93,35 @@ func (w *WebSocketAgent) connect() error {
 		logger.Warning("Failed to set initial read deadline: %v", err)
 	}
 
-	// PongHandler resets the read deadline when we receive a pong from gateway
+	// PongHandler resets the read deadline AND the application-level liveness
+	// timestamp when we receive a pong from gateway.
+	//
+	// Without updating lastMessageAt here, an idle gateway (sending only pong
+	// frames in response to our pings, no JSON data) caused the connection
+	// manager's >45s liveness check to force a reconnect every ~60s. The pong
+	// IS proof the gateway is alive, so it counts as a "message received" for
+	// the purpose of the liveness check.
 	conn.SetPongHandler(func(appData string) error {
+		logger.Info("[WS] Pong received from gateway")
 		if err := conn.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
 			logger.Warning("Failed to reset read deadline on pong: %v", err)
 		}
+		w.lastMessageMutex.Lock()
+		w.lastMessageAt = time.Now()
+		w.lastMessageMutex.Unlock()
 		return nil
 	})
 
 	// Start ping sender to detect dead connections
 	go w.pingSender(pingInterval)
+
+	// Initialise the inbound dispatch queue + worker for this connection.
+	// Sized at 256 messages — large enough to buffer a config-sync burst but
+	// small enough to surface backpressure quickly via the inline fallback log.
+	// We replace it on every connect so stale messages from a dead connection
+	// can't leak across reconnects.
+	w.inboundQueue = make(chan GatewayMessage, 256)
+	go w.inboundDispatchWorker()
 
 	// CRITICAL: Drain any stale auth response from previous connection attempt
 	// This prevents reading an old auth result when reconnecting
@@ -244,190 +263,238 @@ func (w *WebSocketAgent) messageHandler() {
 
 		logger.Debug("messageHandler received message type: %s", msg.Type)
 
-		// Process message based on type
-		switch msg.Type {
-		case "auth":
-			w.handleAuth(msg)
-		case "command":
-			logger.Info("messageHandler: Received COMMAND message, forwarding to handleCommand")
-			go w.handleCommand(msg)
-		case "heartbeat":
-			w.handleHeartbeat(msg)
-		case "config":
-			w.handleConfig(msg)
-		case "system_config":
-			w.handleSystemConfig(msg)
-		case "overlay_config_update":
-			w.handleOverlayConfigUpdate(msg)
-		case "encryption_key":
-			w.handleEncryptionKey(msg)
-		case "config_update":
-			w.handleConfigUpdate(msg)
-		case "config_updated":
-			w.handleConfigUpdated(msg)
-		case "config_applied":
-			w.handleConfigApplied(msg)
-		case "get_active_firewall_rules":
-			w.handleGetActiveFirewallRules(msg)
-		case "remove_firewall_rule":
-			w.handleRemoveFirewallRule(msg)
-		case "crowdsec_service_control":
-			w.handleCrowdSecServiceControl(msg)
-		case "crowdsec_settings_update":
-			w.handleCrowdSecSettingsUpdate(msg.Data)
-		case "suricata_install":
-			w.handleSuricataInstall(msg)
-		case "suricata_start", "suricata_stop", "suricata_restart":
-			w.handleSuricataServiceControl(msg)
-		case "suricata_get_status":
-			w.handleSuricataGetStatus(msg)
-		case "suricata_get_alerts":
-			w.handleSuricataGetAlerts(msg)
-		case "suricata_reload_rules":
-			w.handleSuricataReloadRules(msg)
-		case "suricata_config_update":
-			w.handleSuricataConfigUpdate(msg)
-		case "suricata_update_home_net":
-			w.handleSuricataUpdateHomeNet(msg)
-		case "routing_sync":
-			w.handleRoutingSync(msg)
-		case "log_config_update":
-			w.handleLogConfigUpdate(msg)
-		// DNS Configuration Management (CoreDNS)
-		case "dns_config_sync":
-			w.handleDNSConfigSyncMessage(msg)
-		case "dns_test":
-			w.handleDNSTest(msg)
-		// Log Rotation Configuration Management (CrowdSec/Suricata)
-		case "log_rotation_config_sync":
-			w.handleLogRotationConfigSyncMessage(msg)
-		case "autostart_overlay_peers_response":
-			w.handleAutostartOverlayPeersResponse(msg)
-		// OpenVPN Interface Management Commands
-		case "openvpn_create_interface":
-			w.handleOpenvpnCreateInterface(msg)
-		case "openvpn_update_interface":
-			w.handleOpenvpnUpdateInterface(msg)
-		case "openvpn_delete_interface":
-			w.handleOpenvpnDeleteInterface(msg)
-		case "openvpn_start":
-			w.handleOpenvpnStart(msg)
-		case "openvpn_stop":
-			w.handleOpenvpnStop(msg)
-		case "openvpn_restart":
-			w.handleOpenvpnRestart(msg)
-		case "openvpn_reload":
-			w.handleOpenvpnReload(msg)
-		case "openvpn_status":
-			w.handleOpenvpnStatus(msg)
-		case "openvpn_set_autostart":
-			w.handleOpenvpnSetAutostart(msg)
-		// OpenVPN Client Management Commands
-		case "openvpn_create_client":
-			w.handleOpenvpnClientCommand(msg, "openvpn_create_client")
-		case "openvpn_delete_client":
-			w.handleOpenvpnClientCommand(msg, "openvpn_delete_client")
-		case "openvpn_disconnect_client":
-			w.handleOpenvpnClientCommand(msg, "openvpn_disconnect_client")
-		case "openvpn_revoke_cert", "openvpn_revoke_client":
-			w.handleOpenvpnClientCommand(msg, "openvpn_revoke_client")
-		case "openvpn_regenerate_cert":
-			w.handleOpenvpnClientCommand(msg, "openvpn_regenerate_cert")
-		case "openvpn_update_crl":
-			w.handleOpenvpnClientCommand(msg, "openvpn_update_crl")
-		// OpenVPN PKI Commands
-		case "openvpn_create_ca":
-			w.handleOpenvpnClientCommand(msg, "openvpn_create_ca")
-		case "openvpn_generate_dh":
-			w.handleOpenvpnClientCommand(msg, "openvpn_generate_dh")
-		case "openvpn_generate_tls_auth":
-			w.handleOpenvpnClientCommand(msg, "openvpn_generate_tls_auth")
-		// IPSec/IKEv2 Interface Management Commands
-		case "ipsec_create_interface":
-			w.handleIPSecCommand(msg, "ipsec_create_interface")
-		case "ipsec_update_interface":
-			w.handleIPSecCommand(msg, "ipsec_update_interface")
-		case "ipsec_delete_interface":
-			w.handleIPSecCommand(msg, "ipsec_delete_interface")
-		case "ipsec_start_interface", "ipsec_start":
-			w.handleIPSecCommand(msg, "ipsec_start_interface")
-		case "ipsec_stop_interface", "ipsec_stop":
-			w.handleIPSecCommand(msg, "ipsec_stop_interface")
-		case "ipsec_restart_interface", "ipsec_restart":
-			w.handleIPSecCommand(msg, "ipsec_restart_interface")
-		case "ipsec_get_status", "ipsec_status":
-			w.handleIPSecCommand(msg, "ipsec_get_status")
-		case "ipsec_get_stats", "ipsec_stats":
-			w.handleIPSecCommand(msg, "ipsec_get_stats")
-		case "ipsec_list_sas":
-			w.handleIPSecCommand(msg, "ipsec_list_sas")
-		case "ipsec_list_conns":
-			w.handleIPSecCommand(msg, "ipsec_list_conns")
-		// IPSec Certificate and Key Management Commands
-		case "ipsec_load_cert":
-			w.handleIPSecCommand(msg, "ipsec_load_cert")
-		case "ipsec_load_key":
-			w.handleIPSecCommand(msg, "ipsec_load_key")
-		case "ipsec_load_shared":
-			w.handleIPSecCommand(msg, "ipsec_load_shared")
-		// IPSec Child SA Management Commands
-		case "ipsec_add_connection":
-			w.handleIPSecCommand(msg, "ipsec_add_connection")
-		case "ipsec_remove_connection":
-			w.handleIPSecCommand(msg, "ipsec_remove_connection")
-		case "ipsec_initiate":
-			w.handleIPSecCommand(msg, "ipsec_initiate")
-		case "ipsec_terminate":
-			w.handleIPSecCommand(msg, "ipsec_terminate")
-		case "domain_routing_sync":
-			w.handleDomainRoutingSync(msg)
-		case "domain_routing_test":
-			w.handleDomainRoutingTest(msg)
-		case "network_access_sync":
-			w.handleNetworkAccessSync(msg)
-		// Service Discovery Messages (split-DNS and health checks)
-		case "service_dns_sync":
-			w.handleServiceDNSSync(msg)
-		case "service_health_check":
-			w.handleServiceHealthCheck(msg)
-		case "killswitch.enable":
-			w.handleKillSwitchEnable(msg.Data)
-		case "killswitch.disable":
-			w.handleKillSwitchDisable(msg.Data)
-		case "killswitch.update":
-			w.handleKillSwitchUpdate(msg.Data)
-		// Agent Config Backup/Restore Commands
-		case "agent_backup.create":
-			go w.handleAgentBackupCreate(msg.Data)
-		case "agent_backup.list":
-			go w.handleAgentBackupList(msg.Data)
-		case "agent_backup.download":
-			go w.handleAgentBackupDownload(msg.Data)
-		case "agent_backup.restore":
-			go w.handleAgentBackupRestore(msg.Data)
-		case "agent_backup.delete":
-			go w.handleAgentBackupDelete(msg.Data)
-		// Agent Binary Self-Update (gateway pushes new binary)
-		case "agent_binary_update":
-			go w.handleAgentBinaryUpdate(msg)
-		// TCP Tunnel for NAT Traversal (WireGuard UDP-over-TCP)
-		case "tcp_tunnel_config_sync":
-			w.handleTCPTunnelConfigSync(msg)
-		case "tcp_tunnels_sync":
-			w.handleTCPTunnelsSync(msg)
-		// Device Posture and Traffic Flow
-		case "posture_sync":
-			go w.handlePostureSync(msg)
-		case "posture_config":
-			go w.handlePostureConfig(msg)
-		case "posture_enforcement":
-			go w.handlePostureEnforcement(msg)
-		case "traffic_flow_config":
-			go w.handleTrafficFlowConfig(msg)
-		case "mtu_discovery_start":
-			go w.handleMTUDiscovery(msg.Data)
-		default:
-			logger.Debug("Unknown message type from gateway: %s", msg.Type)
+		// Hand off to the dispatch worker via the inbound queue so the read
+		// loop never blocks on a slow handler. If the queue is full we fall
+		// back to dispatching inline rather than dropping the message — that
+		// will throttle the read loop but never lose data.
+		if w.inboundQueue != nil {
+			select {
+			case w.inboundQueue <- msg:
+				continue
+			default:
+				logger.Warning("messageHandler: inbound queue full (cap=%d), dispatching inline; gateway may be overwhelming this agent", cap(w.inboundQueue))
+			}
+		}
+
+		w.dispatchInboundMessage(msg)
+	}
+}
+
+// dispatchInboundMessage routes a single inbound message to its handler.
+// Called either from the worker goroutine (normal path) or inline from
+// messageHandler as a fallback when the queue is full.
+func (w *WebSocketAgent) dispatchInboundMessage(msg GatewayMessage) {
+	switch msg.Type {
+	case "auth":
+		w.handleAuth(msg)
+	case "command":
+		logger.Info("messageHandler: Received COMMAND message, forwarding to handleCommand")
+		go w.handleCommand(msg)
+	case "heartbeat":
+		w.handleHeartbeat(msg)
+	case "config":
+		w.handleConfig(msg)
+	case "system_config":
+		w.handleSystemConfig(msg)
+	case "overlay_config_update":
+		w.handleOverlayConfigUpdate(msg)
+	case "encryption_key":
+		w.handleEncryptionKey(msg)
+	case "config_update":
+		w.handleConfigUpdate(msg)
+	case "config_updated":
+		w.handleConfigUpdated(msg)
+	case "config_applied":
+		w.handleConfigApplied(msg)
+	case "get_active_firewall_rules":
+		w.handleGetActiveFirewallRules(msg)
+	case "remove_firewall_rule":
+		w.handleRemoveFirewallRule(msg)
+	case "crowdsec_service_control":
+		w.handleCrowdSecServiceControl(msg)
+	case "crowdsec_settings_update":
+		w.handleCrowdSecSettingsUpdate(msg.Data)
+	case "suricata_install":
+		w.handleSuricataInstall(msg)
+	case "suricata_start", "suricata_stop", "suricata_restart":
+		w.handleSuricataServiceControl(msg)
+	case "suricata_get_status":
+		w.handleSuricataGetStatus(msg)
+	case "suricata_get_alerts":
+		w.handleSuricataGetAlerts(msg)
+	case "suricata_reload_rules":
+		w.handleSuricataReloadRules(msg)
+	case "suricata_config_update":
+		w.handleSuricataConfigUpdate(msg)
+	case "suricata_update_home_net":
+		w.handleSuricataUpdateHomeNet(msg)
+	case "routing_sync":
+		w.handleRoutingSync(msg)
+	case "log_config_update":
+		w.handleLogConfigUpdate(msg)
+	// DNS Configuration Management (CoreDNS)
+	case "dns_config_sync":
+		w.handleDNSConfigSyncMessage(msg)
+	case "dns_test":
+		w.handleDNSTest(msg)
+	// Log Rotation Configuration Management (CrowdSec/Suricata)
+	case "log_rotation_config_sync":
+		w.handleLogRotationConfigSyncMessage(msg)
+	case "autostart_overlay_peers_response":
+		w.handleAutostartOverlayPeersResponse(msg)
+	// OpenVPN Interface Management Commands
+	case "openvpn_create_interface":
+		w.handleOpenvpnCreateInterface(msg)
+	case "openvpn_update_interface":
+		w.handleOpenvpnUpdateInterface(msg)
+	case "openvpn_delete_interface":
+		w.handleOpenvpnDeleteInterface(msg)
+	case "openvpn_start":
+		w.handleOpenvpnStart(msg)
+	case "openvpn_stop":
+		w.handleOpenvpnStop(msg)
+	case "openvpn_restart":
+		w.handleOpenvpnRestart(msg)
+	case "openvpn_reload":
+		w.handleOpenvpnReload(msg)
+	case "openvpn_status":
+		w.handleOpenvpnStatus(msg)
+	case "openvpn_set_autostart":
+		w.handleOpenvpnSetAutostart(msg)
+	// OpenVPN Client Management Commands
+	case "openvpn_create_client":
+		w.handleOpenvpnClientCommand(msg, "openvpn_create_client")
+	case "openvpn_delete_client":
+		w.handleOpenvpnClientCommand(msg, "openvpn_delete_client")
+	case "openvpn_disconnect_client":
+		w.handleOpenvpnClientCommand(msg, "openvpn_disconnect_client")
+	case "openvpn_revoke_cert", "openvpn_revoke_client":
+		w.handleOpenvpnClientCommand(msg, "openvpn_revoke_client")
+	case "openvpn_regenerate_cert":
+		w.handleOpenvpnClientCommand(msg, "openvpn_regenerate_cert")
+	case "openvpn_update_crl":
+		w.handleOpenvpnClientCommand(msg, "openvpn_update_crl")
+	// OpenVPN PKI Commands
+	case "openvpn_create_ca":
+		w.handleOpenvpnClientCommand(msg, "openvpn_create_ca")
+	case "openvpn_generate_dh":
+		w.handleOpenvpnClientCommand(msg, "openvpn_generate_dh")
+	case "openvpn_generate_tls_auth":
+		w.handleOpenvpnClientCommand(msg, "openvpn_generate_tls_auth")
+	// IPSec/IKEv2 Interface Management Commands
+	case "ipsec_create_interface":
+		w.handleIPSecCommand(msg, "ipsec_create_interface")
+	case "ipsec_update_interface":
+		w.handleIPSecCommand(msg, "ipsec_update_interface")
+	case "ipsec_delete_interface":
+		w.handleIPSecCommand(msg, "ipsec_delete_interface")
+	case "ipsec_start_interface", "ipsec_start":
+		w.handleIPSecCommand(msg, "ipsec_start_interface")
+	case "ipsec_stop_interface", "ipsec_stop":
+		w.handleIPSecCommand(msg, "ipsec_stop_interface")
+	case "ipsec_restart_interface", "ipsec_restart":
+		w.handleIPSecCommand(msg, "ipsec_restart_interface")
+	case "ipsec_get_status", "ipsec_status":
+		w.handleIPSecCommand(msg, "ipsec_get_status")
+	case "ipsec_get_stats", "ipsec_stats":
+		w.handleIPSecCommand(msg, "ipsec_get_stats")
+	case "ipsec_list_sas":
+		w.handleIPSecCommand(msg, "ipsec_list_sas")
+	case "ipsec_list_conns":
+		w.handleIPSecCommand(msg, "ipsec_list_conns")
+	// IPSec Certificate and Key Management Commands
+	case "ipsec_load_cert":
+		w.handleIPSecCommand(msg, "ipsec_load_cert")
+	case "ipsec_load_key":
+		w.handleIPSecCommand(msg, "ipsec_load_key")
+	case "ipsec_load_shared":
+		w.handleIPSecCommand(msg, "ipsec_load_shared")
+	// IPSec Child SA Management Commands
+	case "ipsec_add_connection":
+		w.handleIPSecCommand(msg, "ipsec_add_connection")
+	case "ipsec_remove_connection":
+		w.handleIPSecCommand(msg, "ipsec_remove_connection")
+	case "ipsec_initiate":
+		w.handleIPSecCommand(msg, "ipsec_initiate")
+	case "ipsec_terminate":
+		w.handleIPSecCommand(msg, "ipsec_terminate")
+	case "domain_routing_sync":
+		w.handleDomainRoutingSync(msg)
+	case "domain_routing_test":
+		w.handleDomainRoutingTest(msg)
+	case "network_access_sync":
+		w.handleNetworkAccessSync(msg)
+	// Service Discovery Messages (split-DNS and health checks)
+	case "service_dns_sync":
+		w.handleServiceDNSSync(msg)
+	case "service_health_check":
+		w.handleServiceHealthCheck(msg)
+	case "killswitch.enable":
+		w.handleKillSwitchEnable(msg.Data)
+	case "killswitch.disable":
+		w.handleKillSwitchDisable(msg.Data)
+	case "killswitch.update":
+		w.handleKillSwitchUpdate(msg.Data)
+	// Agent Config Backup/Restore Commands
+	case "agent_backup.create":
+		go w.handleAgentBackupCreate(msg.Data)
+	case "agent_backup.list":
+		go w.handleAgentBackupList(msg.Data)
+	case "agent_backup.download":
+		go w.handleAgentBackupDownload(msg.Data)
+	case "agent_backup.restore":
+		go w.handleAgentBackupRestore(msg.Data)
+	case "agent_backup.delete":
+		go w.handleAgentBackupDelete(msg.Data)
+	// Agent Binary Self-Update (gateway pushes new binary)
+	case "agent_binary_update":
+		go w.handleAgentBinaryUpdate(msg)
+	// TCP Tunnel for NAT Traversal (WireGuard UDP-over-TCP)
+	case "tcp_tunnel_config_sync":
+		w.handleTCPTunnelConfigSync(msg)
+	case "tcp_tunnels_sync":
+		w.handleTCPTunnelsSync(msg)
+	// Device Posture and Traffic Flow
+	case "posture_sync":
+		go w.handlePostureSync(msg)
+	case "posture_config":
+		go w.handlePostureConfig(msg)
+	case "posture_enforcement":
+		go w.handlePostureEnforcement(msg)
+	case "traffic_flow_config":
+		go w.handleTrafficFlowConfig(msg)
+	case "mtu_discovery_start":
+		go w.handleMTUDiscovery(msg.Data)
+	default:
+		logger.Debug("Unknown message type from gateway: %s", msg.Type)
+	}
+}
+
+// inboundDispatchWorker drains the inbound queue and routes each message to
+// its handler in its own goroutine. The fan-out is critical: dispatchInbound
+// Message contains many synchronous handlers (system_config, routing_sync,
+// overlay_config_update, etc.) that can run for seconds. A single sequential
+// worker would block on the first slow handler — the second observation of
+// that bug was the trigger for this fix: only 2 commands processed in 4+
+// minutes because a sync handler hung up the dispatch queue.
+//
+// Per-message goroutine is acceptable here because (a) the handler dispatch
+// rate is bounded by the WS read rate (gateway-throttled), (b) each handler
+// already serialises its own state internally where ordering matters, and
+// (c) Go's scheduler trivially handles thousands of short-lived goroutines.
+func (w *WebSocketAgent) inboundDispatchWorker() {
+	logger.Debug("inboundDispatchWorker started")
+	for {
+		select {
+		case msg, ok := <-w.inboundQueue:
+			if !ok {
+				logger.Debug("inboundDispatchWorker exiting — queue closed")
+				return
+			}
+			go w.dispatchInboundMessage(msg)
+		case <-w.stopCh:
+			logger.Debug("inboundDispatchWorker exiting — stop signal")
+			return
 		}
 	}
 }
@@ -627,14 +694,26 @@ func (w *WebSocketAgent) connectionManager() {
 					logger.Info("Periodic reconnection successful!")
 				}
 			} else {
-				// Application-level liveness check: if no message received for >45s,
-				// the connection is likely dead (e.g. nginx holding a stale proxy connection).
-				// Force-close it and directly attempt reconnect (don't wait for messageHandler).
+				// Application-level liveness check: if no message received for the
+				// configured threshold, the connection is likely dead (e.g. nginx
+				// holding a stale proxy connection). Force-close and reconnect.
+				//
+				// Threshold history:
+				//   v0.8.4.10 — bumped 45s → 180s after the WireGuard agent
+				//   hairpinning back through nginx revealed that pong frames are
+				//   silently dropped at some buffering layer (gateway WriteControl
+				//   succeeds, agent PongHandler is never called). The underlying
+				//   WS-level read deadline is auto-extended by gorilla on every
+				//   pong-frame read, so the wire IS healthy — but this app-level
+				//   counter (driven by JSON messages we explicitly log) was racing
+				//   ahead. 180s is generous enough to absorb typical Gateway-idle
+				//   periods while still detecting a truly dead peer in time for the
+				//   next user action to find a live connection.
 				w.lastMessageMutex.RLock()
 				lastMsg := w.lastMessageAt
 				w.lastMessageMutex.RUnlock()
 
-				if !lastMsg.IsZero() && time.Since(lastMsg) > 45*time.Second {
+				if !lastMsg.IsZero() && time.Since(lastMsg) > 180*time.Second {
 					logger.Warning("No message received for %v - connection presumed dead, forcing reconnect",
 						time.Since(lastMsg).Round(time.Second))
 					w.mutex.Lock()
@@ -683,6 +762,9 @@ func (w *WebSocketAgent) pingSender(interval time.Duration) {
 			w.writeMutex.Lock()
 			pingErr := conn.WriteControl(websocket.PingMessage, []byte{}, time.Now().Add(5*time.Second))
 			w.writeMutex.Unlock()
+			if pingErr == nil {
+				logger.Info("[WS] Ping sent to gateway")
+			}
 			if pingErr != nil {
 				logger.Warning("Ping write failed - forcing connection close for reconnect: %v", pingErr)
 				// CRITICAL: Force-close the connection so messageHandler exits and triggers reconnect.

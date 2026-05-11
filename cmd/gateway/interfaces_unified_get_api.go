@@ -43,6 +43,7 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 		InterfaceName              string      `json:"interface_name"`
 		InterfaceRole              string      `json:"interface_role,omitempty"`
 		InterfaceType              string      `json:"interface_type,omitempty"`
+		InterfaceMode              string      `json:"interface_mode,omitempty"`
 		AgentID                    string      `json:"agent_id,omitempty"`
 		ServerNetwork              string      `json:"server_network,omitempty"`
 		ServerNetworkIPv6          string      `json:"server_network_ipv6,omitempty"`
@@ -50,43 +51,122 @@ func (g *Gateway) HandleGetInterfaceByID(w http.ResponseWriter, r *http.Request)
 		OverlayProviderVPNType     string      `json:"overlay_provider_vpn_type,omitempty"`
 		OverlayRoutingPolicy       string      `json:"overlay_routing_policy,omitempty"`
 		Status                     string      `json:"status,omitempty"`
+		// WireGuard edit-mode fields. The edit modal in
+		// UnifiedInterfacesView calls this endpoint to pre-fill, so any
+		// field it needs must round-trip here.
+		ListenPort  interface{} `json:"listen_port,omitempty"`
+		Address     []string    `json:"address,omitempty"`
+		DNS         []string    `json:"dns,omitempty"`
+		MTU         interface{} `json:"mtu,omitempty"`
+		FWMark      interface{} `json:"fw_mark,omitempty"`
+		Table       string      `json:"table,omitempty"`
+		Description string      `json:"description,omitempty"`
+		Autostart   interface{} `json:"autostart,omitempty"`
+		PreUp       string      `json:"pre_up,omitempty"`
+		PostUp      string      `json:"post_up,omitempty"`
+		PreDown     string      `json:"pre_down,omitempty"`
+		PostDown    string      `json:"post_down,omitempty"`
+		// AmneziaWG obfuscation state — the edit modal's ObfuscationSection
+		// pre-fills toggle + values from these, and the variant-switch
+		// warning modal compares pre-edit vs post-edit on submit.
+		ObfuscationEnabled bool            `json:"obfuscation_enabled"`
+		ObfuscationConfig  json.RawMessage `json:"obfuscation_config,omitempty"`
 	}
 
 	// Probe wireguard first. WG has fewer columns than OpenVPN — no
 	// server_network / server_network_ipv6 / overlay_provider_vpn_type. Keep
-	// the query minimal to avoid "column does not exist" errors.
+	// the query minimal to avoid "column does not exist" errors. Pull all
+	// edit-mode fields here so the unified edit modal can pre-fill without
+	// having to call a second protocol-specific endpoint.
 	{
 		var iface unifiedIface
 		var (
-			role, ifaceType, opol, status sql.NullString
-			opid                          sql.NullInt64
+			role, ifaceType, ifaceMode, opol, status, address, dns sql.NullString
+			description, preUp, postUp, preDown, postDown          sql.NullString
+			opid, listenPort, mtu, fwMark                          sql.NullInt64
+			autostart, obfuscationEnabled                          sql.NullBool
+			obfuscationConfig                                      []byte
 		)
+		// Note: wireguard_interfaces has no "table" column. The frontend's
+		// table field is purely a UI concept (auto/off/main/custom number) —
+		// the agent emits Table=... in the generated conf based on other
+		// fields. Leave it as default "" on the API; the modal handles that.
 		err := db.QueryRowContext(ctx, `
 			SELECT id, interface_name,
 			       COALESCE(interface_role, ''), COALESCE(interface_type, ''),
+			       COALESCE(interface_mode, ''),
 			       agent_id,
 			       overlay_provider_interface_id,
 			       COALESCE(overlay_routing_policy, ''),
-			       COALESCE(status, '')
+			       COALESCE(status, ''),
+			       listen_port,
+			       COALESCE(address, ''), COALESCE(dns, ''),
+			       mtu, fw_mark,
+			       COALESCE(description, ''),
+			       autostart,
+			       COALESCE(pre_up, ''), COALESCE(post_up, ''),
+			       COALESCE(pre_down, ''), COALESCE(post_down, ''),
+			       COALESCE(obfuscation_enabled, false),
+			       obfuscation_config
 			FROM wireguard_interfaces WHERE id = $1
 		`, id).Scan(
 			&iface.ID, &iface.InterfaceName,
 			&role, &ifaceType,
+			&ifaceMode,
 			&iface.AgentID,
 			&opid,
 			&opol,
 			&status,
+			&listenPort,
+			&address, &dns,
+			&mtu, &fwMark,
+			&description,
+			&autostart,
+			&preUp, &postUp,
+			&preDown, &postDown,
+			&obfuscationEnabled,
+			&obfuscationConfig,
 		)
 		if err == nil {
 			iface.Protocol = "wireguard"
 			iface.InterfaceRole = role.String
 			iface.InterfaceType = ifaceType.String
+			iface.InterfaceMode = ifaceMode.String
 			if opid.Valid {
 				iface.OverlayProviderInterfaceID = opid.Int64
 			}
 			iface.OverlayProviderVPNType = "wireguard"
 			iface.OverlayRoutingPolicy = opol.String
 			iface.Status = status.String
+			if listenPort.Valid {
+				iface.ListenPort = listenPort.Int64
+			}
+			// address / dns are stored as comma-separated strings in the DB
+			// and exposed to the frontend as arrays.
+			if address.String != "" {
+				iface.Address = splitAndTrim(address.String)
+			}
+			if dns.String != "" {
+				iface.DNS = splitAndTrim(dns.String)
+			}
+			if mtu.Valid {
+				iface.MTU = mtu.Int64
+			}
+			if fwMark.Valid {
+				iface.FWMark = fwMark.Int64
+			}
+			iface.Description = description.String
+			if autostart.Valid {
+				iface.Autostart = autostart.Bool
+			}
+			iface.PreUp = preUp.String
+			iface.PostUp = postUp.String
+			iface.PreDown = preDown.String
+			iface.PostDown = postDown.String
+			iface.ObfuscationEnabled = obfuscationEnabled.Bool
+			if len(obfuscationConfig) > 0 {
+				iface.ObfuscationConfig = json.RawMessage(obfuscationConfig)
+			}
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(iface)
 			return

@@ -38,6 +38,7 @@ type UnifiedVPNInterface struct {
 	OverlayRoutingPolicy       *string   `json:"overlay_routing_policy,omitempty"`
 	CreatedAt                  time.Time `json:"created_at"`
 	UpdatedAt                  time.Time `json:"updated_at"`
+	ObfuscationEnabled         bool      `json:"obfuscation_enabled"`
 }
 
 // UnifiedVPNConnection represents any VPN connection (Peer or Client)

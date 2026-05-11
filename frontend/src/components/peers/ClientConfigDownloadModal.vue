@@ -169,7 +169,7 @@
                   class="mb-6 rounded-md border border-warning-300 bg-warning-50 px-4 py-3"
                 >
                   <div class="flex items-start gap-2">
-                    <ShieldExclamationIcon class="h-5 w-5 flex-shrink-0 text-warning-600" aria-hidden="true" />
+                    <AmneziaWGIcon size-class="h-5 w-5 flex-shrink-0" />
                     <div class="flex-1 text-sm text-warning-800">
                       <p class="font-medium">This config uses AmneziaWG obfuscation.</p>
                       <p class="mt-1 text-xs">
@@ -370,8 +370,8 @@ import {
   TrashIcon,
   DeviceTabletIcon,
   ExclamationTriangleIcon,
-  ShieldExclamationIcon
 } from '@heroicons/vue/24/outline'
+import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
 import QRCode from 'qrcode'
 import DOMPurify from 'dompurify'
 import { useToast } from '@/composables/useToast'

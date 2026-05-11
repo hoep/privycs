@@ -18,7 +18,7 @@
     <div class="flex items-start justify-between gap-4 rounded-lg border border-border bg-surface p-4">
       <div class="flex-1">
         <div class="flex items-center gap-2">
-          <ShieldExclamationIcon class="h-5 w-5 text-warning-600" aria-hidden="true" />
+          <AmneziaWGIcon size-class="h-5 w-5" />
           <span class="text-sm font-semibold text-text">DPI Bypass Mode (AmneziaWG)</span>
         </div>
         <p class="mt-1 text-xs text-text-secondary">
@@ -44,7 +44,7 @@
           aria-hidden="true"
           :class="[
             enabled ? 'translate-x-5' : 'translate-x-0',
-            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface shadow ring-0 transition duration-200 ease-in-out',
+            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
           ]"
         />
       </Switch>
@@ -136,10 +136,10 @@ import {
   DisclosurePanel,
 } from '@headlessui/vue'
 import {
-  ShieldExclamationIcon,
   SparklesIcon,
   ChevronUpIcon,
 } from '@heroicons/vue/24/outline'
+import AmneziaWGIcon from '@/components/ui/AmneziaWGIcon.vue'
 import { getRecommendedObfuscation } from '@/services/interfacesApi'
 
 // Tiny inline number-input — DRYs the per-field markup.
@@ -213,13 +213,37 @@ const cfg = reactive({
 })
 const loadingRecommended = ref(false)
 
+// Watch-emit loop guard.
+//
+// Prior implementation had a feedback loop: the prop→local watch (below)
+// mutated `cfg` via Object.assign, which fired the local→emit watch, which
+// pushed the same values back to the parent, which re-fired the prop
+// watch, etc. Generate Recommended in particular caused this loop because
+// Object.assign batches many field mutations in quick succession,
+// producing cascading watch invocations that the browser eventually gave
+// up on ("Cannot read properties of undefined" or full-tab crash).
+//
+// Two-layer break:
+//  (1) `syncingFromProps` flag — set true while the prop watcher mutates
+//      local state; the emit watch checks it and skips.
+//  (2) Equality short-circuit on the emit payload — even if the flag
+//      didn't catch every race, identical payloads never get emitted.
+let syncingFromProps = false
+let lastEmittedSig = ''
+
 // Sync incoming modelValue on prop change (e.g. when an edit-view loads
 // existing data after mount).
 watch(
   () => props.modelValue,
   (mv) => {
+    syncingFromProps = true
     enabled.value = mv?.obfuscation_enabled || false
     Object.assign(cfg, defaultCfg(), mv?.obfuscation_config || {})
+    // Release flag after the next micro-task so the chained watchers
+    // queued by the assignments above all see syncingFromProps=true.
+    Promise.resolve().then(() => {
+      syncingFromProps = false
+    })
   },
   { deep: true },
 )
@@ -229,10 +253,17 @@ watch(
 watch(
   [enabled, cfg],
   () => {
-    emit('update:modelValue', {
+    if (syncingFromProps) return
+    const payload = {
       obfuscation_enabled: enabled.value,
       obfuscation_config: enabled.value ? { ...cfg } : null,
-    })
+    }
+    // Equality short-circuit. JSON.stringify is cheap for this small
+    // object and avoids dependency on deep-equal libraries.
+    const sig = JSON.stringify(payload)
+    if (sig === lastEmittedSig) return
+    lastEmittedSig = sig
+    emit('update:modelValue', payload)
   },
   { deep: true },
 )

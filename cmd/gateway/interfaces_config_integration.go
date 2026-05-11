@@ -68,6 +68,11 @@ func (g *Gateway) generateConfigWithGenerator(ctx context.Context, req Interface
 
 	// Create VPNInterface entity from request
 	// Note: Keypair is already generated in HandleCreateInterface if not provided
+	//
+	// AmneziaWG obfuscation: pass the toggle + config through to the entity so
+	// the generator's writeInterfaceNetworkFields renders the Jc/Jmin/Jmax/S/H
+	// fields into the conf. Previously these fields were dropped here, leaving
+	// the conf as plain WireGuard regardless of obfuscation_enabled in DB.
 	vpnInterface := &entities.VPNInterface{
 		ID:        "", // Will be set by database
 		Name:      req.InterfaceName,
@@ -77,15 +82,17 @@ func (g *Gateway) generateConfigWithGenerator(ctx context.Context, req Interface
 		Status:    entities.InterfaceStatusDown,
 		NATConfig: natConfig,
 		Config: entities.InterfaceConfig{
-			PrivateKey: req.PrivateKey,
-			Address:    req.Address,
-			ListenPort: req.ListenPort,
-			DNS:        req.DNS,
-			MTU:        req.MTU,
-			PreUp:      preUp,
-			PostUp:     postUp,
-			PreDown:    preDown,
-			PostDown:   postDown,
+			PrivateKey:         req.PrivateKey,
+			Address:            req.Address,
+			ListenPort:         req.ListenPort,
+			DNS:                req.DNS,
+			MTU:                req.MTU,
+			PreUp:              preUp,
+			PostUp:             postUp,
+			PreDown:            preDown,
+			PostDown:           postDown,
+			ObfuscationEnabled: req.ObfuscationEnabled,
+			Obfuscation:        req.ObfuscationConfig,
 		},
 	}
 

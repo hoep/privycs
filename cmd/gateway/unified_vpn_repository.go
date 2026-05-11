@@ -32,13 +32,18 @@ func NewUnifiedVPNRepository(db *sql.DB) *UnifiedVPNRepository {
 
 // ListInterfaces returns a paginated list of all VPN interfaces.
 func (r *UnifiedVPNRepository) ListInterfaces(ctx context.Context, filter UnifiedInterfaceFilter) (*UnifiedInterfaceListResponse, error) {
-	// Build base query against unified view
+	// Build base query against unified view. obfuscation_enabled is wired
+	// straight through because the table/card UI needs it to swap the
+	// WireGuard logo + badge for the AmneziaWG variant — that decision can't
+	// be made client-side from protocol alone (AWG runs under protocol=
+	// "wireguard" in the same DB row).
 	baseQuery := `
 		SELECT protocol, id, agent_id, interface_name, interface_type,
 		       interface_role, interface_mode, listen_port, network_address,
 		       server_network, dns_servers, mtu, has_private_key, public_key,
 		       status, overlay_provider_interface_id, overlay_routing_policy,
-		       autostart, connection_count, connected_count, created_at, updated_at
+		       autostart, connection_count, connected_count, created_at, updated_at,
+		       obfuscation_enabled
 		FROM unified_vpn_interfaces
 		WHERE 1=1
 	`
@@ -114,6 +119,7 @@ func (r *UnifiedVPNRepository) ListInterfaces(ctx context.Context, filter Unifie
 			&iface.Status, &overlayProviderID, &overlayPolicy,
 			&iface.Autostart, &iface.ConnectionCount, &iface.ConnectedCount,
 			&iface.CreatedAt, &iface.UpdatedAt,
+			&iface.ObfuscationEnabled,
 		); err != nil {
 			return nil, fmt.Errorf("scan failed: %w", err)
 		}

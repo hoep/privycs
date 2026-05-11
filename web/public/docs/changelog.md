@@ -4,7 +4,103 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.9 (2026-05-11) -- Current Release
+## v0.8.4.15 (2026-05-11) -- Current Release
+
+### AmneziaWG end-to-end + WebSocket dispatch overhaul + UI surface cleanup
+
+This release closes the AmneziaWG implementation loop that the v0.8.4.x
+shipments only delivered partially, fixes a class of WebSocket
+backpressure / liveness bugs that surfaced once AWG create traffic
+exercised the slow-handler path, and reworks the unified-interfaces UI
+so AWG variants are visually distinct from vanilla WireGuard.
+
+#### AmneziaWG end-to-end (the previously-claimed-done parts)
+
+  * **Generator now renders AWG fields.** `interfaces_config_integration`
+    plumbs `ObfuscationEnabled` + `Obfuscation` from the request into
+    the `entities.VPNInterface` it hands to the config generator;
+    previous code dropped both, so the generated conf was always plain
+    WireGuard regardless of `obfuscation_enabled` in DB.
+  * **Agent receives the variant flag.** `interfaces_api.HandleCreateInterface`
+    and the site-to-site deploy path now include `obfuscation_enabled`
+    in the `update_wireguard_config` command args. Without it the agent
+    defaulted to wg-quick + `/etc/wireguard/`; the variant-aware apply
+    code path was present but never reached.
+  * **Validation no longer blocks every server-mode interface.**
+    `interface_config_generator.validateInterfaceBasics` previously
+    hard-coded `hasEndpoints=true` "to skip the peer-count check",
+    which actually triggers the check for server mode (which forbids
+    endpoints). Replaced with direct ListenPort / Mode invariants.
+  * **Update path persists obfuscation_config without aborting.** The
+    `obfuscation_config = $N::jsonb` UPDATE bound a nil `[]byte` which
+    pq sends as `""` — Postgres then rejects the whole UPDATE with
+    `invalid input syntax for type json`. Both UPDATE branches now wrap
+    the value in `interface{}` so a true SQL NULL goes on the wire;
+    affected fields include overlay_provider_interface_id and
+    overlay_routing_policy, which previously rolled back silently.
+
+#### WebSocket lifecycle
+
+  * **Explicit ping handler on the gateway** with shared write-mutex
+    semantics; the previous default-handler relied on gorilla's auto-
+    pong write deadline which got starved under concurrent SendMessage
+    traffic.
+  * **PongHandler on agent updates `lastMessageAt`.** The application-
+    level liveness check ran on a separate counter from gorilla's
+    read deadline; pongs reset the deadline but the counter aged out,
+    triggering a needless reconnect every ~60s.
+  * **App-level liveness threshold relaxed 45s → 180s.**
+  * **Inbound dispatch decoupled from WS reads.** New `inboundQueue`
+    (256-slot buffered channel) + `inboundDispatchWorker` goroutine
+    fan-out: the read loop now only does `ReadJSON` and a non-blocking
+    channel send; heavy synchronous handlers (system_config,
+    routing_sync, overlay_config_update) no longer pin the socket and
+    let pong/data frames pile up in the OS recv buffer.
+  * **Worker dispatches via goroutine.** Single sequential worker
+    blocked on the first slow handler — fanning each message into its
+    own goroutine fixes the queue stall.
+
+#### Unified interfaces view
+
+  * **`unified_vpn_interfaces` view + repository now expose
+    `obfuscation_enabled`.** The list response had the column missing,
+    so every UI conditional driving the AmneziaWG / WireGuard variant
+    split saw `undefined` and fell through to WireGuard.
+  * **AmneziaWG logo replaces the WireGuard logo** in the table-view
+    protocol column and the card-view 64px avatar when
+    `obfuscation_enabled` is true.
+  * **Card-view badge says "AmneziaWG"** for AWG interfaces via a new
+    `getInterfaceProtocolName(iface)` helper.
+  * **IPSec card-view icon** restored to the StrongSwan SVG (was
+    falling back to a generic KeyIcon).
+
+#### Edit modal pre-fill + submit
+
+  * `HandleGetInterfaceByID` returns the full edit-mode field set
+    (listen_port, address, dns, mtu, fw_mark, autostart, pre/post
+    hooks, obfuscation_enabled, obfuscation_config, interface_mode).
+  * `InterfaceRoleModeModal`'s `watch(props.open)` reset path keeps
+    the `obfuscation` field — previously the initial `ref()` default
+    included it but the open-time reset object did not, dropping AWG
+    pre-fill on every edit interaction.
+  * `UnifiedInterfacesView.handleWireGuardEditSubmit` now includes
+    `obfuscation_enabled` and `obfuscation_config` in the PUT payload.
+  * `ObfuscationSection` toggle thumb uses `bg-white` instead of
+    `bg-surface` so the indicator stays visible against the active
+    background in dark mode.
+
+#### Frontend error surfacing
+
+  * Multiple action handlers in `UnifiedInterfacesView`
+    (`handleInterfaceCreated`, `handleWireGuardEditSubmit`,
+    `handleStart`, `handleStop`, `handleRestart`, `toggleAutostart`)
+    now display the backend error message in a toast instead of just
+    logging it; the previous silent-swallow pattern hid 500-class
+    responses behind a no-op modal close.
+
+---
+
+## v0.8.4.9 (2026-05-11)
 
 ### Fix: `/api/v1/agents` now exposes `awg_capable` so the capability-gating UI works
 
@@ -26,20 +122,11 @@ Fix: `cmd/gateway/agent_manager.go::GetConnectedAgents` now selects
 scans it into a `sql.NullBool` (false on row-missing or NULL), and
 emits it as `awg_capable` in the JSON response.
 
-Verification via live API after the fix on the production server:
-
-```json
-[
-  { "id": "agent-privycs-edge2",   "awg_capable": false },
-  { "id": "agent-wireguard-branch",  "awg_capable": false },
-  { "id": "agent-privycs-dev",          "awg_capable": true  }
-]
-```
-
-The two non-capable agents had not run `install_amneziawg.sh` and
-correctly report false; the third had the AmneziaWG kernel module
-loaded and correctly reports true. The frontend toggle now respects
-the per-agent flag as designed in v0.8.4.8.
+Verification via live API after the fix: agents whose host has the
+AmneziaWG kernel module loaded return `awg_capable: true`; agents
+where the module was not installed return `awg_capable: false`. The
+frontend toggle now respects the per-agent flag as designed in
+v0.8.4.8.
 
 #### Why this slipped past v0.8.4.8 release verification
 
