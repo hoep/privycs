@@ -649,6 +649,16 @@
                         </div>
                       </div>
                     </div>
+
+                    <!-- AmneziaWG obfuscation (DPI bypass) — same self-
+                         contained section used in the wizard. Capability
+                         gating identical (optimistic; server validates). -->
+                    <div class="pt-4 border-t border-border">
+                      <ObfuscationSection
+                        v-model="formData.obfuscation"
+                        :awg-capable="true"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -706,6 +716,7 @@ const tableOptions = [
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 import ThemedSelect from '@/components/ui/ThemedSelect.vue'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import ObfuscationSection from '@/components/interfaces/ObfuscationSection.vue'
 
 const props = defineProps({
   open: {
@@ -786,7 +797,14 @@ const formData = ref({
   preUp: props.initialData.preUp || '',
   postUp: props.initialData.postUp || '',
   preDown: props.initialData.preDown || '',
-  postDown: props.initialData.postDown || ''
+  postDown: props.initialData.postDown || '',
+  // AmneziaWG obfuscation. initialData carries the v-model shape
+  // {obfuscation_enabled, obfuscation_config} when this modal is used
+  // for editing an existing interface that already has AWG configured.
+  obfuscation: props.initialData.obfuscation || {
+    obfuscation_enabled: props.initialData.obfuscation_enabled || false,
+    obfuscation_config: props.initialData.obfuscation_config || null,
+  },
 })
 
 // Advanced options visibility toggle
@@ -1156,7 +1174,10 @@ const handleSubmit = () => {
     pre_up: formData.value.preUp || '',
     post_up: formData.value.postUp || '',
     pre_down: formData.value.preDown || '',
-    post_down: formData.value.postDown || ''
+    post_down: formData.value.postDown || '',
+    // AmneziaWG (DPI bypass) — flat per gateway API contract.
+    obfuscation_enabled: formData.value.obfuscation.obfuscation_enabled,
+    obfuscation_config: formData.value.obfuscation.obfuscation_config,
   }
 
   // Add overlay provider configuration if overlay_clients role

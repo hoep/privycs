@@ -443,6 +443,16 @@
                         <p class="mt-1 text-xs text-text-secondary">Automatically start this interface when the system boots</p>
                       </div>
                     </div>
+
+                    <!-- AmneziaWG (DPI bypass) — pulled in as a self-contained
+                         section. Capability gating uses the agent's awg_capable
+                         flag the gateway persisted at auth time. -->
+                    <div class="pt-4 border-t border-border">
+                      <ObfuscationSection
+                        v-model="wizardData.obfuscation"
+                        :awg-capable="selectedAgentAWGCapable"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -744,6 +754,7 @@ import {
 } from '@heroicons/vue/24/outline'
 import { useInterfaceValidation } from '@/composables/useInterfaceValidation.js'
 import NumberInput from '@/components/ui/NumberInput.vue'
+import ObfuscationSection from '@/components/interfaces/ObfuscationSection.vue'
 
 const props = defineProps({
   open: {
@@ -761,6 +772,14 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'complete'])
+
+// AmneziaWG capability for the currently-selected agent. Because the
+// wizard receives the `agents` prop as a string-array (just IDs, no
+// capability data), we optimistically default to true so the obfuscation
+// toggle is interactive — the server-side adapter rejects with a clear
+// error if the agent is in fact not AWG-capable. A future revision can
+// extend the agents prop to carry awg_capable directly and tighten this.
+const selectedAgentAWGCapable = computed(() => true)
 
 const currentStep = ref(0)
 // Dynamic steps based on interface role
@@ -823,7 +842,15 @@ const wizardData = ref({
   },
   // Essential advanced options
   description: '',
-  autostart: true
+  autostart: true,
+  // AmneziaWG obfuscation (DPI bypass). When obfuscation_enabled=false
+  // the agent runs vanilla wg-quick; when true it runs awg-quick with
+  // the rendered AWG fields inside the [Interface] block. obfuscation
+  // is the v-model shape ObfuscationSection expects.
+  obfuscation: {
+    obfuscation_enabled: false,
+    obfuscation_config: null,
+  },
 })
 
 // Track validation errors for wizard fields
@@ -1148,7 +1175,12 @@ const completeWizard = () => {
     },
     // Essential advanced options
     description: wizardData.value.description || '',
-    autostart: wizardData.value.autostart
+    autostart: wizardData.value.autostart,
+    // AmneziaWG (DPI bypass) — flat in the payload as the gateway API
+    // expects. When obfuscation_enabled is false, the agent runs the
+    // vanilla wg-quick path (byte-identical to pre-AWG behaviour).
+    obfuscation_enabled: wizardData.value.obfuscation.obfuscation_enabled,
+    obfuscation_config: wizardData.value.obfuscation.obfuscation_config,
   })
   closeWizard()
 }

@@ -89,6 +89,18 @@ export const restartInterface = async (id) => {
   return await apiRequest(`/api/v1/interfaces/${id}/restart`, { method: 'POST' })
 }
 
+/**
+ * Fetch a fresh AmneziaWG recommended-values set (Jc/Jmin/Jmax + S1-S4 +
+ * randomised H1-H4). Stateless on the server; every call returns a new
+ * H1-H4 quadruple so an operator who clicks "Generate Recommended"
+ * twice gets a distinct fingerprint.
+ *
+ * @returns {Promise<{success: boolean, obfuscation_config: object}>}
+ */
+export const getRecommendedObfuscation = async () => {
+  return await apiRequest('/api/v1/wireguard/amneziawg/recommended', { method: 'GET' })
+}
+
 export default {
   getInterfaces,
   getInterface,
@@ -97,5 +109,6 @@ export default {
   deleteInterface,
   startInterface,
   stopInterface,
-  restartInterface
+  restartInterface,
+  getRecommendedObfuscation
 }

@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.3.3 (2026-05-10) -- Current Release
+## v0.8.4.0 (2026-05-11) -- Current Release
+
+### AmneziaWG (DPI-bypass obfuscation) — server-side complete
+
+Adds AmneziaWG support to every Privycs WireGuard interface. AmneziaWG
+is a WireGuard fork that keeps the WG cryptography (Curve25519,
+ChaCha20-Poly1305, bidir key rotation) but adds transport-layer
+obfuscation to defeat Deep Packet Inspection in censored networks
+where vanilla WG handshake fingerprints are reliably dropped since
+mid-2025.
+
+Each WG interface now carries an `obfuscation_enabled` boolean plus an
+`obfuscation_config` JSONB blob with Jc/Jmin/Jmax junk packets, S1-S4
+padding, H1-H4 dynamic magic headers, optional I1-I5 mimicry packets.
+When the toggle is off the agent runs vanilla `wg-quick@` exactly as
+before — pre-AWG behaviour is byte-identical. When on, the agent runs
+`awg-quick@` against the amneziawg kernel module and writes the conf
+to `/etc/amnezia/amneziawg/`.
+
+Per AmneziaWG specification only Jc/Jmin/Jmax may differ between
+server and individual peers — useful for mobile-roaming scenarios.
+Peers carry an optional `obfuscation_overrides` JSONB; the gateway
+rejects any non-Jc/Jmin/Jmax field at decode time so a hand-crafted
+curl cannot silently corrupt tunnel-wide config.
+
+Ships migration 134, distro-aware host installer with LXC-detection,
+gateway CRUD/WebSocket plumbing, agent variant-aware apply, reusable
+Vue components for interface and peer forms with theme-aware styling
+and Headless UI. Status banner in the peer config download modal
+warns when the config is obfuscated and links to the AmneziaWG iOS
+and Android apps. Capability detection at every agent reconnect so an
+operator who runs `scripts/install_amneziawg.sh` on a live host sees
+the UI toggle enable within one minute.
+
+Backward-compatible. Pre-existing interfaces remain on vanilla
+WireGuard. Toggling obfuscation off resets the interface cleanly.
+
+---
+
+## v0.8.3.3 (2026-05-10)
 
 ### Invalidate overlay-routing cache on agent reconnect
 

@@ -159,6 +159,34 @@
 
               <!-- Content -->
               <template v-else-if="configData">
+                <!-- AmneziaWG status banner — visible only when the parent
+                     interface has obfuscation enabled. Vanilla-WG clients
+                     can still scan the QR (unknown fields are ignored at
+                     parse-time) but they will fail to connect because the
+                     server is obfuscating; the banner makes that explicit. -->
+                <div
+                  v-if="isObfuscatedConfig"
+                  class="mb-6 rounded-md border border-warning-300 bg-warning-50 px-4 py-3"
+                >
+                  <div class="flex items-start gap-2">
+                    <ShieldExclamationIcon class="h-5 w-5 flex-shrink-0 text-warning-600" aria-hidden="true" />
+                    <div class="flex-1 text-sm text-warning-800">
+                      <p class="font-medium">This config uses AmneziaWG obfuscation.</p>
+                      <p class="mt-1 text-xs">
+                        Use an AmneziaWG-compatible client. Official apps:
+                        <a href="https://apps.apple.com/us/app/amneziawg/id6478942365" target="_blank" rel="noopener" class="underline hover:text-warning-900">iOS App Store</a>,
+                        <a href="https://play.google.com/store/apps/details?id=org.amnezia.awg" target="_blank" rel="noopener" class="underline hover:text-warning-900">Google Play</a>.
+                        Vanilla WireGuard clients will scan the QR without
+                        error but cannot connect because the server is
+                        obfuscating.
+                      </p>
+                      <p v-if="hasObfuscationOverride" class="mt-1 text-xs">
+                        Custom junk profile applied for this peer.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 <!-- Platform Selection -->
                 <div class="mb-6">
                   <label class="block text-sm font-medium text-text mb-3">
@@ -341,7 +369,8 @@ import {
   DevicePhoneMobileIcon,
   TrashIcon,
   DeviceTabletIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  ShieldExclamationIcon
 } from '@heroicons/vue/24/outline'
 import QRCode from 'qrcode'
 import DOMPurify from 'dompurify'
@@ -365,6 +394,21 @@ const { showToast } = useToast()
 const loading = ref(false)
 const error = ref(null)
 const configData = ref(null)
+
+// AmneziaWG status — derived from the rendered conf-string we received.
+// The server's RenderInterfaceFields emits lines like "Jc = 7" inside the
+// [Interface] block when the parent interface is AWG-enabled; if we see
+// any of those tokens, this is an obfuscated config. peer-specific
+// override is detected separately for the optional banner sub-line.
+const isObfuscatedConfig = computed(() => {
+  const cfg = configData.value?.config || ''
+  if (!cfg) return false
+  return /\b(Jc|Jmin|Jmax|S1|S2|S3|S4|H1|H2|H3|H4|I[1-5])\s*=/.test(cfg)
+})
+
+const hasObfuscationOverride = computed(
+  () => !!configData.value?.peer?.obfuscation_overrides,
+)
 const selectedPlatform = ref('linux')
 const qrCanvas = ref(null)
 const showDeleteConfirmDialog = ref(false)

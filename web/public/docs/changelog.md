@@ -4,7 +4,119 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.3.3 (2026-05-10) -- Current Release
+## v0.8.4.0 (2026-05-11) -- Current Release
+
+### AmneziaWG (DPI-bypass obfuscation) — server-side complete
+
+Adds AmneziaWG support to every Privycs WireGuard interface. AmneziaWG
+is a WireGuard fork that keeps the WG cryptography (Curve25519,
+ChaCha20-Poly1305, bidir key rotation) but adds transport-layer
+obfuscation to defeat Deep Packet Inspection in censored networks
+where vanilla WG handshake fingerprints are reliably dropped since
+mid-2025.
+
+#### How it works
+
+Each WG interface now carries an `obfuscation_enabled` boolean plus an
+`obfuscation_config` JSONB blob with three obfuscation dimensions:
+
+  * **Junk packets** (`Jc`, `Jmin`, `Jmax`) — random-sized noise sent
+    before the handshake to blur the start-of-session signature.
+  * **Padding** (`S1`-`S4`) — random bytes appended to handshake and
+    data packets so per-message length distribution stops looking
+    like WG.
+  * **Dynamic magic headers** (`H1`-`H4`) — replace the fixed 4-byte
+    identifiers (`0x01`-`0x04`) WG uses to discriminate Init/Response/
+    Cookie/Data messages.
+  * Optional **mimicry packets** (`I1`-`I5`) — hex-encoded blobs that
+    imitate QUIC/DNS/SIP framing for protocol-classification DPI.
+
+When `obfuscation_enabled=false` (the default for every existing
+interface) the agent runs vanilla `wg-quick@<iface>` exactly as before
+— the config file emitted is byte-identical to pre-AWG output.
+
+When toggled on, the agent runs `awg-quick@<iface>` against the
+amneziawg kernel module, writes the config to
+`/etc/amnezia/amneziawg/<iface>.conf`, and reports
+`awg_capable=true|false` to the gateway on every WebSocket
+re-authentication so the UI can disable the obfuscation toggle for
+agents whose host lacks the kernel module.
+
+Per AWG specification only `Jc`/`Jmin`/`Jmax` may differ between server
+and individual peers — useful for mobile-roaming scenarios where one
+peer rotates through networks with different DPI environments. Peers
+can carry an optional `obfuscation_overrides` JSONB; the gateway
+rejects any non-`Jc`/`Jmin`/`Jmax` field at decode time so a
+hand-crafted curl cannot silently corrupt tunnel-wide config.
+
+#### What ships
+
+Database
+  * Migration `134_interface_obfuscation.sql` adds the three new
+    columns plus a partial index on `obfuscation_enabled` for cheap
+    filter queries.
+
+Host preparation
+  * `scripts/install_amneziawg.sh` — distro-aware installer (Ubuntu,
+    Debian incl. Proxmox VE, Fedora, RHEL family), LXC-detection
+    (containers get userspace tools only; host gets the DKMS module),
+    modern keyring style with no `apt-key`. Idempotent, clear exit
+    codes.
+  * `scripts/create-agent-package.sh` opt-in flag `--with-amneziawg`
+    bundles the installer into agent-deploy tarballs.
+  * `Makefile` target `install-amneziawg` for manual host setup.
+
+Gateway API
+  * `POST /api/v1/interfaces` and `PUT /api/v1/interfaces/{id}` now
+    accept `obfuscation_enabled` and `obfuscation_config` and persist
+    them via `serializeObfuscationConfig`. Inconsistent payloads
+    (toggle on without config, out-of-spec ranges) return 400 with a
+    clear validator message.
+  * `GET /api/v1/wireguard/amneziawg/recommended` returns a fresh
+    parameter set with randomised H1-H4 for the obfuscation form.
+
+Agent
+  * Detects AWG capability at every (re)auth via `/proc/modules` and
+    PATH lookups, reports it in the auth payload, gateway persists
+    to `agent_configurations.awg_capable`.
+  * Variant-aware interface apply: stops both `wg-quick@` and
+    `awg-quick@` units on every change (defensive against
+    half-up state during toggle switches), writes the conf to the
+    correct directory, brings the interface up via the right tool.
+  * Variant-aware autostart enumeration walks both unit globs.
+
+Frontend
+  * Reusable `ObfuscationSection` component drops into both the
+    interface setup wizard and the expert-mode modal. Junk/Padding/
+    Headers/Mimicry are grouped, headers and mimicry collapsed by
+    default under a Disclosure. "Generate Recommended" calls the API
+    endpoint and fills the form. Live preview shows the exact
+    `[Interface]` lines that will be persisted.
+  * Reusable `PeerObfuscationOverrideSection` for the per-peer
+    Jc/Jmin/Jmax override, rendered only when the parent interface
+    has obfuscation enabled. Field placeholders display the parent
+    defaults so an operator can see what they are deviating from.
+  * Status banner in the peer config download modal warns when the
+    config is obfuscated and links to the AmneziaWG iOS/Android
+    apps.
+  * "AWG" badge in the interface list for obfuscated interfaces.
+
+All UI elements use Headless UI (`Switch`, `Disclosure`) and Privycs
+theme tokens — no hardcoded colors. Dark/Light/Skin switch works
+automatically.
+
+#### Compatibility
+
+Backward-compatible. Pre-existing interfaces remain on vanilla
+WireGuard. Toggling obfuscation off resets the interface to vanilla
+behaviour cleanly. Vanilla-WG clients can still scan obfuscated QR
+codes (unknown fields are ignored at parse time) but cannot connect
+because the server is obfuscating — the status banner in the download
+modal makes this explicit.
+
+---
+
+## v0.8.3.3 (2026-05-10)
 
 ### Invalidate overlay-routing cache on agent reconnect
 

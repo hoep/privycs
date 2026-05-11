@@ -412,7 +412,20 @@
                     <StrongSwanIcon v-else class="h-5 w-5 mx-auto text-info-500" />
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap">
-                    <div class="font-medium text-text">{{ iface.interface_name }}</div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-medium text-text">{{ iface.interface_name }}</span>
+                      <!-- AmneziaWG obfuscation badge — visible when the
+                           interface is running awg-quick instead of
+                           wg-quick. Theme-aware via warning tokens. -->
+                      <span
+                        v-if="iface.obfuscation_enabled"
+                        class="inline-flex items-center gap-1 rounded-md bg-warning-50 px-1.5 py-0.5 text-[10px] font-semibold text-warning-800 ring-1 ring-inset ring-warning-200"
+                        title="AmneziaWG obfuscation enabled (DPI bypass)"
+                      >
+                        <ShieldExclamationIcon class="h-3 w-3" aria-hidden="true" />
+                        AWG
+                      </span>
+                    </div>
                   </td>
                   <td class="px-6 py-4 whitespace-nowrap text-sm text-text-secondary">
                     {{ iface.agent_id }}
@@ -997,6 +1010,7 @@ import {
   MapIcon,
   ShareIcon,
   ShieldCheckIcon,
+  ShieldExclamationIcon,
   PlusIcon,
   ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline'

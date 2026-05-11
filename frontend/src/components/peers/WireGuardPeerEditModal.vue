@@ -334,6 +334,14 @@
             helpText="Networks excluded from the VPN tunnel via CIDR subtraction. Traffic for these networks uses the client's local gateway instead of the VPN. Only applies to full tunnel mode."
           />
 
+          <!-- AmneziaWG per-peer Jc/Jmin/Jmax override (only when parent
+               interface has obfuscation enabled). -->
+          <PeerObfuscationOverrideSection
+            v-if="interfaceData?.obfuscation_enabled"
+            v-model="formData.obfuscation_overrides"
+            :parent-defaults="interfaceData?.obfuscation_config || {}"
+          />
+
           <!-- Endpoint (for provider interfaces) -->
           <div v-if="isProviderInterface">
             <label class="block text-sm font-medium text-text mb-1.5">Endpoint</label>
@@ -438,6 +446,7 @@ import PeerTypeSelector from '@/components/peers/PeerTypeSelector.vue'
 import NetworkSelector from '@/components/peers/NetworkSelector.vue'
 import BypassNetworkSelector from '@/components/peers/BypassNetworkSelector.vue'
 import ExcludedNetworkSelector from '@/components/peers/ExcludedNetworkSelector.vue'
+import PeerObfuscationOverrideSection from '@/components/peers/PeerObfuscationOverrideSection.vue'
 import AllowedIpsGeneratorModal from '@/components/peers/AllowedIpsGeneratorModal.vue'
 import FlagIcon from '@/components/ui/FlagIcon.vue'
 import { useToast } from '@/composables/useToast'
@@ -493,7 +502,10 @@ const formData = ref({
   // dns_only flags an exit/peer as participating only in DNS routing policies,
   // excluded from overlay routing (geo, latency, round-robin, failover).
   // Required for parity with the row badge in UnifiedExitPointsView.
-  dns_only: false
+  dns_only: false,
+  // AmneziaWG per-peer override of Jc/Jmin/Jmax. Loaded from peer data
+  // on mount; null means inherit parent interface defaults.
+  obfuscation_overrides: null,
 })
 
 // Computed: Interface role checks
@@ -634,7 +646,9 @@ watch(() => props.open, async (isOpen) => {
         persistent_keepalive: props.peer.persistent_keepalive || 25,
         bypass_networks: '',
         excluded_networks: '',
-        dns_only: props.peer.dns_only === true
+        dns_only: props.peer.dns_only === true,
+        // AWG per-peer override Jc/Jmin/Jmax (null if peer inherits).
+        obfuscation_overrides: props.peer.obfuscation_overrides || null,
       }
 
       // Load bypass networks for overlay_clients
@@ -775,6 +789,16 @@ const handleSubmit = async () => {
     // overwrite those here.
     if (serverNetworksFromAllowedIPs !== undefined && !isRoutingInterface.value) {
       updateData.server_networks = serverNetworksFromAllowedIPs
+    }
+
+    // AWG per-peer override Jc/Jmin/Jmax — sent only when non-null so
+    // omission stores SQL NULL (peer inherits parent interface). Server
+    // UnmarshalJSON rejects any non-allowed AWG field at decode time.
+    if (formData.value.obfuscation_overrides) {
+      updateData.obfuscation_overrides = formData.value.obfuscation_overrides
+    } else {
+      // Explicit null clears any existing override on this peer.
+      updateData.obfuscation_overrides = null
     }
 
     await apiRequest(`/api/v1/peers/${props.peer.id}`, {
