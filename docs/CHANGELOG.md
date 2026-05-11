@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.6 (2026-05-11) -- Current Release
+## v0.8.4.8 (2026-05-11) -- Current Release
+
+### AmneziaWG closeout: capability gating UI, variant-switch warning, insert-path persistence, DKMS CI
+
+Closes the four v0.8.4.x carry-over items from the AmneziaWG integration:
+
+  1. **Capability-Gating UI** — wizard + expert modal grey out the
+     obfuscation toggle when the selected agent's `awg_capable=false`.
+     New `agentDetails` prop carries full agent objects from the parent;
+     `selectedAgentAWGCapable` looks up `awg_capable` for the selected ID.
+  2. **Variant-switch warning modal** — flipping `obfuscation_enabled`
+     on an existing interface now opens a Headless UI confirmation dialog
+     before submit: "Restart interface to switch obfuscation mode?
+     wg-quick@ ↔ awg-quick@ swap briefly disconnects connected peers."
+  3. **Insert-path persistence** — 5 sibling INSERT paths
+     (`overlay_interface_import_api`, `websocket_wireguard_sync`,
+     `interface_migration_service`, `websocket_shield_handler`,
+     `internal/overlay-service/.../import_overlay_interface`) now include
+     `obfuscation_enabled` / `obfuscation_config` columns. The
+     round-trip sync path deliberately preserves existing AWG state in
+     the ON CONFLICT branch (agent payload has no AWG info); migration
+     copies source AWG config to target.
+  4. **DKMS CI resilience** — two new Makefile targets:
+     `make test-awg-install` (bash -n + shellcheck + URL probes,
+     informational), `make test-awg-install-container` (full userspace
+     test in ephemeral Debian 12 Docker container).
+
+Files: `cmd/gateway/overlay_interface_import_api.go`,
+`cmd/gateway/websocket_wireguard_sync.go`,
+`cmd/gateway/interface_migration_service.go`,
+`cmd/gateway/websocket_shield_handler.go`,
+`internal/overlay-service/application/use_cases/import_overlay_interface.go`,
+`frontend/src/components/interfaces/InterfaceSetupWizard.vue`,
+`frontend/src/components/interfaces/InterfaceRoleModeModal.vue`,
+`frontend/src/components/vpn/unified/UnifiedAddInterfaceModal.vue`,
+`Makefile`.
+
+---
+
+## v0.8.4.7 (2026-05-11)
 
 ### Documentation: AmneziaWG kernel module install for Proxmox + Linux
 

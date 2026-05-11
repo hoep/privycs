@@ -102,13 +102,21 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 	// Upsert interface with encrypted private key
 	logger.Info("[SYNC-DEBUG] Interface %s from %s: type=%q role=%q mode=%q", payload.InterfaceName, payload.AgentID, payload.InterfaceType, payload.InterfaceRole, payload.InterfaceMode)
 	var interfaceID int
+	// Note on obfuscation_enabled / obfuscation_config: this round-trip sync
+	// is the agent reporting its live on-disk config back to the gateway. The
+	// agent does NOT currently parse AWG fields from the conf file, so the sync
+	// payload has no obfuscation info. For NEW rows we INSERT defaults
+	// (FALSE, NULL). For existing rows we deliberately do NOT touch the AWG
+	// columns in the ON CONFLICT branch — they remain whatever the gateway-side
+	// API set previously. This preserves AWG configuration across sync cycles.
 	err = tx.QueryRowContext(context.Background(), `
 		INSERT INTO wireguard_interfaces (
 			agent_id, interface_name, interface_type, interface_role, interface_mode,
 			listen_port, private_key_encrypted, public_key, address, dns, mtu,
 			pre_up, post_up, pre_down, post_down, config_file_path,
-			config_file_mtime, status, updated_at, autostart
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, true)
+			config_file_mtime, status, updated_at, autostart,
+			obfuscation_enabled, obfuscation_config
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, true, FALSE, NULL)
 		ON CONFLICT (agent_id, interface_name) DO UPDATE SET
 			interface_type = EXCLUDED.interface_type,
 			-- Always preserve existing role - agent auto-detection is unreliable
@@ -129,6 +137,7 @@ func (g *Gateway) storeEncryptedInterface(payload InterfaceSyncPayload) error {
 			config_file_mtime = EXCLUDED.config_file_mtime,
 			status = EXCLUDED.status,
 			updated_at = EXCLUDED.updated_at
+			-- obfuscation_enabled / obfuscation_config intentionally NOT updated here
 		RETURNING id`,
 		payload.AgentID, payload.InterfaceName, payload.InterfaceType,
 		payload.InterfaceRole, payload.InterfaceMode,

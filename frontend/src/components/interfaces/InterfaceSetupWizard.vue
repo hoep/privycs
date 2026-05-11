@@ -762,6 +762,16 @@ const props = defineProps({
     required: true
   },
   agents: {
+    // String-array of agent IDs, used to render the picker.
+    type: Array,
+    default: () => []
+  },
+  agentDetails: {
+    // Array of full agent objects, each carrying { id, name, awg_capable, ... }.
+    // Used to look up the selected agent's AmneziaWG capability and disable
+    // the obfuscation toggle when the kernel module is not loaded on that host.
+    // Optional — if empty, the wizard falls back to optimistic-true (toggle
+    // remains operable; server-side validates on apply).
     type: Array,
     default: () => []
   },
@@ -773,13 +783,27 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'complete'])
 
-// AmneziaWG capability for the currently-selected agent. Because the
-// wizard receives the `agents` prop as a string-array (just IDs, no
-// capability data), we optimistically default to true so the obfuscation
-// toggle is interactive — the server-side adapter rejects with a clear
-// error if the agent is in fact not AWG-capable. A future revision can
-// extend the agents prop to carry awg_capable directly and tighten this.
-const selectedAgentAWGCapable = computed(() => true)
+// AmneziaWG capability for the currently-selected agent.
+//
+// `agents` is a string-array (just IDs, used to render the picker list).
+// `agentDetails` carries the full agent objects from the parent, including
+// `awg_capable`. We look up the selected agent's capability and propagate
+// it to the ObfuscationSection — the toggle is interactive only on hosts
+// where the AmneziaWG kernel module is loaded. If no detail is available
+// for the selected ID we fall back to `false` (safe default: disabled
+// toggle, tooltip explaining the host requirement).
+const selectedAgentAWGCapable = computed(() => {
+  const selected = wizardData.agentId
+  if (!selected) return false
+  if (!Array.isArray(props.agentDetails) || props.agentDetails.length === 0) {
+    // No detail array passed → fall back to optimistic true so the toggle
+    // remains operable. Server-side adapter still rejects non-capable agents.
+    return true
+  }
+  const match = props.agentDetails.find(a => (a?.id || a?.name) === selected)
+  if (!match) return false
+  return match.awg_capable === true
+})
 
 const currentStep = ref(0)
 // Dynamic steps based on interface role

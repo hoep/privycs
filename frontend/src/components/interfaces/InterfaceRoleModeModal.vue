@@ -652,11 +652,13 @@
 
                     <!-- AmneziaWG obfuscation (DPI bypass) — same self-
                          contained section used in the wizard. Capability
-                         gating identical (optimistic; server validates). -->
+                         gating uses selected agent's awg_capable flag from
+                         agentDetails. Disables toggle when the kernel
+                         module is not loaded on that host. -->
                     <div class="pt-4 border-t border-border">
                       <ObfuscationSection
                         v-model="formData.obfuscation"
-                        :awg-capable="true"
+                        :awg-capable="selectedAgentAWGCapable"
                       />
                     </div>
                   </div>
@@ -685,6 +687,86 @@
                   </button>
                 </div>
               </form>
+            </DialogPanel>
+          </TransitionChild>
+        </div>
+      </div>
+    </Dialog>
+  </TransitionRoot>
+
+  <!-- Variant-switch confirmation modal. Shown when the operator flips
+       obfuscation_enabled on an existing interface — the agent has to swap
+       systemd units (wg-quick@ <-> awg-quick@), which briefly disconnects
+       all connected peers. -->
+  <TransitionRoot appear :show="showVariantSwitchWarning" as="template">
+    <Dialog as="div" class="relative z-50" @close="cancelVariantSwitch">
+      <TransitionChild
+        as="template"
+        enter="ease-out duration-200"
+        enter-from="opacity-0"
+        enter-to="opacity-100"
+        leave="ease-in duration-150"
+        leave-from="opacity-100"
+        leave-to="opacity-0"
+      >
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+      </TransitionChild>
+
+      <div class="fixed inset-0 overflow-y-auto">
+        <div class="flex min-h-full items-center justify-center p-4">
+          <TransitionChild
+            as="template"
+            enter="ease-out duration-200"
+            enter-from="opacity-0 scale-95"
+            enter-to="opacity-100 scale-100"
+            leave="ease-in duration-150"
+            leave-from="opacity-100 scale-100"
+            leave-to="opacity-0 scale-95"
+          >
+            <DialogPanel class="w-full max-w-md rounded-xl bg-surface border border-border p-6 shadow-2xl">
+              <DialogTitle as="h3" class="text-lg font-semibold text-text">
+                Restart interface to switch obfuscation mode?
+              </DialogTitle>
+
+              <div class="mt-3 space-y-3 text-sm text-text-secondary">
+                <p>
+                  You changed the
+                  <span class="font-medium text-text">DPI Bypass Mode (AmneziaWG)</span>
+                  toggle. Applying this switches the interface between
+                  <code class="px-1 rounded bg-surface-tertiary text-xs">wg-quick@</code>
+                  and
+                  <code class="px-1 rounded bg-surface-tertiary text-xs">awg-quick@</code>
+                  on the agent host.
+                </p>
+                <p>
+                  The agent will tear down the active service and start the
+                  other variant, which briefly disconnects all peers currently
+                  connected to this interface. Connected peers will reconnect
+                  automatically within a few seconds.
+                </p>
+                <p class="text-xs text-text-tertiary">
+                  Routes, NAT rules, and peer configurations are preserved
+                  across the switch. Only the systemd unit and the
+                  on-disk conf-file path change.
+                </p>
+              </div>
+
+              <div class="mt-6 flex justify-end gap-3">
+                <button
+                  type="button"
+                  class="rounded-md bg-surface px-3 py-2 text-sm font-semibold text-text shadow-sm ring-1 ring-inset ring-border hover:bg-surface-tertiary"
+                  @click="cancelVariantSwitch"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary-hover"
+                  @click="confirmVariantSwitch"
+                >
+                  Yes, restart interface
+                </button>
+              </div>
             </DialogPanel>
           </TransitionChild>
         </div>
@@ -724,8 +806,17 @@ const props = defineProps({
     required: true
   },
   agents: {
+    // String-array of agent IDs, used to render the picker list.
     type: Array,
     required: true
+  },
+  agentDetails: {
+    // Array of full agent objects { id, name, awg_capable, ... }.
+    // Used to look up the selected agent's AmneziaWG capability and disable
+    // the obfuscation toggle when the kernel module is not loaded on that
+    // host. Optional — falls back to optimistic-true behaviour when empty.
+    type: Array,
+    default: () => []
   },
   existingInterfaces: {
     type: Array,
@@ -772,6 +863,21 @@ const emit = defineEmits(['close', 'submit'])
 // Suggest available values on mount
 const suggestedPort = computed(() => suggestAvailablePort())
 const suggestedName = computed(() => suggestAvailableInterfaceName())
+
+// AmneziaWG capability for the currently-selected agent. Looks up the
+// agentDetails prop for the selected agent ID and returns its awg_capable
+// flag. If no agent details are passed, falls back to optimistic-true so
+// the toggle stays operable (server-side adapter validates on apply).
+const selectedAgentAWGCapable = computed(() => {
+  const selected = formData.value?.agentId
+  if (!selected) return false
+  if (!Array.isArray(props.agentDetails) || props.agentDetails.length === 0) {
+    return true
+  }
+  const match = props.agentDetails.find(a => (a?.id || a?.name) === selected)
+  if (!match) return false
+  return match.awg_capable === true
+})
 
 const formData = ref({
   agentId: props.initialData.agentId || '',
@@ -1104,6 +1210,29 @@ const isFormValid = computed(() => {
          !errors.value.address
 })
 
+// Variant-switch warning state. Shown when an operator toggles
+// obfuscation_enabled on/off on an existing (edit) interface. The agent
+// has to tear down the old systemd unit and start the other variant
+// (wg-quick@ vs awg-quick@), which briefly disconnects all connected
+// peers. Confirm before submitting.
+const showVariantSwitchWarning = ref(false)
+const pendingSubmitData = ref(null)
+
+// True when this modal is being used to EDIT an existing interface (vs
+// CREATE a new one). Best signal: initialData has interfaceName matching
+// the prefilled formData AND initialData has obfuscation_enabled defined.
+const isEditMode = computed(() => {
+  const init = props.initialData || {}
+  return Boolean(init.interfaceName && init.obfuscation_enabled !== undefined)
+})
+
+const variantWillSwitch = computed(() => {
+  if (!isEditMode.value) return false
+  const initialObf = props.initialData?.obfuscation_enabled === true
+  const currentObf = formData.value?.obfuscation?.obfuscation_enabled === true
+  return initialObf !== currentObf
+})
+
 const handleSubmit = () => {
 
   // Check if agent is selected
@@ -1190,7 +1319,34 @@ const handleSubmit = () => {
     submitData.overlay_routing_policy = formData.value.overlayRoutingPolicy
   }
 
+  // If this is an EDIT and the obfuscation variant has flipped, show the
+  // confirmation dialog instead of submitting immediately. The agent will
+  // tear down the active systemd unit and switch wg-quick@ <-> awg-quick@,
+  // which briefly disconnects all connected peers.
+  if (variantWillSwitch.value) {
+    pendingSubmitData.value = submitData
+    showVariantSwitchWarning.value = true
+    return
+  }
+
   emit('submit', submitData)
   closeModal()
+}
+
+// Called when the operator confirms the variant switch.
+const confirmVariantSwitch = () => {
+  if (pendingSubmitData.value) {
+    emit('submit', pendingSubmitData.value)
+    pendingSubmitData.value = null
+  }
+  showVariantSwitchWarning.value = false
+  closeModal()
+}
+
+// Called when the operator cancels the variant switch. Modal stays open
+// so the user can fix the toggle.
+const cancelVariantSwitch = () => {
+  pendingSubmitData.value = null
+  showVariantSwitchWarning.value = false
 }
 </script>

@@ -406,7 +406,13 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 	// Linux WireGuard interface names are limited to 15 characters.
 	targetName := ms.generateUniqueInterfaceName(ctx, db, req)
 
-	// Phase 1: Copy interface record (including PostUp/PostDown for NAT/routing)
+	// Phase 1: Copy interface record (including PostUp/PostDown for NAT/routing).
+	// AWG obfuscation columns are migrated as-is from source — if the source
+	// interface had `obfuscation_enabled=true` the migrated copy keeps the same
+	// AWG configuration. Capability of the TARGET agent must be verified by the
+	// caller before initiating migration; if the target agent is not AWG-capable
+	// the interface will fall back to vanilla WireGuard at apply time and the
+	// agent will reject the variant in its WS command path.
 	var targetInterfaceID int
 	err := db.QueryRowContext(ctx, `
 		INSERT INTO wireguard_interfaces
@@ -415,12 +421,14 @@ func (ms *MigrationService) migrateWireguard(ctx context.Context, job *Migration
 			 pre_up, post_up, pre_down, post_down,
 			 status, autostart, systemd_enabled,
 			 fw_mark, description, overlay_provider_interface_id, overlay_routing_policy,
+			 obfuscation_enabled, obfuscation_config,
 			 created_at, updated_at)
 		SELECT $1, $4, interface_type, interface_role, interface_mode,
 			$2, address, private_key_encrypted, public_key, dns, mtu,
 			pre_up, post_up, pre_down, post_down,
 			'inactive', autostart, false,
 			fw_mark, description, overlay_provider_interface_id, overlay_routing_policy,
+			obfuscation_enabled, obfuscation_config,
 			CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 		FROM wireguard_interfaces WHERE id = $3
 		RETURNING id`,

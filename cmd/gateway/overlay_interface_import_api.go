@@ -205,14 +205,21 @@ func (h *OverlayInterfaceImportHandler) findOrCreateInterface(
 		mtu = 1420
 	}
 
+	// Note: obfuscation_enabled defaults to FALSE and obfuscation_config to NULL
+	// for imported overlay interfaces. The import path predates AWG and only
+	// understands vanilla WireGuard. If AWG-fields appear in an imported .conf
+	// they are silently ignored here; the user can enable AWG explicitly via the
+	// admin UI after import.
 	err = db.QueryRowContext(ctx, `
 		INSERT INTO wireguard_interfaces (
 			agent_id, interface_name, interface_type, interface_role,
 			listen_port, public_key, address, dns, mtu,
-			private_key_encrypted, status
+			private_key_encrypted, status,
+			obfuscation_enabled, obfuscation_config
 		) VALUES (
 			'agent-privycs-dev', $1, 'overlay', 'client',
-			$2, '', $3, $4, $5, $6, 'inactive'
+			$2, '', $3, $4, $5, $6, 'inactive',
+			FALSE, NULL
 		) RETURNING id
 	`, interfaceName, iface.ListenPort, address, dns, mtu, iface.PrivateKey).Scan(&interfaceID)
 

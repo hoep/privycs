@@ -419,13 +419,18 @@ func (g *Gateway) getOrCreateShieldInterface(agentID, peerName string) (int, err
 		return interfaceID, nil
 	}
 
-	// No shield interface found - create a default one
-	// Need to get public_key from actual interface on agent
-	// For now, create without public_key and let it be updated later
+	// No shield interface found - create a default one.
+	// Need to get public_key from actual interface on agent.
+	// For now, create without public_key and let it be updated later.
+	// obfuscation_enabled defaults to FALSE — a shield interface auto-provisioned
+	// from the agent has no AWG config; operators can enable it explicitly via
+	// the admin UI afterwards.
 	insertQuery := `
 		INSERT INTO wireguard_interfaces (
-			agent_id, interface_name, interface_type, listen_port, address, public_key, status, created_at, updated_at
-		) VALUES ($1, 'wgShield1', 'overlay_clients', 51823, '10.100.113.1/24', '', 'active', NOW(), NOW())
+			agent_id, interface_name, interface_type, listen_port, address, public_key,
+			status, obfuscation_enabled, obfuscation_config, created_at, updated_at
+		) VALUES ($1, 'wgShield1', 'overlay_clients', 51823, '10.100.113.1/24', '',
+			'active', FALSE, NULL, NOW(), NOW())
 		RETURNING id
 	`
 	err = g.dbManager.GetDB().QueryRowContext(context.Background(), insertQuery, agentID).Scan(&interfaceID)

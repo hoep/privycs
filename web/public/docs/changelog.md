@@ -4,7 +4,95 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.6 (2026-05-11) -- Current Release
+## v0.8.4.8 (2026-05-11) -- Current Release
+
+### AmneziaWG closeout: capability gating UI, variant-switch warning, insert-path persistence, DKMS CI
+
+Closes the four remaining v0.8.4.x carry-over items from the AmneziaWG
+integration. Each is small in isolation, but together they round out
+the production-readiness of the obfuscation feature shipped in
+v0.8.4.0.
+
+#### 1. Capability-Gating UI
+
+The "DPI Bypass Mode (AmneziaWG)" toggle in both the WireGuard Setup
+Wizard and the Expert Mode Modal now respects the selected agent's
+`awg_capable` flag. Previously the toggle was always interactive
+(optimistic) and the server-side adapter would reject with a 400 if
+the agent lacked the kernel module — graceful but a poor UX. Now the
+toggle is greyed out with a tooltip pointing to
+`scripts/install_amneziawg.sh` when the chosen agent reports
+`awg_capable=false`. Implementation: new `agentDetails` prop on the
+wizard and expert modal, passed through from
+`UnifiedAddInterfaceModal.vue` with the full agent objects, then a
+computed `selectedAgentAWGCapable` looks up `awg_capable` for the
+currently-selected agent.
+
+#### 2. Variant-switch warning modal
+
+When operating on an existing interface in the Expert Mode Modal,
+flipping the obfuscation toggle from on→off or vice versa now opens
+a confirmation dialog before submit: "Restart interface to switch
+obfuscation mode? The agent will tear down the active service and
+start the other variant (wg-quick@ ↔ awg-quick@), which briefly
+disconnects all connected peers."  The dialog uses Headless UI
+(`Dialog`, `DialogPanel`, `TransitionRoot`) and only triggers on
+edit-mode interfaces; create-mode submits go straight through.
+
+#### 3. Insert-path persistence on 5 sibling sites
+
+The v0.8.4.0 control plane added `obfuscation_enabled` and
+`obfuscation_config` to the main `wireguard_upsert_operations.go`
+INSERT path, but five sibling INSERT paths were missed. Without the
+columns in those paths, an interface created via overlay-import,
+agent-side sync, migration, shield handler, or the overlay-service
+use case would silently default to non-AWG at the DB level even if
+upstream had AWG intent (none currently does, but defensive):
+
+  * `cmd/gateway/overlay_interface_import_api.go` — overlay-config import
+  * `cmd/gateway/websocket_wireguard_sync.go` — agent → gateway round-trip
+  * `cmd/gateway/interface_migration_service.go` — interface migration/clone
+  * `cmd/gateway/websocket_shield_handler.go` — auto-provision shield
+  * `internal/overlay-service/application/use_cases/import_overlay_interface.go` — overlay-service use case
+
+The websocket_wireguard_sync ON CONFLICT branch deliberately does NOT
+touch the AWG columns: the round-trip sync from the agent has no
+obfuscation info in its payload (agent doesn't parse AWG-fields from
+conf), so preserving the gateway-side state across syncs is the
+correct behavior. Migration copies the source interface's AWG config
+to the target, matching its clone semantics.
+
+#### 4. DKMS CI resilience (Makefile targets)
+
+Two new Makefile targets verify the install script doesn't bit-rot
+between Proxmox-kernel hops:
+
+  * `make test-awg-install` — local fast check: `bash -n` syntax
+    validation, `shellcheck -S warning` (if installed), and an
+    informational reachability probe of every URL referenced in the
+    script. Exits 0 on syntax+shellcheck pass regardless of URL
+    transient reachability (URLs are upstream-controlled and can
+    change).
+  * `make test-awg-install-container` — fuller userspace-only test
+    inside an ephemeral Debian 12 container via Docker. Verifies the
+    apt-repo logic and the `amneziawg-tools` install path. Cannot
+    test the DKMS kernel module build itself — that requires real
+    hardware with kernel headers. Use after a Proxmox kernel upgrade
+    on the actual host via `make install-amneziawg`.
+
+Files: `cmd/gateway/overlay_interface_import_api.go`,
+`cmd/gateway/websocket_wireguard_sync.go`,
+`cmd/gateway/interface_migration_service.go`,
+`cmd/gateway/websocket_shield_handler.go`,
+`internal/overlay-service/application/use_cases/import_overlay_interface.go`,
+`frontend/src/components/interfaces/InterfaceSetupWizard.vue`,
+`frontend/src/components/interfaces/InterfaceRoleModeModal.vue`,
+`frontend/src/components/vpn/unified/UnifiedAddInterfaceModal.vue`,
+`Makefile`.
+
+---
+
+## v0.8.4.7 (2026-05-11)
 
 ### Documentation: AmneziaWG kernel module install for Proxmox + Linux
 
