@@ -4,7 +4,46 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.2 (2026-05-11) -- Current Release
+## v0.8.4.3 (2026-05-11) -- Current Release
+
+### fq_codel qdisc on overlay veth pairs
+
+Replaces the default `noqueue` root qdisc on overlay veth pairs and
+shielded-client interfaces with fq_codel (Fair Queueing + Controlled
+Delay). The default `noqueue` provides no AQM or per-flow fair
+scheduling, which in nested-tunnel paths with non-trivial RTT to
+remote VPN exits produces tail-drops and retransmits that cap
+multi-stream throughput under congestion.
+
+Application is two-pronged:
+
+  * Newly created veth pairs in `createVethPairByID` get fq_codel
+    applied to both ends (host side `v0-N` in main NS, namespace side
+    `v1-N` inside the exit namespace) right after MTU set.
+  * `applyFqCodelToAllOverlayPaths` runs once per agent process
+    (sync.Once guard) and walks all existing overlay veths plus
+    shielded-client interfaces and applies fq_codel via
+    `tc qdisc replace`. Triggered from the first `handleDomainRoutingSync`
+    after agent start, so it upgrades veths that pre-existed the
+    agent restart.
+
+Idempotent: `tc qdisc replace` silently overwrites any existing
+qdisc, so re-applying is cheap. Reversible at runtime via
+`tc qdisc del dev <iface> root`.
+
+Defense-in-depth: in single-stream tests on the production server
+(controlled, no concurrent congestion) fq_codel does not measurably
+change throughput vs. noqueue — the theoretical benefit shows up
+under heavy multi-flow load typical of production with many active
+peers. Shipping this as a best-practice baseline for future scaling.
+
+Files: `cmd/agent/qdisc_tuning.go` (new),
+`cmd/agent/websocket_agent_overlay_namespace.go`,
+`cmd/agent/websocket_agent_domain_routing.go`.
+
+---
+
+## v0.8.4.2 (2026-05-11)
 
 ### Restore shielded-client throughput: O(1) domain-routing via ipset+fwmark
 
