@@ -136,16 +136,16 @@ func (ws *MetricsWebSocketService) extractAverageLatency(statLine string) float6
 	return 0
 }
 
-// getActivePeerIPs extracts IP addresses from active WireGuard peers
+// getActivePeerIPs extracts IP addresses from active WireGuard + AmneziaWG peers.
+// `wg` and `awg` use separate netlink families so we run both and merge output.
 func (ws *MetricsWebSocketService) getActivePeerIPs() []string {
-	cmd := exec.Command("sudo", "wg", "show", "all")
-	output, err := cmd.Output()
-	if err != nil {
+	wgOut, _ := exec.Command("sudo", "wg", "show", "all").Output()
+	awgOut, _ := exec.Command("sudo", "awg", "show", "all").Output()
+	combined := string(wgOut) + "\n" + string(awgOut)
+	if combined == "\n" {
 		return nil
 	}
-
-	lines := strings.Split(string(output), "\n")
-	return ws.parseActivePeerIPs(lines)
+	return ws.parseActivePeerIPs(strings.Split(combined, "\n"))
 }
 
 // parseActivePeerIPs parses wg output to extract active peer IPs

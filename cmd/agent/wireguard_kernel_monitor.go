@@ -61,46 +61,56 @@ type WireGuardKernelMonitor struct {
 	connectionCallback func(iface string, peerIdx int, endpoint string, connected bool)
 }
 
-// WireGuard kernel log patterns - UPDATED based on actual kernel output
+// WireGuard / AmneziaWG kernel log patterns.
+//
+// Both kernel modules emit dmesg lines with a per-module prefix:
+//
+//	wireguard:  ([iface]: ...)        — vanilla WireGuard
+//	amneziawg:  ([iface]: ...)        — AmneziaWG (DPI-bypass fork)
+//
+// Each pattern uses the non-capturing group `(?:wireguard|amneziawg):` so the
+// kernel monitor catches handshake/keypair/keepalive/security/module events
+// for both variants. Without this, AWG interfaces would silently bypass the
+// connection-state tracking and metric emission paths.
 var (
 	// Kernel timestamp pattern: [177097.366456]
 	kernelTimestampPattern = regexp.MustCompile(`^\[\s*(\d+\.\d+)\]`)
 
 	// Handshake initiation patterns
-	handshakeInitReceivedPattern = regexp.MustCompile(`wireguard: ([\w-]+): Receiving handshake initiation from peer (\d+) \(([^)]+)\)`)
-	handshakeInitSentPattern     = regexp.MustCompile(`wireguard: ([\w-]+): Sending handshake initiation to peer (\d+) \(([^)]+)\)`)
+	handshakeInitReceivedPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Receiving handshake initiation from peer (\d+) \(([^)]+)\)`)
+	handshakeInitSentPattern     = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Sending handshake initiation to peer (\d+) \(([^)]+)\)`)
 
 	// Handshake response patterns - KEY CONNECTION INDICATOR
-	handshakeResponseReceivedPattern = regexp.MustCompile(`wireguard: ([\w-]+): Receiving handshake response from peer (\d+) \(([^)]+)\)`)
-	handshakeResponseSentPattern     = regexp.MustCompile(`wireguard: ([\w-]+): Sending handshake response to peer (\d+) \(([^)]+)\)`)
+	handshakeResponseReceivedPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Receiving handshake response from peer (\d+) \(([^)]+)\)`)
+	handshakeResponseSentPattern     = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Sending handshake response to peer (\d+) \(([^)]+)\)`)
 
 	// Keypair patterns - DEFINITIVE CONNECTION INDICATOR
-	keypairCreatedPattern   = regexp.MustCompile(`wireguard: ([\w-]+): Keypair (\d+) created for peer (\d+)`)
-	keypairDestroyedPattern = regexp.MustCompile(`wireguard: ([\w-]+): Keypair (\d+) destroyed for peer (\d+)`)
+	keypairCreatedPattern   = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Keypair (\d+) created for peer (\d+)`)
+	keypairDestroyedPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Keypair (\d+) destroyed for peer (\d+)`)
 
 	// Keepalive pattern - ONGOING CONNECTION INDICATOR
-	keepaliveReceivedPattern = regexp.MustCompile(`wireguard: ([\w-]+): Receiving keepalive packet from peer (\d+) \(([^)]+)\)`)
+	keepaliveReceivedPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Receiving keepalive packet from peer (\d+) \(([^)]+)\)`)
 
 	// Handshake failure patterns - DISCONNECTION INDICATORS
 	// Format: "Handshake for peer X (endpoint) did not complete after 5 seconds, retrying (try N)"
-	handshakeRetryPattern = regexp.MustCompile(`wireguard: ([\w-]+): Handshake for peer (\d+) \(([^)]+)\) did not complete after (\d+) seconds, retrying \(try (\d+)\)`)
+	handshakeRetryPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Handshake for peer (\d+) \(([^)]+)\) did not complete after (\d+) seconds, retrying \(try (\d+)\)`)
 	// Format: "Handshake for peer X (endpoint) did not complete after 20 attempts, giving up"
-	handshakeGaveUpPattern = regexp.MustCompile(`wireguard: ([\w-]+): Handshake for peer (\d+) \([^)]+\) did not complete after (\d+) attempts, giving up`)
+	handshakeGaveUpPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Handshake for peer (\d+) \([^)]+\) did not complete after (\d+) attempts, giving up`)
 
 	// Interface state patterns
-	interfaceCreatedPattern   = regexp.MustCompile(`wireguard: ([\w-]+): Interface created`)
-	interfaceDestroyedPattern = regexp.MustCompile(`wireguard: ([\w-]+): Interface destroyed`)
+	interfaceCreatedPattern   = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Interface created`)
+	interfaceDestroyedPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Interface destroyed`)
 
 	// Security patterns
-	invalidKeyPattern  = regexp.MustCompile(`wireguard: ([\w-]+): Invalid (public key|handshake|MAC)`)
-	cookieReplyPattern = regexp.MustCompile(`wireguard: ([\w-]+): Sending cookie reply to ([^)]+)`)
+	invalidKeyPattern  = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Invalid (public key|handshake|MAC)`)
+	cookieReplyPattern = regexp.MustCompile(`(?:wireguard|amneziawg): ([\w-]+): Sending cookie reply to ([^)]+)`)
 
 	// Module patterns
-	moduleLoadedPattern   = regexp.MustCompile(`wireguard: WireGuard [0-9.]+ loaded`)
-	moduleUnloadedPattern = regexp.MustCompile(`wireguard: WireGuard [0-9.]+ unloaded`)
+	moduleLoadedPattern   = regexp.MustCompile(`(?:wireguard: WireGuard|amneziawg: AmneziaWG) [0-9.]+ loaded`)
+	moduleUnloadedPattern = regexp.MustCompile(`(?:wireguard: WireGuard|amneziawg: AmneziaWG) [0-9.]+ unloaded`)
 
-	// Generic WireGuard pattern to catch other events
-	wireGuardPattern = regexp.MustCompile(`wireguard:`)
+	// Generic prefix pattern to catch other events of either variant.
+	wireGuardPattern = regexp.MustCompile(`(?:wireguard|amneziawg):`)
 )
 
 // NewWireGuardKernelMonitor creates a new WireGuard kernel log monitor
@@ -184,11 +194,13 @@ func (m *WireGuardKernelMonitor) initializeKernelTime() {
 		return
 	}
 
-	// Find the last WireGuard line to get current timestamp
+	// Find the last WG/AWG line to get current timestamp. wireGuardPattern
+	// matches both `wireguard:` and `amneziawg:` so AWG interfaces also
+	// anchor the monitor's initial timestamp.
 	lines := strings.Split(string(output), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
 		line := lines[i]
-		if strings.Contains(line, "wireguard:") {
+		if wireGuardPattern.MatchString(line) {
 			if matches := kernelTimestampPattern.FindStringSubmatch(line); matches != nil {
 				m.lastKernelTime, _ = strconv.ParseFloat(matches[1], 64)
 				logger.Info("Kernel monitor initialized at timestamp: %.2f (skipping old events)", m.lastKernelTime)
@@ -197,8 +209,8 @@ func (m *WireGuardKernelMonitor) initializeKernelTime() {
 		}
 	}
 
-	// No WireGuard events found - start from 0 to catch all future events
-	logger.Info("No previous WireGuard events in dmesg - kernel monitor will catch all new events")
+	// No WG/AWG events found - start from 0 to catch all future events
+	logger.Info("No previous WireGuard/AmneziaWG events in dmesg - kernel monitor will catch all new events")
 }
 
 // getPeerStateKey generates a unique key for peer state map
@@ -235,7 +247,7 @@ func (m *WireGuardKernelMonitor) scanKernelLogs() {
 	for scanner.Scan() {
 		line := scanner.Text()
 
-		// Only process lines containing "wireguard"
+		// Only process lines from the wireguard or amneziawg kernel module.
 		if !wireGuardPattern.MatchString(line) {
 			continue
 		}

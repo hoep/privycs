@@ -228,13 +228,11 @@ func (m *OverlayStartupManager) ensureEndpointRoute(namespace, peerName, vethHos
 		return
 	}
 
-	// Check if endpoint route already exists
-	// #nosec G204 -- namespace and peer name are derived from validated data
-	checkCmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
-	output, err := checkCmd.Output()
+	// Check if endpoint route already exists. Variant-aware.
+	output, err := wgShowInterface(namespace, peerName, "endpoints")
 	if err != nil {
-		logger.Debug("ensureEndpointRoute: wg show endpoints failed for %s: %v", peerName, err)
-		return // WireGuard not running or error
+		logger.Debug("ensureEndpointRoute: wg/awg show endpoints failed for %s: %v", peerName, err)
+		return // WireGuard/AmneziaWG not running or error
 	}
 
 	// Parse endpoint
@@ -671,10 +669,8 @@ func (m *OverlayStartupManager) getWireGuardClientInterfaces() []string {
 // This is critical for AllowedIPs=0.0.0.0/0 configs where WG sets default route
 // Without this route, traffic to the endpoint would loop through the WG tunnel
 func (m *OverlayStartupManager) addEndpointRouteAfterWGStart(namespace, peerName, vethGatewayIP string) error {
-	// Get endpoint from wg show
-	// #nosec G204 -- namespace and peer name are derived from validated data
-	cmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName, "endpoints")
-	output, err := cmd.Output()
+	// Get endpoint. Variant-aware: tries wg, falls back to awg.
+	output, err := wgShowInterface(namespace, peerName, "endpoints")
 	if err != nil {
 		return fmt.Errorf("failed to get endpoints: %w", err)
 	}

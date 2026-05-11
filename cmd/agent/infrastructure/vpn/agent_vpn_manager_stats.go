@@ -12,20 +12,28 @@ func (avm *AgentVPNManager) GetInterfaceStats() []map[string]interface{} {
 	return avm.getRealWireGuardStats()
 }
 
-// getRealWireGuardStats gets real WireGuard interface stats by parsing wg show output
+// getRealWireGuardStats gets real WireGuard + AmneziaWG interface stats by
+// parsing both `wg show` and `awg show` outputs. Separate netlink families
+// mean each tool is blind to the other variant — we merge both outputs so
+// AmneziaWG interfaces also show up in stats.
 func (avm *AgentVPNManager) getRealWireGuardStats() []map[string]interface{} {
 	stats := make([]map[string]interface{}, 0)
 
-	// Execute wg show to get real interface data
-	cmd := exec.Command("sudo", "wg", "show")
-	output, err := cmd.Output()
-	if err != nil {
-		// Return empty stats if wg show fails
+	wgOut, _ := exec.Command("sudo", "wg", "show").Output()
+	awgOut, _ := exec.Command("sudo", "awg", "show").Output()
+	combined := string(wgOut)
+	if len(awgOut) > 0 {
+		if combined != "" && !strings.HasSuffix(combined, "\n") {
+			combined += "\n"
+		}
+		combined += string(awgOut)
+	}
+	if combined == "" {
 		return stats
 	}
 
-	// Parse wg show output to count active/total peers and aggregate traffic per interface
-	lines := strings.Split(string(output), "\n")
+	// Parse merged wg/awg output to count active/total peers and aggregate traffic per interface
+	lines := strings.Split(combined, "\n")
 	var currentInterface string
 	interfaceStats := make(map[string]map[string]interface{})
 

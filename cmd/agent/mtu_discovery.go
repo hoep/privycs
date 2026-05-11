@@ -259,8 +259,8 @@ func (w *WebSocketAgent) handleReadWireGuardPresharedKeys(msg GatewayMessage) {
 
 	logger.Info("Reading PSKs from interface %s", interfaceName)
 
-	cmd := execCommand("wg", "show", interfaceName, "preshared-keys")
-	output, err := cmd.CombinedOutput()
+	// Variant-aware: tries wg first, falls back to awg for AmneziaWG interfaces.
+	output, err := wgShowInterface("", interfaceName, "preshared-keys")
 	if err != nil {
 		logger.Error("Failed to read PSKs from %s: %v", interfaceName, err)
 		w.sendMessage(GatewayMessage{
@@ -300,8 +300,8 @@ func (w *WebSocketAgent) readWireGuardPresharedKeysCommand(args map[string]inter
 		return &CommandResult{Success: false, Error: "interface name required"}
 	}
 
-	cmd := execCommand("wg", "show", interfaceName, "preshared-keys")
-	output, err := cmd.CombinedOutput()
+	// Variant-aware: tries wg first, falls back to awg for AmneziaWG interfaces.
+	output, err := wgShowInterface("", interfaceName, "preshared-keys")
 	if err != nil {
 		return &CommandResult{Success: false, Error: fmt.Sprintf("wg show failed: %v", err)}
 	}

@@ -327,17 +327,22 @@ func (c *ShieldMetricsCollector) getOverlayClientInterfaces(ctx context.Context)
 	// Strategy: Get ALL WireGuard interfaces, then check their config files for role marker
 	// Config files should have comment: # Interface-Role: overlay_clients
 
-	// First, get all WireGuard interfaces from system (requires sudo for privycs user)
-	cmd := exec.CommandContext(ctx, "sudo", "wg", "show", "interfaces")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		// WireGuard might not be available or no interfaces exist
-		logger.Debug("Failed to get WireGuard interfaces: %v", err)
+	// First, get all WireGuard + AmneziaWG interfaces from system (requires sudo).
+	// wg and awg use separate netlink families so each tool only lists its own variant.
+	wgCmd := exec.CommandContext(ctx, "sudo", "wg", "show", "interfaces")
+	wgOut, wgErr := wgCmd.CombinedOutput()
+	awgCmd := exec.CommandContext(ctx, "sudo", "awg", "show", "interfaces")
+	awgOut, _ := awgCmd.CombinedOutput()
+	if wgErr != nil && len(awgOut) == 0 {
+		logger.Debug("Failed to get WG/AWG interfaces: %v", wgErr)
 		return interfaces, nil
 	}
 
-	// Parse interface names (space-separated on one line)
-	ifaceNames := strings.Fields(strings.TrimSpace(string(output)))
+	// Parse interface names (space-separated, possibly across both outputs)
+	ifaceNames := append(
+		strings.Fields(strings.TrimSpace(string(wgOut))),
+		strings.Fields(strings.TrimSpace(string(awgOut)))...,
+	)
 
 	// For each interface, check if it's an overlay_clients interface
 	for _, ifName := range ifaceNames {
@@ -378,11 +383,15 @@ func (c *ShieldMetricsCollector) getOverlayClientInterfaces(ctx context.Context)
 func (c *ShieldMetricsCollector) getActivePeers(ctx context.Context, interfaceName string) ([]ShieldPeerData, error) {
 	peers := []ShieldPeerData{}
 
-	// Use wg show to get peer data (requires sudo for privycs user)
+	// Try wg show dump first, fall back to awg show dump for AmneziaWG interfaces.
 	cmd := exec.CommandContext(ctx, "sudo", "wg", "show", interfaceName, "dump")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return nil, fmt.Errorf("wg show failed: %w", err)
+		awgCmd := exec.CommandContext(ctx, "sudo", "awg", "show", interfaceName, "dump")
+		output, err = awgCmd.CombinedOutput()
+		if err != nil {
+			return nil, fmt.Errorf("wg/awg show failed: %w", err)
+		}
 	}
 
 	lines := strings.Split(string(output), "\n")

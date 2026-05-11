@@ -313,18 +313,18 @@ func (w *WebSocketAgent) runHealthChecks() []healthCheckResult {
 	}
 	results = append(results, wsCheck)
 
-	// Check 3: WireGuard interfaces are up (if any existed before update)
+	// Check 3: WireGuard / AmneziaWG interfaces are up (if any existed before update)
 	wgCheck := healthCheckResult{name: "wireguard_interfaces", healthy: true}
-	wgOutput, err := exec.Command("wg", "show", "interfaces").Output()
-	if err != nil {
-		// wg not installed or no interfaces - not a failure, just informational
-		wgCheck.detail = "wireguard not available or no interfaces configured"
+	wgOutput, wgErr := exec.Command("wg", "show", "interfaces").Output()
+	awgOutput, _ := exec.Command("awg", "show", "interfaces").Output()
+	combined := strings.TrimSpace(string(wgOutput) + " " + string(awgOutput))
+	if wgErr != nil && len(awgOutput) == 0 {
+		wgCheck.detail = "wireguard/amneziawg not available or no interfaces configured"
 	} else {
-		interfaces := strings.TrimSpace(string(wgOutput))
-		if interfaces == "" {
-			wgCheck.detail = "no wireguard interfaces active"
+		if combined == "" {
+			wgCheck.detail = "no wireguard/amneziawg interfaces active"
 		} else {
-			wgCheck.detail = fmt.Sprintf("active interfaces: %s", interfaces)
+			wgCheck.detail = fmt.Sprintf("active interfaces: %s", combined)
 		}
 	}
 	results = append(results, wgCheck)

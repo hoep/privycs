@@ -4,7 +4,54 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.4 (2026-05-11) -- Current Release
+## v0.8.4.5 (2026-05-11) -- Current Release
+
+### AmneziaWG peers fully integrated into agent statistics + monitoring
+
+Closes a latent functional gap: wg and awg userspace tools each use a
+distinct kernel netlink family and are mutually blind. The agent
+previously called only `wg show` for every state query, so any AWG
+interface would have produced empty cache rows, missing peer counts,
+zero transfer bytes, and no kernel-handshake events. This release
+closes that gap before any production AWG-interface is enabled.
+
+Adds `wgShowInterface` helper (tries wg, falls back to awg) used by 9
+per-interface query sites. `updateWireGuardCache` now runs both
+`wg show all dump` AND `awg show all dump` and merges them. Parser
+distinguishes interface headers (5 cols WG, 22 cols AWG) from peer
+rows (9 cols) by exact column count. Kernel-monitor regex patterns
+updated from `wireguard: ...` to `(?:wireguard|amneziawg): ...` so
+all 14 event types are recognised for both modules. 5 stats/health
+collector sites plus 5 infrastructure subpackage call sites updated
+to merge both tools' output.
+
+Additive change: WG-only environments behave identically (missing
+awg binary returns empty output, concatenated as nothing). AWG-aware
+behavior activates only when an AWG interface exists.
+
+Files: `cmd/agent/wg_show_helper.go` (new),
+`cmd/agent/wireguard_cache_manager.go`,
+`cmd/agent/wireguard_kernel_monitor.go`,
+`cmd/agent/overlay_state.go`,
+`cmd/agent/overlay_dns_resolution.go`,
+`cmd/agent/overlay_endpoint_routes.go`,
+`cmd/agent/mtu_discovery.go`,
+`cmd/agent/peer_health_reporter.go`,
+`cmd/agent/shield_metrics_collector.go`,
+`cmd/agent/websocket_agent_overlay_client_routing.go`,
+`cmd/agent/websocket_agent_overlay_namespace.go`,
+`cmd/agent/websocket_agent_overlay_routing.go`,
+`cmd/agent/websocket_vpn_methods.go`,
+`cmd/agent/agent_self_update.go`,
+`cmd/agent/infrastructure/timeseries/metrics_collector.go`,
+`cmd/agent/infrastructure/vpn/agent_vpn_manager_stats.go`,
+`cmd/agent/infrastructure/vpn/metrics_vpn_interface.go`,
+`cmd/agent/infrastructure/vpn/metrics_vpn_latency.go`,
+`cmd/agent/infrastructure/wireguard/monitor_utils.go`.
+
+---
+
+## v0.8.4.4 (2026-05-11)
 
 ### Revert v0.8.4.3 fq_codel qdisc
 

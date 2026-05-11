@@ -5,11 +5,13 @@ import (
 	"strings"
 )
 
-// isInterfaceActive checks if a WireGuard interface is active
+// isInterfaceActive checks if a WireGuard or AmneziaWG interface is active.
+// `wg show` and `awg show` use separate netlink families so we try both.
 func (m *WireGuardMonitor) isInterfaceActive(interfaceName string) bool {
-	cmd := exec.Command("sudo", "wg", "show", interfaceName)
-	err := cmd.Run()
-	return err == nil
+	if exec.Command("sudo", "wg", "show", interfaceName).Run() == nil {
+		return true
+	}
+	return exec.Command("sudo", "awg", "show", interfaceName).Run() == nil
 }
 
 // determineInterfaceType determines if interface is server, client, or routing

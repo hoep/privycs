@@ -113,12 +113,10 @@ func verifyAndFailoverEndpoint(namespace, peerName string, resolvedIPs []string,
 		return fmt.Errorf("invalid endpoint format: %s", originalEndpoint)
 	}
 
-	// Get peer public key from wg show
-	// #nosec G204 -- namespace and peer name are validated
-	cmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName, "peers")
-	output, err := cmd.CombinedOutput()
+	// Get peer public key. Variant-aware: tries wg, falls back to awg.
+	output, err := wgShowInterface(namespace, peerName, "peers")
 	if err != nil {
-		return fmt.Errorf("failed to get peer public key: %s", string(output))
+		return fmt.Errorf("failed to get peer public key: %v", err)
 	}
 
 	peerPublicKey := strings.TrimSpace(string(output))
@@ -145,12 +143,10 @@ func verifyAndFailoverEndpoint(namespace, peerName string, resolvedIPs []string,
 		// Wait for handshake (5-10 seconds)
 		time.Sleep(8 * time.Second)
 
-		// Check for handshake and transfer
-		// #nosec G204 -- validated parameters
-		showCmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName)
-		showOutput, err := showCmd.CombinedOutput()
+		// Check for handshake and transfer. Variant-aware.
+		showOutput, err := wgShowInterface(namespace, peerName)
 		if err != nil {
-			logger.Warning("Failed to check WireGuard status: %s", string(showOutput))
+			logger.Warning("Failed to check WireGuard status: %v", err)
 			continue
 		}
 

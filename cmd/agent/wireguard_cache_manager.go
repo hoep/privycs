@@ -66,18 +66,37 @@ type VPNInterfaceMetric struct {
 	Peers             []VPNPeerMetric `json:"peers"`
 }
 
-// updateWireGuardCache updates cached WireGuard data using single wg show all dump call
+// updateWireGuardCache updates cached WireGuard data using single wg show all dump call.
+//
+// As of v0.8.4.5 also runs `awg show all dump` to include AmneziaWG interfaces.
+// `wg` and `awg` use separate netlink families so each tool is blind to the
+// other variant — without the second dump, AWG interfaces would be silently
+// missing from all VPN metrics, peer counters, handshake monitoring, and
+// bandwidth statistics.
 func (c *WSMetricsCollector) updateWireGuardCache() {
 	// Cache data for 1 second to avoid multiple calls per collection cycle
 	if c.cachedWgData != nil && time.Since(c.lastWgUpdate) < time.Second {
 		return
 	}
 
-	// Single wg show all dump call for all interfaces and peers in root namespace (execCommand adds sudo)
-	cmd := execCommand("wg", "show", "all", "dump")
-	output, err := cmd.Output()
-	if err != nil {
-		output = []byte{}
+	// WG dump (root namespace)
+	wgCmd := execCommand("wg", "show", "all", "dump")
+	wgOutput, wgErr := wgCmd.Output()
+	if wgErr != nil {
+		wgOutput = []byte{}
+	}
+
+	// AWG dump (root namespace) — same output format, separate netlink family.
+	// Silent on systems without AWG installed; that's expected.
+	awgCmd := execCommand("awg", "show", "all", "dump")
+	awgOutput, _ := awgCmd.Output() // ignore error: missing awg binary is normal
+
+	output := wgOutput
+	if len(awgOutput) > 0 {
+		if len(output) > 0 {
+			output = append(output, '\n')
+		}
+		output = append(output, awgOutput...)
 	}
 
 	// Also collect from network namespaces (overlay peer interfaces)
@@ -150,7 +169,12 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDump() string {
 			logger.Warning("Skipping invalid namespace name %q: %v", ns, err)
 			continue
 		}
-		script.WriteString(fmt.Sprintf(`echo "NS:%s";ip netns exec %s wg show all dump 2>/dev/null;`, ns, ns))
+		// Per namespace: dump both wg AND awg interfaces. Either may be empty;
+		// both blind to the other variant, so we need to ask each tool.
+		script.WriteString(fmt.Sprintf(
+			`echo "NS:%s";ip netns exec %s wg show all dump 2>/dev/null;ip netns exec %s awg show all dump 2>/dev/null;`,
+			ns, ns, ns,
+		))
 	}
 
 	batchCmd := execCommand("bash", "-c", script.String())
@@ -207,14 +231,24 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDumpFallback(namespaces []
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
 
+			// Collect both WG and AWG dumps from this namespace; either may be empty.
 			nsCmd := execCommand("ip", "netns", "exec", ns, "wg", "show", "all", "dump")
-			output, err := nsCmd.Output()
-			if err != nil || len(strings.TrimSpace(string(output))) == 0 {
+			wgOut, _ := nsCmd.Output()
+			nsAwgCmd := execCommand("ip", "netns", "exec", ns, "awg", "show", "all", "dump")
+			awgOut, _ := nsAwgCmd.Output()
+			combined := append([]byte{}, wgOut...)
+			if len(awgOut) > 0 {
+				if len(combined) > 0 && combined[len(combined)-1] != '\n' {
+					combined = append(combined, '\n')
+				}
+				combined = append(combined, awgOut...)
+			}
+			if len(strings.TrimSpace(string(combined))) == 0 {
 				return
 			}
 
 			var taggedOutput strings.Builder
-			for _, outputLine := range strings.Split(string(output), "\n") {
+			for _, outputLine := range strings.Split(string(combined), "\n") {
 				outputLine = strings.TrimSpace(outputLine)
 				if outputLine == "" {
 					continue
@@ -242,34 +276,57 @@ func (c *WSMetricsCollector) collectNamespaceWireGuardDumpFallback(namespaces []
 	return allOutput.String()
 }
 
-// parseWireGuardDump parses wg show all dump output into structured data
+// parseWireGuardDump parses `wg show all dump` AND `awg show all dump` output
+// into structured data. Both tools share the same line-oriented format with
+// per-line tab-separated fields. They differ in interface header column count:
+//
+//	WG interface header:   iface privkey pubkey listenport fwmark            (5 fields)
+//	AWG interface header:  iface privkey pubkey listenport jc jmin jmax s1   (22 fields)
+//	                       s2 s3 s4 h1 h2 h3 h4 i1 i2 i3 i4 i5 fwmark
+//	Peer line:             iface pubkey psk endpoint allowedips handshake    (9 fields)
+//	                       rx tx keepalive
+//
+// We identify lines by column count: exactly 9 fields = peer, otherwise =
+// interface header (registered but no peer data parsed).
 func (c *WSMetricsCollector) parseWireGuardDump(output string) *WireGuardData {
 	lines := strings.Split(output, "\n")
 	interfaceMap := make(map[string]*WireGuardInterfaceData)
 
+	// Helper: ensure interface entry exists in the map.
+	ensureInterface := func(name string) {
+		if _, exists := interfaceMap[name]; !exists {
+			interfaceMap[name] = &WireGuardInterfaceData{
+				Name:  name,
+				Peers: []WireGuardPeerData{},
+			}
+		}
+	}
+
 	for _, line := range lines {
 		fields := strings.Fields(line)
-		if len(fields) < 6 {
+		if len(fields) < 2 {
 			continue
 		}
 
 		interfaceName := fields[0]
-		peerKey := fields[1]
 
-		// Skip interface lines (where interface == peer)
+		// Interface header line: 5 fields (WG) or 22 fields (AWG). Register the
+		// interface so it shows up in metrics even with zero peers, but do not
+		// parse as a peer (column meanings differ — would produce garbage).
+		if len(fields) != 9 {
+			ensureInterface(interfaceName)
+			continue
+		}
+
+		// Peer line. Defensive: skip if first two fields are identical (legacy
+		// safety; should not happen in real dumps).
+		peerKey := fields[1]
 		if interfaceName == peerKey {
 			continue
 		}
 
-		// Get or create interface
-		if _, exists := interfaceMap[interfaceName]; !exists {
-			interfaceMap[interfaceName] = &WireGuardInterfaceData{
-				Name:  interfaceName,
-				Peers: []WireGuardPeerData{},
-			}
-		}
+		ensureInterface(interfaceName)
 
-		// Parse peer data
 		peer := WireGuardPeerData{
 			PublicKey:  peerKey,
 			Endpoint:   fields[3],
@@ -287,10 +344,8 @@ func (c *WSMetricsCollector) parseWireGuardDump(output string) *WireGuardData {
 		}
 
 		// Parse transfer bytes
-		if len(fields) >= 8 {
-			peer.RxBytes, _ = strconv.ParseUint(fields[6], 10, 64)
-			peer.TxBytes, _ = strconv.ParseUint(fields[7], 10, 64)
-		}
+		peer.RxBytes, _ = strconv.ParseUint(fields[6], 10, 64)
+		peer.TxBytes, _ = strconv.ParseUint(fields[7], 10, 64)
 
 		interfaceMap[interfaceName].Peers = append(interfaceMap[interfaceName].Peers, peer)
 	}

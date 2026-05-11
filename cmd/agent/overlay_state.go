@@ -230,12 +230,12 @@ func IsNamespaceRunning(peerName string) bool {
 	return strings.Contains(string(output), namespace)
 }
 
-// IsWireGuardRunningInNamespace checks if WireGuard is running inside namespace
+// IsWireGuardRunningInNamespace checks if WireGuard (or AmneziaWG) is running
+// inside the namespace. wgShowInterface tries wg then falls back to awg so
+// both variants report correctly.
 func IsWireGuardRunningInNamespace(peerName string) bool {
 	namespace := namespacePrefix + peerName
-	// #nosec G204 -- namespace and peerName are validated internal identifiers with fixed prefix
-	cmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName)
-	err := cmd.Run()
+	_, err := wgShowInterface(namespace, peerName)
 	return err == nil
 }
 
@@ -257,10 +257,9 @@ func GetNamespaceStatus(peerName string) map[string]interface{} {
 	}
 	status["namespace_exists"] = true
 
-	// Check WireGuard interface
-	// #nosec G204 -- namespace and peerName are validated internal identifiers with fixed prefix
-	cmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", peerName)
-	if output, err := cmd.Output(); err == nil {
+	// Check WireGuard / AmneziaWG interface. wgShowInterface tries wg then
+	// falls back to awg so both variants report correctly.
+	if output, err := wgShowInterface(namespace, peerName); err == nil {
 		status["wireguard_up"] = true
 		// Parse handshake info
 		if strings.Contains(string(output), "latest handshake") {
@@ -271,16 +270,16 @@ func GetNamespaceStatus(peerName string) map[string]interface{} {
 	// Check veth host side
 	vethHost := vethHostPrefix + peerName
 	// #nosec G204 -- vethHost is constructed with validated prefix and internal identifier
-	cmd = execCommand("ip", "link", "show", vethHost)
-	if err := cmd.Run(); err == nil {
+	vethHostCmd := execCommand("ip", "link", "show", vethHost)
+	if err := vethHostCmd.Run(); err == nil {
 		status["veth_host_up"] = true
 	}
 
 	// Check veth namespace side
 	vethNs := vethNamespacePrefix + peerName
 	// #nosec G204 -- namespace and vethNs are constructed with validated prefixes and internal identifiers
-	cmd = execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", vethNs)
-	if err := cmd.Run(); err == nil {
+	vethNsCmd := execCommand("ip", "netns", "exec", namespace, "ip", "link", "show", vethNs)
+	if err := vethNsCmd.Run(); err == nil {
 		status["veth_ns_up"] = true
 	}
 

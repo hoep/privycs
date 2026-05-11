@@ -209,13 +209,12 @@ func (w *WebSocketAgent) setupOverlayClientRoutingCommand(args map[string]interf
 	}
 }
 
-// getClientWireGuardIP retrieves the WireGuard IP assigned to a client peer
+// getClientWireGuardIP retrieves the WireGuard / AmneziaWG IP assigned to a client peer.
 func (w *WebSocketAgent) getClientWireGuardIP(interfaceName string, peerID int) (string, error) {
-	// Use wg show to get peer allowed-ips (which is the client's tunnel IP from our perspective)
-	cmd := execCommand("wg", "show", interfaceName, "allowed-ips") // #nosec G204
-	output, err := cmd.Output()
+	// Variant-aware: tries wg, falls back to awg for AmneziaWG interfaces.
+	output, err := wgShowInterface("", interfaceName, "allowed-ips")
 	if err != nil {
-		return "", fmt.Errorf("wg show failed: %w", err)
+		return "", fmt.Errorf("wg/awg show failed: %w", err)
 	}
 
 	// Parse output to find the client's IP
@@ -354,7 +353,8 @@ func (w *WebSocketAgent) getClientIPv6FromPeer(interfaceName string, clientIPv4 
 		searchIP = searchIP[:idx]
 	}
 
-	out, err := execCommand("wg", "show", interfaceName, "allowed-ips").CombinedOutput()
+	// Variant-aware: tries wg, falls back to awg.
+	out, err := wgShowInterface("", interfaceName, "allowed-ips")
 	if err != nil {
 		return ""
 	}

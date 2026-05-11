@@ -625,15 +625,17 @@ func (mc *MetricsCollector) getNetworkInterfacesCount() int {
 }
 
 func (mc *MetricsCollector) getVPNActiveConnections() int {
-	cmd := exec.Command("wg", "show", "all")
-	output, err := cmd.Output()
-	if err != nil {
-		return 0
-	}
+	// Sum across both wg and awg — separate netlink families, separate tools.
 	count := 0
-	for _, line := range strings.Split(string(output), "\n") {
-		if strings.Contains(line, "peer") {
-			count++
+	for _, tool := range []string{"wg", "awg"} {
+		out, err := exec.Command(tool, "show", "all").Output()
+		if err != nil {
+			continue
+		}
+		for _, line := range strings.Split(string(out), "\n") {
+			if strings.Contains(line, "peer") {
+				count++
+			}
 		}
 	}
 	return count
@@ -644,13 +646,16 @@ func (mc *MetricsCollector) getVPNTotalPeers() int {
 }
 
 func (mc *MetricsCollector) getVPNInterfacesCount() int {
-	cmd := exec.Command("wg", "show", "interfaces")
-	output, err := cmd.Output()
-	if err != nil {
-		return 0
+	// Sum across both wg and awg.
+	total := 0
+	for _, tool := range []string{"wg", "awg"} {
+		out, err := exec.Command(tool, "show", "interfaces").Output()
+		if err != nil {
+			continue
+		}
+		total += len(strings.Fields(strings.TrimSpace(string(out))))
 	}
-	ifaces := strings.Fields(strings.TrimSpace(string(output)))
-	return len(ifaces)
+	return total
 }
 
 func (mc *MetricsCollector) getSystemUptimeSeconds() int {

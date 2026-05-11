@@ -4,7 +4,117 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.4 (2026-05-11) -- Current Release
+## v0.8.4.5 (2026-05-11) -- Current Release
+
+### AmneziaWG peers fully integrated into agent statistics + monitoring
+
+Closes a latent functional gap where AmneziaWG interfaces would have been
+silently invisible to the agent's metrics pipeline once any operator
+enabled `obfuscation_enabled=true` on an interface. The wg and awg
+userspace tools each use a distinct kernel netlink family and are
+mutually blind: `wg show <awg-iface>` returns `Operation not supported`
+and vice versa. The agent previously called only `wg show` everywhere,
+so any AWG interface would have produced empty cache rows, missing
+peer counts, zero transfer bytes, and no kernel-handshake events in
+the connection-state tracker. v0.8.4.0 shipped the AWG control plane
+(create / configure / apply) but did not extend the monitor side; this
+release closes that gap before any production AWG-interface is enabled.
+
+#### What changed
+
+  * **`cmd/agent/wg_show_helper.go`** (new) — `wgShowInterface(namespace,
+    iface, args...)` tries `wg show` first and falls back to `awg show`
+    if wg reports the interface as unsupported. Used by every
+    per-interface state query.
+  * **`cmd/agent/wireguard_cache_manager.go`** — `updateWireGuardCache`
+    now runs `wg show all dump` AND `awg show all dump` and merges
+    both into the same `WireGuardData` structure. `parseWireGuardDump`
+    distinguishes interface headers (5 cols for WG, 22 cols for AWG
+    including Jc/Jmin/Jmax/S1-S4/H1-H4/I1-I5) from peer rows (9 cols)
+    by exact column count rather than the previous `len < 6` filter
+    that silently misclassified AWG headers as peers.
+  * **`cmd/agent/wireguard_kernel_monitor.go`** — all 14 regex
+    patterns updated from `wireguard: …` to
+    `(?:wireguard|amneziawg): …` so kernel-log events
+    (handshake init/response, keypair created/destroyed, keepalives,
+    handshake retries / giving-up, interface created/destroyed,
+    invalid key, cookie reply, module load/unload) are recognised
+    for both kernel modules. The line-level filter is now
+    pattern-based rather than `strings.Contains("wireguard:")` so it
+    also matches `amneziawg:`.
+  * **9 per-interface query sites** migrated to the
+    variant-aware helper: `addEndpointRouteInNamespace`,
+    `IsWireGuardRunningInNamespace`, `GetNamespaceStatus`,
+    `readWireGuardPresharedKeys` (two call sites in mtu_discovery),
+    `parseAppliedConfig`, `getClientWireGuardIP`, two sites in
+    overlay_endpoint_routes (`ensureEndpointRoute`,
+    `addEndpointRouteAfterWGStart`), DNS resolution variant in
+    overlay_dns_resolution, and the IPv6 peer-IP lookup in
+    websocket_agent_overlay_client_routing.
+  * **5 stats/health collector sites** in `cmd/agent/`
+    (peer_health_reporter, shield_metrics_collector — 2 sites,
+    websocket_vpn_methods) and **infrastructure subpackages**
+    (`infrastructure/vpn/agent_vpn_manager_stats`,
+    `infrastructure/vpn/metrics_vpn_interface`,
+    `infrastructure/vpn/metrics_vpn_latency`,
+    `infrastructure/timeseries/metrics_collector`,
+    `infrastructure/wireguard/monitor_utils`) updated to call both
+    tools and merge output.
+  * **`cmd/agent/agent_self_update.go`** — post-update health check
+    now recognises AWG interfaces as a valid "wireguard healthy"
+    signal.
+
+#### Backwards compatibility
+
+All changes are additive. WG-only environments behave identically:
+`awg show` failing with "command not found" produces empty output
+which is concatenated as nothing. Per-interface query sites still
+try wg first, so the WG hot path is unchanged. AWG-aware behavior
+activates only when an AWG interface actually exists.
+
+#### Verification
+
+Empirical tool-compatibility matrix verified live on the production
+host: `wg show` returns `Operation not supported` on AWG interfaces
+and is missing from `wg show all dump`; `awg show all dump` returns
+the same dump format plus extra columns for AWG-specific fields.
+Test AWG interface created and parsed correctly by the dump+parse
+path. WG-only test suite still passes. The one pre-existing test
+failure (`TestWireGuardKernelMonitor_ParseSecurityEvents/under_load`)
+is unrelated and predates this iteration.
+
+#### Why this matters operationally
+
+This shipped before any production AWG interface was enabled, so no
+real-world stats data was lost. If a v0.8.4.0-v0.8.4.4 deployment
+had ever toggled `obfuscation_enabled=true` on an interface, that
+interface's peers would have appeared in the UI as
+"never connected, 0 bytes" while actually flowing traffic — a quiet
+discrepancy that's easier to fix proactively than after the fact.
+
+Files: `cmd/agent/wg_show_helper.go` (new),
+`cmd/agent/wireguard_cache_manager.go`,
+`cmd/agent/wireguard_kernel_monitor.go`,
+`cmd/agent/mtu_discovery.go`,
+`cmd/agent/overlay_dns_resolution.go`,
+`cmd/agent/overlay_endpoint_routes.go`,
+`cmd/agent/overlay_state.go`,
+`cmd/agent/peer_health_reporter.go`,
+`cmd/agent/shield_metrics_collector.go`,
+`cmd/agent/websocket_agent_overlay_client_routing.go`,
+`cmd/agent/websocket_agent_overlay_namespace.go`,
+`cmd/agent/websocket_agent_overlay_routing.go`,
+`cmd/agent/websocket_vpn_methods.go`,
+`cmd/agent/agent_self_update.go`,
+`cmd/agent/infrastructure/timeseries/metrics_collector.go`,
+`cmd/agent/infrastructure/vpn/agent_vpn_manager_stats.go`,
+`cmd/agent/infrastructure/vpn/metrics_vpn_interface.go`,
+`cmd/agent/infrastructure/vpn/metrics_vpn_latency.go`,
+`cmd/agent/infrastructure/wireguard/monitor_utils.go`.
+
+---
+
+## v0.8.4.4 (2026-05-11)
 
 ### Revert v0.8.4.3 fq_codel qdisc
 

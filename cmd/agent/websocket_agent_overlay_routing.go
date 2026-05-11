@@ -346,12 +346,12 @@ func (w *WebSocketAgent) validateWireGuardConfig(interfaceName string) error {
 	return nil
 }
 
-// parseAppliedConfig parses applied WireGuard configuration
+// parseAppliedConfig parses applied WireGuard / AmneziaWG configuration
 func (w *WebSocketAgent) parseAppliedConfig(interfaceName string) (int, []string, error) {
-	cmd := execCommand("wg", "show", interfaceName)
-	output, err := cmd.Output()
+	// Variant-aware: tries wg, falls back to awg for AmneziaWG interfaces.
+	output, err := wgShowInterface("", interfaceName)
 	if err != nil {
-		return 0, nil, fmt.Errorf("wg show failed: %w", err)
+		return 0, nil, fmt.Errorf("wg/awg show failed: %w", err)
 	}
 
 	// Count peers

@@ -481,11 +481,17 @@ func checkHandshakeInNamespace(namespace string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	// Try wg show first, fall back to awg show for AmneziaWG namespaces.
 	// #nosec G204 -- namespace is validated internal identifier
 	cmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "wg", "show")
 	output, err := cmd.Output()
 	if err != nil {
-		return false
+		// #nosec G204 -- namespace is validated internal identifier
+		awgCmd := exec.CommandContext(ctx, "sudo", "ip", "netns", "exec", namespace, "awg", "show")
+		output, err = awgCmd.Output()
+		if err != nil {
+			return false
+		}
 	}
 
 	for _, line := range strings.Split(string(output), "\n") {

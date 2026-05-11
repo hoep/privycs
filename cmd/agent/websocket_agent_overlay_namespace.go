@@ -412,9 +412,9 @@ func (w *WebSocketAgent) startWireGuardInNamespace(namespace, interfaceName stri
 
 // addEndpointRouteInNamespace adds a route for the VPN endpoint via veth gateway
 func (w *WebSocketAgent) addEndpointRouteInNamespace(namespace, interfaceName string) error {
-	// Get endpoint IP from wg show
-	cmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", interfaceName, "endpoints") // #nosec G204
-	output, err := cmd.Output()
+	// Get endpoint IP from wg show. Variant-aware: tries wg first, falls back
+	// to awg so AmneziaWG-variant interfaces work the same way.
+	output, err := wgShowInterface(namespace, interfaceName, "endpoints")
 	if err != nil {
 		logger.Warning("Failed to get endpoint for %s: %v", interfaceName, err)
 		return nil
@@ -603,9 +603,10 @@ func (w *WebSocketAgent) overlayNamespaceStatusCommand(args map[string]interface
 	status["namespace_exists"] = err == nil && strings.Contains(string(output), namespace)
 
 	if status["namespace_exists"].(bool) {
-		// Check WireGuard interface status in namespace - requires sudo
-		wgCmd := execCommand("ip", "netns", "exec", namespace, "wg", "show", interfaceName) // #nosec G204
-		wgOutput, err := wgCmd.CombinedOutput()
+		// Check WG / AWG interface status in namespace. wgShowInterface tries
+		// wg then falls back to awg, so AmneziaWG interfaces also get reported
+		// as "up".
+		wgOutput, err := wgShowInterface(namespace, interfaceName)
 		status["wireguard_up"] = err == nil
 		if err == nil {
 			status["wireguard_status"] = string(wgOutput)

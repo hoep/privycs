@@ -9,17 +9,38 @@ import (
 	"time"
 )
 
-// collectWgShowData collects raw wg show output for Gateway processing
+// collectWgShowData collects raw `wg show` plus `awg show` output for Gateway
+// processing. `wg` and `awg` use separate netlink families and are blind to
+// the other variant, so we concatenate both outputs. Gateway-side parser
+// treats sections additively — order doesn't matter.
 func (c *WSMetricsCollector) collectWgShowData() map[string]interface{} {
-	cmd := execCommand("wg", "show")
-	output, err := cmd.Output()
-	if err != nil {
-		// log.Printf("ERROR: Failed to run sudo wg show: %v", err)
-		return map[string]interface{}{"raw_output": "", "error": err.Error()}
+	wgCmd := execCommand("wg", "show")
+	wgOut, wgErr := wgCmd.Output()
+	if wgErr != nil {
+		wgOut = nil
+	}
+
+	awgCmd := execCommand("awg", "show")
+	awgOut, _ := awgCmd.Output() // missing awg binary is normal
+
+	if len(wgOut) == 0 && len(awgOut) == 0 {
+		errMsg := ""
+		if wgErr != nil {
+			errMsg = wgErr.Error()
+		}
+		return map[string]interface{}{"raw_output": "", "error": errMsg}
+	}
+
+	combined := append([]byte{}, wgOut...)
+	if len(awgOut) > 0 {
+		if len(combined) > 0 && combined[len(combined)-1] != '\n' {
+			combined = append(combined, '\n')
+		}
+		combined = append(combined, awgOut...)
 	}
 
 	return map[string]interface{}{
-		"raw_output": string(output),
+		"raw_output": string(combined),
 		"timestamp":  time.Now(),
 	}
 }

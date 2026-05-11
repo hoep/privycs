@@ -17,17 +17,27 @@ func (ws *MetricsWebSocketService) getVPNInterfaceMetrics() []VPNInterfaceMetric
 	return ws.getVPNInterfaceMetricsFromDB()
 }
 
-// getVPNInterfaceMetricsFromCommand gets metrics using command-line fallback
+// getVPNInterfaceMetricsFromCommand gets metrics using command-line fallback.
+// Merges both `wg show all` (WireGuard) and `awg show all` (AmneziaWG) so
+// both variants appear in the metrics. wg and awg are mutually blind because
+// they use separate netlink families.
 func (ws *MetricsWebSocketService) getVPNInterfaceMetricsFromCommand() []VPNInterfaceMetrics {
 	interfaces := []VPNInterfaceMetrics{}
 
-	cmd := exec.Command("sudo", "wg", "show", "all")
-	output, err := cmd.Output()
-	if err != nil {
+	wgOut, _ := exec.Command("sudo", "wg", "show", "all").Output()
+	awgOut, _ := exec.Command("sudo", "awg", "show", "all").Output()
+	combined := string(wgOut)
+	if len(awgOut) > 0 {
+		if combined != "" && !strings.HasSuffix(combined, "\n") {
+			combined += "\n"
+		}
+		combined += string(awgOut)
+	}
+	if combined == "" {
 		return interfaces
 	}
 
-	lines := strings.Split(string(output), "\n")
+	lines := strings.Split(combined, "\n")
 	return ws.parseWGInterfaceOutput(lines, interfaces)
 }
 
