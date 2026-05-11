@@ -172,16 +172,6 @@ func (w *WebSocketAgent) createVethPairByID(namespace string, peerID int) error 
 		logger.Warning("Failed to set MTU on %s: %v, output: %s", veth1, err, string(output))
 	}
 
-	// Apply fq_codel qdisc to both ends of the veth pair. The default `noqueue`
-	// on veth provides no buffering or fair queueing; under nested-tunnel
-	// traffic with high RTT to remote VPN exits this produces tail-drops and
-	// retransmits that cap multi-stream throughput. fq_codel adds AQM plus
-	// per-flow fair scheduling and noticeably improves both single- and
-	// multi-stream throughput through shielded overlay paths. Idempotent via
-	// `tc qdisc replace`.
-	applyFqCodelQdisc(veth0, "")
-	applyFqCodelQdisc(veth1, namespace)
-
 	// Bring up veth0 in host (requires sudo)
 	upCmd0 := execCommand("ip", "link", "set", veth0, "up") // #nosec G204
 	if output, err := upCmd0.CombinedOutput(); err != nil {

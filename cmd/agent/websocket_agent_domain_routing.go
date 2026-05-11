@@ -169,12 +169,6 @@ func (w *WebSocketAgent) handleDomainRoutingSync(msg GatewayMessage) {
 	startTime := time.Now()
 	logger.Info("Received domain routing sync from gateway")
 
-	// One-shot per agent process: walk all existing overlay veth pairs and
-	// shielded WG interfaces and apply fq_codel qdisc. Newly created veth
-	// pairs get fq_codel applied during creation (createVethPairByID); this
-	// pass upgrades veths that pre-existed the agent restart.
-	go w.applyFqCodelToAllOverlayPaths()
-
 	// Wait for overlay namespace startup to complete before setting up routing tables.
 	// Domain routing tables need the exit veth devices (v0-XXXXX) to exist.
 	// Without this, ip route add default via X dev v0-XXXXX fails and the table
