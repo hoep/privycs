@@ -199,16 +199,24 @@ func (w *WebSocketAgent) authenticate() error {
 	InvalidateAWGCapabilityCache()
 	awgCap := DetectAWGCapability()
 
+	// Enumerate non-VPN local subnets so the gateway can reject a
+	// VPN-interface create whose tunnel range would overlap a physical
+	// interface on this host. Without this list the gateway only knows
+	// its own subnets — the agent might run on a different network and
+	// the gap shows up as "interface created but won't come up".
+	localSubnets := EnumerateLocalSubnets()
+
 	authMsg := GatewayMessage{
 		Type:      "auth",
 		Timestamp: time.Now(),
 		Data: map[string]interface{}{
-			"agent_id":     w.config.AgentID,
-			"location":     w.config.Location,
-			"token":        w.config.Token,
-			"version":      version.Version,
-			"build_number": version.BuildNumber,
-			"awg_capable":  awgCap.Capable(),
+			"agent_id":      w.config.AgentID,
+			"location":      w.config.Location,
+			"token":         w.config.Token,
+			"version":       version.Version,
+			"build_number":  version.BuildNumber,
+			"awg_capable":   awgCap.Capable(),
+			"local_subnets": localSubnets,
 		},
 	}
 

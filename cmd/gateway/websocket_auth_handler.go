@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"net"
 	"strings"
@@ -31,6 +32,20 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	// frontend can disable the obfuscation toggle for non-capable agents.
 	awgCapable, _ := msg.Data["awg_capable"].(bool)
 
+	// Local subnet list — non-VPN physical interface CIDRs the agent runs
+	// on. validateSubnetNotLocalForAgent uses this list to reject a VPN
+	// create whose tunnel range would collide with a physical interface
+	// on the host. JSON unmarshals []string into []interface{} so we
+	// flatten back to []string before persisting as JSONB.
+	var localSubnets []string
+	if raw, ok := msg.Data["local_subnets"].([]interface{}); ok {
+		for _, v := range raw {
+			if s, ok := v.(string); ok && s != "" {
+				localSubnets = append(localSubnets, s)
+			}
+		}
+	}
+
 	// Validate JWT token if not using mTLS
 	if !agent.Authenticated {
 		if !g.validateJWTToken(token) {
@@ -46,18 +61,27 @@ func (g *Gateway) handleAgentAuth(agent *AgentConnection, msg GatewayMessage) {
 	agent.Version = version
 	agent.BuildNumber = buildNumber
 
-	// Persist AWG capability so the gateway/frontend can read it without
-	// an in-memory lookup of the live agent connection. The UPSERT-style
-	// query touches only the awg_capable column; other agent_configurations
-	// fields are left to other code paths to manage.
+	// Persist AWG capability + local subnets so the gateway/frontend can
+	// read them without an in-memory lookup of the live agent connection.
+	// The UPSERT-style query touches only these two columns; other
+	// agent_configurations fields are left to other code paths to manage.
 	if g.dbManager != nil {
+		// Marshal localSubnets to JSON for the JSONB column. Empty slice
+		// becomes "[]" (not NULL) so the validator query can rely on a
+		// non-null value when the column exists.
+		subnetsJSON, _ := json.Marshal(localSubnets)
+		if subnetsJSON == nil {
+			subnetsJSON = []byte("[]")
+		}
 		_, dbErr := g.dbManager.GetDB().ExecContext(context.Background(), `
-			INSERT INTO agent_configurations (agent_id, awg_capable)
-			VALUES ($1, $2)
-			ON CONFLICT (agent_id) DO UPDATE SET awg_capable = EXCLUDED.awg_capable
-		`, agentID, awgCapable)
+			INSERT INTO agent_configurations (agent_id, awg_capable, local_subnets)
+			VALUES ($1, $2, $3::jsonb)
+			ON CONFLICT (agent_id) DO UPDATE SET
+				awg_capable = EXCLUDED.awg_capable,
+				local_subnets = EXCLUDED.local_subnets
+		`, agentID, awgCapable, string(subnetsJSON))
 		if dbErr != nil {
-			logger.Warning("Failed to persist awg_capable for agent %s: %v", agentID, dbErr)
+			logger.Warning("Failed to persist agent capability/subnets for %s: %v", agentID, dbErr)
 		}
 	}
 

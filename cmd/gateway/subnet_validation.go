@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"fmt"
 	"net"
 
@@ -177,16 +179,78 @@ func subnetsOverlap(a, b string) bool {
 	return netA.Contains(netB.IP) || netB.Contains(netA.IP)
 }
 
+// validateSubnetNotLocalForAgent extends validateSubnetNotLocal with a
+// query against agent_configurations.local_subnets — the non-VPN
+// interface CIDRs the agent reports at registration. Catches the case
+// where the agent runs on a different network than the gateway and the
+// VPN subnet collides with the AGENT's eth0, which would let
+// validateSubnetNotLocal pass but fail later at wg-quick / openvpn /
+// swanctl bring-up time.
+//
+// Falls through to the gateway-local check on any error querying the
+// agent — best-effort, never blocks a valid create on infrastructure
+// flakiness.
+func (g *Gateway) validateSubnetNotLocalForAgent(ctx context.Context, agentID, subnet string) error {
+	// Gateway-local interfaces first — keeps the cheap check up front.
+	if err := validateSubnetNotLocal(subnet); err != nil {
+		return err
+	}
+	if subnet == "" || agentID == "" || g.dbManager == nil {
+		return nil
+	}
+	_, targetNet, parseErr := net.ParseCIDR(subnet)
+	if parseErr != nil {
+		return nil
+	}
+
+	var raw sql.NullString
+	if err := g.dbManager.GetDB().QueryRowContext(ctx,
+		`SELECT local_subnets::text FROM agent_configurations WHERE agent_id = $1`,
+		agentID,
+	).Scan(&raw); err != nil {
+		// Row missing (agent never authenticated this session, or pre-
+		// migration row) — best-effort, don't block creation.
+		return nil
+	}
+	if !raw.Valid || raw.String == "" || raw.String == "null" {
+		return nil
+	}
+	var subnets []string
+	if jerr := decodeJSONStringSlice(raw.String, &subnets); jerr != nil {
+		return nil
+	}
+	for _, s := range subnets {
+		if s == "" {
+			continue
+		}
+		_, agentNet, err := net.ParseCIDR(s)
+		if err != nil {
+			continue
+		}
+		if targetNet.Contains(agentNet.IP) || agentNet.Contains(targetNet.IP) {
+			return fmt.Errorf("subnet %s overlaps with agent host network %s — pick a non-overlapping private range", subnet, agentNet.String())
+		}
+	}
+	return nil
+}
+
+// decodeJSONStringSlice unwraps a JSONB-text column into a []string.
+// Tolerant of malformed values (returns error) since the caller
+// downgrades to best-effort.
+func decodeJSONStringSlice(s string, out *[]string) error {
+	return json.Unmarshal([]byte(s), out)
+}
+
 // validateSubnetNotLocal rejects a VPN subnet that overlaps with the
 // gateway's own interface addresses. This is a defensive check — OpenVPN
 // or WireGuard would fail to start on the agent side when a tunnel subnet
 // conflicts with a physical interface, but an early rejection in the API
 // produces a cleaner error for the user.
 //
-// Only checks the gateway process's own interfaces, not the agent's.
-// Detecting agent-side conflicts would require the agent to report its
-// interface list; for now we accept the gap because the symptom (OpenVPN
-// refuses to bind) is non-destructive.
+// Only checks the gateway process's own interfaces. For the agent-side
+// equivalent (which catches different-host overlaps), use
+// validateSubnetNotLocalForAgent — it wraps this one and adds a query
+// against agent_configurations.local_subnets.
 func validateSubnetNotLocal(subnet string) error {
 	if subnet == "" {
 		return nil

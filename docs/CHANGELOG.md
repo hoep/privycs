@@ -4,7 +4,49 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.16 (2026-05-11) -- Current Release
+## v0.8.4.17 (2026-05-11) -- Current Release
+
+### Agent-side local-subnet reservation (audit M-5 close-out)
+
+Closes the last open item from the interface-dialog sanity-check audit:
+the gateway can now reject a VPN-interface create whose tunnel subnet
+would collide with a PHYSICAL interface on the AGENT host (not just on
+the gateway host).
+
+Before this release, `validateSubnetNotLocal` only checked the gateway
+process's own interfaces. When an agent ran on a different machine and
+the operator picked an overlapping subnet, the create API returned 200,
+the row landed in the DB, and the agent then failed at `wg-quick up` /
+`openvpn` / `swanctl` bring-up with a confusing "address already in
+use" — the same "API said OK, runtime broken" pattern this release
+cycle has been chasing.
+
+  * **Agent enumerates non-VPN local subnets at registration.** New
+    `cmd/agent/local_subnets.go::EnumerateLocalSubnets()` returns the
+    network-form CIDRs of physical / VLAN / bridge interfaces. Filters
+    out interfaces named after the VPN protocols we manage (wg*, awg*,
+    tun*, tap*, xfrm*, ipsec*, veth*, ns-*) and common container/
+    orchestrator bridges (docker*, br-*, cni*, flannel*, calico*) —
+    those should NOT block legitimate VPN-subnet reuse.
+  * **Auth payload carries `local_subnets`.** Added to the authenticate
+    Data map in `websocket_agent_connection.go`. Older agents that
+    pre-date this field send no value; gateway stores an empty array
+    and falls back to gateway-only checks for those.
+  * **Gateway persists to `agent_configurations.local_subnets JSONB`.**
+    DB migration runs `ALTER TABLE agent_configurations ADD COLUMN
+    local_subnets JSONB NOT NULL DEFAULT '[]'::jsonb`. The auth
+    handler UPSERTs the value alongside `awg_capable` on every
+    reconnect — operator-side network changes propagate without
+    needing a re-enrollment.
+  * **New `validateSubnetNotLocalForAgent(ctx, agentID, subnet)`.** Wraps
+    the existing gateway-local check and adds a per-agent subnet
+    lookup. All ten callsites across WG/OpenVPN/IPSec create + update
+    handlers now use the new variant. Best-effort on DB lookup
+    failures — a transient query error never blocks a valid create.
+
+---
+
+## v0.8.4.16 (2026-05-11)
 
 ### Interface dialog sanity-check sweep + GitHub Actions hardening
 

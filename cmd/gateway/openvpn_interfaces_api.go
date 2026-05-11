@@ -194,7 +194,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
-		if err := validateSubnetNotLocal(req.ServerNetwork); err != nil {
+		if err := g.validateSubnetNotLocalForAgent(r.Context(), req.AgentID, req.ServerNetwork); err != nil {
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
@@ -204,7 +204,7 @@ func (g *Gateway) HandleCreateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
-		if err := validateSubnetNotLocal(req.ServerNetworkIPv6); err != nil {
+		if err := g.validateSubnetNotLocalForAgent(r.Context(), req.AgentID, req.ServerNetworkIPv6); err != nil {
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
@@ -603,7 +603,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
-		if err := validateSubnetNotLocal(req.ServerNetworkIPv6); err != nil {
+		if err := g.validateSubnetNotLocalForAgent(r.Context(), existing.AgentID, req.ServerNetworkIPv6); err != nil {
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
@@ -614,7 +614,7 @@ func (g *Gateway) HandleUpdateOpenVPNInterface(w http.ResponseWriter, r *http.Re
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
-		if err := validateSubnetNotLocal(req.ServerNetwork); err != nil {
+		if err := g.validateSubnetNotLocalForAgent(r.Context(), existing.AgentID, req.ServerNetwork); err != nil {
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}

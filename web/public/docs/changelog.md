@@ -4,7 +4,39 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.16 (2026-05-11) -- Current Release
+## v0.8.4.17 (2026-05-11) -- Current Release
+
+### Agent-side local-subnet reservation (audit M-5 close-out)
+
+Closes the last open item from the interface-dialog sanity-check audit:
+the gateway can now reject a VPN-interface create whose tunnel subnet
+would collide with a physical interface on the AGENT host (not just on
+the gateway host).
+
+Before this release, `validateSubnetNotLocal` only checked the gateway
+process's own interfaces. When an agent ran on a different machine and
+the operator picked an overlapping subnet, the create API returned 200,
+the row landed in the DB, and the agent then failed at bring-up with a
+confusing "address already in use".
+
+  * **Agent enumerates non-VPN local subnets at registration.**
+    New `EnumerateLocalSubnets()` returns the network-form CIDRs of
+    physical interfaces. Filters out VPN-managed names (wg*, awg*,
+    tun*, tap*, xfrm*, ipsec*, veth*, ns-*) and container bridges
+    (docker*, br-*, cni*, etc.) — those should not block legitimate
+    VPN-subnet reuse.
+  * **Auth payload carries `local_subnets`** to the gateway on every
+    reconnect; operator network changes propagate without re-enrollment.
+  * **Gateway persists to `agent_configurations.local_subnets JSONB`**
+    via a new `ALTER TABLE ... ADD COLUMN local_subnets JSONB DEFAULT
+    '[]'`; UPSERT alongside `awg_capable` in the auth handler.
+  * **`validateSubnetNotLocalForAgent()`** wraps the gateway-local check
+    and adds a per-agent subnet lookup. All ten callsites across
+    WG/OpenVPN/IPSec create + update handlers now use the new variant.
+
+---
+
+## v0.8.4.16 (2026-05-11)
 
 ### Interface dialog sanity-check sweep + GitHub Actions hardening
 

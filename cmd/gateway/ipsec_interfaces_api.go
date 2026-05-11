@@ -198,7 +198,7 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
-		if err := validateSubnetNotLocal(*req.VirtualIPPool); err != nil {
+		if err := g.validateSubnetNotLocalForAgent(r.Context(), req.AgentID, *req.VirtualIPPool); err != nil {
 			logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
@@ -213,7 +213,7 @@ func (g *Gateway) HandleCreateIPSecInterface(w http.ResponseWriter, r *http.Requ
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
-		if err := validateSubnetNotLocal(*req.VirtualIPPoolIPv6); err != nil {
+		if err := g.validateSubnetNotLocalForAgent(r.Context(), req.AgentID, *req.VirtualIPPoolIPv6); err != nil {
 			logIPSecValidationFailure("create", req.AgentID, req.InterfaceName, err)
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
@@ -307,7 +307,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 				respondWithError(w, http.StatusConflict, err.Error(), nil)
 				return
 			}
-			if err := validateSubnetNotLocal(*req.VirtualIPPool); err != nil {
+			if err := g.validateSubnetNotLocalForAgent(r.Context(), existing.AgentID, *req.VirtualIPPool); err != nil {
 				respondWithError(w, http.StatusConflict, err.Error(), nil)
 				return
 			}
@@ -323,7 +323,7 @@ func (g *Gateway) HandleUpdateIPSecInterface(w http.ResponseWriter, r *http.Requ
 				respondWithError(w, http.StatusConflict, err.Error(), nil)
 				return
 			}
-			if err := validateSubnetNotLocal(*req.VirtualIPPoolIPv6); err != nil {
+			if err := g.validateSubnetNotLocalForAgent(r.Context(), existing.AgentID, *req.VirtualIPPoolIPv6); err != nil {
 				respondWithError(w, http.StatusConflict, err.Error(), nil)
 				return
 			}

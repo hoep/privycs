@@ -418,7 +418,7 @@ func (g *Gateway) HandleCreateInterface(w http.ResponseWriter, r *http.Request) 
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}
-		if err := validateSubnetNotLocal(addr); err != nil {
+		if err := g.validateSubnetNotLocalForAgent(r.Context(), req.AgentID, addr); err != nil {
 			respondWithError(w, http.StatusConflict, err.Error(), nil)
 			return
 		}

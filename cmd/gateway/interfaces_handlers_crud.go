@@ -113,7 +113,7 @@ func (g *Gateway) HandleUpdateInterface(w http.ResponseWriter, r *http.Request) 
 				respondWithError(w, http.StatusConflict, err.Error(), nil)
 				return
 			}
-			if err := validateSubnetNotLocal(addr); err != nil {
+			if err := g.validateSubnetNotLocalForAgent(r.Context(), agentID, addr); err != nil {
 				respondWithError(w, http.StatusConflict, err.Error(), nil)
 				return
 			}
