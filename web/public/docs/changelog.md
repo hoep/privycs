@@ -4,7 +4,81 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.0 (2026-05-11) -- Current Release
+## v0.8.4.2 (2026-05-11) -- Current Release
+
+### Restore shielded-client throughput: O(1) domain-routing via ipset+fwmark
+
+Single-stream throughput through shielded overlay clients had regressed
+from historical 600+ Mbit/s peak down to ~25-30 Mbit/s. Root cause: the
+domain-routing implementation introduced learned-domain IPs as
+individual destination-based ip rules at priority 750, one rule per
+resolved CDN/streaming IP. Over time the agent accumulated 5000+ such
+rules (Netflix CDNs, Cloudflare, streaming services), and Linux's
+`fib_rules_lookup()` walks that list linearly on every forwarded
+packet — at scale, each per-packet routing decision cost ~300 µs CPU,
+capping single-stream traffic at ~30 Mbit/s per CPU core.
+
+#### What changed
+
+Domain routing now uses a two-piece mechanism instead of per-IP rules:
+
+  * **mangle PREROUTING MARK rule per group** — `iptables -t mangle -A
+    PREROUTING -m set --match-set dr-N dst -j MARK
+    --set-xmark 0x80000001/0x800000ff`. ipset hash lookup is O(1).
+  * **One fwmark-matching ip rule per group** — `ip rule add fwmark
+    0x80000001/0x800000ff lookup domain_route_N priority 750`.
+
+The dnsmasq ipset population path is unchanged (still populates `dr-N`
+sets on DNS resolution for routed domains). The bridge goroutine that
+previously converted ipset members into per-IP ip rules is simplified
+to just track membership for the gateway-side learned-IPs report.
+
+Mark scheme uses bit 31 (`0x80000000` marker) plus the low byte for
+group ID, with mask `0x800000FF`. Bit 31 is reserved for the
+domain-routing marker and never overlaps with per-peer source marks
+(which live in bits 0-21), so an existing per-peer mark is preserved
+across the OR-combine in mangle PREROUTING.
+
+CIDR rules (~50 well-known CDN ranges like `45.57.0.0/17` for Netflix,
+`23.246.0.0/18` for Apple) remain as destination-based ip rules — they
+are few in count, never grow, and CIDR prefix matching at the FIB level
+is cheap.
+
+XFRM/IPSec compatibility is preserved: mangle PREROUTING fires before
+the FIB routing decision for forwarded traffic, and the existing
+`set_mark_in = 0x1/0xffffffff` in swanctl.conf forces a fresh FIB
+lookup post-decap with the mark preserved. Shielded IPSec peers using
+domain routing continue to route streaming traffic through the
+configured exit.
+
+#### Migration
+
+`cleanupLegacyPerIPDomainRoutingRules` runs at the end of every domain
+routing sync and removes any pre-existing `from all to <ip>/32 lookup
+domain_route_*` rules. Safe to run repeatedly (cheap when no legacy
+rules remain). The new fwmark infrastructure is installed BEFORE the
+cleanup runs, so there is no routing gap during the migration.
+
+#### Measured impact (production server, kernel 7.0.0-3-pve)
+
+| Metric | Before | After |
+|---|---|---|
+| ip rules at priority 750 | 5644 | 57 (50 CIDR + 7 fwmark) |
+| ip rules total | 6024 | 437 |
+| Single-stream through Mullvad-Vienna exit | 26 Mbit/s | 375 Mbit/s |
+| Single-stream through Mullvad-Stockholm | 29 Mbit/s | 434 Mbit/s |
+| Single-stream through ProtonVPN-DE | 30 Mbit/s | 297 Mbit/s |
+| 4-parallel aggregate Vienna | 48 Mbit/s | 449 Mbit/s |
+
+Existing tunnels stay up across the agent restart — kernel WireGuard is
+independent of the agent userspace control plane. No client reconnect
+required; new packets automatically route via the O(1) fast path.
+
+Files: `cmd/agent/websocket_agent_domain_routing.go`.
+
+---
+
+## v0.8.4.0 (2026-05-11)
 
 ### AmneziaWG (DPI-bypass obfuscation) — server-side complete
 

@@ -4,7 +4,48 @@ All notable changes to Privycs are documented here. Versions follow semantic ver
 
 ---
 
-## v0.8.4.0 (2026-05-11) -- Current Release
+## v0.8.4.2 (2026-05-11) -- Current Release
+
+### Restore shielded-client throughput: O(1) domain-routing via ipset+fwmark
+
+Single-stream throughput through shielded overlay clients had regressed
+from historical 600+ Mbit/s peak down to ~25-30 Mbit/s. Root cause: the
+domain-routing implementation accumulated thousands of destination-based
+ip rules at priority 750 (one per resolved CDN/streaming IP). Linux's
+`fib_rules_lookup()` walks that list linearly on every forwarded packet,
+costing ~300 µs CPU per routing decision at 5000+ rules and capping
+single-stream traffic at ~30 Mbit/s per CPU core.
+
+Domain routing now uses a two-piece O(1) mechanism instead: one
+mangle PREROUTING MARK rule per group matches the per-group `dr-N`
+ipset and sets a fwmark in the form `0x80000000 | groupID`; one
+fwmark-matching ip rule per group at priority 750 looks up the
+`domain_route_N` routing table. Bit 31 is reserved as the
+domain-routing marker so per-peer source marks (which live in bits
+0-21) survive the OR-combine in mangle PREROUTING.
+
+CIDR rules (~50 well-known CDN ranges) remain as destination-based ip
+rules since they are few and never grow. The dnsmasq ipset population
+path is unchanged. XFRM/IPSec compatibility is preserved because
+mangle PREROUTING fires before the FIB routing decision and the
+existing `set_mark_in` in swanctl.conf forces a fresh FIB lookup
+post-decap.
+
+`cleanupLegacyPerIPDomainRoutingRules` runs at the end of every domain
+routing sync to remove pre-existing per-IP /32 rules atomically AFTER
+the new fwmark infrastructure is installed (no routing gap during
+migration). Existing tunnels stay up across the agent restart; no
+client reconnect required.
+
+Measured: ip rules priority 750 5644→57, total 6024→437, Vienna exit
+single-stream 26→375 Mbit/s, Stockholm 29→434 Mbit/s, 4-parallel
+aggregate 48→449 Mbit/s.
+
+Files: `cmd/agent/websocket_agent_domain_routing.go`.
+
+---
+
+## v0.8.4.0 (2026-05-11)
 
 ### AmneziaWG (DPI-bypass obfuscation) — server-side complete
 
