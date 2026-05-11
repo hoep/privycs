@@ -18,20 +18,30 @@ import (
 // WEBSOCKET AGENT DOMAIN ROUTING HANDLER
 // ============================================================================
 //
-// Pure IP routing approach for domain-based VPN exit selection.
+// Hybrid CIDR-rule + ipset-fwmark routing for domain-based VPN exit selection.
 //
 // Traffic flow:
 //   1. For CIDRs:  ip rule add to CIDR lookup TABLE priority 750
-//   2. For domains: agent resolves DNS server-side -> ip rule add to IP/32
+//   2. For domains: dnsmasq + agent populate per-group ipset (dr-N).
+//      One mangle PREROUTING rule per group marks matching dst IPs with a
+//      fwmark; one ip rule per group matches the fwmark and looks up the
+//      group's table. O(1) ipset hash lookup + 1 ip rule evaluation, instead
+//      of O(N) linear walk through thousands of per-IP /32 rules.
 //   3. Routing table default route goes through VPN exit veth gateway
 //
-// This approach works for ALL VPN protocols (WireGuard, OpenVPN, IPSec/xfrm)
-// because destination-based ip rules operate at the FIB level during routing
-// decisions, before any netfilter processing. No ipset, mangle, or fwmark needed.
+// Why this works for ALL VPN protocols (WireGuard, OpenVPN, IPSec/xfrm):
+//   - mangle PREROUTING fires before the FIB routing decision for forwarded
+//     traffic, so the fwmark is set in time for the ip rule lookup.
+//   - For xfrm-decapsulated IPSec packets, the set_mark_in attribute in
+//     swanctl.conf forces a fresh FIB lookup post-decap; the mangle PREROUTING
+//     mark set by ipset match is preserved across the re-route.
 //
-// Constant ranges (avoid conflicts with overlay routing):
+// Constant ranges (avoid conflicts with overlay routing and per-peer marks):
 //   tables:    500 + group_id
 //   ip rule:   priority 750
+//   fwmark:    0x80000000 | (group_id & 0xFF), mask 0x800000FF
+//              Bit 31 is reserved for "domain routing mark active" and never
+//              overlaps with per-peer source marks (which are ≤ 0x7FFFFFFF).
 //
 // Domain re-resolution runs every 60 seconds to track DNS changes (CDN rotation).
 
@@ -40,14 +50,22 @@ const (
 	domainRoutingTableBase = 500
 
 	// Destination-based ip rule priority for all domain routing rules.
-	// Uses "to CIDR/IP lookup TABLE" which works at the FIB level and
-	// correctly routes xfrm-decapsulated IPSec traffic.
-	// Priority 750 is between overlay exceptions (500) and overlay source rules (999).
+	// Uses "to CIDR lookup TABLE" for CIDR rules and "fwmark X lookup TABLE"
+	// for ipset-matched domain IPs. Priority 750 is between overlay exceptions
+	// (500) and overlay source rules (999).
 	domainRoutingRulePriority = 750
 
+	// Domain routing fwmark scheme.
+	// Bit 31 is the "domain routing" marker bit. The low byte encodes group ID.
+	// The mask 0x800000FF makes set_xmark idempotent and prevents collision
+	// with per-peer source marks (which can occupy bits 0-21 freely).
+	domainRoutingMarkBase = 0x80000000
+	domainRoutingMarkMask = 0x800000FF
+
 	// ipset-to-iprule bridge scan interval. dnsmasq populates ipsets with
-	// DNS-resolved IPs in real-time. This goroutine scans ipsets periodically
-	// and creates matching `ip rule add to IP/32` entries for xfrm compatibility.
+	// DNS-resolved IPs in real-time. Since v0.8.5 (perf refactor) the bridge
+	// no longer creates per-IP rules — it only tracks ipset membership for
+	// gateway reporting and runs the routing-table health check.
 	ipsetBridgeScanInterval = 2 * time.Second
 
 	// Domain re-resolution interval. CDN providers (Netflix via AWS, etc.) rotate
@@ -59,6 +77,17 @@ const (
 	dnsInterceptTableName = "dns_intercept"
 	dnsInterceptPriority  = 100
 )
+
+// domainRoutingMarkHex returns the fwmark for a routing group, in iptables hex form.
+func domainRoutingMarkHex(groupID int) string {
+	return fmt.Sprintf("0x%x", uint32(domainRoutingMarkBase)|uint32(groupID&0xFF))
+}
+
+// domainRoutingMarkMaskHex returns the fwmark mask used by the mangle MARK
+// rule and the matching ip rule, in iptables hex form.
+func domainRoutingMarkMaskHex() string {
+	return fmt.Sprintf("0x%x", uint32(domainRoutingMarkMask))
+}
 
 // DomainRoutingSyncPayload represents the sync message from gateway
 type DomainRoutingSyncPayload struct {
@@ -231,8 +260,14 @@ func (w *WebSocketAgent) handleDomainRoutingSync(msg GatewayMessage) {
 		w.startIpsetBridge(nil)
 	}
 
+	// Step 9: One-shot cleanup of legacy per-IP /32 ip rules left over from
+	// the pre-v0.8.5 implementation. Idempotent: cheap when no legacy rules
+	// remain. Runs at the end so the new fwmark+ipset infra is fully in
+	// place before the old rules disappear (no routing gap).
+	w.cleanupLegacyPerIPDomainRoutingRules()
+
 	executionTime := time.Since(startTime).Milliseconds()
-	logger.Info("Domain routing sync completed in %dms (%d groups, hybrid IP+DNS routing)", executionTime, len(groups))
+	logger.Info("Domain routing sync completed in %dms (%d groups, ipset+fwmark routing)", executionTime, len(groups))
 
 	w.sendDomainRoutingAck(true, "", results)
 }
@@ -276,11 +311,33 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 		return result
 	}
 
-	// Step 2b: Remove only STALE CIDR ip rules (those not in the current sync payload).
-	// Do NOT remove all rules — that would destroy bridge-generated /32 rules from ipset scans.
+	// Step 2b: Ensure the per-group ipset exists (hash:ip). Domain IPs (learned,
+	// auto-resolved, dnsmasq-populated) go into this set. The fwmark infra
+	// below converts ipset membership into routing decisions in O(1).
+	if err := w.ensureDomainRoutingIpset(group.ID); err != nil {
+		logger.Warning("Failed to ensure ipset for group %d: %v", group.ID, err)
+		result["error"] = fmt.Sprintf("ipset create failed: %v", err)
+		return result
+	}
+
+	// Step 2c: Install the mangle PREROUTING MARK rule and the fwmark-matching
+	// ip rule that together replace the thousands of per-IP /32 rules used
+	// before v0.8.5. Idempotent.
+	if err := w.ensureDomainRoutingFwmarkInfra(group.ID, tableName); err != nil {
+		logger.Warning("Failed to install fwmark routing for group %d: %v", group.ID, err)
+		result["error"] = fmt.Sprintf("fwmark install failed: %v", err)
+		return result
+	}
+
+	// Step 2d: Remove only STALE CIDR ip rules (those not in the current sync payload).
+	// Do NOT remove all rules — that would destroy CIDR rules from prior syncs
+	// that are still in the current payload, or the fwmark rule we just installed.
 	w.removeStaleIPRules(tableName, group.CIDRs)
 
-	// Step 3: Add destination-based ip rules for each CIDR range
+	// Step 3: Add destination-based ip rules for each CIDR range. CIDR rules
+	// remain dst-based (not fwmark-based) because there are few of them
+	// (~50 well-known CDN ranges total), they never grow, and CIDR prefix
+	// matching at the FIB level is cheap.
 	cidrCount := 0
 	if len(group.CIDRs) > 0 {
 		for _, cidr := range group.CIDRs {
@@ -299,7 +356,8 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 		}
 	}
 
-	// Step 3b: Apply learned IPs from gateway DB (instant ip rules without DNS)
+	// Step 3b: Apply learned IPs from gateway DB. These go into the ipset
+	// (NOT as per-IP /32 ip rules — that's the old slow path).
 	learnedCount := 0
 	if len(group.LearnedIPs) > 0 {
 		for _, ip := range group.LearnedIPs {
@@ -307,37 +365,44 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 			if ip == "" {
 				continue
 			}
-			ipCIDR := ip
-			if !strings.Contains(ip, "/") {
-				ipCIDR = ip + "/32"
+			// CIDR-style entries (e.g. "10.0.0.0/24") keep going through ip rules.
+			// Bare IPs and /32 entries go into the ipset.
+			if strings.Contains(ip, "/") && !strings.HasSuffix(ip, "/32") {
+				if err := w.ensureDomainRoutingIPRule(ip, tableName); err != nil {
+					logger.Warning("Failed to add learned CIDR ip rule for %s: %v", ip, err)
+				} else {
+					learnedCount++
+				}
+				continue
 			}
-			if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err != nil {
-				logger.Warning("Failed to add learned ip rule for %s: %v", ip, err)
+			if err := w.addIPToDomainRoutingIpset(ip, group.ID); err != nil {
+				logger.Warning("Failed to add learned ip to ipset for %s: %v", ip, err)
 			} else {
 				learnedCount++
 			}
 		}
 		if learnedCount > 0 {
-			logger.Info("Applied %d learned ip rules for group %d -> table %s", learnedCount, group.ID, tableName)
+			logger.Info("Applied %d learned ips for group %d (ipset dr-%d, table %s)",
+				learnedCount, group.ID, group.ID, tableName)
 		}
 	}
 
-	// Step 4: Resolve domains and add /32 ip rules for each resolved IP
+	// Step 4: Resolve domains and populate ipset for each resolved IP.
 	// Only perform initial DNS resolution if auto_resolve_enabled on this group.
 	// Groups relying solely on DNS interception (dnsmasq ipset) skip server-side resolution.
 	domainIPCount := 0
 	if len(group.Domains) > 0 && group.AutoResolveEnabled {
 		resolvedIPs := w.resolveDomainRoutingDomains(group.Domains)
 		for ip := range resolvedIPs {
-			ipCIDR := ip + "/32"
-			if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err != nil {
-				logger.Warning("Failed to add domain ip rule for %s: %v", ip, err)
+			if err := w.addIPToDomainRoutingIpset(ip, group.ID); err != nil {
+				logger.Warning("Failed to add domain-resolved ip %s to ipset: %v", ip, err)
 			} else {
 				domainIPCount++
 			}
 		}
 		if domainIPCount > 0 {
-			logger.Info("Added %d domain-resolved ip rules for group %d -> table %s", domainIPCount, group.ID, tableName)
+			logger.Info("Added %d domain-resolved ips to ipset dr-%d for group %d",
+				domainIPCount, group.ID, group.ID)
 		}
 
 		// Track resolved IPs for the periodic resolver
@@ -350,6 +415,19 @@ func (w *WebSocketAgent) applyDomainRoutingGroup(group DomainRoutingSyncGroupAge
 		}
 		drState.mu.Unlock()
 	}
+
+	// Step 5: Track ipset → table mapping for the bridge (membership scan
+	// and gateway-learned-IPs reporting still rely on this).
+	drState.mu.Lock()
+	ipsetName := fmt.Sprintf("dr-%d", group.ID)
+	drState.ipsetToTable[ipsetName] = tableName
+	if drState.ipsetBridgeIPs[ipsetName] == nil {
+		drState.ipsetBridgeIPs[ipsetName] = make(map[string]bool)
+	}
+	if len(group.Domains) > 0 {
+		drState.ipsetDomains[ipsetName] = group.Domains
+	}
+	drState.mu.Unlock()
 
 	result["success"] = true
 	result["table"] = table
@@ -494,8 +572,6 @@ func (w *WebSocketAgent) reResolveDomainRouting() {
 	}
 
 	for _, group := range groups {
-		tableName := fmt.Sprintf("domain_route_%d", group.ID)
-
 		// Resolve current IPs via standard DNS resolution (only if auto_resolve_enabled)
 		newGrouped := make(map[string]map[string]bool)
 		if group.AutoResolveEnabled {
@@ -537,25 +613,23 @@ func (w *WebSocketAgent) reResolveDomainRouting() {
 		}
 		drState.mu.Unlock()
 
-		// Add new IPs that weren't in old set
+		// Add new IPs that weren't in old set — populate the ipset.
 		added := 0
 		for ip := range newIPs {
 			if !oldIPs[ip] {
-				ipCIDR := ip + "/32"
-				if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err != nil {
-					logger.Debug("Re-resolve: failed to add ip rule for %s: %v", ip, err)
+				if err := w.addIPToDomainRoutingIpset(ip, group.ID); err != nil {
+					logger.Debug("Re-resolve: failed to add ip %s to ipset: %v", ip, err)
 				} else {
 					added++
 				}
 			}
 		}
 
-		// Remove old IPs that are no longer resolved
+		// Remove old IPs that are no longer resolved — drop them from the ipset.
 		removed := 0
 		for ip := range oldIPs {
 			if !newIPs[ip] {
-				ipCIDR := ip + "/32"
-				w.removeDomainRoutingIPRule(ipCIDR, tableName)
+				w.delIPFromDomainRoutingIpset(ip, group.ID)
 				removed++
 			}
 		}
@@ -566,7 +640,7 @@ func (w *WebSocketAgent) reResolveDomainRouting() {
 		drState.mu.Unlock()
 
 		if added > 0 || removed > 0 {
-			logger.Info("Domain re-resolve group %d (%s): +%d/-%d ip rules (total resolved: %d)",
+			logger.Info("Domain re-resolve group %d (%s): +%d/-%d ipset entries (total resolved: %d)",
 				group.ID, group.GroupName, added, removed, len(newIPs))
 		}
 	}
@@ -775,10 +849,10 @@ func (w *WebSocketAgent) configureDnsmasqIpsets(groups []DomainRoutingSyncGroupA
 
 	activeGroups := 0
 
-	drState.mu.Lock()
-	// Reset bridge mappings
-	drState.ipsetToTable = make(map[string]string)
-	drState.mu.Unlock()
+	// Note: drState.ipsetToTable is now owned by applyDomainRoutingGroup (which
+	// runs first for ALL active groups, not just DNS-intercept groups) and
+	// removeDomainRoutingGroupFull (which deletes stale entries). Do NOT reset
+	// the map here — that would wipe entries for non-DNS-intercept groups.
 
 	for _, group := range groups {
 		if !group.Enabled || len(group.Domains) == 0 {
@@ -1037,7 +1111,20 @@ func (w *WebSocketAgent) proactiveResolve() {
 	}
 }
 
-// scanIpsetsAndCreateRules reads all tracked ipsets and creates ip rules for new entries
+// scanIpsetsAndCreateRules tracks the current membership of each domain-routing
+// ipset. In the pre-v0.8.5 implementation this function additionally created
+// per-IP /32 ip rules for every ipset entry — that's what caused the O(N)
+// fib_rules_lookup() bottleneck.
+//
+// Since v0.8.5, ipsets are matched directly by a single mangle PREROUTING
+// rule per group (installed by ensureDomainRoutingFwmarkInfra), so no per-IP
+// ip rules are needed. This function now only refreshes drState.ipsetBridgeIPs
+// for two consumers:
+//   - reportLearnedIPsToGateway() — sends current ipset contents to gateway
+//     so they can be re-seeded on next agent start
+//   - external observability / debugging
+//
+// Function name and goroutine wiring are preserved for minimal diff.
 func (w *WebSocketAgent) scanIpsetsAndCreateRules() {
 	drState.mu.Lock()
 	ipsetToTable := make(map[string]string, len(drState.ipsetToTable))
@@ -1046,8 +1133,7 @@ func (w *WebSocketAgent) scanIpsetsAndCreateRules() {
 	}
 	drState.mu.Unlock()
 
-	for ipsetName, tableName := range ipsetToTable {
-		// List ipset members
+	for ipsetName := range ipsetToTable {
 		listCmd := execCommand("ipset", "list", ipsetName, "-output", "save")
 		output, err := listCmd.Output()
 		if err != nil {
@@ -1055,11 +1141,9 @@ func (w *WebSocketAgent) scanIpsetsAndCreateRules() {
 			continue
 		}
 
-		// Parse current ipset members
 		currentIPs := make(map[string]bool)
 		for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
 			line = strings.TrimSpace(line)
-			// Lines look like: "add dr-1 98.87.78.53 timeout 3456"
 			if !strings.HasPrefix(line, "add ") {
 				continue
 			}
@@ -1068,64 +1152,269 @@ func (w *WebSocketAgent) scanIpsetsAndCreateRules() {
 				continue
 			}
 			ip := parts[2]
-			// Validate it's an IP
 			if net.ParseIP(ip) != nil {
 				currentIPs[ip] = true
 			}
 		}
 
-		// Get previously bridged IPs
 		drState.mu.Lock()
-		previousIPs := drState.ipsetBridgeIPs[ipsetName]
-		if previousIPs == nil {
-			previousIPs = make(map[string]bool)
-		}
+		drState.ipsetBridgeIPs[ipsetName] = currentIPs
 		drState.mu.Unlock()
+	}
+}
 
-		// Add ip rules for new IPs (only mark as bridged if rule was actually created)
-		added := 0
-		successfulIPs := make(map[string]bool)
-		for ip := range currentIPs {
-			ipCIDR := ip + "/32"
-			if previousIPs[ip] {
-				// Already bridged — verify rule still exists
-				if w.domainRoutingIPRuleExists(ipCIDR, tableName) {
-					successfulIPs[ip] = true
-				} else {
-					// Rule was lost (e.g. after routing table flush) — recreate
-					if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err == nil {
-						successfulIPs[ip] = true
-						added++
-					}
-				}
-			} else {
-				// New IP — create rule
-				if err := w.ensureDomainRoutingIPRule(ipCIDR, tableName); err == nil {
-					successfulIPs[ip] = true
-					added++
-				}
+// ensureDomainRoutingIpset creates the per-group ipset if not present.
+// The ipset is hash:ip (single IPv4 addresses). Per-IP entries are added by
+// dnsmasq directives (for DNS-intercepted groups) and by the agent's
+// auto-resolve / conntrack / learned-IPs paths.
+//
+// Note: the parameter list MUST match configureDnsmasqIpsets' invocation
+// (hash:ip + timeout 3600) so the -exist flag is idempotent when both code
+// paths run during the same sync. ipset's -exist is strict about parameter
+// equivalence: it errors out if family/hashsize/maxelem differ from the
+// existing set, even when the set name and type match.
+func (w *WebSocketAgent) ensureDomainRoutingIpset(groupID int) error {
+	ipsetName := fmt.Sprintf("dr-%d", groupID)
+
+	// Fast path: if the set already exists, we're done.
+	if execCommand("ipset", "list", ipsetName, "-name").Run() == nil {
+		return nil
+	}
+
+	// Create the set with the same shape as configureDnsmasqIpsets.
+	createCmd := execCommand("ipset", "create", ipsetName, "hash:ip",
+		"timeout", "3600", "-exist")
+	if out, err := createCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ipset create %s failed: %v (%s)", ipsetName, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// ensureDomainRoutingFwmarkInfra installs the two-piece fwmark routing for a
+// group: (a) a mangle PREROUTING rule that marks packets whose destination is
+// in the group's ipset, and (b) a single ip rule that matches the fwmark and
+// looks up the group's routing table. Idempotent; safe to call repeatedly.
+//
+// Replaces the per-IP /32 ip rules that the old code created from ipset
+// membership. With O(N) → O(1) routing lookup, single-stream throughput is
+// no longer bounded by fib_rules_lookup() linear traversal.
+func (w *WebSocketAgent) ensureDomainRoutingFwmarkInfra(groupID int, tableName string) error {
+	ipsetName := fmt.Sprintf("dr-%d", groupID)
+	mark := domainRoutingMarkHex(groupID)
+	mask := domainRoutingMarkMaskHex()
+	xmark := fmt.Sprintf("%s/%s", mark, mask)
+
+	// Step 1: mangle PREROUTING rule that marks packets whose dst is in dr-N.
+	// Check existence first using -C (check); add only if missing.
+	checkMangle := execCommand("iptables", "-t", "mangle", "-C", "PREROUTING",
+		"-m", "set", "--match-set", ipsetName, "dst",
+		"-j", "MARK", "--set-xmark", xmark)
+	if err := checkMangle.Run(); err != nil {
+		addMangle := execCommand("iptables", "-t", "mangle", "-A", "PREROUTING",
+			"-m", "set", "--match-set", ipsetName, "dst",
+			"-j", "MARK", "--set-xmark", xmark)
+		if out, addErr := addMangle.CombinedOutput(); addErr != nil {
+			return fmt.Errorf("mangle PREROUTING MARK rule for %s failed: %v (%s)",
+				ipsetName, addErr, strings.TrimSpace(string(out)))
+		}
+		logger.Info("Added mangle PREROUTING MARK rule for %s -> mark %s/%s", ipsetName, mark, mask)
+	}
+
+	// Step 2: ip rule matching the fwmark, looking up the group's table.
+	// Use a fresh listing each time (the bulk cache only tracks dst-based rules).
+	if !w.domainRoutingFwmarkRuleExists(mark, mask, tableName) {
+		addRule := execCommand("ip", "rule", "add",
+			"fwmark", fmt.Sprintf("%s/%s", mark, mask),
+			"lookup", tableName,
+			"priority", strconv.Itoa(domainRoutingRulePriority))
+		if out, addErr := addRule.CombinedOutput(); addErr != nil {
+			return fmt.Errorf("ip rule add fwmark %s lookup %s failed: %v (%s)",
+				mark, tableName, addErr, strings.TrimSpace(string(out)))
+		}
+		logger.Info("Added fwmark ip rule: fwmark %s/%s lookup %s priority %d",
+			mark, mask, tableName, domainRoutingRulePriority)
+		// Invalidate cache since we added a rule at priority 750.
+		domainRoutingRuleCache.mu.Lock()
+		domainRoutingRuleCache.age = time.Time{}
+		domainRoutingRuleCache.mu.Unlock()
+	}
+
+	return nil
+}
+
+// domainRoutingFwmarkRuleExists checks whether the fwmark-based ip rule for
+// the given table already exists at priority 750.
+func (w *WebSocketAgent) domainRoutingFwmarkRuleExists(mark, mask, tableName string) bool {
+	listCmd := execCommand("ip", "rule", "show", "priority", strconv.Itoa(domainRoutingRulePriority))
+	output, err := listCmd.Output()
+	if err != nil {
+		return false
+	}
+	// Linux normalizes fwmark display to "fwmark 0xMARK/0xMASK" (or just "fwmark 0xMARK" if mask is 0xffffffff).
+	needle := fmt.Sprintf("fwmark %s/%s", mark, mask)
+	needleAlt := fmt.Sprintf("fwmark %s", mark) // when mask was set to 0xffffffff somehow
+	wantTable := "lookup " + tableName
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || !strings.Contains(line, wantTable) {
+			continue
+		}
+		if strings.Contains(line, needle) || strings.Contains(line, needleAlt) {
+			return true
+		}
+	}
+	return false
+}
+
+// removeDomainRoutingFwmarkInfra removes the mangle PREROUTING MARK rule and
+// the fwmark-based ip rule for a group. Idempotent; safe even if the rules
+// were already removed or never installed.
+func (w *WebSocketAgent) removeDomainRoutingFwmarkInfra(groupID int, tableName string) {
+	ipsetName := fmt.Sprintf("dr-%d", groupID)
+	mark := domainRoutingMarkHex(groupID)
+	mask := domainRoutingMarkMaskHex()
+	xmark := fmt.Sprintf("%s/%s", mark, mask)
+
+	// Remove the fwmark ip rule. Try both mask forms in case Linux normalized.
+	for _, args := range [][]string{
+		{"rule", "del", "fwmark", fmt.Sprintf("%s/%s", mark, mask),
+			"lookup", tableName, "priority", strconv.Itoa(domainRoutingRulePriority)},
+		{"rule", "del", "fwmark", mark,
+			"lookup", tableName, "priority", strconv.Itoa(domainRoutingRulePriority)},
+	} {
+		delCmd := execCommand("ip", args...)
+		if out, err := delCmd.CombinedOutput(); err == nil {
+			logger.Debug("Removed fwmark ip rule: %s lookup %s", mark, tableName)
+			break
+		} else {
+			logger.Debug("ip rule del attempt failed (expected if not present): %v (%s)",
+				err, strings.TrimSpace(string(out)))
+		}
+	}
+
+	// Remove the mangle PREROUTING MARK rule.
+	delMangle := execCommand("iptables", "-t", "mangle", "-D", "PREROUTING",
+		"-m", "set", "--match-set", ipsetName, "dst",
+		"-j", "MARK", "--set-xmark", xmark)
+	if out, err := delMangle.CombinedOutput(); err != nil {
+		logger.Debug("mangle PREROUTING MARK delete for %s failed (expected if not present): %v (%s)",
+			ipsetName, err, strings.TrimSpace(string(out)))
+	} else {
+		logger.Debug("Removed mangle PREROUTING MARK rule for %s", ipsetName)
+	}
+
+	// Invalidate rule cache since we removed a priority-750 rule.
+	domainRoutingRuleCache.mu.Lock()
+	domainRoutingRuleCache.age = time.Time{}
+	domainRoutingRuleCache.mu.Unlock()
+}
+
+// addIPToDomainRoutingIpset adds a single IPv4 address to the group's ipset.
+// Idempotent: ipset add with -exist treats already-present entries as success.
+// Returns nil on success or if the IP is already present.
+func (w *WebSocketAgent) addIPToDomainRoutingIpset(ip string, groupID int) error {
+	ip = strings.TrimSpace(ip)
+	if ip == "" {
+		return fmt.Errorf("empty ip")
+	}
+	// Strip any /32 suffix; ipset hash:ip stores bare addresses.
+	ip = strings.TrimSuffix(ip, "/32")
+	if net.ParseIP(ip) == nil {
+		return fmt.Errorf("invalid ip: %s", ip)
+	}
+	ipsetName := fmt.Sprintf("dr-%d", groupID)
+	addCmd := execCommand("ipset", "add", ipsetName, ip, "-exist")
+	if out, err := addCmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ipset add %s %s failed: %v (%s)", ipsetName, ip, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// delIPFromDomainRoutingIpset removes a single IPv4 address from the group's
+// ipset. Best-effort: missing entries are silently ignored.
+func (w *WebSocketAgent) delIPFromDomainRoutingIpset(ip string, groupID int) {
+	ip = strings.TrimSuffix(strings.TrimSpace(ip), "/32")
+	if ip == "" || net.ParseIP(ip) == nil {
+		return
+	}
+	ipsetName := fmt.Sprintf("dr-%d", groupID)
+	delCmd := execCommand("ipset", "del", ipsetName, ip, "-exist")
+	if out, err := delCmd.CombinedOutput(); err != nil {
+		logger.Debug("ipset del %s %s failed (expected if not present): %v (%s)",
+			ipsetName, ip, err, strings.TrimSpace(string(out)))
+	}
+}
+
+// cleanupLegacyPerIPDomainRoutingRules removes the per-IP /32 ip rules left
+// behind by the pre-v0.8.5 domain-routing implementation. Those rules looked
+// like "750: from all to 98.87.78.53 lookup domain_route_1" (Linux normalizes
+// /32 to bare-IP form). Under the new fwmark+ipset architecture they are
+// redundant and slow down every routing decision.
+//
+// Preserves all CIDR-based rules at priority 750 (those with explicit /N
+// where N < 32) and all fwmark-based rules.
+func (w *WebSocketAgent) cleanupLegacyPerIPDomainRoutingRules() {
+	listCmd := execCommand("ip", "rule", "show", "priority", strconv.Itoa(domainRoutingRulePriority))
+	output, err := listCmd.Output()
+	if err != nil {
+		logger.Debug("legacy /32 cleanup: ip rule show failed: %v", err)
+		return
+	}
+
+	removed := 0
+	for _, line := range strings.Split(strings.TrimSpace(string(output)), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		// Skip fwmark-based rules — those are the new architecture.
+		if strings.Contains(line, "fwmark") {
+			continue
+		}
+		// Parse: "750: from all to X.X.X.X[/N] lookup table_name"
+		parts := strings.Fields(line)
+		var dst, table string
+		for i, p := range parts {
+			if p == "to" && i+1 < len(parts) {
+				dst = parts[i+1]
+			}
+			if p == "lookup" && i+1 < len(parts) {
+				table = parts[i+1]
 			}
 		}
-
-		// Remove ip rules for IPs no longer in ipset
-		removed := 0
-		for ip := range previousIPs {
-			if !currentIPs[ip] {
-				ipCIDR := ip + "/32"
-				w.removeDomainRoutingIPRule(ipCIDR, tableName)
-				removed++
-			}
+		if dst == "" || table == "" {
+			continue
 		}
-
-		// Update tracked state — only IPs with confirmed rules
-		drState.mu.Lock()
-		drState.ipsetBridgeIPs[ipsetName] = successfulIPs
-		drState.mu.Unlock()
-
-		if added > 0 || removed > 0 {
-			logger.Info("ipset bridge [%s -> %s]: +%d/-%d ip rules (ipset has %d entries)",
-				ipsetName, tableName, added, removed, len(currentIPs))
+		// Only operate on domain_route_* tables to avoid affecting other systems
+		// that may legitimately use priority 750.
+		if !strings.HasPrefix(table, "domain_route_") {
+			continue
 		}
+		// A /32 entry shows up either as "X.X.X.X" (Linux normalized) or as
+		// "X.X.X.X/32" (rare). Keep CIDRs with explicit /N where N < 32.
+		isBareIP := !strings.Contains(dst, "/")
+		isExplicit32 := strings.HasSuffix(dst, "/32")
+		if !isBareIP && !isExplicit32 {
+			continue // CIDR rule, preserve
+		}
+		// Delete the legacy /32 rule.
+		delCmd := execCommand("ip", "rule", "del", "to", dst,
+			"lookup", table, "priority", strconv.Itoa(domainRoutingRulePriority))
+		if out, delErr := delCmd.CombinedOutput(); delErr != nil {
+			logger.Debug("legacy /32 delete failed for %s -> %s: %v (%s)",
+				dst, table, delErr, strings.TrimSpace(string(out)))
+			continue
+		}
+		removed++
+	}
+
+	if removed > 0 {
+		logger.Info("Legacy domain-routing cleanup: removed %d per-IP /32 ip rules at priority %d",
+			removed, domainRoutingRulePriority)
+		// Invalidate rule cache.
+		domainRoutingRuleCache.mu.Lock()
+		domainRoutingRuleCache.age = time.Time{}
+		domainRoutingRuleCache.mu.Unlock()
 	}
 }
 
@@ -1561,8 +1850,12 @@ func (w *WebSocketAgent) removeDomainRoutingGroupFull(groupID int) {
 	table := domainRoutingTableBase + groupID
 	tableStr := strconv.Itoa(table)
 	tableName := fmt.Sprintf("domain_route_%d", groupID)
+	ipsetName := fmt.Sprintf("dr-%d", groupID)
 
-	// Remove all ip rules for this table
+	// Remove fwmark routing infra (mangle MARK rule + fwmark ip rule).
+	w.removeDomainRoutingFwmarkInfra(groupID, tableName)
+
+	// Remove any remaining dst-based ip rules (CIDRs + any straggler /32s).
 	w.removeAllDomainRoutingIPRules(tableName)
 
 	// Flush routing table
@@ -1571,12 +1864,23 @@ func (w *WebSocketAgent) removeDomainRoutingGroupFull(groupID int) {
 		logger.Debug("Route table flush for %s: %v (%s)", tableStr, err, strings.TrimSpace(string(output)))
 	}
 
-	// Clean up resolved IP state
+	// Flush the ipset; keep the set itself (cheap, dnsmasq config may still
+	// reference it). If the group is truly gone the next sync will GC it.
+	flushIpset := execCommand("ipset", "flush", ipsetName)
+	if output, err := flushIpset.CombinedOutput(); err != nil {
+		logger.Debug("ipset flush %s: %v (%s)", ipsetName, err, strings.TrimSpace(string(output)))
+	}
+
+	// Clean up in-memory state
 	drState.mu.Lock()
 	delete(drState.resolvedIPs, groupID)
+	delete(drState.ipsetToTable, ipsetName)
+	delete(drState.ipsetBridgeIPs, ipsetName)
+	delete(drState.ipsetDomains, ipsetName)
+	delete(drState.tableExitInfo, tableStr)
 	drState.mu.Unlock()
 
-	logger.Info("Cleaned up domain routing group %d (table=%s)", groupID, tableName)
+	logger.Info("Cleaned up domain routing group %d (table=%s, ipset=%s)", groupID, tableName, ipsetName)
 }
 
 // cleanupLegacyDomainRoutingArtifacts removes old ipset/mangle/fwmark artifacts
